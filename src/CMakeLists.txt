@@ -21,6 +21,9 @@ set(HALFSTAR_SOURCES
     ui/MixerPanel.cpp
     ui/InspectorPanel.cpp
     ui/ExportDialog.cpp
+    ui/SponsorDialog.cpp
+    ui/CommandPalette.cpp
+    ui/SettingsDialog.cpp
     ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
     ui/widgets/ParamPanel.cpp
@@ -41,6 +44,10 @@ qt_add_resources(HalfstarStudio "resources"
         ${CMAKE_SOURCE_DIR}/resources/icons/logo-dark.png
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-light.png
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-dark.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/check.png
+        ${CMAKE_SOURCE_DIR}/resources/fonts/Inter.ttf
+        ${CMAKE_SOURCE_DIR}/resources/fonts/JetBrainsMono.ttf
+        ${CMAKE_SOURCE_DIR}/resources/fonts/Fredoka.ttf
 )
 
 set_target_properties(HalfstarStudio PROPERTIES
@@ -67,7 +74,7 @@ if(TARGET vst3host)
 endif()
 
 if(WIN32)
-    target_link_libraries(HalfstarStudio PRIVATE dbghelp)
+    target_link_libraries(HalfstarStudio PRIVATE dbghelp dwmapi)
 endif()
 
 if(MSVC)

@@ -1,6 +1,9 @@
 #include "MainWindow.h"
 #include "ArrangementPanel.h"
 #include "BrowserPanel.h"
+#include "CommandPalette.h"
+#include "SettingsDialog.h"
+#include "SponsorDialog.h"
 #include "ExportDialog.h"
 #include "InspectorPanel.h"
 #include "MixerPanel.h"
@@ -23,12 +26,14 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QSettings>
 #include <QShortcut>
 #include <QStatusBar>
 #include <QTextEdit>
+#include <QTimer>
 #include <QToolBar>
 
 namespace halfstar {
@@ -50,6 +55,8 @@ MainWindow::MainWindow() {
 
     auto& a = App::get();
     connect(&a, &App::titleChanged, this, &MainWindow::updateTitle);
+    connect(this, &MainWindow::firstShown, this, [this] { SponsorDialog::showIfNeeded(this); });
+    connect(&Theme::instance(), &Theme::changed, this, [this] { Theme::styleWindow(this); });
     connect(&a, &App::statusMessage, this, [this](const QString& m) { statusBar()->showMessage(m, 8000); });
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] {
         statusBar()->showMessage(QStringLiteral("Vocal take added to the Arrangement."), 6000);
@@ -147,6 +154,12 @@ void MainWindow::buildMenus() {
     auto* edit = menuBar()->addMenu(QStringLiteral("&Edit"));
     auto* undo = edit->addAction(QStringLiteral("Undo"), QKeySequence::Undo, &a, &App::undo);
     auto* redo = edit->addAction(QStringLiteral("Redo"), QKeySequence(Qt::CTRL | Qt::Key_Y), &a, &App::redo);
+    edit->addSeparator();
+    edit->addAction(QStringLiteral("Settings…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this, [this] {
+        SettingsDialog d(this);
+        Theme::styleWindow(&d);
+        d.exec();
+    });
     auto upd = [undo, redo] { undo->setEnabled(App::get().canUndo()); redo->setEnabled(App::get().canRedo()); };
     connect(&a, &App::historyChanged, this, upd);
     upd();
@@ -160,25 +173,57 @@ void MainWindow::buildMenus() {
         connect(act, &QAction::triggered, this, [d] { d->toggleView(true); d->setAsCurrentTab(); d->raise(); });
     }
     view->addSeparator();
+    view->addAction(QStringLiteral("Command palette…"), QKeySequence(Qt::CTRL | Qt::Key_K), this, &MainWindow::showCommandPalette);
     view->addAction(QStringLiteral("Reset layout"), this, &MainWindow::resetLayout);
     auto* themes = view->addMenu(QStringLiteral("Theme"));
     auto* grp = new QActionGroup(this);
-    for (const QString& n : Theme::instance().names()) {
+    for (const QString& n : Theme::instance().modes()) {
         QAction* act = themes->addAction(n);
         act->setCheckable(true);
-        act->setChecked(n == Theme::instance().current());
+        act->setChecked(n == Theme::instance().mode());
         grp->addAction(act);
         connect(act, &QAction::triggered, this, [n] { Theme::instance().apply(n); });
     }
 
     auto* help = menuBar()->addMenu(QStringLiteral("&Help"));
     help->addAction(QStringLiteral("Getting started and shortcuts"), QKeySequence(Qt::Key_F1), this, &MainWindow::showShortcuts);
+    help->addAction(QStringLiteral("Support Halfstar Studio (GitHub Sponsors)…"), this, [this] {
+        SponsorDialog d(this);
+        Theme::styleWindow(&d);
+        d.exec();
+    });
     help->addAction(QStringLiteral("About Halfstar Studio"), this, &MainWindow::showAbout);
 
     // Space: play / stop
     auto* space = new QShortcut(QKeySequence(Qt::Key_Space), this);
     space->setContext(Qt::ApplicationShortcut);
     connect(space, &QShortcut::activated, this, [] { App::get().engine().togglePlay(); });
+}
+
+void MainWindow::showCommandPalette() {
+    QList<Command> cmds;
+    std::function<void(QMenu*, const QString&)> collect = [&](QMenu* menu, const QString& cat) {
+        for (QAction* a : menu->actions()) {
+            if (a->isSeparator() || !a->isEnabled()) continue;
+            if (a->menu()) { collect(a->menu(), cat + " › " + a->text().remove('&')); continue; }
+            cmds.append({ a->text().remove('&'), cat, a->shortcut().toString(QKeySequence::NativeText), [a] { a->trigger(); } });
+        }
+    };
+    for (QAction* top : menuBar()->actions())
+        if (top->menu()) collect(top->menu(), top->text().remove('&'));
+    for (auto& c : m_extraCommands) cmds.append(c);
+    CommandPalette p(cmds, this);
+    p.exec();
+}
+
+void MainWindow::showEvent(QShowEvent* e) {
+    QMainWindow::showEvent(e);
+    Theme::styleWindow(this);
+    if (m_firstShow) {
+        m_firstShow = false;
+        if (!qApp->property("automation").toBool())
+            QTimer::singleShot(450, this, [this] { emit firstShown(); });
+    }
 }
 
 void MainWindow::updateTitle() {

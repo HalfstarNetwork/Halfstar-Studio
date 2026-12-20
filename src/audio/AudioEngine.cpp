@@ -3,6 +3,7 @@
 #include "miniaudio.h"
 
 #include <QDateTime>
+#include <QSettings>
 #include <QDir>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -45,12 +46,31 @@ bool AudioEngine::start(QString* error) {
     // Output only. Full-duplex devices are avoided on purpose: opening output and
     // microphone together crashes inside WASAPI on some machines (e.g. no mic).
     // The microphone gets its own device, opened only when recording is armed.
+    QSettings settings;
+    const QString wanted = settings.value("audio/device").toString();
+    m_bufferSize = std::clamp(settings.value("audio/buffer", 256).toInt(), 64, 4096);
+    const ma_uint32 rate = ma_uint32(settings.value("audio/rate", 48000).toInt());
+
+    // Look up the chosen output device by name (empty = system default)
+    ma_context ctx;
+    bool haveCtx = !wanted.isEmpty() && ma_context_init(nullptr, 0, nullptr, &ctx) == MA_SUCCESS;
+    ma_device_id chosenId {};
+    bool haveId = false;
+    if (haveCtx) {
+        ma_device_info* infos = nullptr;
+        ma_uint32 count = 0;
+        if (ma_context_get_devices(&ctx, &infos, &count, nullptr, nullptr) == MA_SUCCESS)
+            for (ma_uint32 i = 0; i < count; ++i)
+                if (QString::fromUtf8(infos[i].name) == wanted) { chosenId = infos[i].id; haveId = true; break; }
+    }
+
     m_device = new ma_device;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32;
     cfg.playback.channels = 2;
-    cfg.sampleRate = 48000;
-    cfg.periodSizeInFrames = 256;
+    cfg.playback.pDeviceID = haveId ? &chosenId : nullptr;
+    cfg.sampleRate = rate;
+    cfg.periodSizeInFrames = ma_uint32(m_bufferSize);
     cfg.dataCallback = maPlaybackCallback;
     cfg.pUserData = this;
     cfg.performanceProfile = ma_performance_profile_low_latency;
@@ -60,8 +80,11 @@ bool AudioEngine::start(QString* error) {
         SampleCache::instance().setSampleRate(m_sr);
         m_syncedVersion = 0;
         syncRuntime();
+        if (haveCtx) ma_context_uninit(&ctx);
         if (ma_device_start(m_device) == MA_SUCCESS) return true;
         ma_device_uninit(m_device);
+    } else if (haveCtx) {
+        ma_context_uninit(&ctx);
     }
     delete m_device;
     m_device = nullptr;
@@ -96,6 +119,25 @@ void AudioEngine::closeCapture() {
     delete m_captureDevice;
     m_captureDevice = nullptr;
     m_inputPeak = 0.f;
+}
+
+QStringList AudioEngine::outputDevices() {
+    QStringList list;
+    ma_context ctx;
+    if (ma_context_init(nullptr, 0, nullptr, &ctx) != MA_SUCCESS) return list;
+    ma_device_info* infos = nullptr;
+    ma_uint32 count = 0;
+    if (ma_context_get_devices(&ctx, &infos, &count, nullptr, nullptr) == MA_SUCCESS)
+        for (ma_uint32 i = 0; i < count; ++i) list << QString::fromUtf8(infos[i].name);
+    ma_context_uninit(&ctx);
+    return list;
+}
+
+bool AudioEngine::restart(QString* error) {
+    const bool wasPlaying = isPlaying();
+    if (wasPlaying) stop();
+    shutdown();
+    return start(error);
 }
 
 void AudioEngine::prepareOffline(float sampleRate) {

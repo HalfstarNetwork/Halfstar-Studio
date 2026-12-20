@@ -33,6 +33,11 @@ public:
     ~AudioEngine() override;
 
     bool start(QString* error = nullptr);
+    // Output device choice (saved in settings under audio/device and audio/buffer)
+    static QStringList outputDevices();
+    bool restart(QString* error = nullptr);
+    int bufferSize() const { return m_bufferSize; }
+    double latencyMs() const { return m_sr > 0 ? 1000.0 * m_bufferSize / m_sr : 0.0; }
     // Prepares the engine for offline rendering only (no audio device is opened)
     void prepareOffline(float sampleRate = 48000.f);
     void shutdown();
@@ -132,6 +137,7 @@ private:
     void closeCapture();
     float m_sr = 48000.f;
     QString m_deviceName;
+    int m_bufferSize = 256;
     QString m_lastError;
 
     std::atomic<bool> m_playing { false };
