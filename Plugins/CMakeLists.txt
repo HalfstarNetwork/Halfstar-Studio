@@ -1,0 +1,173 @@
+# Halfstar Studio plugins
+#
+# Every folder below Plugins/<Category>/<PluginName>/ is a plugin, described by
+# <PluginName>.hsplugin (see Plugins/README.md). Plugins are built next to the
+# application, in <bin>/Plugins/<Category>/<PluginName>/, with the same layout.
+#
+#   Instruments/, Effects/  native VST3 plugins (usable in any VST3 host too)
+#   Tools/                  editor modules (composition tools, file formats)
+#   Content/                sound libraries, preset banks and project templates
+
+include_guard(GLOBAL)
+
+# Where plugins are staged: next to the executable, per configuration
+if(CMAKE_CONFIGURATION_TYPES)
+    set(HALFSTAR_PLUGINS_STAGE "${CMAKE_BINARY_DIR}/bin/$<CONFIG>/Plugins")
+else()
+    set(HALFSTAR_PLUGINS_STAGE "${CMAKE_BINARY_DIR}/bin/Plugins")
+endif()
+set(HALFSTAR_PLUGIN_TARGETS "" CACHE INTERNAL "")
+
+if(WIN32)
+    set(_vst3_arch "x86_64-win")
+elseif(APPLE)
+    set(_vst3_arch "MacOS")
+else()
+    set(_vst3_arch "${CMAKE_SYSTEM_PROCESSOR}-linux")
+endif()
+
+# ---------------------------------------------------------------------------
+# Halfstar Plugin Kit (header-only part)
+# ---------------------------------------------------------------------------
+add_library(halfstar_plugin_kit INTERFACE)
+target_include_directories(halfstar_plugin_kit INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/SDK/Include)
+
+# Copies a plugin's descriptor and Content/ folder to the stage
+function(_halfstar_stage_plugin target category folder)
+    set(_src ${CMAKE_CURRENT_SOURCE_DIR})
+    set(_dst "${HALFSTAR_PLUGINS_STAGE}/${category}/${folder}")
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${_dst}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_src}/${folder}.hsplugin" "${_dst}/${folder}.hsplugin"
+        VERBATIM)
+    if(EXISTS ${_src}/Content)
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${_src}/Content" "${_dst}/Content"
+            VERBATIM)
+    endif()
+endfunction()
+
+# halfstar_add_content_plugin(<Folder> CATEGORY <Category>)
+# A plugin made of files only (sounds, presets, templates)
+function(halfstar_add_content_plugin folder)
+    cmake_parse_arguments(A "" "CATEGORY" "" ${ARGN})
+    set(target "HsContent_${folder}")
+    add_custom_target(${target} ALL SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/${folder}.hsplugin)
+    set_target_properties(${target} PROPERTIES FOLDER "Plugins/${A_CATEGORY}")
+    _halfstar_stage_plugin(${target} ${A_CATEGORY} ${folder})
+    set(HALFSTAR_PLUGIN_TARGETS ${HALFSTAR_PLUGIN_TARGETS} ${target} CACHE INTERNAL "")
+endfunction()
+
+# ---------------------------------------------------------------------------
+# Native VST3 plugins
+# ---------------------------------------------------------------------------
+if(TARGET vst3host)
+    set(_sdk ${VST3_SDK_ROOT}/public.sdk/source)
+    # Plugin side of the VST3 SDK, built with the static C++ runtime so the
+    # plugins load in any host without extra DLLs.
+    add_library(halfstar_vst3_kit STATIC
+        ${_sdk}/main/pluginfactory.cpp
+        ${_sdk}/vst/vstsinglecomponenteffect.cpp
+        ${_sdk}/vst/vstcomponentbase.cpp
+        ${_sdk}/vst/vsteditcontroller.cpp
+        ${_sdk}/vst/vstparameters.cpp
+        ${_sdk}/vst/vstbus.cpp
+        ${_sdk}/vst/vstinitiids.cpp
+        ${_sdk}/vst/utility/stringconvert.cpp
+        ${_sdk}/common/commoniids.cpp
+        ${_sdk}/common/pluginview.cpp
+        ${_sdk}/common/commonstringconvert.cpp
+        ${VST3_SDK_ROOT}/base/source/timer.cpp
+        ${VST3_SDK_ROOT}/pluginterfaces/base/coreiids.cpp
+        ${VST3_SDK_ROOT}/pluginterfaces/base/funknown.cpp
+        ${VST3_SDK_ROOT}/pluginterfaces/base/ustring.cpp
+        ${VST3_SDK_ROOT}/base/source/fobject.cpp
+        ${VST3_SDK_ROOT}/base/source/fstring.cpp
+        ${VST3_SDK_ROOT}/base/source/fdebug.cpp
+        ${VST3_SDK_ROOT}/base/source/fstreamer.cpp
+        ${VST3_SDK_ROOT}/base/source/fbuffer.cpp
+        ${VST3_SDK_ROOT}/base/source/updatehandler.cpp
+        ${VST3_SDK_ROOT}/base/source/baseiids.cpp
+        ${VST3_SDK_ROOT}/base/thread/source/flock.cpp)
+    target_include_directories(halfstar_vst3_kit PUBLIC ${VST3_SDK_ROOT})
+    target_link_libraries(halfstar_vst3_kit PUBLIC halfstar_plugin_kit)
+    target_compile_definitions(halfstar_vst3_kit PUBLIC
+        $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>
+        HALFSTAR_PLUGIN_VERSION="${HALFSTAR_VERSION_STRING}")
+    set_target_properties(halfstar_vst3_kit PROPERTIES
+        CXX_STANDARD 17
+        POSITION_INDEPENDENT_CODE ON
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+        FOLDER "Plugins/SDK")
+    if(MSVC)
+        target_compile_options(halfstar_vst3_kit PRIVATE /w)
+    else()
+        target_compile_options(halfstar_vst3_kit PRIVATE -w)
+    endif()
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(halfstar_vst3_kit PUBLIC dl pthread)
+    endif()
+
+    set(HALFSTAR_KIT_WRAPPER ${CMAKE_CURRENT_SOURCE_DIR}/SDK/Source/Vst3Plugin.cpp)
+    if(WIN32)
+        set(_vst3_entry ${_sdk}/main/dllmain.cpp)
+    elseif(APPLE)
+        set(_vst3_entry ${_sdk}/main/macmain.cpp)
+    else()
+        set(_vst3_entry ${_sdk}/main/linuxmain.cpp)
+    endif()
+
+    # halfstar_add_vst3_plugin(<Folder> CATEGORY <Category> BUNDLE "<Bundle name>" SOURCES ...)
+    function(halfstar_add_vst3_plugin folder)
+        cmake_parse_arguments(A "" "CATEGORY;BUNDLE" "SOURCES" ${ARGN})
+        set(target "HsVst3_${folder}")
+        # The wrapper and the entry points are compiled into each module so their
+        # exported symbols (GetPluginFactory, InitDll/ModuleEntry) are kept.
+        add_library(${target} MODULE ${A_SOURCES} ${HALFSTAR_KIT_WRAPPER} ${_vst3_entry} ${_sdk}/main/moduleinit.cpp)
+        target_link_libraries(${target} PRIVATE halfstar_vst3_kit)
+        target_compile_definitions(${target} PRIVATE HALFSTAR_PLUGIN_VERSION="${HALFSTAR_VERSION_STRING}")
+        target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+        set(_bin "${HALFSTAR_PLUGINS_STAGE}/${A_CATEGORY}/${folder}/Binaries/${A_BUNDLE}.vst3/Contents/${_vst3_arch}")
+        set_target_properties(${target} PROPERTIES
+            OUTPUT_NAME "${A_BUNDLE}"
+            PREFIX ""
+            CXX_STANDARD 20
+            CXX_VISIBILITY_PRESET hidden
+            VISIBILITY_INLINES_HIDDEN ON
+            MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+            LIBRARY_OUTPUT_DIRECTORY "${_bin}"
+            FOLDER "Plugins/${A_CATEGORY}")
+        if(WIN32)
+            set_target_properties(${target} PROPERTIES SUFFIX ".vst3")
+            target_compile_definitions(${target} PRIVATE NOMINMAX _USE_MATH_DEFINES)
+        endif()
+        if(MSVC)
+            target_compile_options(${target} PRIVATE /W3 /permissive-)
+            # Release symbols stay in the build folder (crash analysis)
+            target_link_options(${target} PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
+        elseif(UNIX AND NOT APPLE)
+            target_link_options(${target} PRIVATE -Wl,--no-undefined)
+        endif()
+        _halfstar_stage_plugin(${target} ${A_CATEGORY} ${folder})
+        set(HALFSTAR_PLUGIN_TARGETS ${HALFSTAR_PLUGIN_TARGETS} ${target} CACHE INTERNAL "")
+    endfunction()
+endif()
+
+# ---------------------------------------------------------------------------
+# Plugins
+# ---------------------------------------------------------------------------
+file(GLOB _categories LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/*)
+foreach(_cat IN LISTS _categories)
+    get_filename_component(_catname ${_cat} NAME)
+    if(NOT IS_DIRECTORY ${_cat} OR _catname STREQUAL "SDK")
+        continue()
+    endif()
+    file(GLOB _plugins LIST_DIRECTORIES true ${_cat}/*)
+    foreach(_plugin IN LISTS _plugins)
+        if(EXISTS ${_plugin}/CMakeLists.txt)
+            add_subdirectory(${_plugin})
+        endif()
+    endforeach()
+endforeach()

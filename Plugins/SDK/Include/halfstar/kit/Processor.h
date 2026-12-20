@@ -1,0 +1,69 @@
+#pragma once
+// Halfstar Plugin Kit — the DSP side of a plugin.
+//
+// A plugin implements Processor (effects) or InstrumentProcessor (instruments).
+// The kit turns it into a VST3 plugin: parameters, state, buses and events are
+// handled for you. Processors never allocate in process().
+#include <algorithm>
+#include <vector>
+
+namespace halfstar::kit {
+
+struct NoteEvent {
+    int offset = 0;       // sample position inside the block
+    bool on = true;
+    int key = 60;
+    float velocity = 0.8f;
+    bool slide = false;   // glide into this note (sent on MIDI channel 2)
+    int voiceTag = 0;     // matches note-on and note-off
+};
+
+struct ProcessContext {
+    float sampleRate = 48000.f;
+    double bpm = 120.0;
+    double ppqPosition = 0.0;
+    bool playing = false;
+    const float* sideL = nullptr; // sidechain input, when connected
+    const float* sideR = nullptr;
+};
+
+class Processor {
+public:
+    virtual ~Processor() = default;
+    virtual void prepare(float sampleRate) = 0;
+    virtual void reset() {}
+    // L/R hold the input (effects) or silence (instruments) and receive the output.
+    virtual void process(float* L, float* R, int n, const float* params, const ProcessContext& ctx,
+                         const NoteEvent* events, int eventCount) = 0;
+    // Optional meter shown by hosts as a read-only parameter (e.g. gain reduction in dB)
+    virtual float meter() const { return 0.f; }
+};
+
+// Instruments: the kit splits the block at each event and calls noteOn/noteOff/render.
+class InstrumentProcessor : public Processor {
+public:
+    void prepare(float sampleRate) override { m_sr = sampleRate; reset(); }
+    void process(float* L, float* R, int n, const float* params, const ProcessContext& ctx,
+                 const NoteEvent* events, int eventCount) final {
+        m_p = params;
+        m_ctx = &ctx;
+        int pos = 0;
+        for (int i = 0; i < eventCount; ++i) {
+            const NoteEvent& e = events[i];
+            const int off = std::clamp(e.offset, 0, n);
+            if (off > pos) { render(L + pos, R + pos, off - pos); pos = off; }
+            if (e.on) noteOn(e); else noteOff(e);
+        }
+        if (pos < n) render(L + pos, R + pos, n - pos);
+    }
+
+protected:
+    virtual void noteOn(const NoteEvent& e) = 0;
+    virtual void noteOff(const NoteEvent& e) = 0;
+    virtual void render(float* L, float* R, int n) = 0; // adds into L/R
+    float m_sr = 48000.f;
+    const float* m_p = nullptr;
+    const ProcessContext* m_ctx = nullptr;
+};
+
+} // namespace halfstar::kit
