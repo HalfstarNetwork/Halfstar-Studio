@@ -18,6 +18,7 @@
 #include "Effects/HalfstarFilter/Source/FilterParams.h"
 #include "Effects/HalfstarLimiter/Source/LimiterParams.h"
 #include "Effects/HalfstarChorus/Source/ChorusParams.h"
+#include "Effects/HalfstarPitchCorrect/Source/PitchCorrectParams.h"
 
 namespace halfstar {
 
@@ -53,7 +54,8 @@ struct ParamInfo {
 };
 
 enum class InstrumentType { Sampler = 0, Bass808 = 1, Synth = 2, Vst3 = 3 };
-enum class EffectType { EQ = 0, Compressor, Reverb, Delay, Saturation, Filter, Limiter, Chorus, Vst3, Count };
+// Values are stored in projects: add new types at the end (before Count)
+enum class EffectType { EQ = 0, Compressor, Reverb, Delay, Saturation, Filter, Limiter, Chorus, Vst3, PitchCorrect, Count };
 
 const std::vector<ParamInfo>& instrumentParams(InstrumentType t);
 const std::vector<ParamInfo>& effectParams(EffectType t);

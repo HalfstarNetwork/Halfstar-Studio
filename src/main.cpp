@@ -5,6 +5,8 @@
 #include "MusicTools.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
+#include "vst/PluginHost.h"
+#include <cmath>
 #include "core/Presets.h"
 #include <QDir>
 #include "core/CrashHandler.h"
@@ -97,6 +99,33 @@ int main(int argc, char* argv[]) {
         bool found = false;
         for (auto& p : presets::list(kind)) if (p.name == QStringLiteral("Selftest") && !p.factory) { found = true; presets::remove(p); }
         check(found, "list user preset");
+        // Native VST3 plugin through the host: Pitch Correct pulls a sharp sine back to A4
+        {
+            const QString bundle = PluginManager::instance().nativeBundle(nativeProvides(EffectType::PitchCorrect));
+            QString perr;
+            auto plug = bundle.isEmpty() ? nullptr : PluginHost::load(bundle, false, 48000.f, 512, &perr);
+            check(plug != nullptr, "load native VST3 (Pitch Correct)");
+            if (plug) {
+                const auto& infos = effectParams(EffectType::PitchCorrect);
+                auto set = [&](int id, float v) { plug->setParameter(id, infos[size_t(id)].toNorm(v)); };
+                set(PitchP::Key, 9); set(PitchP::Scale, 0); set(PitchP::Speed, 0); set(PitchP::Amount, 1); set(PitchP::Mix, 1);
+                const double inHz = 440.0 * std::pow(2.0, 0.4 / 12.0); // 40 cents sharp
+                std::vector<float> l(512), r(512);
+                std::vector<float> out;
+                double ph = 0;
+                TransportInfo ti;
+                for (int b = 0; b < 300; ++b) {
+                    for (int i = 0; i < 512; ++i) { l[size_t(i)] = r[size_t(i)] = float(0.5 * std::sin(ph)); ph += 2 * M_PI * inHz / 48000.0; }
+                    plug->process(l.data(), r.data(), 512, {}, ti, nullptr, nullptr);
+                    if (b >= 150) out.insert(out.end(), l.begin(), l.end());
+                }
+                int crossings = 0;
+                for (size_t i = 1; i < out.size(); ++i) crossings += (out[i - 1] < 0) != (out[i] < 0);
+                const double hz = crossings / 2.0 / (double(out.size()) / 48000.0);
+                fprintf(stderr, "  pitch in %.1f Hz -> out %.1f Hz\n", inHz, hz);
+                check(std::abs(hz - 440.0) < 2.5, "pitch correction to A4");
+            }
+        }
         fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
         return failures ? 1 : 0;
     }

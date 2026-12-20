@@ -2,6 +2,7 @@
 #include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
+#include "core/PluginManager.h"
 #include "vst/PluginHost.h"
 #include "widgets/Knob.h"
 #include "widgets/Meter.h"
@@ -83,6 +84,8 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     for (int t = 0; t < int(EffectType::Count); ++t) {
         EffectType et = EffectType(t);
         if (et == EffectType::Vst3) continue;
+        // Only the effects whose plugin is installed and enabled
+        if (PluginManager::instance().nativeBundle(nativeProvides(et)).isEmpty()) continue;
         menu->addAction(effectName(et), this, [this, et] {
             auto& a = App::get();
             int uid = 0;
@@ -94,6 +97,19 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
                 e.uid = uid = a.project().newId();
                 e.type = et;
                 e.params = defaultValues(effectParams(et));
+                if (et == EffectType::PitchCorrect) {
+                    // Start in the project's key
+                    e.params[PitchP::Key] = float(a.project().scaleRoot);
+                    switch (a.project().scale) {
+                    case ScaleType::Major: e.params[PitchP::Scale] = 1; break;
+                    case ScaleType::Minor: e.params[PitchP::Scale] = 2; break;
+                    case ScaleType::HarmonicMinor: e.params[PitchP::Scale] = 3; break;
+                    case ScaleType::MinorPentatonic: e.params[PitchP::Scale] = 5; break;
+                    case ScaleType::Dorian: e.params[PitchP::Scale] = 6; break;
+                    case ScaleType::Phrygian: e.params[PitchP::Scale] = 7; break;
+                    default: e.params[PitchP::Scale] = 0; break;
+                    }
+                }
                 tr.effects.push_back(e);
                 ++a.project().structureVersion;
             }

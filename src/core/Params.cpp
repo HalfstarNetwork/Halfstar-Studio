@@ -112,6 +112,7 @@ const std::vector<ParamInfo>& effectParams(EffectType t) {
     static const std::vector<ParamInfo> filt = fromSpecs(params::filter());
     static const std::vector<ParamInfo> lim = fromSpecs(params::limiter());
     static const std::vector<ParamInfo> cho = fromSpecs(params::chorus());
+    static const std::vector<ParamInfo> pitch = fromSpecs(params::pitchCorrect());
     static const std::vector<ParamInfo> none = {};
     switch (t) {
     case EffectType::EQ: return eq;
@@ -122,6 +123,7 @@ const std::vector<ParamInfo>& effectParams(EffectType t) {
     case EffectType::Filter: return filt;
     case EffectType::Limiter: return lim;
     case EffectType::Chorus: return cho;
+    case EffectType::PitchCorrect: return pitch;
     default: return none;
     }
 }
@@ -147,6 +149,7 @@ QString effectName(EffectType t) {
     case EffectType::Limiter: return QStringLiteral("Limiter");
     case EffectType::Chorus: return QStringLiteral("Chorus");
     case EffectType::Vst3: return QStringLiteral("VST3 plugin");
+    case EffectType::PitchCorrect: return QStringLiteral("Pitch Correct");
     default: return {};
     }
 }

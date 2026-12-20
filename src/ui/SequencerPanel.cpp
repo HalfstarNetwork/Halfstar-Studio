@@ -4,6 +4,7 @@
 #include "Theme.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "widgets/Knob.h"
 #include "widgets/Meter.h"
@@ -290,8 +291,12 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
         a.commit(QStringLiteral("Add %1").arg(name));
     };
     addMenu->addAction(QStringLiteral("Sampler (drop a sound on it)"), this, [addInst] { addInst(InstrumentType::Sampler, QStringLiteral("Sampler")); });
-    addMenu->addAction(QStringLiteral("808"), this, [addInst] { addInst(InstrumentType::Bass808, QStringLiteral("808")); });
-    addMenu->addAction(QStringLiteral("Synth"), this, [addInst] { addInst(InstrumentType::Synth, QStringLiteral("Synth")); });
+    // Native instrument plugins, when enabled
+    auto& plugins = PluginManager::instance();
+    if (!plugins.nativeBundle(nativeProvides(InstrumentType::Bass808)).isEmpty())
+        addMenu->addAction(QStringLiteral("808"), this, [addInst] { addInst(InstrumentType::Bass808, QStringLiteral("808")); });
+    if (!plugins.nativeBundle(nativeProvides(InstrumentType::Synth)).isEmpty())
+        addMenu->addAction(QStringLiteral("Synth"), this, [addInst] { addInst(InstrumentType::Synth, QStringLiteral("Synth")); });
     addMenu->addSeparator();
     addMenu->addAction(QStringLiteral("VST3 plugin… (Browser › Plugins tab)"), this, [] {
         emit App::get().statusMessage(QStringLiteral("Open the Browser's \"Plugins\" tab and double-click an instrument."));
