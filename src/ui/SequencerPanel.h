@@ -10,8 +10,8 @@ namespace halfstar {
 
 class Knob;
 
-// Séquenceur pas à pas : une ligne par instrument, 16/32/64 pas.
-// Clic gauche : activer/désactiver · Clic droit : roll (x2, x3, x4…) · Molette : vélocité
+// Step sequencer: one row per instrument, 16 to 128 steps.
+// Left click: toggle · Right click: roll (x2, x3, x4…) · Wheel: velocity
 class StepRow : public QWidget {
     Q_OBJECT
 public:
@@ -28,7 +28,7 @@ private:
     int stepAt(int x) const;
     void setStep(int step, bool on);
     int m_channel;
-    int m_paintState = -1; // -1 : pas de glisser, 0/1 : état peint
+    int m_paintState = -1; // -1: not dragging, 0/1: state being painted
     bool m_changed = false;
 };
 

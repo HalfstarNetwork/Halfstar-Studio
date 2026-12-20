@@ -12,7 +12,7 @@ namespace halfstar {
 
 class PianoRollPanel;
 
-// Zone de notes (avec clavier collé à gauche)
+// Note area (with the keyboard pinned to the left)
 class PianoRollCanvas : public QWidget {
     Q_OBJECT
 public:
@@ -21,8 +21,8 @@ public:
     static constexpr int KEY_H = 14;
     static constexpr int KEYS_W = 58;
     double pxPerTick = 0.5;
-    int scrollX = 0;            // fourni par le panneau (clavier « collant »)
-    std::set<int> selection;    // indices dans la liste des notes du canal
+    int scrollX = 0;            // set by the panel (sticky keyboard)
+    std::set<int> selection;    // indices into the channel's note list
 
     int tickAt(double x) const { return int((x - KEYS_W) / pxPerTick); }
     int keyAt(double y) const { return 127 - int(y / KEY_H); }

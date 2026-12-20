@@ -92,7 +92,7 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
     const Channel* ch = pr.channel(a.selectedChannel());
     const int patLen = pat ? pat->lengthTicks() : TICKS_PER_BAR;
 
-    // Fond : lignes de touches (gamme en surbrillance)
+    // Background: key rows (scale highlighted)
     for (int key = 0; key < 128; ++key) {
         QRectF r(KEYS_W, yOf(key), width() - KEYS_W, KEY_H);
         if (!r.intersects(vis)) continue;
@@ -102,7 +102,7 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
         p.fillRect(r, c);
         if (key % 12 == 0) { p.setPen(t.gridMajor); p.drawLine(QPointF(KEYS_W, r.bottom()), QPointF(width(), r.bottom())); }
     }
-    // Grille verticale
+    // Vertical grid
     const int snap = std::max(1, m_panel->snapTicks());
     for (int tick = 0; xOf(tick) < width(); tick += std::min(snap, TICKS_PER_STEP)) {
         double x = xOf(tick);
@@ -111,10 +111,10 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
         p.setPen(c);
         p.drawLine(QPointF(x, vis.top()), QPointF(x, vis.bottom()));
     }
-    // Fin du pattern
+    // End of the pattern
     p.fillRect(QRectF(xOf(patLen), vis.top(), width() - xOf(patLen), vis.height()), QColor(0, 0, 0, t.dark ? 70 : 25));
 
-    // Notes des autres instruments (fantômes)
+    // Other instruments' notes (ghosts)
     if (pat) {
         for (auto& [cid, list] : pat->notes) {
             if (cid == a.selectedChannel()) continue;
@@ -124,7 +124,7 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
         }
     }
 
-    // Notes du canal
+    // Notes of the channel
     if (pat && ch) {
         p.setRenderHint(QPainter::Antialiasing);
         const QColor col = ch->color.isValid() ? ch->color : t.accent;
@@ -154,21 +154,21 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
         p.setRenderHint(QPainter::Antialiasing, false);
     }
 
-    // Sélection rectangulaire
+    // Rubber-band selection
     if (m_drag == Drag::Select) {
         p.setPen(QPen(t.accent, 1, Qt::DashLine));
         p.setBrush(QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 40));
         p.drawRect(QRectF(m_pressPos, m_curPos).normalized());
     }
 
-    // Tête de lecture
+    // Playhead
     if (a.engine().isPlaying() && !pr.songMode) {
         double x = xOf(int(a.engine().positionTicks()) % std::max(1, patLen));
         p.setPen(QPen(t.accent, 2));
         p.drawLine(QPointF(x, vis.top()), QPointF(x, vis.bottom()));
     }
 
-    // Clavier collé à gauche
+    // Keyboard pinned to the left
     const int kx = scrollX;
     for (int key = 0; key < 128; ++key) {
         QRectF r(kx, yOf(key), KEYS_W, KEY_H);
@@ -191,7 +191,7 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
 
     if (!ch) {
         p.setPen(t.textDim);
-        p.drawText(rect().adjusted(KEYS_W, 0, 0, 0), Qt::AlignCenter, QStringLiteral("Sélectionne un instrument dans le Séquenceur"));
+        p.drawText(rect().adjusted(KEYS_W, 0, 0, 0), Qt::AlignCenter, QStringLiteral("Select an instrument in the Sequencer"));
     }
 }
 
@@ -202,7 +202,7 @@ void PianoRollCanvas::mousePressEvent(QMouseEvent* e) {
     m_pressPos = m_curPos = pt;
     m_changed = false;
 
-    // Clic sur le clavier : pré-écoute
+    // Click on the keyboard: preview
     if (pt.x() < scrollX + KEYS_W) {
         m_drag = Drag::Keyboard;
         preview(keyAt(pt.y()), true);
@@ -234,7 +234,7 @@ void PianoRollCanvas::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (idx < 0) {
-        // Nouvelle note
+        // New note
         Note n;
         n.start = std::max(0, (tickAt(pt.x()) / m_panel->snapTicks()) * m_panel->snapTicks());
         n.key = m_panel->snapKey(keyAt(pt.y()));
@@ -406,11 +406,11 @@ void PianoRollCanvas::keyPressEvent(QKeyEvent* e) {
 }
 
 // ===========================================================================
-// Vélocité
+// Velocity
 // ===========================================================================
 VelocityLane::VelocityLane(PianoRollCanvas* canvas) : QWidget(nullptr), m_canvas(canvas) {
     setFixedHeight(70);
-    setToolTip(QStringLiteral("Vélocité (force) des notes : clique ou glisse pour la régler"));
+    setToolTip(QStringLiteral("Note velocity: click or drag to adjust"));
     connect(&App::get(), &App::projectChanged, this, qOverload<>(&QWidget::update));
     connect(&App::get(), &App::patternChanged, this, qOverload<>(&QWidget::update));
     connect(&App::get(), &App::channelSelected, this, qOverload<>(&QWidget::update));
@@ -424,7 +424,7 @@ void VelocityLane::paintEvent(QPaintEvent*) {
     p.fillRect(QRect(0, 0, PianoRollCanvas::KEYS_W, height()), t.panel);
     p.setPen(t.textDim);
     QFont f = p.font(); f.setPointSizeF(8); p.setFont(f);
-    p.drawText(QRect(4, 0, PianoRollCanvas::KEYS_W - 6, height()), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("Vélocité"));
+    p.drawText(QRect(4, 0, PianoRollCanvas::KEYS_W - 6, height()), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("Velocity"));
     auto g = a.project().lock();
     Pattern* pat = a.project().pattern(a.currentPattern());
     const Channel* ch = a.project().channel(a.selectedChannel());
@@ -463,10 +463,10 @@ void VelocityLane::edit(QPointF pt) {
 
 void VelocityLane::mousePressEvent(QMouseEvent* e) { m_changed = false; edit(e->position()); }
 void VelocityLane::mouseMoveEvent(QMouseEvent* e) { if (e->buttons() & Qt::LeftButton) edit(e->position()); }
-void VelocityLane::mouseReleaseEvent(QMouseEvent*) { if (m_changed) App::get().commit(QStringLiteral("Vélocité")); }
+void VelocityLane::mouseReleaseEvent(QMouseEvent*) { if (m_changed) App::get().commit(QStringLiteral("Velocity")); }
 
 // ===========================================================================
-// Panneau
+// Panel
 // ===========================================================================
 PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     auto& a = App::get();
@@ -480,36 +480,36 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     bar->addWidget(m_channelLabel);
     bar->addSpacing(12);
     auto lab = [this](const QString& s) { auto* l = new QLabel(s, this); l->setProperty("dim", true); return l; };
-    bar->addWidget(lab(QStringLiteral("Grille")));
+    bar->addWidget(lab(QStringLiteral("Snap")));
     m_snap = new QComboBox(this);
-    m_snap->addItem(QStringLiteral("1/4 (temps)"), PPQ);
+    m_snap->addItem(QStringLiteral("1/4 (beat)"), PPQ);
     m_snap->addItem(QStringLiteral("1/8"), PPQ / 2);
-    m_snap->addItem(QStringLiteral("1/16 (pas)"), PPQ / 4);
+    m_snap->addItem(QStringLiteral("1/16 (step)"), PPQ / 4);
     m_snap->addItem(QStringLiteral("1/32"), PPQ / 8);
-    m_snap->addItem(QStringLiteral("1/8 triolet"), PPQ / 3);
-    m_snap->addItem(QStringLiteral("1/16 triolet"), PPQ / 6);
-    m_snap->addItem(QStringLiteral("1/32 triolet"), PPQ / 12);
-    m_snap->addItem(QStringLiteral("Libre"), 1);
+    m_snap->addItem(QStringLiteral("1/8 triplet"), PPQ / 3);
+    m_snap->addItem(QStringLiteral("1/16 triplet"), PPQ / 6);
+    m_snap->addItem(QStringLiteral("1/32 triplet"), PPQ / 12);
+    m_snap->addItem(QStringLiteral("Off"), 1);
     m_snap->setCurrentIndex(2);
     bar->addWidget(m_snap);
     bar->addSpacing(8);
-    bar->addWidget(lab(QStringLiteral("Gamme")));
+    bar->addWidget(lab(QStringLiteral("Scale")));
     m_root = new QComboBox(this);
     for (int k = 0; k < 12; ++k) m_root->addItem(noteName(k).chopped(1), k);
     m_scale = new QComboBox(this);
     for (int s = 0; s < int(ScaleType::Count); ++s) m_scale->addItem(scaleName(ScaleType(s)), s);
     bar->addWidget(m_root);
     bar->addWidget(m_scale);
-    m_lockScale = new QCheckBox(QStringLiteral("Rester dans la gamme"), this);
-    m_lockScale->setToolTip(QStringLiteral("Les nouvelles notes se placent automatiquement sur les notes de la gamme"));
+    m_lockScale = new QCheckBox(QStringLiteral("Snap to scale"), this);
+    m_lockScale->setToolTip(QStringLiteral("New notes always land on notes of the scale"));
     bar->addWidget(m_lockScale);
     m_slide = new QCheckBox(QStringLiteral("Slide"), this);
-    m_slide->setToolTip(QStringLiteral("Les nouvelles notes glissent depuis la précédente (808). Double-clic sur une note pour basculer."));
+    m_slide->setToolTip(QStringLiteral("New notes glide from the previous one (808). Double-click a note to toggle."));
     bar->addWidget(m_slide);
     bar->addStretch(1);
     auto* zoomOut = new QToolButton(this); zoomOut->setIcon(Icons::get(Icons::Id::ZoomOut)); zoomOut->setProperty("flat", true);
     auto* zoomIn = new QToolButton(this); zoomIn->setIcon(Icons::get(Icons::Id::ZoomIn)); zoomIn->setProperty("flat", true);
-    zoomOut->setToolTip(QStringLiteral("Dézoomer")); zoomIn->setToolTip(QStringLiteral("Zoomer"));
+    zoomOut->setToolTip(QStringLiteral("Zoom out")); zoomIn->setToolTip(QStringLiteral("Zoom in"));
     bar->addWidget(zoomOut);
     bar->addWidget(zoomIn);
     root->addLayout(bar);
@@ -524,8 +524,8 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     m_velocity = new VelocityLane(m_canvas);
     root->addWidget(m_velocity);
 
-    auto* help = new QLabel(QStringLiteral("Clic : poser/déplacer · Bord droit : durée · Clic droit : effacer · Maj+glisser : sélection · "
-                                           "Ctrl+C/V/D : copier/coller/dupliquer · ↑↓ : transposer · Double-clic : slide"), this);
+    auto* help = new QLabel(QStringLiteral("Click: add/move · Right edge: length · Right click: delete · Shift+drag: select · "
+                                           "Ctrl+C/V/D: copy/paste/duplicate · ↑↓: transpose · Double-click: slide"), this);
     help->setProperty("dim", true);
     root->addWidget(help);
 
@@ -547,7 +547,7 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
         auto& a = App::get();
         { auto g = a.project().lock(); a.project().scaleRoot = m_root->currentData().toInt(); a.project().scale = ScaleType(m_scale->currentData().toInt()); }
         m_canvas->update();
-        a.commit(QStringLiteral("Gamme"));
+        a.commit(QStringLiteral("Scale"));
     };
     connect(m_root, &QComboBox::activated, this, scaleChanged);
     connect(m_scale, &QComboBox::activated, this, scaleChanged);
@@ -562,7 +562,7 @@ void PianoRollPanel::refreshHeader() {
     auto& a = App::get();
     auto g = a.project().lock();
     const Channel* c = a.project().channel(a.selectedChannel());
-    m_channelLabel->setText(c ? c->name : QStringLiteral("Aucun instrument"));
+    m_channelLabel->setText(c ? c->name : QStringLiteral("No instrument"));
     QSignalBlocker b1(m_root), b2(m_scale);
     m_root->setCurrentIndex(a.project().scaleRoot);
     m_scale->setCurrentIndex(int(a.project().scale));

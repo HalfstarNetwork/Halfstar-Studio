@@ -36,7 +36,7 @@ static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
 StepRow::StepRow(int channelId, QWidget* parent) : QWidget(parent), m_channel(channelId) {
     setMinimumHeight(ROW_H);
     setMouseTracking(true);
-    setToolTip(QStringLiteral("Clic : pas on/off · Clic droit : roll (x2, x3 triolet, x4…) · Molette : vélocité"));
+    setToolTip(QStringLiteral("Click: step on/off · Right click: roll (x2, x3 triplet, x4…) · Wheel: velocity"));
     connect(&App::get(), &App::projectChanged, this, qOverload<>(&QWidget::update));
     connect(&App::get(), &App::patternChanged, this, [this] { updateGeometry(); update(); });
     connect(&Theme::instance(), &Theme::changed, this, qOverload<>(&QWidget::update));
@@ -57,7 +57,7 @@ int StepRow::defaultKey(int channelId) {
     if (!c) return 60;
     switch (c->type) {
     case InstrumentType::Sampler: return c->params.size() > size_t(SamplerP::RootKey) ? int(c->params[SamplerP::RootKey]) : 60;
-    case InstrumentType::Bass808: return 24 + 12 + p.scaleRoot; // racine de la gamme, octave grave
+    case InstrumentType::Bass808: return 24 + 12 + p.scaleRoot; // scale root, low octave
     default: return 60 + p.scaleRoot - (p.scaleRoot > 6 ? 12 : 0);
     }
 }
@@ -99,13 +99,13 @@ void StepRow::paintEvent(QPaintEvent*) {
     const auto& notes = it != p->notes.end() ? it->second : empty;
     const QColor col = ch->color.isValid() ? ch->color : t.accent;
 
-    // pas joué
+    // step being played
     int playStep = -1;
     if (a.engine().isPlaying() && !a.project().songMode)
         playStep = int(a.engine().positionTicks()) / TICKS_PER_STEP;
 
     for (int s = 0; s < p->lengthSteps; ++s) {
-        // petit espace supplémentaire entre chaque groupe de 4 pas (lecture des temps)
+        // one cell per step
         QRectF r(4 + s * STEP_W + 1, 5, STEP_W - 3, ROW_H - 10);
         const bool strong = (s / 4) % 2 == 0;
         const Note* on = nullptr;
@@ -120,7 +120,7 @@ void StepRow::paintEvent(QPaintEvent*) {
         }
         pa.drawRoundedRect(r, 2.5, 2.5);
         if (on) {
-            // liseré clair en haut pour un rendu net
+            // thin highlight on top for a crisp look
             pa.setBrush(QColor(255, 255, 255, 40));
             pa.drawRoundedRect(QRectF(r.left(), r.top(), r.width(), 2), 1, 1);
         }
@@ -136,7 +136,7 @@ void StepRow::paintEvent(QPaintEvent*) {
                 pa.drawRect(QRectF(r.left() + 2 + k * w + 0.5, r.bottom() - 4, std::max(1.0, w - 1.5), 2));
         }
     }
-    // notes hors grille (posées au piano roll) : petits traits
+    // off-grid notes (from the piano roll): small marks
     pa.setPen(QPen(t.text, 2));
     for (auto& n : notes) {
         if (n.start % TICKS_PER_STEP == 0) continue;
@@ -192,7 +192,7 @@ void StepRow::mouseMoveEvent(QMouseEvent* e) {
 }
 
 void StepRow::mouseReleaseEvent(QMouseEvent*) {
-    if (m_paintState >= 0 && m_changed) App::get().commit(QStringLiteral("Séquenceur"));
+    if (m_paintState >= 0 && m_changed) App::get().commit(QStringLiteral("Sequencer"));
     m_paintState = -1;
     emit App::get().patternChanged(App::get().currentPattern());
 }
@@ -211,7 +211,7 @@ void StepRow::wheelEvent(QWheelEvent* e) {
                 changed = true;
             }
     }
-    if (changed) { update(); a.commit(QStringLiteral("Vélocité")); e->accept(); }
+    if (changed) { update(); a.commit(QStringLiteral("Velocity")); e->accept(); }
     else e->ignore();
 }
 
@@ -225,34 +225,34 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
     root->setContentsMargins(10, 8, 10, 8);
     root->setSpacing(8);
 
-    // En-tête : pattern courant
+    // Header: current pattern
     auto* head = new QHBoxLayout;
     head->setSpacing(6);
     m_name = new QLineEdit(this);
     m_name->setMaximumWidth(180);
-    m_name->setToolTip(QStringLiteral("Nom du pattern"));
+    m_name->setToolTip(QStringLiteral("Pattern name"));
     head->addWidget(m_name);
     auto* newPat = new QPushButton(Icons::get(Icons::Id::Plus), QStringLiteral("Pattern"), this);
-    newPat->setToolTip(QStringLiteral("Créer un nouveau pattern vide"));
-    auto* dupPat = new QPushButton(Icons::get(Icons::Id::Copy), QStringLiteral("Dupliquer"), this);
-    dupPat->setToolTip(QStringLiteral("Copier ce pattern (pour faire une variation)"));
+    newPat->setToolTip(QStringLiteral("Create a new empty pattern"));
+    auto* dupPat = new QPushButton(Icons::get(Icons::Id::Copy), QStringLiteral("Duplicate"), this);
+    dupPat->setToolTip(QStringLiteral("Copy this pattern (to make a variation)"));
     head->addWidget(newPat);
     head->addWidget(dupPat);
     head->addSpacing(12);
-    auto* lenLab = new QLabel(QStringLiteral("Longueur"), this);
+    auto* lenLab = new QLabel(QStringLiteral("Length"), this);
     lenLab->setProperty("dim", true);
     head->addWidget(lenLab);
     m_length = new QComboBox(this);
-    m_length->addItem(QStringLiteral("1 mesure (16 pas)"), 16);
-    m_length->addItem(QStringLiteral("2 mesures (32 pas)"), 32);
-    m_length->addItem(QStringLiteral("4 mesures (64 pas)"), 64);
-    m_length->addItem(QStringLiteral("8 mesures (128 pas)"), 128);
+    m_length->addItem(QStringLiteral("1 bar (16 steps)"), 16);
+    m_length->addItem(QStringLiteral("2 bars (32 steps)"), 32);
+    m_length->addItem(QStringLiteral("4 bars (64 steps)"), 64);
+    m_length->addItem(QStringLiteral("8 bars (128 steps)"), 128);
     head->addWidget(m_length);
     m_swing = new Knob(this);
     ParamInfo sw; sw.name = "Swing"; sw.min = 0; sw.max = 1; sw.def = 0; sw.unit = "%";
     m_swing->setInfo(sw, QStringLiteral("Swing"));
     m_swing->setCompact(true);
-    m_swing->setToolTip(QStringLiteral("Swing : décale légèrement les contretemps (groove)"));
+    m_swing->setToolTip(QStringLiteral("Swing: delays the off-beat steps slightly (groove)"));
     auto* swLab = new QLabel(QStringLiteral("Swing"), this);
     swLab->setProperty("dim", true);
     head->addWidget(swLab);
@@ -276,14 +276,14 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
         }
         a.notifyChanged(true);
         a.selectChannel(id);
-        a.commit(QStringLiteral("Ajouter %1").arg(name));
+        a.commit(QStringLiteral("Add %1").arg(name));
     };
-    addMenu->addAction(QStringLiteral("Sampler (glisse un son dessus)"), this, [addInst] { addInst(InstrumentType::Sampler, QStringLiteral("Sampler")); });
+    addMenu->addAction(QStringLiteral("Sampler (drop a sound on it)"), this, [addInst] { addInst(InstrumentType::Sampler, QStringLiteral("Sampler")); });
     addMenu->addAction(QStringLiteral("808"), this, [addInst] { addInst(InstrumentType::Bass808, QStringLiteral("808")); });
-    addMenu->addAction(QStringLiteral("Synthé"), this, [addInst] { addInst(InstrumentType::Synth, QStringLiteral("Synthé")); });
+    addMenu->addAction(QStringLiteral("Synth"), this, [addInst] { addInst(InstrumentType::Synth, QStringLiteral("Synth")); });
     addMenu->addSeparator();
-    addMenu->addAction(QStringLiteral("Plugin VST3… (onglet Plugins du Navigateur)"), this, [] {
-        emit App::get().statusMessage(QStringLiteral("Ouvre l'onglet « Plugins » du Navigateur et double-clique sur un instrument."));
+    addMenu->addAction(QStringLiteral("VST3 plugin… (Browser › Plugins tab)"), this, [] {
+        emit App::get().statusMessage(QStringLiteral("Open the Browser's \"Plugins\" tab and double-click an instrument."));
     });
     addBtn->setMenu(addMenu);
     head->addWidget(addBtn);
@@ -304,7 +304,7 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
         auto& a = App::get();
         { auto g = a.project().lock(); if (auto* p = a.project().pattern(a.currentPattern())) p->name = m_name->text(); }
         emit a.projectChanged();
-        a.commit(QStringLiteral("Renommer le pattern"));
+        a.commit(QStringLiteral("Rename pattern"));
     });
     connect(newPat, &QPushButton::clicked, this, [] {
         auto& a = App::get();
@@ -312,7 +312,7 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
         { auto g = a.project().lock(); id = a.project().addPattern().id; }
         a.setCurrentPattern(id);
         emit a.projectChanged();
-        a.commit(QStringLiteral("Nouveau pattern"));
+        a.commit(QStringLiteral("New pattern"));
     });
     connect(dupPat, &QPushButton::clicked, this, [] {
         auto& a = App::get();
@@ -323,21 +323,21 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
             if (!src) return;
             Pattern copy = *src;
             copy.id = a.project().newId();
-            copy.name = src->name + QStringLiteral(" (copie)");
+            copy.name = src->name + QStringLiteral(" (copy)");
             copy.color = Project::paletteColor(int(a.project().patterns.size()) + 5);
             a.project().patterns.push_back(copy);
             id = copy.id;
         }
         a.setCurrentPattern(id);
         emit a.projectChanged();
-        a.commit(QStringLiteral("Dupliquer le pattern"));
+        a.commit(QStringLiteral("Duplicate pattern"));
     });
     connect(m_length, &QComboBox::activated, this, [this](int i) {
         auto& a = App::get();
         { auto g = a.project().lock(); if (auto* p = a.project().pattern(a.currentPattern())) p->lengthSteps = m_length->itemData(i).toInt(); }
         emit a.patternChanged(a.currentPattern());
         emit a.projectChanged();
-        a.commit(QStringLiteral("Longueur du pattern"));
+        a.commit(QStringLiteral("Pattern length"));
     });
     connect(m_swing, &Knob::valueChanged, this, [](float v) {
         auto& a = App::get();
@@ -347,7 +347,7 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
     connect(m_swing, &Knob::editingFinished, this, [] { App::get().commit(QStringLiteral("Swing")); });
 
     connect(&a, &App::projectChanged, this, [this] {
-        // Reconstruit les lignes seulement si la liste des canaux a changé
+        // Rebuild the rows only when the channel list changed
         auto& a = App::get();
         int n;
         { auto g = a.project().lock(); n = int(a.project().channels.size()); }
@@ -370,7 +370,7 @@ void SequencerPanel::refreshHeader() {
     if (!m_name->hasFocus()) m_name->setText(p->name);
     int idx = m_length->findData(p->lengthSteps);
     QSignalBlocker b(m_length);
-    if (idx < 0) { m_length->addItem(QStringLiteral("%1 pas").arg(p->lengthSteps), p->lengthSteps); idx = m_length->count() - 1; }
+    if (idx < 0) { m_length->addItem(QStringLiteral("%1 steps").arg(p->lengthSteps), p->lengthSteps); idx = m_length->count() - 1; }
     m_length->setCurrentIndex(idx);
     m_swing->setValue(p->swing);
 }
@@ -397,11 +397,11 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     mute->setIconSize(QSize(13, 13));
     mute->setFixedSize(22, 22);
     mute->setProperty("flat", true);
-    mute->setToolTip(QStringLiteral("Couper ce son"));
+    mute->setToolTip(QStringLiteral("Mute this sound"));
     connect(mute, &QToolButton::toggled, row, [channelId](bool on) {
         auto& a = App::get();
         { auto g = a.project().lock(); if (auto* c = a.project().channel(channelId)) c->muted = on; }
-        a.commit(QStringLiteral("Muet"));
+        a.commit(QStringLiteral("Mute"));
     });
     l->addWidget(mute);
 
@@ -410,7 +410,7 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     btn->setFixedHeight(24);
     btn->setCheckable(true);
     btn->setChecked(a.selectedChannel() == channelId);
-    btn->setToolTip(QStringLiteral("Clic : réglages de l'instrument · Clic droit : options · Glisse un son ici pour le remplacer"));
+    btn->setToolTip(QStringLiteral("Click: instrument settings · Right click: options"));
     btn->setStyleSheet(QStringLiteral("QPushButton{border-left:3px solid %1;text-align:left;padding-left:8px;}"
                                       "QPushButton:checked{color:%2;}").arg(color.name(), Theme::c().text.name()));
     connect(btn, &QPushButton::clicked, row, [channelId] { App::get().selectChannel(channelId); });
@@ -418,33 +418,33 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     connect(btn, &QPushButton::customContextMenuRequested, row, [btn, channelId](const QPoint& pos) {
         auto& a = App::get();
         QMenu m;
-        m.addAction(QStringLiteral("Renommer…"), [channelId] {
+        m.addAction(QStringLiteral("Rename…"), [channelId] {
             auto& a = App::get();
             QString cur;
             { auto g = a.project().lock(); cur = a.project().channel(channelId)->name; }
             bool ok;
-            QString n = QInputDialog::getText(nullptr, QStringLiteral("Renommer"), QStringLiteral("Nom :"), QLineEdit::Normal, cur, &ok);
+            QString n = QInputDialog::getText(nullptr, QStringLiteral("Rename"), QStringLiteral("Name:"), QLineEdit::Normal, cur, &ok);
             if (!ok || n.isEmpty()) return;
             { auto g = a.project().lock(); a.project().channel(channelId)->name = n; }
             emit a.projectChanged();
-            a.commit(QStringLiteral("Renommer"));
+            a.commit(QStringLiteral("Rename"));
             emit a.channelSelected(channelId);
         });
-        m.addAction(QStringLiteral("Couleur…"), [channelId] {
+        m.addAction(QStringLiteral("Color…"), [channelId] {
             auto& a = App::get();
-            QColor c = QColorDialog::getColor(Qt::white, nullptr, QStringLiteral("Couleur"));
+            QColor c = QColorDialog::getColor(Qt::white, nullptr, QStringLiteral("Color"));
             if (!c.isValid()) return;
             { auto g = a.project().lock(); a.project().channel(channelId)->color = c; }
-            a.commit(QStringLiteral("Couleur"));
+            a.commit(QStringLiteral("Color"));
             emit a.channelSelected(channelId);
         });
-        m.addAction(QStringLiteral("Vider ce pattern pour ce son"), [channelId] {
+        m.addAction(QStringLiteral("Clear this sound in the pattern"), [channelId] {
             auto& a = App::get();
             { auto g = a.project().lock(); if (auto* p = a.project().pattern(a.currentPattern())) p->notes.erase(channelId); }
             emit a.patternChanged(a.currentPattern());
-            a.commit(QStringLiteral("Vider"));
+            a.commit(QStringLiteral("Clear"));
         });
-        m.addAction(QStringLiteral("Dupliquer"), [channelId] {
+        m.addAction(QStringLiteral("Duplicate"), [channelId] {
             auto& a = App::get();
             int id;
             {
@@ -458,14 +458,14 @@ QWidget* SequencerPanel::makeRow(int channelId) {
             }
             a.notifyChanged(true);
             a.selectChannel(id);
-            a.commit(QStringLiteral("Dupliquer"));
+            a.commit(QStringLiteral("Duplicate"));
         });
         m.addSeparator();
-        m.addAction(QStringLiteral("Supprimer"), [channelId] {
+        m.addAction(QStringLiteral("Delete"), [channelId] {
             auto& a = App::get();
             { auto g = a.project().lock(); a.project().removeChannel(channelId); }
             a.notifyChanged(true);
-            a.commit(QStringLiteral("Supprimer l'instrument"));
+            a.commit(QStringLiteral("Delete instrument"));
         });
         m.exec(btn->mapToGlobal(pos));
         (void)a;
@@ -479,7 +479,7 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     l->addWidget(vol);
     auto* pan = new Knob(row);
     pan->setCompact(true);
-    pan->bind(QStringLiteral("ch/%1/pan").arg(channelId), QStringLiteral("Panoramique"));
+    pan->bind(QStringLiteral("ch/%1/pan").arg(channelId), QStringLiteral("Pan"));
     l->addWidget(pan);
 
     auto* trk = new QSpinBox(row);
@@ -487,11 +487,11 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     trk->setValue(track);
     trk->setFixedSize(36, 24);
     trk->setAlignment(Qt::AlignCenter);
-    trk->setToolTip(QStringLiteral("Piste de la Table de mixage (0 = Master)"));
+    trk->setToolTip(QStringLiteral("Mixer insert track (0 = Master)"));
     connect(trk, &QSpinBox::valueChanged, row, [channelId](int v) {
         auto& a = App::get();
         { auto g = a.project().lock(); if (auto* c = a.project().channel(channelId)) c->mixerTrack = std::min(v, int(a.project().mixer.size()) - 1); }
-        a.commit(QStringLiteral("Routage"));
+        a.commit(QStringLiteral("Routing"));
     });
     l->addWidget(trk);
 

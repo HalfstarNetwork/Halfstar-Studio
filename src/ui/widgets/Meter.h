@@ -4,7 +4,7 @@
 
 namespace halfstar {
 
-// Horloge commune de rafraîchissement de l'interface (~30 i/s)
+// Shared UI refresh clock (~30 fps)
 class UiClock : public QObject {
     Q_OBJECT
 public:
@@ -15,12 +15,12 @@ private:
     UiClock();
 };
 
-// Vu-mètre stéréo (crêtes, en dB), vertical ou horizontal
+// Stereo peak meter (dB), vertical or horizontal
 class Meter : public QWidget {
     Q_OBJECT
 public:
     explicit Meter(QWidget* parent = nullptr, Qt::Orientation o = Qt::Vertical);
-    // Source des niveaux : renvoie la crête linéaire du canal 0/1
+    // Level source: returns the linear peak of channel 0/1
     void setSource(std::function<float(int)> src) { m_src = std::move(src); }
     QSize sizeHint() const override;
 

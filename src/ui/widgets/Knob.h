@@ -1,6 +1,6 @@
 #pragma once
-// Bouton rotatif. Peut être lié à un paramètre du projet (identifiant texte,
-// cf. resolveParam) : il se met alors à jour seul et gère l'automation.
+// Rotary knob. Can be bound to a project parameter (text id, see
+// resolveParam): it then refreshes itself and offers automation.
 #include "core/Params.h"
 #include <QWidget>
 
@@ -11,11 +11,11 @@ class Knob : public QWidget {
 public:
     explicit Knob(QWidget* parent = nullptr);
 
-    // Mode « paramètre du projet »
+    // Project-parameter mode
     void bind(const QString& paramId, const QString& label = {});
     QString paramId() const { return m_paramId; }
 
-    // Mode autonome
+    // Standalone mode
     void setInfo(const ParamInfo& info, const QString& label);
     void setValue(float v, bool emitSignal = false);
     float value() const { return m_value; }
@@ -25,7 +25,7 @@ public:
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override { return sizeHint(); }
 
-    void refresh(); // relit la valeur depuis le projet
+    void refresh(); // re-reads the value from the project
 
 signals:
     void valueChanged(float v);

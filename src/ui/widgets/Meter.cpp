@@ -60,7 +60,7 @@ void Meter::paintEvent(QPaintEvent*) {
         p.fillRect(v ? QRect(c * thick, height() - h, thick - 1, 2) : QRect(h, c * thick, 2, thick - 1),
                    m_hold[c] >= zeroDb ? t.meterHigh : t.text);
     }
-    // repère 0 dB
+    // 0 dB mark
     int z = int(zeroDb * len);
     p.setPen(QColor(255, 255, 255, 60));
     if (v) p.drawLine(0, height() - z, width(), height() - z);

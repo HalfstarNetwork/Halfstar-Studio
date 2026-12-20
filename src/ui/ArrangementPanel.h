@@ -11,7 +11,7 @@ namespace halfstar {
 
 class ArrangementPanel;
 
-// Vue de l'arrangement : pistes, règle, clips de patterns / audio / automation
+// Arrangement view: tracks, ruler, pattern / audio / automation clips
 class ArrangementCanvas : public QWidget {
     Q_OBJECT
 public:

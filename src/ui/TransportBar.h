@@ -8,7 +8,7 @@ class QToolButton;
 
 namespace halfstar {
 
-// Barre de transport en haut de la fenêtre : lecture, tempo, mode, pattern courant
+// Transport bar at the top of the window: playback, tempo, mode, current pattern
 class TransportBar : public QWidget {
     Q_OBJECT
 public:

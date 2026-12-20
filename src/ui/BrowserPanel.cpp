@@ -31,12 +31,11 @@ int BrowserPanel::addSampleChannel(const QString& path) {
         auto g = a.project().lock();
         Channel& c = a.project().addChannel(InstrumentType::Sampler, QFileInfo(path).completeBaseName());
         c.samplePath = path;
-        // Une boucle longue ne doit pas être coupée par le mode one-shot désactivé : on garde one-shot
         id = c.id;
     }
     a.notifyChanged(true);
     a.selectChannel(id);
-    a.commit(QStringLiteral("Ajouter « %1 »").arg(QFileInfo(path).completeBaseName()));
+    a.commit(QStringLiteral("Add \"%1\"").arg(QFileInfo(path).completeBaseName()));
     return id;
 }
 
@@ -52,7 +51,7 @@ int BrowserPanel::addPluginChannel(const QString& path, const QString& name) {
     }
     a.notifyChanged(true);
     a.selectChannel(id);
-    a.commit(QStringLiteral("Ajouter le plugin %1").arg(name));
+    a.commit(QStringLiteral("Add plugin %1").arg(name));
     if (!a.engine().channelPlugin(id))
         QMessageBox::warning(nullptr, QStringLiteral("Plugin"), a.engine().lastError());
     return id;
@@ -70,15 +69,15 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     sl->setContentsMargins(0, 6, 0, 0);
     m_places = new QComboBox(sounds);
     auto add = [this](const QString& name, const QString& path) { if (!path.isEmpty()) m_places->addItem(name, path); };
-    add(QStringLiteral("Kit de base Halfstar"), App::kitDir());
-    add(QStringLiteral("Mes enregistrements"), App::get().engine().recordingsDir());
-    add(QStringLiteral("Musique"), QStandardPaths::writableLocation(QStandardPaths::MusicLocation));
-    add(QStringLiteral("Téléchargements"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    add(QStringLiteral("Halfstar starter kit"), App::kitDir());
+    add(QStringLiteral("My recordings"), App::get().engine().recordingsDir());
+    add(QStringLiteral("Music"), QStandardPaths::writableLocation(QStandardPaths::MusicLocation));
+    add(QStringLiteral("Downloads"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
     add(QStringLiteral("Documents"), QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
-    add(QStringLiteral("Bureau"), QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
+    add(QStringLiteral("Desktop"), QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
     const QString custom = QSettings().value("browser/custom").toString();
     if (!custom.isEmpty()) add(QFileInfo(custom).fileName(), custom);
-    m_places->addItem(QStringLiteral("Choisir un dossier…"), QString());
+    m_places->addItem(QStringLiteral("Choose a folder…"), QString());
     sl->addWidget(m_places);
 
     m_model = new QFileSystemModel(this);
@@ -92,18 +91,18 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     m_tree->setDragEnabled(true);
     m_tree->setDragDropMode(QAbstractItemView::DragOnly);
     m_tree->setAnimated(true);
-    m_tree->setToolTip(QStringLiteral("Clic : écouter · Double-clic : ajouter au séquenceur · Glisser vers l'Arrangement : clip audio"));
+    m_tree->setToolTip(QStringLiteral("Click: preview · Double-click: add to the sequencer · Drag to the Arrangement: audio clip"));
     sl->addWidget(m_tree, 1);
-    auto* hint = new QLabel(QStringLiteral("Clic = écouter · Double-clic = ajouter\nGlisse un son vers le Séquenceur ou l'Arrangement"), sounds);
+    auto* hint = new QLabel(QStringLiteral("Click to preview · Double-click to add\nDrag a sound onto the Sequencer or the Arrangement"), sounds);
     hint->setProperty("dim", true);
     hint->setWordWrap(true);
     sl->addWidget(hint);
-    tabs->addTab(sounds, QStringLiteral("Sons"));
+    tabs->addTab(sounds, QStringLiteral("Sounds"));
 
     connect(m_places, &QComboBox::activated, this, [this](int i) {
         QString path = m_places->itemData(i).toString();
         if (path.isEmpty()) {
-            path = QFileDialog::getExistingDirectory(this, QStringLiteral("Dossier de samples"));
+            path = QFileDialog::getExistingDirectory(this, QStringLiteral("Sample folder"));
             if (path.isEmpty()) { m_places->setCurrentIndex(0); setRoot(m_places->itemData(0).toString()); return; }
             QSettings().setValue("browser/custom", path);
             m_places->insertItem(m_places->count() - 1, QFileInfo(path).fileName(), path);
@@ -125,14 +124,14 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     auto* plugs = new QWidget;
     auto* pl = new QVBoxLayout(plugs);
     pl->setContentsMargins(0, 6, 0, 0);
-    auto* scan = new QPushButton(QStringLiteral("Rechercher les plugins VST3"), plugs);
+    auto* scan = new QPushButton(QStringLiteral("Scan VST3 plugins"), plugs);
     pl->addWidget(scan);
     m_plugins = new QListWidget(plugs);
-    m_plugins->setToolTip(QStringLiteral("Double-clic sur un instrument : nouveau canal. Les effets s'ajoutent depuis la Table de mixage."));
+    m_plugins->setToolTip(QStringLiteral("Double-click an instrument to add a channel. Effects are added from the Mixer."));
     pl->addWidget(m_plugins, 1);
     auto* ph = new QLabel(PluginHost::available()
-        ? QStringLiteral("Dossiers : %1").arg(PluginHost::searchPaths().join(", "))
-        : QStringLiteral("Prise en charge VST3 désactivée dans cette version."), plugs);
+        ? QStringLiteral("Folders: %1").arg(PluginHost::searchPaths().join(", "))
+        : QStringLiteral("VST3 support is disabled in this build."), plugs);
     ph->setProperty("dim", true);
     ph->setWordWrap(true);
     pl->addWidget(ph);
@@ -154,14 +153,14 @@ void BrowserPanel::scanPlugins() {
     const auto list = PluginHost::scan();
     unsetCursor();
     for (auto& d : list) {
-        auto* it = new QListWidgetItem(QStringLiteral("%1  ·  %2").arg(d.instrument ? QStringLiteral("Instrument") : QStringLiteral("Effet"), d.name));
+        auto* it = new QListWidgetItem(QStringLiteral("%1  ·  %2").arg(d.instrument ? QStringLiteral("Instrument") : QStringLiteral("Effect"), d.name));
         it->setToolTip(d.vendor + "\n" + d.path);
         it->setData(Qt::UserRole, d.path);
         it->setData(Qt::UserRole + 1, d.instrument);
         it->setData(Qt::UserRole + 2, d.name);
         m_plugins->addItem(it);
     }
-    if (list.isEmpty()) m_plugins->addItem(QStringLiteral("Aucun plugin VST3 trouvé."));
+    if (list.isEmpty()) m_plugins->addItem(QStringLiteral("No VST3 plugin found."));
 }
 
 } // namespace halfstar

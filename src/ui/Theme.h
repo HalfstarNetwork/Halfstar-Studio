@@ -1,6 +1,6 @@
 #pragma once
-// Thèmes visuels. Les widgets dessinés à la main lisent leurs couleurs ici ;
-// le reste de l'interface utilise la feuille de style générée.
+// Visual themes. Custom-painted widgets read their colors here; the rest of
+// the UI uses the generated style sheet.
 #include <QColor>
 #include <QObject>
 #include <QString>
@@ -11,19 +11,19 @@ namespace halfstar {
 struct ThemeColors {
     QString name;
     bool dark = true;
-    QColor window;     // fond de l'application
-    QColor panel;      // fond des panneaux
-    QColor panelAlt;   // lignes alternées, zones secondaires
-    QColor raised;     // boutons, champs
+    QColor window;     // application background
+    QColor panel;      // panel background
+    QColor panelAlt;   // alternate rows, secondary areas
+    QColor raised;     // buttons, fields
     QColor border;
     QColor text;
     QColor textDim;
-    QColor accent;     // couleur principale (lecture, sélection)
-    QColor accent2;    // couleur secondaire (enregistrement, alertes)
+    QColor accent;     // main accent (playback, selection)
+    QColor accent2;    // secondary accent
     QColor gridMajor;
     QColor gridMinor;
     QColor stepOff;
-    QColor stepOffAlt; // pas sur les temps forts
+    QColor stepOffAlt; // steps on strong beats
     QColor meterLow, meterMid, meterHigh;
 };
 

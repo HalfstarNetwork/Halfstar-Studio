@@ -25,7 +25,7 @@
 
 namespace halfstar {
 
-// Tranche cliquable (sélection de la piste)
+// Clickable strip (selects the track)
 class StripFrame : public QFrame {
 public:
     StripFrame(int track, QWidget* parent) : QFrame(parent), m_track(track) {}
@@ -36,11 +36,11 @@ protected:
         QString cur;
         { auto g = a.project().lock(); cur = a.project().mixer[size_t(m_track)].name; }
         bool ok;
-        QString n = QInputDialog::getText(this, QStringLiteral("Renommer la piste"), QStringLiteral("Nom :"), QLineEdit::Normal, cur, &ok);
+        QString n = QInputDialog::getText(this, QStringLiteral("Rename track"), QStringLiteral("Name:"), QLineEdit::Normal, cur, &ok);
         if (!ok || n.isEmpty()) return;
         { auto g = a.project().lock(); a.project().mixer[size_t(m_track)].name = n; }
         emit a.projectChanged();
-        a.commit(QStringLiteral("Renommer la piste"));
+        a.commit(QStringLiteral("Rename track"));
     }
 private:
     int m_track;
@@ -63,7 +63,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     m_scroll->setWidget(m_stripsHost);
     split->addWidget(m_scroll);
 
-    // Effets de la piste sélectionnée
+    // Effects of the selected track
     auto* fx = new QWidget(split);
     fx->setMinimumWidth(320);
     auto* fl = new QVBoxLayout(fx);
@@ -73,7 +73,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     fl->addWidget(m_fxTitle);
     auto* row = new QHBoxLayout;
     auto* add = new QToolButton(fx);
-    add->setText(QStringLiteral("Effet"));
+    add->setText(QStringLiteral("Effect"));
     add->setIcon(Icons::get(Icons::Id::Plus));
     add->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     add->setIconSize(QSize(13, 13));
@@ -97,26 +97,26 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
                 ++a.project().structureVersion;
             }
             a.notifyChanged(true);
-            a.commit(QStringLiteral("Ajouter %1").arg(effectName(et)));
+            a.commit(QStringLiteral("Add %1").arg(effectName(et)));
             rebuildEffects();
             showEffect(uid);
         });
     }
     menu->addSeparator();
-    menu->addAction(QStringLiteral("Plugin VST3…"), this, [this] {
+    menu->addAction(QStringLiteral("VST3 plugin…"), this, [this] {
         auto& a = App::get();
         QStringList names;
         const auto list = PluginHost::scan();
         QList<PluginDescription> fxs;
         for (auto& d : list) if (!d.instrument) { fxs << d; names << d.name; }
         if (fxs.isEmpty()) {
-            QMessageBox::information(this, QStringLiteral("Plugins VST3"),
-                                     PluginHost::available() ? QStringLiteral("Aucun effet VST3 trouvé dans :\n") + PluginHost::searchPaths().join("\n")
-                                                             : QStringLiteral("La prise en charge VST3 n'est pas incluse dans cette version."));
+            QMessageBox::information(this, QStringLiteral("VST3 plugins"),
+                                     PluginHost::available() ? QStringLiteral("No VST3 effect found in:\n") + PluginHost::searchPaths().join("\n")
+                                                             : QStringLiteral("VST3 support is not included in this build."));
             return;
         }
         bool ok;
-        QString pick = QInputDialog::getItem(this, QStringLiteral("Effet VST3"), QStringLiteral("Plugin :"), names, 0, false, &ok);
+        QString pick = QInputDialog::getItem(this, QStringLiteral("VST3 effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
         if (!ok) return;
         const auto& d = fxs[names.indexOf(pick)];
         int uid;
@@ -131,15 +131,15 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
             ++a.project().structureVersion;
         }
         a.notifyChanged(true);
-        a.commit(QStringLiteral("Ajouter %1").arg(d.name));
+        a.commit(QStringLiteral("Add %1").arg(d.name));
         rebuildEffects();
         showEffect(uid);
     });
     add->setMenu(menu);
     row->addWidget(add);
-    auto* up = new QToolButton(fx); up->setIcon(Icons::get(Icons::Id::Up)); up->setToolTip(QStringLiteral("Monter l'effet"));
-    auto* down = new QToolButton(fx); down->setIcon(Icons::get(Icons::Id::Down)); down->setToolTip(QStringLiteral("Descendre l'effet"));
-    auto* rem = new QToolButton(fx); rem->setIcon(Icons::get(Icons::Id::Trash)); rem->setToolTip(QStringLiteral("Retirer l'effet"));
+    auto* up = new QToolButton(fx); up->setIcon(Icons::get(Icons::Id::Up)); up->setToolTip(QStringLiteral("Move effect up"));
+    auto* down = new QToolButton(fx); down->setIcon(Icons::get(Icons::Id::Down)); down->setToolTip(QStringLiteral("Move effect down"));
+    auto* rem = new QToolButton(fx); rem->setIcon(Icons::get(Icons::Id::Trash)); rem->setToolTip(QStringLiteral("Remove effect"));
     for (auto* b : { up, down, rem }) b->setProperty("flat", true);
     row->addWidget(up);
     row->addWidget(down);
@@ -148,7 +148,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     fl->addLayout(row);
     m_fxList = new QListWidget(fx);
     m_fxList->setMaximumHeight(170);
-    m_fxList->setToolTip(QStringLiteral("Coche/décoche pour activer/contourner un effet. L'ordre compte : le son passe de haut en bas."));
+    m_fxList->setToolTip(QStringLiteral("Check/uncheck to enable/bypass an effect. Order matters: audio flows top to bottom."));
     fl->addWidget(m_fxList);
     auto* scroll = new QScrollArea(fx);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -172,7 +172,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
             if (row < 0 || to < 0 || to >= int(ef.size())) return;
             std::swap(ef[size_t(row)], ef[size_t(to)]);
         }
-        a.commit(QStringLiteral("Ordre des effets"));
+        a.commit(QStringLiteral("Reorder effects"));
         rebuildEffects();
         m_fxList->setCurrentRow(row + dir);
     };
@@ -189,7 +189,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
             ++a.project().structureVersion;
         }
         a.notifyChanged(true);
-        a.commit(QStringLiteral("Retirer l'effet"));
+        a.commit(QStringLiteral("Remove effect"));
         rebuildEffects();
     });
     connect(m_fxList, &QListWidget::currentRowChanged, this, [this](int row) {
@@ -199,7 +199,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     connect(m_fxList, &QListWidget::itemChanged, this, [](QListWidgetItem* it) {
         auto& a = App::get();
         { auto g = a.project().lock(); if (auto* e = a.project().effect(a.selectedTrack(), it->data(Qt::UserRole).toInt())) e->bypass = it->checkState() != Qt::Checked; }
-        a.commit(QStringLiteral("Contourner l'effet"));
+        a.commit(QStringLiteral("Bypass effect"));
     });
 
     connect(&a, &App::trackSelected, this, [this] { rebuildEffects(); for (auto* f : m_stripsHost->findChildren<QFrame*>("strip")) f->update(); rebuildStrips(); });
@@ -237,13 +237,13 @@ QWidget* MixerPanel::makeStrip(int track) {
     l->addWidget(num);
     auto* lab = new QLabel(name, f);
     lab->setAlignment(Qt::AlignCenter);
-    lab->setToolTip(name + QStringLiteral("\nDouble-clic pour renommer"));
+    lab->setToolTip(name + QStringLiteral("\nDouble-click to rename"));
     QFont fn = lab->font(); fn.setPointSizeF(8); fn.setBold(true); lab->setFont(fn);
     lab->setText(lab->fontMetrics().elidedText(name, Qt::ElideRight, f->width() - 8));
     l->addWidget(lab);
     auto* pan = new Knob(f);
     pan->setCompact(true);
-    pan->bind(QStringLiteral("mx/%1/pan").arg(track), QStringLiteral("Panoramique"));
+    pan->bind(QStringLiteral("mx/%1/pan").arg(track), QStringLiteral("Pan"));
     l->addWidget(pan, 0, Qt::AlignHCenter);
 
     auto* mid = new QHBoxLayout;
@@ -254,7 +254,7 @@ QWidget* MixerPanel::makeStrip(int track) {
         auto g = a.project().lock();
         fader->setValue(int(a.project().mixer[size_t(track)].volume * 1000));
     }
-    fader->setToolTip(QStringLiteral("Volume (double-clic sur le nom pour renommer)"));
+    fader->setToolTip(QStringLiteral("Volume (double-click the strip to rename)"));
     fader->setStyleSheet(QStringLiteral("QSlider::groove:vertical{width:3px;background:%1;border-radius:1px;}"
                                         "QSlider::handle:vertical{height:10px;width:20px;margin:0 -9px;background:%2;border-radius:2px;border:1px solid %3;}")
                              .arg(t.window.name(), t.text.name(), t.border.name()));
@@ -277,12 +277,12 @@ QWidget* MixerPanel::makeStrip(int track) {
     m->setText(QStringLiteral("M"));
     m->setCheckable(true);
     m->setChecked(muted);
-    m->setToolTip(QStringLiteral("Muet"));
+    m->setToolTip(QStringLiteral("Mute"));
     m->setFixedSize(24, 20);
     connect(m, &QToolButton::toggled, f, [track](bool on) {
         auto& a = App::get();
         { auto g = a.project().lock(); a.project().mixer[size_t(track)].muted = on; }
-        a.commit(QStringLiteral("Muet"));
+        a.commit(QStringLiteral("Mute"));
     });
     btns->addWidget(m);
     if (track > 0) {
@@ -327,7 +327,7 @@ void MixerPanel::rebuildEffects() {
         auto g = a.project().lock();
         if (track < 0 || track >= int(a.project().mixer.size())) return;
         auto& tr = a.project().mixer[size_t(track)];
-        m_fxTitle->setText(QStringLiteral("Effets · %1").arg(tr.name));
+        m_fxTitle->setText(QStringLiteral("Effects · %1").arg(tr.name));
         for (auto& e : tr.effects) {
             auto* it = new QListWidgetItem(e.type == EffectType::Vst3 ? e.pluginName + QStringLiteral(" (VST3)") : effectName(e.type));
             it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
@@ -354,7 +354,7 @@ void MixerPanel::showEffect(int uid) {
     m_fxEditor = nullptr;
     m_shownEffect = uid;
     if (uid < 0) {
-        auto* l = new QLabel(QStringLiteral("Aucun effet sur cette piste.\nClique sur « + Effet » pour en ajouter (EQ, compresseur, réverb…)."), m_fxEditorHost);
+        auto* l = new QLabel(QStringLiteral("No effect on this track.\nClick \"Effect\" to add one (EQ, compressor, reverb…)."), m_fxEditorHost);
         l->setProperty("dim", true);
         l->setWordWrap(true);
         m_fxEditorLayout->addWidget(l);
@@ -369,17 +369,17 @@ void MixerPanel::showEffect(int uid) {
         type = e->type;
     }
     if (type == EffectType::Vst3) {
-        auto* btn = new QPushButton(QStringLiteral("Ouvrir l'interface du plugin"), m_fxEditorHost);
+        auto* btn = new QPushButton(QStringLiteral("Open plugin editor"), m_fxEditorHost);
         connect(btn, &QPushButton::clicked, this, [uid] {
             if (auto* p = App::get().engine().effectPlugin(uid)) p->showEditor();
-            else QMessageBox::warning(nullptr, QStringLiteral("Plugin"), QStringLiteral("Le plugin n'a pas pu être chargé."));
+            else QMessageBox::warning(nullptr, QStringLiteral("Plugin"), QStringLiteral("The plugin could not be loaded."));
         });
         m_fxEditorLayout->addWidget(btn);
         m_fxEditorLayout->addStretch(1);
         return;
     }
     if (type == EffectType::Compressor) {
-        auto* tip = new QLabel(QStringLiteral("Sidechain : indique le numéro de la piste du kick pour que la 808 « respire » à chaque kick."), m_fxEditorHost);
+        auto* tip = new QLabel(QStringLiteral("Sidechain: enter the kick's insert number so the 808 ducks on every kick."), m_fxEditorHost);
         tip->setProperty("dim", true);
         tip->setWordWrap(true);
         m_fxEditorLayout->addWidget(tip);

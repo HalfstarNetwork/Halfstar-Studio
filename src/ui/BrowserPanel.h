@@ -8,15 +8,15 @@ class QTreeView;
 
 namespace halfstar {
 
-// Navigateur de sons (pré-écoute, glisser-déposer) et de plugins VST3
+// Sound browser (preview, drag and drop) and VST3 plugin list
 class BrowserPanel : public QWidget {
     Q_OBJECT
 public:
     explicit BrowserPanel(QWidget* parent = nullptr);
 
-    // Ajoute un sample comme nouveau canal dans le séquenceur
+    // Adds a sample as a new sequencer channel
     static int addSampleChannel(const QString& path);
-    // Ajoute un instrument VST3 comme nouveau canal
+    // Adds a VST3 instrument as a new channel
     static int addPluginChannel(const QString& path, const QString& name);
 
 private:

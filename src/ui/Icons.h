@@ -1,5 +1,5 @@
 #pragma once
-// Icônes vectorielles maison, dessinées à la volée dans la couleur du thème.
+// In-house vector icons, drawn on the fly in the current theme colors.
 #include <QIcon>
 #include <QString>
 
@@ -10,7 +10,7 @@ enum class Id {
     ZoomIn, ZoomOut, Up, Down, Trash, Copy, Folder, Plugin, Pattern, Song, Mute, Solo, Wave
 };
 
-// Icône à deux états (normal / actif) adaptée au thème courant
+// Two-state icon (normal / active) matching the current theme
 QIcon get(Id id);
 
 } // namespace halfstar::Icons

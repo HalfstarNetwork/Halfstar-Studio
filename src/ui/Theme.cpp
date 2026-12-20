@@ -24,11 +24,11 @@ static std::vector<ThemeColors> buildThemes() {
         c.meterLow = QColor(dark ? "#3fb27f" : "#2f9e6f"); c.meterMid = QColor("#d9b23f"); c.meterHigh = QColor("#e5484d");
         return c;
     };
-    // Palette sobre : gris neutres mats, un seul accent réservé à la sélection et à la lecture
+    // Restrained palette: matte neutral greys, one accent reserved for selection and playback
     t.push_back(mk("Halfstar", true, "#121316", "#18191d", "#1d1e23", "#24262b", "#2c2e34", "#d8d9de", "#7d808a", "#fc6478", "#8558fe"));
-    t.push_back(mk("Minuit", true, "#0f1218", "#151922", "#1a1f29", "#222833", "#2a313d", "#d6dce6", "#7a8496", "#8b7cff", "#e8679a"));
+    t.push_back(mk("Midnight", true, "#0f1218", "#151922", "#1a1f29", "#222833", "#2a313d", "#d6dce6", "#7a8496", "#8b7cff", "#e8679a"));
     t.push_back(mk("Graphite", true, "#161616", "#1c1c1c", "#212121", "#2a2a2a", "#333333", "#dadada", "#858585", "#e0e0e0", "#fc5ea1"));
-    t.push_back(mk("Clair", false, "#e4e5e9", "#f3f4f6", "#ebecef", "#ffffff", "#d2d4da", "#1e2026", "#6b6f7a", "#d6337f", "#7c4dff"));
+    t.push_back(mk("Light", false, "#e4e5e9", "#f3f4f6", "#ebecef", "#ffffff", "#d2d4da", "#1e2026", "#6b6f7a", "#d6337f", "#7c4dff"));
     return t;
 }
 
@@ -154,7 +154,7 @@ QSplitter::handle { background: %window%; width: 4px; height: 4px; }
 QScrollArea { background: transparent; border: none; }
 QScrollArea > QWidget > QWidget { background: transparent; }
 
-/* Panneaux ancrés */
+/* Dock panels */
 ads--CDockContainerWidget { background: %window%; }
 ads--CDockSplitter::handle { background: %window%; }
 ads--CDockAreaWidget { background: %panel%; border: 1px solid %border%; border-radius: 0; }

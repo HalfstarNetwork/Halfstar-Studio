@@ -30,7 +30,7 @@ void Knob::bind(const QString& paramId, const QString& label) {
         m_value = *r.value;
         m_label = label.isEmpty() ? r.info.name : label;
     }
-    setToolTip(m_label + QStringLiteral("\nDouble-clic : valeur par défaut · Clic droit : automation"));
+    setToolTip(m_label + QStringLiteral("\nDouble-click: default value · Right click: automation"));
     update();
 }
 
@@ -93,7 +93,7 @@ void Knob::paintEvent(QPaintEvent*) {
     float from = bipolar ? 0.5f : 0.f;
     p.drawArc(r.adjusted(3, 3, -3, -3), int((startA + span * from) * 16), int(span * (n - from) * 16));
 
-    // corps
+    // body
     QRectF body = r.adjusted(d * 0.2, d * 0.2, -d * 0.2, -d * 0.2);
     p.setPen(QPen(t.border, 1));
     p.setBrush(t.dark ? t.raised.lighter(108) : t.raised);
@@ -137,7 +137,7 @@ void Knob::mouseReleaseEvent(QMouseEvent*) {
     m_dragging = false;
     update();
     emit editingFinished();
-    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Réglage : %1").arg(m_label));
+    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Adjust %1").arg(m_label));
 }
 
 void Knob::mouseDoubleClickEvent(QMouseEvent*) {
@@ -146,23 +146,23 @@ void Knob::mouseDoubleClickEvent(QMouseEvent*) {
     update();
     emit valueChanged(m_value);
     emit editingFinished();
-    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Réinitialiser %1").arg(m_label));
+    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Reset %1").arg(m_label));
 }
 
 void Knob::wheelEvent(QWheelEvent* e) {
     float step = (e->angleDelta().y() > 0 ? 1.f : -1.f) * ((m_info.kind == ParamKind::Int) ? 1.f / std::max(1.f, m_info.max - m_info.min) : 0.02f);
     setNorm(norm() + step);
     emit editingFinished();
-    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Réglage : %1").arg(m_label));
+    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Adjust %1").arg(m_label));
     e->accept();
 }
 
 void Knob::contextMenuEvent(QContextMenuEvent* e) {
     QMenu m(this);
-    m.addAction(QStringLiteral("Valeur par défaut"), this, [this] { mouseDoubleClickEvent(nullptr); });
+    m.addAction(QStringLiteral("Reset to default"), this, [this] { mouseDoubleClickEvent(nullptr); });
     if (!m_paramId.isEmpty()) {
         m.addSeparator();
-        m.addAction(QStringLiteral("Créer une automation"), this, [this] {
+        m.addAction(QStringLiteral("Create automation clip"), this, [this] {
             App::get().createAutomation(m_paramId);
         });
     }

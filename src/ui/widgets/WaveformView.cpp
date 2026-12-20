@@ -22,7 +22,7 @@ void WaveformView::paintEvent(QPaintEvent*) {
     p.drawRoundedRect(r, 6, 6);
     if (!m_sample || m_sample->peaks.empty()) {
         p.setPen(t.textDim);
-        p.drawText(rect(), Qt::AlignCenter, QStringLiteral("Glisse un sample ici, ou clique sur « Charger »"));
+        p.drawText(rect(), Qt::AlignCenter, QStringLiteral("Drop a sample here, or click \"Load sample\""));
         return;
     }
     const QColor col = m_color.isValid() ? m_color : t.accent;

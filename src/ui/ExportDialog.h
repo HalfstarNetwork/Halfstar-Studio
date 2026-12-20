@@ -7,7 +7,7 @@ class QLineEdit;
 
 namespace halfstar {
 
-// Export de la prod : WAV, MP3 et/ou pistes séparées (stems) pour l'ingé son / le rappeur
+// Exports the beat: WAV, MP3 and/or stems for the mix engineer or the artist
 class ExportDialog : public QDialog {
     Q_OBJECT
 public:

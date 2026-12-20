@@ -65,17 +65,17 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
     l->addWidget(vline(this));
     l->addSpacing(8);
 
-    m_play = iconBtn(Icons::Id::Play, QStringLiteral("Lecture / Pause (Espace)"), this, true);
-    m_stop = iconBtn(Icons::Id::Stop, QStringLiteral("Stop — deux fois pour revenir au début"), this);
-    m_rec = iconBtn(Icons::Id::Record, QStringLiteral("Armer l'enregistrement de la voix (piste « Voix »)"), this, true);
-    m_metro = iconBtn(Icons::Id::Metronome, QStringLiteral("Métronome"), this, true);
+    m_play = iconBtn(Icons::Id::Play, QStringLiteral("Play / Pause (Space)"), this, true);
+    m_stop = iconBtn(Icons::Id::Stop, QStringLiteral("Stop — press twice to go back to the start"), this);
+    m_rec = iconBtn(Icons::Id::Record, QStringLiteral("Arm vocal recording (\"Vocals\" track)"), this, true);
+    m_metro = iconBtn(Icons::Id::Metronome, QStringLiteral("Metronome"), this, true);
     l->addWidget(m_play);
     l->addWidget(m_stop);
     l->addWidget(m_rec);
     l->addWidget(m_metro);
     l->addSpacing(8);
 
-    // Affichage de la position, façon écran
+    // Position display
     m_position = new QLabel(this);
     m_position->setFixedSize(112, 28);
     m_position->setAlignment(Qt::AlignCenter);
@@ -84,7 +84,7 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
     f.setStyleHint(QFont::Monospace);
     f.setPointSizeF(11);
     m_position->setFont(f);
-    m_position->setToolTip(QStringLiteral("Position : mesure . temps . pas"));
+    m_position->setToolTip(QStringLiteral("Position: bar . beat . step"));
     l->addWidget(m_position);
 
     m_bpm = new QDoubleSpinBox(this);
@@ -100,8 +100,8 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
     l->addWidget(vline(this));
     l->addSpacing(8);
 
-    m_modePattern = segment(Icons::Id::Pattern, QStringLiteral("Pattern"), QStringLiteral("Jouer uniquement le pattern sélectionné, en boucle"), this);
-    m_modeSong = segment(Icons::Id::Song, QStringLiteral("Morceau"), QStringLiteral("Jouer tout l'arrangement"), this);
+    m_modePattern = segment(Icons::Id::Pattern, QStringLiteral("Pattern"), QStringLiteral("Loop the selected pattern only"), this);
+    m_modeSong = segment(Icons::Id::Song, QStringLiteral("Song"), QStringLiteral("Play the whole arrangement"), this);
     m_modePattern->setStyleSheet(QStringLiteral("QToolButton{border-top-right-radius:0;border-bottom-right-radius:0;}"));
     m_modeSong->setStyleSheet(QStringLiteral("QToolButton{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-1px;}"));
     auto* grp = new QButtonGroup(this);
@@ -114,16 +114,16 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
     m_patterns = new QComboBox(this);
     m_patterns->setMinimumWidth(170);
     m_patterns->setFixedHeight(28);
-    m_patterns->setToolTip(QStringLiteral("Pattern en cours d'édition"));
+    m_patterns->setToolTip(QStringLiteral("Pattern being edited"));
     l->addWidget(m_patterns);
 
     l->addStretch(1);
-    auto* outLab = new QLabel(QStringLiteral("SORTIE"), this);
+    auto* outLab = new QLabel(QStringLiteral("OUTPUT"), this);
     outLab->setProperty("section", true);
     l->addWidget(outLab);
     auto* master = new Meter(this, Qt::Horizontal);
     master->setFixedSize(140, 8);
-    master->setToolTip(QStringLiteral("Niveau de sortie (Master)"));
+    master->setToolTip(QStringLiteral("Output level (Master)"));
     master->setSource([](int c) { return App::get().engine().trackPeak(0, c); });
     l->addWidget(master);
 
@@ -136,13 +136,13 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
         {
             auto g = a.project().lock();
             for (int i = 0; i < int(a.project().lanes.size()); ++i)
-                if (a.project().lanes[size_t(i)].name.contains(QStringLiteral("Voix"))) { lane = i; break; }
+                if (a.project().lanes[size_t(i)].name.contains(QStringLiteral("Vocal"))) { lane = i; break; }
         }
         a.engine().setRecordArmed(on, lane);
         if (on && !a.engine().hasInput())
-            emit a.statusMessage(QStringLiteral("Aucun micro détecté : branche un micro puis relance Halfstar Studio."));
+            emit a.statusMessage(QStringLiteral("No microphone found: plug one in and restart Halfstar Studio."));
         else if (on)
-            emit a.statusMessage(QStringLiteral("Enregistrement armé : lance la lecture (mode Morceau) pour enregistrer sur la piste « Voix »."));
+            emit a.statusMessage(QStringLiteral("Recording armed: start playback (Song mode) to record onto the \"Vocals\" track."));
     });
     connect(m_modePattern, &QToolButton::clicked, this, [] {
         auto& a = App::get();
@@ -162,7 +162,7 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
     connect(m_bpm, &QDoubleSpinBox::editingFinished, this, [this] {
         auto& a = App::get();
         { auto g = a.project().lock(); a.project().bpm = m_bpm->value(); }
-        a.notifyChanged(true); // ré-étire les boucles audio
+        a.notifyChanged(true); // re-stretch audio loops
         a.commit(QStringLiteral("Tempo"));
     });
     connect(m_metro, &QToolButton::toggled, this, [](bool on) { App::get().engine().setMetronome(on); });

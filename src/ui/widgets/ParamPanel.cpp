@@ -18,11 +18,11 @@ ParamPanel::ParamPanel(const std::vector<ParamInfo>& infos, const QString& prefi
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(8);
 
-    // Regroupement par « group », en conservant l'ordre d'apparition
+    // Group by "group", keeping the order of appearance
     QStringList order;
     QMap<QString, QList<int>> groups;
     for (int i = 0; i < int(infos.size()); ++i) {
-        const QString g = infos[size_t(i)].group.isEmpty() ? QStringLiteral("Réglages") : infos[size_t(i)].group;
+        const QString g = infos[size_t(i)].group.isEmpty() ? QStringLiteral("Settings") : infos[size_t(i)].group;
         if (!groups.contains(g)) order << g;
         groups[g].append(i);
     }

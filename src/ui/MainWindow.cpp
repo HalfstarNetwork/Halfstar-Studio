@@ -37,7 +37,7 @@ MainWindow::MainWindow() {
     setWindowIcon(QIcon(":/icons/halfstar.png"));
     resize(1500, 920);
 
-    // Barre de transport fixe en haut
+    // Fixed transport bar at the top
     auto* tb = new QToolBar(QStringLiteral("Transport"), this);
     tb->setMovable(false);
     tb->setFloatable(false);
@@ -52,11 +52,11 @@ MainWindow::MainWindow() {
     connect(&a, &App::titleChanged, this, &MainWindow::updateTitle);
     connect(&a, &App::statusMessage, this, [this](const QString& m) { statusBar()->showMessage(m, 8000); });
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] {
-        statusBar()->showMessage(QStringLiteral("Prise de voix ajoutée dans l'Arrangement."), 6000);
+        statusBar()->showMessage(QStringLiteral("Vocal take added to the Arrangement."), 6000);
     });
     statusBar()->showMessage(a.engine().isRunning()
-        ? QStringLiteral("Prêt · Sortie audio : %1 · %2 Hz").arg(a.engine().deviceName()).arg(int(a.engine().sampleRate()))
-        : QStringLiteral("Aucune sortie audio détectée : la lecture est désactivée, l'export fonctionne."));
+        ? QStringLiteral("Ready · Audio output: %1 · %2 Hz").arg(a.engine().deviceName()).arg(int(a.engine().sampleRate()))
+        : QStringLiteral("No audio output found: playback is disabled, export still works."));
     qApp->installEventFilter(this);
     updateTitle();
 
@@ -72,9 +72,9 @@ ads::CDockWidget* MainWindow::addPanel(QWidget* w, const QString& title, const Q
     auto* d = new ads::CDockWidget(title);
     d->setObjectName(objectName);
     d->setWidget(w, ads::CDockWidget::ForceNoScrollArea);
-    // Pas de fenêtres flottantes : tout reste rangé dans des onglets
+    // No floating windows: everything stays docked in tabs
     d->setFeature(ads::CDockWidget::DockWidgetFloatable, false);
-    // Pas de croix non plus : un débutant ne peut pas « perdre » un panneau (menu Affichage pour y revenir)
+    // No close buttons either: panels can't get lost (the View menu brings them back)
     d->setFeature(ads::CDockWidget::DockWidgetClosable, false);
     m_panels << d;
     return d;
@@ -90,17 +90,17 @@ void MainWindow::buildDocks() {
     ads::CDockManager::setConfigFlag(ads::CDockManager::ActiveTabHasCloseButton, false);
     ads::CDockManager::setConfigFlag(ads::CDockManager::EqualSplitOnInsertion, true);
     m_docks = new ads::CDockManager(this);
-    m_docks->setStyleSheet(QString()); // le thème global s'applique
+    m_docks->setStyleSheet(QString()); // the global theme applies
 
-    auto* browser = addPanel(new BrowserPanel, QStringLiteral("Navigateur"), "browser");
+    auto* browser = addPanel(new BrowserPanel, QStringLiteral("Browser"), "browser");
     auto* arrangement = addPanel(new ArrangementPanel, QStringLiteral("Arrangement"), "arrangement");
     auto* pianoRoll = addPanel(new PianoRollPanel, QStringLiteral("Piano roll"), "pianoroll");
-    auto* sequencer = addPanel(new SequencerPanel, QStringLiteral("Séquenceur"), "sequencer");
-    auto* mixer = addPanel(new MixerPanel, QStringLiteral("Table de mixage"), "mixer");
+    auto* sequencer = addPanel(new SequencerPanel, QStringLiteral("Sequencer"), "sequencer");
+    auto* mixer = addPanel(new MixerPanel, QStringLiteral("Mixer"), "mixer");
     auto* inspector = addPanel(new InspectorPanel, QStringLiteral("Instrument"), "inspector");
 
-    // Disposition : navigateur à gauche, arrangement/piano roll au centre,
-    // séquenceur/mixage en bas, réglages d'instrument à droite
+    // Layout: browser on the left, arrangement/piano roll in the center,
+    // sequencer/mixer at the bottom, instrument settings on the right
     auto* center = m_docks->addDockWidget(ads::CenterDockWidgetArea, arrangement);
     m_docks->addDockWidgetTabToArea(pianoRoll, center);
     auto* left = m_docks->addDockWidget(ads::LeftDockWidgetArea, browser);
@@ -114,7 +114,7 @@ void MainWindow::buildDocks() {
     m_docks->setSplitterSizes(center, { 520, 330 });
     m_defaultState = m_docks->saveState();
 
-    // Sélectionner un instrument ouvre son piano roll si on double-clique (via raccourci F7)
+    // Selecting an instrument always brings its settings panel back
     connect(&App::get(), &App::channelSelected, this, [inspector] { inspector->toggleView(true); });
 }
 
@@ -122,36 +122,36 @@ void MainWindow::resetLayout() { m_docks->restoreState(m_defaultState); for (aut
 
 void MainWindow::buildMenus() {
     auto& a = App::get();
-    auto* file = menuBar()->addMenu(QStringLiteral("&Fichier"));
-    file->addAction(QStringLiteral("Nouvelle prod (modèle)"), QKeySequence::New, this, [this] {
+    auto* file = menuBar()->addMenu(QStringLiteral("&File"));
+    file->addAction(QStringLiteral("New beat (template)"), QKeySequence::New, this, [this] {
         if (maybeSave()) App::get().newProject(true);
     });
-    file->addAction(QStringLiteral("Projet vide"), this, [this] { if (maybeSave()) App::get().newProject(false); });
-    file->addAction(QStringLiteral("Ouvrir…"), QKeySequence::Open, this, [this] {
+    file->addAction(QStringLiteral("Empty project"), this, [this] { if (maybeSave()) App::get().newProject(false); });
+    file->addAction(QStringLiteral("Open…"), QKeySequence::Open, this, [this] {
         if (!maybeSave()) return;
-        QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Ouvrir un projet"), App::projectsDir(),
-                                                 QStringLiteral("Projets Halfstar Studio (*.hstudio)"));
+        QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Open project"), App::projectsDir(),
+                                                 QStringLiteral("Halfstar Studio projects (*.hstudio)"));
         if (!f.isEmpty()) openFile(f);
     });
     file->addSeparator();
-    file->addAction(QStringLiteral("Enregistrer"), QKeySequence::Save, this, [this] { save(false); });
-    file->addAction(QStringLiteral("Enregistrer sous…"), QKeySequence::SaveAs, this, [this] { save(true); });
+    file->addAction(QStringLiteral("Save"), QKeySequence::Save, this, [this] { save(false); });
+    file->addAction(QStringLiteral("Save as…"), QKeySequence::SaveAs, this, [this] { save(true); });
     file->addSeparator();
-    file->addAction(QStringLiteral("Exporter (WAV / MP3 / pistes)…"), QKeySequence(Qt::CTRL | Qt::Key_E), this, [this] {
+    file->addAction(QStringLiteral("Export (WAV / MP3 / stems)…"), QKeySequence(Qt::CTRL | Qt::Key_E), this, [this] {
         ExportDialog d(this);
         d.exec();
     });
     file->addSeparator();
-    file->addAction(QStringLiteral("Quitter"), QKeySequence::Quit, this, &QWidget::close);
+    file->addAction(QStringLiteral("Quit"), QKeySequence::Quit, this, &QWidget::close);
 
-    auto* edit = menuBar()->addMenu(QStringLiteral("&Édition"));
-    auto* undo = edit->addAction(QStringLiteral("Annuler"), QKeySequence::Undo, &a, &App::undo);
-    auto* redo = edit->addAction(QStringLiteral("Rétablir"), QKeySequence(Qt::CTRL | Qt::Key_Y), &a, &App::redo);
+    auto* edit = menuBar()->addMenu(QStringLiteral("&Edit"));
+    auto* undo = edit->addAction(QStringLiteral("Undo"), QKeySequence::Undo, &a, &App::undo);
+    auto* redo = edit->addAction(QStringLiteral("Redo"), QKeySequence(Qt::CTRL | Qt::Key_Y), &a, &App::redo);
     auto upd = [undo, redo] { undo->setEnabled(App::get().canUndo()); redo->setEnabled(App::get().canRedo()); };
     connect(&a, &App::historyChanged, this, upd);
     upd();
 
-    auto* view = menuBar()->addMenu(QStringLiteral("&Affichage"));
+    auto* view = menuBar()->addMenu(QStringLiteral("&View"));
     const QKeySequence keys[] = { Qt::Key_F8, Qt::Key_F5, Qt::Key_F7, Qt::Key_F6, Qt::Key_F9, Qt::Key_F10 };
     for (int i = 0; i < m_panels.size(); ++i) {
         auto* d = m_panels[i];
@@ -160,8 +160,8 @@ void MainWindow::buildMenus() {
         connect(act, &QAction::triggered, this, [d] { d->toggleView(true); d->setAsCurrentTab(); d->raise(); });
     }
     view->addSeparator();
-    view->addAction(QStringLiteral("Réinitialiser la disposition"), this, &MainWindow::resetLayout);
-    auto* themes = view->addMenu(QStringLiteral("Thème"));
+    view->addAction(QStringLiteral("Reset layout"), this, &MainWindow::resetLayout);
+    auto* themes = view->addMenu(QStringLiteral("Theme"));
     auto* grp = new QActionGroup(this);
     for (const QString& n : Theme::instance().names()) {
         QAction* act = themes->addAction(n);
@@ -171,11 +171,11 @@ void MainWindow::buildMenus() {
         connect(act, &QAction::triggered, this, [n] { Theme::instance().apply(n); });
     }
 
-    auto* help = menuBar()->addMenu(QStringLiteral("Ai&de"));
-    help->addAction(QStringLiteral("Raccourcis et premiers pas"), QKeySequence(Qt::Key_F1), this, &MainWindow::showShortcuts);
-    help->addAction(QStringLiteral("À propos de Halfstar Studio"), this, &MainWindow::showAbout);
+    auto* help = menuBar()->addMenu(QStringLiteral("&Help"));
+    help->addAction(QStringLiteral("Getting started and shortcuts"), QKeySequence(Qt::Key_F1), this, &MainWindow::showShortcuts);
+    help->addAction(QStringLiteral("About Halfstar Studio"), this, &MainWindow::showAbout);
 
-    // Espace : lecture / stop (sauf pendant la saisie de texte)
+    // Space: play / stop
     auto* space = new QShortcut(QKeySequence(Qt::Key_Space), this);
     space->setContext(Qt::ApplicationShortcut);
     connect(space, &QShortcut::activated, this, [] { App::get().engine().togglePlay(); });
@@ -191,10 +191,10 @@ void MainWindow::updateTitle() {
 bool MainWindow::openFile(const QString& path) {
     QString err;
     if (!App::get().openProject(path, &err)) {
-        QMessageBox::warning(this, QStringLiteral("Ouvrir"), QStringLiteral("Impossible d'ouvrir le projet :\n%1").arg(err));
+        QMessageBox::warning(this, QStringLiteral("Open"), QStringLiteral("Could not open the project:\n%1").arg(err));
         return false;
     }
-    statusBar()->showMessage(QStringLiteral("Projet ouvert : %1").arg(QFileInfo(path).fileName()), 5000);
+    statusBar()->showMessage(QStringLiteral("Opened %1").arg(QFileInfo(path).fileName()), 5000);
     return true;
 }
 
@@ -204,25 +204,25 @@ bool MainWindow::save(bool saveAs) {
     if (saveAs || path.isEmpty()) {
         QString title;
         { auto g = a.project().lock(); title = a.project().title; }
-        path = QFileDialog::getSaveFileName(this, QStringLiteral("Enregistrer le projet"),
+        path = QFileDialog::getSaveFileName(this, QStringLiteral("Save project"),
                                             App::projectsDir() + "/" + title + ".hstudio",
-                                            QStringLiteral("Projets Halfstar Studio (*.hstudio)"));
+                                            QStringLiteral("Halfstar Studio projects (*.hstudio)"));
         if (path.isEmpty()) return false;
         if (!path.endsWith(".hstudio")) path += ".hstudio";
     }
     QString err;
     if (!a.saveProject(path, &err)) {
-        QMessageBox::warning(this, QStringLiteral("Enregistrer"), err);
+        QMessageBox::warning(this, QStringLiteral("Save"), err);
         return false;
     }
-    statusBar()->showMessage(QStringLiteral("Projet enregistré."), 4000);
+    statusBar()->showMessage(QStringLiteral("Project saved."), 4000);
     return true;
 }
 
 bool MainWindow::maybeSave() {
     if (!App::get().isModified()) return true;
     auto r = QMessageBox::question(this, QStringLiteral("Halfstar Studio"),
-                                   QStringLiteral("La prod a été modifiée. Enregistrer avant de continuer ?"),
+                                   QStringLiteral("The project has unsaved changes. Save before continuing?"),
                                    QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
     if (r == QMessageBox::Cancel) return false;
     if (r == QMessageBox::Save) return save(false);
@@ -238,15 +238,31 @@ void MainWindow::closeEvent(QCloseEvent* e) {
     e->accept();
 }
 
-// Jouer avec le clavier de l'ordinateur (disposition AZERTY)
+// Computer-keyboard piano. On Windows we read the physical key position
+// (scan code), so it works the same on QWERTY, AZERTY and QWERTZ layouts:
+//   bottom row  Z X C V B N M ,   white keys from C   (S D G H J = black keys)
+//   top row     Q W E R T Y U I O P   one octave higher
+static int scanCodeToSemitone(quint32 sc) {
+    switch (sc) {
+    case 0x2C: return 0;  case 0x1F: return 1;  case 0x2D: return 2;  case 0x20: return 3;
+    case 0x2E: return 4;  case 0x2F: return 5;  case 0x22: return 6;  case 0x30: return 7;
+    case 0x23: return 8;  case 0x31: return 9;  case 0x24: return 10; case 0x32: return 11;
+    case 0x33: return 12;
+    case 0x10: return 12; case 0x03: return 13; case 0x11: return 14; case 0x04: return 15;
+    case 0x12: return 16; case 0x13: return 17; case 0x06: return 18; case 0x14: return 19;
+    case 0x07: return 20; case 0x15: return 21; case 0x08: return 22; case 0x16: return 23;
+    case 0x17: return 24; case 0x18: return 26; case 0x19: return 28;
+    default: return -1;
+    }
+}
+
+// Fallback for other platforms: QWERTY letters
 static int keyToSemitone(int key) {
     switch (key) {
-    // rangée du bas : W S X D C V G B H N J ,  -> Do à Si
-    case Qt::Key_W: return 0;  case Qt::Key_S: return 1;  case Qt::Key_X: return 2;  case Qt::Key_D: return 3;
+    case Qt::Key_Z: return 0;  case Qt::Key_S: return 1;  case Qt::Key_X: return 2;  case Qt::Key_D: return 3;
     case Qt::Key_C: return 4;  case Qt::Key_V: return 5;  case Qt::Key_G: return 6;  case Qt::Key_B: return 7;
-    case Qt::Key_H: return 8;  case Qt::Key_N: return 9;  case Qt::Key_J: return 10; case Qt::Key_Comma: return 11;
-    // rangée du haut : A Z E R T Y U I O P -> octave supérieure (touches blanches)
-    case Qt::Key_A: return 12; case Qt::Key_Z: return 14; case Qt::Key_E: return 16; case Qt::Key_R: return 17;
+    case Qt::Key_H: return 8;  case Qt::Key_N: return 9;  case Qt::Key_J: return 10; case Qt::Key_M: return 11;
+    case Qt::Key_Q: return 12; case Qt::Key_W: return 14; case Qt::Key_E: return 16; case Qt::Key_R: return 17;
     case Qt::Key_T: return 19; case Qt::Key_Y: return 21; case Qt::Key_U: return 23; case Qt::Key_I: return 24;
     case Qt::Key_O: return 26; case Qt::Key_P: return 28;
     default: return -1;
@@ -260,7 +276,11 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* ev) {
     if (qobject_cast<QLineEdit*>(fw) || qobject_cast<QAbstractSpinBox*>(fw) || qobject_cast<QTextEdit*>(fw))
         return QMainWindow::eventFilter(obj, ev);
     if (ke->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) return QMainWindow::eventFilter(obj, ev);
+#ifdef _WIN32
+    const int semi = scanCodeToSemitone(ke->nativeScanCode());
+#else
     const int semi = keyToSemitone(ke->key());
+#endif
     if (semi < 0) return QMainWindow::eventFilter(obj, ev);
     if (ke->isAutoRepeat()) return true;
     auto& a = App::get();
@@ -284,26 +304,26 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* ev) {
 
 void MainWindow::showShortcuts() {
     QMessageBox box(this);
-    box.setWindowTitle(QStringLiteral("Premiers pas"));
+    box.setWindowTitle(QStringLiteral("Getting started"));
     box.setTextFormat(Qt::RichText);
     box.setText(QStringLiteral(
-        "<h3>Faire une prod en 5 étapes</h3>"
+        "<h3>Make a beat in 5 steps</h3>"
         "<ol>"
-        "<li><b>Séquenceur</b> : clique sur les cases pour placer kick, clap, hi-hats. Clic droit sur un hi-hat = <i>roll</i> (x2, x3, x4…).</li>"
-        "<li><b>Piano roll</b> : choisis la 808 ou la Mélodie dans le Séquenceur, puis dessine tes notes. Coche « Rester dans la gamme » pour ne jamais faire de fausse note.</li>"
-        "<li><b>Arrangement</b> : choisis un pattern à gauche puis clique dans une piste pour le poser. Passe en mode <b>Morceau</b> pour tout écouter.</li>"
-        "<li><b>Table de mixage</b> : ajoute EQ, compresseur, réverb… Le Master a déjà un limiteur.</li>"
-        "<li><b>Fichier › Exporter</b> : WAV, MP3 et pistes séparées pour le rappeur.</li>"
+        "<li><b>Sequencer</b>: click the cells to place kick, clap and hi-hats. Right-click a hi-hat step to add a <i>roll</i> (x2, x3, x4…).</li>"
+        "<li><b>Piano roll</b>: select the 808 or the Melody in the Sequencer, then draw notes. Enable <i>Snap to scale</i> to stay in key.</li>"
+        "<li><b>Arrangement</b>: pick a pattern on the left and click in a track to place it. Switch to <b>Song</b> mode to hear everything.</li>"
+        "<li><b>Mixer</b>: add EQ, compression, reverb… The master already has a limiter.</li>"
+        "<li><b>File › Export</b>: WAV, MP3 and stems.</li>"
         "</ol>"
-        "<h3>Raccourcis</h3>"
+        "<h3>Shortcuts</h3>"
         "<table cellspacing=6>"
-        "<tr><td><b>Espace</b></td><td>Lecture / stop</td></tr>"
-        "<tr><td><b>Ctrl+Z / Ctrl+Y</b></td><td>Annuler / rétablir</td></tr>"
-        "<tr><td><b>Ctrl+S</b></td><td>Enregistrer</td></tr>"
-        "<tr><td><b>Ctrl+E</b></td><td>Exporter</td></tr>"
-        "<tr><td><b>F5 / F6 / F7 / F9</b></td><td>Arrangement / Séquenceur / Piano roll / Mixage</td></tr>"
-        "<tr><td><b>W S X D C V…</b></td><td>Jouer l'instrument sélectionné au clavier (AZERTY)</td></tr>"
-        "<tr><td><b>A Z E R T Y U</b></td><td>Octave du dessus</td></tr>"
+        "<tr><td><b>Space</b></td><td>Play / stop</td></tr>"
+        "<tr><td><b>Ctrl+Z / Ctrl+Y</b></td><td>Undo / redo</td></tr>"
+        "<tr><td><b>Ctrl+S</b></td><td>Save</td></tr>"
+        "<tr><td><b>Ctrl+E</b></td><td>Export</td></tr>"
+        "<tr><td><b>F5 / F6 / F7 / F9</b></td><td>Arrangement / Sequencer / Piano roll / Mixer</td></tr>"
+        "<tr><td><b>Bottom letter row</b></td><td>Play the selected instrument (white keys from C, black keys on the row above)</td></tr>"
+        "<tr><td><b>Top letter row</b></td><td>One octave higher</td></tr>"
         "</table>"));
     box.exec();
 }
@@ -311,9 +331,9 @@ void MainWindow::showShortcuts() {
 void MainWindow::showAbout() {
     QMessageBox::about(this, QStringLiteral("Halfstar Studio"),
         QStringLiteral("<h2>Halfstar Studio %1</h2>"
-                       "<p>Station de production musicale libre et gratuite, pensée pour le rap français.</p>"
-                       "<p>Logiciel open source sous licence Apache 2.0.<br>"
-                       "Construit avec Qt, Qt Advanced Docking System, miniaudio, Signalsmith Stretch, LAME et le SDK VST3.</p>")
+                       "<p>A free and open-source music production workstation.</p>"
+                       "<p>Licensed under the Apache License 2.0.<br>"
+                       "Built with Qt, Qt Advanced Docking System, miniaudio, Signalsmith Stretch, LAME and the VST3 SDK.</p>")
             .arg(QStringLiteral(HALFSTAR_VERSION)));
 }
 

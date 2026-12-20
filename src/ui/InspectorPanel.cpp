@@ -62,7 +62,7 @@ void InspectorPanel::rebuild() {
         auto g = a.project().lock();
         const Channel* c = a.project().channel(m_channel);
         if (!c) {
-            auto* l = new QLabel(QStringLiteral("Clique sur un instrument dans le Séquenceur pour voir ses réglages."), m_content);
+            auto* l = new QLabel(QStringLiteral("Click an instrument in the Sequencer to see its settings."), m_content);
             l->setWordWrap(true);
             l->setProperty("dim", true);
             m_layout->addWidget(l);
@@ -76,7 +76,7 @@ void InspectorPanel::rebuild() {
     title->setProperty("title", true);
     title->setStyleSheet(QStringLiteral("border-left:4px solid %1;padding-left:8px;").arg(ch.color.name()));
     m_layout->addWidget(title);
-    auto* sub = new QLabel(instrumentName(ch.type) + QStringLiteral(" · piste de mixage %1").arg(ch.mixerTrack), m_content);
+    auto* sub = new QLabel(instrumentName(ch.type) + QStringLiteral(" · mixer insert %1").arg(ch.mixerTrack), m_content);
     sub->setProperty("dim", true);
     m_layout->addWidget(sub);
 
@@ -97,20 +97,20 @@ void InspectorPanel::rebuild() {
         });
         m_layout->addWidget(m_wave);
         auto* row = new QVBoxLayout;
-        auto* load = new QPushButton(QStringLiteral("Charger un sample…"), m_content);
+        auto* load = new QPushButton(QStringLiteral("Load sample…"), m_content);
         connect(load, &QPushButton::clicked, this, [this] {
-            QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Choisir un sample"), App::kitDir(),
+            QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Choose a sample"), App::kitDir(),
                                                      QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
             if (!f.isEmpty()) loadSample(f);
         });
         row->addWidget(load);
-        auto* chop = new QPushButton(QStringLiteral("Écrire les tranches dans le pattern"), m_content);
-        chop->setToolTip(QStringLiteral("Écrit les tranches dans le pattern courant, une par pas : point de départ idéal pour re-chopper une boucle"));
+        auto* chop = new QPushButton(QStringLiteral("Write slices to pattern"), m_content);
+        chop->setToolTip(QStringLiteral("Writes the slices into the current pattern, one per step: a great starting point to rechop a loop"));
         connect(chop, &QPushButton::clicked, this, &InspectorPanel::fillPatternWithSlices);
         row->addWidget(chop);
         m_layout->addLayout(row);
-        auto* tip = new QLabel(QStringLiteral("Découpage : choisis 4/8/16 tranches ou « Auto ». La tranche 1 se joue sur la note racine (C5), "
-                                              "la 2 sur la note au-dessus, etc. Clique sur la forme d'onde pour écouter une tranche."), m_content);
+        auto* tip = new QLabel(QStringLiteral("Slicing: choose 4/8/16 slices or Auto. Slice 1 plays on the root note (C5), "
+                                              "slice 2 on the next note up, and so on. Click the waveform to audition a slice."), m_content);
         tip->setWordWrap(true);
         tip->setProperty("dim", true);
         m_layout->addWidget(tip);
@@ -119,11 +119,11 @@ void InspectorPanel::rebuild() {
     case InstrumentType::Bass808:
     case InstrumentType::Synth: {
         auto* row = new QHBoxLayout;
-        auto* pl = new QLabel(QStringLiteral("Préréglage"), m_content);
+        auto* pl = new QLabel(QStringLiteral("Preset"), m_content);
         pl->setProperty("dim", true);
         row->addWidget(pl);
         auto* presets = new QComboBox(m_content);
-        presets->addItem(QStringLiteral("— choisir —"));
+        presets->addItem(QStringLiteral("— choose —"));
         if (ch.type == InstrumentType::Synth) for (auto& p : synthPresets()) presets->addItem(p.name);
         else for (auto& p : b808Presets()) presets->addItem(p.name);
         row->addWidget(presets, 1);
@@ -140,10 +140,10 @@ void InspectorPanel::rebuild() {
                 else for (auto& [idx, v] : b808Presets()[size_t(i - 1)].values) c->params[size_t(idx)] = v;
             }
             if (m_params) m_params->refresh();
-            a.commit(QStringLiteral("Préréglage"));
+            a.commit(QStringLiteral("Preset"));
         });
         if (!synth) {
-            auto* tip = new QLabel(QStringLiteral("Astuce : coche « Slide » dans le Piano roll (ou double-clique une note) pour faire glisser la 808 vers la note suivante."), m_content);
+            auto* tip = new QLabel(QStringLiteral("Tip: enable \"Slide\" in the Piano roll (or double-click a note) to make the 808 glide into the next note."), m_content);
             tip->setWordWrap(true);
             tip->setProperty("dim", true);
             m_layout->addWidget(tip);
@@ -151,10 +151,10 @@ void InspectorPanel::rebuild() {
         break;
     }
     case InstrumentType::Vst3: {
-        auto* btn = new QPushButton(QStringLiteral("Ouvrir l'interface de %1").arg(ch.pluginName), m_content);
+        auto* btn = new QPushButton(QStringLiteral("Open %1 editor").arg(ch.pluginName), m_content);
         connect(btn, &QPushButton::clicked, this, [this] {
             if (auto* p = App::get().engine().channelPlugin(m_channel)) p->showEditor();
-            else QMessageBox::warning(this, QStringLiteral("Plugin"), QStringLiteral("Le plugin n'a pas pu être chargé.\n%1").arg(App::get().engine().lastError()));
+            else QMessageBox::warning(this, QStringLiteral("Plugin"), QStringLiteral("The plugin could not be loaded.\n%1").arg(App::get().engine().lastError()));
         });
         m_layout->addWidget(btn);
         break;
@@ -189,7 +189,7 @@ void InspectorPanel::loadSample(const QString& path) {
         ++a.project().structureVersion;
     }
     a.notifyChanged(true);
-    a.commit(QStringLiteral("Charger un sample"));
+    a.commit(QStringLiteral("Load sample"));
     rebuild();
 }
 
@@ -219,7 +219,7 @@ void InspectorPanel::fillPatternWithSlices() {
         if (!c || !p) return;
         if (c->slicePoints.size() < 2) {
             g.unlock();
-            QMessageBox::information(this, QStringLiteral("Découpage"), QStringLiteral("Choisis d'abord un découpage (4, 8, 16 tranches ou Auto)."));
+            QMessageBox::information(this, QStringLiteral("Slicing"), QStringLiteral("Choose a slicing mode first (4, 8, 16 slices or Auto)."));
             return;
         }
         auto& notes = p->notes[c->id];
@@ -230,7 +230,7 @@ void InspectorPanel::fillPatternWithSlices() {
         for (int i = 0; i < n; ++i) notes.push_back({ i * TICKS_PER_STEP, TICKS_PER_STEP, root + i, 0.85f, 1, false });
     }
     emit a.patternChanged(a.currentPattern());
-    a.commit(QStringLiteral("Tranches vers pattern"));
+    a.commit(QStringLiteral("Slices to pattern"));
 }
 
 void InspectorPanel::dragEnterEvent(QDragEnterEvent* e) { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); }

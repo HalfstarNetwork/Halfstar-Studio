@@ -8,7 +8,7 @@ namespace halfstar {
 class ParamPanel;
 class WaveformView;
 
-// Réglages de l'instrument sélectionné (sampler, 808, synthé, VST3)
+// Settings of the selected instrument (sampler, 808, synth, VST3)
 class InspectorPanel : public QWidget {
     Q_OBJECT
 public:

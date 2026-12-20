@@ -11,7 +11,7 @@ namespace halfstar {
 
 class ParamPanel;
 
-// Table de mixage : tranches (volume, pan, muet, solo, vu-mètre) + effets de la piste choisie
+// Mixer: channel strips (volume, pan, mute, solo, meter) + effects of the selected track
 class MixerPanel : public QWidget {
     Q_OBJECT
 public:

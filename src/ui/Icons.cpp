@@ -9,7 +9,7 @@ namespace halfstar::Icons {
 
 namespace {
 
-// Dessine l'icône dans un carré logique de 16x16
+// Draws the icon in a 16x16 logical square
 void draw(QPainter& p, Id id, const QColor& c) {
     p.setRenderHint(QPainter::Antialiasing);
     QPen pen(c, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);

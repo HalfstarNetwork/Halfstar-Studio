@@ -22,7 +22,7 @@
 namespace halfstar {
 
 ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent) {
-    setWindowTitle(QStringLiteral("Exporter la prod"));
+    setWindowTitle(QStringLiteral("Export"));
     setMinimumWidth(520);
     auto& a = App::get();
     auto* form = new QFormLayout(this);
@@ -33,30 +33,30 @@ ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent) {
     auto* browse = new QPushButton(QStringLiteral("…"), this);
     folderRow->addWidget(m_folder, 1);
     folderRow->addWidget(browse);
-    form->addRow(QStringLiteral("Dossier"), folderRow);
+    form->addRow(QStringLiteral("Folder"), folderRow);
     QString title;
     { auto g = a.project().lock(); title = a.project().title; }
     m_name = new QLineEdit(title, this);
-    form->addRow(QStringLiteral("Nom"), m_name);
+    form->addRow(QStringLiteral("Name"), m_name);
 
-    m_wav = new QCheckBox(QStringLiteral("WAV (qualité studio)"), this);
+    m_wav = new QCheckBox(QStringLiteral("WAV (studio quality)"), this);
     m_wav->setChecked(true);
     m_bits = new QComboBox(this);
-    m_bits->addItem(QStringLiteral("24 bits"), 24);
-    m_bits->addItem(QStringLiteral("16 bits"), 16);
-    m_bits->addItem(QStringLiteral("32 bits flottant"), 32);
+    m_bits->addItem(QStringLiteral("24-bit"), 24);
+    m_bits->addItem(QStringLiteral("16-bit"), 16);
+    m_bits->addItem(QStringLiteral("32-bit float"), 32);
     auto* wavRow = new QHBoxLayout;
     wavRow->addWidget(m_wav);
     wavRow->addWidget(m_bits);
     wavRow->addStretch(1);
     form->addRow(QString(), wavRow);
 
-    m_mp3 = new QCheckBox(QStringLiteral("MP3 (pour envoyer au rappeur)"), this);
+    m_mp3 = new QCheckBox(QStringLiteral("MP3 (to share)"), this);
     m_mp3->setChecked(true);
     m_kbps = new QComboBox(this);
-    m_kbps->addItem(QStringLiteral("320 kb/s"), 320);
-    m_kbps->addItem(QStringLiteral("256 kb/s"), 256);
-    m_kbps->addItem(QStringLiteral("192 kb/s"), 192);
+    m_kbps->addItem(QStringLiteral("320 kbps"), 320);
+    m_kbps->addItem(QStringLiteral("256 kbps"), 256);
+    m_kbps->addItem(QStringLiteral("192 kbps"), 192);
     auto* mp3Row = new QHBoxLayout;
     mp3Row->addWidget(m_mp3);
     mp3Row->addWidget(m_kbps);
@@ -68,25 +68,25 @@ ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent) {
     m_kbps->setEnabled(false);
 #endif
 
-    m_stems = new QCheckBox(QStringLiteral("Pistes séparées (stems) — une piste WAV par piste de mixage"), this);
+    m_stems = new QCheckBox(QStringLiteral("Stems — one WAV file per mixer track"), this);
     form->addRow(QString(), m_stems);
 
     bool song;
     { auto g = a.project().lock(); song = a.project().songMode && !a.project().clips.empty(); }
-    auto* info = new QLabel(song ? QStringLiteral("Tout l'arrangement sera exporté, avec 2 secondes de fin pour les queues de réverb.")
-                                 : QStringLiteral("Mode Pattern : seul le pattern courant sera exporté. Passe en mode « Morceau » pour exporter l'arrangement."), this);
+    auto* info = new QLabel(song ? QStringLiteral("The whole arrangement will be exported, plus 2 seconds for reverb tails.")
+                                 : QStringLiteral("Pattern mode: only the current pattern will be exported. Switch to Song mode to export the arrangement."), this);
     info->setWordWrap(true);
     info->setProperty("dim", true);
     form->addRow(info);
 
     auto* buttons = new QDialogButtonBox(this);
-    auto* ok = buttons->addButton(QStringLiteral("Exporter"), QDialogButtonBox::AcceptRole);
-    buttons->addButton(QStringLiteral("Annuler"), QDialogButtonBox::RejectRole);
+    auto* ok = buttons->addButton(QStringLiteral("Export"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(QStringLiteral("Cancel"), QDialogButtonBox::RejectRole);
     ok->setDefault(true);
     form->addRow(buttons);
 
     connect(browse, &QPushButton::clicked, this, [this] {
-        QString d = QFileDialog::getExistingDirectory(this, QStringLiteral("Dossier d'export"), m_folder->text());
+        QString d = QFileDialog::getExistingDirectory(this, QStringLiteral("Export folder"), m_folder->text());
         if (!d.isEmpty()) m_folder->setText(d);
     });
     connect(buttons, &QDialogButtonBox::accepted, this, &ExportDialog::run);
@@ -95,11 +95,11 @@ ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent) {
 
 void ExportDialog::run() {
     if (!m_wav->isChecked() && !m_mp3->isChecked() && !m_stems->isChecked()) {
-        QMessageBox::information(this, windowTitle(), QStringLiteral("Coche au moins un format."));
+        QMessageBox::information(this, windowTitle(), QStringLiteral("Select at least one format."));
         return;
     }
     QString name = m_name->text().trimmed();
-    if (name.isEmpty()) name = QStringLiteral("Prod");
+    if (name.isEmpty()) name = QStringLiteral("Beat");
     name.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]")), "_");
     const QString dir = m_folder->text();
     QDir().mkpath(dir);
@@ -108,11 +108,11 @@ void ExportDialog::run() {
     AudioEngine::ExportOptions opt;
     if (m_wav->isChecked()) opt.wavPath = QDir(dir).filePath(name + ".wav");
     if (m_mp3->isChecked()) opt.mp3Path = QDir(dir).filePath(name + ".mp3");
-    if (m_stems->isChecked()) opt.stemsDir = QDir(dir).filePath(name + QStringLiteral(" - pistes"));
+    if (m_stems->isChecked()) opt.stemsDir = QDir(dir).filePath(name + QStringLiteral(" - stems"));
     opt.bits = m_bits->currentData().toInt();
     opt.mp3Kbps = m_kbps->currentData().toInt();
 
-    QProgressDialog prog(QStringLiteral("Export en cours…"), QStringLiteral("Annuler"), 0, 1000, this);
+    QProgressDialog prog(QStringLiteral("Exporting…"), QStringLiteral("Cancel"), 0, 1000, this);
     prog.setWindowModality(Qt::WindowModal);
     prog.setMinimumDuration(0);
     QString err;
@@ -123,11 +123,11 @@ void ExportDialog::run() {
     }, &err);
     prog.close();
     if (!ok) {
-        QMessageBox::warning(this, windowTitle(), err.isEmpty() ? QStringLiteral("L'export a échoué.") : err);
+        QMessageBox::warning(this, windowTitle(), err.isEmpty() ? QStringLiteral("Export failed.") : err);
         return;
     }
     accept();
-    if (QMessageBox::question(parentWidget(), windowTitle(), QStringLiteral("Export terminé ! Ouvrir le dossier ?")) == QMessageBox::Yes)
+    if (QMessageBox::question(parentWidget(), windowTitle(), QStringLiteral("Export finished. Open the folder?")) == QMessageBox::Yes)
         QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 

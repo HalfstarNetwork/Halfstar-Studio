@@ -4,7 +4,7 @@
 
 namespace halfstar {
 
-// Affiche la forme d'onde d'un sample, avec les points de découpe
+// Shows a sample's waveform with its slice points
 class WaveformView : public QWidget {
     Q_OBJECT
 public:

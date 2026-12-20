@@ -1,6 +1,6 @@
 #pragma once
-// Génère automatiquement les contrôles (boutons, listes, interrupteurs) d'un
-// instrument ou d'un effet à partir de sa table de paramètres.
+// Builds the controls (knobs, lists, toggles) of an instrument or effect
+// automatically from its parameter table.
 #include "core/Params.h"
 #include <QList>
 #include <QWidget>
@@ -13,7 +13,7 @@ class Knob;
 class ParamPanel : public QWidget {
     Q_OBJECT
 public:
-    // prefix : ex. "ch/12/p/" ou "fx/3/40/" — l'indice du paramètre est ajouté
+    // prefix: e.g. "ch/12/p/" or "fx/3/40/" — the parameter index is appended
     ParamPanel(const std::vector<ParamInfo>& infos, const QString& prefix, QWidget* parent = nullptr);
     void refresh();
 
