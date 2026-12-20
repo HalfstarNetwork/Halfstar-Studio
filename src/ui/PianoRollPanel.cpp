@@ -1,5 +1,7 @@
 #include "PianoRollPanel.h"
 #include "SequencerPanel.h"
+#include "TrackActions.h"
+#include <QPushButton>
 #include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
@@ -28,6 +30,21 @@ namespace halfstar {
 static bool isBlack(int key) { int k = key % 12; return k == 1 || k == 3 || k == 6 || k == 8 || k == 10; }
 static std::vector<Note> s_clipboard;
 
+// The clip edited by the piano roll (the selected note clip), its pattern and track
+static Clip* currentClip() {
+    auto& a = App::get();
+    Clip* c = a.project().clip(a.selectedClip());
+    return c && c->type == ClipType::Notes ? c : nullptr;
+}
+static Pattern* currentPattern() {
+    Clip* c = currentClip();
+    return c ? App::get().project().pattern(c->patternId) : nullptr;
+}
+static int currentTrack() {
+    Clip* c = currentClip();
+    return c ? c->track : App::get().selectedTrack();
+}
+
 // ===========================================================================
 // Canvas
 // ===========================================================================
@@ -36,8 +53,8 @@ PianoRollCanvas::PianoRollCanvas(PianoRollPanel* panel) : QWidget(panel), m_pane
     setMouseTracking(true);
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, [this] { updateGeometry(); update(); });
-    connect(&a, &App::patternChanged, this, [this] { selection.clear(); updateGeometry(); update(); });
-    connect(&a, &App::channelSelected, this, [this] { selection.clear(); update(); });
+    connect(&a, &App::notesChanged, this, [this] { selection.clear(); updateGeometry(); update(); });
+    connect(&a, &App::clipSelected, this, [this] { selection.clear(); update(); });
     connect(&Theme::instance(), &Theme::changed, this, qOverload<>(&QWidget::update));
     connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (App::get().engine().isPlaying()) update(); });
 }
@@ -45,18 +62,18 @@ PianoRollCanvas::PianoRollCanvas(PianoRollPanel* panel) : QWidget(panel), m_pane
 QSize PianoRollCanvas::sizeHint() const {
     auto& a = App::get();
     auto g = a.project().lock();
-    Pattern* p = a.project().pattern(a.currentPattern());
-    int len = p ? p->lengthTicks() : TICKS_PER_BAR;
-    if (p) for (auto& [cid, list] : p->notes) for (auto& n : list) len = std::max(len, n.start + n.length);
+    Pattern* p = currentPattern();
+    int len = p ? p->length : TICKS_PER_BAR;
+    if (p) for (auto& n : p->notes) len = std::max(len, n.start + n.length);
     len = std::max(len + TICKS_PER_BAR, 4 * TICKS_PER_BAR);
     return { int(KEYS_W + len * pxPerTick) + 40, 128 * KEY_H };
 }
 
 std::vector<Note>* PianoRollCanvas::notes() {
     auto& a = App::get();
-    Pattern* p = a.project().pattern(a.currentPattern());
-    if (!p || !a.project().channel(a.selectedChannel())) return nullptr;
-    return &p->notes[a.selectedChannel()];
+    (void)a;
+    Pattern* p = currentPattern();
+    return p ? &p->notes : nullptr;
 }
 
 int PianoRollCanvas::noteAt(const QPointF& pt, bool* nearRight) const {
@@ -78,13 +95,13 @@ void PianoRollCanvas::preview(int key, bool on) {
     auto& a = App::get();
     if (a.engine().isPlaying()) return;
     if (!on) {
-        if (m_previewKey >= 0) a.engine().liveNote(a.selectedChannel(), m_previewKey, 0, false);
+        if (m_previewKey >= 0) a.engine().liveNote(currentTrack(), m_previewKey, 0, false);
         m_previewKey = -1;
         return;
     }
     if (m_previewKey == key) return;
-    if (m_previewKey >= 0) a.engine().liveNote(a.selectedChannel(), m_previewKey, 0, false);
-    a.engine().liveNote(a.selectedChannel(), key, 0.8f, true);
+    if (m_previewKey >= 0) a.engine().liveNote(currentTrack(), m_previewKey, 0, false);
+    a.engine().liveNote(currentTrack(), key, 0.8f, true);
     m_previewKey = key;
 }
 
@@ -95,9 +112,9 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
     const QRect vis = ev->rect();
     auto g = a.project().lock();
     const Project& pr = a.project();
-    Pattern* pat = a.project().pattern(a.currentPattern());
-    const Channel* ch = pr.channel(a.selectedChannel());
-    const int patLen = pat ? pat->lengthTicks() : TICKS_PER_BAR;
+    Pattern* pat = currentPattern();
+    const Track* ch = pr.track(currentTrack());
+    const int patLen = pat ? pat->length : TICKS_PER_BAR;
 
     // Background: key rows (scale highlighted)
     for (int key = 0; key < 128; ++key) {
@@ -121,25 +138,15 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
     // End of the pattern
     p.fillRect(QRectF(xOf(patLen), vis.top(), width() - xOf(patLen), vis.height()), QColor(0, 0, 0, t.dark ? 70 : 25));
 
-    // Other instruments' notes (ghosts)
-    if (pat) {
-        for (auto& [cid, list] : pat->notes) {
-            if (cid == a.selectedChannel()) continue;
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(t.text.red(), t.text.green(), t.text.blue(), 22));
-            for (auto& n : list) p.drawRect(QRectF(xOf(n.start), yOf(n.key) + 2, n.length * pxPerTick, KEY_H - 4));
-        }
-    }
-
     // Notes of the channel
     if (pat && ch) {
         p.setRenderHint(QPainter::Antialiasing);
         const QColor col = ch->color.isValid() ? ch->color : t.accent;
-        auto it = pat->notes.find(ch->id);
-        if (it != pat->notes.end()) {
+        const auto* it = &pat->notes;
+        {
             QFont f = p.font(); f.setPointSizeF(7.5); p.setFont(f);
-            for (size_t i = 0; i < it->second.size(); ++i) {
-                const Note& n = it->second[i];
+            for (size_t i = 0; i < (*it).size(); ++i) {
+                const Note& n = (*it)[i];
                 QRectF r(xOf(n.start) + 0.5, yOf(n.key) + 0.5, std::max(4.0, n.length * pxPerTick) - 1, KEY_H - 1);
                 const bool sel = selection.count(int(i));
                 QColor c = col;
@@ -169,8 +176,11 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
     }
 
     // Playhead
-    if (a.engine().isPlaying() && !pr.songMode) {
-        double x = xOf(int(a.engine().positionTicks()) % std::max(1, patLen));
+    // Playhead, when it is inside the clip
+    Clip* clip = currentClip();
+    const double pos = a.engine().positionTicks();
+    if (a.engine().isPlaying() && clip && pos >= clip->start && pos < clip->start + clip->length) {
+        double x = xOf(int(pos - clip->start + clip->offset) % std::max(1, patLen));
         p.setPen(QPen(t.accent, 2));
         p.drawLine(QPointF(x, vis.top()), QPointF(x, vis.bottom()));
     }
@@ -350,7 +360,7 @@ void PianoRollCanvas::mouseReleaseEvent(QMouseEvent*) {
     preview(0, false);
     if (m_changed) {
         App::get().commit(QStringLiteral("Piano roll"));
-        emit App::get().patternChanged(App::get().currentPattern());
+        emit App::get().notesChanged(0);
     }
     m_drag = Drag::None;
     m_changed = false;
@@ -421,7 +431,7 @@ void PianoRollCanvas::keyPressEvent(QKeyEvent* e) {
             return;
         }
     }
-    if (changed) { a.commit(QStringLiteral("Piano roll")); emit a.patternChanged(a.currentPattern()); }
+    if (changed) { a.commit(QStringLiteral("Piano roll")); emit a.notesChanged(0); }
     update();
 }
 
@@ -432,8 +442,8 @@ VelocityLane::VelocityLane(PianoRollCanvas* canvas) : QWidget(nullptr), m_canvas
     setFixedHeight(70);
     setToolTip(QStringLiteral("Note velocity: click or drag to adjust"));
     connect(&App::get(), &App::projectChanged, this, qOverload<>(&QWidget::update));
-    connect(&App::get(), &App::patternChanged, this, qOverload<>(&QWidget::update));
-    connect(&App::get(), &App::channelSelected, this, qOverload<>(&QWidget::update));
+    connect(&App::get(), &App::notesChanged, this, qOverload<>(&QWidget::update));
+    connect(&App::get(), &App::clipSelected, this, qOverload<>(&QWidget::update));
 }
 
 void VelocityLane::paintEvent(QPaintEvent*) {
@@ -446,14 +456,13 @@ void VelocityLane::paintEvent(QPaintEvent*) {
     QFont f = p.font(); f.setPointSizeF(8); p.setFont(f);
     p.drawText(QRect(4, 0, PianoRollCanvas::KEYS_W - 6, height()), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("Velocity"));
     auto g = a.project().lock();
-    Pattern* pat = a.project().pattern(a.currentPattern());
-    const Channel* ch = a.project().channel(a.selectedChannel());
+    Pattern* pat = currentPattern();
+    const Track* ch = a.project().track(currentTrack());
     if (!pat || !ch) return;
-    auto it = pat->notes.find(ch->id);
-    if (it == pat->notes.end()) return;
+    const auto* it = &pat->notes;
     p.setClipRect(QRect(PianoRollCanvas::KEYS_W, 0, width(), height()));
-    for (size_t i = 0; i < it->second.size(); ++i) {
-        const Note& n = it->second[i];
+    for (size_t i = 0; i < (*it).size(); ++i) {
+        const Note& n = (*it)[i];
         double x = m_canvas->xOf(n.start) - m_canvas->scrollX;
         int h = int(n.velocity * (height() - 8));
         QColor c = m_canvas->selection.count(int(i)) ? t.text : (ch->color.isValid() ? ch->color : t.accent);
@@ -467,9 +476,9 @@ void VelocityLane::paintEvent(QPaintEvent*) {
 void VelocityLane::edit(QPointF pt) {
     auto& a = App::get();
     auto g = a.project().lock();
-    Pattern* pat = a.project().pattern(a.currentPattern());
+    Pattern* pat = currentPattern();
     if (!pat) return;
-    auto& list = pat->notes[a.selectedChannel()];
+    auto& list = pat->notes;
     float v = std::clamp(float(1.0 - pt.y() / (height() - 8)), 0.05f, 1.f);
     const double tickX = pt.x() + m_canvas->scrollX;
     for (size_t i = 0; i < list.size(); ++i) {
@@ -627,18 +636,64 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     };
     connect(m_root, &QComboBox::activated, this, scaleChanged);
     connect(m_scale, &QComboBox::activated, this, scaleChanged);
-    connect(&a, &App::channelSelected, this, [this] { refreshHeader(); ensureVisibleKey(StepRow::defaultKey(App::get().selectedChannel())); });
+    connect(&a, &App::clipSelected, this, [this] { refreshHeader(); ensureVisibleKey(defaultKey(currentTrack())); });
     connect(&a, &App::projectChanged, this, [this] { refreshHeader(); m_canvas->resize(m_canvas->sizeHint()); });
-    connect(&a, &App::patternChanged, this, [this] { m_canvas->resize(m_canvas->sizeHint()); });
+    connect(&a, &App::trackSelected, this, [this](int trackId) {
+        // Follow the selected track: show its clip on the loop section, or its first clip
+        auto& a = App::get();
+        int id = a.clipForSection(trackId, false);
+        if (!id) {
+            auto g = a.project().lock();
+            for (auto& c : a.project().clips) if (c.type == ClipType::Notes && c.track == trackId) { id = c.id; break; }
+        }
+        if (id) a.selectClip(id);
+        else { a.selectClip(0); refreshHeader(); m_canvas->update(); }
+    });
+    connect(&a, &App::notesChanged, this, [this] { m_canvas->resize(m_canvas->sizeHint()); });
+    // Shown when there is no clip to edit
+    m_empty = new QWidget(this);
+    m_empty->setAttribute(Qt::WA_StyledBackground);
+    m_empty->setAutoFillBackground(true);
+    auto* el = new QVBoxLayout(m_empty);
+    el->addStretch(1);
+    auto* msg = new QLabel(QStringLiteral("No clip to edit.\nPick a clip in the Arrangement, or create one on the loop section."), m_empty);
+    msg->setAlignment(Qt::AlignCenter);
+    msg->setProperty("dim", true);
+    el->addWidget(msg, 0, Qt::AlignHCenter);
+    auto* create = new QPushButton(QStringLiteral("Create a clip"), m_empty);
+    create->setProperty("primary", true);
+    connect(create, &QPushButton::clicked, this, [] {
+        auto& a = App::get();
+        const int id = a.clipForSection(a.selectedTrack(), true);
+        if (id) { a.selectClip(id); a.commit(QStringLiteral("New clip")); }
+        else emit a.statusMessage(QStringLiteral("Select an instrument track first."));
+    });
+    el->addWidget(create, 0, Qt::AlignHCenter);
+    el->addStretch(2);
+    m_scroll->installEventFilter(this);
     refreshHeader();
     ensureVisibleKey(64);
+}
+
+bool PianoRollPanel::eventFilter(QObject* o, QEvent* e) {
+    if (o == m_scroll && (e->type() == QEvent::Resize || e->type() == QEvent::Move))
+        m_empty->setGeometry(m_scroll->geometry());
+    return QWidget::eventFilter(o, e);
 }
 
 void PianoRollPanel::refreshHeader() {
     auto& a = App::get();
     auto g = a.project().lock();
-    const Channel* c = a.project().channel(a.selectedChannel());
-    m_channelLabel->setText(c ? c->name : QStringLiteral("No instrument"));
+    const Track* c = a.project().track(currentTrack());
+    Clip* clip = currentClip();
+    QString text = c ? c->name : QStringLiteral("No clip");
+    if (clip) {
+        text += QStringLiteral("  ·  bar %1").arg(clip->start / TICKS_PER_BAR + 1);
+        const int links = a.project().linkedCount(clip->patternId);
+        if (links > 1) text += QStringLiteral("  ·  linked ×%1").arg(links);
+    }
+    m_channelLabel->setText(text);
+    m_empty->setVisible(!clip);
     QSignalBlocker b1(m_root), b2(m_scale);
     m_root->setCurrentIndex(a.project().scaleRoot);
     m_scale->setCurrentIndex(int(a.project().scale));
@@ -654,9 +709,9 @@ void PianoRollPanel::editNotes(const QString& label, const std::function<void(st
     auto& a = App::get();
     {
         auto g = a.project().lock();
-        Pattern* p = a.project().pattern(a.currentPattern());
-        if (!p || !a.project().channel(a.selectedChannel())) return;
-        auto& all = p->notes[a.selectedChannel()];
+        Pattern* p = currentPattern();
+        if (!p) return;
+        auto& all = p->notes;
         std::vector<Note> picked, rest;
         const auto& sel = m_canvas->selection;
         for (size_t i = 0; i < all.size(); ++i) (sel.empty() || sel.count(int(i)) ? picked : rest).push_back(all[i]);
@@ -670,9 +725,9 @@ void PianoRollPanel::editNotes(const QString& label, const std::function<void(st
         // Grow the pattern if the edit produced notes beyond its end
         int end = 0;
         for (auto& n : all) end = std::max(end, n.start + n.length);
-        while (p->lengthTicks() < end && p->lengthSteps < 256) p->lengthSteps *= 2;
+        while (p->length < end && p->length < 64 * TICKS_PER_BAR) p->length *= 2;
     }
-    emit a.patternChanged(a.currentPattern());
+    emit a.notesChanged(0);
     a.commit(label);
     m_canvas->update();
 }
@@ -709,17 +764,14 @@ void PianoRollPanel::exportNotes(int formatIndex) {
     QString patternName;
     {
         auto g = a.project().lock();
-        Pattern* p = a.project().pattern(a.currentPattern());
+        Pattern* p = currentPattern();
         if (!p) return;
         bpm = a.project().bpm;
-        patternName = p->name;
-        for (auto& c : a.project().channels) {
-            auto it = p->notes.find(c.id);
-            if (it == p->notes.end() || it->second.empty()) continue;
-            tracks.push_back({ c.name, it->second });
-        }
+        const Track* t = a.project().track(currentTrack());
+        patternName = t ? t->name : QStringLiteral("Clip");
+        if (!p->notes.empty()) tracks.push_back({ patternName, p->notes });
     }
-    if (tracks.empty()) { QMessageBox::information(this, title, QStringLiteral("This pattern has no notes yet.")); return; }
+    if (tracks.empty()) { QMessageBox::information(this, title, QStringLiteral("This clip has no notes yet.")); return; }
     const QString path = QFileDialog::getSaveFileName(this, title, patternName + QLatin1Char('.') + fmt.extension, fmt.filter);
     if (path.isEmpty()) return;
     QString err;

@@ -1,0 +1,217 @@
+#include "TrackActions.h"
+#include "core/App.h"
+#include "core/Extensions.h"
+#include "core/PluginManager.h"
+#include "core/Presets.h"
+
+#include <QColorDialog>
+#include <QFileInfo>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QMap>
+#include <QMenu>
+
+namespace halfstar {
+
+int defaultKey(int trackId) {
+    auto& p = App::get().project();
+    const Track* t = p.track(trackId);
+    if (!t || !t->isInstrument()) return 60;
+    switch (t->type) {
+    case InstrumentType::Sampler: return t->params.size() > size_t(SamplerP::RootKey) ? int(t->params[SamplerP::RootKey]) : 60;
+    case InstrumentType::Bass808: return 24 + 12 + p.scaleRoot; // scale root, low octave
+    default: return 60 + p.scaleRoot - (p.scaleRoot > 6 ? 12 : 0);
+    }
+}
+
+QString trackKindLabel(const Track& t) {
+    switch (t.kind) {
+    case TrackKind::Audio: return QStringLiteral("Audio");
+    case TrackKind::Bus: return QStringLiteral("Bus");
+    default: return t.type == InstrumentType::Vst3 ? t.pluginName : instrumentName(t.type);
+    }
+}
+
+int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QString& samplePath, const QString& pluginPath) {
+    auto& a = App::get();
+    int id;
+    {
+        auto g = a.project().lock();
+        Track& t = a.project().addTrack(kind, type, name);
+        if (type == InstrumentType::Synth) presets::applyNamed(QStringLiteral("Synth"), QStringLiteral("Pluck"), t.params);
+        t.samplePath = samplePath;
+        if (!pluginPath.isEmpty()) { t.pluginPath = pluginPath; t.pluginName = name; }
+        id = t.id;
+    }
+    a.notifyChanged(true);
+    a.selectTrack(id);
+    a.commit(QStringLiteral("Add %1").arg(name));
+    return id;
+}
+
+void fillAddTrackMenu(QMenu* menu) {
+    auto& plugins = PluginManager::instance();
+    menu->addAction(QStringLiteral("Sampler (drop a sound on it)"), [] { addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Sampler")); });
+    if (!plugins.nativeBundle(nativeProvides(InstrumentType::Synth)).isEmpty())
+        menu->addAction(QStringLiteral("Halfstar Synth"), [] { addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth")); });
+    if (!plugins.nativeBundle(nativeProvides(InstrumentType::Bass808)).isEmpty())
+        menu->addAction(QStringLiteral("Halfstar 808"), [] { addTrack(TrackKind::Instrument, InstrumentType::Bass808, QStringLiteral("808")); });
+    menu->addSeparator();
+    menu->addAction(QStringLiteral("Audio track (recording, loops)"), [] { addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Audio")); });
+    menu->addAction(QStringLiteral("Bus (shared effects, groups)"), [] { addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus")); });
+    menu->addSeparator();
+    menu->addAction(QStringLiteral("VST3 instrument… (Browser › Plugins)"), [] {
+        emit App::get().statusMessage(QStringLiteral("Open the Browser's \"Plugins\" tab and double-click an instrument."));
+    });
+}
+
+static void editTrack(int id, const QString& label, const std::function<void(Track&)>& fn, bool structural = false) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(id);
+        if (!t) return;
+        fn(*t);
+        if (structural) ++a.project().structureVersion;
+    }
+    a.notifyChanged(structural);
+    a.commit(label);
+}
+
+void showTrackMenu(int trackId, const QPoint& globalPos) {
+    auto& a = App::get();
+    QString name;
+    bool instrument = false, master = trackId == MASTER_ID;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(trackId);
+        if (!t) return;
+        name = t->name;
+        instrument = t->isInstrument();
+    }
+    QMenu m;
+    if (instrument) m.addAction(QStringLiteral("Open instrument"), [trackId] { App::get().openInstrument(trackId); });
+    if (!master) {
+        m.addAction(QStringLiteral("Rename…"), [trackId, name] {
+            bool ok = false;
+            const QString n = QInputDialog::getText(nullptr, QStringLiteral("Rename track"), QStringLiteral("Name:"), QLineEdit::Normal, name, &ok);
+            if (ok && !n.trimmed().isEmpty()) editTrack(trackId, QStringLiteral("Rename track"), [n](Track& t) { t.name = n.trimmed(); });
+        });
+        m.addAction(QStringLiteral("Color…"), [trackId] {
+            const QColor c = QColorDialog::getColor(Qt::white, nullptr, QStringLiteral("Track color"));
+            if (c.isValid()) editTrack(trackId, QStringLiteral("Track color"), [c](Track& t) { t.color = c; });
+        });
+    }
+
+    // Generators and note tools from plugins (Compose Tools), applied to the clip on the loop section
+    const auto& ext = Extensions::get();
+    if (instrument && (!ext.generators.isEmpty() || !ext.noteTools.isEmpty())) {
+        m.addSeparator();
+        static unsigned seed = 7;
+        auto applyToSection = [trackId](const QString& label, const std::function<void(Pattern&, int lengthSteps)>& fn) {
+            auto& a = App::get();
+            const int clipId = a.clipForSection(trackId, true);
+            {
+                auto g = a.project().lock();
+                Clip* c = a.project().clip(clipId);
+                Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;
+                if (!p) return;
+                fn(*p, std::max(1, p->length / TICKS_PER_STEP));
+            }
+            emit a.notesChanged(0);
+            a.commit(label);
+        };
+        if (!ext.generators.isEmpty()) {
+            auto* gen = m.addMenu(QStringLiteral("Generate"));
+            QMap<QString, QMenu*> subs;
+            for (const auto& g : ext.generators) {
+                const QStringList parts = g.menuPath.split(QLatin1Char('/'));
+                QMenu* target = gen;
+                if (parts.size() > 1) {
+                    if (!subs.contains(parts.first())) subs[parts.first()] = gen->addMenu(parts.first());
+                    target = subs[parts.first()];
+                }
+                auto generate = g.generate;
+                target->addAction(parts.last(), [applyToSection, generate] {
+                    applyToSection(QStringLiteral("Generate"), [generate](Pattern& p, int steps) { p.notes = generate(steps, ++seed); });
+                });
+            }
+        }
+        for (const auto& tool : ext.noteTools) {
+            if (!tool.inSequencer) continue;
+            auto apply = tool.apply;
+            const QString label = tool.label;
+            m.addAction(tool.menuPath, [applyToSection, apply, label] {
+                applyToSection(label, [apply](Pattern& p, int) { NoteToolContext ctx; ctx.seed = ++seed; apply(p.notes, ctx); });
+            });
+        }
+        m.addAction(QStringLiteral("Clear notes on the loop section"), [trackId] {
+            auto& a = App::get();
+            const int clipId = a.clipForSection(trackId, false);
+            if (!clipId) return;
+            {
+                auto g = a.project().lock();
+                if (Clip* c = a.project().clip(clipId)) if (Pattern* p = a.project().pattern(c->patternId)) p->notes.clear();
+            }
+            emit a.notesChanged(0);
+            a.commit(QStringLiteral("Clear notes"));
+        });
+    }
+
+    if (!master) {
+        m.addSeparator();
+        m.addAction(QStringLiteral("Duplicate track"), [trackId] {
+            auto& a = App::get();
+            int id;
+            {
+                auto g = a.project().lock();
+                Track copy = *a.project().track(trackId);
+                copy.id = a.project().newId();
+                copy.name += QStringLiteral(" 2");
+                for (auto& e : copy.effects) e.uid = a.project().newId();
+                copy.automation.clear();
+                const int idx = a.project().trackIndex(trackId);
+                a.project().tracks.insert(a.project().tracks.begin() + idx + 1, copy);
+                ++a.project().structureVersion;
+                id = copy.id;
+            }
+            a.notifyChanged(true);
+            a.selectTrack(id);
+            a.commit(QStringLiteral("Duplicate track"));
+        });
+        m.addAction(QStringLiteral("Move up"), [trackId] {
+            auto& a = App::get();
+            {
+                auto g = a.project().lock();
+                const int i = a.project().trackIndex(trackId);
+                if (i <= 0) return;
+                std::swap(a.project().tracks[size_t(i)], a.project().tracks[size_t(i - 1)]);
+                ++a.project().structureVersion;
+            }
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("Move track"));
+        });
+        m.addAction(QStringLiteral("Move down"), [trackId] {
+            auto& a = App::get();
+            {
+                auto g = a.project().lock();
+                const int i = a.project().trackIndex(trackId);
+                if (i < 0 || i + 1 >= int(a.project().tracks.size())) return;
+                std::swap(a.project().tracks[size_t(i)], a.project().tracks[size_t(i + 1)]);
+                ++a.project().structureVersion;
+            }
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("Move track"));
+        });
+        m.addSeparator();
+        m.addAction(QStringLiteral("Delete track"), [trackId] {
+            auto& a = App::get();
+            { auto g = a.project().lock(); a.project().removeTrack(trackId); }
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("Delete track"));
+        });
+    }
+    m.exec(globalPos);
+}
+
+} // namespace halfstar

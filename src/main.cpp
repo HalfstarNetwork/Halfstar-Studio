@@ -9,6 +9,7 @@
 #include <cmath>
 #include "core/Presets.h"
 #include <QDir>
+#include <QJsonDocument>
 #include "core/CrashHandler.h"
 #include "core/ProjectStore.h"
 #include "ui/MainWindow.h"
@@ -42,7 +43,13 @@ int main(int argc, char* argv[]) {
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/halfstar.png")));
     QApplication::setStyle(QStringLiteral("Fusion"));
 
-    halfstar::Theme::instance().apply(QSettings().value("ui/theme", QStringLiteral("Dark")).toString());
+    {
+        // --appearance Dark|Light|System (screenshots, tests)
+        const QStringList args0 = QApplication::arguments();
+        const int ai = int(args0.indexOf(QStringLiteral("--appearance")));
+        const QString mode = ai > 0 && ai + 1 < args0.size() ? args0[ai + 1] : QSettings().value("ui/appearance", QStringLiteral("System")).toString();
+        halfstar::Theme::instance().apply(mode);
+    }
 
     const QStringList early = QApplication::arguments();
     // --splash <file.png>: renders the splash screen to an image (documentation, tests)
@@ -156,6 +163,41 @@ int main(int argc, char* argv[]) {
         check(found >= 2, "list projects");
         a.newProject(QStringLiteral("halfstar.house"));
         check(a.saveAsNew(QStringLiteral("Selftest Afro"), &err), "save untitled as new");
+
+        // Projects from before tracks existed open as tracks with linked clips
+        {
+            const QByteArray v1 = R"({"format":"halfstar-studio","version":1,"bpm":120,
+                "channels":[{"id":1,"name":"Kick","type":0,"mixer":1},{"id":2,"name":"Keys","type":2,"mixer":2}],
+                "patterns":[{"id":3,"name":"A","steps":16,"notes":{"1":[[0,24,60,0.9,1,0]],"2":[[0,96,64,0.8,1,0]]}}],
+                "lanes":[{"name":"Track 1"}],
+                "clips":[{"id":4,"type":0,"lane":0,"start":0,"length":384,"pattern":3},{"id":5,"type":0,"lane":0,"start":384,"length":384,"pattern":3}],
+                "mixer":[{"name":"Master"},{"name":"Kick"},{"name":"Keys"}]})";
+            Project old;
+            const bool ok = old.fromJson(QJsonDocument::fromJson(v1).object());
+            int kickClips = 0;
+            for (auto& c : old.clips) kickClips += c.track == 1;
+            check(ok && old.tracks.size() == 2 && kickClips == 2 && old.patterns.size() == 2, "open a version 1 project");
+            check(ok && old.linkedCount(old.clips.front().patternId) == 2, "converted clips are linked");
+        }
+        // Playback of an empty project advances normally and loops on the section
+        {
+            a.newProject(QStringLiteral("halfstar.basic"));
+            a.engine().prepareOffline();
+            a.engine().setPosition(0);
+            a.engine().play();
+            std::vector<float> buf(2 * 480);
+            double last = 0, maxStep = 0;
+            bool wrapped = false;
+            for (int i = 0; i < 400; ++i) { // 4 seconds at 48 kHz
+                a.engine().audioCallback(buf.data(), 480);
+                const double pos = a.engine().positionTicks();
+                if (pos < last) wrapped = true; else maxStep = std::max(maxStep, pos - last);
+                last = pos;
+            }
+            a.engine().stop();
+            const double expected = 120.0 * PPQ / 60.0 * 480 / 48000.0; // ticks per callback
+            check(wrapped && maxStep < expected * 1.5, "loop playback runs at the right speed");
+        }
         App::destroy();
         return failures ? 1 : 0;
     }
@@ -166,7 +208,6 @@ int main(int argc, char* argv[]) {
         // --template <id>: what to render (default: the Trap starter)
         const int ti = int(args.indexOf(QStringLiteral("--template")));
         a.newProject(ti > 0 && ti + 1 < args.size() ? args[ti + 1] : QStringLiteral("halfstar.trap"));
-        { auto g = a.project().lock(); a.project().songMode = true; }
         halfstar::AudioEngine::ExportOptions opt;
         opt.wavPath = args[exportIdx + 1];
         if (opt.wavPath.endsWith(".mp3")) { opt.mp3Path = opt.wavPath; opt.wavPath.clear(); }
@@ -199,6 +240,16 @@ int main(int argc, char* argv[]) {
         const int shotIdx = int(args.indexOf(QStringLiteral("--screenshot")));
         if (shotIdx > 0) app.setProperty("automation", true);
         if (args.contains(QStringLiteral("--home"))) w.showHome();
+        // --template <id>: start from a template; --tab <panel>: show a panel; --instrument: open the first instrument
+        if (const int ti = int(args.indexOf(QStringLiteral("--template"))); ti > 0 && ti + 1 < args.size())
+            halfstar::App::get().newProject(args[ti + 1]);
+        if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) w.showPanel(args[pi + 1]);
+        if (args.contains(QStringLiteral("--instrument"))) {
+            auto& a = halfstar::App::get();
+            int id = 0;
+            { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.isInstrument()) { id = t.id; break; } }
+            if (id) a.openInstrument(id);
+        }
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
             const bool pluginsDialog = args.contains(QStringLiteral("--plugins-dialog"));

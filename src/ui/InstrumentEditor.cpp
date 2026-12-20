@@ -1,4 +1,5 @@
-#include "InspectorPanel.h"
+#include "InstrumentEditor.h"
+#include "TrackActions.h"
 #include "Theme.h"
 #include "core/App.h"
 #include "widgets/ParamPanel.h"
@@ -19,7 +20,7 @@
 
 namespace halfstar {
 
-InspectorPanel::InspectorPanel(QWidget* parent) : QWidget(parent) {
+InstrumentEditor::InstrumentEditor(int trackId, QWidget* parent) : QWidget(parent), m_channel(trackId) {
     setAcceptDrops(true);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -36,18 +37,25 @@ InspectorPanel::InspectorPanel(QWidget* parent) : QWidget(parent) {
     outer->addWidget(scroll);
 
     auto& a = App::get();
-    connect(&a, &App::channelSelected, this, &InspectorPanel::rebuild);
     connect(&a, &App::projectChanged, this, [this] {
         auto& a = App::get();
-        bool exists;
-        { auto g = a.project().lock(); exists = a.project().channel(m_channel) != nullptr; }
-        if (!exists || m_channel != a.selectedChannel()) rebuild();
+        bool exists, typeChanged = false;
+        QString name;
+        {
+            auto g = a.project().lock();
+            const Track* t = a.project().track(m_channel);
+            exists = t && t->isInstrument();
+            if (exists) { name = t->name; typeChanged = int(t->type) != m_type; }
+        }
+        if (!exists) { emit trackRemoved(); return; }
+        emit titleChanged(name);
+        if (typeChanged) rebuild();
         else if (m_params) m_params->refresh();
     });
     rebuild();
 }
 
-void InspectorPanel::rebuild() {
+void InstrumentEditor::rebuild() {
     auto& a = App::get();
     while (auto* item = m_layout->takeAt(0)) {
         if (auto* w = item->widget()) w->deleteLater();
@@ -56,14 +64,13 @@ void InspectorPanel::rebuild() {
     }
     m_params = nullptr;
     m_wave = nullptr;
-    m_channel = a.selectedChannel();
 
-    Channel ch;
+    Track ch;
     {
         auto g = a.project().lock();
-        const Channel* c = a.project().channel(m_channel);
+        const Track* c = a.project().track(m_channel);
         if (!c) {
-            auto* l = new QLabel(QStringLiteral("Click an instrument in the Sequencer to see its settings."), m_content);
+            auto* l = new QLabel(QStringLiteral("This track has no instrument."), m_content);
             l->setWordWrap(true);
             l->setProperty("dim", true);
             m_layout->addWidget(l);
@@ -71,17 +78,20 @@ void InspectorPanel::rebuild() {
             return;
         }
         ch = *c;
+        m_type = int(ch.type);
     }
 
     auto* title = new QLabel(ch.name, m_content);
     title->setProperty("title", true);
-    title->setStyleSheet(QStringLiteral("border-left:4px solid %1;padding-left:8px;").arg(ch.color.name()));
+
     m_layout->addWidget(title);
-    auto* sub = new QLabel(instrumentName(ch.type) + QStringLiteral(" · mixer insert %1").arg(ch.mixerTrack), m_content);
+    int number;
+    { auto g = a.project().lock(); number = a.project().trackNumber(ch.id); }
+    auto* sub = new QLabel(trackKindLabel(ch) + QStringLiteral(" · track %1").arg(number), m_content);
     sub->setProperty("dim", true);
     m_layout->addWidget(sub);
 
-    const QString prefix = QStringLiteral("ch/%1/p/").arg(ch.id);
+    const QString prefix = QStringLiteral("tr/%1/p/").arg(ch.id);
     switch (ch.type) {
     case InstrumentType::Sampler: {
         m_wave = new WaveformView(m_content);
@@ -92,7 +102,7 @@ void InspectorPanel::rebuild() {
         connect(m_wave, &WaveformView::sliceClicked, this, [this](int idx) {
             auto& a = App::get();
             int root;
-            { auto g = a.project().lock(); root = int(a.project().channel(m_channel)->params[SamplerP::RootKey]); }
+            { auto g = a.project().lock(); root = int(a.project().track(m_channel)->params[SamplerP::RootKey]); }
             a.engine().liveNote(m_channel, root + idx, 0.85f, true);
             a.engine().liveNote(m_channel, root + idx, 0.f, false);
         });
@@ -106,9 +116,9 @@ void InspectorPanel::rebuild() {
             if (!f.isEmpty()) loadSample(f);
         });
         row->addWidget(load);
-        auto* chop = new QPushButton(QStringLiteral("Write slices to pattern"), m_content);
-        chop->setToolTip(QStringLiteral("Writes the slices into the current pattern, one per step: a great starting point to rechop a loop"));
-        connect(chop, &QPushButton::clicked, this, &InspectorPanel::fillPatternWithSlices);
+        auto* chop = new QPushButton(QStringLiteral("Write slices to the loop section"), m_content);
+        chop->setToolTip(QStringLiteral("Writes the slices into the clip on the loop section, one per step: a great starting point to rechop a loop"));
+        connect(chop, &QPushButton::clicked, this, &InstrumentEditor::fillPatternWithSlices);
         row->addWidget(chop);
         m_layout->addLayout(row);
         auto* tip = new QLabel(QStringLiteral("Slicing: choose 4/8/16 slices or Auto. Slice 1 plays on the root note (C5), "
@@ -132,7 +142,7 @@ void InspectorPanel::rebuild() {
     case InstrumentType::Vst3: {
         auto* btn = new QPushButton(QStringLiteral("Open %1 editor").arg(ch.pluginName), m_content);
         connect(btn, &QPushButton::clicked, this, [this] {
-            if (auto* p = App::get().engine().channelPlugin(m_channel)) p->showEditor();
+            if (auto* p = App::get().engine().trackPlugin(m_channel)) p->showEditor();
             else QMessageBox::warning(this, QStringLiteral("Plugin"), QStringLiteral("The plugin could not be loaded.\n%1").arg(App::get().engine().lastError()));
         });
         m_layout->addWidget(btn);
@@ -146,12 +156,12 @@ void InspectorPanel::rebuild() {
             [chId] {
                 auto& a = App::get();
                 auto g = a.project().lock();
-                const Channel* c = a.project().channel(chId);
+                const Track* c = a.project().track(chId);
                 return c ? c->params : std::vector<float>{};
             },
             [this, chId](const presets::Preset& p) {
                 auto& a = App::get();
-                { auto g = a.project().lock(); if (Channel* c = a.project().channel(chId)) presets::apply(p, c->params); }
+                { auto g = a.project().lock(); if (Track* c = a.project().track(chId)) presets::apply(p, c->params); }
                 if (m_params) m_params->refresh();
                 a.commit(QStringLiteral("Preset"));
             }, m_content);
@@ -160,7 +170,7 @@ void InspectorPanel::rebuild() {
         connect(m_params, &ParamPanel::paramEdited, this, [this](int idx) {
             auto& a = App::get();
             InstrumentType t;
-            { auto g = a.project().lock(); const Channel* c = a.project().channel(m_channel); if (!c) return; t = c->type; }
+            { auto g = a.project().lock(); const Track* c = a.project().track(m_channel); if (!c) return; t = c->type; }
             if (t == InstrumentType::Sampler && (idx == SamplerP::Slices || idx == SamplerP::Start)) updateSlices();
         });
         m_layout->addWidget(m_params);
@@ -168,13 +178,13 @@ void InspectorPanel::rebuild() {
     m_layout->addStretch(1);
 }
 
-void InspectorPanel::loadSample(const QString& path) {
+void InstrumentEditor::loadSample(const QString& path) {
     auto& a = App::get();
     QString err;
     if (!SampleCache::instance().get(path, &err)) { QMessageBox::warning(this, QStringLiteral("Sample"), err); return; }
     {
         auto g = a.project().lock();
-        Channel* c = a.project().channel(m_channel);
+        Track* c = a.project().track(m_channel);
         if (!c || c->type != InstrumentType::Sampler) return;
         c->samplePath = path;
         if (c->name == QStringLiteral("Sampler")) c->name = QFileInfo(path).completeBaseName();
@@ -187,48 +197,54 @@ void InspectorPanel::loadSample(const QString& path) {
     rebuild();
 }
 
-void InspectorPanel::updateSlices() {
+void InstrumentEditor::updateSlices() {
     auto& a = App::get();
     std::vector<float> pts;
     int mode;
     QString path;
-    { auto g = a.project().lock(); const Channel* c = a.project().channel(m_channel); if (!c) return; mode = int(c->params[SamplerP::Slices]); path = c->samplePath; }
+    { auto g = a.project().lock(); const Track* c = a.project().track(m_channel); if (!c) return; mode = int(c->params[SamplerP::Slices]); path = c->samplePath; }
     SamplePtr s = SampleCache::instance().get(path);
     if (s && mode > 0) {
         if (mode == 4) pts = SampleCache::detectTransients(*s, 32);
         else { int n = mode == 1 ? 4 : mode == 2 ? 8 : 16; for (int i = 0; i < n; ++i) pts.push_back(float(i) / n); }
     }
-    { auto g = a.project().lock(); if (Channel* c = a.project().channel(m_channel)) c->slicePoints = pts; }
+    { auto g = a.project().lock(); if (Track* c = a.project().track(m_channel)) c->slicePoints = pts; }
     float start;
-    { auto g = a.project().lock(); start = a.project().channel(m_channel)->params[SamplerP::Start]; }
+    { auto g = a.project().lock(); start = a.project().track(m_channel)->params[SamplerP::Start]; }
     if (m_wave) { m_wave->setSlices(pts); m_wave->setStart(start); }
 }
 
-void InspectorPanel::fillPatternWithSlices() {
+void InstrumentEditor::fillPatternWithSlices() {
     auto& a = App::get();
     {
         auto g = a.project().lock();
-        Channel* c = a.project().channel(m_channel);
-        Pattern* p = a.project().pattern(a.currentPattern());
-        if (!c || !p) return;
+        const Track* c = a.project().track(m_channel);
+        if (!c) return;
         if (c->slicePoints.size() < 2) {
             g.unlock();
             QMessageBox::information(this, QStringLiteral("Slicing"), QStringLiteral("Choose a slicing mode first (4, 8, 16 slices or Auto)."));
             return;
         }
-        auto& notes = p->notes[c->id];
-        notes.clear();
+    }
+    const int clipId = a.clipForSection(m_channel, true);
+    {
+        auto g = a.project().lock();
+        const Track* c = a.project().track(m_channel);
+        Clip* clip = a.project().clip(clipId);
+        Pattern* p = clip ? a.project().pattern(clip->patternId) : nullptr;
+        if (!c || !p) return;
         const int root = int(c->params[SamplerP::RootKey]);
         const int n = int(c->slicePoints.size());
-        p->lengthSteps = std::max(p->lengthSteps, ((n + 15) / 16) * 16);
-        for (int i = 0; i < n; ++i) notes.push_back({ i * TICKS_PER_STEP, TICKS_PER_STEP, root + i, 0.85f, 1, false });
+        p->notes.clear();
+        p->length = std::max(p->length, ((n + 15) / 16) * TICKS_PER_BAR);
+        for (int i = 0; i < n; ++i) p->notes.push_back({ i * TICKS_PER_STEP, TICKS_PER_STEP, root + i, 0.85f, 1, false });
     }
-    emit a.patternChanged(a.currentPattern());
-    a.commit(QStringLiteral("Slices to pattern"));
+    emit a.notesChanged(0);
+    a.commit(QStringLiteral("Slices to clip"));
 }
 
-void InspectorPanel::dragEnterEvent(QDragEnterEvent* e) { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); }
-void InspectorPanel::dropEvent(QDropEvent* e) {
+void InstrumentEditor::dragEnterEvent(QDragEnterEvent* e) { if (e->mimeData()->hasUrls()) e->acceptProposedAction(); }
+void InstrumentEditor::dropEvent(QDropEvent* e) {
     const auto urls = e->mimeData()->urls();
     if (!urls.isEmpty()) loadSample(urls.first().toLocalFile());
 }

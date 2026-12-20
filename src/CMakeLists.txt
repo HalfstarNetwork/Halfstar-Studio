@@ -15,13 +15,14 @@ set(HALFSTAR_SOURCES
     ui/Theme.cpp
     ui/Icons.cpp
     ui/MainWindow.cpp
-    ui/TransportBar.cpp
+    ui/TitleBar.cpp
+    ui/TrackActions.cpp
     ui/BrowserPanel.cpp
     ui/SequencerPanel.cpp
     ui/PianoRollPanel.cpp
     ui/ArrangementPanel.cpp
     ui/MixerPanel.cpp
-    ui/InspectorPanel.cpp
+    ui/InstrumentEditor.cpp
     ui/ExportDialog.cpp
     ui/SponsorDialog.cpp
     ui/CommandPalette.cpp

@@ -2,6 +2,8 @@
 #include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
+#include "TrackActions.h"
+#include <QMap>
 #include "core/PluginManager.h"
 #include "vst/PluginHost.h"
 #include "widgets/Knob.h"
@@ -33,15 +35,20 @@ class StripFrame : public QFrame {
 public:
     StripFrame(int track, QWidget* parent) : QFrame(parent), m_track(track) {}
 protected:
-    void mousePressEvent(QMouseEvent* e) override { App::get().selectTrack(m_track); QFrame::mousePressEvent(e); }
+    void mousePressEvent(QMouseEvent* e) override {
+        App::get().selectTrack(m_track);
+        if (e->button() == Qt::RightButton) showTrackMenu(m_track, e->globalPosition().toPoint());
+        QFrame::mousePressEvent(e);
+    }
     void mouseDoubleClickEvent(QMouseEvent*) override {
+        if (m_track == MASTER_ID) return;
         auto& a = App::get();
         QString cur;
-        { auto g = a.project().lock(); cur = a.project().mixer[size_t(m_track)].name; }
+        { auto g = a.project().lock(); cur = a.project().track(m_track)->name; }
         bool ok;
         QString n = QInputDialog::getText(this, QStringLiteral("Rename track"), QStringLiteral("Name:"), QLineEdit::Normal, cur, &ok);
         if (!ok || n.isEmpty()) return;
-        { auto g = a.project().lock(); a.project().mixer[size_t(m_track)].name = n; }
+        { auto g = a.project().lock(); a.project().track(m_track)->name = n; }
         emit a.projectChanged();
         a.commit(QStringLiteral("Rename track"));
     }
@@ -59,6 +66,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     m_scroll = new QScrollArea(split);
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_scroll->setWidgetResizable(true);
+    m_scroll->setMinimumWidth(300);
     m_stripsHost = new QWidget;
     m_strips = new QHBoxLayout(m_stripsHost);
     m_strips->setContentsMargins(0, 0, 0, 0);
@@ -69,6 +77,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     // Effects of the selected track
     auto* fx = new QWidget(split);
     fx->setMinimumWidth(320);
+    fx->setMaximumWidth(460);
     auto* fl = new QVBoxLayout(fx);
     fl->setContentsMargins(8, 0, 0, 0);
     m_fxTitle = new QLabel(fx);
@@ -99,7 +108,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
             int uid = 0;
             {
                 auto g = a.project().lock();
-                auto& tr = a.project().mixer[size_t(a.selectedTrack())];
+                auto& tr = (*a.project().track(a.selectedTrack()));
                 if (tr.effects.size() >= MAX_EFFECTS_PER_TRACK) return;
                 EffectSlot e;
                 e.uid = uid = a.project().newId();
@@ -152,7 +161,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
             e.type = EffectType::Vst3;
             e.pluginPath = d.path;
             e.pluginName = d.name;
-            a.project().mixer[size_t(a.selectedTrack())].effects.push_back(e);
+            (*a.project().track(a.selectedTrack())).effects.push_back(e);
             ++a.project().structureVersion;
         }
         a.notifyChanged(true);
@@ -184,15 +193,17 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     scroll->setWidget(m_fxEditorHost);
     fl->addWidget(scroll, 1);
     split->addWidget(fx);
-    split->setStretchFactor(0, 3);
-    split->setStretchFactor(1, 2);
+    split->setStretchFactor(0, 1);
+    split->setStretchFactor(1, 0);
+    split->setCollapsible(0, false);
+    split->setSizes({ 1000, 380 });
 
     auto move = [this](int dir) {
         auto& a = App::get();
         int row = m_fxList->currentRow();
         {
             auto g = a.project().lock();
-            auto& ef = a.project().mixer[size_t(a.selectedTrack())].effects;
+            auto& ef = (*a.project().track(a.selectedTrack())).effects;
             int to = row + dir;
             if (row < 0 || to < 0 || to >= int(ef.size())) return;
             std::swap(ef[size_t(row)], ef[size_t(to)]);
@@ -208,7 +219,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
         int row = m_fxList->currentRow();
         {
             auto g = a.project().lock();
-            auto& ef = a.project().mixer[size_t(a.selectedTrack())].effects;
+            auto& ef = (*a.project().track(a.selectedTrack())).effects;
             if (row < 0 || row >= int(ef.size())) return;
             ef.erase(ef.begin() + row);
             ++a.project().structureVersion;
@@ -238,59 +249,64 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
 
 QWidget* MixerPanel::makeStrip(int track) {
     auto& a = App::get();
-    const auto& t = Theme::c();
-    QString name;
+    QString name, kind;
     QColor color;
     bool muted, solo;
+    int number;
     {
         auto g = a.project().lock();
-        auto& tr = a.project().mixer[size_t(track)];
-        name = tr.name; color = tr.color; muted = tr.muted; solo = tr.solo;
+        const Track* tr = a.project().track(track);
+        name = tr->name; color = tr->color; muted = tr->muted; solo = tr->solo;
+        number = a.project().trackNumber(track);
+        kind = track == MASTER_ID ? QStringLiteral("Master") : trackKindLabel(*tr);
     }
     auto* f = new StripFrame(track, m_stripsHost);
     f->setObjectName("strip");
-    f->setFixedWidth(track == 0 ? 84 : 70);
-    const bool sel = a.selectedTrack() == track;
-    f->setStyleSheet(QStringLiteral("#strip{background:%1;border:1px solid %2;border-radius:3px;border-top:2px solid %3;}")
-                         .arg((sel ? t.raised : t.panelAlt).name(), (sel ? QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 160) : t.border).name(QColor::HexArgb), color.name()));
+    f->setProperty("selected", a.selectedTrack() == track);
+    f->setFixedWidth(track == MASTER_ID ? 86 : 74);
     auto* l = new QVBoxLayout(f);
-    l->setContentsMargins(4, 6, 4, 6);
+    l->setContentsMargins(5, 0, 5, 6);
     l->setSpacing(4);
-    auto* num = new QLabel(track == 0 ? QStringLiteral("M") : QString::number(track), f);
+    auto* colorBar = new QFrame(f);
+    colorBar->setFixedHeight(3);
+    colorBar->setAutoFillBackground(true);
+    QPalette cp = colorBar->palette();
+    cp.setColor(QPalette::Window, color.isValid() ? color : Theme::c().textDim);
+    colorBar->setPalette(cp);
+    l->addWidget(colorBar);
+    auto* num = new QLabel(track == MASTER_ID ? QStringLiteral("Out") : QString::number(number), f);
     num->setAlignment(Qt::AlignCenter);
     num->setProperty("dim", true);
     l->addWidget(num);
-    auto* lab = new QLabel(name, f);
+    auto* lab = new QLabel(f);
     lab->setAlignment(Qt::AlignCenter);
-    lab->setToolTip(name + QStringLiteral("\nDouble-click to rename"));
-    QFont fn = lab->font(); fn.setPointSizeF(8); fn.setBold(true); lab->setFont(fn);
-    lab->setText(lab->fontMetrics().elidedText(name, Qt::ElideRight, f->width() - 8));
+    lab->setToolTip(QStringLiteral("%1 (%2)\nDouble-click to rename · Right click: options").arg(name, kind));
+    QFont fn = lab->font(); fn.setPointSizeF(8.5); fn.setWeight(QFont::DemiBold); lab->setFont(fn);
+    lab->setText(lab->fontMetrics().elidedText(name, Qt::ElideRight, f->width() - 10));
     l->addWidget(lab);
     auto* pan = new Knob(f);
     pan->setCompact(true);
-    pan->bind(QStringLiteral("mx/%1/pan").arg(track), QStringLiteral("Pan"));
+    pan->bind(QStringLiteral("tr/%1/pan").arg(track), QStringLiteral("Pan"));
     l->addWidget(pan, 0, Qt::AlignHCenter);
 
     auto* mid = new QHBoxLayout;
     mid->setSpacing(3);
     auto* fader = new QSlider(Qt::Vertical, f);
+    fader->setObjectName("fader");
     fader->setRange(0, 1000);
     {
         auto g = a.project().lock();
-        fader->setValue(int(a.project().mixer[size_t(track)].volume * 1000));
+        fader->setValue(int(a.project().track(track)->volume * 1000));
     }
-    fader->setToolTip(QStringLiteral("Volume (double-click the strip to rename)"));
-    fader->setStyleSheet(QStringLiteral("QSlider::groove:vertical{width:3px;background:%1;border-radius:1px;}"
-                                        "QSlider::handle:vertical{height:10px;width:20px;margin:0 -9px;background:%2;border-radius:2px;border:1px solid %3;}")
-                             .arg(t.window.name(), t.text.name(), t.border.name()));
+    fader->setToolTip(QStringLiteral("Volume"));
     connect(fader, &QSlider::valueChanged, f, [track](int v) {
         auto& a = App::get();
         auto g = a.project().lock();
-        a.project().mixer[size_t(track)].volume = v / 1000.f;
+        if (Track* t = a.project().track(track)) t->volume = v / 1000.f;
     });
     connect(fader, &QSlider::sliderReleased, f, [] { App::get().commit(QStringLiteral("Volume")); });
     auto* meter = new Meter(f);
-    meter->setFixedWidth(12);
+    meter->setFixedWidth(10);
     meter->setSource([track](int c) { return App::get().engine().trackPeak(track, c); });
     mid->addWidget(fader);
     mid->addWidget(meter);
@@ -303,23 +319,23 @@ QWidget* MixerPanel::makeStrip(int track) {
     m->setCheckable(true);
     m->setChecked(muted);
     m->setToolTip(QStringLiteral("Mute"));
-    m->setFixedSize(24, 20);
+    m->setFixedSize(26, 22);
     connect(m, &QToolButton::toggled, f, [track](bool on) {
         auto& a = App::get();
-        { auto g = a.project().lock(); a.project().mixer[size_t(track)].muted = on; }
+        { auto g = a.project().lock(); if (Track* t = a.project().track(track)) t->muted = on; }
         a.commit(QStringLiteral("Mute"));
     });
     btns->addWidget(m);
-    if (track > 0) {
+    if (track != MASTER_ID) {
         auto* s = new QToolButton(f);
         s->setText(QStringLiteral("S"));
         s->setCheckable(true);
         s->setChecked(solo);
         s->setToolTip(QStringLiteral("Solo"));
-        s->setFixedSize(24, 20);
+        s->setFixedSize(26, 22);
         connect(s, &QToolButton::toggled, f, [track](bool on) {
             auto& a = App::get();
-            { auto g = a.project().lock(); a.project().mixer[size_t(track)].solo = on; }
+            { auto g = a.project().lock(); if (Track* t = a.project().track(track)) t->solo = on; }
             a.commit(QStringLiteral("Solo"));
         });
         btns->addWidget(s);
@@ -330,15 +346,20 @@ QWidget* MixerPanel::makeStrip(int track) {
 
 void MixerPanel::rebuildStrips() {
     auto& a = App::get();
-    int n;
-    { auto g = a.project().lock(); n = int(a.project().mixer.size()); }
+    std::vector<int> ids;
+    { auto g = a.project().lock(); for (auto& t : a.project().tracks) ids.push_back(t.id); }
     while (auto* item = m_strips->takeAt(0)) {
         if (auto* w = item->widget()) w->deleteLater();
         delete item;
     }
-    for (int t = 0; t < n; ++t) m_strips->addWidget(makeStrip(t));
+    for (int id : ids) m_strips->addWidget(makeStrip(id));
     m_strips->addStretch(1);
-    m_stripCount = n;
+    auto* sep = new QFrame(m_stripsHost);
+    sep->setProperty("hline", true);
+    sep->setFixedWidth(1);
+    m_strips->addWidget(sep);
+    m_strips->addWidget(makeStrip(MASTER_ID));
+    m_stripCount = int(ids.size());
 }
 
 void MixerPanel::rebuildRouting() {
@@ -351,15 +372,23 @@ void MixerPanel::rebuildRouting() {
     }
     auto& a = App::get();
     const int track = a.selectedTrack();
-    QStringList names;
+    // Buses this track can feed: bus tracks further down the list
+    QList<QPair<int, QString>> buses;
+    QMap<int, QString> names;
     int output = 0;
     std::vector<Send> sends;
     {
         auto g = a.project().lock();
-        if (track <= 0 || track >= int(a.project().mixer.size())) { m_routing->hide(); return; }
-        for (auto& t : a.project().mixer) names << t.name;
-        output = a.project().mixer[size_t(track)].output;
-        sends = a.project().mixer[size_t(track)].sends;
+        const Track* t = a.project().track(track);
+        if (track == MASTER_ID || !t) { m_routing->hide(); return; }
+        const int idx = a.project().trackIndex(track);
+        for (size_t i = 0; i < a.project().tracks.size(); ++i) {
+            const Track& o = a.project().tracks[i];
+            names[o.id] = o.name;
+            if (int(i) > idx && o.kind == TrackKind::Bus) buses << qMakePair(o.id, QStringLiteral("%1 · %2").arg(i + 1).arg(o.name));
+        }
+        output = t->output;
+        sends = t->sends;
     }
     m_routing->show();
     auto label = [this](const QString& t) { auto* l = new QLabel(t, m_routing); l->setProperty("dim", true); return l; };
@@ -369,12 +398,12 @@ void MixerPanel::rebuildRouting() {
     outRow->addWidget(label(QStringLiteral("Output")));
     auto* out = new QComboBox(m_routing);
     out->addItem(QStringLiteral("Master"), 0);
-    for (int t = track + 1; t < names.size(); ++t) out->addItem(QStringLiteral("%1 · %2").arg(t).arg(names[t]), t);
-    out->setCurrentIndex(std::max(0, out->findData(output > track ? output : 0)));
+    for (auto& [id, label] : buses) out->addItem(label, id);
+    out->setCurrentIndex(std::max(0, out->findData(output)));
     out->setToolTip(QStringLiteral("Send this track to the master, or group it into a bus (e.g. all drums into one insert)."));
     connect(out, &QComboBox::activated, this, [out, track] {
         auto& a = App::get();
-        { auto g = a.project().lock(); a.project().mixer[size_t(track)].output = out->currentData().toInt(); }
+        { auto g = a.project().lock(); if (Track* t = a.project().track(track)) t->output = out->currentData().toInt(); }
         a.commit(QStringLiteral("Route track"));
     });
     outRow->addWidget(out, 1);
@@ -387,11 +416,12 @@ void MixerPanel::rebuildRouting() {
     addSend->setPopupMode(QToolButton::InstantPopup);
     addSend->setToolTip(QStringLiteral("Send a copy of this track to a bus (shared reverb, delay…)."));
     auto* sendMenu = new QMenu(addSend);
-    for (int t = track + 1; t < names.size(); ++t) {
+    for (auto& [busId, busLabel] : buses) {
+        const int t = busId;
         if (std::any_of(sends.begin(), sends.end(), [t](const Send& s) { return s.target == t; })) continue;
-        sendMenu->addAction(QStringLiteral("%1 · %2").arg(t).arg(names[t]), this, [this, track, t] {
+        sendMenu->addAction(busLabel, this, [this, track, t] {
             auto& a = App::get();
-            { auto g = a.project().lock(); a.project().mixer[size_t(track)].sends.push_back({ t, 0.4f }); }
+            { auto g = a.project().lock(); if (Track* tr = a.project().track(track)) tr->sends.push_back({ t, 0.4f }); }
             a.commit(QStringLiteral("Add send"));
             rebuildRouting();
         });
@@ -404,7 +434,7 @@ void MixerPanel::rebuildRouting() {
     for (size_t i = 0; i < sends.size(); ++i) {
         const int target = sends[i].target;
         auto* r = new QHBoxLayout;
-        r->addWidget(label(QStringLiteral("→ %1").arg(target < names.size() ? names[target] : QString::number(target))));
+        r->addWidget(label(QStringLiteral("→ %1").arg(names.value(target, QString::number(target)))));
         auto* level = new QSlider(Qt::Horizontal, m_routing);
         level->setRange(0, 100);
         level->setValue(int(std::round(sends[i].level * 100)));
@@ -412,7 +442,7 @@ void MixerPanel::rebuildRouting() {
         connect(level, &QSlider::valueChanged, this, [track, target](int v) {
             auto& a = App::get();
             auto g = a.project().lock();
-            for (auto& sd : a.project().mixer[size_t(track)].sends) if (sd.target == target) sd.level = v / 100.f;
+            if (Track* tr = a.project().track(track)) for (auto& sd : tr->sends) if (sd.target == target) sd.level = v / 100.f;
         });
         connect(level, &QSlider::sliderReleased, this, [] { App::get().commit(QStringLiteral("Send level")); });
         r->addWidget(level, 1);
@@ -424,7 +454,8 @@ void MixerPanel::rebuildRouting() {
             auto& a = App::get();
             {
                 auto g = a.project().lock();
-                auto& v = a.project().mixer[size_t(track)].sends;
+                if (!a.project().track(track)) return;
+                auto& v = a.project().track(track)->sends;
                 v.erase(std::remove_if(v.begin(), v.end(), [target](const Send& s) { return s.target == target; }), v.end());
             }
             a.commit(QStringLiteral("Remove send"));
@@ -445,8 +476,8 @@ void MixerPanel::rebuildEffects() {
     int firstUid = -1;
     {
         auto g = a.project().lock();
-        if (track < 0 || track >= int(a.project().mixer.size())) return;
-        auto& tr = a.project().mixer[size_t(track)];
+        if (!a.project().track(track)) return;
+        auto& tr = *a.project().track(track);
         m_fxTitle->setText(QStringLiteral("Effects · %1").arg(tr.name));
         for (auto& e : tr.effects) {
             auto* it = new QListWidgetItem(e.type == EffectType::Vst3 ? e.pluginName + QStringLiteral(" (VST3)") : effectName(e.type));
@@ -499,7 +530,7 @@ void MixerPanel::showEffect(int uid) {
         return;
     }
     if (type == EffectType::Compressor) {
-        auto* tip = new QLabel(QStringLiteral("Sidechain: enter the kick's insert number so the 808 ducks on every kick."), m_fxEditorHost);
+        auto* tip = new QLabel(QStringLiteral("Sidechain: enter the kick's track number (shown on its mixer strip) so this track ducks on every kick."), m_fxEditorHost);
         tip->setProperty("dim", true);
         tip->setWordWrap(true);
         m_fxEditorLayout->addWidget(tip);

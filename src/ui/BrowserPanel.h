@@ -14,6 +14,7 @@ class BrowserPanel : public QWidget {
 public:
     explicit BrowserPanel(QWidget* parent = nullptr);
 
+    static bool isAudio(const QString& path);
     // Adds a sample as a new sequencer channel
     static int addSampleChannel(const QString& path);
     // Adds a VST3 instrument as a new channel

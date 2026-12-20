@@ -1,5 +1,6 @@
 #include "BrowserPanel.h"
 #include "core/App.h"
+#include "TrackActions.h"
 #include "core/PluginManager.h"
 #include <QMap>
 #include <QStandardItemModel>
@@ -22,41 +23,19 @@
 
 namespace halfstar {
 
-static bool isAudio(const QString& path) {
+bool BrowserPanel::isAudio(const QString& path) {
     static const QStringList ext = { "wav", "mp3", "flac", "ogg", "aif", "aiff" };
     return ext.contains(QFileInfo(path).suffix().toLower());
 }
 
 int BrowserPanel::addSampleChannel(const QString& path) {
-    auto& a = App::get();
-    int id = 0;
-    {
-        auto g = a.project().lock();
-        Channel& c = a.project().addChannel(InstrumentType::Sampler, QFileInfo(path).completeBaseName());
-        c.samplePath = path;
-        id = c.id;
-    }
-    a.notifyChanged(true);
-    a.selectChannel(id);
-    a.commit(QStringLiteral("Add \"%1\"").arg(QFileInfo(path).completeBaseName()));
-    return id;
+    return addTrack(TrackKind::Instrument, InstrumentType::Sampler, QFileInfo(path).completeBaseName(), path);
 }
 
 int BrowserPanel::addPluginChannel(const QString& path, const QString& name) {
-    auto& a = App::get();
-    int id = 0;
-    {
-        auto g = a.project().lock();
-        Channel& c = a.project().addChannel(InstrumentType::Vst3, name);
-        c.pluginPath = path;
-        c.pluginName = name;
-        id = c.id;
-    }
-    a.notifyChanged(true);
-    a.selectChannel(id);
-    a.commit(QStringLiteral("Add plugin %1").arg(name));
-    if (!a.engine().channelPlugin(id))
-        QMessageBox::warning(nullptr, QStringLiteral("Plugin"), a.engine().lastError());
+    const int id = addTrack(TrackKind::Instrument, InstrumentType::Vst3, name, QString(), path);
+    if (!App::get().engine().trackPlugin(id))
+        QMessageBox::warning(nullptr, QStringLiteral("Plugin"), App::get().engine().lastError());
     return id;
 }
 

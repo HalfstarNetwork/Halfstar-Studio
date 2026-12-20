@@ -84,6 +84,9 @@ public:
     void ensureVisibleKey(int key);
     void refreshHeader();
 
+protected:
+    bool eventFilter(QObject* o, QEvent* e) override;
+
 private:
     PianoRollCanvas* m_canvas;
     VelocityLane* m_velocity;
@@ -95,6 +98,7 @@ private:
     QCheckBox* m_lockScale;
     QCheckBox* m_slide;
     QComboBox* m_chord;
+    QWidget* m_empty = nullptr;
     friend class PianoRollCanvas;
 };
 

@@ -1,6 +1,8 @@
 #include "ArrangementPanel.h"
+#include "BrowserPanel.h"
 #include "Icons.h"
 #include "Theme.h"
+#include "TrackActions.h"
 #include "core/App.h"
 #include "widgets/Meter.h"
 
@@ -9,10 +11,7 @@
 #include <QContextMenuEvent>
 #include <QFileInfo>
 #include <QHBoxLayout>
-#include <QInputDialog>
 #include <QLabel>
-#include <QLineEdit>
-#include <QListWidget>
 #include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -34,35 +33,71 @@ ArrangementCanvas::ArrangementCanvas(ArrangementPanel* panel) : QWidget(panel), 
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     auto& a = App::get();
-    connect(&a, &App::projectChanged, this, [this] { resize(sizeHint()); update(); });
-    connect(&a, &App::patternChanged, this, qOverload<>(&QWidget::update));
-    connect(&Theme::instance(), &Theme::changed, this, qOverload<>(&QWidget::update));
+    connect(&a, &App::projectChanged, this, [this] { rebuildRows(); resize(sizeHint()); update(); });
+    connect(&a, &App::notesChanged, this, qOverload<>(&QWidget::update));
+    connect(&a, &App::trackSelected, this, qOverload<>(&QWidget::update));
+    connect(&a, &App::clipSelected, this, qOverload<>(&QWidget::update));
     connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (App::get().engine().isPlaying()) update(); });
+    rebuildRows();
+}
+
+void ArrangementCanvas::rebuildRows() {
+    m_rows.clear();
+    auto& a = App::get();
+    auto g = a.project().lock();
+    double y = RULER_H;
+    for (auto& t : a.project().tracks) {
+        m_rows.push_back({ t.id, QString(), y, LANE_H });
+        y += LANE_H;
+        for (const QString& param : t.automation) {
+            m_rows.push_back({ t.id, param, y, AUTO_H });
+            y += AUTO_H;
+        }
+    }
 }
 
 QSize ArrangementCanvas::sizeHint() const {
     auto& a = App::get();
     auto g = a.project().lock();
-    int len = std::max(a.project().songLengthTicks() + 16 * TICKS_PER_BAR, 64 * TICKS_PER_BAR);
-    return { int(xOf(len)), int(yOf(int(a.project().lanes.size()) + 1)) };
+    const int len = std::max(a.project().songLengthTicks() + 16 * TICKS_PER_BAR, 64 * TICKS_PER_BAR);
+    const double bottom = m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h;
+    return { int(xOf(len)), int(bottom) + LANE_H };
+}
+
+int ArrangementCanvas::rowAt(double y) const {
+    for (size_t i = 0; i < m_rows.size(); ++i)
+        if (y >= m_rows[i].y && y < m_rows[i].y + m_rows[i].h) return int(i);
+    return -1;
+}
+
+int ArrangementCanvas::rowOfClip(const Clip& c) const {
+    for (size_t i = 0; i < m_rows.size(); ++i) {
+        const Row& r = m_rows[i];
+        if (r.track != c.track) continue;
+        if (c.type == ClipType::Automation ? r.param == c.paramId : r.param.isEmpty()) return int(i);
+    }
+    return -1;
 }
 
 QRectF ArrangementCanvas::clipRect(const Clip& c) const {
-    return QRectF(xOf(c.start), yOf(c.lane) + 2, std::max(4.0, c.length * pxPerTick), LANE_H - 4);
+    const int row = rowOfClip(c);
+    if (row < 0) return {};
+    const Row& r = m_rows[size_t(row)];
+    return QRectF(xOf(c.start), r.y + 2, std::max(4.0, c.length * pxPerTick), r.h - 4);
 }
 
 int ArrangementCanvas::sourceLengthTicks(const Clip& c) const {
     SamplePtr s = SampleCache::instance().get(c.audioPath);
     if (!s) return c.length;
-    double bpm = (c.tempoSync && c.sourceBpm > 1) ? c.sourceBpm : App::get().project().bpm;
+    const double bpm = (c.tempoSync && c.sourceBpm > 1) ? c.sourceBpm : App::get().project().bpm;
     return int(s->seconds() * bpm / 60.0 * PPQ);
 }
 
 int ArrangementCanvas::clipAt(const QPointF& pt, bool* nearRight) const {
     auto& p = App::get().project();
     for (int i = int(p.clips.size()) - 1; i >= 0; --i) {
-        QRectF r = clipRect(p.clips[size_t(i)]);
-        if (r.contains(pt)) {
+        const QRectF r = clipRect(p.clips[size_t(i)]);
+        if (r.isValid() && r.contains(pt)) {
             if (nearRight) *nearRight = pt.x() > r.right() - std::min(8.0, r.width() / 3);
             return p.clips[size_t(i)].id;
         }
@@ -73,89 +108,149 @@ int ArrangementCanvas::clipAt(const QPointF& pt, bool* nearRight) const {
 void ArrangementCanvas::drawClip(QPainter& p, const Clip& c, bool selected) {
     const auto& t = Theme::c();
     auto& pr = App::get().project();
-    QRectF r = clipRect(c);
-    QColor col;
+    const QRectF r = clipRect(c);
+    if (!r.isValid()) return;
+    const Track* tr = pr.track(c.track);
+    QColor col = tr && tr->color.isValid() ? tr->color : t.accent;
     QString title;
+    int links = 1;
     switch (c.type) {
-    case ClipType::Pattern: {
-        Pattern* pat = pr.pattern(c.patternId);
-        col = pat ? pat->color : t.accent;
-        title = pat ? pat->name : QStringLiteral("?");
+    case ClipType::Notes:
+        title = c.name.isEmpty() ? (tr ? tr->name : QString()) : c.name;
+        links = pr.linkedCount(c.patternId);
+        break;
+    case ClipType::Audio: title = QFileInfo(c.audioPath).completeBaseName(); break;
+    case ClipType::Automation: {
+        ParamRef ref = resolveParam(pr, c.paramId);
+        title = ref.valid() ? ref.info.name : c.paramId;
+        col = t.accent2;
         break;
     }
-    case ClipType::Audio: col = QColor("#74c0fc"); title = QFileInfo(c.audioPath).completeBaseName(); break;
-    case ClipType::Automation: col = t.accent2; title = c.paramName; break;
     }
     QColor body = col;
-    body.setAlpha(t.dark ? 46 : 60);
+    body.setAlpha(t.dark ? 56 : 70);
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(selected ? QPen(t.text, 1.2) : QPen(QColor(col.red(), col.green(), col.blue(), 110), 1));
+    p.setPen(selected ? QPen(t.text, 1.5) : QPen(QColor(col.red(), col.green(), col.blue(), 160), 1));
     p.setBrush(body);
-    p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+    p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
     p.setRenderHint(QPainter::Antialiasing, false);
-    QColor head = col;
-    head.setAlpha(t.dark ? 90 : 110);
-    p.fillRect(QRectF(r.left() + 1, r.top() + 1, r.width() - 2, 15), head);
-    p.setPen(t.dark ? QColor("#f1f1f4") : QColor("#16171a"));
-    QFont f = p.font(); f.setPointSizeF(7.5); f.setBold(false); f.setWeight(QFont::DemiBold); p.setFont(f);
-    p.drawText(QRectF(r.left() + 5, r.top(), r.width() - 8, 16), Qt::AlignVCenter | Qt::AlignLeft,
-               p.fontMetrics().elidedText(title, Qt::ElideRight, int(r.width() - 8)));
+    QFont f = p.font();
+    f.setPointSizeF(8);
+    p.setFont(f);
+    p.setPen(t.text);
+    QString label = title;
+    if (links > 1) label += QStringLiteral("  ⟳%1").arg(links);
+    p.drawText(QRectF(r.left() + 6, r.top() + 1, r.width() - 10, 16), Qt::AlignVCenter | Qt::AlignLeft,
+               p.fontMetrics().elidedText(label, Qt::ElideRight, int(r.width() - 10)));
 
-    QRectF inner(r.left() + 2, r.top() + 17, r.width() - 4, r.height() - 19);
+    const QRectF inner(r.left() + 2, r.top() + 17, r.width() - 4, r.height() - 19);
     p.save();
     p.setClipRect(inner);
-    if (c.type == ClipType::Pattern) {
-        // Mini note preview
-        Pattern* pat = pr.pattern(c.patternId);
-        if (pat) {
+    if (c.type == ClipType::Notes) {
+        const Pattern* pat = pr.pattern(c.patternId);
+        if (pat && !pat->notes.empty()) {
             int lo = 127, hi = 0;
-            for (auto& [cid, list] : pat->notes) for (auto& n : list) { lo = std::min(lo, n.key); hi = std::max(hi, n.key); }
-            if (hi < lo) { lo = 60; hi = 60; }
+            for (auto& n : pat->notes) { lo = std::min(lo, n.key); hi = std::max(hi, n.key); }
             const double range = std::max(6, hi - lo + 1);
-            const int plen = std::max(1, pat->lengthTicks());
+            const int plen = std::max(TICKS_PER_STEP, pat->length);
             p.setPen(Qt::NoPen);
-            p.setBrush(t.dark ? col.lighter(125) : col.darker(130));
+            p.setBrush(t.dark ? col.lighter(130) : col.darker(135));
             for (int rep = 0; rep * plen < c.length + c.offset; ++rep)
-                for (auto& [cid, list] : pat->notes)
-                    for (auto& n : list) {
-                        int st = rep * plen + n.start - c.offset;
-                        if (st < 0 || st >= c.length) continue;
-                        double y = inner.bottom() - (n.key - lo + 1) / range * inner.height();
-                        p.drawRect(QRectF(xOf(c.start + st), y, std::max(1.5, n.length * pxPerTick - 1), 2.5));
-                    }
+                for (auto& n : pat->notes) {
+                    const int st = rep * plen + n.start - c.offset;
+                    if (st < 0 || st >= c.length || n.start >= plen) continue;
+                    const double y = inner.bottom() - (n.key - lo + 1) / range * (inner.height() - 2);
+                    p.drawRect(QRectF(xOf(c.start + st), y, std::max(1.5, n.length * pxPerTick - 1), 2.5));
+                }
+            // Pattern repeats inside the clip
+            p.setPen(QPen(QColor(col.red(), col.green(), col.blue(), 90), 1, Qt::DotLine));
+            for (int rep = 1; rep * plen - c.offset < c.length; ++rep) {
+                const double x = xOf(c.start + rep * plen - c.offset);
+                p.drawLine(QPointF(x, inner.top()), QPointF(x, inner.bottom()));
+            }
         }
     } else if (c.type == ClipType::Audio) {
         SamplePtr s = SampleCache::instance().get(c.audioPath);
         if (s && !s->peaks.empty()) {
             const double srcLen = sourceLengthTicks(c);
-            p.setPen(t.dark ? col.lighter(115) : col.darker(125));
+            p.setPen(t.dark ? col.lighter(120) : col.darker(130));
             const double mid = inner.center().y(), h = inner.height() / 2;
             for (int x = int(inner.left()); x < int(inner.right()); ++x) {
-                double tick = tickAt(x) - c.start + c.offset;
+                const double tick = tickAt(x) - c.start + c.offset;
                 if (tick < 0 || tick >= srcLen) continue;
-                size_t idx = size_t(tick / srcLen * s->peaks.size());
-                double v = s->peaks[std::min(idx, s->peaks.size() - 1)] * h * c.gain;
+                const size_t idx = size_t(tick / srcLen * s->peaks.size());
+                const double v = s->peaks[std::min(idx, s->peaks.size() - 1)] * h * c.gain;
                 p.drawLine(QPointF(x, mid - v), QPointF(x, mid + v));
             }
         }
     } else {
-        // Automation curve
         p.setRenderHint(QPainter::Antialiasing);
         QPainterPath path;
         for (size_t i = 0; i < c.points.size(); ++i) {
-            QPointF pt(xOf(c.start + c.points[i].tick - c.offset), inner.bottom() - c.points[i].value * inner.height());
+            const QPointF pt(xOf(c.start + c.points[i].tick - c.offset), inner.bottom() - c.points[i].value * inner.height());
             if (i == 0) path.moveTo(pt); else path.lineTo(pt);
         }
-        p.setPen(QPen(col.lighter(130), 2));
+        p.setPen(QPen(col, 2));
         p.setBrush(Qt::NoBrush);
         p.drawPath(path);
         p.setBrush(t.text);
         p.setPen(Qt::NoPen);
         for (auto& pt : c.points)
             p.drawEllipse(QPointF(xOf(c.start + pt.tick - c.offset), inner.bottom() - pt.value * inner.height()), 3.5, 3.5);
-        p.setRenderHint(QPainter::Antialiasing, false);
     }
     p.restore();
+}
+
+void ArrangementCanvas::drawHeader(QPainter& p, const Row& row, double hx) {
+    const auto& t = Theme::c();
+    auto& a = App::get();
+    const Track* tr = a.project().track(row.track);
+    if (!tr) return;
+    const QRectF r(hx, row.y, HEADER_W, row.h);
+    const bool sel = a.selectedTrack() == tr->id && row.param.isEmpty();
+    p.fillRect(r, sel ? t.panelAlt : t.panel);
+    p.setPen(t.border);
+    p.drawLine(r.bottomLeft(), r.bottomRight());
+    QFont f = p.font();
+    if (!row.param.isEmpty()) {
+        // Automation lane header
+        ParamRef ref = resolveParam(a.project(), row.param);
+        f.setPointSizeF(8);
+        p.setFont(f);
+        p.setPen(t.textDim);
+        p.drawText(r.adjusted(22, 0, -24, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                   p.fontMetrics().elidedText(QStringLiteral("↳ ") + (ref.valid() ? ref.info.name : row.param), Qt::ElideRight, HEADER_W - 50));
+        p.drawText(QRectF(hx + HEADER_W - 22, row.y, 16, row.h), Qt::AlignCenter, QStringLiteral("×"));
+        return;
+    }
+    p.fillRect(QRectF(hx, r.top() + 4, 3, row.h - 8), tr->color);
+    f.setPointSizeF(9);
+    f.setWeight(sel ? QFont::DemiBold : QFont::Normal);
+    p.setFont(f);
+    p.setPen(tr->muted ? t.textDim : t.text);
+    p.drawText(QRectF(hx + 12, r.top() + 6, HEADER_W - 70, 18), Qt::AlignLeft | Qt::AlignVCenter,
+               p.fontMetrics().elidedText(tr->name, Qt::ElideRight, HEADER_W - 74));
+    f.setPointSizeF(7.5);
+    f.setWeight(QFont::Normal);
+    p.setFont(f);
+    p.setPen(t.textDim);
+    p.drawText(QRectF(hx + 12, r.top() + 26, HEADER_W - 70, 16), Qt::AlignLeft | Qt::AlignVCenter, trackKindLabel(*tr));
+    // M and S buttons
+    p.setRenderHint(QPainter::Antialiasing);
+    const QString labels[] = { QStringLiteral("M"), QStringLiteral("S") };
+    const bool states[] = { tr->muted, tr->solo };
+    for (int i = 0; i < 2; ++i) {
+        const QRectF b(hx + HEADER_W - 50 + i * 22, r.top() + 8, 18, 18);
+        p.setPen(QPen(states[i] ? t.accent : t.border, 1));
+        p.setBrush(states[i] ? QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 50) : t.raised);
+        p.drawRoundedRect(b, 4, 4);
+        p.setPen(states[i] ? t.accent : t.textDim);
+        QFont bf = f;
+        bf.setWeight(QFont::DemiBold);
+        p.setFont(bf);
+        p.drawText(b, Qt::AlignCenter, labels[i]);
+    }
+    p.setRenderHint(QPainter::Antialiasing, false);
 }
 
 void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
@@ -166,91 +261,81 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
     auto g = a.project().lock();
     Project& pr = a.project();
 
-    p.fillRect(vis, t.panel);
-    // Tracks
-    for (int l = 0; l < int(pr.lanes.size()); ++l) {
-        QRectF r(HEADER_W, yOf(l), width() - HEADER_W, LANE_H);
+    p.fillRect(vis, t.field);
+    for (const Row& row : m_rows) {
+        const QRectF r(HEADER_W, row.y, width() - HEADER_W, row.h);
         if (!r.intersects(vis)) continue;
-        p.fillRect(r, t.panel);
-        if (pr.lanes[size_t(l)].muted) p.fillRect(r, QColor(0, 0, 0, 60));
+        if (!row.param.isEmpty()) p.fillRect(r, t.dark ? t.field.darker(108) : t.panelAlt);
+        if (row.param.isEmpty() && row.track == a.selectedTrack()) p.fillRect(r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 10));
         p.setPen(t.border);
         p.drawLine(r.bottomLeft(), r.bottomRight());
     }
     // Grid
     for (int tick = 0; xOf(tick) < width(); tick += PPQ) {
-        double x = xOf(tick);
+        const double x = xOf(tick);
         if (x < vis.left() - 1 || x > vis.right() + 1) continue;
-        p.setPen(tick % TICKS_PER_BAR == 0 ? t.gridMajor : t.gridMinor);
         if (tick % TICKS_PER_BAR != 0 && pxPerTick < 0.08) continue;
+        p.setPen(tick % TICKS_PER_BAR == 0 ? t.gridMajor : t.gridMinor);
         p.drawLine(QPointF(x, RULER_H), QPointF(x, height()));
     }
-    // Loop
-    if (pr.loopEnd > pr.loopStart)
-        p.fillRect(QRectF(xOf(pr.loopStart), RULER_H, (pr.loopEnd - pr.loopStart) * pxPerTick, height()),
-                   QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 18));
+    // Loop section
+    const QColor loopTint(t.accent.red(), t.accent.green(), t.accent.blue(), pr.looping ? 16 : 6);
+    p.fillRect(QRectF(xOf(pr.loopStart), RULER_H, (pr.loopEnd - pr.loopStart) * pxPerTick, height()), loopTint);
     // Clips
     for (auto& c : pr.clips) {
-        QRectF r = clipRect(c);
-        if (r.intersects(vis)) drawClip(p, c, c.id == m_selected);
+        const QRectF r = clipRect(c);
+        if (r.isValid() && r.intersects(vis)) drawClip(p, c, c.id == a.selectedClip());
     }
 
     // Ruler (pinned to the top)
     const int ry = scrollY;
-    p.fillRect(QRectF(0, ry, width(), RULER_H), t.window);
-    QFont f = p.font(); f.setPointSizeF(8); p.setFont(f);
+    p.fillRect(QRectF(0, ry, width(), RULER_H), t.panel);
+    p.setPen(t.border);
+    p.drawLine(QPointF(0, ry + RULER_H - 0.5), QPointF(width(), ry + RULER_H - 0.5));
+    QFont f = p.font();
+    f.setPointSizeF(8);
+    p.setFont(f);
     const int barStep = pxPerTick * TICKS_PER_BAR < 40 ? 4 : 1;
     for (int bar = 0; xOf(bar * TICKS_PER_BAR) < width(); bar += barStep) {
-        double x = xOf(bar * TICKS_PER_BAR);
+        const double x = xOf(bar * TICKS_PER_BAR);
         p.setPen(t.gridMajor);
-        p.drawLine(QPointF(x, ry + RULER_H - 8), QPointF(x, ry + RULER_H));
+        p.drawLine(QPointF(x, ry + RULER_H - 7), QPointF(x, ry + RULER_H));
         p.setPen(t.textDim);
-        p.drawText(QPointF(x + 3, ry + 16), QString::number(bar + 1));
+        p.drawText(QPointF(x + 4, ry + 13), QString::number(bar + 1));
     }
-    if (pr.loopEnd > pr.loopStart)
-        p.fillRect(QRectF(xOf(pr.loopStart), ry + RULER_H - 4, (pr.loopEnd - pr.loopStart) * pxPerTick, 4), t.accent);
+    // Loop bracket (drag it in the ruler's lower band)
+    const QRectF loopR(xOf(pr.loopStart), ry + RULER_H - 9, (pr.loopEnd - pr.loopStart) * pxPerTick, 7);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(pr.looping ? t.accent : t.textDim);
+    p.drawRoundedRect(loopR, 2, 2);
+    p.setRenderHint(QPainter::Antialiasing, false);
 
     // Playhead
-    if (pr.songMode) {
-        double x = xOf(a.engine().positionTicks());
-        p.setPen(QPen(t.accent, 2));
+    {
+        const double x = xOf(a.engine().positionTicks());
+        p.setPen(QPen(t.accent, 1.5));
         p.drawLine(QPointF(x, ry), QPointF(x, height()));
-        QPolygonF tri; tri << QPointF(x - 6, ry) << QPointF(x + 6, ry) << QPointF(x, ry + 8);
-        p.setBrush(t.accent); p.setPen(Qt::NoPen);
+        QPolygonF tri;
+        tri << QPointF(x - 5, ry) << QPointF(x + 5, ry) << QPointF(x, ry + 7);
+        p.setBrush(t.accent);
+        p.setPen(Qt::NoPen);
         p.drawPolygon(tri);
     }
 
     // Track headers (pinned to the left)
     const int hx = scrollX;
-    for (int l = 0; l < int(pr.lanes.size()); ++l) {
-        QRectF r(hx, yOf(l), HEADER_W, LANE_H);
-        if (!r.intersects(vis)) continue;
-        const Lane& lane = pr.lanes[size_t(l)];
-        p.fillRect(r, t.window);
-        p.fillRect(QRectF(hx, r.top() + 1, 3, LANE_H - 1), lane.color);
-        p.setPen(t.border);
-        p.drawLine(r.bottomLeft(), r.bottomRight());
-        p.setPen(lane.muted ? t.textDim : t.text);
-        QFont bf = p.font(); bf.setPointSizeF(9); bf.setBold(true); p.setFont(bf);
-        p.drawText(r.adjusted(12, 6, -28, -LANE_H / 2), Qt::AlignLeft | Qt::AlignVCenter,
-                   p.fontMetrics().elidedText(lane.name, Qt::ElideRight, HEADER_W - 40));
-        bf.setBold(false); bf.setPointSizeF(7.5); p.setFont(bf);
-        p.setPen(t.textDim);
-        p.drawText(r.adjusted(12, LANE_H / 2, -6, -4), Qt::AlignLeft | Qt::AlignVCenter,
-                   lane.mixerTrack == 0 ? QStringLiteral("→ Master") : QStringLiteral("→ Insert %1").arg(lane.mixerTrack));
-        // mute button
-        QRectF mb(hx + HEADER_W - 26, r.top() + 6, 18, 16);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(lane.muted ? t.accent : t.border, 1));
-        p.setBrush(lane.muted ? QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 45) : t.raised);
-        p.drawRoundedRect(mb, 3, 3);
-        p.setPen(lane.muted ? t.accent : t.textDim);
-        QFont mf = p.font(); mf.setPointSizeF(7); mf.setBold(true); p.setFont(mf);
-        p.drawText(mb, Qt::AlignCenter, QStringLiteral("M"));
-        p.setRenderHint(QPainter::Antialiasing, false);
-    }
-    p.fillRect(QRectF(hx, ry, HEADER_W, RULER_H), t.window);
+    for (const Row& row : m_rows)
+        if (QRectF(hx, row.y, HEADER_W, row.h).intersects(vis)) drawHeader(p, row, hx);
+    p.fillRect(QRectF(hx, ry, HEADER_W, RULER_H), t.panel);
     p.setPen(t.border);
-    p.drawLine(QPointF(hx + HEADER_W, ry), QPointF(hx + HEADER_W, height()));
+    p.drawLine(QPointF(hx, ry + RULER_H - 0.5), QPointF(hx + HEADER_W, ry + RULER_H - 0.5));
+    p.drawLine(QPointF(hx + HEADER_W - 0.5, ry), QPointF(hx + HEADER_W - 0.5, height()));
+    if (m_rows.empty()) {
+        p.setPen(t.textDim);
+        p.drawText(QRectF(hx + HEADER_W + 20, ry + RULER_H + 20, 520, 60), Qt::AlignLeft | Qt::TextWordWrap,
+                   QStringLiteral("No track yet. Use “+ Track” above, or drop sounds from the Browser here."));
+    }
 }
 
 void ArrangementCanvas::splitClip(int clipId, int tick) {
@@ -273,6 +358,32 @@ void ArrangementCanvas::splitClip(int clipId, int tick) {
     pr.clips.push_back(right);
 }
 
+void ArrangementCanvas::duplicateSelected(bool linked) {
+    auto& a = App::get();
+    int id;
+    {
+        auto g = a.project().lock();
+        Clip* c = a.project().clip(a.selectedClip());
+        if (!c) return;
+        id = a.project().duplicateClip(c->id, c->start + c->length, linked).id;
+    }
+    a.selectClip(id);
+    a.notifyChanged(true);
+    a.commit(linked ? QStringLiteral("Duplicate clip (linked)") : QStringLiteral("Duplicate clip"));
+}
+
+void ArrangementCanvas::deleteSelected() {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        if (!a.project().clip(a.selectedClip())) return;
+        a.project().removeClip(a.selectedClip());
+    }
+    a.selectClip(0);
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Delete clip"));
+}
+
 void ArrangementCanvas::mousePressEvent(QMouseEvent* e) {
     setFocus();
     auto& a = App::get();
@@ -280,28 +391,59 @@ void ArrangementCanvas::mousePressEvent(QMouseEvent* e) {
     m_pressPos = pt;
     m_changed = false;
 
-    // Ruler: move the playhead (and switch to Song mode)
+    // Ruler: playhead (top) or loop section (bottom band, or Shift+drag)
     if (pt.y() < scrollY + RULER_H && pt.x() > scrollX + HEADER_W) {
-        {
-            auto g = a.project().lock();
-            if (e->button() == Qt::RightButton) { a.project().loopStart = a.project().loopEnd = 0; }
-            a.project().songMode = true;
+        if (e->button() != Qt::LeftButton) return;
+        const int tick = std::max(0, m_panel->snap(tickAt(pt.x())));
+        if (pt.y() > scrollY + RULER_H - 11 || (e->modifiers() & Qt::ShiftModifier)) {
+            m_drag = Drag::Loop;
+            m_loopAnchor = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+            {
+                auto g = a.project().lock();
+                a.project().loopStart = m_loopAnchor;
+                a.project().loopEnd = m_loopAnchor + TICKS_PER_BAR;
+            }
+            emit a.projectChanged();
+            return;
         }
-        m_drag = e->button() == Qt::LeftButton ? Drag::Seek : Drag::None;
-        a.engine().setPosition(std::max(0, m_panel->snap(tickAt(pt.x()))));
-        emit a.projectChanged();
+        m_drag = Drag::Seek;
+        a.engine().setPosition(tick);
+        update();
         return;
     }
-    // Track header
+
+    const int rowIdx = rowAt(pt.y());
+    // Track headers
     if (pt.x() < scrollX + HEADER_W) {
-        int lane = laneAt(pt.y());
-        auto g = a.project().lock();
-        if (lane < 0 || lane >= int(a.project().lanes.size())) return;
-        if (pt.x() > scrollX + HEADER_W - 30 && pt.y() - yOf(lane) < 26) {
-            a.project().lanes[size_t(lane)].muted = !a.project().lanes[size_t(lane)].muted;
-            g.unlock();
-            update();
-            a.commit(QStringLiteral("Mute track"));
+        if (rowIdx < 0) return;
+        const Row row = m_rows[size_t(rowIdx)];
+        a.selectTrack(row.track);
+        if (e->button() != Qt::LeftButton) return;
+        if (!row.param.isEmpty()) {
+            if (pt.x() > scrollX + HEADER_W - 24) {
+                // Remove the automation lane and its clips
+                {
+                    auto g = a.project().lock();
+                    if (Track* t = a.project().track(row.track)) t->automation.removeAll(row.param);
+                    auto& cl = a.project().clips;
+                    cl.erase(std::remove_if(cl.begin(), cl.end(), [&](const Clip& c) {
+                                 return c.type == ClipType::Automation && c.track == row.track && c.paramId == row.param;
+                             }), cl.end());
+                }
+                a.notifyChanged(false);
+                a.commit(QStringLiteral("Remove automation"));
+            }
+            return;
+        }
+        const double bx = pt.x() - (scrollX + HEADER_W - 50);
+        if (pt.y() - row.y >= 8 && pt.y() - row.y <= 26 && bx >= 0 && bx < 44) {
+            const bool solo = bx >= 22;
+            {
+                auto g = a.project().lock();
+                if (Track* t = a.project().track(row.track)) (solo ? t->solo : t->muted) = !(solo ? t->solo : t->muted);
+            }
+            emit a.projectChanged();
+            a.commit(solo ? QStringLiteral("Solo") : QStringLiteral("Mute"));
         }
         return;
     }
@@ -311,32 +453,16 @@ void ArrangementCanvas::mousePressEvent(QMouseEvent* e) {
     bool nearRight = false;
     int id = clipAt(pt, &nearRight);
     const auto tool = m_panel->tool();
+    if (e->button() != Qt::LeftButton) return;
 
-    if (e->button() == Qt::RightButton || (tool == ArrangementPanel::Tool::Eraser && id >= 0)) {
+    if (tool == ArrangementPanel::Tool::Eraser) {
         if (id < 0) return;
-        Clip* c = pr.clip(id);
-        // Right click on an automation point deletes it
-        if (c && c->type == ClipType::Automation && e->button() == Qt::RightButton) {
-            QRectF r = clipRect(*c);
-            for (size_t i = 0; i < c->points.size(); ++i) {
-                QPointF pp(xOf(c->start + c->points[i].tick - c->offset), r.bottom() - 2 - c->points[i].value * (r.height() - 19));
-                if (QLineF(pp, pt).length() < 8 && c->points.size() > 1) {
-                    c->points.erase(c->points.begin() + long(i));
-                    g.unlock();
-                    update();
-                    a.commit(QStringLiteral("Delete point"));
-                    return;
-                }
-            }
-        }
-        pr.clips.erase(std::remove_if(pr.clips.begin(), pr.clips.end(), [id](const Clip& c) { return c.id == id; }), pr.clips.end());
+        pr.removeClip(id);
         g.unlock();
-        a.notifyChanged(false);
+        a.notifyChanged(true);
         a.commit(QStringLiteral("Delete clip"));
         return;
     }
-    if (e->button() != Qt::LeftButton) return;
-
     if (tool == ArrangementPanel::Tool::Scissors) {
         if (id >= 0) {
             splitClip(id, m_panel->snap(tickAt(pt.x())));
@@ -348,34 +474,54 @@ void ArrangementCanvas::mousePressEvent(QMouseEvent* e) {
     }
 
     if (id < 0) {
-        // Place the current pattern
-        int lane = laneAt(pt.y());
-        if (lane < 0 || lane >= int(pr.lanes.size())) return;
-        Pattern* pat = pr.pattern(a.currentPattern());
-        if (!pat) return;
-        Clip c;
-        c.id = pr.newId();
-        c.type = ClipType::Pattern;
-        c.patternId = pat->id;
-        c.lane = lane;
-        c.start = std::max(0, m_panel->snap(tickAt(pt.x())));
-        c.length = std::max(TICKS_PER_BAR, ((pat->lengthTicks() + TICKS_PER_BAR - 1) / TICKS_PER_BAR) * TICKS_PER_BAR);
-        pr.clips.push_back(c);
-        id = c.id;
+        if (rowIdx < 0) return;
+        const Row row = m_rows[size_t(rowIdx)];
+        const Track* tr = pr.track(row.track);
+        if (!tr) return;
+        g.unlock();
+        a.selectTrack(row.track);
+        g.lock();
+        if (!row.param.isEmpty()) {
+            // New automation clip
+            ParamRef ref = resolveParam(pr, row.param);
+            if (!ref.valid()) return;
+            Clip c;
+            c.id = pr.newId();
+            c.type = ClipType::Automation;
+            c.track = row.track;
+            c.paramId = row.param;
+            c.start = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+            c.length = 4 * TICKS_PER_BAR;
+            c.points = { { 0, ref.norm() }, { c.length, ref.norm() } };
+            pr.clips.push_back(c);
+            id = c.id;
+        } else if (tr->isInstrument()) {
+            // New empty note clip (one bar)
+            const int start = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+            id = pr.addNoteClip(row.track, start, TICKS_PER_BAR).id;
+        } else {
+            return;
+        }
         m_changed = true;
     }
     Clip* c = pr.clip(id);
-    m_selected = id;
+    if (!c) return;
+    // Ctrl/Alt + drag: drag a linked copy
+    if (!m_changed && (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        c = &pr.duplicateClip(id, c->start, !(e->modifiers() & Qt::ShiftModifier));
+        id = c->id;
+        m_changed = true;
+    }
     m_dragClip = id;
     m_orig = *c;
 
     // Automation: click in the body to add / move a point
-    QRectF r = clipRect(*c);
+    const QRectF r = clipRect(*c);
     if (c->type == ClipType::Automation && pt.y() > r.top() + 16 && !nearRight) {
         const double inH = r.height() - 19;
         int best = -1;
         for (size_t i = 0; i < c->points.size(); ++i) {
-            QPointF pp(xOf(c->start + c->points[i].tick - c->offset), r.bottom() - 2 - c->points[i].value * inH);
+            const QPointF pp(xOf(c->start + c->points[i].tick - c->offset), r.bottom() - 2 - c->points[i].value * inH);
             if (QLineF(pp, pt).length() < 9) best = int(i);
         }
         if (best < 0) {
@@ -389,15 +535,16 @@ void ArrangementCanvas::mousePressEvent(QMouseEvent* e) {
         }
         m_dragPoint = best;
         m_drag = Drag::AutoPoint;
+        g.unlock();
+        a.selectClip(id);
         update();
         return;
     }
     m_drag = nearRight ? Drag::Resize : Drag::Move;
-    if (c->type == ClipType::Pattern) {
-        int pid = c->patternId;
-        g.unlock();
-        App::get().setCurrentPattern(pid);
-    }
+    const int track = c->track;
+    g.unlock();
+    a.selectTrack(track);
+    a.selectClip(id);
     update();
 }
 
@@ -407,14 +554,26 @@ void ArrangementCanvas::mouseMoveEvent(QMouseEvent* e) {
     if (m_drag == Drag::None) {
         auto g = a.project().lock();
         bool nr = false;
-        int id = clipAt(pt, &nr);
-        setCursor(id >= 0 ? (nr ? Qt::SizeHorCursor : (m_panel->tool() == ArrangementPanel::Tool::Scissors ? Qt::IBeamCursor : Qt::SizeAllCursor))
-                          : Qt::ArrowCursor);
+        const int id = clipAt(pt, &nr);
+        if (pt.y() < scrollY + RULER_H) setCursor(Qt::PointingHandCursor);
+        else setCursor(id >= 0 ? (nr ? Qt::SizeHorCursor : (m_panel->tool() == ArrangementPanel::Tool::Scissors ? Qt::IBeamCursor : Qt::OpenHandCursor))
+                               : Qt::ArrowCursor);
         return;
     }
     if (m_drag == Drag::Seek) {
         a.engine().setPosition(std::max(0, m_panel->snap(tickAt(pt.x()))));
         update();
+        return;
+    }
+    if (m_drag == Drag::Loop) {
+        const int bar = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+        {
+            auto g = a.project().lock();
+            a.project().loopStart = std::min(m_loopAnchor, bar);
+            a.project().loopEnd = std::max(m_loopAnchor, bar) + TICKS_PER_BAR;
+        }
+        m_changed = true;
+        emit a.projectChanged();
         return;
     }
     auto g = a.project().lock();
@@ -423,15 +582,23 @@ void ArrangementCanvas::mouseMoveEvent(QMouseEvent* e) {
     const int dt = int(tickAt(pt.x()) - tickAt(m_pressPos.x()));
     if (m_drag == Drag::Move) {
         c->start = std::max(0, m_panel->snap(m_orig.start + dt + m_panel->snapTicks() / 2));
-        c->lane = std::clamp(m_orig.lane + (laneAt(pt.y()) - laneAt(m_pressPos.y())), 0, int(a.project().lanes.size()) - 1);
+        // Note and audio clips can move to another track of the same kind
+        const int row = rowAt(pt.y());
+        if (row >= 0 && c->type != ClipType::Automation) {
+            const Row& target = m_rows[size_t(row)];
+            const Track* tt = a.project().track(target.track);
+            if (target.param.isEmpty() && tt &&
+                ((c->type == ClipType::Notes && tt->isInstrument()) || (c->type == ClipType::Audio && tt->kind == TrackKind::Audio)))
+                c->track = target.track;
+        }
     } else if (m_drag == Drag::Resize) {
-        int end = m_panel->snap(m_orig.start + m_orig.length + dt + m_panel->snapTicks() / 2);
+        const int end = m_panel->snap(m_orig.start + m_orig.length + dt + m_panel->snapTicks() / 2);
         c->length = std::max(m_panel->snapTicks(), end - c->start);
     } else if (m_drag == Drag::AutoPoint && m_dragPoint >= 0 && m_dragPoint < int(c->points.size())) {
-        QRectF r = clipRect(*c);
+        const QRectF r = clipRect(*c);
         auto& ap = c->points[size_t(m_dragPoint)];
-        int lo = m_dragPoint > 0 ? c->points[size_t(m_dragPoint - 1)].tick : 0;
-        int hi = m_dragPoint + 1 < int(c->points.size()) ? c->points[size_t(m_dragPoint + 1)].tick : c->length + c->offset;
+        const int lo = m_dragPoint > 0 ? c->points[size_t(m_dragPoint - 1)].tick : 0;
+        const int hi = m_dragPoint + 1 < int(c->points.size()) ? c->points[size_t(m_dragPoint + 1)].tick : c->length + c->offset;
         ap.tick = std::clamp(int(tickAt(pt.x())) - c->start + c->offset, lo, hi);
         ap.value = float(std::clamp((r.bottom() - 2 - pt.y()) / (r.height() - 19), 0.0, 1.0));
     }
@@ -442,8 +609,8 @@ void ArrangementCanvas::mouseMoveEvent(QMouseEvent* e) {
 void ArrangementCanvas::mouseReleaseEvent(QMouseEvent*) {
     auto& a = App::get();
     if (m_changed) {
-        a.notifyChanged(m_drag != Drag::AutoPoint);
-        a.commit(QStringLiteral("Arrangement"));
+        a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::Loop);
+        a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : QStringLiteral("Arrangement"));
     }
     m_drag = Drag::None;
     m_changed = false;
@@ -453,60 +620,141 @@ void ArrangementCanvas::mouseReleaseEvent(QMouseEvent*) {
 void ArrangementCanvas::mouseDoubleClickEvent(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
-    if (pt.x() < scrollX + HEADER_W) {
-        int lane = laneAt(pt.y());
-        QString cur;
-        {
-            auto g = a.project().lock();
-            if (lane < 0 || lane >= int(a.project().lanes.size())) return;
-            cur = a.project().lanes[size_t(lane)].name;
-        }
-        bool ok;
-        QString n = QInputDialog::getText(this, QStringLiteral("Rename track"), QStringLiteral("Name:"), QLineEdit::Normal, cur, &ok);
-        if (!ok || n.isEmpty()) return;
-        { auto g = a.project().lock(); a.project().lanes[size_t(lane)].name = n; }
-        update();
-        a.commit(QStringLiteral("Rename track"));
+    if (pt.y() < scrollY + RULER_H) {
+        // Double-click the ruler: toggle looping
+        { auto g = a.project().lock(); a.project().looping = !a.project().looping; }
+        emit a.projectChanged();
+        return;
     }
+    if (pt.x() < scrollX + HEADER_W) {
+        const int row = rowAt(pt.y());
+        if (row >= 0 && m_rows[size_t(row)].param.isEmpty()) {
+            bool instrument;
+            { auto g = a.project().lock(); const Track* t = a.project().track(m_rows[size_t(row)].track); instrument = t && t->isInstrument(); }
+            if (instrument) a.openInstrument(m_rows[size_t(row)].track);
+        }
+        return;
+    }
+    int id;
+    ClipType type = ClipType::Audio;
+    {
+        auto g = a.project().lock();
+        id = clipAt(pt);
+        if (Clip* c = a.project().clip(id)) type = c->type;
+    }
+    if (id >= 0 && type == ClipType::Notes) a.openPianoRoll(id);
+}
+
+void ArrangementCanvas::addAutomationLane(int trackId, const QPoint& globalPos) {
+    auto& a = App::get();
+    QMenu m;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(trackId);
+        if (!t) return;
+        auto add = [&](QMenu* menu, const QString& id) {
+            ParamRef r = resolveParam(a.project(), id);
+            if (!r.valid()) return;
+            QAction* act = menu->addAction(r.info.name);
+            act->setEnabled(!t->automation.contains(id));
+            QObject::connect(act, &QAction::triggered, [trackId, id] {
+                auto& a = App::get();
+                { auto g = a.project().lock(); if (Track* t = a.project().track(trackId)) t->automation << id; }
+                emit a.projectChanged();
+                a.commit(QStringLiteral("Add automation lane"));
+            });
+        };
+        const QString base = QStringLiteral("tr/%1/").arg(trackId);
+        add(&m, base + QStringLiteral("vol"));
+        add(&m, base + QStringLiteral("pan"));
+        if (t->isInstrument()) {
+            auto* inst = m.addMenu(QStringLiteral("Instrument"));
+            for (size_t i = 0; i < instrumentParams(t->type).size(); ++i) add(inst, base + QStringLiteral("p/%1").arg(i));
+        }
+        for (auto& e : t->effects) {
+            if (e.type == EffectType::Vst3) continue;
+            auto* fx = m.addMenu(effectName(e.type));
+            for (size_t i = 0; i < effectParams(e.type).size(); ++i) add(fx, QStringLiteral("fx/%1/%2/%3").arg(trackId).arg(e.uid).arg(i));
+        }
+    }
+    m.exec(globalPos);
 }
 
 void ArrangementCanvas::contextMenuEvent(QContextMenuEvent* e) {
     auto& a = App::get();
-    if (e->pos().x() >= scrollX + HEADER_W) return; // right click in the clip area deletes
-    int lane = laneAt(e->pos().y());
-    {
-        auto g = a.project().lock();
-        if (lane < 0 || lane >= int(a.project().lanes.size())) return;
+    const QPointF pt = e->pos();
+    if (pt.y() < scrollY + RULER_H) {
+        QMenu m(this);
+        bool looping;
+        { auto g = a.project().lock(); looping = a.project().looping; }
+        QAction* act = m.addAction(QStringLiteral("Loop playback"));
+        act->setCheckable(true);
+        act->setChecked(looping);
+        connect(act, &QAction::toggled, this, [](bool on) {
+            auto& a = App::get();
+            { auto g = a.project().lock(); a.project().looping = on; }
+            emit a.projectChanged();
+        });
+        m.exec(e->globalPos());
+        return;
     }
-    QMenu m(this);
-    m.addAction(QStringLiteral("Rename…"), this, [this, e] { QMouseEvent fake(QEvent::MouseButtonDblClick, e->pos(), e->globalPos(), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier); mouseDoubleClickEvent(&fake); });
-    auto* route = m.addMenu(QStringLiteral("Send audio clips to"));
-    {
-        auto g = a.project().lock();
-        for (int t = 0; t < int(a.project().mixer.size()); ++t) {
-            QAction* act = route->addAction(t == 0 ? QStringLiteral("Master") : QStringLiteral("%1 · %2").arg(t).arg(a.project().mixer[size_t(t)].name));
-            act->setCheckable(true);
-            act->setChecked(a.project().lanes[size_t(lane)].mixerTrack == t);
-            connect(act, &QAction::triggered, this, [lane, t] {
-                auto& a = App::get();
-                { auto g = a.project().lock(); a.project().lanes[size_t(lane)].mixerTrack = t; }
-                emit a.projectChanged();
-                a.commit(QStringLiteral("Track routing"));
-            });
+    const int rowIdx = rowAt(pt.y());
+    if (pt.x() < scrollX + HEADER_W) {
+        if (rowIdx < 0) {
+            QMenu m(this);
+            fillAddTrackMenu(&m);
+            m.exec(e->globalPos());
+            return;
         }
+        const int trackId = m_rows[size_t(rowIdx)].track;
+        QMenu m(this);
+        m.addAction(QStringLiteral("Add automation lane…"), this, [this, trackId, e] { addAutomationLane(trackId, e->globalPos()); });
+        m.addAction(QStringLiteral("Track options…"), this, [trackId, e] { showTrackMenu(trackId, e->globalPos()); });
+        m.exec(e->globalPos());
+        return;
     }
-    m.addAction(QStringLiteral("Add track"), this, [] {
+    int id;
+    ClipType type = ClipType::Notes;
+    int links = 1;
+    {
+        auto g = a.project().lock();
+        id = clipAt(pt);
+        if (Clip* c = a.project().clip(id)) { type = c->type; links = c->type == ClipType::Notes ? a.project().linkedCount(c->patternId) : 1; }
+    }
+    if (id < 0) return;
+    a.selectClip(id);
+    QMenu m(this);
+    if (type == ClipType::Notes) {
+        m.addAction(Icons::get(Icons::Id::Piano), QStringLiteral("Open in piano roll"), this, [id] { App::get().openPianoRoll(id); });
+        m.addSeparator();
+        m.addAction(QStringLiteral("Duplicate (linked)\tCtrl+D"), this, [this] { duplicateSelected(true); });
+        m.addAction(QStringLiteral("Duplicate (independent)\tCtrl+Shift+D"), this, [this] { duplicateSelected(false); });
+        QAction* unique = m.addAction(QStringLiteral("Make unique"), this, [id] {
+            auto& a = App::get();
+            { auto g = a.project().lock(); a.project().makeUnique(id); }
+            a.notifyChanged(false);
+            a.commit(QStringLiteral("Make unique"));
+        });
+        unique->setEnabled(links > 1);
+    } else {
+        m.addAction(QStringLiteral("Duplicate\tCtrl+D"), this, [this] { duplicateSelected(false); });
+    }
+    m.addAction(QStringLiteral("Loop this clip"), this, [id] {
         auto& a = App::get();
         {
             auto g = a.project().lock();
-            Lane l;
-            l.name = QStringLiteral("Track %1").arg(a.project().lanes.size() + 1);
-            l.color = Project::paletteColor(int(a.project().lanes.size()));
-            a.project().lanes.push_back(l);
+            Clip* c = a.project().clip(id);
+            if (!c) return;
+            a.project().loopStart = c->start / TICKS_PER_BAR * TICKS_PER_BAR;
+            a.project().loopEnd = std::max(a.project().loopStart + TICKS_PER_BAR, (c->start + c->length + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR);
+            a.project().looping = true;
         }
+        a.engine().setPosition(a.project().loopStart);
         emit a.projectChanged();
-        a.commit(QStringLiteral("Add track"));
+        a.commit(QStringLiteral("Loop section"));
     });
+    m.addSeparator();
+    m.addAction(Icons::get(Icons::Id::Trash), QStringLiteral("Delete\tDel"), this, [this] { deleteSelected(); });
     m.exec(e->globalPos());
 }
 
@@ -516,23 +764,31 @@ void ArrangementCanvas::dragMoveEvent(QDragMoveEvent* e) { if (e->mimeData()->ha
 void ArrangementCanvas::dropEvent(QDropEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
-    int lane = std::max(0, laneAt(pt.y()));
+    const int rowIdx = rowAt(pt.y());
     int start = std::max(0, m_panel->snap(tickAt(pt.x())));
+    int targetTrack = 0;
+    {
+        auto g = a.project().lock();
+        if (rowIdx >= 0) {
+            const Track* t = a.project().track(m_rows[size_t(rowIdx)].track);
+            if (t && t->kind == TrackKind::Audio && m_rows[size_t(rowIdx)].param.isEmpty()) targetTrack = t->id;
+        }
+    }
+    int lastClip = 0;
     for (const QUrl& u : e->mimeData()->urls()) {
         const QString path = u.toLocalFile();
+        if (!BrowserPanel::isAudio(path)) continue;
         QString err;
         SamplePtr s = SampleCache::instance().get(path, &err);
         if (!s) { emit a.statusMessage(err); continue; }
         auto g = a.project().lock();
         Project& pr = a.project();
-        while (lane >= int(pr.lanes.size())) {
-            Lane l; l.name = QStringLiteral("Track %1").arg(pr.lanes.size() + 1); l.color = Project::paletteColor(int(pr.lanes.size()));
-            pr.lanes.push_back(l);
-        }
+        // Dropped outside an audio track: a new audio track named after the file
+        const int track = targetTrack ? targetTrack : pr.addTrack(TrackKind::Audio, InstrumentType::Sampler, QFileInfo(path).completeBaseName().left(24)).id;
         Clip c;
         c.id = pr.newId();
         c.type = ClipType::Audio;
-        c.lane = lane;
+        c.track = track;
         c.start = start;
         c.audioPath = path;
         const double secs = s->seconds();
@@ -541,46 +797,22 @@ void ArrangementCanvas::dropEvent(QDropEvent* e) {
         const double bpm = c.tempoSync ? c.sourceBpm : pr.bpm;
         c.length = std::max(TICKS_PER_STEP, int(secs * bpm / 60.0 * PPQ));
         if (c.tempoSync) c.length = std::max(TICKS_PER_BAR, int(std::round(double(c.length) / TICKS_PER_BAR)) * TICKS_PER_BAR);
-        if (pr.lanes[size_t(lane)].mixerTrack == 0) {
-            int t = pr.firstFreeMixerTrack();
-            pr.lanes[size_t(lane)].mixerTrack = t;
-            pr.mixer[size_t(t)].name = QFileInfo(path).completeBaseName().left(16);
-        }
         pr.clips.push_back(c);
-        pr.songMode = true;
-        ++lane;
+        ++pr.structureVersion;
+        lastClip = c.id;
+        if (!targetTrack) start = c.start; // several files: one track each, same position
     }
+    if (!lastClip) return;
+    a.selectClip(lastClip);
     a.notifyChanged(true);
     a.commit(QStringLiteral("Add audio clip"));
     e->acceptProposedAction();
 }
 
 void ArrangementCanvas::keyPressEvent(QKeyEvent* e) {
-    auto& a = App::get();
-    if ((e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) && m_selected >= 0) {
-        {
-            auto g = a.project().lock();
-            auto& cl = a.project().clips;
-            cl.erase(std::remove_if(cl.begin(), cl.end(), [this](const Clip& c) { return c.id == m_selected; }), cl.end());
-        }
-        m_selected = -1;
-        a.notifyChanged(false);
-        a.commit(QStringLiteral("Delete clip"));
-        return;
-    }
-    if ((e->modifiers() & Qt::ControlModifier) && e->key() == Qt::Key_D && m_selected >= 0) {
-        {
-            auto g = a.project().lock();
-            Clip* c = a.project().clip(m_selected);
-            if (!c) return;
-            Clip copy = *c;
-            copy.id = a.project().newId();
-            copy.start = c->start + c->length;
-            a.project().clips.push_back(copy);
-            m_selected = copy.id;
-        }
-        a.notifyChanged(true);
-        a.commit(QStringLiteral("Duplicate clip"));
+    if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) { deleteSelected(); return; }
+    if ((e->modifiers() & Qt::ControlModifier) && e->key() == Qt::Key_D) {
+        duplicateSelected(!(e->modifiers() & Qt::ShiftModifier));
         return;
     }
     QWidget::keyPressEvent(e);
@@ -591,75 +823,72 @@ void ArrangementCanvas::keyPressEvent(QKeyEvent* e) {
 // ===========================================================================
 ArrangementPanel::ArrangementPanel(QWidget* parent) : QWidget(parent) {
     auto& a = App::get();
-    auto* root = new QHBoxLayout(this);
-    root->setContentsMargins(8, 8, 8, 8);
-    root->setSpacing(8);
+    auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
-    // Left column: patterns to paint
-    auto* left = new QVBoxLayout;
-    auto* lt = new QLabel(QStringLiteral("PATTERNS"), this);
-    lt->setProperty("section", true);
-    left->addWidget(lt);
-    m_patterns = new QListWidget(this);
-    m_patterns->setFixedWidth(160);
-    m_patterns->setToolTip(QStringLiteral("Pick a pattern, then click in a track to place it"));
-    left->addWidget(m_patterns, 1);
-    auto* hint = new QLabel(QStringLiteral("Drag a sound from the Browser here to create an audio clip"), this);
-    hint->setProperty("dim", true);
-    hint->setWordWrap(true);
-    hint->setFixedWidth(160);
-    left->addWidget(hint);
-    root->addLayout(left);
-
-    auto* right = new QVBoxLayout;
-    auto* bar = new QHBoxLayout;
+    auto* barFrame = new QFrame(this);
+    barFrame->setProperty("toolbar", true);
+    auto* bar = new QHBoxLayout(barFrame);
+    bar->setContentsMargins(8, 5, 8, 5);
+    bar->setSpacing(4);
+    auto* addBtn = new QToolButton(barFrame);
+    addBtn->setText(QStringLiteral("Track"));
+    addBtn->setIcon(Icons::get(Icons::Id::Plus));
+    addBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    addBtn->setPopupMode(QToolButton::InstantPopup);
+    auto* addMenu = new QMenu(addBtn);
+    fillAddTrackMenu(addMenu);
+    addBtn->setMenu(addMenu);
+    bar->addWidget(addBtn);
+    bar->addSpacing(10);
     m_tools = new QButtonGroup(this);
     auto mkTool = [&](Icons::Id icon, const QString& tip, Tool t) {
-        auto* b = new QToolButton(this);
+        auto* b = new QToolButton(barFrame);
         b->setIcon(Icons::get(icon));
-        b->setIconSize(QSize(16, 16));
-        b->setFixedSize(30, 26);
         b->setToolTip(tip);
         b->setCheckable(true);
+        b->setProperty("flat", true);
         m_tools->addButton(b, int(t));
         bar->addWidget(b);
         return b;
     };
-    mkTool(Icons::Id::Pencil, QStringLiteral("Pencil: place, move and resize clips"), Tool::Pencil)->setChecked(true);
+    mkTool(Icons::Id::Pencil, QStringLiteral("Pencil: create, move and resize clips (Ctrl+drag: linked copy)"), Tool::Pencil)->setChecked(true);
     mkTool(Icons::Id::Scissors, QStringLiteral("Scissors: split a clip in two"), Tool::Scissors);
-    mkTool(Icons::Id::Eraser, QStringLiteral("Eraser: delete clips (right click works too)"), Tool::Eraser);
-    bar->addSpacing(12);
-    auto* sl = new QLabel(QStringLiteral("Snap"), this);
+    mkTool(Icons::Id::Eraser, QStringLiteral("Eraser: delete clips"), Tool::Eraser);
+    bar->addSpacing(10);
+    auto* sl = new QLabel(QStringLiteral("Snap"), barFrame);
     sl->setProperty("dim", true);
     bar->addWidget(sl);
-    m_snap = new QComboBox(this);
+    m_snap = new QComboBox(barFrame);
     m_snap->addItem(QStringLiteral("Bar"), TICKS_PER_BAR);
     m_snap->addItem(QStringLiteral("Beat"), PPQ);
-    m_snap->addItem(QStringLiteral("Step (1/16)"), TICKS_PER_STEP);
+    m_snap->addItem(QStringLiteral("1/16"), TICKS_PER_STEP);
     m_snap->addItem(QStringLiteral("Off"), 1);
     bar->addWidget(m_snap);
+    bar->addSpacing(10);
+    m_loop = new QToolButton(barFrame);
+    m_loop->setIcon(Icons::get(Icons::Id::Loop));
+    m_loop->setText(QStringLiteral("Loop"));
+    m_loop->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_loop->setCheckable(true);
+    m_loop->setToolTip(QStringLiteral("Loop the section (drag in the lower part of the ruler to set it)"));
+    bar->addWidget(m_loop);
     bar->addStretch(1);
-    auto* loopBtn = new QPushButton(Icons::get(Icons::Id::Loop), QStringLiteral("Loop selection"), this);
-    loopBtn->setToolTip(QStringLiteral("Loop playback over the selected clip (right-click the ruler to clear the loop)"));
-    bar->addWidget(loopBtn);
-    auto* zoomOut = new QToolButton(this); zoomOut->setIcon(Icons::get(Icons::Id::ZoomOut)); zoomOut->setProperty("flat", true);
-    auto* zoomIn = new QToolButton(this); zoomIn->setIcon(Icons::get(Icons::Id::ZoomIn)); zoomIn->setProperty("flat", true);
-    zoomOut->setToolTip(QStringLiteral("Zoom out")); zoomIn->setToolTip(QStringLiteral("Zoom in"));
+    auto* zoomOut = new QToolButton(barFrame); zoomOut->setIcon(Icons::get(Icons::Id::ZoomOut)); zoomOut->setProperty("flat", true);
+    auto* zoomIn = new QToolButton(barFrame); zoomIn->setIcon(Icons::get(Icons::Id::ZoomIn)); zoomIn->setProperty("flat", true);
+    zoomOut->setToolTip(QStringLiteral("Zoom out"));
+    zoomIn->setToolTip(QStringLiteral("Zoom in"));
     bar->addWidget(zoomOut);
     bar->addWidget(zoomIn);
-    right->addLayout(bar);
+    root->addWidget(barFrame);
 
     m_scroll = new QScrollArea(this);
     m_scroll->setFrameShape(QFrame::NoFrame);
     m_canvas = new ArrangementCanvas(this);
     m_scroll->setWidget(m_canvas);
     m_canvas->resize(m_canvas->sizeHint());
-    right->addWidget(m_scroll, 1);
-    auto* help = new QLabel(QStringLiteral("Click: place the selected pattern · Drag: move · Right edge: resize · Right click: delete · "
-                                           "Ruler: playback position · Ctrl+D: duplicate · Automation: click to add a point"), this);
-    help->setProperty("dim", true);
-    right->addWidget(help);
-    root->addLayout(right, 1);
+    root->addWidget(m_scroll, 1);
 
     connect(m_scroll->horizontalScrollBar(), &QScrollBar::valueChanged, this, [this](int v) { m_canvas->scrollX = v; m_canvas->update(); });
     connect(m_scroll->verticalScrollBar(), &QScrollBar::valueChanged, this, [this](int v) { m_canvas->scrollY = v; m_canvas->update(); });
@@ -670,47 +899,23 @@ ArrangementPanel::ArrangementPanel(QWidget* parent) : QWidget(parent) {
     };
     connect(zoomIn, &QToolButton::clicked, this, [zoom] { zoom(1.4); });
     connect(zoomOut, &QToolButton::clicked, this, [zoom] { zoom(1 / 1.4); });
-    connect(m_patterns, &QListWidget::currentRowChanged, this, [this](int row) {
-        if (row < 0) return;
-        App::get().setCurrentPattern(m_patterns->item(row)->data(Qt::UserRole).toInt());
-    });
-    connect(loopBtn, &QPushButton::clicked, this, [this] {
+    connect(m_loop, &QToolButton::toggled, this, [](bool on) {
         auto& a = App::get();
-        {
-            auto g = a.project().lock();
-            Clip* c = a.project().clip(m_canvas->selectedClip());
-            if (!c) { emit a.statusMessage(QStringLiteral("Select a clip in the Arrangement first.")); return; }
-            a.project().loopStart = c->start;
-            a.project().loopEnd = c->start + c->length;
-            a.project().songMode = true;
-        }
-        a.engine().setPosition(a.project().loopStart);
+        { auto g = a.project().lock(); if (a.project().looping == on) return; a.project().looping = on; }
         emit a.projectChanged();
-        a.commit(QStringLiteral("Loop"));
     });
-    connect(&a, &App::projectChanged, this, &ArrangementPanel::rebuildPatternList);
-    connect(&a, &App::patternChanged, this, &ArrangementPanel::rebuildPatternList);
-    rebuildPatternList();
+    auto sync = [this] {
+        auto& a = App::get();
+        QSignalBlocker b(m_loop);
+        auto g = a.project().lock();
+        m_loop->setChecked(a.project().looping);
+    };
+    connect(&a, &App::projectChanged, this, sync);
+    sync();
 }
 
 ArrangementPanel::Tool ArrangementPanel::tool() const { return Tool(m_tools->checkedId()); }
 int ArrangementPanel::snapTicks() const { return std::max(1, m_snap->currentData().toInt()); }
-int ArrangementPanel::snap(double tick) const { int s = snapTicks(); return int(std::floor(tick / s)) * s; }
-
-void ArrangementPanel::rebuildPatternList() {
-    auto& a = App::get();
-    QSignalBlocker b(m_patterns);
-    m_patterns->clear();
-    auto g = a.project().lock();
-    for (auto& p : a.project().patterns) {
-        auto* it = new QListWidgetItem(p.name);
-        QPixmap px(12, 12);
-        px.fill(p.color);
-        it->setIcon(QIcon(px));
-        it->setData(Qt::UserRole, p.id);
-        m_patterns->addItem(it);
-        if (p.id == a.currentPattern()) m_patterns->setCurrentItem(it);
-    }
-}
+int ArrangementPanel::snap(double tick) const { const int s = snapTicks(); return int(std::floor(tick / s)) * s; }
 
 } // namespace halfstar

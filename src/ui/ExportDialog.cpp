@@ -70,13 +70,13 @@ ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent) {
         m_mp3->setToolTip(QStringLiteral("Turn on the \"MP3 Export\" plugin in Tools › Plugins to export MP3 files."));
     }
 
-    m_stems = new QCheckBox(QStringLiteral("Stems — one WAV file per mixer track"), this);
+    m_stems = new QCheckBox(QStringLiteral("Stems — one WAV file per track"), this);
     form->addRow(QString(), m_stems);
 
-    bool song;
-    { auto g = a.project().lock(); song = a.project().songMode && !a.project().clips.empty(); }
-    auto* info = new QLabel(song ? QStringLiteral("The whole arrangement will be exported, plus 2 seconds for reverb tails.")
-                                 : QStringLiteral("Pattern mode: only the current pattern will be exported. Switch to Song mode to export the arrangement."), this);
+    bool empty;
+    { auto g = a.project().lock(); empty = a.project().clips.empty(); }
+    auto* info = new QLabel(empty ? QStringLiteral("The arrangement is empty: the loop section will be exported.")
+                                  : QStringLiteral("The whole arrangement will be exported, from bar 1 to the last clip, plus 2 seconds for reverb tails."), this);
     info->setWordWrap(true);
     info->setProperty("dim", true);
     form->addRow(info);
