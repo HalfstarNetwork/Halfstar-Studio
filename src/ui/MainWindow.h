@@ -7,6 +7,8 @@ namespace ads { class CDockManager; class CDockWidget; }
 
 namespace halfstar {
 
+class HomePage;
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
@@ -14,6 +16,7 @@ public:
     ~MainWindow() override;
     bool openFile(const QString& path);
     void addCommand(const Command& c) { m_extraCommands.append(c); }
+    void showHome();
 
 signals:
     void firstShown();
@@ -22,6 +25,7 @@ signals:
 protected:
     void closeEvent(QCloseEvent*) override;
     void showEvent(QShowEvent*) override;
+    void resizeEvent(QResizeEvent*) override;
     bool eventFilter(QObject* obj, QEvent* ev) override;
 
 private:
@@ -35,7 +39,8 @@ private:
     void showAbout();
     void showCommandPalette();
     void showSettings();
-    void showHome();
+    void showProjectInfo();
+    void showVersions();
     ads::CDockWidget* addPanel(QWidget* w, const QString& title, const QString& objectName);
 
     ads::CDockManager* m_docks = nullptr;
@@ -44,6 +49,7 @@ private:
     QSet<int> m_heldKeys;
     QList<Command> m_extraCommands;
     bool m_firstShow = true;
+    HomePage* m_home = nullptr;
 };
 
 } // namespace halfstar

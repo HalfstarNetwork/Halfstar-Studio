@@ -62,6 +62,7 @@ public:
     bool isRecording() const { return m_recording.load(); }
     float inputLevel() const { return m_inputPeak.load(); }
     QString recordingsDir() const;
+    void setRecordingsDir(const QString& d) { m_recordingsDir = d; } // empty = default folder
 
     // Live playing (keyboard, clicks in the piano roll)
     void liveNote(int channelId, int key, float velocity, bool on);
@@ -138,6 +139,7 @@ private:
     float m_sr = 48000.f;
     QString m_deviceName;
     int m_bufferSize = 256;
+    QString m_recordingsDir;
     QString m_lastError;
 
     std::atomic<bool> m_playing { false };

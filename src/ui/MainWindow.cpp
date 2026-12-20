@@ -8,10 +8,12 @@
 #include "InspectorPanel.h"
 #include "MixerPanel.h"
 #include "PianoRollPanel.h"
+#include "ProjectBrowser.h"
 #include "SequencerPanel.h"
 #include "Theme.h"
 #include "TransportBar.h"
 #include "core/App.h"
+#include "core/ProjectStore.h"
 
 #include <DockAreaWidget.h>
 #include <DockManager.h>
@@ -22,7 +24,12 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QFileDialog>
+#include <QDesktopServices>
+#include <QDir>
 #include <QFileInfo>
+#include <QInputDialog>
+#include <QLocale>
+#include <QUrl>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -60,7 +67,10 @@ MainWindow::MainWindow() {
 
     auto& a = App::get();
     connect(&a, &App::titleChanged, this, &MainWindow::updateTitle);
-    connect(this, &MainWindow::firstShown, this, [this] { SponsorDialog::showIfNeeded(this); });
+    connect(this, &MainWindow::firstShown, this, [this] {
+        if (QSettings().value("ui/showHome", true).toBool() && App::get().projectPath().isEmpty()) showHome();
+        SponsorDialog::showIfNeeded(this);
+    });
     connect(&Theme::instance(), &Theme::changed, this, [this] { Theme::styleWindow(this); });
     connect(&a, &App::statusMessage, this, [this](const QString& m) { statusBar()->showMessage(m, 8000); });
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] {
@@ -135,11 +145,9 @@ void MainWindow::resetLayout() { m_docks->restoreState(m_defaultState); for (aut
 void MainWindow::buildMenus() {
     auto& a = App::get();
     auto* file = menuBar()->addMenu(QStringLiteral("&File"));
-    file->addAction(QStringLiteral("New beat (template)"), QKeySequence::New, this, [this] {
-        if (maybeSave()) App::get().newProject(true);
-    });
-    file->addAction(QStringLiteral("Empty project"), this, [this] { if (maybeSave()) App::get().newProject(false); });
-    file->addAction(QStringLiteral("Open…"), QKeySequence::Open, this, [this] {
+    file->addAction(QStringLiteral("New project…"), QKeySequence::New, this, [this] { if (maybeSave()) showHome(); });
+    file->addAction(QStringLiteral("Projects…"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O), this, &MainWindow::showHome);
+    file->addAction(QStringLiteral("Open file…"), QKeySequence::Open, this, [this] {
         if (!maybeSave()) return;
         QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Open project"), App::projectsDir(),
                                                  QStringLiteral("Halfstar Studio projects (*.hstudio)"));
@@ -147,7 +155,13 @@ void MainWindow::buildMenus() {
     });
     file->addSeparator();
     file->addAction(QStringLiteral("Save"), QKeySequence::Save, this, [this] { save(false); });
-    file->addAction(QStringLiteral("Save as…"), QKeySequence::SaveAs, this, [this] { save(true); });
+    file->addAction(QStringLiteral("Save as new project…"), QKeySequence::SaveAs, this, [this] { save(true); });
+    file->addAction(QStringLiteral("Project info…"), QKeySequence(Qt::CTRL | Qt::Key_I), this, &MainWindow::showProjectInfo);
+    file->addAction(QStringLiteral("Versions…"), this, &MainWindow::showVersions);
+    file->addAction(QStringLiteral("Show project folder"), this, [] {
+        const QString p = App::get().projectPath();
+        QDesktopServices::openUrl(QUrl::fromLocalFile(p.isEmpty() ? App::projectsDir() : QFileInfo(p).absolutePath()));
+    });
     file->addSeparator();
     file->addAction(QStringLiteral("Export (WAV / MP3 / stems)…"), QKeySequence(Qt::CTRL | Qt::Key_E), this, [this] {
         ExportDialog d(this);
@@ -208,7 +222,51 @@ void MainWindow::showSettings() {
 }
 
 void MainWindow::showHome() {
+    if (!m_home) {
+        m_home = new HomePage(this);
+        connect(m_home, &HomePage::closeRequested, this, [this] { m_home->hide(); });
+        connect(m_home, &HomePage::openRequested, this, [this](const QString& path) {
+            if (path != App::get().projectPath() && !maybeSave()) return;
+            if (path == App::get().projectPath() || openFile(path)) m_home->hide();
+        });
+        connect(m_home, &HomePage::createRequested, this, [this](const QString& name, TemplateStyle style) {
+            if (!maybeSave()) return;
+            QString err;
+            const QString path = ProjectStore::createProject(name, style, &err);
+            if (path.isEmpty()) { QMessageBox::warning(this, QStringLiteral("New project"), err); return; }
+            if (openFile(path)) m_home->hide();
+        });
+    }
+    m_home->reload();
+    m_home->setGeometry(0, menuBar()->height(), width(), height() - menuBar()->height());
+    m_home->show();
+    m_home->raise();
+    m_home->setFocus();
     emit homeRequested();
+}
+
+void MainWindow::showProjectInfo() {
+    ProjectInfoDialog d(QString(), this);
+    Theme::styleWindow(&d);
+    d.exec();
+}
+
+void MainWindow::showVersions() {
+    VersionsDialog d(this);
+    Theme::styleWindow(&d);
+    connect(&d, &VersionsDialog::restoreRequested, this, [this](const QString& version) {
+        QString err;
+        const QString path = App::get().projectPath();
+        if (!App::get().openProject(path, &err, version)) QMessageBox::warning(this, QStringLiteral("Versions"), err);
+        else statusBar()->showMessage(QStringLiteral("Version restored. Save to keep it."), 6000);
+    });
+    d.exec();
+}
+
+void MainWindow::resizeEvent(QResizeEvent* e) {
+    QMainWindow::resizeEvent(e);
+    if (m_home && m_home->isVisible())
+        m_home->setGeometry(0, menuBar()->height(), width(), height() - menuBar()->height());
 }
 
 void MainWindow::showCommandPalette() {
@@ -246,7 +304,16 @@ void MainWindow::updateTitle() {
 
 bool MainWindow::openFile(const QString& path) {
     QString err;
-    if (!App::get().openProject(path, &err)) {
+    QString source = path;
+    const QFileInfo autosave(ProjectStore::autosavePath(path));
+    if (autosave.exists() && autosave.lastModified() > QFileInfo(path).lastModified()) {
+        auto r = QMessageBox::question(this, QStringLiteral("Recover unsaved changes?"),
+            QStringLiteral("An autosave from %1 is newer than the last save of this project.\n\nOpen the autosaved version?")
+                .arg(QLocale().toString(autosave.lastModified(), QLocale::ShortFormat)),
+            QMessageBox::Yes | QMessageBox::No);
+        if (r == QMessageBox::Yes) source = autosave.absoluteFilePath();
+    }
+    if (!App::get().openProject(path, &err, source)) {
         QMessageBox::warning(this, QStringLiteral("Open"), QStringLiteral("Could not open the project:\n%1").arg(err));
         return false;
     }
@@ -256,22 +323,21 @@ bool MainWindow::openFile(const QString& path) {
 
 bool MainWindow::save(bool saveAs) {
     auto& a = App::get();
-    QString path = a.projectPath();
-    if (saveAs || path.isEmpty()) {
+    QString err;
+    if (saveAs || a.projectPath().isEmpty()) {
         QString title;
         { auto g = a.project().lock(); title = a.project().title; }
-        path = QFileDialog::getSaveFileName(this, QStringLiteral("Save project"),
-                                            App::projectsDir() + "/" + title + ".hstudio",
-                                            QStringLiteral("Halfstar Studio projects (*.hstudio)"));
-        if (path.isEmpty()) return false;
-        if (!path.endsWith(".hstudio")) path += ".hstudio";
-    }
-    QString err;
-    if (!a.saveProject(path, &err)) {
+        bool ok = false;
+        const QString name = QInputDialog::getText(this, saveAs ? QStringLiteral("Save as new project") : QStringLiteral("Save project"),
+                                                   QStringLiteral("Project name:"), QLineEdit::Normal,
+                                                   saveAs ? title + QStringLiteral(" copy") : title, &ok);
+        if (!ok || name.trimmed().isEmpty()) return false;
+        if (!a.saveAsNew(name, &err)) { QMessageBox::warning(this, QStringLiteral("Save"), err); return false; }
+    } else if (!a.saveProject(a.projectPath(), &err)) {
         QMessageBox::warning(this, QStringLiteral("Save"), err);
         return false;
     }
-    statusBar()->showMessage(QStringLiteral("Project saved."), 4000);
+    statusBar()->showMessage(QStringLiteral("Saved to %1").arg(QDir::toNativeSeparators(QFileInfo(a.projectPath()).absolutePath())), 5000);
     return true;
 }
 

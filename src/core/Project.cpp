@@ -16,6 +16,26 @@ QString noteName(int key) {
     return QString("%1%2").arg(kNoteNames[((key % 12) + 12) % 12]).arg(key / 12);
 }
 
+QString templateName(TemplateStyle t) {
+    switch (t) {
+    case TemplateStyle::Trap: return QStringLiteral("Trap");
+    case TemplateStyle::Drill: return QStringLiteral("Drill");
+    case TemplateStyle::BoomBap: return QStringLiteral("Boom bap");
+    case TemplateStyle::Afro: return QStringLiteral("Afro");
+    default: return QStringLiteral("Empty");
+    }
+}
+
+QString templateDescription(TemplateStyle t) {
+    switch (t) {
+    case TemplateStyle::Trap: return QStringLiteral("140 BPM · rolling hats, 808 and a pluck melody");
+    case TemplateStyle::Drill: return QStringLiteral("142 BPM · sliding 808, triplet hats, dark keys");
+    case TemplateStyle::BoomBap: return QStringLiteral("90 BPM · swung drums, warm keys and bass");
+    case TemplateStyle::Afro: return QStringLiteral("105 BPM · bouncy percussion and bright chords");
+    default: return QStringLiteral("Just the mixer and an empty pattern");
+    }
+}
+
 QString scaleName(ScaleType s) {
     switch (s) {
     case ScaleType::None: return QStringLiteral("None");
@@ -170,66 +190,125 @@ int Project::songLengthTicks() const {
     return ((end + TICKS_PER_BAR - 1) / TICKS_PER_BAR) * TICKS_PER_BAR;
 }
 
-void Project::setupTemplate(const QString& kitDir) {
+void Project::setupTemplate(const QString& kitDir, TemplateStyle style) {
     clear();
     title = QStringLiteral("New beat");
-    auto addDrum = [&](const QString& name, const QString& file) -> Channel& {
+    if (style == TemplateStyle::Empty) { ++structureVersion; return; }
+
+    struct Recipe {
+        double bpm; int root; ScaleType scale; float swing; int synthPreset;
+        std::vector<int> kick, clap, hats, ohats, rolls, perc;
+        int hatStep;                         // 1 = sixteenths, 2 = eighths
+        int chords[4][3]; int roots[4];      // 4 bars of harmony (MIDI notes)
+        bool slide808;
+    };
+    Recipe r;
+    switch (style) {
+    case TemplateStyle::Drill:
+        r = { 142, 4, ScaleType::Minor, 0.f, 4, { 0, 10 }, { 8 }, { 0, 3, 6, 8, 11, 14 }, { },
+              { 3, 11 }, { 13 }, 0, { { 52, 55, 59 }, { 48, 52, 55 }, { 50, 53, 57 }, { 47, 50, 54 } }, { 28, 24, 26, 23 }, true };
+        break;
+    case TemplateStyle::BoomBap:
+        r = { 90, 2, ScaleType::Dorian, 0.55f, 4, { 0, 7, 10 }, { 4, 12 }, { }, { 14 }, { }, { }, 2,
+              { { 50, 53, 57 }, { 55, 59, 62 }, { 48, 52, 55 }, { 57, 61, 64 } }, { 38, 43, 36, 45 }, false };
+        break;
+    case TemplateStyle::Afro:
+        r = { 105, 0, ScaleType::Major, 0.2f, 0, { 0, 6, 8 }, { 12 }, { }, { 10 }, { }, { 3, 6, 10, 14 }, 2,
+              { { 60, 64, 67 }, { 55, 59, 62 }, { 57, 60, 64 }, { 53, 57, 60 } }, { 36, 31, 33, 29 }, false };
+        break;
+    default:
+        r = { 140, 9, ScaleType::Minor, 0.f, 0, { 0, 7, 10 }, { 8 }, { }, { 6 }, { 14 }, { }, 2,
+              { { 57, 60, 64 }, { 53, 57, 60 }, { 48, 52, 55 }, { 55, 59, 62 } }, { 33, 29, 36, 31 }, false };
+        break;
+    }
+    bpm = r.bpm;
+    scaleRoot = r.root;
+    scale = r.scale;
+
+    auto addDrum = [&](const QString& name, const QString& file) {
         Channel& c = addChannel(InstrumentType::Sampler, name);
         c.samplePath = QDir(kitDir).filePath(file);
-        return c;
+        return c.id;
     };
     // addChannel()/addPattern() grow the vectors: keep ids, never references
-    const int kick = addDrum(QStringLiteral("Kick"), QStringLiteral("Kick.wav")).id;
-    const int clap = addDrum(QStringLiteral("Clap"), QStringLiteral("Clap.wav")).id;
-    const int hat = addDrum(QStringLiteral("Hi-hat"), QStringLiteral("Closed Hat.wav")).id;
-    const int ohat = addDrum(QStringLiteral("Open hat"), QStringLiteral("Open Hat.wav")).id;
+    const int kick = addDrum(QStringLiteral("Kick"), QStringLiteral("Kick.wav"));
+    const int clap = addDrum(style == TemplateStyle::BoomBap ? QStringLiteral("Snare") : QStringLiteral("Clap"),
+                             style == TemplateStyle::BoomBap ? QStringLiteral("Snare.wav") : QStringLiteral("Clap.wav"));
+    const int hat = addDrum(QStringLiteral("Hi-hat"), QStringLiteral("Closed Hat.wav"));
+    const int ohat = addDrum(QStringLiteral("Open hat"), QStringLiteral("Open Hat.wav"));
+    const int perc = r.perc.empty() ? 0 : addDrum(style == TemplateStyle::Afro ? QStringLiteral("Rim") : QStringLiteral("Perc"),
+                                                  style == TemplateStyle::Afro ? QStringLiteral("Rim.wav") : QStringLiteral("Perc.wav"));
     const int b808 = addChannel(InstrumentType::Bass808, QStringLiteral("808")).id;
-    const int keys = addChannel(InstrumentType::Synth, QStringLiteral("Melody")).id;
-    for (auto& [idx, v] : synthPresets()[0].values) channel(keys)->params[size_t(idx)] = v;
-    channel(keys)->volume = 0.65f;
-    channel(hat)->volume = 0.6f;
-    channel(ohat)->volume = 0.6f;
+    const int keys = addChannel(InstrumentType::Synth, QStringLiteral("Keys")).id;
+    for (auto& [idx, v] : synthPresets()[size_t(r.synthPreset)].values) channel(keys)->params[size_t(idx)] = v;
+    if (style == TemplateStyle::Drill) for (auto& [idx, v] : b808Presets()[1].values) channel(b808)->params[size_t(idx)] = v;
+    if (style == TemplateStyle::BoomBap) for (auto& [idx, v] : b808Presets()[3].values) channel(b808)->params[size_t(idx)] = v;
+    channel(keys)->volume = 0.62f;
+    channel(hat)->volume = 0.58f;
+    channel(ohat)->volume = 0.55f;
+    if (perc) channel(perc)->volume = 0.6f;
 
-    // Basic trap/drill groove: kick, clap on beat 3, eighth-note hi-hats
+    auto step = [](int s) { return s * TICKS_PER_STEP; };
     const int beatId = patterns.front().id;
     {
         Pattern& p = patterns.front();
-        p.name = QStringLiteral("Beat");
-        auto step = [](int s) { return s * TICKS_PER_STEP; };
-        for (int s : { 0, 7, 10 }) p.notes[kick].push_back({ step(s), TICKS_PER_STEP, 60, 0.9f, 1, false });
-        p.notes[clap].push_back({ step(8), TICKS_PER_STEP, 60, 0.85f, 1, false });
-        for (int s = 0; s < 16; s += 2) {
-            Note n { step(s), TICKS_PER_STEP, 60, s % 4 == 0 ? 0.8f : 0.6f, 1, false };
-            if (s == 14) n.roll = 3; // small roll at the end of the bar
+        p.name = QStringLiteral("Drums");
+        p.swing = r.swing;
+        for (int s : r.kick) p.notes[kick].push_back({ step(s), TICKS_PER_STEP, 60, 0.92f, 1, false });
+        for (int s : r.clap) p.notes[clap].push_back({ step(s), TICKS_PER_STEP, 60, 0.86f, 1, false });
+        std::vector<int> hats = r.hats;
+        if (hats.empty()) for (int s = 0; s < 16; s += r.hatStep) hats.push_back(s);
+        for (int s : hats) {
+            Note n { step(s), TICKS_PER_STEP, 60, s % 4 == 0 ? 0.82f : 0.6f, 1, false };
+            if (std::find(r.rolls.begin(), r.rolls.end(), s) != r.rolls.end()) n.roll = 3;
             p.notes[hat].push_back(n);
         }
-        p.notes[ohat].push_back({ step(6), TICKS_PER_STEP, 60, 0.6f, 1, false });
+        for (int s : r.ohats) p.notes[ohat].push_back({ step(s), TICKS_PER_STEP, 60, 0.6f, 1, false });
+        for (int s : r.perc) p.notes[perc].push_back({ step(s), TICKS_PER_STEP, 60, 0.7f, 1, false });
     }
-
     const int meloId = addPattern().id;
     {
         Pattern& melo = *pattern(meloId);
-        melo.name = QStringLiteral("Melody + 808");
+        melo.name = QStringLiteral("Keys + 808");
         melo.lengthSteps = 64;
-        // Short chord progression in A minor: Am - F - C - G (arpeggiated)
-        const int chords[4][3] = { { 57, 60, 64 }, { 53, 57, 60 }, { 48, 52, 55 }, { 55, 59, 62 } };
-        for (int bar = 0; bar < 4; ++bar)
-            for (int i = 0; i < 8; ++i)
-                melo.notes[keys].push_back({ bar * TICKS_PER_BAR + i * 2 * TICKS_PER_STEP, 2 * TICKS_PER_STEP,
-                                             chords[bar][i % 3] + (i >= 3 && i < 6 ? 12 : 0), 0.7f, 1, false });
-        const int roots[4] = { 33, 29, 36, 31 };
         for (int bar = 0; bar < 4; ++bar) {
-            melo.notes[b808].push_back({ bar * TICKS_PER_BAR, 6 * TICKS_PER_STEP, roots[bar], 0.9f, 1, false });
-            melo.notes[b808].push_back({ bar * TICKS_PER_BAR + 7 * TICKS_PER_STEP, 3 * TICKS_PER_STEP, roots[bar], 0.85f, 1, false });
-            melo.notes[b808].push_back({ bar * TICKS_PER_BAR + 10 * TICKS_PER_STEP, 6 * TICKS_PER_STEP, roots[bar] + 12, 0.85f, 1, true });
+            if (style == TemplateStyle::BoomBap || style == TemplateStyle::Afro) {
+                // block chords, pushed slightly for groove
+                const int len = style == TemplateStyle::BoomBap ? 14 * TICKS_PER_STEP : 3 * TICKS_PER_STEP;
+                const std::vector<int> hits = style == TemplateStyle::BoomBap ? std::vector<int> { 0 } : std::vector<int> { 0, 3, 6, 10, 12 };
+                for (int h : hits)
+                    for (int k = 0; k < 3; ++k)
+                        melo.notes[keys].push_back({ bar * TICKS_PER_BAR + step(h), len, r.chords[bar][k], 0.7f, 1, false });
+            } else {
+                for (int i = 0; i < 8; ++i)
+                    melo.notes[keys].push_back({ bar * TICKS_PER_BAR + i * 2 * TICKS_PER_STEP, 2 * TICKS_PER_STEP,
+                                                 r.chords[bar][i % 3] + (i >= 3 && i < 6 ? 12 : 0), 0.7f, 1, false });
+            }
+            const int root = r.roots[bar];
+            melo.notes[b808].push_back({ bar * TICKS_PER_BAR, 6 * TICKS_PER_STEP, root, 0.9f, 1, false });
+            melo.notes[b808].push_back({ bar * TICKS_PER_BAR + step(7), 3 * TICKS_PER_STEP, root, 0.85f, 1, false });
+            melo.notes[b808].push_back({ bar * TICKS_PER_BAR + step(10), 6 * TICKS_PER_STEP,
+                                         r.slide808 ? root + 7 : root + 12, 0.85f, 1, r.slide808 || bar % 2 == 1 });
         }
     }
 
     lanes[0].name = QStringLiteral("Drums");
-    lanes[1].name = QStringLiteral("Melody");
+    lanes[1].name = QStringLiteral("Keys + 808");
     lanes[2].name = QStringLiteral("Vocals");
     lanes[2].mixerTrack = firstFreeMixerTrack();
     mixer[size_t(lanes[2].mixerTrack)].name = QStringLiteral("Vocals");
+    // Sidechain the 808 to the kick: classic pumping low end
+    {
+        EffectSlot comp;
+        comp.uid = newId();
+        comp.type = EffectType::Compressor;
+        comp.params = defaultValues(effectParams(EffectType::Compressor));
+        comp.params[CompP::Threshold] = -24;
+        comp.params[CompP::Ratio] = 6;
+        comp.params[CompP::Release] = 90;
+        comp.params[CompP::Sidechain] = float(channel(kick)->mixerTrack);
+        mixer[size_t(channel(b808)->mixerTrack)].effects.push_back(comp);
+    }
     for (int bar = 0; bar < 8; ++bar) {
         Clip c; c.id = newId(); c.type = ClipType::Pattern; c.lane = 0; c.patternId = beatId;
         c.start = bar * TICKS_PER_BAR; c.length = TICKS_PER_BAR;
@@ -240,12 +319,39 @@ void Project::setupTemplate(const QString& kitDir) {
         c.start = i * 4 * TICKS_PER_BAR; c.length = 4 * TICKS_PER_BAR;
         clips.push_back(c);
     }
+    tags = { templateName(style) };
     ++structureVersion;
 }
 
 // ---------------------------------------------------------------------------
 // JSON serialization
 // ---------------------------------------------------------------------------
+static QString relPath(const QString& path, const QString& base) {
+    if (base.isEmpty() || path.isEmpty()) return path;
+    const QString b = QDir::cleanPath(base) + QLatin1Char('/');
+    const QString p = QDir::cleanPath(path);
+    return p.startsWith(b, Qt::CaseInsensitive) ? QStringLiteral("./") + p.mid(b.size()) : path;
+}
+
+static QString absPath(const QString& path, const QString& base) {
+    if (base.isEmpty() || !path.startsWith(QStringLiteral("./"))) return path;
+    return QDir::cleanPath(base + QLatin1Char('/') + path.mid(2));
+}
+
+QStringList Project::referencedFiles() const {
+    QStringList l;
+    for (auto& c : channels) if (!c.samplePath.isEmpty()) l << c.samplePath;
+    for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
+    l.removeDuplicates();
+    return l;
+}
+
+void Project::replaceFile(const QString& from, const QString& to) {
+    for (auto& c : channels) if (c.samplePath == from) c.samplePath = to;
+    for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
+    ++structureVersion;
+}
+
 static QJsonArray floatsToJson(const std::vector<float>& v) {
     QJsonArray a;
     for (float f : v) a.append(double(f));
@@ -259,11 +365,14 @@ static std::vector<float> floatsFromJson(const QJsonValue& val, const std::vecto
     return v;
 }
 
-QJsonObject Project::toJson() const {
+QJsonObject Project::toJson(const QString& baseDir) const {
     QJsonObject o;
     o["format"] = "halfstar-studio";
     o["version"] = 1;
     o["title"] = title;
+    o["tags"] = QJsonArray::fromStringList(tags);
+    o["notes"] = notes;
+    o["createdAt"] = createdAt.toString(Qt::ISODate);
     o["bpm"] = bpm;
     o["songMode"] = songMode;
     o["scaleRoot"] = scaleRoot;
@@ -278,7 +387,7 @@ QJsonObject Project::toJson() const {
         j["id"] = c.id; j["name"] = c.name; j["type"] = int(c.type); j["color"] = c.color.name();
         j["mixer"] = c.mixerTrack; j["volume"] = c.volume; j["pan"] = c.pan; j["muted"] = c.muted;
         j["params"] = floatsToJson(c.params);
-        if (!c.samplePath.isEmpty()) j["sample"] = c.samplePath;
+        if (!c.samplePath.isEmpty()) j["sample"] = relPath(c.samplePath, baseDir);
         if (!c.slicePoints.empty()) j["slices"] = floatsToJson(c.slicePoints);
         if (!c.pluginPath.isEmpty()) {
             j["plugin"] = c.pluginPath; j["pluginName"] = c.pluginName;
@@ -323,7 +432,7 @@ QJsonObject Project::toJson() const {
         switch (c.type) {
         case ClipType::Pattern: j["pattern"] = c.patternId; break;
         case ClipType::Audio:
-            j["audio"] = c.audioPath; j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
+            j["audio"] = relPath(c.audioPath, baseDir); j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
             j["gain"] = c.gain; j["pitch"] = c.pitch; break;
         case ClipType::Automation: {
             j["param"] = c.paramId; j["paramName"] = c.paramName;
@@ -359,10 +468,15 @@ QJsonObject Project::toJson() const {
     return o;
 }
 
-bool Project::fromJson(const QJsonObject& o) {
+bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
     if (o["format"].toString() != "halfstar-studio") return false;
     channels.clear(); patterns.clear(); lanes.clear(); clips.clear(); mixer.clear();
     title = o["title"].toString(QStringLiteral("Untitled"));
+    tags.clear();
+    for (auto t : o["tags"].toArray()) tags << t.toString();
+    notes = o["notes"].toString();
+    createdAt = QDateTime::fromString(o["createdAt"].toString(), Qt::ISODate);
+    if (!createdAt.isValid()) createdAt = QDateTime::currentDateTime();
     bpm = std::clamp(o["bpm"].toDouble(140), 20.0, 400.0);
     songMode = o["songMode"].toBool();
     scaleRoot = o["scaleRoot"].toInt(9);
@@ -379,7 +493,7 @@ bool Project::fromJson(const QJsonObject& o) {
         c.volume = float(j["volume"].toDouble(0.8)); c.pan = float(j["pan"].toDouble());
         c.muted = j["muted"].toBool();
         c.params = floatsFromJson(j["params"], instrumentParams(c.type));
-        c.samplePath = j["sample"].toString();
+        c.samplePath = absPath(j["sample"].toString(), baseDir);
         for (auto s : j["slices"].toArray()) c.slicePoints.push_back(float(s.toDouble()));
         c.pluginPath = j["plugin"].toString(); c.pluginName = j["pluginName"].toString();
         c.pluginState = QByteArray::fromBase64(j["pluginState"].toString().toLatin1());
@@ -416,7 +530,7 @@ bool Project::fromJson(const QJsonObject& o) {
         c.lane = j["lane"].toInt(); c.start = j["start"].toInt(); c.length = std::max(1, j["length"].toInt());
         c.offset = j["offset"].toInt();
         c.patternId = j["pattern"].toInt(-1);
-        c.audioPath = j["audio"].toString(); c.tempoSync = j["tempoSync"].toBool(true);
+        c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
         c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
         c.paramId = j["param"].toString(); c.paramName = j["paramName"].toString();
         for (auto pv : j["points"].toArray()) {
@@ -465,7 +579,7 @@ bool Project::save(const QString& path, QString* err) const {
         if (err) *err = f.errorString();
         return false;
     }
-    f.write(QJsonDocument(toJson()).toJson(QJsonDocument::Indented));
+    f.write(QJsonDocument(toJson(QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented));
     return true;
 }
 
@@ -481,7 +595,7 @@ bool Project::load(const QString& path, QString* err) {
         if (err) *err = pe.errorString();
         return false;
     }
-    if (!fromJson(doc.object())) {
+    if (!fromJson(doc.object(), QFileInfo(path).absolutePath())) {
         if (err) *err = QStringLiteral("This file is not a Halfstar Studio project.");
         return false;
     }

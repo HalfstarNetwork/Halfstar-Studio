@@ -46,6 +46,14 @@ jobs:
           if (-not (Test-Path $out)) { throw "Export file missing" }
           "Exported $((Get-Item $out).Length) bytes"
 
+      - name: Project library self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList "--selftest-projects" `
+                             -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP\selftest.txt"
+          Get-Content "$env:RUNNER_TEMP\selftest.txt"
+          if ($p.ExitCode -ne 0) { throw "Project self-test failed ($($p.ExitCode))" }
+
       - name: GUI startup smoke test
         shell: pwsh
         env:
@@ -87,3 +95,6 @@ jobs:
 
       - name: Audio export smoke test
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --export "$RUNNER_TEMP/demo.mp3" && test -s "$RUNNER_TEMP/demo.mp3"
+
+      - name: Project library self-test
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-projects

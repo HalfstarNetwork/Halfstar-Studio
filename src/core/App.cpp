@@ -1,10 +1,15 @@
 #include "App.h"
 #include "KitGenerator.h"
+#include "ProjectStore.h"
 
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QSettings>
 #include <QStandardPaths>
+#include <QTimer>
 
 namespace halfstar {
 
@@ -17,7 +22,10 @@ void App::destroy() { delete s_app; s_app = nullptr; }
 App::App() {
     m_engine = std::make_unique<AudioEngine>(m_project);
     KitGenerator::ensureKit(kitDir());
-    newProject(true);
+    newProject(TemplateStyle::Trap);
+    auto* t = new QTimer(this);
+    connect(t, &QTimer::timeout, this, &App::autosaveTick);
+    t->start(30 * 1000);
 }
 
 QString App::userDir() {
@@ -28,7 +36,12 @@ QString App::userDir() {
     return d;
 }
 QString App::kitDir() { QString d = userDir() + "/Sounds/Starter Kit"; QDir().mkpath(d); return d; }
-QString App::projectsDir() { QString d = userDir() + "/Projects"; QDir().mkpath(d); return d; }
+QString App::projectsDir() {
+    QString d = QSettings().value("folders/projects").toString();
+    if (d.isEmpty()) d = userDir() + "/Projects";
+    QDir().mkpath(d);
+    return d;
+}
 
 void App::setCurrentPattern(int id) {
     if (m_currentPattern == id) return;
@@ -147,14 +160,14 @@ void App::resetHistory() {
     emit titleChanged();
 }
 
-void App::newProject(bool fromTemplate) {
+void App::newProject(TemplateStyle style) {
     m_engine->stop();
     {
         auto g = m_project.lock();
-        if (fromTemplate) m_project.setupTemplate(kitDir());
-        else m_project.clear();
+        m_project.setupTemplate(kitDir(), style);
     }
     m_path.clear();
+    m_engine->setRecordingsDir(QString());
     m_currentPattern = -1;
     setCurrentPattern(m_project.patterns.front().id);
     m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
@@ -163,35 +176,84 @@ void App::newProject(bool fromTemplate) {
     resetHistory();
 }
 
-bool App::openProject(const QString& path, QString* err) {
+bool App::openProject(const QString& path, QString* err, const QString& source) {
     m_engine->stop();
     Project tmp;
-    if (!tmp.load(path, err)) return false;
+    const QString from = source.isEmpty() ? path : source;
+    if (!tmp.load(from, err)) return false;
+    // Autosaves are written relative to the real project folder
+    if (from != path) { QFile f(from); f.open(QIODevice::ReadOnly); tmp.fromJson(QJsonDocument::fromJson(f.readAll()).object(), QFileInfo(path).absolutePath()); }
     {
         auto g = m_project.lock();
         m_project.fromJson(tmp.toJson());
     }
     m_path = path;
+    attachProjectFolder();
+    ProjectStore::addRecent(path);
     m_currentPattern = -1;
     setCurrentPattern(m_project.patterns.front().id);
     m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
     notifyChanged(true);
     emit channelSelected(m_selectedChannel);
     resetHistory();
+    if (from != path) { m_modified = true; emit titleChanged(); }
     return true;
 }
 
 bool App::saveProject(const QString& path, QString* err) {
     m_engine->storePluginStates();
+    const QString folder = QFileInfo(path).absolutePath();
     {
         auto g = m_project.lock();
-        m_project.title = QFileInfo(path).completeBaseName();
+        // Every project folder is self-contained: copy external samples inside
+        ProjectStore::collectSamples(m_project, folder);
+        ProjectStore::snapshotVersion(path);
+        if (m_project.title.isEmpty() || m_project.title == QStringLiteral("New beat") || m_project.title == QStringLiteral("Untitled"))
+            m_project.title = QFileInfo(path).completeBaseName();
         if (!m_project.save(path, err)) return false;
     }
+    QFile::remove(ProjectStore::autosavePath(path));
+    if (m_path.isEmpty()) QFile::remove(ProjectStore::untitledAutosavePath());
     m_path = path;
+    attachProjectFolder();
+    ProjectStore::addRecent(path);
     m_modified = false;
+    m_engine->syncRuntime();
     emit titleChanged();
     return true;
+}
+
+bool App::saveAsNew(const QString& name, QString* err) {
+    const QString folder = QDir(projectsDir()).filePath(ProjectStore::uniqueFolderName(name));
+    if (!QDir().mkpath(folder + QStringLiteral("/Audio"))) {
+        if (err) *err = QStringLiteral("Could not create the project folder.");
+        return false;
+    }
+    { auto g = m_project.lock(); m_project.title = QFileInfo(folder).fileName(); }
+    return saveProject(QDir(folder).filePath(QFileInfo(folder).fileName() + QStringLiteral(".hstudio")), err);
+}
+
+void App::attachProjectFolder() {
+    if (m_path.isEmpty()) { m_engine->setRecordingsDir(QString()); return; }
+    m_engine->setRecordingsDir(QDir(QFileInfo(m_path).absolutePath()).filePath(QStringLiteral("Audio")));
+}
+
+void App::autosaveTick() {
+    const int minutes = QSettings().value("project/autosaveMinutes", 2).toInt();
+    if (minutes <= 0 || !m_modified) return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (now - m_lastAutosave < qint64(minutes) * 60 * 1000) return;
+    m_lastAutosave = now;
+    const QString target = m_path.isEmpty() ? ProjectStore::untitledAutosavePath() : ProjectStore::autosavePath(m_path);
+    m_engine->storePluginStates();
+    auto g = m_project.lock();
+    // Save relative to the real project folder so collected samples resolve
+    QFile f(target);
+    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        const QString base = m_path.isEmpty() ? QString() : QFileInfo(m_path).absolutePath();
+        f.write(QJsonDocument(m_project.toJson(base)).toJson(QJsonDocument::Compact));
+        emit statusMessage(QStringLiteral("Autosaved"));
+    }
 }
 
 } // namespace halfstar

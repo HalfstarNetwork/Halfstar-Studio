@@ -5,6 +5,8 @@
 #include "Params.h"
 #include <QByteArray>
 #include <QColor>
+#include <QDateTime>
+#include <QStringList>
 #include <QJsonObject>
 #include <QString>
 #include <map>
@@ -109,6 +111,10 @@ struct MixerTrack {
     std::vector<EffectSlot> effects;
 };
 
+enum class TemplateStyle { Trap = 0, Drill, BoomBap, Afro, Empty, Count };
+QString templateName(TemplateStyle t);
+QString templateDescription(TemplateStyle t);
+
 enum class ScaleType { None = 0, Minor, Major, HarmonicMinor, Phrygian, Dorian, MinorPentatonic, Count };
 QString scaleName(ScaleType s);
 bool noteInScale(int key, int root, ScaleType s);
@@ -122,6 +128,9 @@ public:
 
     // --- data ---
     QString title = QStringLiteral("Untitled");
+    QStringList tags;
+    QString notes;
+    QDateTime createdAt = QDateTime::currentDateTime();
     double bpm = 140.0;
     bool songMode = false;
     int scaleRoot = 9;              // A
@@ -153,10 +162,15 @@ public:
     int firstFreeMixerTrack() const;
 
     void clear();                  // empty project (master + tracks)
-    void setupTemplate(const QString& kitDir); // ready-to-play starter project
+    void setupTemplate(const QString& kitDir, TemplateStyle style = TemplateStyle::Trap); // ready-to-play starter
 
-    QJsonObject toJson() const;
-    bool fromJson(const QJsonObject& o);
+    // baseDir: project folder; paths inside it are stored relative ("./Audio/x.wav")
+    QJsonObject toJson(const QString& baseDir = {}) const;
+    bool fromJson(const QJsonObject& o, const QString& baseDir = {});
+    // Every external file the project uses (samples, audio clips)
+    QStringList referencedFiles() const;
+    // Rewrites every reference to `from` into `to`
+    void replaceFile(const QString& from, const QString& to);
     bool save(const QString& path, QString* err = nullptr) const;
     bool load(const QString& path, QString* err = nullptr);
 

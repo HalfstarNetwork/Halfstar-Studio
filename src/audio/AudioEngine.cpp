@@ -156,6 +156,7 @@ void AudioEngine::shutdown() {
 }
 
 QString AudioEngine::recordingsDir() const {
+    if (!m_recordingsDir.isEmpty()) { QDir().mkpath(m_recordingsDir); return m_recordingsDir; }
     QString d = QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + "/Halfstar Studio/Recordings";
     QDir().mkpath(d);
     return d;

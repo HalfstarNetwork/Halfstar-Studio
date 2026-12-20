@@ -5,6 +5,7 @@ set(HALFSTAR_SOURCES
     core/App.cpp
     core/KitGenerator.cpp
     core/CrashHandler.cpp
+    core/ProjectStore.cpp
     dsp/Effects.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
@@ -24,6 +25,7 @@ set(HALFSTAR_SOURCES
     ui/SponsorDialog.cpp
     ui/CommandPalette.cpp
     ui/SettingsDialog.cpp
+    ui/ProjectBrowser.cpp
     ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
     ui/widgets/ParamPanel.cpp

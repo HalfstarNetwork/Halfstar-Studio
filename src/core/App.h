@@ -41,8 +41,11 @@ public:
     // --- Files ---
     QString projectPath() const { return m_path; }
     bool isModified() const { return m_modified; }
-    void newProject(bool fromTemplate = true);
-    bool openProject(const QString& path, QString* err);
+    void newProject(TemplateStyle style = TemplateStyle::Trap);
+    // Saves an untitled project into its own folder in the projects directory
+    bool saveAsNew(const QString& name, QString* err);
+    // source: file to read (e.g. an autosave); defaults to path
+    bool openProject(const QString& path, QString* err, const QString& source = {});
     bool saveProject(const QString& path, QString* err);
 
     // Folders
@@ -67,6 +70,8 @@ signals:
 
 private:
     App();
+    void autosaveTick();
+    void attachProjectFolder();
     void restore(const QByteArray& snapshot);
     void resetHistory();
 
@@ -79,6 +84,7 @@ private:
     int m_undoIndex = -1;
     QString m_path;
     bool m_modified = false;
+    qint64 m_lastAutosave = 0;
 };
 
 } // namespace halfstar
