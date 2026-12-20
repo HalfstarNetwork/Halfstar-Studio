@@ -33,6 +33,8 @@ public:
     ~AudioEngine() override;
 
     bool start(QString* error = nullptr);
+    // Prepares the engine for offline rendering only (no audio device is opened)
+    void prepareOffline(float sampleRate = 48000.f);
     void shutdown();
     bool isRunning() const { return m_device != nullptr; }
     float sampleRate() const { return m_sr; }

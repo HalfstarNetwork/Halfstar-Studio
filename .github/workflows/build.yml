@@ -34,7 +34,15 @@ jobs:
           $out = "$env:RUNNER_TEMP\demo.wav"
           $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" `
                              -ArgumentList "--export", "`"$out`"" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Export exited with code $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) {
+            # Re-run under the Windows debugger to print the crashing call stack
+            $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+            if (Test-Path $cdb) {
+              "kp 40`n.ecxr`nkp 40`nq" | & $cdb -g -G -lines -y "build/msvc/bin/Release" `
+                "build/msvc/bin/Release/Halfstar Studio.exe" --export "$out"
+            }
+            throw "Export exited with code $($p.ExitCode)"
+          }
           if (-not (Test-Path $out)) { throw "Export file missing" }
           "Exported $((Get-Item $out).Length) bytes"
 

@@ -35,7 +35,7 @@ int main(int argc, char* argv[]) {
     const int exportIdx = int(args.indexOf(QStringLiteral("--export")));
     if (exportIdx > 0 && exportIdx + 1 < args.size()) {
         auto& a = halfstar::App::get();
-        a.engine().start();
+        a.engine().prepareOffline(); // no sound card needed to render
         { auto g = a.project().lock(); a.project().songMode = true; }
         halfstar::AudioEngine::ExportOptions opt;
         opt.wavPath = args[exportIdx + 1];

@@ -76,6 +76,13 @@ bool AudioEngine::start(QString* error) {
     return false;
 }
 
+void AudioEngine::prepareOffline(float sampleRate) {
+    m_sr = sampleRate;
+    SampleCache::instance().setSampleRate(m_sr);
+    m_syncedVersion = 0;
+    syncRuntime();
+}
+
 void AudioEngine::shutdown() {
     if (!m_device) return;
     ma_device_uninit(m_device);

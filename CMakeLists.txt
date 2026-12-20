@@ -12,6 +12,9 @@ endif()
 
 if(MSVC)
     add_compile_options(/utf-8 /MP)
+    # Release builds keep PDB symbols (readable crash stacks), without slowing the code down
+    add_compile_options($<$<CONFIG:Release>:/Zi>)
+    add_link_options($<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
     # Dynamic CRT everywhere (Qt is built with /MD)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 endif()
