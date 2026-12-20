@@ -27,12 +27,8 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion(QStringLiteral(HALFSTAR_VERSION));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/halfstar.png")));
     QApplication::setStyle(QStringLiteral("Fusion"));
-#ifdef _WIN32
-    QFont f(QStringLiteral("Segoe UI"), 9);
-    QApplication::setFont(f);
-#endif
 
-    halfstar::Theme::instance().apply(QSettings().value("ui/theme", QStringLiteral("Halfstar")).toString());
+    halfstar::Theme::instance().apply(QSettings().value("ui/theme", QStringLiteral("Dark")).toString());
 
     halfstar::App::create();
 
@@ -58,6 +54,7 @@ int main(int argc, char* argv[]) {
     QString err;
     const bool audioOk = halfstar::App::get().engine().start(&err);
 
+    if (args.contains(QStringLiteral("--screenshot"))) app.setProperty("automation", true);
     int code;
     {
         halfstar::MainWindow w;
@@ -67,6 +64,7 @@ int main(int argc, char* argv[]) {
                                  QStringLiteral("%1\nYou can still compose and export.").arg(err));
         if (args.size() > 1 && QFileInfo::exists(args[1])) w.openFile(args[1]);
         const int shotIdx = int(args.indexOf(QStringLiteral("--screenshot")));
+        if (shotIdx > 0) app.setProperty("automation", true);
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
             QTimer::singleShot(1500, &w, [&w, out] { w.grab().save(out); QApplication::quit(); });
