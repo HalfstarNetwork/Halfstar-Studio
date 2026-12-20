@@ -42,7 +42,7 @@ bool readInfo(const QString& path, ProjectInfo& out);
 QString uniqueFolderName(const QString& name);
 QString sanitize(const QString& name);
 // Creates <Projects>/<name>/<name>.hstudio from a template and returns its path
-QString createProject(const QString& name, TemplateStyle style, QString* error);
+QString createProject(const QString& name, const QString& templateId, QString* error);
 bool renameProject(const QString& path, const QString& newName, QString* newPath, QString* error);
 QString duplicateProject(const QString& path, QString* error);
 bool trashProject(const QString& path, QString* error);

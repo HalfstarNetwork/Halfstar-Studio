@@ -1,14 +1,17 @@
 // Halfstar Studio — music production workstation.
 // Licensed under the Apache License 2.0, see LICENSE.
 #include "core/App.h"
-#include "core/MidiFile.h"
-#include "core/MusicTools.h"
+#include "MidiFile.h"
+#include "MusicTools.h"
+#include "core/Extensions.h"
+#include "core/PluginManager.h"
 #include "core/Presets.h"
 #include <QDir>
 #include "core/CrashHandler.h"
 #include "core/ProjectStore.h"
 #include "ui/MainWindow.h"
 #include "ui/SplashScreen.h"
+#include "ui/PluginsDialog.h"
 #include <QElapsedTimer>
 #include <memory>
 #include <algorithm>
@@ -108,7 +111,7 @@ int main(int argc, char* argv[]) {
         // Leftovers of an interrupted run
         for (const QFileInfo& fi : QDir(ProjectStore::projectsDir()).entryInfoList({ QStringLiteral("Selftest*") }, QDir::Dirs | QDir::NoDotAndDotDot))
             QDir(fi.absoluteFilePath()).removeRecursively();
-        const QString p1 = ProjectStore::createProject(QStringLiteral("Selftest Drill"), TemplateStyle::Drill, &err);
+        const QString p1 = ProjectStore::createProject(QStringLiteral("Selftest Drill"), QStringLiteral("halfstar.drill"), &err);
         check(!p1.isEmpty() && QFileInfo::exists(p1), "create project");
         check(a.openProject(p1, &err), "open project");
         a.commit(QStringLiteral("edit"));
@@ -122,7 +125,7 @@ int main(int argc, char* argv[]) {
         int found = 0;
         for (auto& i : ProjectStore::listProjects()) found += i.title.startsWith(QStringLiteral("Selftest"));
         check(found >= 2, "list projects");
-        a.newProject(TemplateStyle::Afro);
+        a.newProject(QStringLiteral("halfstar.house"));
         check(a.saveAsNew(QStringLiteral("Selftest Afro"), &err), "save untitled as new");
         App::destroy();
         return failures ? 1 : 0;
@@ -131,6 +134,9 @@ int main(int argc, char* argv[]) {
     if (exportIdx > 0 && exportIdx + 1 < args.size()) {
         auto& a = halfstar::App::get();
         a.engine().prepareOffline(); // no sound card needed to render
+        // --template <id>: what to render (default: the Trap starter)
+        const int ti = int(args.indexOf(QStringLiteral("--template")));
+        a.newProject(ti > 0 && ti + 1 < args.size() ? args[ti + 1] : QStringLiteral("halfstar.trap"));
         { auto g = a.project().lock(); a.project().songMode = true; }
         halfstar::AudioEngine::ExportOptions opt;
         opt.wavPath = args[exportIdx + 1];
@@ -166,7 +172,18 @@ int main(int argc, char* argv[]) {
         if (args.contains(QStringLiteral("--home"))) w.showHome();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
-            QTimer::singleShot(1500, &w, [&w, out] { w.grab().save(out); QApplication::quit(); });
+            const bool pluginsDialog = args.contains(QStringLiteral("--plugins-dialog"));
+            QTimer::singleShot(1500, &w, [&w, out, pluginsDialog] {
+                if (pluginsDialog) {
+                    halfstar::PluginsDialog d(&w);
+                    d.show();
+                    QApplication::processEvents();
+                    d.grab().save(out);
+                } else {
+                    w.grab().save(out);
+                }
+                QApplication::quit();
+            });
         }
         code = app.exec();
     }

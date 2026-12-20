@@ -1,5 +1,8 @@
 #include "BrowserPanel.h"
 #include "core/App.h"
+#include "core/PluginManager.h"
+#include <QMap>
+#include <QStandardItemModel>
 #include "vst/PluginHost.h"
 
 #include <QComboBox>
@@ -69,7 +72,27 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     sl->setContentsMargins(0, 6, 0, 0);
     m_places = new QComboBox(sounds);
     auto add = [this](const QString& name, const QString& path) { if (!path.isEmpty()) m_places->addItem(name, path); };
-    add(QStringLiteral("Halfstar starter kit"), App::kitDir());
+    // Sound libraries (content plugins), grouped by kind, with their genres
+    {
+        QMap<QString, QList<const PluginDescriptor*>> groups;
+        for (const auto* lib : PluginManager::instance().providers(QStringLiteral("sounds")))
+            groups[lib->soundCategory.isEmpty() ? QStringLiteral("Sound libraries") : lib->soundCategory] << lib;
+        for (auto it = groups.begin(); it != groups.end(); ++it) {
+            m_places->addItem(it.key().toUpper());
+            auto* model = qobject_cast<QStandardItemModel*>(m_places->model());
+            if (model) {
+                auto* header = model->item(m_places->count() - 1);
+                header->setFlags(Qt::NoItemFlags);
+                QFont f = header->font(); f.setBold(true); f.setPointSizeF(f.pointSizeF() * 0.85); header->setFont(f);
+            }
+            for (const auto* lib : it.value()) {
+                const QString genres = lib->genres.mid(0, 3).join(QStringLiteral(", "));
+                add(QStringLiteral("   %1%2").arg(lib->friendlyName, genres.isEmpty() ? QString() : QStringLiteral("  ·  ") + genres),
+                    lib->contentDir(QStringLiteral("Sounds")));
+            }
+        }
+        if (m_places->count()) m_places->insertSeparator(m_places->count());
+    }
     add(QStringLiteral("My recordings"), App::get().engine().recordingsDir());
     add(QStringLiteral("Music"), QStandardPaths::writableLocation(QStandardPaths::MusicLocation));
     add(QStringLiteral("Downloads"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
@@ -103,7 +126,7 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
         QString path = m_places->itemData(i).toString();
         if (path.isEmpty()) {
             path = QFileDialog::getExistingDirectory(this, QStringLiteral("Sample folder"));
-            if (path.isEmpty()) { m_places->setCurrentIndex(0); setRoot(m_places->itemData(0).toString()); return; }
+            if (path.isEmpty()) return;
             QSettings().setValue("browser/custom", path);
             m_places->insertItem(m_places->count() - 1, QFileInfo(path).fileName(), path);
             m_places->setCurrentIndex(m_places->count() - 2);
@@ -118,7 +141,9 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
         const QString p = m_model->filePath(idx);
         if (isAudio(p)) addSampleChannel(p);
     });
-    setRoot(App::kitDir());
+    // Start in the first sound library
+    for (int i = 0; i < m_places->count(); ++i)
+        if (!m_places->itemData(i).toString().isEmpty()) { m_places->setCurrentIndex(i); setRoot(m_places->itemData(i).toString()); break; }
 
     // --- Plugins ---
     auto* plugs = new QWidget;

@@ -1,5 +1,5 @@
 #include "App.h"
-#include "KitGenerator.h"
+#include "Extensions.h"
 #include "ProjectStore.h"
 
 #include <QDateTime>
@@ -16,13 +16,23 @@ namespace halfstar {
 static App* s_app = nullptr;
 
 App& App::get() { return *s_app; }
-void App::create() { if (!s_app) s_app = new App(); }
-void App::destroy() { delete s_app; s_app = nullptr; }
+void App::create() {
+    if (s_app) return;
+    s_app = new App();
+    // Plugin modules register their tools, formats and templates, then the
+    // first project is built from the default template.
+    modules::startupAll();
+    s_app->newProject();
+}
+
+void App::destroy() {
+    modules::shutdownAll();
+    delete s_app;
+    s_app = nullptr;
+}
 
 App::App() {
     m_engine = std::make_unique<AudioEngine>(m_project);
-    KitGenerator::ensureKit(kitDir());
-    newProject(TemplateStyle::Trap);
     auto* t = new QTimer(this);
     connect(t, &QTimer::timeout, this, &App::autosaveTick);
     t->start(30 * 1000);
@@ -35,7 +45,6 @@ QString App::userDir() {
     QDir().mkpath(d);
     return d;
 }
-QString App::kitDir() { QString d = userDir() + "/Sounds/Starter Kit"; QDir().mkpath(d); return d; }
 QString App::projectsDir() {
     QString d = QSettings().value("folders/projects").toString();
     if (d.isEmpty()) d = userDir() + "/Projects";
@@ -160,11 +169,12 @@ void App::resetHistory() {
     emit titleChanged();
 }
 
-void App::newProject(TemplateStyle style) {
+void App::newProject(const QString& templateId) {
     m_engine->stop();
     {
         auto g = m_project.lock();
-        m_project.setupTemplate(kitDir(), style);
+        buildFromTemplate(m_project, templateId.isEmpty() ? defaultTemplateId() : templateId);
+        m_project.title = QStringLiteral("Untitled");
     }
     m_path.clear();
     m_engine->setRecordingsDir(QString());

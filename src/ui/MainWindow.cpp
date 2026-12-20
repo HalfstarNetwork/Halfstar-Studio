@@ -3,7 +3,8 @@
 #include "BrowserPanel.h"
 #include "CommandPalette.h"
 #include "SettingsDialog.h"
-#include "audio/MidiInput.h"
+#include "PluginsDialog.h"
+#include <QProcess>
 #include <QComboBox>
 #include <QCheckBox>
 #include <QFormLayout>
@@ -68,7 +69,6 @@ MainWindow::MainWindow() {
 
     buildDocks();
     buildMenus();
-    setupMidi();
 
     auto& a = App::get();
     connect(&a, &App::titleChanged, this, &MainWindow::updateTitle);
@@ -205,6 +205,18 @@ void MainWindow::buildMenus() {
         connect(act, &QAction::triggered, this, [n] { Theme::instance().apply(n); });
     }
 
+    auto* tools = menuBar()->addMenu(QStringLiteral("&Tools"));
+    tools->addAction(QStringLiteral("Plugins…"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P), this, [this] {
+        PluginsDialog d(this);
+        Theme::styleWindow(&d);
+        connect(&d, &PluginsDialog::restartRequested, this, [this] {
+            if (!maybeSave()) return;
+            QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+            QTimer::singleShot(0, qApp, &QApplication::quit);
+        });
+        d.exec();
+    });
+
     auto* help = menuBar()->addMenu(QStringLiteral("&Help"));
     help->addAction(QStringLiteral("Getting started and shortcuts"), QKeySequence(Qt::Key_F1), this, &MainWindow::showShortcuts);
     help->addAction(QStringLiteral("Support Halfstar Studio (GitHub Sponsors)…"), this, [this] {
@@ -234,10 +246,10 @@ void MainWindow::showHome() {
             if (path != App::get().projectPath() && !maybeSave()) return;
             if (path == App::get().projectPath() || openFile(path)) m_home->hide();
         });
-        connect(m_home, &HomePage::createRequested, this, [this](const QString& name, TemplateStyle style) {
+        connect(m_home, &HomePage::createRequested, this, [this](const QString& name, const QString& templateId) {
             if (!maybeSave()) return;
             QString err;
-            const QString path = ProjectStore::createProject(name, style, &err);
+            const QString path = ProjectStore::createProject(name, templateId, &err);
             if (path.isEmpty()) { QMessageBox::warning(this, QStringLiteral("New project"), err); return; }
             if (openFile(path)) m_home->hide();
         });
@@ -288,44 +300,6 @@ void MainWindow::showCommandPalette() {
     for (auto& c : m_extraCommands) cmds.append(c);
     CommandPalette p(cmds, this);
     p.exec();
-}
-
-void MainWindow::setupMidi() {
-    auto& midi = MidiInput::instance();
-    const QString saved = QSettings().value("midi/input").toString();
-    if (QSettings().value("midi/enabled", true).toBool()) {
-        if (!midi.open(saved) && !saved.isEmpty()) midi.open(QString());
-    }
-    SettingsDialog::registerPage(QStringLiteral("MIDI"), [] {
-        auto* page = new QWidget;
-        auto* form = new QFormLayout(page);
-        auto& midi = MidiInput::instance();
-        auto* port = new QComboBox(page);
-        port->addItem(QStringLiteral("None"));
-        port->addItems(midi.ports());
-        port->setCurrentText(midi.currentPort().isEmpty() ? QStringLiteral("None") : midi.currentPort());
-        if (midi.ports().isEmpty()) port->setToolTip(QStringLiteral("No MIDI keyboard detected. Plug it in, then reopen Settings."));
-        QObject::connect(port, &QComboBox::activated, page, [port](int i) {
-            auto& midi = MidiInput::instance();
-            if (i == 0) { midi.close(); QSettings().setValue("midi/enabled", false); return; }
-            QSettings().setValue("midi/enabled", true);
-            midi.open(port->currentText());
-        });
-        form->addRow(QStringLiteral("MIDI keyboard"), port);
-        auto* rec = new QCheckBox(QStringLiteral("Record notes into the pattern while playing"), page);
-        rec->setChecked(midi.recording());
-        QObject::connect(rec, &QCheckBox::toggled, page, [](bool on) { MidiInput::instance().setRecording(on); });
-        form->addRow(QString(), rec);
-        auto* tip = new QLabel(QStringLiteral("The keyboard plays the selected instrument. Recorded notes snap to the "
-                                              "16th grid and loop with the pattern."), page);
-        tip->setWordWrap(true);
-        tip->setProperty("dim", true);
-        form->addRow(QString(), tip);
-        return page;
-    });
-    connect(&midi, &MidiInput::portChanged, this, [](const QString& name) {
-        emit App::get().statusMessage(QStringLiteral("MIDI keyboard connected: %1").arg(name));
-    });
 }
 
 void MainWindow::showEvent(QShowEvent* e) {

@@ -79,8 +79,8 @@ public:
     int chordMode() const;
     // Runs fn on the selected notes (or all notes when nothing is selected)
     void editNotes(const QString& label, const std::function<void(std::vector<Note>&)>& fn);
-    void importMidi();
-    void exportMidi();
+    void importNotes(int formatIndex);
+    void exportNotes(int formatIndex);
     void ensureVisibleKey(int key);
     void refreshHeader();
 

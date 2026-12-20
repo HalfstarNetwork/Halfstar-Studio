@@ -70,10 +70,4 @@ std::vector<float> defaultValues(const std::vector<ParamInfo>& infos);
 namespace SamplerP { enum { Pitch, Fine, Attack, Decay, Sustain, Release, OneShot, Reverse, CutItself,
                             Cutoff, Resonance, Start, Slices, RootKey, Count }; }
 
-// Built-in instrument presets
-struct SynthPreset { QString name; std::vector<std::pair<int, float>> values; };
-const std::vector<SynthPreset>& synthPresets();
-struct B808Preset { QString name; std::vector<std::pair<int, float>> values; };
-const std::vector<B808Preset>& b808Presets();
-
 } // namespace halfstar

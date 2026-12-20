@@ -12,10 +12,7 @@
 #include <cmath>
 #include <cstring>
 
-#ifdef HALFSTAR_HAS_MP3
-#include <lame.h>
-#include <QFile>
-#endif
+#include "core/Extensions.h"
 
 namespace halfstar {
 
@@ -916,30 +913,13 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     }
 
     if (!opt.mp3Path.isEmpty()) {
-#ifdef HALFSTAR_HAS_MP3
-        lame_global_flags* gf = lame_init();
-        lame_set_in_samplerate(gf, int(m_sr));
-        lame_set_out_samplerate(gf, m_sr > 48000 ? 48000 : int(m_sr));
-        lame_set_num_channels(gf, 2);
-        lame_set_brate(gf, opt.mp3Kbps);
-        lame_set_mode(gf, JOINT_STEREO);
-        lame_set_quality(gf, 2);
-        if (lame_init_params(gf) < 0) { lame_close(gf); if (error) *error = "Failed to initialize LAME."; return false; }
-        QFile f(opt.mp3Path);
-        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) { lame_close(gf); if (error) *error = f.errorString(); return false; }
-        std::vector<unsigned char> mp3(size_t(1.25 * 8192 + 7200));
-        for (int i = 0; i < frames; i += 8192) {
-            int m = std::min(8192, frames - i);
-            int bytes = lame_encode_buffer_ieee_float(gf, outL.data() + i, outR.data() + i, m, mp3.data(), int(mp3.size()));
-            if (bytes > 0) f.write(reinterpret_cast<const char*>(mp3.data()), bytes);
+        // Compressed formats come from plugins (Plugins/Tools/HalfstarMp3)
+        const auto* enc = Extensions::get().encoder(QStringLiteral("mp3"));
+        if (!enc) {
+            if (error) *error = QStringLiteral("MP3 export needs the \"MP3 Export\" plugin (Tools › Plugins).");
+            return false;
         }
-        int bytes = lame_encode_flush(gf, mp3.data(), int(mp3.size()));
-        if (bytes > 0) f.write(reinterpret_cast<const char*>(mp3.data()), bytes);
-        lame_close(gf);
-#else
-        if (error) *error = QStringLiteral("This build has no MP3 export.");
-        return false;
-#endif
+        if (!enc->encode(opt.mp3Path, outL.data(), outR.data(), size_t(frames), int(m_sr), opt.mp3Kbps, error)) return false;
     }
     return true;
 }

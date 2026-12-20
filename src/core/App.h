@@ -41,7 +41,7 @@ public:
     // --- Files ---
     QString projectPath() const { return m_path; }
     bool isModified() const { return m_modified; }
-    void newProject(TemplateStyle style = TemplateStyle::Trap);
+    void newProject(const QString& templateId = QString()); // default template when empty
     // Saves an untitled project into its own folder in the projects directory
     bool saveAsNew(const QString& name, QString* err);
     // source: file to read (e.g. an autosave); defaults to path
@@ -50,7 +50,6 @@ public:
 
     // Folders
     static QString userDir();       // Music/Halfstar Studio
-    static QString kitDir();        // generated starter kit
     static QString projectsDir();
 
     // Creates an automation clip for this parameter in the arrangement

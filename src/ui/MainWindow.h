@@ -30,7 +30,6 @@ protected:
 
 private:
     void buildMenus();
-    void setupMidi();
     void buildDocks();
     void resetLayout();
     void updateTitle();

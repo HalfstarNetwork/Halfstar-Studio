@@ -99,8 +99,9 @@ void InspectorPanel::rebuild() {
         m_layout->addWidget(m_wave);
         auto* row = new QVBoxLayout;
         auto* load = new QPushButton(QStringLiteral("Load sample…"), m_content);
-        connect(load, &QPushButton::clicked, this, [this] {
-            QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Choose a sample"), App::kitDir(),
+        const QString startDir = ch.samplePath.isEmpty() ? QString() : QFileInfo(ch.samplePath).absolutePath();
+        connect(load, &QPushButton::clicked, this, [this, startDir] {
+            QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Choose a sample"), startDir,
                                                      QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
             if (!f.isEmpty()) loadSample(f);
         });

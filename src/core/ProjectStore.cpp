@@ -1,4 +1,5 @@
 #include "ProjectStore.h"
+#include "Extensions.h"
 #include "App.h"
 
 #include <QDir>
@@ -95,14 +96,14 @@ QList<ProjectInfo> listProjects() {
     return list;
 }
 
-QString createProject(const QString& name, TemplateStyle style, QString* error) {
+QString createProject(const QString& name, const QString& templateId, QString* error) {
     const QString folder = QDir(projectsDir()).filePath(uniqueFolderName(name));
     if (!QDir().mkpath(folder + QStringLiteral("/Audio"))) {
         if (error) *error = QStringLiteral("Could not create the project folder.");
         return {};
     }
     Project p;
-    p.setupTemplate(App::kitDir(), style);
+    buildFromTemplate(p, templateId);
     p.title = QFileInfo(folder).fileName();
     p.createdAt = QDateTime::currentDateTime();
     const QString path = QDir(folder).filePath(p.title + QStringLiteral(".hstudio"));

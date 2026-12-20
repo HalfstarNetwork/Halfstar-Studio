@@ -1,5 +1,6 @@
 #include "ExportDialog.h"
 #include "core/App.h"
+#include "core/Extensions.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -62,11 +63,12 @@ ExportDialog::ExportDialog(QWidget* parent) : QDialog(parent) {
     mp3Row->addWidget(m_kbps);
     mp3Row->addStretch(1);
     form->addRow(QString(), mp3Row);
-#ifndef HALFSTAR_HAS_MP3
-    m_mp3->setChecked(false);
-    m_mp3->setEnabled(false);
-    m_kbps->setEnabled(false);
-#endif
+    if (!Extensions::get().encoder(QStringLiteral("mp3"))) {
+        m_mp3->setChecked(false);
+        m_mp3->setEnabled(false);
+        m_kbps->setEnabled(false);
+        m_mp3->setToolTip(QStringLiteral("Turn on the \"MP3 Export\" plugin in Tools › Plugins to export MP3 files."));
+    }
 
     m_stems = new QCheckBox(QStringLiteral("Stems — one WAV file per mixer track"), this);
     form->addRow(QString(), m_stems);

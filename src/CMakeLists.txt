@@ -3,17 +3,14 @@ set(HALFSTAR_SOURCES
     core/Params.cpp
     core/Project.cpp
     core/App.cpp
-    core/KitGenerator.cpp
     core/CrashHandler.cpp
     core/ProjectStore.cpp
-    core/MusicTools.cpp
-    core/MidiFile.cpp
     core/Presets.cpp
     core/PluginManager.cpp
+    core/Extensions.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
-    audio/MidiInput.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp
@@ -31,6 +28,7 @@ set(HALFSTAR_SOURCES
     ui/SettingsDialog.cpp
     ui/ProjectBrowser.cpp
     ui/SplashScreen.cpp
+    ui/PluginsDialog.cpp
     ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
     ui/widgets/ParamPanel.cpp
@@ -47,7 +45,16 @@ if(WIN32)
     list(APPEND HALFSTAR_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/halfstar.rc)
 endif()
 
-qt_add_executable(HalfstarStudio WIN32 ${HALFSTAR_SOURCES})
+# Editor modules from Plugins/ (see halfstar_add_module)
+get_property(_module_sources GLOBAL PROPERTY HALFSTAR_MODULE_SOURCES)
+get_property(_module_includes GLOBAL PROPERTY HALFSTAR_MODULE_INCLUDES)
+get_property(_module_libraries GLOBAL PROPERTY HALFSTAR_MODULE_LIBRARIES)
+
+qt_add_executable(HalfstarStudio WIN32 ${HALFSTAR_SOURCES} ${_module_sources})
+target_include_directories(HalfstarStudio PRIVATE ${_module_includes})
+if(_module_libraries)
+    target_link_libraries(HalfstarStudio PRIVATE ${_module_libraries})
+endif()
 qt_add_resources(HalfstarStudio "resources"
     PREFIX "/"
     BASE ${CMAKE_SOURCE_DIR}/resources
@@ -77,13 +84,8 @@ target_link_libraries(HalfstarStudio PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets
     qtadvanceddocking-qt6
     miniaudio_impl
-    signalsmith-stretch
-    rtmidi)
+    signalsmith-stretch)
 
-if(TARGET mp3lame)
-    target_link_libraries(HalfstarStudio PRIVATE mp3lame)
-    target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_MP3)
-endif()
 if(TARGET vst3host)
     target_link_libraries(HalfstarStudio PRIVATE vst3host)
     target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_VST3)

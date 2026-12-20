@@ -151,37 +151,4 @@ QString effectName(EffectType t) {
     }
 }
 
-const std::vector<SynthPreset>& synthPresets() {
-    using namespace SynthP;
-    static const std::vector<SynthPreset> p = {
-        { "Pluck", { {Wave1,0},{Wave2,1},{Osc2Mix,0.35f},{Unison,3},{Detune,12},{Cutoff,900},{Resonance,0.2f},{FilterEnv,0.7f},
-                     {FAttack,0.001f},{FDecay,0.25f},{FSustain,0},{FRelease,0.2f},{Attack,0.001f},{Decay,0.45f},{Sustain,0},{Release,0.3f},{Mono,0},{Sub,0},{Noise,0} } },
-        { "Soft pad", { {Wave1,0},{Wave2,2},{Osc2Mix,0.5f},{Unison,5},{Detune,18},{Spread,0.9f},{Cutoff,2200},{Resonance,0.1f},{FilterEnv,0.2f},
-                        {FAttack,1.2f},{FDecay,2},{FSustain,0.6f},{FRelease,2},{Attack,0.8f},{Decay,1.5f},{Sustain,0.8f},{Release,2.2f},{Mono,0},{Sub,0},{Noise,0.03f} } },
-        { "Lead", { {Wave1,0},{Wave2,1},{Osc2Mix,0.5f},{Osc2Semi,12},{Unison,3},{Detune,10},{Cutoff,4500},{Resonance,0.25f},{FilterEnv,0.3f},
-                    {Attack,0.005f},{Decay,0.3f},{Sustain,0.8f},{Release,0.2f},{Glide,0.06f},{Mono,1},{Sub,0},{Noise,0} } },
-        { "Bell", { {Wave1,3},{Wave2,2},{Osc2Semi,19},{Osc2Mix,0.45f},{Unison,1},{Cutoff,9000},{Resonance,0},{FilterEnv,0},
-                      {Attack,0.001f},{Decay,1.4f},{Sustain,0},{Release,1.2f},{Mono,0},{Sub,0},{Noise,0} } },
-        { "Electric piano", { {Wave1,2},{Wave2,3},{Osc2Semi,12},{Osc2Mix,0.3f},{Unison,1},{Cutoff,2500},{Resonance,0.05f},{FilterEnv,0.4f},
-                                {FAttack,0.001f},{FDecay,0.6f},{FSustain,0.2f},{Attack,0.002f},{Decay,1.8f},{Sustain,0.15f},{Release,0.4f},{Mono,0},{Sub,0},{Noise,0} } },
-        { "Synth bass", { {Wave1,1},{Wave2,0},{Osc2Semi,-12},{Osc2Mix,0.4f},{Unison,1},{Cutoff,700},{Resonance,0.3f},{FilterEnv,0.5f},
-                            {FAttack,0.001f},{FDecay,0.3f},{FSustain,0.2f},{Attack,0.002f},{Decay,0.4f},{Sustain,0.8f},{Release,0.1f},{Mono,1},{Glide,0.04f},{Sub,0.5f},{Noise,0} } },
-        { "Strings", { {Wave1,0},{Wave2,0},{Osc2Mix,0.5f},{Unison,7},{Detune,22},{Spread,1},{Cutoff,3500},{Resonance,0.05f},{FilterEnv,0.1f},
-                      {Attack,0.35f},{Decay,1},{Sustain,0.9f},{Release,0.9f},{Mono,0},{Sub,0},{Noise,0} } },
-    };
-    return p;
-}
-
-const std::vector<B808Preset>& b808Presets() {
-    using namespace B808P;
-    static const std::vector<B808Preset> p = {
-        { "Clean 808", { {Decay,1.8f},{Sustain,0.0f},{Punch,7},{PunchTime,0.04f},{Drive,0.1f},{Tone,0.1f},{Click,0.15f},{Cutoff,8000} } },
-        { "Drill 808 (glide)", { {Decay,2.5f},{Sustain,0.2f},{Punch,10},{PunchTime,0.05f},{Glide,0.12f},{GlideMode,0},{Drive,0.45f},{Tone,0.35f},{Click,0.3f},{Cutoff,12000} } },
-        { "Distorted 808", { {Decay,1.5f},{Sustain,0.1f},{Punch,12},{PunchTime,0.03f},{Drive,0.85f},{Tone,0.6f},{Click,0.35f},{Cutoff,7000} } },
-        { "Short 808 (boom bap)", { {Decay,0.45f},{Sustain,0},{Punch,6},{PunchTime,0.03f},{Drive,0.2f},{Tone,0.2f},{Click,0.4f},{Cutoff,6000} } },
-        { "Deep sub", { {Decay,3.0f},{Sustain,0.6f},{Punch,3},{PunchTime,0.02f},{Drive,0.0f},{Tone,0.0f},{Click,0.05f},{Cutoff,3000} } },
-    };
-    return p;
-}
-
 } // namespace halfstar

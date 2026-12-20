@@ -3,7 +3,8 @@
 #include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
-#include "core/MusicTools.h"
+#include "core/Extensions.h"
+#include "core/Presets.h"
 #include "widgets/Knob.h"
 #include "widgets/Meter.h"
 
@@ -15,6 +16,7 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMap>
 #include <QMenu>
 #include <functional>
 #include <QMimeData>
@@ -280,7 +282,7 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
         {
             auto g = a.project().lock();
             Channel& c = a.project().addChannel(t, name);
-            if (t == InstrumentType::Synth) for (auto& [i, v] : synthPresets()[0].values) c.params[size_t(i)] = v;
+            if (t == InstrumentType::Synth) presets::applyNamed(QStringLiteral("Synth"), QStringLiteral("Pluck"), c.params);
             id = c.id;
         }
         a.notifyChanged(true);
@@ -459,30 +461,44 @@ QWidget* SequencerPanel::makeRow(int channelId) {
             a.commit(label);
         };
         static unsigned seed = 7;
-        auto* gen = m.addMenu(QStringLiteral("Generate"));
-        auto* hats = gen->addMenu(QStringLiteral("Hi-hats"));
-        for (int st = 0; st < int(music::HatStyle::Count); ++st)
-            hats->addAction(music::hatStyleName(music::HatStyle(st)), [fill, st] {
-                fill(QStringLiteral("Generate hi-hats"), [st](int len) { return music::generateHats(music::HatStyle(st), len, ++seed); });
-            });
-        auto* kicks = gen->addMenu(QStringLiteral("Kicks / 808 rhythm"));
-        for (int st = 0; st < int(music::KickStyle::Count); ++st)
-            kicks->addAction(music::kickStyleName(music::KickStyle(st)), [fill, st] {
-                fill(QStringLiteral("Generate kicks"), [st](int len) { return music::generateKicks(music::KickStyle(st), len, ++seed); });
-            });
-        m.addAction(QStringLiteral("Humanize velocities"), [channelId] {
-            auto& a = App::get();
-            {
-                auto g = a.project().lock();
-                Pattern* p = a.project().pattern(a.currentPattern());
-                if (!p) return;
-                auto it = p->notes.find(channelId);
-                if (it == p->notes.end()) return;
-                music::humanize(it->second, 0.7f, 0, ++seed);
+        // Generators and sequencer tools come from plugins (Compose Tools)
+        const auto& ext = Extensions::get();
+        if (!ext.generators.isEmpty()) {
+            auto* gen = m.addMenu(QStringLiteral("Generate"));
+            QMap<QString, QMenu*> subs;
+            for (const auto& g : ext.generators) {
+                const QStringList parts = g.menuPath.split(QLatin1Char('/'));
+                QMenu* target = gen;
+                if (parts.size() > 1) {
+                    if (!subs.contains(parts.first())) subs[parts.first()] = gen->addMenu(parts.first());
+                    target = subs[parts.first()];
+                }
+                auto generate = g.generate;
+                target->addAction(parts.last(), [fill, generate] {
+                    fill(QStringLiteral("Generate"), [generate](int len) { return generate(len, ++seed); });
+                });
             }
-            emit a.patternChanged(a.currentPattern());
-            a.commit(QStringLiteral("Humanize"));
-        });
+        }
+        for (const auto& tool : ext.noteTools) {
+            if (!tool.inSequencer) continue;
+            auto apply = tool.apply;
+            const QString label = tool.label;
+            m.addAction(tool.menuPath, [channelId, apply, label] {
+                auto& a = App::get();
+                {
+                    auto g = a.project().lock();
+                    Pattern* p = a.project().pattern(a.currentPattern());
+                    if (!p) return;
+                    auto it = p->notes.find(channelId);
+                    if (it == p->notes.end()) return;
+                    NoteToolContext ctx;
+                    ctx.seed = ++seed;
+                    apply(it->second, ctx);
+                }
+                emit a.patternChanged(a.currentPattern());
+                a.commit(label);
+            });
+        }
         m.addSeparator();
         m.addAction(QStringLiteral("Clear this sound in the pattern"), [channelId] {
             auto& a = App::get();

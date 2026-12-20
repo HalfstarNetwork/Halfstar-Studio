@@ -47,6 +47,54 @@ function(_halfstar_stage_plugin target category folder)
     endif()
 endfunction()
 
+# Renders the built-in sound libraries at build time (see SDK/SoundGen)
+add_executable(halfstar-soundgen SDK/SoundGen/SoundGen.cpp)
+target_link_libraries(halfstar-soundgen PRIVATE halfstar_plugin_kit)
+set_target_properties(halfstar-soundgen PROPERTIES CXX_STANDARD 17 FOLDER "Plugins/SDK"
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tools)
+if(MSVC)
+    target_compile_definitions(halfstar-soundgen PRIVATE _USE_MATH_DEFINES NOMINMAX)
+endif()
+
+# halfstar_add_sound_library(<Folder> CATEGORY <Category> LIBRARY <name>)
+# A content plugin whose sounds are synthesized by halfstar-soundgen
+function(halfstar_add_sound_library folder)
+    cmake_parse_arguments(A "" "CATEGORY;LIBRARY" "" ${ARGN})
+    set(_gen ${CMAKE_CURRENT_BINARY_DIR}/Sounds)
+    add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/sounds.stamp
+        COMMAND $<TARGET_FILE:halfstar-soundgen> ${A_LIBRARY} ${_gen}
+        COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/sounds.stamp
+        DEPENDS halfstar-soundgen
+        COMMENT "Rendering the ${folder} sound library"
+        VERBATIM)
+    set(target "HsContent_${folder}")
+    add_custom_target(${target} ALL
+        DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/sounds.stamp
+        SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/${folder}.hsplugin)
+    set_target_properties(${target} PROPERTIES FOLDER "Plugins/${A_CATEGORY}")
+    _halfstar_stage_plugin(${target} ${A_CATEGORY} ${folder})
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${_gen}" "${HALFSTAR_PLUGINS_STAGE}/${A_CATEGORY}/${folder}/Content/Sounds"
+        VERBATIM)
+    set(HALFSTAR_PLUGIN_TARGETS ${HALFSTAR_PLUGIN_TARGETS} ${target} CACHE INTERNAL "")
+endfunction()
+
+# halfstar_add_module(<Folder> CATEGORY <Category> SOURCES ... [LIBRARIES ...])
+# An editor module, compiled into the application and started when enabled
+function(halfstar_add_module folder)
+    cmake_parse_arguments(A "" "CATEGORY" "SOURCES;LIBRARIES" ${ARGN})
+    set(_abs "")
+    foreach(_s IN LISTS A_SOURCES)
+        list(APPEND _abs ${CMAKE_CURRENT_SOURCE_DIR}/${_s})
+    endforeach()
+    set_property(GLOBAL APPEND PROPERTY HALFSTAR_MODULE_SOURCES ${_abs})
+    set_property(GLOBAL APPEND PROPERTY HALFSTAR_MODULE_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+    if(A_LIBRARIES)
+        set_property(GLOBAL APPEND PROPERTY HALFSTAR_MODULE_LIBRARIES ${A_LIBRARIES})
+    endif()
+    halfstar_add_content_plugin(${folder} CATEGORY ${A_CATEGORY})
+endfunction()
+
 # halfstar_add_content_plugin(<Folder> CATEGORY <Category>)
 # A plugin made of files only (sounds, presets, templates)
 function(halfstar_add_content_plugin folder)

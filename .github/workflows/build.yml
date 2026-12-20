@@ -58,8 +58,8 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList "--selftest-tools" `
-                             -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP	ools.txt"
-          Get-Content "$env:RUNNER_TEMP\tools.txt"
+                             -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP/tools.txt"
+          Get-Content "$env:RUNNER_TEMP/tools.txt"
           if ($p.ExitCode -ne 0) { throw "Tools self-test failed ($($p.ExitCode))" }
 
       - name: GUI startup smoke test

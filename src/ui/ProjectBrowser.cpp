@@ -1,4 +1,7 @@
 #include "ProjectBrowser.h"
+#include "core/Extensions.h"
+#include <QButtonGroup>
+#include <QScrollArea>
 #include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
@@ -119,14 +122,21 @@ public:
     }
 };
 
-QWidget* templateCard(TemplateStyle style, QWidget* parent, std::function<void()> onClick) {
+QColor categoryColor(const QString& category) {
+    if (category == QStringLiteral("Beats")) return QColor("#ff5f8f");
+    if (category == QStringLiteral("Electronic")) return QColor("#9a6bff");
+    if (category == QStringLiteral("Songs")) return QColor("#ffb72b");
+    if (category == QStringLiteral("Chill")) return QColor("#5fd0a0");
+    return QColor("#8a8590");
+}
+
+QPushButton* templateCard(const QString& title, const QString& genre, const QString& description, const QString& category,
+                          QWidget* parent, std::function<void()> onClick) {
     auto* b = new QPushButton(parent);
     b->setCursor(Qt::PointingHandCursor);
-    b->setFixedSize(176, 112);
-    b->setToolTip(templateDescription(style));
-    const int i = int(style);
-    const QColor colors[] = { QColor("#ff5f8f"), QColor("#9a6bff"), QColor("#ffb72b"), QColor("#5fd0a0"), QColor("#8a8590") };
-    const QColor c = colors[i];
+    b->setFixedSize(184, 118);
+    b->setToolTip(description);
+    const QColor c = categoryColor(category);
     b->setStyleSheet(QStringLiteral(
         "QPushButton{border:1px solid %1;border-radius:12px;text-align:left;padding:12px;"
         "background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 %2,stop:1 %3);}"
@@ -135,13 +145,19 @@ QWidget* templateCard(TemplateStyle style, QWidget* parent, std::function<void()
              Theme::c().raised.name(), c.name()));
     auto* l = new QVBoxLayout(b);
     l->setContentsMargins(14, 12, 14, 12);
-    auto* name = new QLabel(templateName(style), b);
-    name->setFont(Theme::displayFont(14));
-    auto* desc = new QLabel(templateDescription(style), b);
+    l->setSpacing(4);
+    auto* name = new QLabel(title, b);
+    name->setFont(Theme::displayFont(13.5));
+    l->addWidget(name);
+    if (!genre.isEmpty()) {
+        auto* chip = new QLabel(genre.toUpper(), b);
+        chip->setStyleSheet(QStringLiteral("QLabel{color:%1;font-size:7pt;font-weight:600;letter-spacing:0.6px;}").arg(c.name()));
+        l->addWidget(chip);
+    }
+    auto* desc = new QLabel(description, b);
     desc->setWordWrap(true);
     desc->setProperty("hint", true);
-    for (auto* w : { name, desc }) w->setAttribute(Qt::WA_TransparentForMouseEvents);
-    l->addWidget(name);
+    for (auto* w : b->findChildren<QLabel*>()) w->setAttribute(Qt::WA_TransparentForMouseEvents);
     l->addStretch(1);
     l->addWidget(desc);
     QObject::connect(b, &QPushButton::clicked, b, onClick);
@@ -174,19 +190,58 @@ HomePage::HomePage(QWidget* parent) : QWidget(parent) {
     auto* newLabel = new QLabel(QStringLiteral("START SOMETHING NEW"), this);
     newLabel->setProperty("section", true);
     root->addWidget(newLabel);
-    auto* templates = new QHBoxLayout;
-    templates->setSpacing(12);
-    for (int i = 0; i < int(TemplateStyle::Count); ++i) {
-        const auto style = TemplateStyle(i);
-        templates->addWidget(templateCard(style, this, [this, style] {
-            bool ok = false;
-            const QString name = QInputDialog::getText(this, QStringLiteral("New project"), QStringLiteral("Project name:"),
-                                                       QLineEdit::Normal, QStringLiteral("%1 beat").arg(templateName(style)), &ok);
-            if (ok && !name.trimmed().isEmpty()) emit createRequested(name, style);
-        }));
+    // Templates from the enabled template plugins, filtered by category
+    auto* cats = new QHBoxLayout;
+    cats->setSpacing(4);
+    auto* catGroup = new QButtonGroup(this);
+    QStringList categories = { QStringLiteral("All") };
+    for (const auto& t : Extensions::get().templates)
+        if (!categories.contains(t.category)) categories << t.category;
+    for (const QString& c : categories) {
+        auto* btn = new QPushButton(c, this);
+        btn->setCheckable(true);
+        btn->setProperty("pill", true);
+        btn->setChecked(c == categories.first());
+        catGroup->addButton(btn);
+        cats->addWidget(btn);
     }
+    cats->addStretch(1);
+    root->addLayout(cats);
+
+    auto* strip = new QScrollArea(this);
+    strip->setFrameShape(QFrame::NoFrame);
+    strip->setWidgetResizable(true);
+    strip->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    strip->setFixedHeight(142);
+    strip->setStyleSheet(QStringLiteral("QScrollArea{background:transparent;}"));
+    auto* stripHost = new QWidget(strip);
+    auto* templates = new QHBoxLayout(stripHost);
+    templates->setContentsMargins(0, 0, 0, 12);
+    templates->setSpacing(12);
+    QList<QPair<QString, QPushButton*>> cards;
+    auto create = [this](const QString& id, const QString& suggestion) {
+        bool ok = false;
+        const QString name = QInputDialog::getText(this, QStringLiteral("New project"), QStringLiteral("Project name:"),
+                                                   QLineEdit::Normal, suggestion, &ok);
+        if (ok && !name.trimmed().isEmpty()) emit createRequested(name, id);
+    };
+    for (const auto& t : Extensions::get().templates) {
+        const QString id = t.id, suggestion = t.name + QStringLiteral(" idea");
+        auto* card = templateCard(t.name, t.genre, t.description, t.category, stripHost, [create, id, suggestion] { create(id, suggestion); });
+        templates->addWidget(card);
+        cards << qMakePair(t.category, card);
+    }
+    auto* empty = templateCard(QStringLiteral("Empty"), QString(), QStringLiteral("Just the mixer and an empty pattern"),
+                               QStringLiteral("Start"), stripHost, [create] { create(QString(), QStringLiteral("New project")); });
+    templates->addWidget(empty);
+    cards << qMakePair(QStringLiteral("Start"), empty);
     templates->addStretch(1);
-    root->addLayout(templates);
+    strip->setWidget(stripHost);
+    root->addWidget(strip);
+    connect(catGroup, &QButtonGroup::buttonClicked, this, [cards](QAbstractButton* b) {
+        const QString cat = b->text();
+        for (auto& [c, card] : cards) card->setVisible(cat == QStringLiteral("All") || c == cat);
+    });
     root->addSpacing(8);
 
     auto* libHead = new QHBoxLayout;

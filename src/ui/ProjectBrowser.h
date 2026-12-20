@@ -21,7 +21,7 @@ public:
 
 signals:
     void openRequested(const QString& path);
-    void createRequested(const QString& name, TemplateStyle style);
+    void createRequested(const QString& name, const QString& templateId);
     void closeRequested();
 
 protected:

@@ -111,9 +111,6 @@ struct MixerTrack {
     std::vector<EffectSlot> effects;
 };
 
-enum class TemplateStyle { Trap = 0, Drill, BoomBap, Afro, Empty, Count };
-QString templateName(TemplateStyle t);
-QString templateDescription(TemplateStyle t);
 
 enum class ScaleType { None = 0, Minor, Major, HarmonicMinor, Phrygian, Dorian, MinorPentatonic, Count };
 QString scaleName(ScaleType s);
@@ -162,7 +159,6 @@ public:
     int firstFreeMixerTrack() const;
 
     void clear();                  // empty project (master + tracks)
-    void setupTemplate(const QString& kitDir, TemplateStyle style = TemplateStyle::Trap); // ready-to-play starter
 
     // baseDir: project folder; paths inside it are stored relative ("./Audio/x.wav")
     QJsonObject toJson(const QString& baseDir = {}) const;
