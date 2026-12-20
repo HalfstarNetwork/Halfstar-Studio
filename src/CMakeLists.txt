@@ -34,8 +34,9 @@ qt_add_resources(HalfstarStudio "ressources"
     PREFIX "/"
     BASE ${CMAKE_SOURCE_DIR}/resources
     FILES
-        ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.svg
         ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/logo-blanc.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/logo-noir.png
 )
 
 set_target_properties(HalfstarStudio PROPERTIES

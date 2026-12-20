@@ -54,6 +54,51 @@ void App::notifyChanged(bool structural) {
     emit projectChanged();
 }
 
+int App::createAutomation(const QString& paramId) {
+    int clipId = 0;
+    QString label;
+    {
+        auto g = m_project.lock();
+        ParamRef r = resolveParam(m_project, paramId);
+        if (!r.valid()) return 0;
+        label = r.label;
+        const int bar = int(m_engine->positionTicks()) / TICKS_PER_BAR * TICKS_PER_BAR;
+        const int start = m_project.songMode ? bar : 0;
+        const int len = 4 * TICKS_PER_BAR;
+        // Première piste libre sur cette période
+        int lane = -1;
+        for (int l = 0; l < int(m_project.lanes.size()) && lane < 0; ++l) {
+            bool busy = false;
+            for (auto& c : m_project.clips)
+                if (c.lane == l && c.start < start + len && c.start + c.length > start) { busy = true; break; }
+            if (!busy) lane = l;
+        }
+        if (lane < 0) {
+            Lane l;
+            l.name = QStringLiteral("Piste %1").arg(m_project.lanes.size() + 1);
+            l.color = Project::paletteColor(int(m_project.lanes.size()));
+            m_project.lanes.push_back(l);
+            lane = int(m_project.lanes.size()) - 1;
+        }
+        if (m_project.lanes[size_t(lane)].name.startsWith(QStringLiteral("Piste ")))
+            m_project.lanes[size_t(lane)].name = QStringLiteral("Auto · ") + r.info.name;
+        Clip c;
+        c.id = clipId = m_project.newId();
+        c.type = ClipType::Automation;
+        c.lane = lane;
+        c.start = start;
+        c.length = len;
+        c.paramId = paramId;
+        c.paramName = r.label;
+        c.points = { { 0, r.norm() }, { len, r.norm() } };
+        m_project.clips.push_back(c);
+    }
+    notifyChanged(false);
+    commit(QStringLiteral("Créer une automation"));
+    emit statusMessage(QStringLiteral("Automation créée pour « %1 » dans l'Arrangement (passe en mode Morceau pour l'entendre).").arg(label));
+    return clipId;
+}
+
 void App::commit(const QString& label) {
     QByteArray snap;
     {

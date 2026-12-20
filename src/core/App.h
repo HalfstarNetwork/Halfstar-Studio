@@ -50,6 +50,9 @@ public:
     static QString kitDir();        // sons de base générés
     static QString projectsDir();
 
+    // Crée un clip d'automation pour ce paramètre dans l'arrangement
+    int createAutomation(const QString& paramId);
+
     // Notifie l'interface + resynchronise le moteur
     void notifyChanged(bool structural = true);
 
@@ -60,6 +63,7 @@ signals:
     void trackSelected(int t);
     void historyChanged();
     void titleChanged();
+    void statusMessage(const QString& msg);
 
 private:
     App();
