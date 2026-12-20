@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <algorithm>
+#include <map>
 
 namespace halfstar {
 
@@ -59,57 +60,48 @@ Project::Project() { clear(); }
 
 void Project::clear() {
     title = QStringLiteral("Untitled");
-    bpm = 140.0;
-    songMode = false;
-    scaleRoot = 9;
-    scale = ScaleType::Minor;
-    loopStart = loopEnd = 0;
-    channels.clear();
+    bpm = 120.0;
+    scaleRoot = 0;
+    scale = ScaleType::None;
+    loopStart = 0;
+    loopEnd = TICKS_PER_BAR;
+    looping = true;
+    tracks.clear();
     patterns.clear();
     clips.clear();
-    lanes.clear();
-    mixer.clear();
     nextId = 1;
-
-    MixerTrack master;
+    master = Track();
+    master.id = MASTER_ID;
     master.name = QStringLiteral("Master");
-    master.color = QColor("#dee2e6");
-    master.output = -1;
+    master.kind = TrackKind::Bus;
+    master.color = QColor("#9aa0aa");
     EffectSlot lim;
     lim.uid = newId();
     lim.type = EffectType::Limiter;
     lim.params = defaultValues(effectParams(EffectType::Limiter));
     master.effects.push_back(lim);
-    mixer.push_back(master);
-    for (int i = 1; i <= DEFAULT_INSERT_TRACKS; ++i) {
-        MixerTrack t;
-        t.name = QStringLiteral("Insert %1").arg(i);
-        t.color = paletteColor(i - 1);
-        mixer.push_back(t);
-    }
-    for (int i = 0; i < 12; ++i) {
-        Lane l;
-        l.name = QStringLiteral("Track %1").arg(i + 1);
-        l.color = paletteColor(i);
-        lanes.push_back(l);
-    }
-    addPattern();
     ++structureVersion;
 }
 
-Channel* Project::channel(int id) {
-    for (auto& c : channels) if (c.id == id) return &c;
+Track* Project::track(int id) {
+    if (id == MASTER_ID) return &master;
+    for (auto& t : tracks) if (t.id == id) return &t;
     return nullptr;
 }
-const Channel* Project::channel(int id) const {
-    for (auto& c : channels) if (c.id == id) return &c;
+const Track* Project::track(int id) const {
+    if (id == MASTER_ID) return &master;
+    for (auto& t : tracks) if (t.id == id) return &t;
     return nullptr;
 }
-int Project::channelIndex(int id) const {
-    for (size_t i = 0; i < channels.size(); ++i) if (channels[i].id == id) return int(i);
+int Project::trackIndex(int id) const {
+    for (size_t i = 0; i < tracks.size(); ++i) if (tracks[i].id == id) return int(i);
     return -1;
 }
 Pattern* Project::pattern(int id) {
+    for (auto& p : patterns) if (p.id == id) return &p;
+    return nullptr;
+}
+const Pattern* Project::pattern(int id) const {
     for (auto& p : patterns) if (p.id == id) return &p;
     return nullptr;
 }
@@ -117,51 +109,94 @@ Clip* Project::clip(int id) {
     for (auto& c : clips) if (c.id == id) return &c;
     return nullptr;
 }
-EffectSlot* Project::effect(int track, int uid) {
-    if (track < 0 || track >= int(mixer.size())) return nullptr;
-    for (auto& e : mixer[size_t(track)].effects) if (e.uid == uid) return &e;
+EffectSlot* Project::effect(int trackId, int uid) {
+    Track* t = track(trackId);
+    if (!t) return nullptr;
+    for (auto& e : t->effects) if (e.uid == uid) return &e;
     return nullptr;
 }
+int Project::linkedCount(int patternId) const {
+    int n = 0;
+    for (auto& c : clips) n += c.type == ClipType::Notes && c.patternId == patternId;
+    return n;
+}
 
-int Project::firstFreeMixerTrack() const {
-    for (int t = 1; t < int(mixer.size()); ++t) {
-        bool used = false;
-        for (auto& c : channels) if (c.mixerTrack == t) { used = true; break; }
-        for (auto& l : lanes) if (l.mixerTrack == t) { used = true; break; }
-        if (!used) return t;
+Track& Project::addTrack(TrackKind kind, InstrumentType type, const QString& name) {
+    Track t;
+    t.id = newId();
+    t.kind = kind;
+    t.type = type;
+    t.name = name;
+    t.color = paletteColor(int(tracks.size()));
+    if (kind == TrackKind::Instrument) t.params = defaultValues(instrumentParams(type));
+    tracks.push_back(t);
+    ++structureVersion;
+    return tracks.back();
+}
+
+void Project::removeTrack(int id) {
+    tracks.erase(std::remove_if(tracks.begin(), tracks.end(), [id](const Track& t) { return t.id == id; }), tracks.end());
+    clips.erase(std::remove_if(clips.begin(), clips.end(), [id](const Clip& c) { return c.track == id; }), clips.end());
+    for (auto& t : tracks) {
+        if (t.output == id) t.output = MASTER_ID;
+        t.sends.erase(std::remove_if(t.sends.begin(), t.sends.end(), [id](const Send& s) { return s.target == id; }), t.sends.end());
     }
-    return 1;
-}
-
-Channel& Project::addChannel(InstrumentType type, const QString& name) {
-    Channel c;
-    c.id = newId();
-    c.type = type;
-    c.name = name;
-    c.color = paletteColor(int(channels.size()));
-    c.params = defaultValues(instrumentParams(type));
-    c.mixerTrack = firstFreeMixerTrack();
-    if (c.mixerTrack > 0 && c.mixerTrack < int(mixer.size()))
-        mixer[size_t(c.mixerTrack)].name = name;
-    channels.push_back(c);
-    ++structureVersion;
-    return channels.back();
-}
-
-void Project::removeChannel(int id) {
-    channels.erase(std::remove_if(channels.begin(), channels.end(), [id](const Channel& c) { return c.id == id; }),
-                   channels.end());
-    for (auto& p : patterns) p.notes.erase(id);
+    removeUnusedPatterns();
     ++structureVersion;
 }
 
-Pattern& Project::addPattern() {
+Clip& Project::addNoteClip(int trackId, int start, int length, int patternLength) {
     Pattern p;
     p.id = newId();
-    p.name = QStringLiteral("Pattern %1").arg(patterns.size() + 1);
-    p.color = paletteColor(int(patterns.size()) + 5);
+    p.length = patternLength > 0 ? patternLength : length;
     patterns.push_back(p);
-    return patterns.back();
+    Clip c;
+    c.id = newId();
+    c.type = ClipType::Notes;
+    c.track = trackId;
+    c.start = start;
+    c.length = length;
+    c.patternId = p.id;
+    clips.push_back(c);
+    return clips.back();
+}
+
+Clip& Project::duplicateClip(int clipId, int start, bool linked) {
+    Clip copy = *clip(clipId);
+    copy.id = newId();
+    copy.start = start;
+    clips.push_back(copy);
+    if (!linked) makeUnique(copy.id);
+    return *clip(copy.id);
+}
+
+void Project::makeUnique(int clipId) {
+    Clip* c = clip(clipId);
+    if (!c || c->type != ClipType::Notes) return;
+    const Pattern* src = pattern(c->patternId);
+    if (!src || linkedCount(c->patternId) <= 1) return;
+    Pattern copy = *src;
+    copy.id = newId();
+    patterns.push_back(copy);
+    clip(clipId)->patternId = copy.id;
+}
+
+Clip* Project::noteClipAt(int trackId, int tick) {
+    Clip* best = nullptr;
+    for (auto& c : clips)
+        if (c.type == ClipType::Notes && c.track == trackId && tick >= c.start && tick < c.start + c.length)
+            if (!best || c.start > best->start) best = &c; // the last one started wins
+    return best;
+}
+
+void Project::removeClip(int id) {
+    clips.erase(std::remove_if(clips.begin(), clips.end(), [id](const Clip& c) { return c.id == id; }), clips.end());
+    removeUnusedPatterns();
+}
+
+void Project::removeUnusedPatterns() {
+    patterns.erase(std::remove_if(patterns.begin(), patterns.end(), [this](const Pattern& p) { return linkedCount(p.id) == 0; }),
+                   patterns.end());
 }
 
 int Project::songLengthTicks() const {
@@ -170,9 +205,8 @@ int Project::songLengthTicks() const {
     return ((end + TICKS_PER_BAR - 1) / TICKS_PER_BAR) * TICKS_PER_BAR;
 }
 
-
 // ---------------------------------------------------------------------------
-// JSON serialization
+// Files
 // ---------------------------------------------------------------------------
 static QString relPath(const QString& path, const QString& base) {
     if (base.isEmpty() || path.isEmpty()) return path;
@@ -188,14 +222,14 @@ static QString absPath(const QString& path, const QString& base) {
 
 QStringList Project::referencedFiles() const {
     QStringList l;
-    for (auto& c : channels) if (!c.samplePath.isEmpty()) l << c.samplePath;
+    for (auto& t : tracks) if (!t.samplePath.isEmpty()) l << t.samplePath;
     for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
     l.removeDuplicates();
     return l;
 }
 
 void Project::replaceFile(const QString& from, const QString& to) {
-    for (auto& c : channels) if (c.samplePath == from) c.samplePath = to;
+    for (auto& t : tracks) if (t.samplePath == from) t.samplePath = to;
     for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
     ++structureVersion;
 }
@@ -213,77 +247,132 @@ static std::vector<float> floatsFromJson(const QJsonValue& val, const std::vecto
     return v;
 }
 
+static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
+    QJsonArray fx;
+    for (auto& e : effects) {
+        QJsonObject f;
+        f["uid"] = e.uid; f["type"] = int(e.type); f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
+        if (!e.pluginPath.isEmpty()) {
+            f["plugin"] = e.pluginPath; f["pluginName"] = e.pluginName;
+            f["pluginState"] = QString::fromLatin1(e.pluginState.toBase64());
+        }
+        fx.append(f);
+    }
+    return fx;
+}
+
+static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
+    std::vector<EffectSlot> out;
+    for (auto fv : a) {
+        QJsonObject f = fv.toObject();
+        EffectSlot e;
+        e.uid = f["uid"].toInt();
+        e.type = EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
+        e.bypass = f["bypass"].toBool();
+        e.params = floatsFromJson(f["params"], effectParams(e.type));
+        e.pluginPath = f["plugin"].toString(); e.pluginName = f["pluginName"].toString();
+        e.pluginState = QByteArray::fromBase64(f["pluginState"].toString().toLatin1());
+        out.push_back(e);
+    }
+    return out;
+}
+
+static QJsonObject mixerToJson(const Track& t) {
+    QJsonObject j;
+    j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
+    if (!t.sends.empty()) {
+        QJsonArray sends;
+        for (auto& sd : t.sends) sends.append(QJsonObject { { "target", sd.target }, { "level", sd.level } });
+        j["sends"] = sends;
+    }
+    j["effects"] = effectsToJson(t.effects);
+    return j;
+}
+
+static void mixerFromJson(Track& t, const QJsonObject& j) {
+    t.volume = float(j["volume"].toDouble(0.8)); t.pan = float(j["pan"].toDouble());
+    t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt(MASTER_ID);
+    for (auto sv : j["sends"].toArray())
+        t.sends.push_back({ sv.toObject()["target"].toInt(), float(sv.toObject()["level"].toDouble(0.5)) });
+    t.effects = effectsFromJson(j["effects"].toArray());
+}
+
+static QJsonArray notesToJson(const std::vector<Note>& notes) {
+    QJsonArray a;
+    for (auto& n : notes) a.append(QJsonArray { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 });
+    return a;
+}
+
+static std::vector<Note> notesFromJson(const QJsonArray& a) {
+    std::vector<Note> out;
+    for (auto nv : a) {
+        QJsonArray x = nv.toArray();
+        Note n;
+        n.start = x[0].toInt(); n.length = std::max(1, x[1].toInt()); n.key = x[2].toInt();
+        n.velocity = float(x[3].toDouble(0.8)); n.roll = std::max(1, x[4].toInt(1)); n.slide = x[5].toInt() != 0;
+        out.push_back(n);
+    }
+    return out;
+}
+
 QJsonObject Project::toJson(const QString& baseDir) const {
     QJsonObject o;
     o["format"] = "halfstar-studio";
-    o["version"] = 1;
+    o["version"] = 2;
     o["title"] = title;
     o["tags"] = QJsonArray::fromStringList(tags);
     o["notes"] = notes;
     o["createdAt"] = createdAt.toString(Qt::ISODate);
     o["bpm"] = bpm;
-    o["songMode"] = songMode;
     o["scaleRoot"] = scaleRoot;
     o["scale"] = int(scale);
     o["loopStart"] = loopStart;
     o["loopEnd"] = loopEnd;
+    o["looping"] = looping;
     o["nextId"] = nextId;
 
-    QJsonArray chs;
-    for (auto& c : channels) {
-        QJsonObject j;
-        j["id"] = c.id; j["name"] = c.name; j["type"] = int(c.type); j["color"] = c.color.name();
-        j["mixer"] = c.mixerTrack; j["volume"] = c.volume; j["pan"] = c.pan; j["muted"] = c.muted;
-        j["params"] = floatsToJson(c.params);
-        if (!c.samplePath.isEmpty()) j["sample"] = relPath(c.samplePath, baseDir);
-        if (!c.slicePoints.empty()) j["slices"] = floatsToJson(c.slicePoints);
-        if (!c.pluginPath.isEmpty()) {
-            j["plugin"] = c.pluginPath; j["pluginName"] = c.pluginName;
-            j["pluginState"] = QString::fromLatin1(c.pluginState.toBase64());
+    QJsonArray trs;
+    for (auto& t : tracks) {
+        QJsonObject j = mixerToJson(t);
+        j["id"] = t.id; j["name"] = t.name; j["color"] = t.color.name(); j["kind"] = int(t.kind);
+        if (t.kind == TrackKind::Instrument) {
+            j["instrument"] = int(t.type);
+            j["params"] = floatsToJson(t.params);
+            if (!t.samplePath.isEmpty()) j["sample"] = relPath(t.samplePath, baseDir);
+            if (!t.slicePoints.empty()) j["slices"] = floatsToJson(t.slicePoints);
+            if (!t.pluginPath.isEmpty()) {
+                j["plugin"] = t.pluginPath; j["pluginName"] = t.pluginName;
+                j["pluginState"] = QString::fromLatin1(t.pluginState.toBase64());
+            }
         }
-        chs.append(j);
+        if (!t.automation.isEmpty()) j["automation"] = QJsonArray::fromStringList(t.automation);
+        trs.append(j);
     }
-    o["channels"] = chs;
+    o["tracks"] = trs;
+    o["master"] = mixerToJson(master);
 
     QJsonArray pats;
     for (auto& p : patterns) {
         QJsonObject j;
-        j["id"] = p.id; j["name"] = p.name; j["color"] = p.color.name();
-        j["steps"] = p.lengthSteps; j["swing"] = p.swing;
-        QJsonObject notes;
-        for (auto& [cid, list] : p.notes) {
-            if (list.empty()) continue;
-            QJsonArray a;
-            for (auto& n : list) {
-                QJsonArray na { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 };
-                a.append(na);
-            }
-            notes[QString::number(cid)] = a;
-        }
-        j["notes"] = notes;
+        j["id"] = p.id; j["length"] = p.length; j["swing"] = p.swing;
+        j["notes"] = notesToJson(p.notes);
         pats.append(j);
     }
     o["patterns"] = pats;
 
-    QJsonArray lns;
-    for (auto& l : lanes) {
-        QJsonObject j; j["name"] = l.name; j["color"] = l.color.name(); j["mixer"] = l.mixerTrack; j["muted"] = l.muted;
-        lns.append(j);
-    }
-    o["lanes"] = lns;
-
     QJsonArray cls;
     for (auto& c : clips) {
         QJsonObject j;
-        j["id"] = c.id; j["type"] = int(c.type); j["lane"] = c.lane; j["start"] = c.start;
+        j["id"] = c.id; j["type"] = int(c.type); j["track"] = c.track; j["start"] = c.start;
         j["length"] = c.length; j["offset"] = c.offset;
+        if (!c.name.isEmpty()) j["name"] = c.name;
         switch (c.type) {
-        case ClipType::Pattern: j["pattern"] = c.patternId; break;
+        case ClipType::Notes: j["pattern"] = c.patternId; break;
         case ClipType::Audio:
             j["audio"] = relPath(c.audioPath, baseDir); j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
             j["gain"] = c.gain; j["pitch"] = c.pitch; break;
         case ClipType::Automation: {
-            j["param"] = c.paramId; j["paramName"] = c.paramName;
+            j["param"] = c.paramId;
             QJsonArray pts;
             for (auto& p : c.points) pts.append(QJsonArray { p.tick, double(p.value) });
             j["points"] = pts;
@@ -293,138 +382,227 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         cls.append(j);
     }
     o["clips"] = cls;
-
-    QJsonArray mx;
-    for (auto& t : mixer) {
-        QJsonObject j;
-        j["name"] = t.name; j["color"] = t.color.name(); j["volume"] = t.volume; j["pan"] = t.pan;
-        j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
-        if (!t.sends.empty()) {
-            QJsonArray sends;
-            for (auto& sd : t.sends) sends.append(QJsonObject { { "target", sd.target }, { "level", sd.level } });
-            j["sends"] = sends;
-        }
-        QJsonArray fx;
-        for (auto& e : t.effects) {
-            QJsonObject f;
-            f["uid"] = e.uid; f["type"] = int(e.type); f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
-            if (!e.pluginPath.isEmpty()) {
-                f["plugin"] = e.pluginPath; f["pluginName"] = e.pluginName;
-                f["pluginState"] = QString::fromLatin1(e.pluginState.toBase64());
-            }
-            fx.append(f);
-        }
-        j["effects"] = fx;
-        mx.append(j);
-    }
-    o["mixer"] = mx;
     return o;
+}
+
+static void readCommon(Project& p, const QJsonObject& o) {
+    p.title = o["title"].toString(QStringLiteral("Untitled"));
+    p.tags.clear();
+    for (auto t : o["tags"].toArray()) p.tags << t.toString();
+    p.notes = o["notes"].toString();
+    p.createdAt = QDateTime::fromString(o["createdAt"].toString(), Qt::ISODate);
+    if (!p.createdAt.isValid()) p.createdAt = QDateTime::currentDateTime();
+    p.bpm = std::clamp(o["bpm"].toDouble(120), 20.0, 400.0);
+    p.scaleRoot = o["scaleRoot"].toInt(0);
+    p.scale = ScaleType(std::clamp(o["scale"].toInt(0), 0, int(ScaleType::Count) - 1));
+    p.nextId = o["nextId"].toInt(1);
+}
+
+static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDir, const char* typeKey) {
+    t.type = InstrumentType(std::clamp(j[typeKey].toInt(), 0, 3));
+    t.params = floatsFromJson(j["params"], instrumentParams(t.type));
+    t.samplePath = absPath(j["sample"].toString(), baseDir);
+    for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));
+    t.pluginPath = j["plugin"].toString(); t.pluginName = j["pluginName"].toString();
+    t.pluginState = QByteArray::fromBase64(j["pluginState"].toString().toLatin1());
+}
+
+static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir) {
+    c.id = j["id"].toInt();
+    c.start = j["start"].toInt(); c.length = std::max(1, j["length"].toInt());
+    c.offset = j["offset"].toInt();
+    c.name = j["name"].toString();
+    c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
+    c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
+    c.paramId = j["param"].toString();
+    for (auto pv : j["points"].toArray()) {
+        QJsonArray a = pv.toArray();
+        c.points.push_back({ a[0].toInt(), float(a[1].toDouble()) });
+    }
 }
 
 bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
     if (o["format"].toString() != "halfstar-studio") return false;
-    channels.clear(); patterns.clear(); lanes.clear(); clips.clear(); mixer.clear();
-    title = o["title"].toString(QStringLiteral("Untitled"));
-    tags.clear();
-    for (auto t : o["tags"].toArray()) tags << t.toString();
-    notes = o["notes"].toString();
-    createdAt = QDateTime::fromString(o["createdAt"].toString(), Qt::ISODate);
-    if (!createdAt.isValid()) createdAt = QDateTime::currentDateTime();
-    bpm = std::clamp(o["bpm"].toDouble(140), 20.0, 400.0);
-    songMode = o["songMode"].toBool();
-    scaleRoot = o["scaleRoot"].toInt(9);
-    scale = ScaleType(std::clamp(o["scale"].toInt(1), 0, int(ScaleType::Count) - 1));
-    loopStart = o["loopStart"].toInt(); loopEnd = o["loopEnd"].toInt();
-    nextId = o["nextId"].toInt(1);
+    clear();
+    tracks.clear();
+    master.effects.clear();
+    if (o["version"].toInt(1) < 2) {
+        if (!fromJsonV1(o, baseDir)) return false;
+    } else {
+        readCommon(*this, o);
+        loopStart = o["loopStart"].toInt(0);
+        loopEnd = o["loopEnd"].toInt(TICKS_PER_BAR);
+        looping = o["looping"].toBool(true);
+        for (auto v : o["tracks"].toArray()) {
+            QJsonObject j = v.toObject();
+            Track t;
+            t.id = j["id"].toInt(); t.name = j["name"].toString(); t.color = QColor(j["color"].toString());
+            t.kind = TrackKind(std::clamp(j["kind"].toInt(), 0, 2));
+            if (t.kind == TrackKind::Instrument) readInstrument(t, j, baseDir, "instrument");
+            mixerFromJson(t, j);
+            for (auto a : j["automation"].toArray()) t.automation << a.toString();
+            tracks.push_back(t);
+        }
+        mixerFromJson(master, o["master"].toObject());
+        for (auto v : o["patterns"].toArray()) {
+            QJsonObject j = v.toObject();
+            Pattern p;
+            p.id = j["id"].toInt(); p.length = std::max(TICKS_PER_STEP, j["length"].toInt(TICKS_PER_BAR));
+            p.swing = float(j["swing"].toDouble());
+            p.notes = notesFromJson(j["notes"].toArray());
+            patterns.push_back(p);
+        }
+        for (auto v : o["clips"].toArray()) {
+            QJsonObject j = v.toObject();
+            Clip c;
+            readClipCommon(c, j, baseDir);
+            c.type = ClipType(std::clamp(j["type"].toInt(), 0, 2));
+            c.track = j["track"].toInt();
+            c.patternId = j["pattern"].toInt(-1);
+            if (!track(c.track)) continue;
+            clips.push_back(c);
+        }
+    }
+    master.id = MASTER_ID;
+    master.kind = TrackKind::Bus;
+    master.name = QStringLiteral("Master");
+    master.output = -1;
+    if (loopEnd <= loopStart) loopEnd = loopStart + TICKS_PER_BAR;
+    // Make sure ids stay unique
+    int maxId = 0;
+    for (auto& t : tracks) { maxId = std::max(maxId, t.id); for (auto& e : t.effects) maxId = std::max(maxId, e.uid); }
+    for (auto& e : master.effects) maxId = std::max(maxId, e.uid);
+    for (auto& p : patterns) maxId = std::max(maxId, p.id);
+    for (auto& c : clips) maxId = std::max(maxId, c.id);
+    nextId = std::max(nextId, maxId + 1);
+    ++structureVersion;
+    return true;
+}
+
+// Version 1 (channels + shared patterns + free lanes + numbered mixer inserts):
+// each channel becomes a track; a pattern clip becomes one note clip per
+// channel playing in it; audio and automation lanes become audio tracks.
+bool Project::fromJsonV1(const QJsonObject& o, const QString& baseDir) {
+    readCommon(*this, o);
+    const QJsonArray mx = o["mixer"].toArray();
+    auto mixerAt = [&mx](int i) { return i >= 0 && i < mx.size() ? mx[i].toObject() : QJsonObject(); };
+    nextId = std::max(nextId, 100000); // fresh ids for what we create below
+    std::map<int, int> insertToTrack;  // old mixer insert -> track id
 
     for (auto v : o["channels"].toArray()) {
         QJsonObject j = v.toObject();
-        Channel c;
-        c.id = j["id"].toInt(); c.name = j["name"].toString();
-        c.type = InstrumentType(std::clamp(j["type"].toInt(), 0, 3));
-        c.color = QColor(j["color"].toString()); c.mixerTrack = j["mixer"].toInt(1);
-        c.volume = float(j["volume"].toDouble(0.8)); c.pan = float(j["pan"].toDouble());
-        c.muted = j["muted"].toBool();
-        c.params = floatsFromJson(j["params"], instrumentParams(c.type));
-        c.samplePath = absPath(j["sample"].toString(), baseDir);
-        for (auto s : j["slices"].toArray()) c.slicePoints.push_back(float(s.toDouble()));
-        c.pluginPath = j["plugin"].toString(); c.pluginName = j["pluginName"].toString();
-        c.pluginState = QByteArray::fromBase64(j["pluginState"].toString().toLatin1());
-        channels.push_back(c);
+        Track t;
+        t.id = j["id"].toInt(); t.name = j["name"].toString(); t.color = QColor(j["color"].toString());
+        t.kind = TrackKind::Instrument;
+        readInstrument(t, j, baseDir, "type");
+        const int insert = j["mixer"].toInt(1);
+        QJsonObject m = mixerAt(insert);
+        if (!insertToTrack.count(insert)) {
+            t.effects = effectsFromJson(m["effects"].toArray());
+            insertToTrack[insert] = t.id;
+        }
+        t.volume = float(j["volume"].toDouble(0.8)) * float(m["volume"].toDouble(0.8)) / 0.8f;
+        t.pan = float(j["pan"].toDouble());
+        t.muted = j["muted"].toBool();
+        tracks.push_back(t);
     }
+    mixerFromJson(master, mixerAt(0));
+    master.sends.clear();
+
+    // Patterns: notes per channel
+    struct OldPattern { int length; float swing; std::map<int, std::vector<Note>> notes; };
+    std::map<int, OldPattern> old;
     for (auto v : o["patterns"].toArray()) {
         QJsonObject j = v.toObject();
+        OldPattern p;
+        p.length = std::max(1, j["steps"].toInt(16)) * TICKS_PER_STEP;
+        p.swing = float(j["swing"].toDouble());
+        QJsonObject n = j["notes"].toObject();
+        for (auto it = n.begin(); it != n.end(); ++it) p.notes[it.key().toInt()] = notesFromJson(it.value().toArray());
+        old[j["id"].toInt()] = p;
+    }
+    // One new pattern per (old pattern, channel), shared by all its clips
+    std::map<std::pair<int, int>, int> converted;
+    auto patternFor = [&](int oldId, int channel) {
+        auto key = std::make_pair(oldId, channel);
+        auto it = converted.find(key);
+        if (it != converted.end()) return it->second;
         Pattern p;
-        p.id = j["id"].toInt(); p.name = j["name"].toString(); p.color = QColor(j["color"].toString());
-        p.lengthSteps = std::clamp(j["steps"].toInt(16), 1, 1024); p.swing = float(j["swing"].toDouble());
-        QJsonObject notes = j["notes"].toObject();
-        for (auto it = notes.begin(); it != notes.end(); ++it) {
-            auto& list = p.notes[it.key().toInt()];
-            for (auto nv : it.value().toArray()) {
-                QJsonArray a = nv.toArray();
-                Note n;
-                n.start = a[0].toInt(); n.length = std::max(1, a[1].toInt()); n.key = a[2].toInt();
-                n.velocity = float(a[3].toDouble(0.8)); n.roll = std::max(1, a[4].toInt(1)); n.slide = a[5].toInt() != 0;
-                list.push_back(n);
-            }
-        }
+        p.id = newId();
+        p.length = old[oldId].length;
+        p.swing = old[oldId].swing;
+        p.notes = old[oldId].notes[channel];
         patterns.push_back(p);
-    }
-    for (auto v : o["lanes"].toArray()) {
-        QJsonObject j = v.toObject();
-        Lane l; l.name = j["name"].toString(); l.color = QColor(j["color"].toString());
-        l.mixerTrack = j["mixer"].toInt(); l.muted = j["muted"].toBool();
-        lanes.push_back(l);
-    }
+        converted[key] = p.id;
+        return p.id;
+    };
+
+    const QJsonArray lanes = o["lanes"].toArray();
+    std::map<int, int> laneTrack; // lane -> audio track id
+    auto audioTrackFor = [&](int lane) {
+        auto it = laneTrack.find(lane);
+        if (it != laneTrack.end()) return it->second;
+        const QJsonObject l = lane >= 0 && lane < lanes.size() ? lanes[lane].toObject() : QJsonObject();
+        Track t;
+        t.id = newId();
+        t.kind = TrackKind::Audio;
+        t.name = l["name"].toString(QStringLiteral("Audio"));
+        t.color = QColor(l["color"].toString(QStringLiteral("#5f93c9")));
+        t.muted = l["muted"].toBool();
+        tracks.push_back(t);
+        laneTrack[lane] = t.id;
+        return t.id;
+    };
+
     for (auto v : o["clips"].toArray()) {
         QJsonObject j = v.toObject();
-        Clip c;
-        c.id = j["id"].toInt(); c.type = ClipType(std::clamp(j["type"].toInt(), 0, 2));
-        c.lane = j["lane"].toInt(); c.start = j["start"].toInt(); c.length = std::max(1, j["length"].toInt());
-        c.offset = j["offset"].toInt();
-        c.patternId = j["pattern"].toInt(-1);
-        c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
-        c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
-        c.paramId = j["param"].toString(); c.paramName = j["paramName"].toString();
-        for (auto pv : j["points"].toArray()) {
-            QJsonArray a = pv.toArray();
-            c.points.push_back({ a[0].toInt(), float(a[1].toDouble()) });
+        const int type = j["type"].toInt();
+        if (type == 0) { // pattern
+            const int pid = j["pattern"].toInt(-1);
+            if (!old.count(pid)) continue;
+            for (auto& [ch, notes] : old[pid].notes) {
+                if (notes.empty() || !track(ch)) continue;
+                Clip c;
+                readClipCommon(c, j, baseDir);
+                c.id = newId();
+                c.type = ClipType::Notes;
+                c.track = ch;
+                c.patternId = patternFor(pid, ch);
+                clips.push_back(c);
+            }
+        } else {
+            Clip c;
+            readClipCommon(c, j, baseDir);
+            c.type = ClipType(std::clamp(type, 1, 2));
+            if (c.type == ClipType::Automation) {
+                // "ch/<id>/..." became "tr/<id>/..."; mixer automation is dropped
+                if (c.paramId.startsWith(QStringLiteral("ch/"))) c.paramId = QStringLiteral("tr/") + c.paramId.mid(3);
+                const QStringList parts = c.paramId.split(QLatin1Char('/'));
+                if (parts.size() < 3 || parts[0] != QStringLiteral("tr") || !track(parts[1].toInt())) continue;
+                c.track = parts[1].toInt();
+                if (!track(c.track)->automation.contains(c.paramId)) track(c.track)->automation << c.paramId;
+            } else {
+                c.track = audioTrackFor(j["lane"].toInt());
+            }
+            clips.push_back(c);
         }
-        clips.push_back(c);
     }
-    for (auto v : o["mixer"].toArray()) {
-        QJsonObject j = v.toObject();
-        MixerTrack t;
-        t.name = j["name"].toString(); t.color = QColor(j["color"].toString());
-        t.volume = float(j["volume"].toDouble(0.8)); t.pan = float(j["pan"].toDouble());
-        t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt();
-        for (auto sv : j["sends"].toArray())
-            t.sends.push_back({ sv.toObject()["target"].toInt(), float(sv.toObject()["level"].toDouble(0.5)) });
-        for (auto fv : j["effects"].toArray()) {
-            QJsonObject f = fv.toObject();
-            EffectSlot e;
-            e.uid = f["uid"].toInt();
-            e.type = EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
-            e.bypass = f["bypass"].toBool();
-            e.params = floatsFromJson(f["params"], effectParams(e.type));
-            e.pluginPath = f["plugin"].toString(); e.pluginName = f["pluginName"].toString();
-            e.pluginState = QByteArray::fromBase64(f["pluginState"].toString().toLatin1());
-            t.effects.push_back(e);
+    // Without any song arrangement: put the first pattern on the timeline
+    if (clips.empty() && !old.empty()) {
+        const int pid = old.begin()->first;
+        for (auto& [ch, notes] : old[pid].notes) {
+            if (notes.empty() || !track(ch)) continue;
+            Clip c;
+            c.id = newId();
+            c.track = ch;
+            c.length = old[pid].length;
+            c.patternId = patternFor(pid, ch);
+            clips.push_back(c);
         }
-        mixer.push_back(t);
     }
-    if (mixer.empty()) { MixerTrack m; m.name = "Master"; m.output = -1; mixer.push_back(m); }
-    mixer[0].output = -1;
-    while (lanes.size() < 8) { Lane l; l.name = QStringLiteral("Track %1").arg(lanes.size() + 1); l.color = paletteColor(int(lanes.size())); lanes.push_back(l); }
-    if (patterns.empty()) addPattern();
-    // Make sure ids stay unique
-    int maxId = 0;
-    for (auto& c : channels) maxId = std::max(maxId, c.id);
-    for (auto& p : patterns) maxId = std::max(maxId, p.id);
-    for (auto& c : clips) maxId = std::max(maxId, c.id);
-    for (auto& t : mixer) for (auto& e : t.effects) maxId = std::max(maxId, e.uid);
-    nextId = std::max(nextId, maxId + 1);
-    ++structureVersion;
+    loopStart = 0;
+    loopEnd = std::max(TICKS_PER_BAR, std::min(4 * TICKS_PER_BAR, songLengthTicks()));
+    looping = true;
     return true;
 }
 
@@ -473,34 +651,27 @@ ParamRef resolveParam(Project& p, const QString& id) {
     ParamRef r;
     const QStringList parts = id.split('/');
     if (parts.size() < 3) return r;
-    if (parts[0] == "ch") {
-        Channel* c = p.channel(parts[1].toInt());
-        if (!c) return r;
-        if (parts[2] == "vol") { r.value = &c->volume; r.info = volumeInfo(); }
-        else if (parts[2] == "pan") { r.value = &c->pan; r.info = panInfo(); }
-        else if (parts[2] == "p" && parts.size() >= 4) {
+    if (parts[0] == "tr") {
+        Track* t = p.track(parts[1].toInt());
+        if (!t) return r;
+        if (parts[2] == "vol") { r.value = &t->volume; r.info = volumeInfo(); }
+        else if (parts[2] == "pan") { r.value = &t->pan; r.info = panInfo(); }
+        else if (parts[2] == "p" && parts.size() >= 4 && t->isInstrument()) {
             int n = parts[3].toInt();
-            const auto& infos = instrumentParams(c->type);
-            if (n < 0 || n >= int(infos.size()) || n >= int(c->params.size())) return r;
-            r.value = &c->params[size_t(n)]; r.info = infos[size_t(n)];
+            const auto& infos = instrumentParams(t->type);
+            if (n < 0 || n >= int(infos.size()) || n >= int(t->params.size())) return r;
+            r.value = &t->params[size_t(n)]; r.info = infos[size_t(n)];
         }
-        if (r.value) r.label = c->name + " · " + r.info.name;
-    } else if (parts[0] == "mx") {
-        int t = parts[1].toInt();
-        if (t < 0 || t >= int(p.mixer.size())) return r;
-        auto& tr = p.mixer[size_t(t)];
-        if (parts[2] == "vol") { r.value = &tr.volume; r.info = volumeInfo(); }
-        else if (parts[2] == "pan") { r.value = &tr.pan; r.info = panInfo(); }
-        if (r.value) r.label = tr.name + " · " + r.info.name;
+        if (r.value) r.label = t->name + " · " + r.info.name;
     } else if (parts[0] == "fx" && parts.size() >= 4) {
-        int t = parts[1].toInt();
-        EffectSlot* e = p.effect(t, parts[2].toInt());
+        const int tid = parts[1].toInt();
+        EffectSlot* e = p.effect(tid, parts[2].toInt());
         if (!e) return r;
         int n = parts[3].toInt();
         const auto& infos = effectParams(e->type);
         if (n < 0 || n >= int(infos.size()) || n >= int(e->params.size())) return r;
         r.value = &e->params[size_t(n)]; r.info = infos[size_t(n)];
-        r.label = p.mixer[size_t(t)].name + " · " + effectName(e->type) + " · " + r.info.name;
+        r.label = p.track(tid)->name + " · " + effectName(e->type) + " · " + r.info.name;
     }
     return r;
 }

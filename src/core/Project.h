@@ -1,15 +1,20 @@
 #pragma once
 // Data model of a Halfstar Studio project.
+//
+// Everything is organized in tracks: one track is at the same time a row of the
+// step sequencer, a lane of the arrangement and a strip of the mixer. A track
+// plays clips; note clips point to a Pattern (their notes), and duplicated
+// clips share the same pattern (linked copies) until made unique.
+//
 // The project is shared between the UI (main thread) and the audio engine:
 // every change must be made while holding the lock (Project::lock()).
 #include "Params.h"
 #include <QByteArray>
 #include <QColor>
 #include <QDateTime>
-#include <QStringList>
 #include <QJsonObject>
 #include <QString>
-#include <map>
+#include <QStringList>
 #include <mutex>
 #include <vector>
 
@@ -18,8 +23,7 @@ namespace halfstar {
 constexpr int PPQ = 96;                       // ticks per beat (quarter note)
 constexpr int TICKS_PER_STEP = PPQ / 4;       // one step = sixteenth note
 constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar
-constexpr int MASTER_TRACK = 0;
-constexpr int DEFAULT_INSERT_TRACKS = 16;
+constexpr int MASTER_ID = 0;                  // id of the master strip
 constexpr int MAX_EFFECTS_PER_TRACK = 8;
 
 struct Note {
@@ -29,65 +33,6 @@ struct Note {
     float velocity = 0.8f;
     int roll = 1;           // repeats within the note length (hi-hat rolls, triplets)
     bool slide = false;     // glide from the previous note (808, mono synth)
-};
-
-struct Channel {
-    int id = 0;
-    QString name;
-    InstrumentType type = InstrumentType::Sampler;
-    QColor color;
-    int mixerTrack = 1;
-    float volume = 0.8f;    // 0..1 (quadratic fader curve)
-    float pan = 0.f;        // -1..1
-    bool muted = false;
-    std::vector<float> params;
-    QString samplePath;     // sampler
-    std::vector<float> slicePoints; // slice start points (fractions 0..1)
-    QString pluginPath;     // VST3
-    QString pluginName;
-    QByteArray pluginState;
-};
-
-struct Pattern {
-    int id = 0;
-    QString name;
-    QColor color;
-    int lengthSteps = 16;
-    float swing = 0.f;      // 0..1
-    std::map<int, std::vector<Note>> notes; // channel id -> notes
-    int lengthTicks() const { return lengthSteps * TICKS_PER_STEP; }
-};
-
-enum class ClipType { Pattern = 0, Audio = 1, Automation = 2 };
-
-struct AutoPoint { int tick = 0; float value = 0.5f; }; // tick relative to the clip, normalized value
-
-struct Clip {
-    int id = 0;
-    ClipType type = ClipType::Pattern;
-    int lane = 0;
-    int start = 0;          // ticks
-    int length = TICKS_PER_BAR;
-    int offset = 0;         // ticks skipped at the start of the source
-    // Pattern
-    int patternId = -1;
-    // Audio
-    QString audioPath;
-    bool tempoSync = true;  // stretch to the project tempo
-    double sourceBpm = 0;   // original tempo of the loop
-    float gain = 1.f;
-    float pitch = 0.f;      // semitones
-    // Automation
-    QString paramId;
-    QString paramName;
-    std::vector<AutoPoint> points;
-};
-
-struct Lane {
-    QString name;
-    QColor color;
-    int mixerTrack = 0;     // destination of audio clips (0 = master)
-    bool muted = false;
 };
 
 struct EffectSlot {
@@ -100,24 +45,73 @@ struct EffectSlot {
     QByteArray pluginState;
 };
 
-// Post-fader send to a bus (an insert with a higher number, e.g. a shared reverb)
+// Post-fader send to a bus track (e.g. a shared reverb)
 struct Send {
-    int target = 0;
+    int target = 0;         // bus track id
     float level = 0.5f;
 };
 
-struct MixerTrack {
+enum class TrackKind { Instrument = 0, Audio = 1, Bus = 2 };
+
+struct Track {
+    int id = 0;
     QString name;
     QColor color;
-    float volume = 0.8f;
-    float pan = 0.f;
+    TrackKind kind = TrackKind::Instrument;
+    // Instrument
+    InstrumentType type = InstrumentType::Sampler;
+    std::vector<float> params;
+    QString samplePath;             // sampler
+    std::vector<float> slicePoints; // sampler slices (fractions 0..1)
+    QString pluginPath;             // VST3
+    QString pluginName;
+    QByteArray pluginState;
+    // Mixer
+    float volume = 0.8f;            // 0..1 (quadratic fader curve)
+    float pan = 0.f;                // -1..1
     bool muted = false;
     bool solo = false;
-    int output = MASTER_TRACK;
+    int output = MASTER_ID;         // master or a bus track id
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
+    // Automation lanes shown under the track in the arrangement (parameter ids)
+    QStringList automation;
+
+    bool isInstrument() const { return kind == TrackKind::Instrument; }
 };
 
+// Notes of a note clip. Shared by linked clips.
+struct Pattern {
+    int id = 0;
+    int length = TICKS_PER_BAR;     // loops inside longer clips
+    float swing = 0.f;              // 0..1
+    std::vector<Note> notes;
+};
+
+enum class ClipType { Notes = 0, Audio = 1, Automation = 2 };
+
+struct AutoPoint { int tick = 0; float value = 0.5f; }; // tick relative to the clip, normalized value
+
+struct Clip {
+    int id = 0;
+    ClipType type = ClipType::Notes;
+    int track = 0;          // track id
+    int start = 0;          // ticks
+    int length = TICKS_PER_BAR;
+    int offset = 0;         // ticks skipped at the start of the source
+    QString name;           // optional label
+    // Notes
+    int patternId = -1;
+    // Audio
+    QString audioPath;
+    bool tempoSync = true;  // stretch to the project tempo
+    double sourceBpm = 0;   // original tempo of the loop
+    float gain = 1.f;
+    float pitch = 0.f;      // semitones
+    // Automation
+    QString paramId;
+    std::vector<AutoPoint> points;
+};
 
 enum class ScaleType { None = 0, Minor, Major, HarmonicMinor, Phrygian, Dorian, MinorPentatonic, Count };
 QString scaleName(ScaleType s);
@@ -135,44 +129,52 @@ public:
     QStringList tags;
     QString notes;
     QDateTime createdAt = QDateTime::currentDateTime();
-    double bpm = 140.0;
-    bool songMode = false;
-    int scaleRoot = 9;              // A
-    ScaleType scale = ScaleType::Minor;
-    int loopStart = 0, loopEnd = 0; // song-mode loop (0/0 = disabled)
-    std::vector<Channel> channels;
+    double bpm = 120.0;
+    int scaleRoot = 0;
+    ScaleType scale = ScaleType::None;
+    // Loop section: what the step sequencer shows, and what plays when looping
+    int loopStart = 0, loopEnd = TICKS_PER_BAR;
+    bool looping = true;
+    std::vector<Track> tracks;
+    Track master;
     std::vector<Pattern> patterns;
-    std::vector<Lane> lanes;
     std::vector<Clip> clips;
-    std::vector<MixerTrack> mixer;
     int nextId = 1;
 
-    // Bumped on every structural change (channels, effects...) so the engine can resync
+    // Bumped on every structural change (tracks, effects, samples...) so the engine can resync
     unsigned structureVersion = 1;
 
     // --- helpers ---
     int newId() { return nextId++; }
-    Channel* channel(int id);
-    const Channel* channel(int id) const;
-    int channelIndex(int id) const;
+    Track* track(int id);           // MASTER_ID gives the master
+    const Track* track(int id) const;
+    int trackIndex(int id) const;   // position in `tracks` (-1 for the master / unknown)
+    int trackNumber(int id) const { return trackIndex(id) + 1; } // number shown to the user
     Pattern* pattern(int id);
+    const Pattern* pattern(int id) const;
     Clip* clip(int id);
-    EffectSlot* effect(int track, int uid);
+    EffectSlot* effect(int trackId, int uid);
+    int linkedCount(int patternId) const; // clips using this pattern
 
-    Channel& addChannel(InstrumentType type, const QString& name);
-    void removeChannel(int id);
-    Pattern& addPattern();
-    int songLengthTicks() const;   // end of the last clip, rounded up to a bar
-    int firstFreeMixerTrack() const;
+    Track& addTrack(TrackKind kind, InstrumentType type, const QString& name);
+    void removeTrack(int id);
+    // Note clip on a track (new empty pattern of `length` ticks)
+    Clip& addNoteClip(int trackId, int start, int length, int patternLength = 0);
+    // Linked copy of a clip at another position
+    Clip& duplicateClip(int clipId, int start, bool linked = true);
+    void makeUnique(int clipId);    // gives the clip its own copy of the pattern
+    // Note clip of a track covering a tick (nullptr if none)
+    Clip* noteClipAt(int trackId, int tick);
+    void removeClip(int id);
+    void removeUnusedPatterns();
+    int songLengthTicks() const;    // end of the last clip, rounded up to a bar
 
-    void clear();                  // empty project (master + tracks)
+    void clear();                   // empty project (master with a limiter)
 
     // baseDir: project folder; paths inside it are stored relative ("./Audio/x.wav")
     QJsonObject toJson(const QString& baseDir = {}) const;
     bool fromJson(const QJsonObject& o, const QString& baseDir = {});
-    // Every external file the project uses (samples, audio clips)
-    QStringList referencedFiles() const;
-    // Rewrites every reference to `from` into `to`
+    QStringList referencedFiles() const; // samples and audio clips
     void replaceFile(const QString& from, const QString& to);
     bool save(const QString& path, QString* err = nullptr) const;
     bool load(const QString& path, QString* err = nullptr);
@@ -180,12 +182,13 @@ public:
     static QColor paletteColor(int i);
 
 private:
+    bool fromJsonV1(const QJsonObject& o, const QString& baseDir); // projects saved before tracks existed
     mutable std::recursive_mutex m_mutex;
 };
 
 // --- Generic parameter access by text id (automation, knobs) ---
-// Formats: "ch/<id>/vol", "ch/<id>/pan", "ch/<id>/p/<n>", "mx/<track>/vol",
-//          "mx/<track>/pan", "fx/<track>/<uid>/<n>"
+// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
+// (track id 0 = master)
 struct ParamRef {
     float* value = nullptr;
     ParamInfo info;
