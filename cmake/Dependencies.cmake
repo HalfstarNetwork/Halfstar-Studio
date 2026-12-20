@@ -117,6 +117,8 @@ if(HALFSTAR_WITH_VST3)
         list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_linux.cpp ${_sdk}/common/threadchecker_linux.cpp)
     endif()
     add_library(vst3host STATIC ${_vst3_host_src})
+    # The SDK hosting code relies on C++17 std::filesystem::path::u8string() returning std::string
+    set_target_properties(vst3host PROPERTIES CXX_STANDARD 17)
     target_include_directories(vst3host PUBLIC ${VST3_SDK_ROOT})
     target_compile_definitions(vst3host PUBLIC $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>)
     if(MSVC)
