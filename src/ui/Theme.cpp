@@ -25,7 +25,7 @@ static std::vector<ThemeColors> buildThemes() {
         return c;
     };
     // Thème maison, basé sur la couleur de l'appli Halfstar (#15151d)
-    t.push_back(mk("Halfstar", true, "#0f0f15", "#15151d", "#1b1b25", "#24242f", "#2c2c39", "#ececf1", "#8a8a9c", "#f5b83d", "#ff5c7a"));
+    t.push_back(mk("Halfstar", true, "#0f0f15", "#15151d", "#1b1b25", "#24242f", "#2c2c39", "#ececf1", "#8a8a9c", "#f9b32f", "#e54fb4"));
     t.push_back(mk("Néon", true, "#08080c", "#101017", "#16161f", "#1f1f2b", "#2a2a3a", "#e9f1ff", "#7f89a3", "#22d3ee", "#e879f9"));
     t.push_back(mk("Graphite", true, "#1a1b1e", "#222327", "#282a2e", "#303237", "#3a3c42", "#e7e8ea", "#90939a", "#4ade80", "#f97316"));
     t.push_back(mk("Ardoise", true, "#151b24", "#1b2330", "#212b3a", "#2a3546", "#344156", "#e6edf6", "#8796ad", "#fbbf24", "#f472b6"));
