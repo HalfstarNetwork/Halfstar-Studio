@@ -20,9 +20,12 @@ using namespace dsp;
 
 std::atomic<int> g_currentPatternId { 0 };
 
-static void maCallback(ma_device* dev, void* out, const void* in, ma_uint32 frames) {
-    auto* eng = static_cast<AudioEngine*>(dev->pUserData);
-    eng->audioCallback(static_cast<float*>(out), static_cast<const float*>(in), int(frames));
+static void maPlaybackCallback(ma_device* dev, void* out, const void*, ma_uint32 frames) {
+    static_cast<AudioEngine*>(dev->pUserData)->audioCallback(static_cast<float*>(out), int(frames));
+}
+
+static void maCaptureCallback(ma_device* dev, void*, const void* in, ma_uint32 frames) {
+    static_cast<AudioEngine*>(dev->pUserData)->captureCallback(static_cast<const float*>(in), int(frames));
 }
 
 AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m_project(project) {
@@ -39,41 +42,60 @@ AudioEngine::~AudioEngine() { shutdown(); }
 
 bool AudioEngine::start(QString* error) {
     if (m_device) return true;
+    // Output only. Full-duplex devices are avoided on purpose: opening output and
+    // microphone together crashes inside WASAPI on some machines (e.g. no mic).
+    // The microphone gets its own device, opened only when recording is armed.
     m_device = new ma_device;
-    // Try a duplex device first (output + mic), then output only
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        const bool duplex = attempt == 0;
-        ma_device_config cfg = ma_device_config_init(duplex ? ma_device_type_duplex : ma_device_type_playback);
-        cfg.playback.format = ma_format_f32;
-        cfg.playback.channels = 2;
-        cfg.capture.format = ma_format_f32;
-        cfg.capture.channels = 2;
-        cfg.sampleRate = 48000;
-        cfg.periodSizeInFrames = 256;
-        cfg.dataCallback = maCallback;
-        cfg.pUserData = this;
-        cfg.performanceProfile = ma_performance_profile_low_latency;
-        if (ma_device_init(nullptr, &cfg, m_device) == MA_SUCCESS) {
-            m_hasInput = duplex;
-            m_sr = float(m_device->sampleRate);
-            m_deviceName = QString::fromUtf8(m_device->playback.name);
-            SampleCache::instance().setSampleRate(m_sr);
-            if (ma_device_start(m_device) != MA_SUCCESS) {
-                ma_device_uninit(m_device);
-                continue;
-            }
-            m_syncedVersion = 0;
-            syncRuntime();
-            return true;
-        }
+    ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
+    cfg.playback.format = ma_format_f32;
+    cfg.playback.channels = 2;
+    cfg.sampleRate = 48000;
+    cfg.periodSizeInFrames = 256;
+    cfg.dataCallback = maPlaybackCallback;
+    cfg.pUserData = this;
+    cfg.performanceProfile = ma_performance_profile_low_latency;
+    if (ma_device_init(nullptr, &cfg, m_device) == MA_SUCCESS) {
+        m_sr = float(m_device->sampleRate);
+        m_deviceName = QString::fromUtf8(m_device->playback.name);
+        SampleCache::instance().setSampleRate(m_sr);
+        m_syncedVersion = 0;
+        syncRuntime();
+        if (ma_device_start(m_device) == MA_SUCCESS) return true;
+        ma_device_uninit(m_device);
     }
     delete m_device;
     m_device = nullptr;
     if (error) *error = QStringLiteral("No audio output available.");
     // No sound card: still prepare the engine so export works
-    SampleCache::instance().setSampleRate(m_sr);
-    syncRuntime();
+    prepareOffline(m_sr);
     return false;
+}
+
+bool AudioEngine::openCapture() {
+    if (m_captureDevice) return true;
+    m_captureDevice = new ma_device;
+    ma_device_config cfg = ma_device_config_init(ma_device_type_capture);
+    cfg.capture.format = ma_format_f32;
+    cfg.capture.channels = 2;
+    cfg.sampleRate = ma_uint32(m_sr);
+    cfg.periodSizeInFrames = 256;
+    cfg.dataCallback = maCaptureCallback;
+    cfg.pUserData = this;
+    if (ma_device_init(nullptr, &cfg, m_captureDevice) == MA_SUCCESS) {
+        if (ma_device_start(m_captureDevice) == MA_SUCCESS) return true;
+        ma_device_uninit(m_captureDevice);
+    }
+    delete m_captureDevice;
+    m_captureDevice = nullptr;
+    return false;
+}
+
+void AudioEngine::closeCapture() {
+    if (!m_captureDevice) return;
+    ma_device_uninit(m_captureDevice);
+    delete m_captureDevice;
+    m_captureDevice = nullptr;
+    m_inputPeak = 0.f;
 }
 
 void AudioEngine::prepareOffline(float sampleRate) {
@@ -84,6 +106,7 @@ void AudioEngine::prepareOffline(float sampleRate) {
 }
 
 void AudioEngine::shutdown() {
+    closeCapture();
     if (!m_device) return;
     ma_device_uninit(m_device);
     delete m_device;
@@ -102,7 +125,7 @@ QString AudioEngine::recordingsDir() const {
 void AudioEngine::play() {
     if (m_playing) return;
     auto g = m_project.lock();
-    if (m_recordArmed && m_hasInput) {
+    if (m_recordArmed && m_captureDevice) {
         std::lock_guard r(m_recMutex);
         m_recL.clear(); m_recR.clear();
         m_recL.reserve(size_t(m_sr * 60)); m_recR.reserve(size_t(m_sr * 60));
@@ -138,6 +161,8 @@ void AudioEngine::setPosition(double ticks) {
 void AudioEngine::setRecordArmed(bool on, int lane) {
     m_recordArmed = on;
     m_recordLane = lane;
+    if (on) openCapture();
+    else if (!m_recording) closeCapture();
 }
 
 void AudioEngine::finishRecording() {
@@ -328,23 +353,23 @@ float AudioEngine::effectReduction(int uid) const {
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
-void AudioEngine::audioCallback(float* out, const float* in, int frames) {
+void AudioEngine::captureCallback(const float* in, int frames) {
+    if (!in) return;
+    float pk = 0;
+    for (int i = 0; i < frames * 2; ++i) pk = std::max(pk, std::abs(in[i]));
+    m_inputPeak = std::max(pk, m_inputPeak.load() * 0.9f);
+    if (!m_recording) return;
+    std::lock_guard r(m_recMutex);
+    for (int i = 0; i < frames; ++i) { m_recL.push_back(in[i * 2]); m_recR.push_back(in[i * 2 + 1]); }
+}
+
+void AudioEngine::audioCallback(float* out, int frames) {
     std::memset(out, 0, sizeof(float) * size_t(frames) * 2);
     if (m_offline) return;
     auto g = m_project.lock();
     if (m_project.structureVersion != m_syncedVersion) {
         // Structure changed and syncRuntime() has not run yet: stay silent
         return;
-    }
-    // Input level + recording
-    if (in) {
-        float pk = 0;
-        for (int i = 0; i < frames * 2; ++i) pk = std::max(pk, std::abs(in[i]));
-        m_inputPeak = std::max(pk, m_inputPeak.load() * 0.9f);
-        if (m_recording) {
-            std::lock_guard r(m_recMutex);
-            for (int i = 0; i < frames; ++i) { m_recL.push_back(in[i * 2]); m_recR.push_back(in[i * 2 + 1]); }
-        }
     }
     int done = 0;
     while (done < frames) {

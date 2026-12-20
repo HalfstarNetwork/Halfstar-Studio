@@ -39,7 +39,7 @@ public:
     bool isRunning() const { return m_device != nullptr; }
     float sampleRate() const { return m_sr; }
     QString deviceName() const { return m_deviceName; }
-    bool hasInput() const { return m_hasInput; }
+    bool hasInput() const { return m_captureDevice != nullptr; }
 
     // Transport
     void play();
@@ -86,8 +86,9 @@ public:
     };
     bool exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error);
 
-    // Called from the audio callback
-    void audioCallback(float* out, const float* in, int frames);
+    // Called from the audio callbacks
+    void audioCallback(float* out, int frames);
+    void captureCallback(const float* in, int frames);
 
 signals:
     void recordingFinished(int clipId);
@@ -125,10 +126,12 @@ private:
     double loopLength() const;
 
     Project& m_project;
-    ma_device* m_device = nullptr;
+    ma_device* m_device = nullptr;         // output (always open)
+    ma_device* m_captureDevice = nullptr;  // microphone (only while recording is armed)
+    bool openCapture();
+    void closeCapture();
     float m_sr = 48000.f;
     QString m_deviceName;
-    bool m_hasInput = false;
     QString m_lastError;
 
     std::atomic<bool> m_playing { false };
@@ -165,7 +168,6 @@ private:
     std::mutex m_recMutex;
     std::vector<float> m_recL, m_recR;
     std::atomic<float> m_inputPeak { 0.f };
-    const float* m_in = nullptr;
     void finishRecording();
 
     // Per-track capture during stem export

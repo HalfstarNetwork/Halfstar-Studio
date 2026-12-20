@@ -27,7 +27,7 @@ set_target_properties(qtadvanceddocking-qt6 PROPERTIES
 # ---------------------------------------------------------------------------
 FetchContent_Declare(miniaudio
     GIT_REPOSITORY https://github.com/mackron/miniaudio.git
-    GIT_TAG        0.11.22
+    GIT_TAG        0.11.26
     GIT_SHALLOW    ON
     SOURCE_SUBDIR  _no_cmake)
 FetchContent_MakeAvailable(miniaudio)

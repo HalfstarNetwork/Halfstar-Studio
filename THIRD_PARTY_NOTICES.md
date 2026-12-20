@@ -6,7 +6,7 @@ Halfstar Studio uses the following components. They are downloaded at build time
 |---|---|---|---|
 | Qt | 6.8.3 | LGPL v3 | https://www.qt.io/licensing |
 | Qt Advanced Docking System | 4.5.0 | LGPL v2.1 | https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System |
-| miniaudio | 0.11.22 | MIT-0 or public domain | https://github.com/mackron/miniaudio |
+| miniaudio | 0.11.26 | MIT-0 or public domain | https://github.com/mackron/miniaudio |
 | Signalsmith Stretch | 1.4.0 | MIT | https://github.com/Signalsmith-Audio/signalsmith-stretch |
 | Signalsmith Linear | 0.6.4 | MIT | https://github.com/Signalsmith-Audio/linear |
 | LAME | 3.100 | LGPL v2 | https://lame.sourceforge.io |
