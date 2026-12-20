@@ -43,6 +43,7 @@ ParamPanel::ParamPanel(const std::vector<ParamInfo>& infos, const QString& prefi
         }
         int col = 0, row = 0;
         const int perRow = 4;
+        grid->setContentsMargins(6, 4, 6, 4);
         for (int idx : groups[g]) {
             const ParamInfo& info = infos[size_t(idx)];
             const QString id = prefix + QString::number(idx);

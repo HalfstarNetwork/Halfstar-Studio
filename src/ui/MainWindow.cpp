@@ -74,7 +74,8 @@ ads::CDockWidget* MainWindow::addPanel(QWidget* w, const QString& title, const Q
     d->setWidget(w, ads::CDockWidget::ForceNoScrollArea);
     // Pas de fenêtres flottantes : tout reste rangé dans des onglets
     d->setFeature(ads::CDockWidget::DockWidgetFloatable, false);
-    d->setFeature(ads::CDockWidget::DockWidgetClosable, true);
+    // Pas de croix non plus : un débutant ne peut pas « perdre » un panneau (menu Affichage pour y revenir)
+    d->setFeature(ads::CDockWidget::DockWidgetClosable, false);
     m_panels << d;
     return d;
 }
@@ -85,6 +86,8 @@ void MainWindow::buildDocks() {
     ads::CDockManager::setConfigFlag(ads::CDockManager::AllTabsHaveCloseButton, false);
     ads::CDockManager::setConfigFlag(ads::CDockManager::DockAreaHasUndockButton, false);
     ads::CDockManager::setConfigFlag(ads::CDockManager::DockAreaHasTabsMenuButton, false);
+    ads::CDockManager::setConfigFlag(ads::CDockManager::DockAreaHasCloseButton, false);
+    ads::CDockManager::setConfigFlag(ads::CDockManager::ActiveTabHasCloseButton, false);
     ads::CDockManager::setConfigFlag(ads::CDockManager::EqualSplitOnInsertion, true);
     m_docks = new ads::CDockManager(this);
     m_docks->setStyleSheet(QString()); // le thème global s'applique
@@ -107,7 +110,7 @@ void MainWindow::buildDocks() {
     arrangement->setAsCurrentTab();
     sequencer->setAsCurrentTab();
     (void)left; (void)right;
-    m_docks->setSplitterSizes(left, { 250, 1000, 330 });
+    m_docks->setSplitterSizes(left, { 250, 960, 370 });
     m_docks->setSplitterSizes(center, { 520, 330 });
     m_defaultState = m_docks->saveState();
 

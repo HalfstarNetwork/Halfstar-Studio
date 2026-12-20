@@ -25,7 +25,9 @@ InspectorPanel::InspectorPanel(QWidget* parent) : QWidget(parent) {
     auto* scroll = new QScrollArea(this);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_content = new QWidget;
+    m_content->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_layout = new QVBoxLayout(m_content);
     m_layout->setContentsMargins(10, 10, 10, 10);
     m_layout->setSpacing(8);
@@ -94,7 +96,7 @@ void InspectorPanel::rebuild() {
             a.engine().liveNote(m_channel, root + idx, 0.f, false);
         });
         m_layout->addWidget(m_wave);
-        auto* row = new QHBoxLayout;
+        auto* row = new QVBoxLayout;
         auto* load = new QPushButton(QStringLiteral("Charger un sample…"), m_content);
         connect(load, &QPushButton::clicked, this, [this] {
             QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Choisir un sample"), App::kitDir(),
@@ -102,7 +104,7 @@ void InspectorPanel::rebuild() {
             if (!f.isEmpty()) loadSample(f);
         });
         row->addWidget(load);
-        auto* chop = new QPushButton(QStringLiteral("Tranches → pattern"), m_content);
+        auto* chop = new QPushButton(QStringLiteral("Écrire les tranches dans le pattern"), m_content);
         chop->setToolTip(QStringLiteral("Écrit les tranches dans le pattern courant, une par pas : point de départ idéal pour re-chopper une boucle"));
         connect(chop, &QPushButton::clicked, this, &InspectorPanel::fillPatternWithSlices);
         row->addWidget(chop);

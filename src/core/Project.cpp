@@ -177,44 +177,51 @@ void Project::setupTemplate(const QString& kitDir) {
         c.samplePath = QDir(kitDir).filePath(file);
         return c;
     };
-    Channel& kick = addDrum(QStringLiteral("Kick"), QStringLiteral("Kick.wav"));
-    Channel& clap = addDrum(QStringLiteral("Clap"), QStringLiteral("Clap.wav"));
-    Channel& hat = addDrum(QStringLiteral("Hi-hat"), QStringLiteral("Hat fermé.wav"));
-    Channel& ohat = addDrum(QStringLiteral("Open hat"), QStringLiteral("Hat ouvert.wav"));
-    ohat.volume = 0.6f;
-    Channel& b808 = addChannel(InstrumentType::Bass808, QStringLiteral("808"));
-    Channel& keys = addChannel(InstrumentType::Synth, QStringLiteral("Mélodie"));
-    for (auto& [idx, v] : synthPresets()[0].values) keys.params[size_t(idx)] = v;
-    keys.volume = 0.65f;
-    hat.volume = 0.6f;
+    // Attention : addChannel()/addPattern() agrandissent les vecteurs, on ne garde que des identifiants
+    const int kick = addDrum(QStringLiteral("Kick"), QStringLiteral("Kick.wav")).id;
+    const int clap = addDrum(QStringLiteral("Clap"), QStringLiteral("Clap.wav")).id;
+    const int hat = addDrum(QStringLiteral("Hi-hat"), QStringLiteral("Hat fermé.wav")).id;
+    const int ohat = addDrum(QStringLiteral("Open hat"), QStringLiteral("Hat ouvert.wav")).id;
+    const int b808 = addChannel(InstrumentType::Bass808, QStringLiteral("808")).id;
+    const int keys = addChannel(InstrumentType::Synth, QStringLiteral("Mélodie")).id;
+    for (auto& [idx, v] : synthPresets()[0].values) channel(keys)->params[size_t(idx)] = v;
+    channel(keys)->volume = 0.65f;
+    channel(hat)->volume = 0.6f;
+    channel(ohat)->volume = 0.6f;
 
     // Rythme trap/drill de base : kick, clap sur le 3e temps, hi-hats en croches
-    Pattern& p = patterns.front();
-    p.name = QStringLiteral("Beat");
-    auto step = [](int s) { return s * TICKS_PER_STEP; };
-    for (int s : { 0, 7, 10 }) p.notes[kick.id].push_back({ step(s), TICKS_PER_STEP, 60, 0.9f, 1, false });
-    for (int s : { 8 }) p.notes[clap.id].push_back({ step(s), TICKS_PER_STEP, 60, 0.85f, 1, false });
-    for (int s = 0; s < 16; s += 2) {
-        Note n { step(s), TICKS_PER_STEP, 60, s % 4 == 0 ? 0.8f : 0.6f, 1, false };
-        if (s == 14) n.roll = 3; // petit roll en fin de mesure
-        p.notes[hat.id].push_back(n);
+    const int beatId = patterns.front().id;
+    {
+        Pattern& p = patterns.front();
+        p.name = QStringLiteral("Beat");
+        auto step = [](int s) { return s * TICKS_PER_STEP; };
+        for (int s : { 0, 7, 10 }) p.notes[kick].push_back({ step(s), TICKS_PER_STEP, 60, 0.9f, 1, false });
+        p.notes[clap].push_back({ step(8), TICKS_PER_STEP, 60, 0.85f, 1, false });
+        for (int s = 0; s < 16; s += 2) {
+            Note n { step(s), TICKS_PER_STEP, 60, s % 4 == 0 ? 0.8f : 0.6f, 1, false };
+            if (s == 14) n.roll = 3; // petit roll en fin de mesure
+            p.notes[hat].push_back(n);
+        }
+        p.notes[ohat].push_back({ step(6), TICKS_PER_STEP, 60, 0.6f, 1, false });
     }
-    p.notes[ohat.id].push_back({ step(6), TICKS_PER_STEP, 60, 0.6f, 1, false });
 
-    Pattern& melo = addPattern();
-    melo.name = QStringLiteral("Mélodie + 808");
-    melo.lengthSteps = 64;
-    // Petite suite d'accords en La mineur : Am - F - C - G (arpèges)
-    const int chords[4][3] = { { 57, 60, 64 }, { 53, 57, 60 }, { 48, 52, 55 }, { 55, 59, 62 } };
-    for (int bar = 0; bar < 4; ++bar)
-        for (int i = 0; i < 8; ++i)
-            melo.notes[keys.id].push_back({ bar * TICKS_PER_BAR + i * 2 * TICKS_PER_STEP, 2 * TICKS_PER_STEP,
-                                           chords[bar][i % 3] + (i >= 3 && i < 6 ? 12 : 0), 0.7f, 1, false });
-    const int roots[4] = { 33, 29, 36, 31 };
-    for (int bar = 0; bar < 4; ++bar) {
-        melo.notes[b808.id].push_back({ bar * TICKS_PER_BAR, 6 * TICKS_PER_STEP, roots[bar], 0.9f, 1, false });
-        melo.notes[b808.id].push_back({ bar * TICKS_PER_BAR + 7 * TICKS_PER_STEP, 3 * TICKS_PER_STEP, roots[bar], 0.85f, 1, false });
-        melo.notes[b808.id].push_back({ bar * TICKS_PER_BAR + 10 * TICKS_PER_STEP, 6 * TICKS_PER_STEP, roots[bar] + 12, 0.85f, 1, true });
+    const int meloId = addPattern().id;
+    {
+        Pattern& melo = *pattern(meloId);
+        melo.name = QStringLiteral("Mélodie + 808");
+        melo.lengthSteps = 64;
+        // Petite suite d'accords en La mineur : Am - F - C - G (arpèges)
+        const int chords[4][3] = { { 57, 60, 64 }, { 53, 57, 60 }, { 48, 52, 55 }, { 55, 59, 62 } };
+        for (int bar = 0; bar < 4; ++bar)
+            for (int i = 0; i < 8; ++i)
+                melo.notes[keys].push_back({ bar * TICKS_PER_BAR + i * 2 * TICKS_PER_STEP, 2 * TICKS_PER_STEP,
+                                             chords[bar][i % 3] + (i >= 3 && i < 6 ? 12 : 0), 0.7f, 1, false });
+        const int roots[4] = { 33, 29, 36, 31 };
+        for (int bar = 0; bar < 4; ++bar) {
+            melo.notes[b808].push_back({ bar * TICKS_PER_BAR, 6 * TICKS_PER_STEP, roots[bar], 0.9f, 1, false });
+            melo.notes[b808].push_back({ bar * TICKS_PER_BAR + 7 * TICKS_PER_STEP, 3 * TICKS_PER_STEP, roots[bar], 0.85f, 1, false });
+            melo.notes[b808].push_back({ bar * TICKS_PER_BAR + 10 * TICKS_PER_STEP, 6 * TICKS_PER_STEP, roots[bar] + 12, 0.85f, 1, true });
+        }
     }
 
     lanes[0].name = QStringLiteral("Batterie");
@@ -223,12 +230,12 @@ void Project::setupTemplate(const QString& kitDir) {
     lanes[2].mixerTrack = firstFreeMixerTrack();
     mixer[size_t(lanes[2].mixerTrack)].name = QStringLiteral("Voix");
     for (int bar = 0; bar < 8; ++bar) {
-        Clip c; c.id = newId(); c.type = ClipType::Pattern; c.lane = 0; c.patternId = p.id;
+        Clip c; c.id = newId(); c.type = ClipType::Pattern; c.lane = 0; c.patternId = beatId;
         c.start = bar * TICKS_PER_BAR; c.length = TICKS_PER_BAR;
         clips.push_back(c);
     }
     for (int i = 0; i < 2; ++i) {
-        Clip c; c.id = newId(); c.type = ClipType::Pattern; c.lane = 1; c.patternId = melo.id;
+        Clip c; c.id = newId(); c.type = ClipType::Pattern; c.lane = 1; c.patternId = meloId;
         c.start = i * 4 * TICKS_PER_BAR; c.length = 4 * TICKS_PER_BAR;
         clips.push_back(c);
     }
