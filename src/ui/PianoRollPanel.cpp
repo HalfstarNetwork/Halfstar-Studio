@@ -66,7 +66,14 @@ QSize PianoRollCanvas::sizeHint() const {
     int len = p ? p->length : TICKS_PER_BAR;
     if (p) for (auto& n : p->notes) len = std::max(len, n.start + n.length);
     len = std::max(len + TICKS_PER_BAR, 4 * TICKS_PER_BAR);
-    return { int(KEYS_W + len * pxPerTick) + 40, 128 * KEY_H };
+    const int viewW = parentWidget() ? parentWidget()->width() : 0;   // fill the view
+    return { std::max(int(KEYS_W + len * pxPerTick) + 40, viewW), 128 * KEY_H };
+}
+
+void PianoRollCanvas::enterEvent(QEnterEvent* e) {
+    QWidget::enterEvent(e);
+    emit App::get().statusMessage(QStringLiteral("Click: add/move · Right edge: length · Right click: delete · Shift+drag: select · "
+                                                 "Ctrl+C/V/D: copy/paste/duplicate · ↑↓: transpose · Double-click: slide"));
 }
 
 std::vector<Note>* PianoRollCanvas::notes() {
@@ -192,15 +199,28 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
         if (!r.intersects(vis)) continue;
         const bool black = isBlack(key);
         const bool inScale = pr.scale != ScaleType::None && noteInScale(key, pr.scaleRoot, pr.scale);
-        p.fillRect(r, black ? QColor("#26272c") : QColor("#c9cad1"));
+        const QColor ivory = t.dark ? QColor(0xe4, 0xe5, 0xe9) : QColor(0xff, 0xff, 0xff);
+        const QColor ebony = t.dark ? QColor(0x1d, 0x1e, 0x21) : QColor(0x2c, 0x2d, 0x31);
+        const QColor seam = t.dark ? QColor(0xa8, 0xaa, 0xb2) : QColor(0xc9, 0xcc, 0xd3);
+        // white keys fill the whole width, black keys cover 62% of it
+        p.fillRect(r, ivory);
+        if (black) {
+            const QRectF bk(kx, r.top(), KEYS_W * 0.62, KEY_H);
+            p.fillRect(bk, ebony);
+            p.setPen(seam);
+            p.drawLine(QPointF(kx + KEYS_W * 0.62, r.center().y()), QPointF(kx + KEYS_W, r.center().y()));
+        }
+        const int k = key % 12;
+        if (k == 0 || k == 5) {   // seams below C and F (between B|C and E|F)
+            p.setPen(seam);
+            p.drawLine(QPointF(kx, r.bottom()), QPointF(kx + KEYS_W, r.bottom()));
+        }
         if (inScale) p.fillRect(QRectF(kx + KEYS_W - 3, r.top() + 1, 3, KEY_H - 1), QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 170));
-        if (key == m_previewKey) p.fillRect(r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 140));
-        p.setPen(black ? QColor("#1b1c20") : QColor("#a9aab2"));
-        p.drawLine(QPointF(kx, r.bottom()), QPointF(kx + KEYS_W, r.bottom()));
-        if (key % 12 == 0 || key % 12 == pr.scaleRoot % 12) {
-            p.setPen(black ? QColor("#c9cad1") : QColor("#3a3b42"));
-            QFont f = p.font(); f.setPointSizeF(7.5); f.setBold(key % 12 == 0); p.setFont(f);
-            p.drawText(r.adjusted(4, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, noteName(key));
+        if (key == m_previewKey) p.fillRect(black ? QRectF(kx, r.top(), KEYS_W * 0.62, KEY_H) : r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 150));
+        if (k == 0) {
+            p.setPen(QColor(0x6c, 0x70, 0x7e));
+            QFont f = p.font(); f.setPointSizeF(7); f.setBold(false); p.setFont(f);
+            p.drawText(r.adjusted(0, 0, -6, 0), Qt::AlignVCenter | Qt::AlignRight, noteName(key));
         }
     }
     p.setPen(t.border);
@@ -450,10 +470,13 @@ void VelocityLane::paintEvent(QPaintEvent*) {
     const auto& t = Theme::c();
     auto& a = App::get();
     QPainter p(this);
-    p.fillRect(rect(), t.window);
+    p.fillRect(rect(), t.field);
     p.fillRect(QRect(0, 0, PianoRollCanvas::KEYS_W, height()), t.panel);
+    p.setPen(t.border);
+    p.drawLine(0, 0, width(), 0);
+    p.drawLine(PianoRollCanvas::KEYS_W, 0, PianoRollCanvas::KEYS_W, height());
     p.setPen(t.textDim);
-    QFont f = p.font(); f.setPointSizeF(8); p.setFont(f);
+    QFont f = p.font(); f.setPointSizeF(7.5); p.setFont(f);
     p.drawText(QRect(4, 0, PianoRollCanvas::KEYS_W - 6, height()), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("Velocity"));
     auto g = a.project().lock();
     Pattern* pat = currentPattern();
@@ -500,10 +523,13 @@ void VelocityLane::mouseReleaseEvent(QMouseEvent*) { if (m_changed) App::get().c
 PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     auto& a = App::get();
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(8, 8, 8, 8);
-    root->setSpacing(6);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
-    auto* bar = new QHBoxLayout;
+    auto* barFrame = new QFrame(this);
+    barFrame->setProperty("toolbar", true);
+    auto* bar = new QHBoxLayout(barFrame);
+    bar->setContentsMargins(10, 5, 8, 5);
     m_channelLabel = new QLabel(this);
     m_channelLabel->setProperty("title", true);
     bar->addWidget(m_channelLabel);
@@ -597,7 +623,7 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     zoomOut->setToolTip(QStringLiteral("Zoom out")); zoomIn->setToolTip(QStringLiteral("Zoom in"));
     bar->addWidget(zoomOut);
     bar->addWidget(zoomIn);
-    root->addLayout(bar);
+    root->addWidget(barFrame);
 
     m_scroll = new QScrollArea(this);
     m_scroll->setFrameShape(QFrame::NoFrame);
@@ -609,10 +635,6 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     m_velocity = new VelocityLane(m_canvas);
     root->addWidget(m_velocity);
 
-    auto* help = new QLabel(QStringLiteral("Click: add/move · Right edge: length · Right click: delete · Shift+drag: select · "
-                                           "Ctrl+C/V/D: copy/paste/duplicate · ↑↓: transpose · Double-click: slide"), this);
-    help->setProperty("dim", true);
-    root->addWidget(help);
 
     connect(m_scroll->horizontalScrollBar(), &QScrollBar::valueChanged, this, [this](int v) {
         m_canvas->scrollX = v;
@@ -676,8 +698,10 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
 }
 
 bool PianoRollPanel::eventFilter(QObject* o, QEvent* e) {
-    if (o == m_scroll && (e->type() == QEvent::Resize || e->type() == QEvent::Move))
+    if (o == m_scroll && (e->type() == QEvent::Resize || e->type() == QEvent::Move)) {
         m_empty->setGeometry(m_scroll->geometry());
+        m_canvas->resize(m_canvas->sizeHint());
+    }
     return QWidget::eventFilter(o, e);
 }
 

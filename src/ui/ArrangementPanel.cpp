@@ -61,7 +61,9 @@ QSize ArrangementCanvas::sizeHint() const {
     auto g = a.project().lock();
     const int len = std::max(a.project().songLengthTicks() + 16 * TICKS_PER_BAR, 64 * TICKS_PER_BAR);
     const double bottom = m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h;
-    return { int(xOf(len)), int(bottom) + LANE_H };
+    // fill the visible area so lanes, grid and headers reach the bottom
+    const int viewH = parentWidget() ? parentWidget()->height() : 0;
+    return { int(xOf(len)), std::max(int(bottom) + LANE_H, viewH) };
 }
 
 int ArrangementCanvas::rowAt(double y) const {
@@ -127,23 +129,37 @@ void ArrangementCanvas::drawClip(QPainter& p, const Clip& c, bool selected) {
         break;
     }
     }
+    // Clip: a solid title band in the track colour over a tinted body
+    const double band = std::min(15.0, r.height() * 0.4);
     QColor body = col;
-    body.setAlpha(t.dark ? 56 : 70);
+    body.setAlpha(t.dark ? 46 : 52);
+    const QColor bandCol = t.dark ? col.darker(115) : col;
     p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(selected ? QPen(t.text, 1.5) : QPen(QColor(col.red(), col.green(), col.blue(), 160), 1));
+    QPainterPath shape;
+    shape.addRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+    p.setPen(Qt::NoPen);
     p.setBrush(body);
-    p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+    p.drawPath(shape);
+    p.save();
+    p.setClipPath(shape);
+    p.fillRect(QRectF(r.left(), r.top(), r.width(), band), bandCol);
+    p.restore();
+    p.setBrush(Qt::NoBrush);
+    p.setPen(selected ? QPen(t.dark ? QColor(255, 255, 255) : QColor(0x1f, 0x20, 0x23), 1.5) : QPen(bandCol, 1));
+    p.drawPath(shape);
     p.setRenderHint(QPainter::Antialiasing, false);
     QFont f = p.font();
-    f.setPointSizeF(8);
+    f.setPointSizeF(7.5);
+    f.setWeight(QFont::DemiBold);
     p.setFont(f);
-    p.setPen(t.text);
+    const int luma = (bandCol.red() * 299 + bandCol.green() * 587 + bandCol.blue() * 114) / 1000;
+    p.setPen(luma > 150 ? QColor(0x1d, 0x1d, 0x1f) : QColor(255, 255, 255));
     QString label = title;
     if (links > 1) label += QStringLiteral("  ⟳%1").arg(links);
-    p.drawText(QRectF(r.left() + 6, r.top() + 1, r.width() - 10, 16), Qt::AlignVCenter | Qt::AlignLeft,
-               p.fontMetrics().elidedText(label, Qt::ElideRight, int(r.width() - 10)));
+    p.drawText(QRectF(r.left() + 5, r.top(), r.width() - 8, band), Qt::AlignVCenter | Qt::AlignLeft,
+               p.fontMetrics().elidedText(label, Qt::ElideRight, int(r.width() - 8)));
 
-    const QRectF inner(r.left() + 2, r.top() + 17, r.width() - 4, r.height() - 19);
+    const QRectF inner(r.left() + 2, r.top() + band + 3, r.width() - 4, r.height() - band - 5);
     p.save();
     p.setClipRect(inner);
     if (c.type == ClipType::Notes) {
@@ -154,7 +170,7 @@ void ArrangementCanvas::drawClip(QPainter& p, const Clip& c, bool selected) {
             const double range = std::max(6, hi - lo + 1);
             const int plen = std::max(TICKS_PER_STEP, pat->length);
             p.setPen(Qt::NoPen);
-            p.setBrush(t.dark ? col.lighter(130) : col.darker(135));
+            p.setBrush(t.dark ? col.lighter(140) : col.darker(140));
             for (int rep = 0; rep * plen < c.length + c.offset; ++rep)
                 for (auto& n : pat->notes) {
                     const int st = rep * plen + n.start - c.offset;
@@ -223,7 +239,7 @@ void ArrangementCanvas::drawHeader(QPainter& p, const Row& row, double hx) {
         p.drawText(QRectF(hx + HEADER_W - 22, row.y, 16, row.h), Qt::AlignCenter, QStringLiteral("×"));
         return;
     }
-    p.fillRect(QRectF(hx, r.top() + 4, 3, row.h - 8), tr->color);
+    p.fillRect(QRectF(hx, r.top(), 4, row.h), tr->color);
     f.setPointSizeF(9);
     f.setWeight(sel ? QFont::DemiBold : QFont::Normal);
     p.setFont(f);
@@ -240,11 +256,12 @@ void ArrangementCanvas::drawHeader(QPainter& p, const Row& row, double hx) {
     const QString labels[] = { QStringLiteral("M"), QStringLiteral("S") };
     const bool states[] = { tr->muted, tr->solo };
     for (int i = 0; i < 2; ++i) {
-        const QRectF b(hx + HEADER_W - 50 + i * 22, r.top() + 8, 18, 18);
-        p.setPen(QPen(states[i] ? t.accent : t.border, 1));
-        p.setBrush(states[i] ? QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 50) : t.raised);
-        p.drawRoundedRect(b, 4, 4);
-        p.setPen(states[i] ? t.accent : t.textDim);
+        const QRectF b(hx + HEADER_W - 50 + i * 22, r.top() + 8, 19, 17);
+        const QColor on = i == 0 ? QColor(0xe5, 0xa7, 0x2b) : QColor(0x3b, 0x8d, 0xe0);
+        p.setPen(QPen(states[i] ? on : t.border, 1));
+        p.setBrush(states[i] ? on : t.raised);
+        p.drawRoundedRect(b.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+        p.setPen(states[i] ? (i == 0 ? QColor(0x1d, 0x1d, 0x1f) : QColor(255, 255, 255)) : t.textDim);
         QFont bf = f;
         bf.setWeight(QFont::DemiBold);
         p.setFont(bf);
@@ -266,7 +283,7 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
         const QRectF r(HEADER_W, row.y, width() - HEADER_W, row.h);
         if (!r.intersects(vis)) continue;
         if (!row.param.isEmpty()) p.fillRect(r, t.dark ? t.field.darker(108) : t.panelAlt);
-        if (row.param.isEmpty() && row.track == a.selectedTrack()) p.fillRect(r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 10));
+        if (row.param.isEmpty() && row.track == a.selectedTrack()) p.fillRect(r, t.dark ? QColor(255, 255, 255, 6) : QColor(0, 0, 0, 8));
         p.setPen(t.border);
         p.drawLine(r.bottomLeft(), r.bottomRight());
     }
@@ -274,13 +291,17 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
     for (int tick = 0; xOf(tick) < width(); tick += PPQ) {
         const double x = xOf(tick);
         if (x < vis.left() - 1 || x > vis.right() + 1) continue;
-        if (tick % TICKS_PER_BAR != 0 && pxPerTick < 0.08) continue;
+        if (tick % TICKS_PER_BAR != 0 && pxPerTick * PPQ < 18) continue;   // beats only when there is room
         p.setPen(tick % TICKS_PER_BAR == 0 ? t.gridMajor : t.gridMinor);
         p.drawLine(QPointF(x, RULER_H), QPointF(x, height()));
     }
     // Loop section
-    const QColor loopTint(t.accent.red(), t.accent.green(), t.accent.blue(), pr.looping ? 16 : 6);
-    p.fillRect(QRectF(xOf(pr.loopStart), RULER_H, (pr.loopEnd - pr.loopStart) * pxPerTick, height()), loopTint);
+    // Outside the loop section is shaded slightly when looping
+    if (pr.looping) {
+        const QColor shade = t.dark ? QColor(0, 0, 0, 40) : QColor(0, 0, 0, 14);
+        p.fillRect(QRectF(HEADER_W, RULER_H, std::max(0.0, xOf(pr.loopStart) - HEADER_W), height()), shade);
+        p.fillRect(QRectF(xOf(pr.loopEnd), RULER_H, width(), height()), shade);
+    }
     // Clips
     for (auto& c : pr.clips) {
         const QRectF r = clipRect(c);
@@ -327,6 +348,10 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
     const int hx = scrollX;
     for (const Row& row : m_rows)
         if (QRectF(hx, row.y, HEADER_W, row.h).intersects(vis)) drawHeader(p, row, hx);
+    {
+        const double bottom = m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h;
+        p.fillRect(QRectF(hx, bottom, HEADER_W, height() - bottom), t.panel);
+    }
     p.fillRect(QRectF(hx, ry, HEADER_W, RULER_H), t.panel);
     p.setPen(t.border);
     p.drawLine(QPointF(hx, ry + RULER_H - 0.5), QPointF(hx + HEADER_W, ry + RULER_H - 0.5));
@@ -336,6 +361,11 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
         p.drawText(QRectF(hx + HEADER_W + 20, ry + RULER_H + 20, 520, 60), Qt::AlignLeft | Qt::TextWordWrap,
                    QStringLiteral("No track yet. Use “+ Track” above, or drop sounds from the Browser here."));
     }
+}
+
+void ArrangementPanel::resizeEvent(QResizeEvent* e) {
+    QWidget::resizeEvent(e);
+    m_canvas->resize(m_canvas->sizeHint());
 }
 
 void ArrangementCanvas::splitClip(int clipId, int tick) {

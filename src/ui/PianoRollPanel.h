@@ -37,6 +37,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent*) override;
     void mouseDoubleClickEvent(QMouseEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
+    void enterEvent(QEnterEvent*) override;
 
 private:
     enum class Drag { None, Move, Resize, Select, Erase, Keyboard };

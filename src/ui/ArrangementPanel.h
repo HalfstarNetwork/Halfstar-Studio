@@ -79,6 +79,9 @@ public:
     int snapTicks() const;
     int snap(double tick) const;
 
+protected:
+    void resizeEvent(QResizeEvent* e) override;
+
 private:
     ArrangementCanvas* m_canvas;
     QScrollArea* m_scroll;
