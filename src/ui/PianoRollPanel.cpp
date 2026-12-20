@@ -1,5 +1,6 @@
 #include "PianoRollPanel.h"
 #include "SequencerPanel.h"
+#include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
 #include "widgets/Meter.h"
@@ -95,9 +96,9 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
     for (int key = 0; key < 128; ++key) {
         QRectF r(KEYS_W, yOf(key), width() - KEYS_W, KEY_H);
         if (!r.intersects(vis)) continue;
-        QColor c = isBlack(key) ? t.panelAlt.darker(t.dark ? 115 : 103) : t.panel;
+        QColor c = isBlack(key) ? (t.dark ? t.panel.darker(112) : t.panelAlt) : t.panel;
         if (pr.scale != ScaleType::None && noteInScale(key, pr.scaleRoot, pr.scale))
-            c = t.dark ? c.lighter(118) : c.darker(104);
+            c = t.dark ? c.lighter(112) : c.darker(103);
         p.fillRect(r, c);
         if (key % 12 == 0) { p.setPen(t.gridMajor); p.drawLine(QPointF(KEYS_W, r.bottom()), QPointF(width(), r.bottom())); }
     }
@@ -136,9 +137,9 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
                 const bool sel = selection.count(int(i));
                 QColor c = col;
                 c.setAlphaF(0.55 + 0.45 * n.velocity);
-                p.setPen(sel ? QPen(t.text, 1.5) : QPen(col.darker(160), 1));
+                p.setPen(sel ? QPen(t.text, 1.2) : QPen(col.darker(150), 1));
                 p.setBrush(c);
-                p.drawRoundedRect(r, 3, 3);
+                p.drawRoundedRect(r, 2, 2);
                 if (n.slide) {
                     p.setPen(QPen(t.window, 1.5));
                     p.drawLine(QPointF(r.left() + 3, r.bottom() - 3), QPointF(r.left() + 10, r.top() + 3));
@@ -174,13 +175,13 @@ void PianoRollCanvas::paintEvent(QPaintEvent* ev) {
         if (!r.intersects(vis)) continue;
         const bool black = isBlack(key);
         const bool inScale = pr.scale != ScaleType::None && noteInScale(key, pr.scaleRoot, pr.scale);
-        p.fillRect(r, black ? QColor("#1c1c22") : QColor("#e9e9ee"));
-        if (inScale) p.fillRect(QRectF(kx + KEYS_W - 5, r.top(), 5, KEY_H), t.accent);
+        p.fillRect(r, black ? QColor("#26272c") : QColor("#c9cad1"));
+        if (inScale) p.fillRect(QRectF(kx + KEYS_W - 3, r.top() + 1, 3, KEY_H - 1), QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 170));
         if (key == m_previewKey) p.fillRect(r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 140));
-        p.setPen(QColor("#888"));
+        p.setPen(black ? QColor("#1b1c20") : QColor("#a9aab2"));
         p.drawLine(QPointF(kx, r.bottom()), QPointF(kx + KEYS_W, r.bottom()));
         if (key % 12 == 0 || key % 12 == pr.scaleRoot % 12) {
-            p.setPen(black ? QColor("#ddd") : QColor("#333"));
+            p.setPen(black ? QColor("#c9cad1") : QColor("#3a3b42"));
             QFont f = p.font(); f.setPointSizeF(7.5); f.setBold(key % 12 == 0); p.setFont(f);
             p.drawText(r.adjusted(4, 0, -8, 0), Qt::AlignVCenter | Qt::AlignLeft, noteName(key));
         }
@@ -506,8 +507,8 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     m_slide->setToolTip(QStringLiteral("Les nouvelles notes glissent depuis la précédente (808). Double-clic sur une note pour basculer."));
     bar->addWidget(m_slide);
     bar->addStretch(1);
-    auto* zoomOut = new QToolButton(this); zoomOut->setText(QStringLiteral("−"));
-    auto* zoomIn = new QToolButton(this); zoomIn->setText(QStringLiteral("+"));
+    auto* zoomOut = new QToolButton(this); zoomOut->setIcon(Icons::get(Icons::Id::ZoomOut)); zoomOut->setProperty("flat", true);
+    auto* zoomIn = new QToolButton(this); zoomIn->setIcon(Icons::get(Icons::Id::ZoomIn)); zoomIn->setProperty("flat", true);
     zoomOut->setToolTip(QStringLiteral("Dézoomer")); zoomIn->setToolTip(QStringLiteral("Zoomer"));
     bar->addWidget(zoomOut);
     bar->addWidget(zoomIn);

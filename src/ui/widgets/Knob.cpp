@@ -18,7 +18,7 @@ Knob::Knob(QWidget* parent) : QWidget(parent) {
     connect(&Theme::instance(), &Theme::changed, this, qOverload<>(&QWidget::update));
 }
 
-QSize Knob::sizeHint() const { return m_compact ? QSize(30, 30) : QSize(62, 74); }
+QSize Knob::sizeHint() const { return m_compact ? QSize(26, 26) : QSize(64, 66); }
 
 void Knob::bind(const QString& paramId, const QString& label) {
     m_paramId = paramId;
@@ -78,35 +78,35 @@ void Knob::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const QColor col = m_color.isValid() ? m_color : t.accent;
-    const int d = m_compact ? std::min(width(), height()) - 4 : std::min(width() - 14, 40);
+    const int d = m_compact ? std::min(width(), height()) - 2 : std::min(width() - 22, 36);
     QRectF r((width() - d) / 2.0, m_compact ? (height() - d) / 2.0 : 4.0, d, d);
 
     const float startA = 225.f, span = -270.f;
     const bool bipolar = m_info.min < 0 && m_info.max > 0;
     const float n = norm();
-    QPen track(t.raised.lighter(t.dark ? 150 : 95), m_compact ? 3 : 4, Qt::SolidLine, Qt::RoundCap);
+    QPen track(t.dark ? t.border.lighter(115) : t.border, m_compact ? 2.5 : 3, Qt::SolidLine, Qt::RoundCap);
     p.setPen(track);
     p.drawArc(r.adjusted(3, 3, -3, -3), int(startA * 16), int(span * 16));
 
-    QPen val(col, m_compact ? 3 : 4, Qt::SolidLine, Qt::RoundCap);
+    QPen val(col, m_compact ? 2.5 : 3, Qt::SolidLine, Qt::RoundCap);
     p.setPen(val);
     float from = bipolar ? 0.5f : 0.f;
     p.drawArc(r.adjusted(3, 3, -3, -3), int((startA + span * from) * 16), int(span * (n - from) * 16));
 
     // corps
-    QRectF body = r.adjusted(d * 0.22, d * 0.22, -d * 0.22, -d * 0.22);
-    p.setPen(Qt::NoPen);
-    p.setBrush(t.raised);
+    QRectF body = r.adjusted(d * 0.2, d * 0.2, -d * 0.2, -d * 0.2);
+    p.setPen(QPen(t.border, 1));
+    p.setBrush(t.dark ? t.raised.lighter(108) : t.raised);
     p.drawEllipse(body);
     float a = (startA + span * n) * float(M_PI) / 180.f;
     QPointF c = body.center();
     float rr = float(body.width()) * 0.42f;
-    p.setPen(QPen(t.text, 2, Qt::SolidLine, Qt::RoundCap));
-    p.drawLine(c, c + QPointF(std::cos(a) * rr, -std::sin(a) * rr));
+    p.setPen(QPen(t.text, 1.6, Qt::SolidLine, Qt::RoundCap));
+    p.drawLine(c + QPointF(std::cos(a) * rr * 0.35, -std::sin(a) * rr * 0.35), c + QPointF(std::cos(a) * rr, -std::sin(a) * rr));
 
     if (!m_compact) {
         p.setPen(m_dragging ? t.text : t.textDim);
-        QFont f = font(); f.setPointSizeF(8); p.setFont(f);
+        QFont f = font(); f.setPointSizeF(7.5); p.setFont(f);
         QString txt = m_dragging ? m_info.format(m_value) : m_label;
         p.drawText(QRect(0, int(r.bottom()) + 2, width(), 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
                    fontMetrics().elidedText(txt, Qt::ElideRight, width() * 2));

@@ -17,6 +17,7 @@ public:
 
 private:
     void rebuildPatterns();
+    void applyStyle();
     QToolButton* m_play;
     QToolButton* m_stop;
     QToolButton* m_rec;

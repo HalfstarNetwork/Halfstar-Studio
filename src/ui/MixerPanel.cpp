@@ -1,4 +1,5 @@
 #include "MixerPanel.h"
+#include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
 #include "vst/PluginHost.h"
@@ -72,7 +73,10 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     fl->addWidget(m_fxTitle);
     auto* row = new QHBoxLayout;
     auto* add = new QToolButton(fx);
-    add->setText(QStringLiteral("+ Effet"));
+    add->setText(QStringLiteral("Effet"));
+    add->setIcon(Icons::get(Icons::Id::Plus));
+    add->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    add->setIconSize(QSize(13, 13));
     add->setPopupMode(QToolButton::InstantPopup);
     auto* menu = new QMenu(add);
     for (int t = 0; t < int(EffectType::Count); ++t) {
@@ -133,9 +137,10 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     });
     add->setMenu(menu);
     row->addWidget(add);
-    auto* up = new QToolButton(fx); up->setText(QStringLiteral("↑")); up->setToolTip(QStringLiteral("Monter l'effet"));
-    auto* down = new QToolButton(fx); down->setText(QStringLiteral("↓")); down->setToolTip(QStringLiteral("Descendre l'effet"));
-    auto* rem = new QToolButton(fx); rem->setText(QStringLiteral("Retirer"));
+    auto* up = new QToolButton(fx); up->setIcon(Icons::get(Icons::Id::Up)); up->setToolTip(QStringLiteral("Monter l'effet"));
+    auto* down = new QToolButton(fx); down->setIcon(Icons::get(Icons::Id::Down)); down->setToolTip(QStringLiteral("Descendre l'effet"));
+    auto* rem = new QToolButton(fx); rem->setIcon(Icons::get(Icons::Id::Trash)); rem->setToolTip(QStringLiteral("Retirer l'effet"));
+    for (auto* b : { up, down, rem }) b->setProperty("flat", true);
     row->addWidget(up);
     row->addWidget(down);
     row->addStretch(1);
@@ -221,8 +226,8 @@ QWidget* MixerPanel::makeStrip(int track) {
     f->setObjectName("strip");
     f->setFixedWidth(track == 0 ? 84 : 70);
     const bool sel = a.selectedTrack() == track;
-    f->setStyleSheet(QStringLiteral("#strip{background:%1;border:1px solid %2;border-radius:6px;border-top:3px solid %3;}")
-                         .arg((sel ? t.raised : t.panelAlt).name(), (sel ? t.accent : t.border).name(), color.name()));
+    f->setStyleSheet(QStringLiteral("#strip{background:%1;border:1px solid %2;border-radius:3px;border-top:2px solid %3;}")
+                         .arg((sel ? t.raised : t.panelAlt).name(), (sel ? QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 160) : t.border).name(QColor::HexArgb), color.name()));
     auto* l = new QVBoxLayout(f);
     l->setContentsMargins(4, 6, 4, 6);
     l->setSpacing(4);
@@ -250,9 +255,9 @@ QWidget* MixerPanel::makeStrip(int track) {
         fader->setValue(int(a.project().mixer[size_t(track)].volume * 1000));
     }
     fader->setToolTip(QStringLiteral("Volume (double-clic sur le nom pour renommer)"));
-    fader->setStyleSheet(QStringLiteral("QSlider::groove:vertical{width:4px;background:%1;border-radius:2px;}"
-                                        "QSlider::handle:vertical{height:22px;width:22px;margin:0 -9px;background:%2;border-radius:4px;border:1px solid %3;}")
-                             .arg(t.border.name(), t.text.name(), t.border.name()));
+    fader->setStyleSheet(QStringLiteral("QSlider::groove:vertical{width:3px;background:%1;border-radius:1px;}"
+                                        "QSlider::handle:vertical{height:10px;width:20px;margin:0 -9px;background:%2;border-radius:2px;border:1px solid %3;}")
+                             .arg(t.window.name(), t.text.name(), t.border.name()));
     connect(fader, &QSlider::valueChanged, f, [track](int v) {
         auto& a = App::get();
         auto g = a.project().lock();
@@ -273,7 +278,7 @@ QWidget* MixerPanel::makeStrip(int track) {
     m->setCheckable(true);
     m->setChecked(muted);
     m->setToolTip(QStringLiteral("Muet"));
-    m->setFixedSize(26, 22);
+    m->setFixedSize(24, 20);
     connect(m, &QToolButton::toggled, f, [track](bool on) {
         auto& a = App::get();
         { auto g = a.project().lock(); a.project().mixer[size_t(track)].muted = on; }
@@ -286,7 +291,7 @@ QWidget* MixerPanel::makeStrip(int track) {
         s->setCheckable(true);
         s->setChecked(solo);
         s->setToolTip(QStringLiteral("Solo"));
-        s->setFixedSize(26, 22);
+        s->setFixedSize(24, 20);
         connect(s, &QToolButton::toggled, f, [track](bool on) {
             auto& a = App::get();
             { auto g = a.project().lock(); a.project().mixer[size_t(track)].solo = on; }

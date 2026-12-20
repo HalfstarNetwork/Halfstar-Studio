@@ -1,5 +1,6 @@
 #include "SequencerPanel.h"
 #include "BrowserPanel.h"
+#include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
 #include "widgets/Knob.h"
@@ -25,8 +26,8 @@
 
 namespace halfstar {
 
-static constexpr int STEP_W = 26;
-static constexpr int ROW_H = 34;
+static constexpr int STEP_W = 24;
+static constexpr int ROW_H = 30;
 static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
 
 // ---------------------------------------------------------------------------
@@ -104,31 +105,35 @@ void StepRow::paintEvent(QPaintEvent*) {
         playStep = int(a.engine().positionTicks()) / TICKS_PER_STEP;
 
     for (int s = 0; s < p->lengthSteps; ++s) {
-        QRectF r(4 + s * STEP_W + 1, 4, STEP_W - 3, ROW_H - 8);
+        // petit espace supplémentaire entre chaque groupe de 4 pas (lecture des temps)
+        QRectF r(4 + s * STEP_W + 1, 5, STEP_W - 3, ROW_H - 10);
         const bool strong = (s / 4) % 2 == 0;
         const Note* on = nullptr;
         for (auto& n : notes) if (n.start == s * TICKS_PER_STEP) { on = &n; break; }
-        QColor bg = on ? col : (strong ? t.stepOffAlt : t.stepOff);
-        if (on) bg.setAlphaF(0.45 + 0.55 * on->velocity);
         pa.setPen(Qt::NoPen);
-        pa.setBrush(bg);
-        pa.drawRoundedRect(r, 4, 4);
+        if (on) {
+            QColor c = col;
+            c.setAlphaF(0.55 + 0.45 * on->velocity);
+            pa.setBrush(c);
+        } else {
+            pa.setBrush(strong ? t.stepOffAlt : t.stepOff);
+        }
+        pa.drawRoundedRect(r, 2.5, 2.5);
+        if (on) {
+            // liseré clair en haut pour un rendu net
+            pa.setBrush(QColor(255, 255, 255, 40));
+            pa.drawRoundedRect(QRectF(r.left(), r.top(), r.width(), 2), 1, 1);
+        }
         if (s == playStep) {
-            pa.setBrush(Qt::NoBrush);
-            pa.setPen(QPen(t.text, 1.5));
-            pa.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+            pa.setBrush(QColor(255, 255, 255, on ? 70 : 28));
+            pa.drawRoundedRect(r, 2.5, 2.5);
         }
         if (on && on->roll > 1) {
-            // petites barres = nombre de répétitions
-            pa.setPen(Qt::NoPen);
-            pa.setBrush(t.window);
+            pa.setBrush(QColor(0, 0, 0, 120));
             const int n = on->roll;
-            const qreal w = (r.width() - 6) / n;
+            const qreal w = (r.width() - 4) / n;
             for (int k = 0; k < n; ++k)
-                pa.drawRect(QRectF(r.left() + 3 + k * w + 0.5, r.bottom() - 7, std::max(1.0, w - 1.5), 4));
-            pa.setPen(t.window);
-            QFont f = pa.font(); f.setPointSizeF(7); f.setBold(true); pa.setFont(f);
-            pa.drawText(r.adjusted(0, 1, 0, -8), Qt::AlignCenter, QStringLiteral("x%1").arg(n));
+                pa.drawRect(QRectF(r.left() + 2 + k * w + 0.5, r.bottom() - 4, std::max(1.0, w - 1.5), 2));
         }
     }
     // notes hors grille (posées au piano roll) : petits traits
@@ -217,8 +222,8 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
     setAcceptDrops(true);
     auto& a = App::get();
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(8, 8, 8, 8);
-    root->setSpacing(6);
+    root->setContentsMargins(10, 8, 10, 8);
+    root->setSpacing(8);
 
     // En-tête : pattern courant
     auto* head = new QHBoxLayout;
@@ -227,9 +232,9 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
     m_name->setMaximumWidth(180);
     m_name->setToolTip(QStringLiteral("Nom du pattern"));
     head->addWidget(m_name);
-    auto* newPat = new QPushButton(QStringLiteral("+ Pattern"), this);
+    auto* newPat = new QPushButton(Icons::get(Icons::Id::Plus), QStringLiteral("Pattern"), this);
     newPat->setToolTip(QStringLiteral("Créer un nouveau pattern vide"));
-    auto* dupPat = new QPushButton(QStringLiteral("Dupliquer"), this);
+    auto* dupPat = new QPushButton(Icons::get(Icons::Id::Copy), QStringLiteral("Dupliquer"), this);
     dupPat->setToolTip(QStringLiteral("Copier ce pattern (pour faire une variation)"));
     head->addWidget(newPat);
     head->addWidget(dupPat);
@@ -248,11 +253,16 @@ SequencerPanel::SequencerPanel(QWidget* parent) : QWidget(parent) {
     m_swing->setInfo(sw, QStringLiteral("Swing"));
     m_swing->setCompact(true);
     m_swing->setToolTip(QStringLiteral("Swing : décale légèrement les contretemps (groove)"));
-    head->addWidget(new QLabel(QStringLiteral("Swing"), this));
+    auto* swLab = new QLabel(QStringLiteral("Swing"), this);
+    swLab->setProperty("dim", true);
+    head->addWidget(swLab);
     head->addWidget(m_swing);
     head->addStretch(1);
     auto* addBtn = new QToolButton(this);
-    addBtn->setText(QStringLiteral("+ Instrument"));
+    addBtn->setText(QStringLiteral("Instrument"));
+    addBtn->setIcon(Icons::get(Icons::Id::Plus));
+    addBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    addBtn->setIconSize(QSize(13, 13));
     addBtn->setPopupMode(QToolButton::InstantPopup);
     auto* addMenu = new QMenu(addBtn);
     auto addInst = [](InstrumentType t, const QString& name) {
@@ -370,7 +380,7 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     auto* row = new QWidget(m_rows);
     auto* l = new QHBoxLayout(row);
     l->setContentsMargins(0, 0, 0, 0);
-    l->setSpacing(4);
+    l->setSpacing(3);
     QString name;
     QColor color;
     bool muted;
@@ -382,24 +392,27 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     }
     auto* mute = new QToolButton(row);
     mute->setCheckable(true);
-    mute->setChecked(!muted);
-    mute->setFixedSize(18, 18);
-    mute->setToolTip(QStringLiteral("Activer / couper ce son"));
-    mute->setStyleSheet(QStringLiteral("QToolButton{border-radius:9px;background:%1;border:none;} QToolButton:checked{background:%2;}")
-                            .arg(Theme::c().raised.name(), QColor("#51cf66").name()));
+    mute->setChecked(muted);
+    mute->setIcon(Icons::get(Icons::Id::Mute));
+    mute->setIconSize(QSize(13, 13));
+    mute->setFixedSize(22, 22);
+    mute->setProperty("flat", true);
+    mute->setToolTip(QStringLiteral("Couper ce son"));
     connect(mute, &QToolButton::toggled, row, [channelId](bool on) {
         auto& a = App::get();
-        { auto g = a.project().lock(); if (auto* c = a.project().channel(channelId)) c->muted = !on; }
+        { auto g = a.project().lock(); if (auto* c = a.project().channel(channelId)) c->muted = on; }
         a.commit(QStringLiteral("Muet"));
     });
     l->addWidget(mute);
 
     auto* btn = new QPushButton(name, row);
-    btn->setFixedWidth(130);
+    btn->setFixedWidth(124);
+    btn->setFixedHeight(24);
     btn->setCheckable(true);
     btn->setChecked(a.selectedChannel() == channelId);
     btn->setToolTip(QStringLiteral("Clic : réglages de l'instrument · Clic droit : options · Glisse un son ici pour le remplacer"));
-    btn->setStyleSheet(QStringLiteral("QPushButton{border-left:4px solid %1;text-align:left;padding-left:8px;}").arg(color.name()));
+    btn->setStyleSheet(QStringLiteral("QPushButton{border-left:3px solid %1;text-align:left;padding-left:8px;}"
+                                      "QPushButton:checked{color:%2;}").arg(color.name(), Theme::c().text.name()));
     connect(btn, &QPushButton::clicked, row, [channelId] { App::get().selectChannel(channelId); });
     btn->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(btn, &QPushButton::customContextMenuRequested, row, [btn, channelId](const QPoint& pos) {
@@ -472,7 +485,7 @@ QWidget* SequencerPanel::makeRow(int channelId) {
     auto* trk = new QSpinBox(row);
     trk->setRange(0, AudioEngine::MAX_TRACKS - 1);
     trk->setValue(track);
-    trk->setFixedWidth(40);
+    trk->setFixedSize(36, 24);
     trk->setAlignment(Qt::AlignCenter);
     trk->setToolTip(QStringLiteral("Piste de la Table de mixage (0 = Master)"));
     connect(trk, &QSpinBox::valueChanged, row, [channelId](int v) {

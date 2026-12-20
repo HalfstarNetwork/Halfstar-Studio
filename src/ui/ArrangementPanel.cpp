@@ -1,4 +1,5 @@
 #include "ArrangementPanel.h"
+#include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
 #include "widgets/Meter.h"
@@ -86,15 +87,19 @@ void ArrangementCanvas::drawClip(QPainter& p, const Clip& c, bool selected) {
     case ClipType::Automation: col = t.accent2; title = c.paramName; break;
     }
     QColor body = col;
-    body.setAlpha(t.dark ? 70 : 90);
-    p.setPen(selected ? QPen(t.text, 1.5) : QPen(col, 1));
+    body.setAlpha(t.dark ? 46 : 60);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(selected ? QPen(t.text, 1.2) : QPen(QColor(col.red(), col.green(), col.blue(), 110), 1));
     p.setBrush(body);
-    p.drawRoundedRect(r, 4, 4);
-    p.fillRect(QRectF(r.left() + 1, r.top() + 1, r.width() - 2, 14), col);
-    p.setPen(QColor("#121212"));
-    QFont f = p.font(); f.setPointSizeF(7.5); f.setBold(true); p.setFont(f);
-    p.drawText(QRectF(r.left() + 4, r.top(), r.width() - 6, 16), Qt::AlignVCenter | Qt::AlignLeft,
-               p.fontMetrics().elidedText(title, Qt::ElideRight, int(r.width() - 6)));
+    p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+    p.setRenderHint(QPainter::Antialiasing, false);
+    QColor head = col;
+    head.setAlpha(t.dark ? 90 : 110);
+    p.fillRect(QRectF(r.left() + 1, r.top() + 1, r.width() - 2, 15), head);
+    p.setPen(t.dark ? QColor("#f1f1f4") : QColor("#16171a"));
+    QFont f = p.font(); f.setPointSizeF(7.5); f.setBold(false); f.setWeight(QFont::DemiBold); p.setFont(f);
+    p.drawText(QRectF(r.left() + 5, r.top(), r.width() - 8, 16), Qt::AlignVCenter | Qt::AlignLeft,
+               p.fontMetrics().elidedText(title, Qt::ElideRight, int(r.width() - 8)));
 
     QRectF inner(r.left() + 2, r.top() + 17, r.width() - 4, r.height() - 19);
     p.save();
@@ -109,7 +114,7 @@ void ArrangementCanvas::drawClip(QPainter& p, const Clip& c, bool selected) {
             const double range = std::max(6, hi - lo + 1);
             const int plen = std::max(1, pat->lengthTicks());
             p.setPen(Qt::NoPen);
-            p.setBrush(col.lighter(130));
+            p.setBrush(t.dark ? col.lighter(125) : col.darker(130));
             for (int rep = 0; rep * plen < c.length + c.offset; ++rep)
                 for (auto& [cid, list] : pat->notes)
                     for (auto& n : list) {
@@ -123,7 +128,7 @@ void ArrangementCanvas::drawClip(QPainter& p, const Clip& c, bool selected) {
         SamplePtr s = SampleCache::instance().get(c.audioPath);
         if (s && !s->peaks.empty()) {
             const double srcLen = sourceLengthTicks(c);
-            p.setPen(col.lighter(120));
+            p.setPen(t.dark ? col.lighter(115) : col.darker(125));
             const double mid = inner.center().y(), h = inner.height() / 2;
             for (int x = int(inner.left()); x < int(inner.right()); ++x) {
                 double tick = tickAt(x) - c.start + c.offset;
@@ -166,9 +171,9 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
     for (int l = 0; l < int(pr.lanes.size()); ++l) {
         QRectF r(HEADER_W, yOf(l), width() - HEADER_W, LANE_H);
         if (!r.intersects(vis)) continue;
-        p.fillRect(r, l % 2 ? t.panelAlt : t.panel);
+        p.fillRect(r, t.panel);
         if (pr.lanes[size_t(l)].muted) p.fillRect(r, QColor(0, 0, 0, 60));
-        p.setPen(t.gridMinor);
+        p.setPen(t.border);
         p.drawLine(r.bottomLeft(), r.bottomRight());
     }
     // Grille
@@ -221,7 +226,7 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
         if (!r.intersects(vis)) continue;
         const Lane& lane = pr.lanes[size_t(l)];
         p.fillRect(r, t.window);
-        p.fillRect(QRectF(hx, r.top(), 4, LANE_H), lane.color);
+        p.fillRect(QRectF(hx, r.top() + 1, 3, LANE_H - 1), lane.color);
         p.setPen(t.border);
         p.drawLine(r.bottomLeft(), r.bottomRight());
         p.setPen(lane.muted ? t.textDim : t.text);
@@ -233,11 +238,14 @@ void ArrangementCanvas::paintEvent(QPaintEvent* ev) {
         p.drawText(r.adjusted(12, LANE_H / 2, -6, -4), Qt::AlignLeft | Qt::AlignVCenter,
                    lane.mixerTrack == 0 ? QStringLiteral("→ Master") : QStringLiteral("→ Piste %1").arg(lane.mixerTrack));
         // bouton muet
-        QRectF led(hx + HEADER_W - 22, r.top() + 8, 12, 12);
+        QRectF mb(hx + HEADER_W - 26, r.top() + 6, 18, 16);
         p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(Qt::NoPen);
-        p.setBrush(lane.muted ? t.raised : QColor("#51cf66"));
-        p.drawEllipse(led);
+        p.setPen(QPen(lane.muted ? t.accent : t.border, 1));
+        p.setBrush(lane.muted ? QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 45) : t.raised);
+        p.drawRoundedRect(mb, 3, 3);
+        p.setPen(lane.muted ? t.accent : t.textDim);
+        QFont mf = p.font(); mf.setPointSizeF(7); mf.setBold(true); p.setFont(mf);
+        p.drawText(mb, Qt::AlignCenter, QStringLiteral("M"));
         p.setRenderHint(QPainter::Antialiasing, false);
     }
     p.fillRect(QRectF(hx, ry, HEADER_W, RULER_H), t.window);
@@ -289,7 +297,7 @@ void ArrangementCanvas::mousePressEvent(QMouseEvent* e) {
         int lane = laneAt(pt.y());
         auto g = a.project().lock();
         if (lane < 0 || lane >= int(a.project().lanes.size())) return;
-        if (pt.x() > scrollX + HEADER_W - 28 && pt.y() - yOf(lane) < 26) {
+        if (pt.x() > scrollX + HEADER_W - 30 && pt.y() - yOf(lane) < 26) {
             a.project().lanes[size_t(lane)].muted = !a.project().lanes[size_t(lane)].muted;
             g.unlock();
             update();
@@ -589,35 +597,37 @@ ArrangementPanel::ArrangementPanel(QWidget* parent) : QWidget(parent) {
 
     // Colonne gauche : patterns à peindre
     auto* left = new QVBoxLayout;
-    auto* lt = new QLabel(QStringLiteral("Patterns"), this);
-    lt->setProperty("title", true);
+    auto* lt = new QLabel(QStringLiteral("PATTERNS"), this);
+    lt->setProperty("section", true);
     left->addWidget(lt);
     m_patterns = new QListWidget(this);
-    m_patterns->setFixedWidth(150);
+    m_patterns->setFixedWidth(160);
     m_patterns->setToolTip(QStringLiteral("Choisis un pattern, puis clique dans une piste pour le poser"));
     left->addWidget(m_patterns, 1);
     auto* hint = new QLabel(QStringLiteral("Glisse un son du Navigateur ici pour créer un clip audio"), this);
     hint->setProperty("dim", true);
     hint->setWordWrap(true);
-    hint->setFixedWidth(150);
+    hint->setFixedWidth(160);
     left->addWidget(hint);
     root->addLayout(left);
 
     auto* right = new QVBoxLayout;
     auto* bar = new QHBoxLayout;
     m_tools = new QButtonGroup(this);
-    auto mkTool = [&](const QString& txt, const QString& tip, Tool t) {
+    auto mkTool = [&](Icons::Id icon, const QString& tip, Tool t) {
         auto* b = new QToolButton(this);
-        b->setText(txt);
+        b->setIcon(Icons::get(icon));
+        b->setIconSize(QSize(16, 16));
+        b->setFixedSize(30, 26);
         b->setToolTip(tip);
         b->setCheckable(true);
         m_tools->addButton(b, int(t));
         bar->addWidget(b);
         return b;
     };
-    mkTool(QStringLiteral("✎ Crayon"), QStringLiteral("Poser, déplacer et allonger des clips"), Tool::Pencil)->setChecked(true);
-    mkTool(QStringLiteral("✂ Couper"), QStringLiteral("Couper un clip en deux"), Tool::Scissors);
-    mkTool(QStringLiteral("⌫ Gomme"), QStringLiteral("Supprimer des clips (le clic droit marche aussi)"), Tool::Eraser);
+    mkTool(Icons::Id::Pencil, QStringLiteral("Crayon : poser, déplacer et allonger des clips"), Tool::Pencil)->setChecked(true);
+    mkTool(Icons::Id::Scissors, QStringLiteral("Ciseaux : couper un clip en deux"), Tool::Scissors);
+    mkTool(Icons::Id::Eraser, QStringLiteral("Gomme : supprimer des clips (le clic droit marche aussi)"), Tool::Eraser);
     bar->addSpacing(12);
     auto* sl = new QLabel(QStringLiteral("Aimant"), this);
     sl->setProperty("dim", true);
@@ -629,11 +639,12 @@ ArrangementPanel::ArrangementPanel(QWidget* parent) : QWidget(parent) {
     m_snap->addItem(QStringLiteral("Libre"), 1);
     bar->addWidget(m_snap);
     bar->addStretch(1);
-    auto* loopBtn = new QPushButton(QStringLiteral("Boucle sur la sélection"), this);
+    auto* loopBtn = new QPushButton(Icons::get(Icons::Id::Loop), QStringLiteral("Boucler la sélection"), this);
     loopBtn->setToolTip(QStringLiteral("Boucle la lecture sur le clip sélectionné (clic droit sur la règle pour enlever la boucle)"));
     bar->addWidget(loopBtn);
-    auto* zoomOut = new QToolButton(this); zoomOut->setText(QStringLiteral("−"));
-    auto* zoomIn = new QToolButton(this); zoomIn->setText(QStringLiteral("+"));
+    auto* zoomOut = new QToolButton(this); zoomOut->setIcon(Icons::get(Icons::Id::ZoomOut)); zoomOut->setProperty("flat", true);
+    auto* zoomIn = new QToolButton(this); zoomIn->setIcon(Icons::get(Icons::Id::ZoomIn)); zoomIn->setProperty("flat", true);
+    zoomOut->setToolTip(QStringLiteral("Dézoomer")); zoomIn->setToolTip(QStringLiteral("Zoomer"));
     bar->addWidget(zoomOut);
     bar->addWidget(zoomIn);
     right->addLayout(bar);
