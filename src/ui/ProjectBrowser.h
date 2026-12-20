@@ -10,6 +10,7 @@ class QLineEdit;
 class QListWidget;
 class QLabel;
 class QPushButton;
+class QStackedWidget;
 
 namespace halfstar {
 
@@ -36,6 +37,7 @@ private:
     QListWidget* m_list;
     QLabel* m_empty;
     QPushButton* m_close;
+    QStackedWidget* m_pages;
 };
 
 // Name, tags, tempo, key and notes of a project (current or on disk)

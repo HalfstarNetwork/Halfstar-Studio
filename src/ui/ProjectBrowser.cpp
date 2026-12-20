@@ -31,6 +31,8 @@
 #include <QStyledItemDelegate>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QStackedWidget>
+#include <QIcon>
 
 namespace halfstar {
 
@@ -47,236 +49,281 @@ QString relativeTime(const QDateTime& t) {
     return QLocale().toString(t.date(), QLocale::ShortFormat);
 }
 
-// Draws a project card: colored artwork band, title, metadata, tags
-class CardDelegate : public QStyledItemDelegate {
+// A project row, like the recent projects list of an IDE: initials badge, name, details, date
+class RowDelegate : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
-    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return { 236, 196 }; }
+    QSize sizeHint(const QStyleOptionViewItem& opt, const QModelIndex&) const override { return { opt.rect.width(), 48 }; }
     void paint(QPainter* p, const QStyleOptionViewItem& opt, const QModelIndex& idx) const override {
         const auto& t = Theme::c();
         p->save();
-        p->setRenderHint(QPainter::Antialiasing);
-        QRectF r = QRectF(opt.rect).adjusted(6, 6, -6, -6);
+        const QRect r = opt.rect;
         const bool hover = opt.state & QStyle::State_MouseOver;
         const bool sel = opt.state & QStyle::State_Selected;
-        p->setPen(QPen(sel ? t.accent : (hover ? t.border.lighter(130) : t.border), sel ? 1.5 : 1));
-        p->setBrush(t.raised);
-        p->drawRoundedRect(r, 12, 12);
+        if (sel) p->fillRect(r, t.dark ? QColor("#2e436e") : QColor("#d4e2ff"));
+        else if (hover) p->fillRect(r, t.hover);
 
-        // Artwork: a flat tint with a waveform-like motif
-        QRectF art(r.left() + 6, r.top() + 6, r.width() - 12, 92);
-        QPainterPath clip;
-        clip.addRoundedRect(art, 8, 8);
-        p->setClipPath(clip);
-        // Each project gets its own pair of brand colors (stable, based on its path)
+        // Badge: two letters on the project's colour
+        const QString title = idx.data(TitleRole).toString();
         const uint hsh = qHash(idx.data(PathRole).toString());
-        const QColor c1 = Project::paletteColor(int(hsh % 12));
-        QColor tint = c1;
-        tint.setAlpha(t.dark ? 70 : 60);
-        p->fillRect(art, t.field);
-        p->fillRect(art, tint);
+        const QColor c = Project::paletteColor(int(hsh % 12));
+        QString initials;
+        for (const QString& w : title.split(' ', Qt::SkipEmptyParts)) { initials += w.at(0).toUpper(); if (initials.size() == 2) break; }
+        if (initials.isEmpty()) initials = QStringLiteral("?");
+        p->setRenderHint(QPainter::Antialiasing);
+        const QRectF badge(r.left() + 14, r.center().y() - 14, 28, 28);
         p->setPen(Qt::NoPen);
-        p->setBrush(t.dark ? c1.lighter(120) : c1.darker(110));
-        const uint seed = qHash(idx.data(PathRole).toString());
-        for (int i = 0; i < 28; ++i) {
-            const qreal h = 8 + ((seed >> (i % 24)) & 0x1F) * 1.6 + (i % 4 == 0 ? 14 : 0);
-            p->drawRoundedRect(QRectF(art.left() + 12 + i * ((art.width() - 24) / 28.0), art.center().y() - h / 2, 4, h), 2, 2);
-        }
-        p->setClipping(false);
-        if (idx.data(AutosaveRole).toBool()) {
-            QRectF badge(art.right() - 92, art.top() + 8, 84, 20);
-            p->setBrush(QColor(0, 0, 0, 120));
-            p->drawRoundedRect(badge, 10, 10);
-            p->setPen(QColor("#ffffff"));
-            p->setFont(Theme::uiFont(7.5, QFont::DemiBold));
-            p->drawText(badge, Qt::AlignCenter, QStringLiteral("UNSAVED WORK"));
-        }
+        p->setBrush(c);
+        p->drawRoundedRect(badge, 6, 6);
+        p->setPen(QColor(255, 255, 255));
+        p->setFont(Theme::uiFont(9, QFont::DemiBold));
+        p->drawText(badge, Qt::AlignCenter, initials);
+        p->setRenderHint(QPainter::Antialiasing, false);
 
-        // Text
-        qreal y = art.bottom() + 10;
-        p->setPen(t.text);
-        p->setFont(Theme::uiFont(10.5, QFont::DemiBold));
-        p->drawText(QRectF(r.left() + 12, y, r.width() - 24, 20), Qt::AlignLeft | Qt::AlignVCenter,
-                    p->fontMetrics().elidedText(idx.data(TitleRole).toString(), Qt::ElideRight, int(r.width() - 24)));
-        y += 20;
+        // Right: when
+        const QString when = relativeTime(idx.data(ModifiedRole).toDateTime());
+        p->setFont(Theme::uiFont(8.5));
+        const int whenW = p->fontMetrics().horizontalAdvance(when) + 16;
         p->setPen(t.textDim);
-        p->setFont(Theme::monoFont(8, QFont::Medium));
-        p->drawText(QRectF(r.left() + 12, y, r.width() - 24, 16), Qt::AlignLeft | Qt::AlignVCenter, idx.data(MetaRole).toString());
-        y += 22;
-        // Tags as chips
-        qreal x = r.left() + 12;
+        p->drawText(QRect(r.right() - whenW, r.top(), whenW - 12, r.height()), Qt::AlignVCenter | Qt::AlignRight, when);
+
+        // Name + tags, details below
+        const int x = r.left() + 54;
+        const int textW = r.width() - 54 - whenW - 8;
+        p->setFont(Theme::uiFont(9.5, QFont::DemiBold));
+        p->setPen(t.text);
+        const QString name = p->fontMetrics().elidedText(title, Qt::ElideRight, textW);
+        p->drawText(QRect(x, r.top() + 7, textW, 18), Qt::AlignLeft | Qt::AlignVCenter, name);
+        int tx = x + p->fontMetrics().horizontalAdvance(name) + 8;
         p->setFont(Theme::uiFont(7.5, QFont::DemiBold));
-        for (const QString& tag : idx.data(TagsRole).toStringList()) {
-            const qreal w = p->fontMetrics().horizontalAdvance(tag) + 14;
-            if (x + w > r.right() - 10) break;
-            QRectF chip(x, y, w, 18);
-            p->setPen(Qt::NoPen);
-            p->setBrush(QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 36));
-            p->drawRoundedRect(chip, 9, 9);
-            p->setPen(t.accent);
-            p->drawText(chip, Qt::AlignCenter, tag);
-            x += w + 5;
+        if (idx.data(AutosaveRole).toBool()) {
+            const QString s = QStringLiteral("Unsaved work");
+            const int w = p->fontMetrics().horizontalAdvance(s) + 10;
+            p->setPen(QColor(0xe5, 0xa7, 0x2b));
+            p->drawText(QRect(tx, r.top() + 7, w, 18), Qt::AlignVCenter | Qt::AlignLeft, s);
+            tx += w;
         }
+        for (const QString& tag : idx.data(TagsRole).toStringList()) {
+            const int w = p->fontMetrics().horizontalAdvance(tag) + 10;
+            if (tx + w > x + textW) break;
+            const QRect chip(tx, r.top() + 9, w, 15);
+            p->fillRect(chip, t.dark ? QColor(255, 255, 255, 18) : QColor(0, 0, 0, 12));
+            p->setPen(t.textDim);
+            p->drawText(chip, Qt::AlignCenter, tag);
+            tx += w + 4;
+        }
+        p->setFont(Theme::uiFont(8.5));
+        p->setPen(t.textDim);
+        const QString details = idx.data(MetaRole).toString() + QStringLiteral("   ") +
+                                QDir::toNativeSeparators(QFileInfo(idx.data(PathRole).toString()).absolutePath());
+        p->drawText(QRect(x, r.top() + 25, textW, 16), Qt::AlignLeft | Qt::AlignVCenter,
+                    p->fontMetrics().elidedText(details, Qt::ElideMiddle, textW));
         p->restore();
     }
 };
 
-QColor categoryColor(const QString& category) {
-    if (category == QStringLiteral("Beats")) return QColor("#ff5f8f");
-    if (category == QStringLiteral("Electronic")) return QColor("#9a6bff");
-    if (category == QStringLiteral("Songs")) return QColor("#ffb72b");
-    if (category == QStringLiteral("Chill")) return QColor("#5fd0a0");
-    return QColor("#8a8590");
-}
-
-QPushButton* templateCard(const QString& title, const QString& genre, const QString& description, const QString& category,
-                          QWidget* parent, std::function<void()> onClick) {
-    auto* b = new QPushButton(parent);
-    b->setCursor(Qt::PointingHandCursor);
-    b->setFixedSize(184, 118);
-    b->setToolTip(description);
-    const QColor c = categoryColor(category);
-    b->setProperty("templateCard", true);
-    auto* l = new QVBoxLayout(b);
-    l->setContentsMargins(14, 12, 14, 12);
-    l->setSpacing(4);
-    auto* bar = new QFrame(b);
-    bar->setFixedSize(22, 3);
-    bar->setAutoFillBackground(true);
-    QPalette bp = bar->palette();
-    bp.setColor(QPalette::Window, c);
-    bar->setPalette(bp);
-    l->addWidget(bar);
-    auto* name = new QLabel(title, b);
-    name->setFont(Theme::displayFont(12, QFont::DemiBold));
-    l->addWidget(name);
-    if (!genre.isEmpty()) {
-        auto* chip = new QLabel(genre.toUpper(), b);
-        chip->setProperty("dim", true);
-        QFont cf = chip->font(); cf.setPointSizeF(7.5); cf.setWeight(QFont::DemiBold); chip->setFont(cf);
-        l->addWidget(chip);
+// A template row in the "New project" page
+class TemplateDelegate : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QSize sizeHint(const QStyleOptionViewItem& opt, const QModelIndex&) const override { return { opt.rect.width(), 52 }; }
+    void paint(QPainter* p, const QStyleOptionViewItem& opt, const QModelIndex& idx) const override {
+        const auto& t = Theme::c();
+        p->save();
+        const QRect r = opt.rect;
+        if (opt.state & QStyle::State_Selected) p->fillRect(r, t.dark ? QColor("#2e436e") : QColor("#d4e2ff"));
+        else if (opt.state & QStyle::State_MouseOver) p->fillRect(r, t.hover);
+        const int x = r.left() + 16, w = r.width() - 32;
+        p->setFont(Theme::uiFont(9.5, QFont::DemiBold));
+        p->setPen(t.text);
+        const QString name = idx.data(TitleRole).toString();
+        p->drawText(QRect(x, r.top() + 8, w, 18), Qt::AlignLeft | Qt::AlignVCenter, name);
+        const QString genre = idx.data(MetaRole).toString();
+        if (!genre.isEmpty()) {
+            const int nx = x + p->fontMetrics().horizontalAdvance(name) + 8;
+            p->setFont(Theme::uiFont(8));
+            p->setPen(t.textDim);
+            p->drawText(QRect(nx, r.top() + 8, w, 18), Qt::AlignLeft | Qt::AlignVCenter, genre);
+        }
+        p->setFont(Theme::uiFont(8.5));
+        p->setPen(t.textDim);
+        p->drawText(QRect(x, r.top() + 27, w, 16), Qt::AlignLeft | Qt::AlignVCenter,
+                    p->fontMetrics().elidedText(idx.data(Qt::ToolTipRole).toString(), Qt::ElideRight, w));
+        p->restore();
     }
-    auto* desc = new QLabel(description, b);
-    desc->setWordWrap(true);
-    desc->setProperty("hint", true);
-    for (auto* w : b->findChildren<QLabel*>()) w->setAttribute(Qt::WA_TransparentForMouseEvents);
-    l->addStretch(1);
-    l->addWidget(desc);
-    QObject::connect(b, &QPushButton::clicked, b, onClick);
-    return b;
-}
+};
 
 } // namespace
 
 HomePage::HomePage(QWidget* parent) : QWidget(parent) {
     setAttribute(Qt::WA_StyledBackground);
     setFocusPolicy(Qt::StrongFocus);
-    auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(48, 28, 48, 20);
-    root->setSpacing(14);
+    auto* root = new QHBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
 
+    // ---- Sidebar ----
+    auto* side = new QFrame(this);
+    side->setObjectName("homeSidebar");
+    side->setFixedWidth(230);
+    auto* sl = new QVBoxLayout(side);
+    sl->setContentsMargins(14, 18, 14, 14);
+    sl->setSpacing(2);
+    auto* brand = new QHBoxLayout;
+    brand->setSpacing(10);
+    auto* logo = new QLabel(side);
+    logo->setPixmap(QIcon(QStringLiteral(":/icons/halfstar.png")).pixmap(30, 30));
+    brand->addWidget(logo);
+    auto* brandText = new QVBoxLayout;
+    brandText->setSpacing(0);
+    auto* product = new QLabel(QStringLiteral("Halfstar Studio"), side);
+    product->setFont(Theme::uiFont(10.5, QFont::DemiBold));
+    auto* version = new QLabel(QStringLiteral("%1 Beta").arg(QStringLiteral(HALFSTAR_VERSION)), side);
+    version->setProperty("dim", true);
+    brandText->addWidget(product);
+    brandText->addWidget(version);
+    brand->addLayout(brandText, 1);
+    sl->addLayout(brand);
+    sl->addSpacing(18);
+    auto* nav = new QListWidget(side);
+    nav->setObjectName("homeNav");
+    nav->addItem(new QListWidgetItem(Icons::get(Icons::Id::Folder), QStringLiteral("Projects")));
+    nav->addItem(new QListWidgetItem(Icons::get(Icons::Id::Plus), QStringLiteral("New project")));
+    for (int i = 0; i < nav->count(); ++i) nav->item(i)->setSizeHint(QSize(0, 30));
+    nav->setFixedHeight(64);
+    nav->setIconSize(QSize(14, 14));
+    nav->setCurrentRow(0);
+    sl->addWidget(nav);
+    sl->addStretch(1);
+    m_close = new QPushButton(QStringLiteral("Back to studio"), side);
+    sl->addWidget(m_close);
+    root->addWidget(side);
+
+    m_pages = new QStackedWidget(this);
+    root->addWidget(m_pages, 1);
+
+    // ---- Projects page ----
+    auto* projects = new QWidget;
+    auto* pl = new QVBoxLayout(projects);
+    pl->setContentsMargins(24, 18, 24, 16);
+    pl->setSpacing(12);
     auto* head = new QHBoxLayout;
-    auto* hello = new QLabel(QStringLiteral("Projects"), this);
-    hello->setFont(Theme::displayFont(26));
-    head->addWidget(hello);
-    head->addStretch(1);
-    auto* openFile = new QPushButton(Icons::get(Icons::Id::Folder), QStringLiteral("Open file…"), this);
-    auto* folder = new QPushButton(QStringLiteral("Show folder"), this);
-    folder->setProperty("flat", true);
-    m_close = new QPushButton(QStringLiteral("Back to studio"), this);
-    head->addWidget(folder);
+    head->setSpacing(6);
+    m_search = new QLineEdit(projects);
+    m_search->setPlaceholderText(QStringLiteral("Search projects by name, tag, key or notes"));
+    m_search->setClearButtonEnabled(true);
+    m_search->addAction(Icons::get(Icons::Id::Search), QLineEdit::LeadingPosition);
+    head->addWidget(m_search, 1);
+    m_sort = new QComboBox(projects);
+    m_sort->addItems({ QStringLiteral("Last modified"), QStringLiteral("Name"), QStringLiteral("Tempo") });
+    head->addWidget(m_sort);
+    head->addSpacing(8);
+    auto* newBtn = new QPushButton(QStringLiteral("New project"), projects);
+    newBtn->setProperty("primary", true);
+    auto* openFile = new QPushButton(QStringLiteral("Open…"), projects);
+    auto* folder = new QPushButton(QStringLiteral("Show folder"), projects);
+    head->addWidget(newBtn);
     head->addWidget(openFile);
-    head->addWidget(m_close);
-    root->addLayout(head);
+    head->addWidget(folder);
+    pl->addLayout(head);
 
-    auto* newLabel = new QLabel(QStringLiteral("START SOMETHING NEW"), this);
-    newLabel->setProperty("section", true);
-    root->addWidget(newLabel);
-    // Templates from the enabled template plugins, filtered by category
-    auto* cats = new QHBoxLayout;
-    cats->setSpacing(4);
-    auto* catGroup = new QButtonGroup(this);
+    m_list = new QListWidget(projects);
+    m_list->setObjectName("projectList");
+    m_list->setMouseTracking(true);
+    m_list->setUniformItemSizes(true);
+    m_list->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_list->setItemDelegate(new RowDelegate(m_list));
+    m_list->setContextMenuPolicy(Qt::CustomContextMenu);
+    pl->addWidget(m_list, 1);
+    m_empty = new QLabel(QStringLiteral("No projects yet.\nClick “New project” to start your first track."), projects);
+    m_empty->setAlignment(Qt::AlignCenter);
+    m_empty->setProperty("dim", true);
+    pl->addWidget(m_empty, 1);
+    m_pages->addWidget(projects);
+
+    // ---- New project page: categories on the left, templates on the right ----
+    auto* create = new QWidget;
+    auto* cl = new QVBoxLayout(create);
+    cl->setContentsMargins(24, 18, 24, 16);
+    cl->setSpacing(12);
+    auto* nameRow = new QHBoxLayout;
+    auto* nameLabel = new QLabel(QStringLiteral("Name"), create);
+    nameLabel->setProperty("dim", true);
+    auto* nameEdit = new QLineEdit(QStringLiteral("New project"), create);
+    nameRow->addWidget(nameLabel);
+    nameRow->addWidget(nameEdit, 1);
+    cl->addLayout(nameRow);
+    auto* pickers = new QHBoxLayout;
+    pickers->setSpacing(0);
+    auto* cats = new QListWidget(create);
+    cats->setObjectName("templateCategories");
+    cats->setFixedWidth(170);
     QStringList categories = { QStringLiteral("All") };
     for (const auto& t : Extensions::get().templates)
         if (!categories.contains(t.category)) categories << t.category;
+    if (!categories.contains(QStringLiteral("Start"))) categories << QStringLiteral("Start");
     for (const QString& c : categories) {
-        auto* btn = new QPushButton(c, this);
-        btn->setCheckable(true);
-        btn->setProperty("pill", true);
-        btn->setChecked(c == categories.first());
-        catGroup->addButton(btn);
-        cats->addWidget(btn);
+        auto* it = new QListWidgetItem(c, cats);
+        it->setSizeHint(QSize(0, 28));
     }
-    cats->addStretch(1);
-    root->addLayout(cats);
-
-    auto* strip = new QScrollArea(this);
-    strip->setFrameShape(QFrame::NoFrame);
-    strip->setWidgetResizable(true);
-    strip->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    strip->setFixedHeight(142);
-    strip->setStyleSheet(QStringLiteral("QScrollArea{background:transparent;}"));
-    auto* stripHost = new QWidget(strip);
-    auto* templates = new QHBoxLayout(stripHost);
-    templates->setContentsMargins(0, 0, 0, 12);
-    templates->setSpacing(12);
-    QList<QPair<QString, QPushButton*>> cards;
-    auto create = [this](const QString& id, const QString& suggestion) {
-        bool ok = false;
-        const QString name = QInputDialog::getText(this, QStringLiteral("New project"), QStringLiteral("Project name:"),
-                                                   QLineEdit::Normal, suggestion, &ok);
-        if (ok && !name.trimmed().isEmpty()) emit createRequested(name, id);
+    auto* templates = new QListWidget(create);
+    templates->setObjectName("templateList");
+    templates->setMouseTracking(true);
+    templates->setItemDelegate(new TemplateDelegate(templates));
+    auto addTemplate = [templates](const QString& id, const QString& name, const QString& genre, const QString& desc, const QString& cat) {
+        auto* it = new QListWidgetItem(templates);
+        it->setData(PathRole, id);
+        it->setData(TitleRole, name);
+        it->setData(MetaRole, genre);
+        it->setData(TagsRole, cat);
+        it->setData(Qt::ToolTipRole, desc);
     };
-    for (const auto& t : Extensions::get().templates) {
-        const QString id = t.id, suggestion = t.name + QStringLiteral(" idea");
-        auto* card = templateCard(t.name, t.genre, t.description, t.category, stripHost, [create, id, suggestion] { create(id, suggestion); });
-        templates->addWidget(card);
-        cards << qMakePair(t.category, card);
-    }
-    auto* empty = templateCard(QStringLiteral("Empty"), QString(), QStringLiteral("Just the mixer and an empty pattern"),
-                               QStringLiteral("Start"), stripHost, [create] { create(QString(), QStringLiteral("New project")); });
-    templates->addWidget(empty);
-    cards << qMakePair(QStringLiteral("Start"), empty);
-    templates->addStretch(1);
-    strip->setWidget(stripHost);
-    root->addWidget(strip);
-    connect(catGroup, &QButtonGroup::buttonClicked, this, [cards](QAbstractButton* b) {
-        const QString cat = b->text();
-        for (auto& [c, card] : cards) card->setVisible(cat == QStringLiteral("All") || c == cat);
+    for (const auto& t : Extensions::get().templates) addTemplate(t.id, t.name, t.genre, t.description, t.category);
+    addTemplate(QString(), QStringLiteral("Empty"), QString(), QStringLiteral("Just the mixer, no tracks"), QStringLiteral("Start"));
+    pickers->setContentsMargins(1, 1, 1, 1);
+    pickers->addWidget(cats);
+    auto* vline = new QFrame(create);
+    vline->setProperty("vline", true);
+    pickers->addWidget(vline);
+    pickers->addWidget(templates, 1);
+    auto* pickFrame = new QFrame(create);
+    pickFrame->setObjectName("templatePicker");
+    pickFrame->setLayout(pickers);
+    cl->addWidget(pickFrame, 1);
+    auto* createRow = new QHBoxLayout;
+    createRow->addStretch(1);
+    auto* cancel = new QPushButton(QStringLiteral("Cancel"), create);
+    auto* createBtn = new QPushButton(QStringLiteral("Create"), create);
+    createBtn->setProperty("primary", true);
+    createRow->addWidget(cancel);
+    createRow->addWidget(createBtn);
+    cl->addLayout(createRow);
+    m_pages->addWidget(create);
+
+    connect(cats, &QListWidget::currentTextChanged, templates, [templates](const QString& cat) {
+        for (int i = 0; i < templates->count(); ++i) {
+            auto* it = templates->item(i);
+            it->setHidden(cat != QStringLiteral("All") && it->data(TagsRole).toString() != cat);
+        }
     });
-    root->addSpacing(8);
-
-    auto* libHead = new QHBoxLayout;
-    auto* libLabel = new QLabel(QStringLiteral("YOUR PROJECTS"), this);
-    libLabel->setProperty("section", true);
-    libHead->addWidget(libLabel);
-    libHead->addStretch(1);
-    m_search = new QLineEdit(this);
-    m_search->setPlaceholderText(QStringLiteral("Search by name, tag, key or notes"));
-    m_search->setProperty("search", true);
-    m_search->setFixedWidth(300);
-    m_search->setClearButtonEnabled(true);
-    libHead->addWidget(m_search);
-    m_sort = new QComboBox(this);
-    m_sort->addItems({ QStringLiteral("Last modified"), QStringLiteral("Name"), QStringLiteral("Tempo") });
-    libHead->addWidget(m_sort);
-    root->addLayout(libHead);
-
-    m_list = new QListWidget(this);
-    m_list->setViewMode(QListView::IconMode);
-    m_list->setResizeMode(QListView::Adjust);
-    m_list->setMovement(QListView::Static);
-    m_list->setSpacing(4);
-    m_list->setMouseTracking(true);
-    m_list->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_list->setItemDelegate(new CardDelegate(m_list));
-    m_list->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_list->setStyleSheet(QStringLiteral("QListWidget::item, QListWidget::item:hover, QListWidget::item:selected{background:transparent;}"));
-    root->addWidget(m_list, 1);
-    m_empty = new QLabel(QStringLiteral("No projects yet. Pick a template above to start your first beat."), this);
-    m_empty->setAlignment(Qt::AlignCenter);
-    m_empty->setProperty("dim", true);
-    root->addWidget(m_empty, 1);
+    connect(templates, &QListWidget::currentItemChanged, nameEdit, [nameEdit](QListWidgetItem* it) {
+        if (it) nameEdit->setText(it->data(PathRole).toString().isEmpty() ? QStringLiteral("New project")
+                                                                        : it->data(TitleRole).toString() + QStringLiteral(" idea"));
+    });
+    auto doCreate = [this, templates, nameEdit] {
+        auto* it = templates->currentItem();
+        const QString name = nameEdit->text().trimmed();
+        if (!it || name.isEmpty()) return;
+        emit createRequested(name, it->data(PathRole).toString());
+    };
+    cats->setCurrentRow(0);
+    templates->setCurrentRow(0);
+    connect(createBtn, &QPushButton::clicked, this, doCreate);
+    connect(templates, &QListWidget::itemDoubleClicked, this, doCreate);
+    connect(nameEdit, &QLineEdit::returnPressed, this, doCreate);
+    connect(cancel, &QPushButton::clicked, nav, [nav] { nav->setCurrentRow(0); });
+    connect(newBtn, &QPushButton::clicked, nav, [nav] { nav->setCurrentRow(1); });
+    connect(nav, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
 
     connect(m_search, &QLineEdit::textChanged, this, &HomePage::applyFilter);
     connect(m_sort, &QComboBox::currentIndexChanged, this, &HomePage::applyFilter);
@@ -294,7 +341,7 @@ HomePage::HomePage(QWidget* parent) : QWidget(parent) {
 
 void HomePage::paintEvent(QPaintEvent*) {
     QPainter p(this);
-    p.fillRect(rect(), Theme::c().window);
+    p.fillRect(rect(), Theme::c().panel);
 }
 
 void HomePage::keyPressEvent(QKeyEvent* e) {
@@ -308,7 +355,6 @@ void HomePage::reload() {
         auto* it = new QListWidgetItem(m_list);
         QString meta = QStringLiteral("%1 BPM").arg(info.bpm, 0, 'f', info.bpm == int(info.bpm) ? 0 : 1);
         if (!info.keyLabel().isEmpty()) meta += QStringLiteral(" · ") + info.keyLabel();
-        meta += QStringLiteral(" · ") + relativeTime(info.modified);
         it->setData(PathRole, info.path);
         it->setData(TitleRole, info.title);
         it->setData(MetaRole, meta);
