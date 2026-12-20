@@ -13,6 +13,8 @@ FetchContent_Declare(qtads
     GIT_REPOSITORY https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System.git
     GIT_TAG        4.5.0
     GIT_SHALLOW    ON)
+# Le CMakeLists d'ADS attend ses modules (Versioning.cmake) dans CMAKE_MODULE_PATH
+list(APPEND CMAKE_MODULE_PATH "${FETCHCONTENT_BASE_DIR}/qtads-src/cmake/modules")
 FetchContent_MakeAvailable(qtads)
 
 # ---------------------------------------------------------------------------
@@ -87,6 +89,8 @@ if(HALFSTAR_WITH_VST3)
         ${_sdk}/vst/utility/stringconvert.cpp
         ${_sdk}/vst/vstinitiids.cpp
         ${_sdk}/common/memorystream.cpp
+        ${_sdk}/common/commonstringconvert.cpp
+        ${_sdk}/common/commoniids.cpp
         ${VST3_SDK_ROOT}/pluginterfaces/base/coreiids.cpp
         ${VST3_SDK_ROOT}/pluginterfaces/base/funknown.cpp
         ${VST3_SDK_ROOT}/pluginterfaces/base/ustring.cpp
@@ -97,11 +101,11 @@ if(HALFSTAR_WITH_VST3)
         ${VST3_SDK_ROOT}/base/source/baseiids.cpp
         ${VST3_SDK_ROOT}/base/thread/source/flock.cpp)
     if(WIN32)
-        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_win32.cpp)
+        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_win32.cpp ${_sdk}/common/threadchecker_win32.cpp)
     elseif(APPLE)
-        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_mac.mm)
+        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_mac.mm ${_sdk}/common/threadchecker_mac.mm)
     else()
-        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_linux.cpp)
+        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_linux.cpp ${_sdk}/common/threadchecker_linux.cpp)
     endif()
     add_library(vst3host STATIC ${_vst3_host_src})
     target_include_directories(vst3host PUBLIC ${VST3_SDK_ROOT})

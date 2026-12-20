@@ -3,6 +3,8 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QRegularExpression>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QDir>
