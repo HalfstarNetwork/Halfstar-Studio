@@ -1,0 +1,387 @@
+#include "MixerPanel.h"
+#include "Theme.h"
+#include "core/App.h"
+#include "vst/PluginHost.h"
+#include "widgets/Knob.h"
+#include "widgets/Meter.h"
+#include "widgets/ParamPanel.h"
+
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
+#include <QMessageBox>
+#include <QMouseEvent>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSlider>
+#include <QSplitter>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+namespace halfstar {
+
+// Tranche cliquable (sélection de la piste)
+class StripFrame : public QFrame {
+public:
+    StripFrame(int track, QWidget* parent) : QFrame(parent), m_track(track) {}
+protected:
+    void mousePressEvent(QMouseEvent* e) override { App::get().selectTrack(m_track); QFrame::mousePressEvent(e); }
+    void mouseDoubleClickEvent(QMouseEvent*) override {
+        auto& a = App::get();
+        QString cur;
+        { auto g = a.project().lock(); cur = a.project().mixer[size_t(m_track)].name; }
+        bool ok;
+        QString n = QInputDialog::getText(this, QStringLiteral("Renommer la piste"), QStringLiteral("Nom :"), QLineEdit::Normal, cur, &ok);
+        if (!ok || n.isEmpty()) return;
+        { auto g = a.project().lock(); a.project().mixer[size_t(m_track)].name = n; }
+        emit a.projectChanged();
+        a.commit(QStringLiteral("Renommer la piste"));
+    }
+private:
+    int m_track;
+};
+
+MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
+    auto& a = App::get();
+    auto* root = new QHBoxLayout(this);
+    root->setContentsMargins(8, 8, 8, 8);
+    auto* split = new QSplitter(Qt::Horizontal, this);
+    root->addWidget(split);
+
+    m_scroll = new QScrollArea(split);
+    m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setWidgetResizable(true);
+    m_stripsHost = new QWidget;
+    m_strips = new QHBoxLayout(m_stripsHost);
+    m_strips->setContentsMargins(0, 0, 0, 0);
+    m_strips->setSpacing(4);
+    m_scroll->setWidget(m_stripsHost);
+    split->addWidget(m_scroll);
+
+    // Effets de la piste sélectionnée
+    auto* fx = new QWidget(split);
+    fx->setMinimumWidth(320);
+    auto* fl = new QVBoxLayout(fx);
+    fl->setContentsMargins(8, 0, 0, 0);
+    m_fxTitle = new QLabel(fx);
+    m_fxTitle->setProperty("title", true);
+    fl->addWidget(m_fxTitle);
+    auto* row = new QHBoxLayout;
+    auto* add = new QToolButton(fx);
+    add->setText(QStringLiteral("+ Effet"));
+    add->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(add);
+    for (int t = 0; t < int(EffectType::Count); ++t) {
+        EffectType et = EffectType(t);
+        if (et == EffectType::Vst3) continue;
+        menu->addAction(effectName(et), this, [this, et] {
+            auto& a = App::get();
+            int uid = 0;
+            {
+                auto g = a.project().lock();
+                auto& tr = a.project().mixer[size_t(a.selectedTrack())];
+                if (tr.effects.size() >= MAX_EFFECTS_PER_TRACK) return;
+                EffectSlot e;
+                e.uid = uid = a.project().newId();
+                e.type = et;
+                e.params = defaultValues(effectParams(et));
+                tr.effects.push_back(e);
+                ++a.project().structureVersion;
+            }
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("Ajouter %1").arg(effectName(et)));
+            rebuildEffects();
+            showEffect(uid);
+        });
+    }
+    menu->addSeparator();
+    menu->addAction(QStringLiteral("Plugin VST3…"), this, [this] {
+        auto& a = App::get();
+        QStringList names;
+        const auto list = PluginHost::scan();
+        QList<PluginDescription> fxs;
+        for (auto& d : list) if (!d.instrument) { fxs << d; names << d.name; }
+        if (fxs.isEmpty()) {
+            QMessageBox::information(this, QStringLiteral("Plugins VST3"),
+                                     PluginHost::available() ? QStringLiteral("Aucun effet VST3 trouvé dans :\n") + PluginHost::searchPaths().join("\n")
+                                                             : QStringLiteral("La prise en charge VST3 n'est pas incluse dans cette version."));
+            return;
+        }
+        bool ok;
+        QString pick = QInputDialog::getItem(this, QStringLiteral("Effet VST3"), QStringLiteral("Plugin :"), names, 0, false, &ok);
+        if (!ok) return;
+        const auto& d = fxs[names.indexOf(pick)];
+        int uid;
+        {
+            auto g = a.project().lock();
+            EffectSlot e;
+            e.uid = uid = a.project().newId();
+            e.type = EffectType::Vst3;
+            e.pluginPath = d.path;
+            e.pluginName = d.name;
+            a.project().mixer[size_t(a.selectedTrack())].effects.push_back(e);
+            ++a.project().structureVersion;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("Ajouter %1").arg(d.name));
+        rebuildEffects();
+        showEffect(uid);
+    });
+    add->setMenu(menu);
+    row->addWidget(add);
+    auto* up = new QToolButton(fx); up->setText(QStringLiteral("↑")); up->setToolTip(QStringLiteral("Monter l'effet"));
+    auto* down = new QToolButton(fx); down->setText(QStringLiteral("↓")); down->setToolTip(QStringLiteral("Descendre l'effet"));
+    auto* rem = new QToolButton(fx); rem->setText(QStringLiteral("Retirer"));
+    row->addWidget(up);
+    row->addWidget(down);
+    row->addStretch(1);
+    row->addWidget(rem);
+    fl->addLayout(row);
+    m_fxList = new QListWidget(fx);
+    m_fxList->setMaximumHeight(170);
+    m_fxList->setToolTip(QStringLiteral("Coche/décoche pour activer/contourner un effet. L'ordre compte : le son passe de haut en bas."));
+    fl->addWidget(m_fxList);
+    auto* scroll = new QScrollArea(fx);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    m_fxEditorHost = new QWidget;
+    m_fxEditorLayout = new QVBoxLayout(m_fxEditorHost);
+    m_fxEditorLayout->setContentsMargins(0, 6, 0, 0);
+    scroll->setWidget(m_fxEditorHost);
+    fl->addWidget(scroll, 1);
+    split->addWidget(fx);
+    split->setStretchFactor(0, 3);
+    split->setStretchFactor(1, 2);
+
+    auto move = [this](int dir) {
+        auto& a = App::get();
+        int row = m_fxList->currentRow();
+        {
+            auto g = a.project().lock();
+            auto& ef = a.project().mixer[size_t(a.selectedTrack())].effects;
+            int to = row + dir;
+            if (row < 0 || to < 0 || to >= int(ef.size())) return;
+            std::swap(ef[size_t(row)], ef[size_t(to)]);
+        }
+        a.commit(QStringLiteral("Ordre des effets"));
+        rebuildEffects();
+        m_fxList->setCurrentRow(row + dir);
+    };
+    connect(up, &QToolButton::clicked, this, [move] { move(-1); });
+    connect(down, &QToolButton::clicked, this, [move] { move(1); });
+    connect(rem, &QToolButton::clicked, this, [this] {
+        auto& a = App::get();
+        int row = m_fxList->currentRow();
+        {
+            auto g = a.project().lock();
+            auto& ef = a.project().mixer[size_t(a.selectedTrack())].effects;
+            if (row < 0 || row >= int(ef.size())) return;
+            ef.erase(ef.begin() + row);
+            ++a.project().structureVersion;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("Retirer l'effet"));
+        rebuildEffects();
+    });
+    connect(m_fxList, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row < 0) { showEffect(-1); return; }
+        showEffect(m_fxList->item(row)->data(Qt::UserRole).toInt());
+    });
+    connect(m_fxList, &QListWidget::itemChanged, this, [](QListWidgetItem* it) {
+        auto& a = App::get();
+        { auto g = a.project().lock(); if (auto* e = a.project().effect(a.selectedTrack(), it->data(Qt::UserRole).toInt())) e->bypass = it->checkState() != Qt::Checked; }
+        a.commit(QStringLiteral("Contourner l'effet"));
+    });
+
+    connect(&a, &App::trackSelected, this, [this] { rebuildEffects(); for (auto* f : m_stripsHost->findChildren<QFrame*>("strip")) f->update(); rebuildStrips(); });
+    connect(&a, &App::projectChanged, this, [this] {
+        rebuildStrips();
+        rebuildEffects();
+    });
+    rebuildStrips();
+    rebuildEffects();
+}
+
+QWidget* MixerPanel::makeStrip(int track) {
+    auto& a = App::get();
+    const auto& t = Theme::c();
+    QString name;
+    QColor color;
+    bool muted, solo;
+    {
+        auto g = a.project().lock();
+        auto& tr = a.project().mixer[size_t(track)];
+        name = tr.name; color = tr.color; muted = tr.muted; solo = tr.solo;
+    }
+    auto* f = new StripFrame(track, m_stripsHost);
+    f->setObjectName("strip");
+    f->setFixedWidth(track == 0 ? 84 : 70);
+    const bool sel = a.selectedTrack() == track;
+    f->setStyleSheet(QStringLiteral("#strip{background:%1;border:1px solid %2;border-radius:6px;border-top:3px solid %3;}")
+                         .arg((sel ? t.raised : t.panelAlt).name(), (sel ? t.accent : t.border).name(), color.name()));
+    auto* l = new QVBoxLayout(f);
+    l->setContentsMargins(4, 6, 4, 6);
+    l->setSpacing(4);
+    auto* num = new QLabel(track == 0 ? QStringLiteral("M") : QString::number(track), f);
+    num->setAlignment(Qt::AlignCenter);
+    num->setProperty("dim", true);
+    l->addWidget(num);
+    auto* lab = new QLabel(name, f);
+    lab->setAlignment(Qt::AlignCenter);
+    lab->setToolTip(name + QStringLiteral("\nDouble-clic pour renommer"));
+    QFont fn = lab->font(); fn.setPointSizeF(8); fn.setBold(true); lab->setFont(fn);
+    lab->setText(lab->fontMetrics().elidedText(name, Qt::ElideRight, f->width() - 8));
+    l->addWidget(lab);
+    auto* pan = new Knob(f);
+    pan->setCompact(true);
+    pan->bind(QStringLiteral("mx/%1/pan").arg(track), QStringLiteral("Panoramique"));
+    l->addWidget(pan, 0, Qt::AlignHCenter);
+
+    auto* mid = new QHBoxLayout;
+    mid->setSpacing(3);
+    auto* fader = new QSlider(Qt::Vertical, f);
+    fader->setRange(0, 1000);
+    {
+        auto g = a.project().lock();
+        fader->setValue(int(a.project().mixer[size_t(track)].volume * 1000));
+    }
+    fader->setToolTip(QStringLiteral("Volume (double-clic sur le nom pour renommer)"));
+    fader->setStyleSheet(QStringLiteral("QSlider::groove:vertical{width:4px;background:%1;border-radius:2px;}"
+                                        "QSlider::handle:vertical{height:22px;width:22px;margin:0 -9px;background:%2;border-radius:4px;border:1px solid %3;}")
+                             .arg(t.border.name(), t.text.name(), t.border.name()));
+    connect(fader, &QSlider::valueChanged, f, [track](int v) {
+        auto& a = App::get();
+        auto g = a.project().lock();
+        a.project().mixer[size_t(track)].volume = v / 1000.f;
+    });
+    connect(fader, &QSlider::sliderReleased, f, [] { App::get().commit(QStringLiteral("Volume")); });
+    auto* meter = new Meter(f);
+    meter->setFixedWidth(12);
+    meter->setSource([track](int c) { return App::get().engine().trackPeak(track, c); });
+    mid->addWidget(fader);
+    mid->addWidget(meter);
+    l->addLayout(mid, 1);
+
+    auto* btns = new QHBoxLayout;
+    btns->setSpacing(2);
+    auto* m = new QToolButton(f);
+    m->setText(QStringLiteral("M"));
+    m->setCheckable(true);
+    m->setChecked(muted);
+    m->setToolTip(QStringLiteral("Muet"));
+    m->setFixedSize(26, 22);
+    connect(m, &QToolButton::toggled, f, [track](bool on) {
+        auto& a = App::get();
+        { auto g = a.project().lock(); a.project().mixer[size_t(track)].muted = on; }
+        a.commit(QStringLiteral("Muet"));
+    });
+    btns->addWidget(m);
+    if (track > 0) {
+        auto* s = new QToolButton(f);
+        s->setText(QStringLiteral("S"));
+        s->setCheckable(true);
+        s->setChecked(solo);
+        s->setToolTip(QStringLiteral("Solo"));
+        s->setFixedSize(26, 22);
+        connect(s, &QToolButton::toggled, f, [track](bool on) {
+            auto& a = App::get();
+            { auto g = a.project().lock(); a.project().mixer[size_t(track)].solo = on; }
+            a.commit(QStringLiteral("Solo"));
+        });
+        btns->addWidget(s);
+    }
+    l->addLayout(btns);
+    return f;
+}
+
+void MixerPanel::rebuildStrips() {
+    auto& a = App::get();
+    int n;
+    { auto g = a.project().lock(); n = int(a.project().mixer.size()); }
+    while (auto* item = m_strips->takeAt(0)) {
+        if (auto* w = item->widget()) w->deleteLater();
+        delete item;
+    }
+    for (int t = 0; t < n; ++t) m_strips->addWidget(makeStrip(t));
+    m_strips->addStretch(1);
+    m_stripCount = n;
+}
+
+void MixerPanel::rebuildEffects() {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    QSignalBlocker b(m_fxList);
+    const int keep = m_fxList->currentRow();
+    m_fxList->clear();
+    int firstUid = -1;
+    {
+        auto g = a.project().lock();
+        if (track < 0 || track >= int(a.project().mixer.size())) return;
+        auto& tr = a.project().mixer[size_t(track)];
+        m_fxTitle->setText(QStringLiteral("Effets · %1").arg(tr.name));
+        for (auto& e : tr.effects) {
+            auto* it = new QListWidgetItem(e.type == EffectType::Vst3 ? e.pluginName + QStringLiteral(" (VST3)") : effectName(e.type));
+            it->setFlags(it->flags() | Qt::ItemIsUserCheckable);
+            it->setCheckState(e.bypass ? Qt::Unchecked : Qt::Checked);
+            it->setData(Qt::UserRole, e.uid);
+            m_fxList->addItem(it);
+            if (firstUid < 0) firstUid = e.uid;
+        }
+    }
+    if (m_fxList->count() == 0) { showEffect(-1); return; }
+    int row = std::clamp(keep, 0, m_fxList->count() - 1);
+    m_fxList->setCurrentRow(row);
+    showEffect(m_fxList->item(row)->data(Qt::UserRole).toInt());
+}
+
+void MixerPanel::showEffect(int uid) {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    if (uid == m_shownEffect && m_fxEditor) { m_fxEditor->refresh(); return; }
+    while (auto* item = m_fxEditorLayout->takeAt(0)) {
+        if (auto* w = item->widget()) w->deleteLater();
+        delete item;
+    }
+    m_fxEditor = nullptr;
+    m_shownEffect = uid;
+    if (uid < 0) {
+        auto* l = new QLabel(QStringLiteral("Aucun effet sur cette piste.\nClique sur « + Effet » pour en ajouter (EQ, compresseur, réverb…)."), m_fxEditorHost);
+        l->setProperty("dim", true);
+        l->setWordWrap(true);
+        m_fxEditorLayout->addWidget(l);
+        m_fxEditorLayout->addStretch(1);
+        return;
+    }
+    EffectType type;
+    {
+        auto g = a.project().lock();
+        EffectSlot* e = a.project().effect(track, uid);
+        if (!e) return;
+        type = e->type;
+    }
+    if (type == EffectType::Vst3) {
+        auto* btn = new QPushButton(QStringLiteral("Ouvrir l'interface du plugin"), m_fxEditorHost);
+        connect(btn, &QPushButton::clicked, this, [uid] {
+            if (auto* p = App::get().engine().effectPlugin(uid)) p->showEditor();
+            else QMessageBox::warning(nullptr, QStringLiteral("Plugin"), QStringLiteral("Le plugin n'a pas pu être chargé."));
+        });
+        m_fxEditorLayout->addWidget(btn);
+        m_fxEditorLayout->addStretch(1);
+        return;
+    }
+    if (type == EffectType::Compressor) {
+        auto* tip = new QLabel(QStringLiteral("Sidechain : indique le numéro de la piste du kick pour que la 808 « respire » à chaque kick."), m_fxEditorHost);
+        tip->setProperty("dim", true);
+        tip->setWordWrap(true);
+        m_fxEditorLayout->addWidget(tip);
+    }
+    m_fxEditor = new ParamPanel(effectParams(type), QStringLiteral("fx/%1/%2/").arg(track).arg(uid), m_fxEditorHost);
+    m_fxEditorLayout->addWidget(m_fxEditor);
+    m_fxEditorLayout->addStretch(1);
+}
+
+} // namespace halfstar
