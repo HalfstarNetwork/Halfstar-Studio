@@ -46,10 +46,11 @@ bool noteInScale(int key, int root, ScaleType s) {
 }
 
 QColor Project::paletteColor(int i) {
+    // Couleurs volontairement désaturées : lisibles sans être criardes
     static const QColor c[] = {
-        QColor("#ff6b6b"), QColor("#ffa94d"), QColor("#ffd43b"), QColor("#69db7c"),
-        QColor("#38d9a9"), QColor("#4dabf7"), QColor("#748ffc"), QColor("#b197fc"),
-        QColor("#f783ac"), QColor("#a9e34b"), QColor("#3bc9db"), QColor("#e599f7"),
+        QColor("#d0697a"), QColor("#cf8a5c"), QColor("#c9b25e"), QColor("#73b07f"),
+        QColor("#5aa8a0"), QColor("#5f93c9"), QColor("#7f86cf"), QColor("#a07fc9"),
+        QColor("#c77fa8"), QColor("#93ad62"), QColor("#5aa3b8"), QColor("#b88a7a"),
     };
     return c[((i % 12) + 12) % 12];
 }
