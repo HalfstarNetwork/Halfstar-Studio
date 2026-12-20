@@ -10,6 +10,7 @@ set(HALFSTAR_SOURCES
     audio/AudioEngine.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp
+    ui/Icons.cpp
     ui/MainWindow.cpp
     ui/TransportBar.cpp
     ui/BrowserPanel.cpp
@@ -37,6 +38,8 @@ qt_add_resources(HalfstarStudio "ressources"
         ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png
         ${CMAKE_SOURCE_DIR}/resources/icons/logo-blanc.png
         ${CMAKE_SOURCE_DIR}/resources/icons/logo-noir.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/chevron-clair.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/chevron-sombre.png
 )
 
 set_target_properties(HalfstarStudio PROPERTIES

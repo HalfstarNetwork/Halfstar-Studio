@@ -1,0 +1,162 @@
+#include "Icons.h"
+#include "Theme.h"
+
+#include <QIconEngine>
+#include <QPainter>
+#include <QPainterPath>
+
+namespace halfstar::Icons {
+
+namespace {
+
+// Dessine l'icône dans un carré logique de 16x16
+void draw(QPainter& p, Id id, const QColor& c) {
+    p.setRenderHint(QPainter::Antialiasing);
+    QPen pen(c, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    p.setPen(pen);
+    p.setBrush(Qt::NoBrush);
+    auto fill = [&] { p.setPen(Qt::NoPen); p.setBrush(c); };
+    switch (id) {
+    case Id::Play: {
+        fill();
+        QPainterPath path;
+        path.moveTo(4.5, 3); path.lineTo(13, 8); path.lineTo(4.5, 13); path.closeSubpath();
+        p.drawPath(path);
+        break;
+    }
+    case Id::Stop: fill(); p.drawRoundedRect(QRectF(4, 4, 8, 8), 1, 1); break;
+    case Id::Record: fill(); p.drawEllipse(QPointF(8, 8), 4.5, 4.5); break;
+    case Id::Metronome: {
+        QPainterPath path;
+        path.moveTo(4, 14); path.lineTo(6.5, 2); path.lineTo(9.5, 2); path.lineTo(12, 14); path.closeSubpath();
+        p.drawPath(path);
+        p.drawLine(QPointF(4.8, 10.5), QPointF(11.2, 10.5));
+        p.drawLine(QPointF(8, 10.5), QPointF(10.5, 4.5));
+        break;
+    }
+    case Id::Pencil:
+        p.drawLine(QPointF(3, 13), QPointF(4, 10));
+        p.drawLine(QPointF(4, 10), QPointF(11, 3));
+        p.drawLine(QPointF(11, 3), QPointF(13, 5));
+        p.drawLine(QPointF(13, 5), QPointF(6, 12));
+        p.drawLine(QPointF(6, 12), QPointF(3, 13));
+        break;
+    case Id::Scissors:
+        p.drawEllipse(QPointF(4.5, 11.5), 2, 2);
+        p.drawEllipse(QPointF(11.5, 11.5), 2, 2);
+        p.drawLine(QPointF(6, 10), QPointF(12, 2.5));
+        p.drawLine(QPointF(10, 10), QPointF(4, 2.5));
+        break;
+    case Id::Eraser: {
+        QPainterPath path;
+        path.moveTo(2.5, 10); path.lineTo(9, 3.5); path.lineTo(13.5, 8); path.lineTo(8.5, 13); path.lineTo(5.5, 13); path.closeSubpath();
+        p.drawPath(path);
+        p.drawLine(QPointF(5.5, 7), QPointF(10, 11.5));
+        p.drawLine(QPointF(8.5, 13), QPointF(13.5, 13));
+        break;
+    }
+    case Id::Plus: p.drawLine(QPointF(8, 3), QPointF(8, 13)); p.drawLine(QPointF(3, 8), QPointF(13, 8)); break;
+    case Id::Minus: p.drawLine(QPointF(3, 8), QPointF(13, 8)); break;
+    case Id::Loop: {
+        p.drawArc(QRectF(2.5, 4, 11, 8), 30 * 16, 300 * 16);
+        fill();
+        QPainterPath a;
+        a.moveTo(11, 2.5); a.lineTo(14, 5); a.lineTo(10.5, 6.5); a.closeSubpath();
+        p.drawPath(a);
+        break;
+    }
+    case Id::ZoomIn:
+    case Id::ZoomOut:
+        p.drawEllipse(QPointF(7, 7), 4, 4);
+        p.drawLine(QPointF(10, 10), QPointF(13.5, 13.5));
+        p.drawLine(QPointF(5, 7), QPointF(9, 7));
+        if (id == Id::ZoomIn) p.drawLine(QPointF(7, 5), QPointF(7, 9));
+        break;
+    case Id::Up: p.drawPolyline(QPolygonF({ { 4, 10 }, { 8, 6 }, { 12, 10 } })); break;
+    case Id::Down: p.drawPolyline(QPolygonF({ { 4, 6 }, { 8, 10 }, { 12, 6 } })); break;
+    case Id::Trash:
+        p.drawLine(QPointF(3, 4.5), QPointF(13, 4.5));
+        p.drawLine(QPointF(6.5, 4.5), QPointF(7, 2.5)); p.drawLine(QPointF(7, 2.5), QPointF(9, 2.5)); p.drawLine(QPointF(9, 2.5), QPointF(9.5, 4.5));
+        p.drawPolyline(QPolygonF({ { 4.5, 4.5 }, { 5.3, 13.5 }, { 10.7, 13.5 }, { 11.5, 4.5 } }));
+        break;
+    case Id::Copy:
+        p.drawRoundedRect(QRectF(5.5, 5.5, 8, 8), 1.5, 1.5);
+        p.drawPolyline(QPolygonF({ { 10.5, 3.5 }, { 10.5, 2.5 }, { 2.5, 2.5 }, { 2.5, 10.5 }, { 3.5, 10.5 } }));
+        break;
+    case Id::Folder: {
+        QPainterPath path;
+        path.moveTo(2, 4); path.lineTo(6.5, 4); path.lineTo(8, 5.5); path.lineTo(14, 5.5); path.lineTo(14, 13); path.lineTo(2, 13); path.closeSubpath();
+        p.drawPath(path);
+        break;
+    }
+    case Id::Plugin:
+        p.drawRoundedRect(QRectF(3, 5, 10, 8), 1.5, 1.5);
+        p.drawLine(QPointF(6, 5), QPointF(6, 2.5));
+        p.drawLine(QPointF(10, 5), QPointF(10, 2.5));
+        break;
+    case Id::Pattern:
+        for (int r = 0; r < 3; ++r) for (int k = 0; k < 3; ++k)
+            if ((r + k) % 2 == 0) { fill(); p.drawRect(QRectF(3 + k * 3.7, 3 + r * 3.7, 2.6, 2.6)); }
+            else { p.setPen(QPen(c, 1)); p.setBrush(Qt::NoBrush); p.drawRect(QRectF(3.3 + k * 3.7, 3.3 + r * 3.7, 2, 2)); }
+        break;
+    case Id::Song:
+        fill();
+        p.drawRoundedRect(QRectF(2, 3, 6, 3), 1, 1);
+        p.drawRoundedRect(QRectF(9, 3, 5, 3), 1, 1);
+        p.drawRoundedRect(QRectF(4, 7.5, 8, 3), 1, 1);
+        p.drawRoundedRect(QRectF(2, 12, 4, 2), 1, 1);
+        break;
+    case Id::Mute: {
+        fill();
+        QPainterPath s;
+        s.moveTo(2.5, 6); s.lineTo(5, 6); s.lineTo(8.5, 3); s.lineTo(8.5, 13); s.lineTo(5, 10); s.lineTo(2.5, 10); s.closeSubpath();
+        p.drawPath(s);
+        p.setPen(QPen(c, 1.5, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(10.5, 6), QPointF(14, 10)); p.drawLine(QPointF(14, 6), QPointF(10.5, 10));
+        break;
+    }
+    case Id::Solo: p.drawEllipse(QPointF(8, 8), 5, 5); fill(); p.drawEllipse(QPointF(8, 8), 2, 2); break;
+    case Id::Wave:
+        p.drawPolyline(QPolygonF({ { 2, 8 }, { 4, 8 }, { 5.5, 3.5 }, { 7, 12.5 }, { 8.5, 5 }, { 10, 11 }, { 11.5, 8 }, { 14, 8 } }));
+        break;
+    }
+}
+
+class Engine : public QIconEngine {
+public:
+    explicit Engine(Id id) : m_id(id) {}
+    void paint(QPainter* p, const QRect& rect, QIcon::Mode mode, QIcon::State state) override {
+        const auto& t = Theme::c();
+        QColor c = state == QIcon::On ? t.accent : t.text;
+        if (mode == QIcon::Disabled) c = t.textDim;
+        if (m_id == Id::Record && state == QIcon::Off) c = QColor("#e5484d");
+        if (m_id == Id::Record && state == QIcon::On) c = QColor("#ff6369");
+        p->save();
+        const qreal s = std::min(rect.width(), rect.height()) / 16.0;
+        p->translate(rect.x() + (rect.width() - 16 * s) / 2, rect.y() + (rect.height() - 16 * s) / 2);
+        p->scale(s, s);
+        draw(*p, m_id, c);
+        p->restore();
+    }
+    QPixmap pixmap(const QSize& size, QIcon::Mode mode, QIcon::State state) override {
+        return scaledPixmap(size, mode, state, 1.0);
+    }
+    QPixmap scaledPixmap(const QSize& size, QIcon::Mode mode, QIcon::State state, qreal scale) override {
+        QPixmap pm(size * scale);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        paint(&p, QRect(QPoint(0, 0), pm.size()), mode, state);
+        p.end();
+        pm.setDevicePixelRatio(scale);
+        return pm;
+    }
+    QIconEngine* clone() const override { return new Engine(m_id); }
+private:
+    Id m_id;
+};
+
+} // namespace
+
+QIcon get(Id id) { return QIcon(new Engine(id)); }
+
+} // namespace halfstar::Icons
