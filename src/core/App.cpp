@@ -52,23 +52,43 @@ QString App::projectsDir() {
     return d;
 }
 
-void App::setCurrentPattern(int id) {
-    if (m_currentPattern == id) return;
-    m_currentPattern = id;
-    g_currentPatternId = id;
-    emit patternChanged(id);
+void App::selectTrack(int id) {
+    if (m_selectedTrack == id) return;
+    m_selectedTrack = id;
+    emit trackSelected(id);
 }
 
-void App::selectChannel(int id) {
-    if (m_selectedChannel == id) return;
-    m_selectedChannel = id;
-    emit channelSelected(id);
+void App::selectClip(int id) {
+    if (m_selectedClip == id) return;
+    m_selectedClip = id;
+    emit clipSelected(id);
 }
 
-void App::selectTrack(int t) {
-    if (m_selectedTrack == t) return;
-    m_selectedTrack = t;
-    emit trackSelected(t);
+void App::fixSelection() {
+    auto g = m_project.lock();
+    if (!m_project.track(m_selectedTrack))
+        m_selectedTrack = m_project.tracks.empty() ? MASTER_ID : m_project.tracks.front().id;
+    if (m_selectedClip && !m_project.clip(m_selectedClip)) m_selectedClip = 0;
+    if (!m_selectedClip) {
+        // First note clip of the selected track, if any
+        for (auto& c : m_project.clips)
+            if (c.type == ClipType::Notes && c.track == m_selectedTrack) { m_selectedClip = c.id; break; }
+    }
+}
+
+int App::clipForSection(int trackId, bool create) {
+    int id = 0;
+    {
+        auto g = m_project.lock();
+        const Track* t = m_project.track(trackId);
+        if (!t || !t->isInstrument()) return 0;
+        if (Clip* c = m_project.noteClipAt(trackId, m_project.loopStart)) return c->id;
+        if (!create) return 0;
+        const int len = std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
+        id = m_project.addNoteClip(trackId, m_project.loopStart, len, std::min(len, 4 * TICKS_PER_BAR)).id;
+    }
+    notifyChanged(false);
+    return id;
 }
 
 void App::notifyChanged(bool structural) {
@@ -84,40 +104,24 @@ int App::createAutomation(const QString& paramId) {
         ParamRef r = resolveParam(m_project, paramId);
         if (!r.valid()) return 0;
         label = r.label;
-        const int bar = int(m_engine->positionTicks()) / TICKS_PER_BAR * TICKS_PER_BAR;
-        const int start = m_project.songMode ? bar : 0;
-        const int len = 4 * TICKS_PER_BAR;
-        // First lane that is free over that time range
-        int lane = -1;
-        for (int l = 0; l < int(m_project.lanes.size()) && lane < 0; ++l) {
-            bool busy = false;
-            for (auto& c : m_project.clips)
-                if (c.lane == l && c.start < start + len && c.start + c.length > start) { busy = true; break; }
-            if (!busy) lane = l;
-        }
-        if (lane < 0) {
-            Lane l;
-            l.name = QStringLiteral("Track %1").arg(m_project.lanes.size() + 1);
-            l.color = Project::paletteColor(int(m_project.lanes.size()));
-            m_project.lanes.push_back(l);
-            lane = int(m_project.lanes.size()) - 1;
-        }
-        if (m_project.lanes[size_t(lane)].name.startsWith(QStringLiteral("Track ")))
-            m_project.lanes[size_t(lane)].name = QStringLiteral("Auto · ") + r.info.name;
+        const QStringList parts = paramId.split(QLatin1Char('/'));
+        const int trackId = parts.size() > 1 ? parts[1].toInt() : MASTER_ID;
+        Track* t = m_project.track(trackId);
+        if (!t) return 0;
+        if (!t->automation.contains(paramId)) t->automation << paramId;
         Clip c;
         c.id = clipId = m_project.newId();
         c.type = ClipType::Automation;
-        c.lane = lane;
-        c.start = start;
-        c.length = len;
+        c.track = trackId;
+        c.start = m_project.loopStart;
+        c.length = std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
         c.paramId = paramId;
-        c.paramName = r.label;
-        c.points = { { 0, r.norm() }, { len, r.norm() } };
+        c.points = { { 0, r.norm() }, { c.length, r.norm() } };
         m_project.clips.push_back(c);
     }
     notifyChanged(false);
     commit(QStringLiteral("Create automation"));
-    emit statusMessage(QStringLiteral("Automation created for \"%1\" in the Arrangement (switch to Song mode to hear it).").arg(label));
+    emit statusMessage(QStringLiteral("Automation lane created for \"%1\" in the Arrangement.").arg(label));
     return clipId;
 }
 
@@ -141,8 +145,7 @@ void App::restore(const QByteArray& snapshot) {
         auto g = m_project.lock();
         m_project.fromJson(QJsonDocument::fromJson(snapshot).object());
     }
-    if (!m_project.pattern(m_currentPattern) && !m_project.patterns.empty()) setCurrentPattern(m_project.patterns.front().id);
-    if (!m_project.channel(m_selectedChannel)) m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
+    fixSelection();
     m_modified = true;
     notifyChanged(true);
     emit historyChanged();
@@ -178,11 +181,13 @@ void App::newProject(const QString& templateId) {
     }
     m_path.clear();
     m_engine->setRecordingsDir(QString());
-    m_currentPattern = -1;
-    setCurrentPattern(m_project.patterns.front().id);
-    m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
+    m_selectedTrack = -1;
+    m_selectedClip = 0;
+    fixSelection();
+    m_engine->setPosition(m_project.loopStart);
     notifyChanged(true);
-    emit channelSelected(m_selectedChannel);
+    emit trackSelected(m_selectedTrack);
+    emit clipSelected(m_selectedClip);
     resetHistory();
 }
 
@@ -200,11 +205,13 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
     m_path = path;
     attachProjectFolder();
     ProjectStore::addRecent(path);
-    m_currentPattern = -1;
-    setCurrentPattern(m_project.patterns.front().id);
-    m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
+    m_selectedTrack = -1;
+    m_selectedClip = 0;
+    fixSelection();
+    m_engine->setPosition(m_project.loopStart);
     notifyChanged(true);
-    emit channelSelected(m_selectedChannel);
+    emit trackSelected(m_selectedTrack);
+    emit clipSelected(m_selectedClip);
     resetHistory();
     if (from != path) { m_modified = true; emit titleChanged(); }
     return true;
@@ -218,7 +225,7 @@ bool App::saveProject(const QString& path, QString* err) {
         // Every project folder is self-contained: copy external samples inside
         ProjectStore::collectSamples(m_project, folder);
         ProjectStore::snapshotVersion(path);
-        if (m_project.title.isEmpty() || m_project.title == QStringLiteral("New beat") || m_project.title == QStringLiteral("Untitled"))
+        if (m_project.title.isEmpty() || m_project.title == QStringLiteral("New project") || m_project.title == QStringLiteral("Untitled"))
             m_project.title = QFileInfo(path).completeBaseName();
         if (!m_project.save(path, err)) return false;
     }

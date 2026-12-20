@@ -23,12 +23,17 @@ public:
     AudioEngine& engine() { return *m_engine; }
 
     // --- Selection ---
-    int currentPattern() const { return m_currentPattern; }
-    void setCurrentPattern(int id);
-    int selectedChannel() const { return m_selectedChannel; }
-    void selectChannel(int id);
+    // The selected track (sequencer row, mixer strip, arrangement lane), MASTER_ID for the master
     int selectedTrack() const { return m_selectedTrack; }
-    void selectTrack(int t);
+    void selectTrack(int id);
+    // The clip shown in the piano roll (0 = none)
+    int selectedClip() const { return m_selectedClip; }
+    void selectClip(int id);
+    // Asks the main window to show a track's instrument / a clip in the piano roll
+    void openInstrument(int trackId) { selectTrack(trackId); emit instrumentRequested(trackId); }
+    void openPianoRoll(int clipId) { selectClip(clipId); emit pianoRollRequested(clipId); }
+    // Note clip of a track at the loop section (created if needed, linked copies untouched)
+    int clipForSection(int trackId, bool create);
 
     // --- History (undo / redo) ---
     // Called after every edit the user finishes.
@@ -60,9 +65,11 @@ public:
 
 signals:
     void projectChanged();          // anything may have changed (load, undo...)
-    void patternChanged(int id);
-    void channelSelected(int id);
-    void trackSelected(int t);
+    void notesChanged(int patternId);   // notes edited (no engine resync needed)
+    void trackSelected(int id);
+    void clipSelected(int id);
+    void instrumentRequested(int trackId);
+    void pianoRollRequested(int clipId);
     void historyChanged();
     void titleChanged();
     void statusMessage(const QString& msg);
@@ -76,9 +83,9 @@ private:
 
     Project m_project;
     std::unique_ptr<AudioEngine> m_engine;
-    int m_currentPattern = 0;
-    int m_selectedChannel = 0;
-    int m_selectedTrack = 1;
+    int m_selectedTrack = 0;
+    int m_selectedClip = 0;
+    void fixSelection();
     std::vector<std::pair<QString, QByteArray>> m_history;
     int m_undoIndex = -1;
     QString m_path;

@@ -6,7 +6,7 @@ namespace halfstar {
 
 using namespace dsp;
 
-void Instrument::process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const Channel& ch) {
+void Instrument::process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const Track& ch) {
     begin(ch);
     int pos = 0;
     for (const auto& e : events) {
@@ -29,7 +29,7 @@ std::unique_ptr<Instrument> createInstrument(InstrumentType t) {
 // ===========================================================================
 // Sampler
 // ===========================================================================
-void SamplerInstrument::begin(const Channel& ch) {
+void SamplerInstrument::begin(const Track& ch) {
     if (m_pending) { m_sample = std::move(m_pending); m_pending.reset(); }
     m_p = ch.params.data();
     m_slices = ch.slicePoints;
@@ -45,7 +45,7 @@ bool SamplerInstrument::isSilent() const {
     return true;
 }
 
-void SamplerInstrument::noteOn(const NoteEvent& e, const Channel&) {
+void SamplerInstrument::noteOn(const NoteEvent& e, const Track&) {
     using namespace SamplerP;
     if (!m_sample || m_sample->frames() < 2) return;
     const float* p = m_p;

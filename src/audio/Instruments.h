@@ -23,13 +23,13 @@ public:
     virtual ~Instrument() = default;
     virtual void prepare(float sampleRate) { m_sr = sampleRate; }
     // Adds (+=) its output to L/R. Events are sorted by offset.
-    void process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const Channel& ch);
+    void process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const Track& ch);
     virtual void allNotesOff() = 0;
     virtual bool isSilent() const = 0;
 
 protected:
-    virtual void begin(const Channel& ch) { (void)ch; }
-    virtual void noteOn(const NoteEvent& e, const Channel& ch) = 0;
+    virtual void begin(const Track& ch) { (void)ch; }
+    virtual void noteOn(const NoteEvent& e, const Track& ch) = 0;
     virtual void noteOff(const NoteEvent& e) = 0;
     virtual void render(float* L, float* R, int n) = 0;
     float m_sr = 48000.f;
@@ -42,8 +42,8 @@ public:
     void allNotesOff() override;
     bool isSilent() const override;
 protected:
-    void begin(const Channel& ch) override;
-    void noteOn(const NoteEvent& e, const Channel& ch) override;
+    void begin(const Track& ch) override;
+    void noteOn(const NoteEvent& e, const Track& ch) override;
     void noteOff(const NoteEvent& e) override;
     void render(float* L, float* R, int n) override;
 private:

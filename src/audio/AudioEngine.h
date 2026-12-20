@@ -18,15 +18,12 @@ struct ma_device;
 
 namespace halfstar {
 
-// Pattern played in Pattern mode (set by the UI)
-extern std::atomic<int> g_currentPatternId;
-
 class AudioEngine : public QObject {
     Q_OBJECT
 public:
     static constexpr int MAX_BLOCK = 4096;
     static constexpr int SUB_BLOCK = 128;
-    static constexpr int MAX_TRACKS = 64;
+    static constexpr int MAX_TRACKS = 256;   // mixer slots: 0 = master, then the tracks in order
 
     explicit AudioEngine(Project& project, QObject* parent = nullptr);
     ~AudioEngine() override;
@@ -45,7 +42,7 @@ public:
     QString deviceName() const { return m_deviceName; }
     bool hasInput() const { return m_captureDevice != nullptr; }
 
-    // Transport
+    // Transport: always plays the arrangement; loops the loop section when looping is on
     void play();
     void stop();
     void togglePlay() { isPlaying() ? stop() : play(); }
@@ -55,16 +52,17 @@ public:
     void setMetronome(bool on) { m_metronome = on; }
     bool metronome() const { return m_metronome; }
 
-    // Recording (vocals) onto an arrangement track
-    void setRecordArmed(bool on, int lane);
+    // Recording (vocals) onto an audio track
+    void setRecordArmed(bool on, int trackId);
     bool recordArmed() const { return m_recordArmed; }
+    int recordTrack() const { return m_recordTrack; }
     bool isRecording() const { return m_recording.load(); }
     float inputLevel() const { return m_inputPeak.load(); }
     QString recordingsDir() const;
     void setRecordingsDir(const QString& d) { m_recordingsDir = d; } // empty = default folder
 
     // Live playing (keyboard, clicks in the piano roll)
-    void liveNote(int channelId, int key, float velocity, bool on);
+    void liveNote(int trackId, int key, float velocity, bool on);
     void allLiveNotesOff();
     void previewSample(const QString& path);
     void stopPreview();
@@ -76,16 +74,16 @@ public:
                            const std::vector<ParamInfo>& infos);
     static constexpr int kMeterParamId = 9000; // kit::kMeterParamId
     // Plugins (main thread)
-    PluginInstance* channelPlugin(int channelId);
+    PluginInstance* trackPlugin(int trackId);
     PluginInstance* effectPlugin(int uid);
     void storePluginStates(); // copies plugin states into the project (before saving)
     QString lastError() const { return m_lastError; }
 
-    // Metering
-    float trackPeak(int track, int side) const;
+    // Metering (track id, MASTER_ID for the master)
+    float trackPeak(int trackId, int side) const;
     float effectReduction(int uid) const;
 
-    // Offline export. Non-empty stemsDir => one WAV per mixer track.
+    // Offline export of the whole song. Non-empty stemsDir => one WAV per track.
     struct ExportOptions {
         QString wavPath, mp3Path, stemsDir;
         int bits = 24;
@@ -103,7 +101,7 @@ signals:
     void transportChanged();
 
 private:
-    struct ChannelRT {
+    struct InstrumentRT {
         InstrumentType type = InstrumentType::Sampler;
         std::unique_ptr<Instrument> inst;
         std::unique_ptr<PluginInstance> plugin;
@@ -122,19 +120,17 @@ private:
         std::vector<float> sent;
         std::atomic<float> reduction { 0.f };
     };
-    struct LiveEvent { int channel; int key; float vel; bool on; };
-    struct ScheduledOff { int channel; int key; int tag; double tick; };
+    struct LiveEvent { int track; int key; float vel; bool on; };
 
     void renderBlock(float* outL, float* outR, int n, bool realtime);
     void renderSub(int n, bool realtime);
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
-    void addPatternEvents(const Pattern& pat, int clipStart, int clipEnd, int clipOffset, int clipId,
-                          double t0, double t1, int n, double ticksPerSample);
+    void addClipEvents(const Clip& clip, const Pattern& pat, double t0, double t1, int n, double ticksPerSample);
     void applyAutomation(double tick);
     void renderAudioClips(double t0, int n, double ticksPerSample);
     void processMixer(int n);
     void resetAllState();
-    double loopLength() const;
+    int slotOf(int trackId) const; // mixer buffer slot
 
     Project& m_project;
     ma_device* m_device = nullptr;         // output (always open)
@@ -150,23 +146,24 @@ private:
     std::atomic<bool> m_playing { false };
     std::atomic<double> m_position { 0.0 };
     std::atomic<bool> m_offline { false };
+    bool m_exporting = false;              // song export: no looping
+    double m_cutAt = -1;                   // loop end while collecting the last events before a wrap
     bool m_metronome = false;
     double m_metroPhase = 0, m_metroEnv = 0, m_metroFreq = 1000;
 
-    std::map<int, std::unique_ptr<ChannelRT>> m_channels;
+    std::map<int, std::unique_ptr<InstrumentRT>> m_instruments; // track id -> runtime
     std::map<int, std::unique_ptr<EffectRT>> m_effects;
     std::map<int, SamplePtr> m_audioClips; // clip id -> ready (stretched) buffer
     unsigned m_syncedVersion = 0;
 
     std::mutex m_liveMutex;
     std::vector<LiveEvent> m_live;
-    std::vector<ScheduledOff> m_pendingOffs; // sounding notes (for a clean stop)
     SamplePtr m_preview;
     double m_previewPos = 0;
 
-    // Mixer buses
-    std::vector<std::array<std::vector<float>, 2>> m_tracks;      // input/output of each track
-    std::vector<std::array<std::vector<float>, 2>> m_trackOut;    // post-effects output (sidechain, stems)
+    // Mixer slots (0 = master, i + 1 = tracks[i])
+    std::vector<std::array<std::vector<float>, 2>> m_bus;      // input of each slot
+    std::vector<std::array<std::vector<float>, 2>> m_slotOut;  // post-fader output (sidechain, stems)
     std::array<std::array<std::atomic<float>, 2>, MAX_TRACKS> m_peaks {};
     std::vector<float> m_tmpL, m_tmpR;
     float* m_outL = nullptr;
@@ -175,7 +172,7 @@ private:
 
     // Recording
     bool m_recordArmed = false;
-    int m_recordLane = 2;
+    int m_recordTrack = 0;
     std::atomic<bool> m_recording { false };
     double m_recordStartTick = 0;
     std::mutex m_recMutex;
@@ -183,7 +180,7 @@ private:
     std::atomic<float> m_inputPeak { 0.f };
     void finishRecording();
 
-    // Per-track capture during stem export
+    // Per-track capture during stem export (slot order)
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
 };
 
