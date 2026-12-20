@@ -1,0 +1,1 @@
+halfstar_add_content_plugin(HalfstarFactoryPresets CATEGORY Content)

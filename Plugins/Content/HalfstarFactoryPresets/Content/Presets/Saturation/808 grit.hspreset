@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Saturation",
+    "name": "808 grit",
+    "values": {
+        "Drive": 0.55,
+        "Type": 0.0,
+        "Tone": 8000.0,
+        "Output": -3.0
+    }
+}

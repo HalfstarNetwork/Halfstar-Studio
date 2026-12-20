@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Sampler",
+    "name": "Hi-hat (cut itself)",
+    "values": {
+        "One-shot": 1,
+        "Cut itself": 1,
+        "Release": 0.03
+    }
+}

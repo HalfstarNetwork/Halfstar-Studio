@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "808",
+    "name": "Deep sub",
+    "values": {
+        "Decay": 3.0,
+        "Sustain": 0.6,
+        "Punch": 3.0,
+        "Punch time": 0.02,
+        "Drive": 0.0,
+        "Tone": 0.0,
+        "Click": 0.05
+    }
+}

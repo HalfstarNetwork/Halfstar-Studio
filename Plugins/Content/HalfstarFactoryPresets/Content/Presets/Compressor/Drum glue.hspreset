@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Compressor",
+    "name": "Drum glue",
+    "values": {
+        "Threshold": -14.0,
+        "Ratio": 2.0,
+        "Attack": 20.0,
+        "Release": 150.0,
+        "Makeup": 2.0
+    }
+}

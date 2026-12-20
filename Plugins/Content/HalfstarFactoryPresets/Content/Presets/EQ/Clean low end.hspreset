@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "EQ",
+    "name": "Clean low end",
+    "values": {
+        "Low cut": 35.0,
+        "Mid": -3.0,
+        "Mid freq": 250.0,
+        "Mid Q": 1.2
+    }
+}

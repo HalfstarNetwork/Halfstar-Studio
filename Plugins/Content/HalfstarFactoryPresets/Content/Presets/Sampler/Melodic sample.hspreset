@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Sampler",
+    "name": "Melodic sample",
+    "values": {
+        "One-shot": 0,
+        "Attack": 0.005,
+        "Decay": 0.6,
+        "Sustain": 0.85,
+        "Release": 0.4
+    }
+}

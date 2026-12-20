@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "EQ",
+    "name": "Telephone",
+    "values": {
+        "Low cut": 400.0,
+        "High cut": 3200.0,
+        "Mid": 6.0,
+        "Mid freq": 1500.0
+    }
+}

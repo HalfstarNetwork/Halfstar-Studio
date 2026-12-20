@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "EQ",
+    "name": "Vocal clarity",
+    "values": {
+        "Low cut": 90.0,
+        "Low": -2.0,
+        "Mid": -2.0,
+        "Mid freq": 350.0,
+        "High": 3.0,
+        "High freq": 9000.0
+    }
+}

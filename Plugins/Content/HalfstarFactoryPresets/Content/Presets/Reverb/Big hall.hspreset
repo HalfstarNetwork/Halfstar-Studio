@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Reverb",
+    "name": "Big hall",
+    "values": {
+        "Size": 0.9,
+        "Damping": 0.4,
+        "Pre-delay": 40.0,
+        "Mix": 0.35
+    }
+}

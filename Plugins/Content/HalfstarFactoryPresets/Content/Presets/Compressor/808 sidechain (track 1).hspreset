@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Compressor",
+    "name": "808 sidechain (track 1)",
+    "values": {
+        "Threshold": -26.0,
+        "Ratio": 8.0,
+        "Attack": 0.5,
+        "Release": 90.0,
+        "Sidechain (track)": 1.0
+    }
+}

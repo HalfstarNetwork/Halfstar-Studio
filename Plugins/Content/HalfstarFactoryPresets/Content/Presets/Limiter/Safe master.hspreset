@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Limiter",
+    "name": "Safe master",
+    "values": {
+        "Gain": 2.0,
+        "Ceiling": -1.0,
+        "Release": 80.0
+    }
+}

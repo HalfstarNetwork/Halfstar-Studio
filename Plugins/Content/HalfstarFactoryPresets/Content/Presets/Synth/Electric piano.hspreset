@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Electric piano",
+    "values": {
+        "Osc 1": 2.0,
+        "Osc 2": 3.0,
+        "Osc 2 tune": 12.0,
+        "Osc 2 mix": 0.3,
+        "Unison": 1.0,
+        "Cutoff": 2500.0,
+        "Resonance": 0.05,
+        "Env amount": 0.4,
+        "F. attack": 0.001,
+        "F. decay": 0.6,
+        "F. sustain": 0.2,
+        "Attack": 0.002,
+        "Decay": 1.8,
+        "Sustain": 0.15,
+        "Release": 0.4,
+        "Mono": 0.0,
+        "Sub": 0.0
+    }
+}

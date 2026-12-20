@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarFactoryPresets",
+    "FriendlyName": "Factory Presets",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Presets for the Halfstar instruments and effects: synths, 808s, EQ, compression, reverb, delay, saturation and mastering.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "presets"
+    ],
+    "Genres": [
+        "All"
+    ]
+}

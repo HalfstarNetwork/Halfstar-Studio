@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Saturation",
+    "name": "Lo-fi crush",
+    "values": {
+        "Drive": 0.5,
+        "Type": 3.0,
+        "Tone": 6000.0,
+        "Mix": 0.6
+    }
+}

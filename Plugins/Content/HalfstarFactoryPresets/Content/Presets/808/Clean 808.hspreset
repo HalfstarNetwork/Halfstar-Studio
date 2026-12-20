@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "808",
+    "name": "Clean 808",
+    "values": {
+        "Decay": 1.8,
+        "Sustain": 0.0,
+        "Punch": 7.0,
+        "Punch time": 0.04,
+        "Drive": 0.1,
+        "Tone": 0.1,
+        "Click": 0.15
+    }
+}

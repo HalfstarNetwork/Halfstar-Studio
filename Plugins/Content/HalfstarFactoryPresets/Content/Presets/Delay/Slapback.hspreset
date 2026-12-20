@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Delay",
+    "name": "Slapback",
+    "values": {
+        "Time": 3.0,
+        "Feedback": 0.1,
+        "Ping-pong": 0.0,
+        "Mix": 0.2
+    }
+}

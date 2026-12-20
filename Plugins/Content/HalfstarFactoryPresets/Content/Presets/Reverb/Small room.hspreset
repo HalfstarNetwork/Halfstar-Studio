@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Reverb",
+    "name": "Small room",
+    "values": {
+        "Size": 0.35,
+        "Damping": 0.6,
+        "Pre-delay": 5.0,
+        "Mix": 0.18
+    }
+}

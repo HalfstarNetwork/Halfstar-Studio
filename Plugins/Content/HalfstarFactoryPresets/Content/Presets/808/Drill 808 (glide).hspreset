@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "808",
+    "name": "Drill 808 (glide)",
+    "values": {
+        "Decay": 2.5,
+        "Sustain": 0.2,
+        "Punch": 10.0,
+        "Punch time": 0.05,
+        "Glide": 0.12,
+        "Glide mode": 0.0,
+        "Drive": 0.45,
+        "Tone": 0.35,
+        "Click": 0.3
+    }
+}

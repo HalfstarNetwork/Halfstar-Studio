@@ -1,0 +1,25 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Synth bass",
+    "values": {
+        "Osc 1": 1.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": -12.0,
+        "Osc 2 mix": 0.4,
+        "Unison": 1.0,
+        "Cutoff": 700.0,
+        "Resonance": 0.3,
+        "Env amount": 0.5,
+        "F. attack": 0.001,
+        "F. decay": 0.3,
+        "F. sustain": 0.2,
+        "Attack": 0.002,
+        "Decay": 0.4,
+        "Sustain": 0.8,
+        "Release": 0.1,
+        "Mono": 1.0,
+        "Glide": 0.04,
+        "Sub": 0.5
+    }
+}

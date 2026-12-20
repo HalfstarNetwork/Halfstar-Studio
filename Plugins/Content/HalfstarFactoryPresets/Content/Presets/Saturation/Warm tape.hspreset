@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Saturation",
+    "name": "Warm tape",
+    "values": {
+        "Drive": 0.25,
+        "Type": 2.0,
+        "Tone": 12000.0,
+        "Mix": 0.8
+    }
+}

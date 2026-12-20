@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Sampler",
+    "name": "One-shot drum",
+    "values": {
+        "One-shot": 1,
+        "Attack": 0.001,
+        "Sustain": 1,
+        "Release": 0.08,
+        "Cut itself": 0
+    }
+}

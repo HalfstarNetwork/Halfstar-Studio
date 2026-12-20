@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "808",
+    "name": "Short 808 (boom bap)",
+    "values": {
+        "Decay": 0.45,
+        "Sustain": 0.0,
+        "Punch": 6.0,
+        "Punch time": 0.03,
+        "Drive": 0.2,
+        "Tone": 0.2,
+        "Click": 0.4
+    }
+}

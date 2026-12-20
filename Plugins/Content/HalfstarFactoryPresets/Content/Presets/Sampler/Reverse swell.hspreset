@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Sampler",
+    "name": "Reverse swell",
+    "values": {
+        "Reverse": 1,
+        "One-shot": 1,
+        "Attack": 0.2
+    }
+}

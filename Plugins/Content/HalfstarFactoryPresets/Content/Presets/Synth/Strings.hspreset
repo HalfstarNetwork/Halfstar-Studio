@@ -1,0 +1,22 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Strings",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 mix": 0.5,
+        "Unison": 7.0,
+        "Detune": 22.0,
+        "Width": 1.0,
+        "Cutoff": 3500.0,
+        "Resonance": 0.05,
+        "Env amount": 0.1,
+        "Attack": 0.35,
+        "Decay": 1.0,
+        "Sustain": 0.9,
+        "Release": 0.9,
+        "Mono": 0.0,
+        "Sub": 0.0
+    }
+}

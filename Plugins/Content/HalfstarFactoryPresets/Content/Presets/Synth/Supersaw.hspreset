@@ -1,0 +1,22 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Supersaw",
+    "values": {
+        "Osc 1": 0,
+        "Osc 2": 0,
+        "Osc 2 tune": 12,
+        "Osc 2 mix": 0.35,
+        "Unison": 7,
+        "Detune": 28,
+        "Width": 1,
+        "Cutoff": 7000,
+        "Resonance": 0.05,
+        "Env amount": 0.1,
+        "Attack": 0.01,
+        "Decay": 0.6,
+        "Sustain": 0.85,
+        "Release": 0.35,
+        "Mono": 0
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Limiter",
+    "name": "Loud master",
+    "values": {
+        "Gain": 7.0,
+        "Ceiling": -0.3,
+        "Release": 40.0
+    }
+}

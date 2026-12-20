@@ -4,6 +4,7 @@
 #include "Params.h"
 #include <QList>
 #include <QString>
+#include <optional>
 #include <vector>
 
 namespace halfstar::presets {
@@ -26,5 +27,8 @@ bool save(const QString& kind, const QString& name, const std::vector<float>& pa
 bool remove(const Preset& p);
 void setFavorite(const Preset& p, bool on);
 void apply(const Preset& p, std::vector<float>& params);
+std::optional<Preset> find(const QString& kind, const QString& name);
+// Applies a preset by name if it exists (templates use this); false if not found
+bool applyNamed(const QString& kind, const QString& name, std::vector<float>& params);
 
 } // namespace halfstar::presets

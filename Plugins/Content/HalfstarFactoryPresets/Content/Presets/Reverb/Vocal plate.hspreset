@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Reverb",
+    "name": "Vocal plate",
+    "values": {
+        "Size": 0.62,
+        "Damping": 0.35,
+        "Pre-delay": 25.0,
+        "Low cut": 250.0,
+        "Mix": 0.22
+    }
+}

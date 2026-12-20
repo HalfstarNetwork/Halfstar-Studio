@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Delay",
+    "name": "Vocal throw",
+    "values": {
+        "Time": 1.0,
+        "Feedback": 0.45,
+        "Ping-pong": 1.0,
+        "Tone": 4000.0,
+        "Mix": 0.3
+    }
+}
