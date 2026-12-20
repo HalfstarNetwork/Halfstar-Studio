@@ -1,6 +1,6 @@
 #pragma once
 // Standard MIDI File (.mid) import and export of notes.
-#include "Project.h"
+#include "core/Project.h"
 #include <QString>
 #include <vector>
 

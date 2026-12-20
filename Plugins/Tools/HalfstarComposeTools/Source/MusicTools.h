@@ -1,7 +1,7 @@
 #pragma once
 // Composition helpers: chords, arpeggiator, humanize/quantize and pattern
 // generators. All functions are pure: they take and return notes.
-#include "Project.h"
+#include "core/Project.h"
 #include <QStringList>
 #include <vector>
 
