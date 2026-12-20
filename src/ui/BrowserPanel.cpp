@@ -7,6 +7,7 @@
 #include "vst/PluginHost.h"
 
 #include <QComboBox>
+#include <QHBoxLayout>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFileSystemModel>
@@ -20,8 +21,17 @@
 #include <QTabWidget>
 #include <QTreeView>
 #include <QVBoxLayout>
+#include <QAbstractFileIconProvider>
+#include "Icons.h"
 
 namespace halfstar {
+
+// Same small monochrome icons on every platform (folders and audio files)
+class BrowserIcons : public QAbstractFileIconProvider {
+public:
+    QIcon icon(IconType t) const override { return t == Folder ? Icons::get(Icons::Id::Folder) : Icons::get(Icons::Id::Wave); }
+    QIcon icon(const QFileInfo& fi) const override { return Icons::get(fi.isDir() ? Icons::Id::Folder : Icons::Id::Wave); }
+};
 
 bool BrowserPanel::isAudio(const QString& path) {
     static const QStringList ext = { "wav", "mp3", "flac", "ogg", "aif", "aiff" };
@@ -41,7 +51,7 @@ int BrowserPanel::addPluginChannel(const QString& path, const QString& name) {
 
 BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(6, 6, 6, 6);
+    root->setContentsMargins(0, 0, 0, 0);
     auto* tabs = new QTabWidget(this);
     root->addWidget(tabs);
 
@@ -49,6 +59,7 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     auto* sounds = new QWidget;
     auto* sl = new QVBoxLayout(sounds);
     sl->setContentsMargins(0, 6, 0, 0);
+    sl->setSpacing(4);
     m_places = new QComboBox(sounds);
     auto add = [this](const QString& name, const QString& path) { if (!path.isEmpty()) m_places->addItem(name, path); };
     // Sound libraries (content plugins), grouped by kind, with their genres
@@ -80,12 +91,16 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     const QString custom = QSettings().value("browser/custom").toString();
     if (!custom.isEmpty()) add(QFileInfo(custom).fileName(), custom);
     m_places->addItem(QStringLiteral("Choose a folder…"), QString());
-    sl->addWidget(m_places);
+    auto* placesRow = new QHBoxLayout;
+    placesRow->setContentsMargins(6, 0, 6, 2);
+    placesRow->addWidget(m_places);
+    sl->addLayout(placesRow);
 
     m_model = new QFileSystemModel(this);
     m_model->setNameFilters({ "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff" });
     m_model->setNameFilterDisables(false);
     m_model->setReadOnly(true);
+    m_model->setIconProvider(new BrowserIcons);
     m_tree = new QTreeView(sounds);
     m_tree->setModel(m_model);
     m_tree->setHeaderHidden(true);
@@ -93,12 +108,11 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     m_tree->setDragEnabled(true);
     m_tree->setDragDropMode(QAbstractItemView::DragOnly);
     m_tree->setAnimated(true);
+    m_tree->setIndentation(14);
+    m_tree->setIconSize(QSize(14, 14));
+    m_tree->setUniformRowHeights(true);
     m_tree->setToolTip(QStringLiteral("Click: preview · Double-click: add to the sequencer · Drag to the Arrangement: audio clip"));
     sl->addWidget(m_tree, 1);
-    auto* hint = new QLabel(QStringLiteral("Click to preview · Double-click to add\nDrag a sound onto the Sequencer or the Arrangement"), sounds);
-    hint->setProperty("dim", true);
-    hint->setWordWrap(true);
-    sl->addWidget(hint);
     tabs->addTab(sounds, QStringLiteral("Sounds"));
 
     connect(m_places, &QComboBox::activated, this, [this](int i) {
@@ -129,7 +143,10 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     auto* pl = new QVBoxLayout(plugs);
     pl->setContentsMargins(0, 6, 0, 0);
     auto* scan = new QPushButton(QStringLiteral("Scan VST3 plugins"), plugs);
-    pl->addWidget(scan);
+    auto* scanRow = new QHBoxLayout;
+    scanRow->setContentsMargins(6, 0, 6, 2);
+    scanRow->addWidget(scan);
+    pl->addLayout(scanRow);
     m_plugins = new QListWidget(plugs);
     m_plugins->setToolTip(QStringLiteral("Double-click an instrument to add a channel. Effects are added from the Mixer."));
     pl->addWidget(m_plugins, 1);
@@ -138,6 +155,7 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
         : QStringLiteral("VST3 support is disabled in this build."), plugs);
     ph->setProperty("dim", true);
     ph->setWordWrap(true);
+    ph->setContentsMargins(8, 4, 8, 6);
     pl->addWidget(ph);
     tabs->addTab(plugs, QStringLiteral("Plugins"));
     connect(scan, &QPushButton::clicked, this, &BrowserPanel::scanPlugins);

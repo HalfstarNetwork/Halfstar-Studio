@@ -32,6 +32,8 @@ set(HALFSTAR_SOURCES
     ui/PluginsDialog.cpp
     ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
+    ui/widgets/Fader.cpp
+    ui/widgets/FlowLayout.cpp
     ui/widgets/ParamPanel.cpp
     ui/widgets/PresetBar.cpp
     ui/widgets/WaveformView.cpp
@@ -61,6 +63,8 @@ qt_add_resources(HalfstarStudio "resources"
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-light.png
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-dark.png
         ${CMAKE_SOURCE_DIR}/resources/icons/check.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/branch-closed-light.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/branch-closed-dark.png
 )
 
 set_target_properties(HalfstarStudio PROPERTIES

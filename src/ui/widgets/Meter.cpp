@@ -41,30 +41,29 @@ QSize Meter::sizeHint() const { return m_orient == Qt::Vertical ? QSize(14, 120)
 void Meter::paintEvent(QPaintEvent*) {
     const auto& t = Theme::c();
     QPainter p(this);
-    p.fillRect(rect(), t.window);
+    const QColor well = t.dark ? QColor(0x1b, 0x1c, 0x1f) : QColor(0xdc, 0xde, 0xe3);
     const bool v = m_orient == Qt::Vertical;
     const int len = v ? height() : width();
-    const int thick = (v ? width() : height()) / 2;
-    const float zeroDb = 60.f / 66.f;
+    const int thick = std::max(2, (v ? width() : height()) / 2);
+    const float zeroDb = 60.f / 66.f, amber = 54.f / 66.f;
     for (int c = 0; c < 2; ++c) {
-        int fill = int(m_level[c] * len);
-        QRect bar = v ? QRect(c * thick, height() - fill, thick - 1, fill) : QRect(0, c * thick, fill, thick - 1);
-        QLinearGradient g = v ? QLinearGradient(0, height(), 0, 0) : QLinearGradient(0, 0, width(), 0);
-        g.setColorAt(0, t.meterLow);
-        g.setColorAt(0.75, t.meterLow);
-        g.setColorAt(0.86, t.meterMid);
-        g.setColorAt(zeroDb, t.meterHigh);
-        g.setColorAt(1, t.meterHigh);
-        p.fillRect(bar, g);
-        int h = int(m_hold[c] * len);
-        p.fillRect(v ? QRect(c * thick, height() - h, thick - 1, 2) : QRect(h, c * thick, 2, thick - 1),
-                   m_hold[c] >= zeroDb ? t.meterHigh : t.text);
+        auto seg = [&](float a, float b) {   // part of the bar between two normalized levels
+            int s0 = int(a * len), s1 = int(b * len);
+            return v ? QRect(c * thick, height() - s1, thick - 1, s1 - s0) : QRect(s0, c * thick, s1 - s0, thick - 1);
+        };
+        p.fillRect(seg(0.f, 1.f), well);
+        const float lv = m_level[c];
+        if (lv > 0.f) {
+            p.fillRect(seg(0.f, std::min(lv, amber)), t.meterLow);
+            if (lv > amber) p.fillRect(seg(amber, std::min(lv, zeroDb)), t.meterMid);
+            if (lv > zeroDb) p.fillRect(seg(zeroDb, lv), t.meterHigh);
+        }
+        if (m_hold[c] > 0.01f) {
+            int h = int(m_hold[c] * len);
+            p.fillRect(v ? QRect(c * thick, height() - h, thick - 1, 1) : QRect(h, c * thick, 1, thick - 1),
+                       m_hold[c] >= zeroDb ? t.meterHigh : t.textDim);
+        }
     }
-    // 0 dB mark
-    int z = int(zeroDb * len);
-    p.setPen(QColor(255, 255, 255, 60));
-    if (v) p.drawLine(0, height() - z, width(), height() - z);
-    else p.drawLine(z, 0, z, height());
 }
 
 } // namespace halfstar
