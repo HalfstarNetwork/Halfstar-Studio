@@ -2,6 +2,7 @@
 #include "Theme.h"
 #include "core/App.h"
 #include "widgets/ParamPanel.h"
+#include "widgets/PresetBar.h"
 #include "widgets/WaveformView.h"
 
 #include <QComboBox>
@@ -118,30 +119,7 @@ void InspectorPanel::rebuild() {
     }
     case InstrumentType::Bass808:
     case InstrumentType::Synth: {
-        auto* row = new QHBoxLayout;
-        auto* pl = new QLabel(QStringLiteral("Preset"), m_content);
-        pl->setProperty("dim", true);
-        row->addWidget(pl);
-        auto* presets = new QComboBox(m_content);
-        presets->addItem(QStringLiteral("— choose —"));
-        if (ch.type == InstrumentType::Synth) for (auto& p : synthPresets()) presets->addItem(p.name);
-        else for (auto& p : b808Presets()) presets->addItem(p.name);
-        row->addWidget(presets, 1);
-        m_layout->addLayout(row);
         const bool synth = ch.type == InstrumentType::Synth;
-        connect(presets, &QComboBox::activated, this, [this, synth](int i) {
-            if (i <= 0) return;
-            auto& a = App::get();
-            {
-                auto g = a.project().lock();
-                Channel* c = a.project().channel(m_channel);
-                if (!c) return;
-                if (synth) for (auto& [idx, v] : synthPresets()[size_t(i - 1)].values) c->params[size_t(idx)] = v;
-                else for (auto& [idx, v] : b808Presets()[size_t(i - 1)].values) c->params[size_t(idx)] = v;
-            }
-            if (m_params) m_params->refresh();
-            a.commit(QStringLiteral("Preset"));
-        });
         if (!synth) {
             auto* tip = new QLabel(QStringLiteral("Tip: enable \"Slide\" in the Piano roll (or double-click a note) to make the 808 glide into the next note."), m_content);
             tip->setWordWrap(true);
@@ -162,6 +140,21 @@ void InspectorPanel::rebuild() {
     }
 
     if (ch.type != InstrumentType::Vst3) {
+        const int chId = m_channel;
+        auto* bar = new PresetBar(presets::kindFor(ch.type),
+            [chId] {
+                auto& a = App::get();
+                auto g = a.project().lock();
+                const Channel* c = a.project().channel(chId);
+                return c ? c->params : std::vector<float>{};
+            },
+            [this, chId](const presets::Preset& p) {
+                auto& a = App::get();
+                { auto g = a.project().lock(); if (Channel* c = a.project().channel(chId)) presets::apply(p, c->params); }
+                if (m_params) m_params->refresh();
+                a.commit(QStringLiteral("Preset"));
+            }, m_content);
+        m_layout->addWidget(bar);
         m_params = new ParamPanel(instrumentParams(ch.type), prefix, m_content);
         connect(m_params, &ParamPanel::paramEdited, this, [this](int idx) {
             auto& a = App::get();

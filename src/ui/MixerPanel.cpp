@@ -6,6 +6,7 @@
 #include "widgets/Knob.h"
 #include "widgets/Meter.h"
 #include "widgets/ParamPanel.h"
+#include "widgets/PresetBar.h"
 
 #include <QFileDialog>
 #include <QHBoxLayout>
@@ -384,6 +385,20 @@ void MixerPanel::showEffect(int uid) {
         tip->setWordWrap(true);
         m_fxEditorLayout->addWidget(tip);
     }
+    auto* bar = new PresetBar(presets::kindFor(type),
+        [track, uid] {
+            auto& a = App::get();
+            auto g = a.project().lock();
+            const EffectSlot* e = a.project().effect(track, uid);
+            return e ? e->params : std::vector<float>{};
+        },
+        [this, track, uid](const presets::Preset& p) {
+            auto& a = App::get();
+            { auto g = a.project().lock(); if (EffectSlot* e = a.project().effect(track, uid)) presets::apply(p, e->params); }
+            if (m_fxEditor) m_fxEditor->refresh();
+            a.commit(QStringLiteral("Effect preset"));
+        }, m_fxEditorHost);
+    m_fxEditorLayout->addWidget(bar);
     m_fxEditor = new ParamPanel(effectParams(type), QStringLiteral("fx/%1/%2/").arg(track).arg(uid), m_fxEditorHost);
     m_fxEditorLayout->addWidget(m_fxEditor);
     m_fxEditorLayout->addStretch(1);
