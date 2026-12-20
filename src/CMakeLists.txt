@@ -31,7 +31,7 @@ if(WIN32)
 endif()
 
 qt_add_executable(HalfstarStudio WIN32 ${HALFSTAR_SOURCES})
-qt_add_resources(HalfstarStudio "ressources"
+qt_add_resources(HalfstarStudio "resources"
     PREFIX "/"
     BASE ${CMAKE_SOURCE_DIR}/resources
     FILES
@@ -72,12 +72,12 @@ else()
     target_compile_options(HalfstarStudio PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
-# Copie automatique des DLL Qt à côté du .exe (Windows) : lancement direct depuis l'explorateur
+# Copy the Qt DLLs next to the .exe (Windows) so it runs straight from Explorer
 if(WIN32 AND DEFINED HALFSTAR_QT_BIN_DIR AND EXISTS "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe")
     add_custom_command(TARGET HalfstarStudio POST_BUILD
         COMMAND "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe" --no-translations --no-system-d3d-compiler
                 --no-opengl-sw --no-compiler-runtime "$<TARGET_FILE:HalfstarStudio>"
-        COMMENT "Copie des bibliothèques Qt à côté de l'exécutable")
+        COMMENT "Deploying Qt libraries next to the executable")
 endif()
 
 install(TARGETS HalfstarStudio RUNTIME DESTINATION .)

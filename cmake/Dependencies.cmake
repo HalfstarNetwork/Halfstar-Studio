@@ -1,12 +1,12 @@
-# Bibliothèques tierces, toutes téléchargées automatiquement par CMake.
+# Third-party libraries, all downloaded automatically by CMake.
 include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)
 set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
 
 # ---------------------------------------------------------------------------
-# Qt Advanced Docking System : panneaux ancrés + onglets (style Unreal Engine)
+# Qt Advanced Docking System: docked panels and tabs
 # ---------------------------------------------------------------------------
-# Bibliothèque partagée (DLL) : respecte la LGPL d'ADS (remplaçable par l'utilisateur)
+# Shared library (DLL) to comply with ADS's LGPL (user-replaceable)
 set(BUILD_STATIC OFF CACHE BOOL "" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(ADS_VERSION "4.5.0" CACHE STRING "" FORCE)
@@ -15,7 +15,7 @@ FetchContent_Declare(qtads
     GIT_TAG        4.5.0
     GIT_SHALLOW    ON
     PATCH_COMMAND  ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/qtads-versioning.cmake)
-# Le CMakeLists d'ADS attend ses modules (Versioning.cmake) dans CMAKE_MODULE_PATH
+# ADS's CMakeLists expects its modules (Versioning.cmake) in CMAKE_MODULE_PATH
 list(APPEND CMAKE_MODULE_PATH "${FETCHCONTENT_BASE_DIR}/qtads-src/cmake/modules")
 FetchContent_MakeAvailable(qtads)
 set_target_properties(qtadvanceddocking-qt6 PROPERTIES
@@ -23,13 +23,13 @@ set_target_properties(qtadvanceddocking-qt6 PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # ---------------------------------------------------------------------------
-# miniaudio : entrées/sorties audio (WASAPI sous Windows) + décodage WAV/MP3/FLAC
+# miniaudio: audio I/O (WASAPI on Windows) + WAV/MP3/FLAC decoding
 # ---------------------------------------------------------------------------
 FetchContent_Declare(miniaudio
     GIT_REPOSITORY https://github.com/mackron/miniaudio.git
     GIT_TAG        0.11.22
     GIT_SHALLOW    ON
-    SOURCE_SUBDIR  _pas_de_cmake)
+    SOURCE_SUBDIR  _no_cmake)
 FetchContent_MakeAvailable(miniaudio)
 add_library(miniaudio_impl STATIC ${CMAKE_SOURCE_DIR}/src/audio/miniaudio_impl.c)
 target_include_directories(miniaudio_impl PUBLIC ${miniaudio_SOURCE_DIR})
@@ -39,7 +39,7 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # ---------------------------------------------------------------------------
-# Signalsmith Stretch : time-stretch / pitch-shift de qualité (loops au BPM)
+# Signalsmith Stretch: high-quality time-stretch / pitch-shift (loops at project tempo)
 # ---------------------------------------------------------------------------
 FetchContent_Declare(signalsmith_stretch
     GIT_REPOSITORY https://github.com/Signalsmith-Audio/signalsmith-stretch.git
@@ -48,16 +48,16 @@ FetchContent_Declare(signalsmith_stretch
 FetchContent_MakeAvailable(signalsmith_stretch)
 
 # ---------------------------------------------------------------------------
-# LAME : encodeur MP3 (export des prods en MP3)
+# LAME: MP3 encoder
 # ---------------------------------------------------------------------------
 if(HALFSTAR_WITH_MP3)
     FetchContent_Declare(lame
         GIT_REPOSITORY https://github.com/rbrito/lame.git
         GIT_TAG        af984672a95bb0eedc9f3193604e269c97cca162
-        SOURCE_SUBDIR  _pas_de_cmake)
+        SOURCE_SUBDIR  _no_cmake)
     FetchContent_MakeAvailable(lame)
     file(GLOB _lame_src ${lame_SOURCE_DIR}/libmp3lame/*.c)
-    # Bibliothèque partagée (DLL) : respecte la LGPL de LAME (remplaçable par l'utilisateur)
+    # Shared library (DLL) to comply with LAME's LGPL (user-replaceable)
     add_library(mp3lame SHARED ${_lame_src})
     set_target_properties(mp3lame PROPERTIES
         WINDOWS_EXPORT_ALL_SYMBOLS ON
@@ -75,7 +75,7 @@ if(HALFSTAR_WITH_MP3)
 endif()
 
 # ---------------------------------------------------------------------------
-# VST3 SDK (licence MIT depuis la 3.8) : hébergement de plugins VST3
+# VST3 SDK (MIT licensed since 3.8): VST3 plugin hosting
 # ---------------------------------------------------------------------------
 if(HALFSTAR_WITH_VST3)
     FetchContent_Declare(vst3sdk
@@ -83,7 +83,7 @@ if(HALFSTAR_WITH_VST3)
         GIT_TAG        v3.8.0_build_66
         GIT_SHALLOW    ON
         GIT_SUBMODULES base pluginterfaces public.sdk
-        SOURCE_SUBDIR  _pas_de_cmake)
+        SOURCE_SUBDIR  _no_cmake)
     FetchContent_MakeAvailable(vst3sdk)
     set(VST3_SDK_ROOT ${vst3sdk_SOURCE_DIR})
     set(_sdk ${VST3_SDK_ROOT}/public.sdk/source)

@@ -6,7 +6,7 @@ PRODUCTVERSION 0,1,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
-    BLOCK "040C04B0"
+    BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Halfstar"
       VALUE "FileDescription", "Halfstar Studio"
@@ -18,6 +18,6 @@ BEGIN
   END
   BLOCK "VarFileInfo"
   BEGIN
-    VALUE "Translation", 0x040C, 1200
+    VALUE "Translation", 0x0409, 1200
   END
 END

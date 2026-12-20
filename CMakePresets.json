@@ -5,7 +5,7 @@
     {
       "name": "windows-msvc",
       "displayName": "Windows (Visual Studio 2022, x64)",
-      "description": "Recommandé. Qt est téléchargé automatiquement au premier lancement.",
+      "description": "Recommended. Qt is downloaded automatically on first configure.",
       "generator": "Visual Studio 17 2022",
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/msvc",
@@ -13,7 +13,7 @@
     },
     {
       "name": "windows-ninja",
-      "displayName": "Windows (Ninja + MSVC, invite « x64 Native Tools »)",
+      "displayName": "Windows (Ninja + MSVC, from an x64 Native Tools prompt)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/ninja",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" },
@@ -21,7 +21,7 @@
     },
     {
       "name": "linux",
-      "displayName": "Linux (Qt du système)",
+      "displayName": "Linux (system Qt)",
       "generator": "Unix Makefiles",
       "binaryDir": "${sourceDir}/build/linux",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" },
