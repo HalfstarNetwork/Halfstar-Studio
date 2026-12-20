@@ -1,0 +1,58 @@
+name: Release
+
+# Push a version tag to publish a release, e.g.:
+#   git tag v0.2.0 && git push origin v0.2.0
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows release
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Qt and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            external/qt
+            build/msvc/_deps
+          key: deps-windows-${{ hashFiles('cmake/*.cmake') }}
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          cmake --preset windows-msvc -DHALFSTAR_VERSION_STRING="$version"
+
+      - name: Build
+        run: cmake --build --preset windows-msvc
+
+      - name: Smoke tests
+        shell: pwsh
+        env:
+          HALFSTAR_NO_CRASH_DIALOG: "1"
+        run: |
+          $exe = "build/msvc/bin/Release/Halfstar Studio.exe"
+          foreach ($args in @("--selftest-projects", "--export `"$env:RUNNER_TEMP\demo.wav`"")) {
+            $p = Start-Process -FilePath $exe -ArgumentList $args -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Smoke test failed: $args ($($p.ExitCode))" }
+          }
+
+      - name: Package
+        shell: pwsh
+        run: ./tools/package-windows.ps1
+
+      - name: Publish the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            dist/HalfstarStudioSetup.exe dist/HalfstarStudio-windows-x64.zip dist/HalfstarStudio-symbols.zip `
+            --title "Halfstar Studio ${{ github.ref_name }}" --generate-notes

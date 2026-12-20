@@ -58,7 +58,7 @@ set_target_properties(HalfstarStudio PROPERTIES
 
 target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(HalfstarStudio PRIVATE
-    HALFSTAR_VERSION="${PROJECT_VERSION}")
+    HALFSTAR_VERSION="${HALFSTAR_VERSION_STRING}")
 
 target_link_libraries(HalfstarStudio PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets

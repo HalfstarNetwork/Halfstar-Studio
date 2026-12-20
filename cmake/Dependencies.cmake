@@ -39,6 +39,16 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # ---------------------------------------------------------------------------
+# miniz: zip archives (launcher updates, single-file installer)
+# ---------------------------------------------------------------------------
+FetchContent_Declare(miniz
+    GIT_REPOSITORY https://github.com/richgel999/miniz.git
+    GIT_TAG        3.0.2
+    GIT_SHALLOW    ON
+    SOURCE_SUBDIR  _no_cmake)
+FetchContent_MakeAvailable(miniz)
+
+# ---------------------------------------------------------------------------
 # Signalsmith Stretch: high-quality time-stretch / pitch-shift (loops at project tempo)
 # ---------------------------------------------------------------------------
 FetchContent_Declare(signalsmith_stretch

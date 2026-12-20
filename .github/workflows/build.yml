@@ -70,6 +70,16 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Startup exited with code $($p.ExitCode)" }
           if (-not (Test-Path $shot)) { throw "Screenshot missing" }
 
+      - name: Package the installer
+        shell: pwsh
+        run: ./tools/package-windows.ps1
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: HalfstarStudioSetup
+          path: dist/HalfstarStudioSetup.exe
+
       - name: Upload the application
         uses: actions/upload-artifact@v4
         with:

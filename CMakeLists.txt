@@ -21,6 +21,9 @@ endif()
 
 option(HALFSTAR_WITH_VST3 "Enable VST3 plugin hosting" ON)
 option(HALFSTAR_WITH_MP3  "Enable MP3 export (LAME)" ON)
+option(HALFSTAR_BUILD_TOOLS "Build the installer, launcher and packaging tool" ON)
+# Version shown in the app and used by the updater (release builds pass the git tag)
+set(HALFSTAR_VERSION_STRING "${PROJECT_VERSION}" CACHE STRING "Application version")
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
@@ -33,3 +36,6 @@ set(CMAKE_AUTOMOC ON)
 include(Dependencies)
 
 add_subdirectory(src)
+if(HALFSTAR_BUILD_TOOLS)
+    add_subdirectory(tools)
+endif()
