@@ -76,140 +76,118 @@ void build(Project& p, const Recipe& r) {
     p.bpm = r.bpm;
     p.scaleRoot = r.root;
     p.scale = r.scale;
+    const int songBars = 8;
 
-    // ----- Drums
+    // ----- Drum tracks: one clip over the whole song, looping a one-bar pattern
     std::vector<std::pair<int, const Drum*>> drumIds;
+    int kickNumber = 0;
     for (const auto& d : r.drums) {
-        Channel& c = p.addChannel(InstrumentType::Sampler, d.name);
-        c.samplePath = sound(r.kit, d.file);
-        c.volume = d.volume;
-        if (d.cut) c.params[SamplerP::CutItself] = 1;
-        drumIds.push_back({ c.id, &d });
+        Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, d.name);
+        t.samplePath = sound(r.kit, d.file);
+        t.volume = d.volume;
+        if (d.cut) t.params[SamplerP::CutItself] = 1;
+        drumIds.push_back({ t.id, &d });
+        if (!kickNumber && d.name.startsWith(QStringLiteral("Kick"))) kickNumber = p.trackNumber(t.id);
     }
-    int kickTrack = -1;
-    for (auto& [id, d] : drumIds)
-        if (d->name.startsWith(QStringLiteral("Kick"))) { kickTrack = p.channel(id)->mixerTrack; break; }
+    for (auto& [id, d] : drumIds) {
+        if (d->steps.empty()) continue;
+        const int bars = d->noteLength > 16 ? (d->noteLength + 15) / 16 : 1;
+        Clip& c = p.addNoteClip(id, 0, songBars * TICKS_PER_BAR, bars * TICKS_PER_BAR);
+        Pattern* pat = p.pattern(c.patternId);
+        pat->swing = r.swing;
+        for (int s : d->steps) {
+            Note n { step(s), d->noteLength * TICKS_PER_STEP, 60, d->velocity, 1, false };
+            if (d->accent) n.velocity = s % 4 == 0 ? std::min(1.f, d->velocity + 0.15f) : d->velocity - 0.12f;
+            if (std::find(d->rolls.begin(), d->rolls.end(), s) != d->rolls.end()) n.roll = 3;
+            pat->notes.push_back(n);
+        }
+    }
 
-    // ----- Instruments (ids only: the vectors grow)
+    // ----- Keys and bass: one clip over the song, looping a four-bar progression
     int keys = 0, bass = 0;
     if (r.keys != Keys::None) {
-        Channel& c = p.addChannel(InstrumentType::Synth, r.keys == Keys::Pad ? QStringLiteral("Pad") : QStringLiteral("Keys"));
-        presets::applyNamed(QStringLiteral("Synth"), r.keysPreset, c.params);
-        c.volume = 0.62f;
-        keys = c.id;
+        Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, r.keys == Keys::Pad ? QStringLiteral("Pad") : QStringLiteral("Keys"));
+        presets::applyNamed(QStringLiteral("Synth"), r.keysPreset, t.params);
+        t.volume = 0.62f;
+        keys = t.id;
     }
     if (r.bass == Bass::B808) {
-        Channel& c = p.addChannel(InstrumentType::Bass808, QStringLiteral("808"));
-        if (!r.bassPreset.isEmpty()) presets::applyNamed(QStringLiteral("808"), r.bassPreset, c.params);
-        bass = c.id;
+        Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Bass808, QStringLiteral("808"));
+        if (!r.bassPreset.isEmpty()) presets::applyNamed(QStringLiteral("808"), r.bassPreset, t.params);
+        bass = t.id;
     } else if (r.bass != Bass::None) {
-        Channel& c = p.addChannel(InstrumentType::Synth, QStringLiteral("Bass"));
-        presets::applyNamed(QStringLiteral("Synth"), r.bassPreset.isEmpty() ? QStringLiteral("Synth bass") : r.bassPreset, c.params);
-        c.volume = 0.7f;
-        bass = c.id;
+        Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Bass"));
+        presets::applyNamed(QStringLiteral("Synth"), r.bassPreset.isEmpty() ? QStringLiteral("Synth bass") : r.bassPreset, t.params);
+        t.volume = 0.7f;
+        bass = t.id;
     }
-
-    // ----- Drum pattern (1 bar)
-    const int drumsId = p.patterns.front().id;
-    {
-        Pattern& pat = p.patterns.front();
-        pat.name = QStringLiteral("Drums");
-        pat.swing = r.swing;
-        for (auto& [id, d] : drumIds)
-            for (int s : d->steps) {
-                Note n { step(s), d->noteLength * TICKS_PER_STEP, 60, d->velocity, 1, false };
-                if (d->accent) n.velocity = s % 4 == 0 ? std::min(1.f, d->velocity + 0.15f) : d->velocity - 0.12f;
-                if (std::find(d->rolls.begin(), d->rolls.end(), s) != d->rolls.end()) n.roll = 3;
-                pat.notes[id].push_back(n);
+    auto harmonyClip = [&](int trackId) {
+        Clip& c = p.addNoteClip(trackId, 0, songBars * TICKS_PER_BAR, 4 * TICKS_PER_BAR);
+        p.pattern(c.patternId)->swing = r.swing;
+        return c.patternId;
+    };
+    const int keysPat = keys ? harmonyClip(keys) : 0;
+    const int bassPat = bass ? harmonyClip(bass) : 0;
+    for (int bar = 0; bar < 4 && !r.chords.empty(); ++bar) {
+        const auto& chord = r.chords[size_t(bar) % r.chords.size()];
+        const int t0 = bar * TICKS_PER_BAR;
+        if (keys) {
+            auto& kn = p.pattern(keysPat)->notes;
+            switch (r.keys) {
+            case Keys::Arp:
+                for (int i = 0; i < 8; ++i)
+                    kn.push_back({ t0 + i * 2 * TICKS_PER_STEP, 2 * TICKS_PER_STEP,
+                                   chord[size_t(i) % chord.size()] + (i >= 3 && i < 6 ? 12 : 0), 0.7f, 1, false });
+                break;
+            case Keys::Block:
+            case Keys::Stabs:
+                for (int h : r.keysHits)
+                    for (int k : chord) kn.push_back({ t0 + step(h), r.keysLength * TICKS_PER_STEP, k, 0.7f, 1, false });
+                break;
+            case Keys::Pad:
+                for (int k : chord) kn.push_back({ t0, TICKS_PER_BAR, k, 0.65f, 1, false });
+                break;
+            case Keys::None: break;
             }
-    }
-
-    // ----- Harmony pattern (4 bars)
-    int musicId = 0;
-    if (keys || bass) {
-        Pattern& m = p.addPattern();
-        musicId = m.id;
-        m.name = bass && keys ? QStringLiteral("Chords + bass") : (keys ? QStringLiteral("Chords") : QStringLiteral("Bass"));
-        m.lengthSteps = 64;
-        m.swing = r.swing;
-        for (int bar = 0; bar < 4; ++bar) {
-            const auto& chord = r.chords[size_t(bar) % r.chords.size()];
-            const int t0 = bar * TICKS_PER_BAR;
-            if (keys) {
-                auto& kn = m.notes[keys];
-                switch (r.keys) {
-                case Keys::Arp:
-                    for (int i = 0; i < 8; ++i)
-                        kn.push_back({ t0 + i * 2 * TICKS_PER_STEP, 2 * TICKS_PER_STEP,
-                                       chord[size_t(i) % chord.size()] + (i >= 3 && i < 6 ? 12 : 0), 0.7f, 1, false });
-                    break;
-                case Keys::Block:
-                case Keys::Stabs:
-                    for (int h : r.keysHits)
-                        for (int k : chord) kn.push_back({ t0 + step(h), r.keysLength * TICKS_PER_STEP, k, 0.7f, 1, false });
-                    break;
-                case Keys::Pad:
-                    for (int k : chord) kn.push_back({ t0, TICKS_PER_BAR, k, 0.65f, 1, false });
-                    break;
-                case Keys::None: break;
-                }
-            }
-            if (bass) {
-                auto& bn = m.notes[bass];
-                const int root = r.roots[size_t(bar) % r.roots.size()];
-                switch (r.bass) {
-                case Bass::B808:
-                    bn.push_back({ t0, 6 * TICKS_PER_STEP, root, 0.9f, 1, false });
-                    bn.push_back({ t0 + step(7), 3 * TICKS_PER_STEP, root, 0.85f, 1, false });
-                    bn.push_back({ t0 + step(10), 6 * TICKS_PER_STEP, r.slide ? root + 7 : root + 12, 0.85f, 1, r.slide || bar % 2 == 1 });
-                    break;
-                case Bass::Synth:
-                    bn.push_back({ t0, 7 * TICKS_PER_STEP, root, 0.85f, 1, false });
-                    bn.push_back({ t0 + step(8), 3 * TICKS_PER_STEP, root, 0.8f, 1, false });
-                    bn.push_back({ t0 + step(11), 5 * TICKS_PER_STEP, root + 7, 0.75f, 1, false });
-                    break;
-                case Bass::Offbeat:
-                    for (int s : { 2, 6, 10, 14 }) bn.push_back({ t0 + step(s), 2 * TICKS_PER_STEP, root, 0.85f, 1, false });
-                    break;
-                case Bass::Rolling:
-                    for (int s = 0; s < 16; ++s)
-                        if (s % 4 != 0) bn.push_back({ t0 + step(s), TICKS_PER_STEP, root, s % 4 == 2 ? 0.85f : 0.65f, 1, false });
-                    break;
-                case Bass::None: break;
-                }
+        }
+        if (bass && !r.roots.empty()) {
+            auto& bn = p.pattern(bassPat)->notes;
+            const int root = r.roots[size_t(bar) % r.roots.size()];
+            switch (r.bass) {
+            case Bass::B808:
+                bn.push_back({ t0, 6 * TICKS_PER_STEP, root, 0.9f, 1, false });
+                bn.push_back({ t0 + step(7), 3 * TICKS_PER_STEP, root, 0.85f, 1, false });
+                bn.push_back({ t0 + step(10), 6 * TICKS_PER_STEP, r.slide ? root + 7 : root + 12, 0.85f, 1, r.slide || bar % 2 == 1 });
+                break;
+            case Bass::Synth:
+                bn.push_back({ t0, 7 * TICKS_PER_STEP, root, 0.85f, 1, false });
+                bn.push_back({ t0 + step(8), 3 * TICKS_PER_STEP, root, 0.8f, 1, false });
+                bn.push_back({ t0 + step(11), 5 * TICKS_PER_STEP, root + 7, 0.75f, 1, false });
+                break;
+            case Bass::Offbeat:
+                for (int s : { 2, 6, 10, 14 }) bn.push_back({ t0 + step(s), 2 * TICKS_PER_STEP, root, 0.85f, 1, false });
+                break;
+            case Bass::Rolling:
+                for (int s = 0; s < 16; ++s)
+                    if (s % 4 != 0) bn.push_back({ t0 + step(s), TICKS_PER_STEP, root, s % 4 == 2 ? 0.85f : 0.65f, 1, false });
+                break;
+            case Bass::None: break;
             }
         }
     }
 
     // ----- Mixer
-    auto addFx = [&p](int channelId, EffectType type, const QString& preset) {
+    auto addFx = [&p](int trackId, EffectType type, const QString& preset) {
         EffectSlot fx;
         fx.uid = p.newId();
         fx.type = type;
         fx.params = defaultValues(effectParams(type));
         if (!preset.isEmpty()) presets::applyNamed(effectName(type), preset, fx.params);
-        p.mixer[size_t(p.channel(channelId)->mixerTrack)].effects.push_back(fx);
+        p.track(trackId)->effects.push_back(fx);
         return fx.uid;
     };
-    if (keys && !r.keysReverb.isEmpty()) {
-        // Shared reverb on a bus (the last insert): keys and snare/clap are sent to it
-        const int bus = int(p.mixer.size()) - 1;
-        MixerTrack& b = p.mixer[size_t(bus)];
-        b.name = QStringLiteral("Reverb");
-        EffectSlot rev;
-        rev.uid = p.newId();
-        rev.type = EffectType::Reverb;
-        rev.params = defaultValues(effectParams(EffectType::Reverb));
-        presets::applyNamed(effectName(EffectType::Reverb), r.keysReverb, rev.params);
-        rev.params[RevP::Mix] = 1.f; // fully wet on a bus
-        b.effects.push_back(rev);
-        p.mixer[size_t(p.channel(keys)->mixerTrack)].sends.push_back({ bus, 0.35f });
-        for (auto& [id, d] : drumIds)
-            if (d->name == QStringLiteral("Clap") || d->name == QStringLiteral("Snare") || d->name == QStringLiteral("Snap"))
-                p.mixer[size_t(p.channel(id)->mixerTrack)].sends.push_back({ bus, 0.15f });
-    }
     if (keys && !r.keysDelay.isEmpty()) addFx(keys, EffectType::Delay, r.keysDelay);
-    if (bass && r.sidechain && kickTrack > 0) {
+    if (bass && r.sidechain && kickNumber > 0) {
         // Classic pumping low end: the bass ducks under the kick
         EffectSlot comp;
         comp.uid = p.newId();
@@ -218,28 +196,31 @@ void build(Project& p, const Recipe& r) {
         comp.params[CompP::Threshold] = -24;
         comp.params[CompP::Ratio] = 6;
         comp.params[CompP::Release] = 90;
-        comp.params[CompP::Sidechain] = float(kickTrack);
-        p.mixer[size_t(p.channel(bass)->mixerTrack)].effects.push_back(comp);
+        comp.params[CompP::Sidechain] = float(kickNumber);
+        p.track(bass)->effects.push_back(comp);
+    }
+    // Vocals: an audio track ready for recording
+    p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Vocals"));
+    if (keys && !r.keysReverb.isEmpty()) {
+        // Shared reverb on a bus: keys and snare/clap are sent to it
+        Track& busTrack = p.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Reverb"));
+        const int bus = busTrack.id;
+        EffectSlot rev;
+        rev.uid = p.newId();
+        rev.type = EffectType::Reverb;
+        rev.params = defaultValues(effectParams(EffectType::Reverb));
+        presets::applyNamed(effectName(EffectType::Reverb), r.keysReverb, rev.params);
+        rev.params[RevP::Mix] = 1.f; // fully wet on a bus
+        busTrack.effects.push_back(rev);
+        p.track(keys)->sends.push_back({ bus, 0.35f });
+        for (auto& [id, d] : drumIds)
+            if (d->name == QStringLiteral("Clap") || d->name == QStringLiteral("Snare") || d->name == QStringLiteral("Snap"))
+                p.track(id)->sends.push_back({ bus, 0.15f });
     }
 
-    // ----- Arrangement: 8 bars
-    p.lanes[0].name = QStringLiteral("Drums");
-    p.lanes[1].name = musicId ? p.pattern(musicId)->name : QStringLiteral("Music");
-    p.lanes[2].name = QStringLiteral("Vocals");
-    p.lanes[2].mixerTrack = p.firstFreeMixerTrack();
-    p.mixer[size_t(p.lanes[2].mixerTrack)].name = QStringLiteral("Vocals");
-    if (!r.drums.empty())
-        for (int bar = 0; bar < 8; ++bar) {
-            Clip c; c.id = p.newId(); c.type = ClipType::Pattern; c.lane = 0; c.patternId = drumsId;
-            c.start = bar * TICKS_PER_BAR; c.length = TICKS_PER_BAR;
-            p.clips.push_back(c);
-        }
-    if (musicId)
-        for (int i = 0; i < 2; ++i) {
-            Clip c; c.id = p.newId(); c.type = ClipType::Pattern; c.lane = 1; c.patternId = musicId;
-            c.start = i * 4 * TICKS_PER_BAR; c.length = 4 * TICKS_PER_BAR;
-            p.clips.push_back(c);
-        }
+    p.loopStart = 0;
+    p.loopEnd = (keys || bass ? 4 : 1) * TICKS_PER_BAR;
+    p.looping = true;
     p.tags = QStringList(r.tags.begin(), r.tags.end());
     ++p.structureVersion;
 }
@@ -473,9 +454,8 @@ public:
                                     r.keys = Keys::None;
                                     r.bass = Bass::None;
                                     build(p, r);
-                                    p.addChannel(InstrumentType::Synth, QStringLiteral("Synth"));
-                                    p.clips.clear();
-                                    ++p.structureVersion;
+                                    p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth"));
+                                    p.loopEnd = TICKS_PER_BAR;
                                 } });
     }
 };

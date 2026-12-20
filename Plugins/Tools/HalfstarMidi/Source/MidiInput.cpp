@@ -78,8 +78,8 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
     const bool on = kind == 0x90 && d2 > 0;
     const bool off = kind == 0x80 || (kind == 0x90 && d2 == 0);
     if (!on && !off) return;
-    const int channel = a.selectedChannel();
-    a.engine().liveNote(channel, d1, d2 / 127.f, on);
+    const int trackId = a.selectedTrack();
+    a.engine().liveNote(trackId, d1, d2 / 127.f, on);
     QMetaObject::invokeMethod(this, [this] { emit activity(); }, Qt::QueuedConnection);
 
     if (!m_record || !a.engine().isPlaying()) return;
@@ -92,19 +92,31 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
     if (it == m_held.end()) return;
     const Held h = *it;
     m_held.erase(it);
-    QMetaObject::invokeMethod(&a, [h, tick, channel] {
+    QMetaObject::invokeMethod(&a, [h, tick, trackId] {
         auto& a = App::get();
+        int patternId = 0;
         {
             auto g = a.project().lock();
-            Pattern* p = a.project().pattern(a.currentPattern());
-            if (!p || !a.project().channel(channel)) return;
-            const int len = std::max(1, p->lengthTicks());
+            // Record into the note clip under the playhead (created on the loop section if needed)
+            Clip* c = a.project().noteClipAt(trackId, int(h.startTick));
+            if (!c) {
+                const Track* t = a.project().track(trackId);
+                if (!t || !t->isInstrument()) return;
+                const int len = std::max(TICKS_PER_BAR, a.project().loopEnd - a.project().loopStart);
+                c = &a.project().addNoteClip(trackId, a.project().loopStart, len);
+            }
+            Pattern* p = a.project().pattern(c->patternId);
+            if (!p) return;
+            const int plen = std::max(TICKS_PER_STEP, p->length);
             const int grid = TICKS_PER_STEP;
-            int start = int(std::round(std::fmod(h.startTick, double(len)) / grid)) * grid % len;
-            int length = std::max(grid, int(std::round((tick - h.startTick) / grid)) * grid);
-            p->notes[channel].push_back({ start, length, h.key, h.vel, 1, false });
+            const double local = h.startTick - c->start + c->offset;
+            const int start = (int(std::round(std::fmod(local, double(plen)) / grid)) * grid) % plen;
+            const int length = std::max(grid, int(std::round((tick - h.startTick) / grid)) * grid);
+            p->notes.push_back({ start, length, h.key, h.vel, 1, false });
+            patternId = p->id;
         }
-        emit a.patternChanged(a.currentPattern());
+        a.notifyChanged(false);
+        emit a.notesChanged(patternId);
         a.commit(QStringLiteral("Record MIDI"));
     }, Qt::QueuedConnection);
 }
