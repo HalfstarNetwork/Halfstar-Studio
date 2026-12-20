@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarChorus",
+    "FriendlyName": "Halfstar Chorus",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Stereo chorus for width and movement.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Chorus.vst3",
+    "Provides": [
+        "effect:Chorus"
+    ]
+}

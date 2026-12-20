@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSaturation",
+    "FriendlyName": "Halfstar Saturation",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Soft, hard, tube and bitcrush saturation.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Saturation.vst3",
+    "Provides": [
+        "effect:Saturation"
+    ]
+}

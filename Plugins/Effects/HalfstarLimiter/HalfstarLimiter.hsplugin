@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarLimiter",
+    "FriendlyName": "Halfstar Limiter",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Look-ahead brickwall limiter for the master bus.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Limiter.vst3",
+    "Provides": [
+        "effect:Limiter"
+    ]
+}

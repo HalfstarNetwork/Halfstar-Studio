@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDelay",
+    "FriendlyName": "Halfstar Delay",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Tempo-synced stereo delay with ping-pong and filtered feedback.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Delay.vst3",
+    "Provides": [
+        "effect:Delay"
+    ]
+}

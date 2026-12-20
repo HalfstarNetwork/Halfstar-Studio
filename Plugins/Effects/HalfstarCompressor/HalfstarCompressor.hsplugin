@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarCompressor",
+    "FriendlyName": "Halfstar Compressor",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Smooth compressor with soft knee and sidechain input.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Compressor.vst3",
+    "Provides": [
+        "effect:Compressor"
+    ]
+}

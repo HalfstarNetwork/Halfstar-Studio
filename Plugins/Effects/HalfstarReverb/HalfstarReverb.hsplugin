@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarReverb",
+    "FriendlyName": "Halfstar Reverb",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Algorithmic stereo reverb with pre-delay and low cut.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Reverb.vst3",
+    "Provides": [
+        "effect:Reverb"
+    ]
+}
