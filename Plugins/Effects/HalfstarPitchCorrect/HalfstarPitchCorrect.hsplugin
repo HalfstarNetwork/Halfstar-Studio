@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarPitchCorrect",
+    "FriendlyName": "Halfstar Pitch Correct",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Automatic pitch correction for vocals: pick the key and scale, from a natural touch to the hard robotic effect.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Pitch Correct.vst3",
+    "Provides": [
+        "effect:Pitch Correct"
+    ]
+}
