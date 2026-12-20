@@ -1,0 +1,1 @@
+halfstar_add_sound_library(HalfstarHipHopKit CATEGORY Content LIBRARY hiphop)

@@ -1,0 +1,22 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarAmbientTextures",
+    "FriendlyName": "Ambient Textures",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Drones, pads, air, rain, risers and impacts for ambient and cinematic music. Every sound is synthesized from code: 100% original and royalty-free.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds"
+    ],
+    "Genres": [
+        "Ambient",
+        "Lo-fi",
+        "Cinematic"
+    ],
+    "SoundCategory": "Textures"
+}

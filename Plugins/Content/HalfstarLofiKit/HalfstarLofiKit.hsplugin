@@ -1,0 +1,22 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarLofiKit",
+    "FriendlyName": "Lo-fi Drums",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Dusty, warm drums and vinyl crackle for lo-fi and boom bap. Every sound is synthesized from code: 100% original and royalty-free.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds"
+    ],
+    "Genres": [
+        "Lo-fi",
+        "Boom bap",
+        "Hip-hop"
+    ],
+    "SoundCategory": "Drum kits"
+}

@@ -1,0 +1,21 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarPopKit",
+    "FriendlyName": "Pop & R&B Drums",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Tight kicks, fat snares, snaps, tambourine and sub bass for pop and R&B. Every sound is synthesized from code: 100% original and royalty-free.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds"
+    ],
+    "Genres": [
+        "Pop",
+        "R&B"
+    ],
+    "SoundCategory": "Drum kits"
+}
