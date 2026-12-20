@@ -1,0 +1,220 @@
+#include "Sample.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <algorithm>
+#include <cmath>
+
+#include "miniaudio.h"
+#include <signalsmith-stretch/signalsmith-stretch.h>
+
+namespace halfstar {
+
+void Sample::computePeaks(int buckets) {
+    peaks.assign(size_t(buckets), 0.f);
+    const int n = frames();
+    if (n == 0) return;
+    for (int b = 0; b < buckets; ++b) {
+        int s0 = int(int64_t(b) * n / buckets), s1 = std::max(s0 + 1, int(int64_t(b + 1) * n / buckets));
+        float m = 0;
+        for (int i = s0; i < s1 && i < n; ++i) m = std::max(m, std::max(std::abs(left[size_t(i)]), std::abs(right[size_t(i)])));
+        peaks[size_t(b)] = m;
+    }
+}
+
+SampleCache& SampleCache::instance() {
+    static SampleCache c;
+    return c;
+}
+
+void SampleCache::setSampleRate(float sr) {
+    std::lock_guard g(m_mutex);
+    if (sr != m_sr) { m_cache.clear(); m_stretchCache.clear(); }
+    m_sr = sr;
+}
+
+void SampleCache::clear() {
+    std::lock_guard g(m_mutex);
+    m_cache.clear();
+    m_stretchCache.clear();
+}
+
+SamplePtr SampleCache::decodeFile(const QString& path, float targetSr, QString* error) {
+    ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 2, ma_uint32(targetSr));
+    ma_decoder dec;
+#ifdef _WIN32
+    ma_result r = ma_decoder_init_file_w(reinterpret_cast<const wchar_t*>(path.utf16()), &cfg, &dec);
+#else
+    ma_result r = ma_decoder_init_file(QFile::encodeName(path).constData(), &cfg, &dec);
+#endif
+    if (r != MA_SUCCESS) {
+        if (error) *error = QStringLiteral("Impossible de lire « %1 » (format non supporté ?)").arg(QFileInfo(path).fileName());
+        return nullptr;
+    }
+    auto s = std::make_shared<Sample>();
+    s->path = path;
+    s->sampleRate = targetSr;
+    std::vector<float> buf(4096 * 2);
+    for (;;) {
+        ma_uint64 got = 0;
+        ma_decoder_read_pcm_frames(&dec, buf.data(), 4096, &got);
+        if (got == 0) break;
+        for (ma_uint64 i = 0; i < got; ++i) {
+            s->left.push_back(buf[size_t(i * 2)]);
+            s->right.push_back(buf[size_t(i * 2 + 1)]);
+        }
+        if (got < 4096) break;
+    }
+    ma_decoder_uninit(&dec);
+    if (s->left.empty()) {
+        if (error) *error = QStringLiteral("Le fichier « %1 » est vide.").arg(QFileInfo(path).fileName());
+        return nullptr;
+    }
+    s->computePeaks();
+    return s;
+}
+
+SamplePtr SampleCache::get(const QString& path, QString* error) {
+    if (path.isEmpty()) return nullptr;
+    {
+        std::lock_guard g(m_mutex);
+        auto it = m_cache.find(path);
+        if (it != m_cache.end()) return it.value();
+    }
+    SamplePtr s = decodeFile(path, m_sr, error);
+    if (s) {
+        std::lock_guard g(m_mutex);
+        m_cache.insert(path, s);
+    }
+    return s;
+}
+
+SamplePtr SampleCache::stretched(const QString& path, double ratio, float semitones) {
+    SamplePtr src = get(path);
+    if (!src) return nullptr;
+    if (std::abs(ratio - 1.0) < 1e-4 && std::abs(semitones) < 1e-3) return src;
+    const QString key = QStringLiteral("%1|%2|%3").arg(path).arg(ratio, 0, 'f', 5).arg(semitones, 0, 'f', 3);
+    {
+        std::lock_guard g(m_mutex);
+        auto it = m_stretchCache.find(key);
+        if (it != m_stretchCache.end()) return it.value();
+    }
+    signalsmith::stretch::SignalsmithStretch<float> st;
+    st.presetDefault(2, m_sr);
+    st.setTransposeSemitones(semitones);
+    const int inLen = src->frames();
+    const int outLen = std::max(1, int(std::round(inLen * ratio)));
+    auto out = std::make_shared<Sample>();
+    out->path = path;
+    out->sampleRate = m_sr;
+    out->left.assign(size_t(outLen), 0.f);
+    out->right.assign(size_t(outLen), 0.f);
+
+    const int inLat = std::min(st.inputLatency(), inLen);
+    const int outLat = std::min(st.outputLatency(), outLen);
+    const float* in[2] = { src->left.data(), src->right.data() };
+    st.seek(in, inLat, 1.0 / ratio);
+    const float* inRest[2] = { src->left.data() + inLat, src->right.data() + inLat };
+    float* o[2] = { out->left.data(), out->right.data() };
+    st.process(inRest, inLen - inLat, o, outLen - outLat);
+    float* oTail[2] = { out->left.data() + (outLen - outLat), out->right.data() + (outLen - outLat) };
+    st.flush(oTail, outLat);
+    out->computePeaks();
+
+    std::lock_guard g(m_mutex);
+    m_stretchCache.insert(key, out);
+    return out;
+}
+
+static void put16(QByteArray& b, uint16_t v) { b.append(char(v & 0xff)); b.append(char(v >> 8)); }
+static void put32(QByteArray& b, uint32_t v) { for (int i = 0; i < 4; ++i) b.append(char((v >> (8 * i)) & 0xff)); }
+
+bool SampleCache::writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
+                           int bits, QString* error) {
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (error) *error = f.errorString();
+        return false;
+    }
+    const bool isFloat = bits == 32;
+    const int bytes = bits / 8;
+    const uint32_t dataSize = uint32_t(frames) * 2u * uint32_t(bytes);
+    QByteArray h;
+    h.append("RIFF"); put32(h, 36 + dataSize); h.append("WAVE");
+    h.append("fmt "); put32(h, 16); put16(h, isFloat ? 3 : 1); put16(h, 2); put32(h, uint32_t(sampleRate));
+    put32(h, uint32_t(sampleRate) * 2u * uint32_t(bytes)); put16(h, uint16_t(2 * bytes)); put16(h, uint16_t(bits));
+    h.append("data"); put32(h, dataSize);
+    f.write(h);
+
+    QByteArray chunk;
+    chunk.reserve(65536);
+    for (int i = 0; i < frames; ++i) {
+        for (int c = 0; c < 2; ++c) {
+            float v = std::clamp(c == 0 ? L[i] : R[i], -1.f, 1.f);
+            if (isFloat) { uint32_t u; std::memcpy(&u, &v, 4); put32(chunk, u); }
+            else if (bits == 16) put16(chunk, uint16_t(int16_t(std::lrint(v * 32767.f))));
+            else {
+                int32_t s = int32_t(std::lrint(v * 8388607.f));
+                chunk.append(char(s & 0xff)); chunk.append(char((s >> 8) & 0xff)); chunk.append(char((s >> 16) & 0xff));
+            }
+        }
+        if (chunk.size() > 60000) { f.write(chunk); chunk.clear(); }
+    }
+    f.write(chunk);
+    return true;
+}
+
+double SampleCache::guessBpm(const QString& path, double seconds, double projectBpm) {
+    static const QRegularExpression re(QStringLiteral("(\\d{2,3})\\s*_?(bpm|BPM|Bpm)"));
+    auto m = re.match(QFileInfo(path).fileName());
+    if (m.hasMatch()) {
+        double b = m.captured(1).toDouble();
+        if (b >= 50 && b <= 250) return b;
+    }
+    // Sinon : on suppose une boucle d'un nombre entier de mesures (1, 2, 4, 8, 16)
+    if (seconds <= 0.5) return 0;
+    double best = 0, bestDiff = 1e9;
+    for (int bars : { 1, 2, 4, 8, 16 }) {
+        double b = bars * 4.0 * 60.0 / seconds;
+        while (b < 60) b *= 2;
+        while (b > 200) b /= 2;
+        double diff = std::abs(b - projectBpm) / projectBpm;
+        if (diff < bestDiff) { bestDiff = diff; best = b; }
+    }
+    return best;
+}
+
+std::vector<float> SampleCache::detectTransients(const Sample& s, int maxSlices) {
+    // Flux d'énergie sur fenêtres de 10 ms, pics au-dessus d'un seuil adaptatif
+    std::vector<float> res { 0.f };
+    const int n = s.frames();
+    const int win = std::max(64, int(s.sampleRate * 0.01f));
+    std::vector<float> e;
+    for (int i = 0; i + win <= n; i += win) {
+        float acc = 0;
+        for (int k = i; k < i + win; ++k) acc += s.left[size_t(k)] * s.left[size_t(k)] + s.right[size_t(k)] * s.right[size_t(k)];
+        e.push_back(std::sqrt(acc / win));
+    }
+    if (e.size() < 4) return res;
+    std::vector<std::pair<float, int>> cands;
+    for (size_t i = 2; i < e.size(); ++i) {
+        float avg = (e[i - 1] + e[i - 2]) * 0.5f + 1e-4f;
+        float ratio = e[i] / avg;
+        if (ratio > 1.8f && e[i] > 0.02f) cands.push_back({ ratio * e[i], int(i) });
+    }
+    std::sort(cands.begin(), cands.end(), [](auto& a, auto& b) { return a.first > b.first; });
+    std::vector<int> picked;
+    const int minGap = int(0.06f * s.sampleRate / win) + 1; // au moins 60 ms entre deux tranches
+    for (auto& [score, idx] : cands) {
+        if (int(picked.size()) >= maxSlices - 1) break;
+        bool ok = idx > minGap;
+        for (int p : picked) if (std::abs(p - idx) < minGap) { ok = false; break; }
+        if (ok) picked.push_back(idx);
+    }
+    std::sort(picked.begin(), picked.end());
+    for (int p : picked) res.push_back(float(double(p - 1) * win / n));
+    return res;
+}
+
+} // namespace halfstar
