@@ -13,7 +13,8 @@ set(ADS_VERSION "4.5.0" CACHE STRING "" FORCE)
 FetchContent_Declare(qtads
     GIT_REPOSITORY https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System.git
     GIT_TAG        4.5.0
-    GIT_SHALLOW    ON)
+    GIT_SHALLOW    ON
+    PATCH_COMMAND  ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/qtads-versioning.cmake)
 # Le CMakeLists d'ADS attend ses modules (Versioning.cmake) dans CMAKE_MODULE_PATH
 list(APPEND CMAKE_MODULE_PATH "${FETCHCONTENT_BASE_DIR}/qtads-src/cmake/modules")
 FetchContent_MakeAvailable(qtads)
