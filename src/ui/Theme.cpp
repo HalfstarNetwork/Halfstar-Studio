@@ -77,22 +77,32 @@ Theme& Theme::instance() {
 }
 
 void Theme::loadFonts() {
-    if (m_fontsLoaded) return;
+    // Halfstar Studio uses the operating system's own fonts (Segoe UI on Windows,
+    // San Francisco on macOS, the desktop font on Linux).
     m_fontsLoaded = true;
-    for (const char* f : { ":/fonts/Inter.ttf", ":/fonts/JetBrainsMono.ttf", ":/fonts/Fredoka.ttf" })
-        QFontDatabase::addApplicationFont(QString::fromLatin1(f));
 }
 
 QFont Theme::uiFont(qreal pt, int weight) {
-    QFont f(QStringLiteral("Inter"));
+    QFont f = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
+#ifdef Q_OS_WIN
+    // Segoe UI Variable (Windows 11) when present, Segoe UI otherwise
+    if (QFontDatabase::families().contains(QStringLiteral("Segoe UI Variable Text")))
+        f.setFamily(QStringLiteral("Segoe UI Variable Text"));
+    else
+        f.setFamily(QStringLiteral("Segoe UI"));
+#endif
     f.setPointSizeF(pt);
     f.setWeight(QFont::Weight(weight));
-    f.setHintingPreference(QFont::PreferNoHinting);
     return f;
 }
 
 QFont Theme::monoFont(qreal pt, int weight) {
-    QFont f(QStringLiteral("JetBrains Mono"));
+    // Tabular figures for counters: the system monospace font
+    QFont f = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+#ifdef Q_OS_WIN
+    if (QFontDatabase::families().contains(QStringLiteral("Cascadia Mono"))) f.setFamily(QStringLiteral("Cascadia Mono"));
+    else f.setFamily(QStringLiteral("Consolas"));
+#endif
     f.setStyleHint(QFont::Monospace);
     f.setPointSizeF(pt);
     f.setWeight(QFont::Weight(weight));
@@ -100,10 +110,7 @@ QFont Theme::monoFont(qreal pt, int weight) {
 }
 
 QFont Theme::displayFont(qreal pt, int weight) {
-    QFont f(QStringLiteral("Fredoka"));
-    f.setPointSizeF(pt);
-    f.setWeight(QFont::Weight(weight));
-    return f;
+    return uiFont(pt, weight);
 }
 
 QLinearGradient Theme::brandGradient(qreal x0, qreal x1) {
@@ -259,7 +266,7 @@ QGroupBox::title { subcontrol-origin: margin; left: 0; padding: 0; }
 QLabel { background: transparent; }
 QLabel[dim="true"] { color: %textDim%; }
 QLabel[title="true"] { font-size: 12pt; font-weight: 600; }
-QLabel[section="true"] { color: %textDim%; font-family: "JetBrains Mono"; font-size: 7.5pt; font-weight: 700; letter-spacing: 1px; }
+QLabel[section="true"] { color: %textDim%; font-size: 7.5pt; font-weight: 600; letter-spacing: 0.6px; }
 QLabel[hint="true"] { color: %textDim%; font-size: 8.5pt; }
 
 /* ---- Cards ---- */

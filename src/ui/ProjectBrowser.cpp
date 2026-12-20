@@ -353,7 +353,7 @@ ProjectInfoDialog::ProjectInfoDialog(const QString& path, QWidget* parent) : QDi
     f->setSpacing(10);
     auto* nameEdit = new QLineEdit(title);
     auto* tagsEdit = new QLineEdit(tags.join(QStringLiteral(", ")));
-    tagsEdit->setPlaceholderText(QStringLiteral("e.g. drill, dark, for Nayra"));
+    tagsEdit->setPlaceholderText(QStringLiteral("e.g. house, dark, for the EP"));
     auto* bpmEdit = new QDoubleSpinBox;
     bpmEdit->setRange(40, 300);
     bpmEdit->setDecimals(1);

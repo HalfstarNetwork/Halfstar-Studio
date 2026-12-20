@@ -1,7 +1,7 @@
 name: Release
 
 # Push a version tag to publish a release, e.g.:
-#   git tag v0.2.0 && git push origin v0.2.0
+#   git tag v2026.0.1 && git push origin v2026.0.1   (versions follow the year)
 on:
   push:
     tags: [ "v*" ]

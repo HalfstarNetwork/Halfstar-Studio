@@ -150,7 +150,7 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
     m_bpm->setFont(Theme::monoFont(13, QFont::DemiBold));
     m_bpm->setButtonSymbols(QAbstractSpinBox::NoButtons);
     m_bpm->setFocusPolicy(Qt::ClickFocus);
-    m_bpm->setToolTip(QStringLiteral("Tempo — scroll or type. Trap/drill ≈ 140, boom bap ≈ 90, afro ≈ 105"));
+    m_bpm->setToolTip(QStringLiteral("Tempo — scroll or type. Hip-hop ≈ 90, house ≈ 124, techno ≈ 130, trap ≈ 140, drum & bass ≈ 174"));
     m_bpm->setStyleSheet(QStringLiteral("QDoubleSpinBox{background:transparent;border:none;padding:0;min-height:0;}"));
     addReadout(m_bpm, QStringLiteral("BPM"));
     m_metro = iconBtn(Icons::Id::Metronome, QStringLiteral("Metronome"), m_capsule, true);

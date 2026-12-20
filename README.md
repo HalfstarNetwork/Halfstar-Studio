@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>A free, open-source music production workstation built for hip-hop and rap producers.</b><br>
+  <b>A free, open-source music production workstation for every genre.</b><br>
   Make beats from start to finish: drums, 808s, melodies, arrangement, mixing, vocals and export.
 </p>
 
@@ -23,7 +23,7 @@
 ## Why Halfstar Studio?
 
 - **Easy to learn**: one window, docked panels organized in tabs (no floating windows to lose), tooltips everywhere and a demo project ready to play on first launch.
-- **Made for beatmaking**: one-click hi-hat rolls, 808 with glide, scale snapping so you never hit a wrong note, sidechain, and stem export for your engineer.
+- **Made for every genre**: starter projects and sound libraries for hip-hop, house, techno, pop, R&B, lo-fi and ambient, scale snapping so you never hit a wrong note, sidechain, and stem export.
 - **Free and open**: Apache 2.0 licensed, no subscription, no account.
 - **Works with your plugins**: load your **VST3** instruments and effects.
 

@@ -12,7 +12,7 @@ namespace halfstar {
 static const char* kNoteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
 QString noteName(int key) {
-    // "C5 = middle C" (MIDI 60), the convention most beatmakers know
+    // "C5 = middle C" (MIDI 60), the convention most producers know
     return QString("%1%2").arg(kNoteNames[((key % 12) + 12) % 12]).arg(key / 12);
 }
 

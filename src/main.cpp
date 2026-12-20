@@ -8,6 +8,10 @@
 #include "core/CrashHandler.h"
 #include "core/ProjectStore.h"
 #include "ui/MainWindow.h"
+#include "ui/SplashScreen.h"
+#include <QElapsedTimer>
+#include <memory>
+#include <algorithm>
 #include "ui/Theme.h"
 
 #include <QApplication>
@@ -34,6 +38,21 @@ int main(int argc, char* argv[]) {
     QApplication::setStyle(QStringLiteral("Fusion"));
 
     halfstar::Theme::instance().apply(QSettings().value("ui/theme", QStringLiteral("Dark")).toString());
+
+    const QStringList early = QApplication::arguments();
+    // --splash <file.png>: renders the splash screen to an image (documentation, tests)
+    if (const int i = int(early.indexOf(QStringLiteral("--splash"))); i > 0 && i + 1 < early.size())
+        return halfstar::SplashScreen::render(QStringLiteral("Loading plugins…")).save(early[i + 1]) ? 0 : 1;
+    const bool headless = early.contains(QStringLiteral("--export")) || early.contains(QStringLiteral("--screenshot")) ||
+                          std::any_of(early.begin(), early.end(), [](const QString& a) { return a.startsWith(QStringLiteral("--selftest")); });
+    std::unique_ptr<halfstar::SplashScreen> splash;
+    QElapsedTimer splashClock;
+    if (!headless) {
+        splash = std::make_unique<halfstar::SplashScreen>();
+        splash->show();
+        splashClock.start();
+        splash->setStatus(QStringLiteral("Loading plugins and sound libraries…"));
+    }
 
     halfstar::App::create();
 
@@ -121,13 +140,20 @@ int main(int argc, char* argv[]) {
         return ok ? 0 : 1;
     }
     QString err;
+    if (splash) splash->setStatus(QStringLiteral("Starting the audio engine…"));
     const bool audioOk = halfstar::App::get().engine().start(&err);
+    if (splash) splash->setStatus(QStringLiteral("Opening the workspace…"));
 
     if (args.contains(QStringLiteral("--screenshot"))) app.setProperty("automation", true);
     int code;
     {
         halfstar::MainWindow w;
+        if (splash) {
+            // Keep the splash readable for a moment, even on fast machines
+            while (splashClock.elapsed() < 1400) QApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 30);
+        }
         w.show();
+        if (splash) { splash->finish(&w); splash.reset(); }
         if (!audioOk)
             QMessageBox::warning(&w, QStringLiteral("Audio"),
                                  QStringLiteral("%1\nYou can still compose and export.").arg(err));

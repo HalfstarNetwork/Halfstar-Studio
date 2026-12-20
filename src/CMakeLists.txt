@@ -30,6 +30,7 @@ set(HALFSTAR_SOURCES
     ui/CommandPalette.cpp
     ui/SettingsDialog.cpp
     ui/ProjectBrowser.cpp
+    ui/SplashScreen.cpp
     ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
     ui/widgets/ParamPanel.cpp
@@ -38,7 +39,12 @@ set(HALFSTAR_SOURCES
 )
 
 if(WIN32)
-    list(APPEND HALFSTAR_SOURCES ${CMAKE_SOURCE_DIR}/resources/halfstar.rc)
+    string(REGEX MATCHALL "[0-9]+" _v "${HALFSTAR_VERSION_STRING}.0.0.0")
+    list(SUBLIST _v 0 4 _v)
+    string(JOIN "," HALFSTAR_VERSION_COMMAS ${_v})
+    set(HALFSTAR_RESOURCES ${CMAKE_SOURCE_DIR}/resources)
+    configure_file(${CMAKE_SOURCE_DIR}/resources/halfstar.rc.in ${CMAKE_CURRENT_BINARY_DIR}/halfstar.rc @ONLY)
+    list(APPEND HALFSTAR_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/halfstar.rc)
 endif()
 
 qt_add_executable(HalfstarStudio WIN32 ${HALFSTAR_SOURCES})
@@ -52,9 +58,6 @@ qt_add_resources(HalfstarStudio "resources"
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-light.png
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-dark.png
         ${CMAKE_SOURCE_DIR}/resources/icons/check.png
-        ${CMAKE_SOURCE_DIR}/resources/fonts/Inter.ttf
-        ${CMAKE_SOURCE_DIR}/resources/fonts/JetBrainsMono.ttf
-        ${CMAKE_SOURCE_DIR}/resources/fonts/Fredoka.ttf
 )
 
 set_target_properties(HalfstarStudio PROPERTIES
@@ -63,7 +66,8 @@ set_target_properties(HalfstarStudio PROPERTIES
 
 target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(HalfstarStudio PRIVATE
-    HALFSTAR_VERSION="${HALFSTAR_VERSION_STRING}")
+    HALFSTAR_VERSION="${HALFSTAR_VERSION_STRING}"
+    HALFSTAR_CHANNEL="${HALFSTAR_CHANNEL}")
 
 target_link_libraries(HalfstarStudio PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets

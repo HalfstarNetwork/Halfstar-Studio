@@ -1,18 +1,18 @@
-IDI_ICON1 ICON "icons/halfstar.ico"
+IDI_ICON1 ICON "@HALFSTAR_RESOURCES@/icons/halfstar.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION @HALFSTAR_VERSION_COMMAS@
+PRODUCTVERSION @HALFSTAR_VERSION_COMMAS@
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Halfstar"
+      VALUE "CompanyName", "Halfstar Network"
       VALUE "FileDescription", "Halfstar Studio"
       VALUE "ProductName", "Halfstar Studio"
-      VALUE "FileVersion", "0.1.0"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "FileVersion", "@HALFSTAR_VERSION_STRING@"
+      VALUE "ProductVersion", "@HALFSTAR_VERSION_STRING@"
       VALUE "LegalCopyright", "Apache License 2.0"
     END
   END

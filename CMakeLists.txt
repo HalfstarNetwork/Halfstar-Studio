@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(HalfstarStudio VERSION 0.1.0 DESCRIPTION "Music production workstation" LANGUAGES C CXX)
+project(HalfstarStudio VERSION 2026.0.1 DESCRIPTION "Music production workstation" LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,9 @@ option(HALFSTAR_WITH_VST3 "Enable VST3 plugin hosting" ON)
 option(HALFSTAR_WITH_MP3  "Enable MP3 export (LAME)" ON)
 option(HALFSTAR_BUILD_TOOLS "Build the installer, launcher and packaging tool" ON)
 # Version shown in the app and used by the updater (release builds pass the git tag)
+# Versions follow the year: <year>.<major>.<patch> (2026.0.1 is the first beta)
 set(HALFSTAR_VERSION_STRING "${PROJECT_VERSION}" CACHE STRING "Application version")
+set(HALFSTAR_CHANNEL "Beta" CACHE STRING "Release channel shown in the app (Beta, Stable…)")
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
