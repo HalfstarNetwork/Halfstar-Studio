@@ -25,7 +25,7 @@ endif()
 set(_tool_resources ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png ${CMAKE_SOURCE_DIR}/resources/icons/logo-light.png)
 
 # --- Launcher / updater -----------------------------------------------------
-qt_add_executable(HalfstarLauncher WIN32 launcher/main.cpp $<$<BOOL:${WIN32}>:${CMAKE_SOURCE_DIR}/resources/halfstar.rc>)
+qt_add_executable(HalfstarLauncher WIN32 launcher/main.cpp $<$<BOOL:${WIN32}>:${HALFSTAR_RC}>)
 qt_add_resources(HalfstarLauncher "launcher_res" PREFIX "/" BASE ${CMAKE_SOURCE_DIR}/resources FILES ${_tool_resources})
 target_link_libraries(HalfstarLauncher PRIVATE Qt6::Widgets Qt6::Network hs_install)
 set_target_properties(HalfstarLauncher PROPERTIES
@@ -33,7 +33,7 @@ set_target_properties(HalfstarLauncher PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/launcher)
 
 # --- Setup UI -----------------------------------------------------------------
-qt_add_executable(HalfstarSetup WIN32 setup/main.cpp $<$<BOOL:${WIN32}>:${CMAKE_SOURCE_DIR}/resources/halfstar.rc>)
+qt_add_executable(HalfstarSetup WIN32 setup/main.cpp $<$<BOOL:${WIN32}>:${HALFSTAR_RC}>)
 qt_add_resources(HalfstarSetup "setup_res" PREFIX "/" BASE ${CMAKE_SOURCE_DIR}/resources FILES ${_tool_resources})
 target_link_libraries(HalfstarSetup PRIVATE Qt6::Widgets hs_install)
 set_target_properties(HalfstarSetup PROPERTIES
@@ -55,7 +55,7 @@ set_target_properties(halfstar-pack PROPERTIES CXX_STANDARD 17 RUNTIME_OUTPUT_DI
 
 # --- Single-file installer stub (Windows, static CRT, no dependencies) ---------
 if(WIN32)
-    add_executable(HalfstarSetupStub WIN32 bootstrap/bootstrap.c ${HS_MINIZ_SOURCES} ${CMAKE_SOURCE_DIR}/resources/halfstar.rc)
+    add_executable(HalfstarSetupStub WIN32 bootstrap/bootstrap.c ${HS_MINIZ_SOURCES} ${HALFSTAR_RC})
     target_include_directories(HalfstarSetupStub PRIVATE ${HS_MINIZ_INCLUDES})
     target_link_libraries(HalfstarSetupStub PRIVATE shell32 user32)
     set_target_properties(HalfstarSetupStub PROPERTIES

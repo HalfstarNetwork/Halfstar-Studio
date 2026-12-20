@@ -37,12 +37,7 @@ set(HALFSTAR_SOURCES
 )
 
 if(WIN32)
-    string(REGEX MATCHALL "[0-9]+" _v "${HALFSTAR_VERSION_STRING}.0.0.0")
-    list(SUBLIST _v 0 4 _v)
-    string(JOIN "," HALFSTAR_VERSION_COMMAS ${_v})
-    set(HALFSTAR_RESOURCES ${CMAKE_SOURCE_DIR}/resources)
-    configure_file(${CMAKE_SOURCE_DIR}/resources/halfstar.rc.in ${CMAKE_CURRENT_BINARY_DIR}/halfstar.rc @ONLY)
-    list(APPEND HALFSTAR_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/halfstar.rc)
+    list(APPEND HALFSTAR_SOURCES ${HALFSTAR_RC})
 endif()
 
 # Editor modules from Plugins/ (see halfstar_add_module)

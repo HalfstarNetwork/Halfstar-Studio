@@ -37,6 +37,16 @@ set(CMAKE_AUTOMOC ON)
 # 2) Every other library through FetchContent
 include(Dependencies)
 
+# Windows version resource (icon + version), shared by every executable
+if(WIN32)
+    string(REGEX MATCHALL "[0-9]+" _v "${HALFSTAR_VERSION_STRING}.0.0.0")
+    list(SUBLIST _v 0 4 _v)
+    string(JOIN "," HALFSTAR_VERSION_COMMAS ${_v})
+    set(HALFSTAR_RESOURCES ${CMAKE_SOURCE_DIR}/resources)
+    configure_file(${CMAKE_SOURCE_DIR}/resources/halfstar.rc.in ${CMAKE_BINARY_DIR}/halfstar.rc @ONLY)
+    set(HALFSTAR_RC ${CMAKE_BINARY_DIR}/halfstar.rc)
+endif()
+
 add_subdirectory(Plugins)
 add_subdirectory(src)
 if(HALFSTAR_BUILD_TOOLS)
