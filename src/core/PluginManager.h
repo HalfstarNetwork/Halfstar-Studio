@@ -1,0 +1,60 @@
+#pragma once
+// Plugin manager: discovers the plugins described by *.hsplugin files in
+// <app>/Plugins and <Music>/Halfstar Studio/Plugins, and keeps track of which
+// ones are enabled. Like engine plugins in Unreal, built-in plugins are
+// enabled by default and can be turned off (takes effect after a restart).
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+namespace halfstar {
+
+struct PluginDescriptor {
+    QString name;          // folder name, unique ID ("HalfstarReverb")
+    QString friendlyName;  // "Halfstar Reverb"
+    QString version;
+    QString category;      // Instruments, Effects, Tools, Content
+    QString description;
+    QString createdBy;
+    QString type;          // VST3, Module, Content
+    QString bundle;        // VST3: bundle name in Binaries/
+    QStringList provides;  // "effect:Reverb", "tool:chords", "templates", "sounds", "presets"...
+    QStringList genres;    // Content: genres it is made for
+    bool enabledByDefault = true;
+    bool builtIn = true;   // shipped with Halfstar Studio
+    bool enabled = true;   // state for this session
+    QString dir;           // plugin folder
+
+    QString binaryPath() const;            // VST3 bundle path
+    QString contentDir(const QString& sub = {}) const;
+};
+
+class PluginManager {
+public:
+    static PluginManager& instance();
+    static QString appPluginsDir();
+    static QString userPluginsDir();
+
+    void scan();
+    const QList<PluginDescriptor>& plugins() const { return m_plugins; }
+    const PluginDescriptor* find(const QString& name) const;
+    // First enabled plugin that provides a feature
+    const PluginDescriptor* provider(const QString& feature) const;
+    bool hasFeature(const QString& feature) const { return provider(feature) != nullptr; }
+    QList<const PluginDescriptor*> providers(const QString& feature) const;
+    // Native VST3 bundle providing e.g. "effect:Reverb" (empty if missing or disabled)
+    QString nativeBundle(const QString& feature) const;
+
+    bool isEnabledSetting(const QString& name) const; // saved state (next launch)
+    void setEnabled(const QString& name, bool on);
+    bool restartRequired() const { return m_restartRequired; }
+
+private:
+    PluginManager() = default;
+    void scanRoot(const QString& root, bool builtIn);
+    QList<PluginDescriptor> m_plugins;
+    bool m_scanned = false;
+    bool m_restartRequired = false;
+};
+
+} // namespace halfstar

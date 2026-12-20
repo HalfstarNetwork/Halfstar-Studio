@@ -31,8 +31,15 @@ public:
     virtual QString name() const = 0;
     virtual bool isInstrument() const = 0;
     // Instruments overwrite L/R. Effects process in place.
-    virtual void process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const TransportInfo& t) = 0;
+    // sideL/sideR: optional sidechain input (fed to the plugin's auxiliary input bus)
+    virtual void process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const TransportInfo& t,
+                         const float* sideL = nullptr, const float* sideR = nullptr) = 0;
+    // Queues a parameter change (normalized 0..1) for the next process() call
+    virtual void setParameter(int id, double normalized) { (void)id; (void)normalized; }
+    // Last value (normalized) the plugin reported for a read-only output parameter (meters)
+    virtual double outputValue(int id) const { (void)id; return 0.0; }
     virtual void allNotesOff() {}
+    virtual void reset() {} // clears tails and internal state (deactivate + activate)
     virtual QByteArray saveState() = 0;
     virtual void loadState(const QByteArray& state) = 0;
     virtual bool hasEditor() const = 0;

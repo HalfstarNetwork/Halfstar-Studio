@@ -9,7 +9,7 @@ set(HALFSTAR_SOURCES
     core/MusicTools.cpp
     core/MidiFile.cpp
     core/Presets.cpp
-    dsp/Effects.cpp
+    core/PluginManager.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
@@ -64,7 +64,11 @@ set_target_properties(HalfstarStudio PROPERTIES
     OUTPUT_NAME "Halfstar Studio"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/Plugins)
+target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit)
+if(HALFSTAR_PLUGIN_TARGETS)
+    add_dependencies(HalfstarStudio ${HALFSTAR_PLUGIN_TARGETS})
+endif()
 target_compile_definitions(HalfstarStudio PRIVATE
     HALFSTAR_VERSION="${HALFSTAR_VERSION_STRING}"
     HALFSTAR_CHANNEL="${HALFSTAR_CHANNEL}")

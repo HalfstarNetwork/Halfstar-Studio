@@ -1,6 +1,6 @@
 #include "KitGenerator.h"
 #include "audio/Sample.h"
-#include "dsp/Dsp.h"
+#include "halfstar/kit/Dsp.h"
 
 #include <QDir>
 #include <QFileInfo>

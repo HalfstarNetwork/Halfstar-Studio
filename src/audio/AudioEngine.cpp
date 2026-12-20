@@ -1,4 +1,6 @@
 #include "AudioEngine.h"
+#include "core/PluginManager.h"
+#include <limits>
 
 #include "miniaudio.h"
 
@@ -262,6 +264,18 @@ void AudioEngine::stopPreview() {
     m_preview.reset();
 }
 
+// Sends the parameters that changed since the last block to a native plugin
+void AudioEngine::pushParams(PluginInstance& plugin, std::vector<float>& sent, const std::vector<float>& values,
+                             const std::vector<ParamInfo>& infos) {
+    const size_t count = std::min(values.size(), infos.size());
+    if (sent.size() != count) sent.assign(count, std::numeric_limits<float>::quiet_NaN());
+    for (size_t i = 0; i < count; ++i) {
+        if (sent[i] == values[i]) continue;
+        sent[i] = values[i];
+        plugin.setParameter(int(i), infos[i].toNorm(values[i]));
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Sync runtime objects with the project (main thread)
 // ---------------------------------------------------------------------------
@@ -271,7 +285,10 @@ void AudioEngine::syncRuntime() {
     std::vector<Load> loads;
     struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; };
     std::vector<ClipPrep> clipPreps;
-    struct PlugReq { bool channel; int id; QString path; QByteArray state; bool instrument; std::unique_ptr<PluginInstance> inst; };
+    struct PlugReq { bool channel; int id; QString path; QByteArray state; bool instrument; bool native; std::unique_ptr<PluginInstance> inst; };
+    auto& plugins = PluginManager::instance();
+    // Native plugins (Plugins/Instruments, Plugins/Effects) are located by the feature they provide
+    auto nativePath = [&plugins](const QString& feature) { return plugins.nativeBundle(feature); };
     std::vector<PlugReq> plugReqs;
     {
         auto g = m_project.lock();
@@ -284,7 +301,14 @@ void AudioEngine::syncRuntime() {
             if (c.type == InstrumentType::Vst3 && !c.pluginPath.isEmpty()) {
                 auto it = m_channels.find(c.id);
                 if (it == m_channels.end() || it->second->pluginPath != c.pluginPath || !it->second->plugin)
-                    plugReqs.push_back({ true, c.id, c.pluginPath, c.pluginState, true, nullptr });
+                    plugReqs.push_back({ true, c.id, c.pluginPath, c.pluginState, true, false, nullptr });
+            }
+            if (isNative(c.type)) {
+                const QString path = nativePath(nativeProvides(c.type));
+                auto it = m_channels.find(c.id);
+                if (path.isEmpty()) m_lastError = QStringLiteral("The %1 plugin is missing or disabled (Plugins window).").arg(instrumentName(c.type));
+                else if (it == m_channels.end() || it->second->type != c.type || it->second->pluginPath != path || !it->second->plugin)
+                    plugReqs.push_back({ true, c.id, path, {}, true, true, nullptr });
             }
         }
         for (auto& t : m_project.mixer)
@@ -292,7 +316,13 @@ void AudioEngine::syncRuntime() {
                 if (e.type == EffectType::Vst3 && !e.pluginPath.isEmpty()) {
                     auto it = m_effects.find(e.uid);
                     if (it == m_effects.end() || it->second->pluginPath != e.pluginPath || !it->second->plugin)
-                        plugReqs.push_back({ false, e.uid, e.pluginPath, e.pluginState, false, nullptr });
+                        plugReqs.push_back({ false, e.uid, e.pluginPath, e.pluginState, false, false, nullptr });
+                } else if (e.type != EffectType::Vst3) {
+                    const QString path = nativePath(nativeProvides(e.type));
+                    auto it = m_effects.find(e.uid);
+                    if (path.isEmpty()) m_lastError = QStringLiteral("The %1 plugin is missing or disabled (Plugins window).").arg(effectName(e.type));
+                    else if (it == m_effects.end() || it->second->type != e.type || it->second->pluginPath != path || !it->second->plugin)
+                        plugReqs.push_back({ false, e.uid, path, {}, false, true, nullptr });
                 }
         for (auto& c : m_project.clips) {
             if (c.type != ClipType::Audio) continue;
@@ -342,8 +372,6 @@ void AudioEngine::syncRuntime() {
             if (!slot || slot->type != e.type) {
                 slot = std::make_unique<EffectRT>();
                 slot->type = e.type;
-                slot->fx = createEffect(e.type);
-                if (slot->fx) slot->fx->prepare(m_sr);
             }
         }
     for (auto it = m_effects.begin(); it != m_effects.end();)
@@ -352,10 +380,20 @@ void AudioEngine::syncRuntime() {
     for (auto& r : plugReqs) {
         if (r.channel) {
             auto it = m_channels.find(r.id);
-            if (it != m_channels.end()) { it->second->plugin = std::move(r.inst); it->second->pluginPath = r.path; }
+            if (it != m_channels.end()) {
+                it->second->plugin = std::move(r.inst);
+                it->second->pluginPath = r.path;
+                it->second->native = r.native;
+                it->second->sent.clear();
+            }
         } else {
             auto it = m_effects.find(r.id);
-            if (it != m_effects.end()) { it->second->plugin = std::move(r.inst); it->second->pluginPath = r.path; }
+            if (it != m_effects.end()) {
+                it->second->plugin = std::move(r.inst);
+                it->second->pluginPath = r.path;
+                it->second->native = r.native;
+                it->second->sent.clear();
+            }
         }
     }
 
@@ -528,6 +566,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             if (ev.empty() && rt.inst->isSilent()) continue;
             rt.inst->process(L, R, n, ev, c);
         } else if (rt.plugin) {
+            if (rt.native) pushParams(*rt.plugin, rt.sent, c.params, instrumentParams(c.type));
             rt.plugin->process(L, R, n, ev, ti);
         } else continue;
         if (c.muted) continue;
@@ -713,22 +752,22 @@ void AudioEngine::processMixer(int n) {
             auto it = m_effects.find(e.uid);
             if (it == m_effects.end()) continue;
             EffectRT& rt = *it->second;
-            if (rt.fx) {
-                EffectContext ctx;
-                ctx.sampleRate = m_sr;
-                ctx.bpm = m_project.bpm;
+            if (!rt.plugin) continue;
+            const float* sideL = nullptr;
+            const float* sideR = nullptr;
+            if (rt.native) {
+                pushParams(*rt.plugin, rt.sent, e.params, effectParams(e.type));
                 if (e.type == EffectType::Compressor) {
-                    int src = int(e.params[CompP::Sidechain]);
+                    // Sidechain source: another mixer track (its output from the previous block)
+                    const int src = int(e.params[CompP::Sidechain]);
                     if (src > 0 && src < nt && src != t) {
-                        ctx.sideL = m_trackOut[size_t(src)][0].data();
-                        ctx.sideR = m_trackOut[size_t(src)][1].data();
+                        sideL = m_trackOut[size_t(src)][0].data();
+                        sideR = m_trackOut[size_t(src)][1].data();
                     }
                 }
-                rt.fx->process(L, R, n, e.params.data(), ctx);
-                rt.reduction = rt.fx->gainReductionDb();
-            } else if (rt.plugin) {
-                rt.plugin->process(L, R, n, noEvents, ti);
             }
+            rt.plugin->process(L, R, n, noEvents, ti, sideL, sideR);
+            if (rt.native) rt.reduction = float(rt.plugin->outputValue(kMeterParamId) * 48.0);
         }
     };
 
@@ -790,7 +829,7 @@ void AudioEngine::resetAllState() {
         if (rt->inst) rt->inst->allNotesOff();
         if (rt->plugin) rt->plugin->allNotesOff();
     }
-    for (auto& [id, rt] : m_effects) if (rt->fx) rt->fx->reset();
+    for (auto& [id, rt] : m_effects) if (rt->plugin && rt->native) rt->plugin->reset();
     m_pendingOffs.clear();
 }
 

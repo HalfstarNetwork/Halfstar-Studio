@@ -2,7 +2,7 @@
 // Built-in instruments: Sampler (with slicing), 808, Synth.
 #include "Sample.h"
 #include "core/Project.h"
-#include "dsp/Dsp.h"
+#include "halfstar/kit/Dsp.h"
 #include <array>
 #include <memory>
 #include <vector>
@@ -66,58 +66,8 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-class Bass808Instrument : public Instrument {
-public:
-    void allNotesOff() override { m_env.kill(); m_held.clear(); }
-    bool isSilent() const override { return !m_env.active(); }
-protected:
-    void begin(const Channel& ch) override { m_p = ch.params.data(); }
-    void noteOn(const NoteEvent& e, const Channel& ch) override;
-    void noteOff(const NoteEvent& e) override;
-    void render(float* L, float* R, int n) override;
-private:
-    const float* m_p = nullptr;
-    dsp::Adsr m_env;
-    double m_phase = 0;
-    float m_curKey = 36, m_targetKey = 36, m_glideFrom = 36;
-    float m_glidePos = 1, m_glideInc = 1;
-    float m_punchT = 1, m_vel = 1, m_clickT = 1;
-    dsp::Svf m_lp;
-    dsp::Rng m_rng;
-    std::vector<std::pair<int, int>> m_held; // (tag, key)
-};
 
 // ---------------------------------------------------------------------------
-class SynthInstrument : public Instrument {
-public:
-    void allNotesOff() override;
-    bool isSilent() const override;
-protected:
-    void begin(const Channel& ch) override;
-    void noteOn(const NoteEvent& e, const Channel& ch) override;
-    void noteOff(const NoteEvent& e) override;
-    void render(float* L, float* R, int n) override;
-private:
-    static constexpr int MAX_UNI = 7;
-    struct Voice {
-        bool active = false;
-        int tag = 0, key = 60;
-        float vel = 1, curKey = 60, targetKey = 60;
-        dsp::Osc osc1[MAX_UNI], osc2[MAX_UNI];
-        float tri1[MAX_UNI] {}, tri2[MAX_UNI] {};
-        dsp::Osc sub;
-        float subTri = 0;
-        dsp::Adsr amp, fenv;
-        dsp::Svf filt[2];
-        unsigned age = 0;
-    };
-    std::array<Voice, 16> m_voices;
-    const float* m_p = nullptr;
-    dsp::Rng m_rng;
-    unsigned m_counter = 0;
-    std::vector<std::pair<int, int>> m_monoHeld;
-    void setupEnvs(Voice& v);
-};
 
 std::unique_ptr<Instrument> createInstrument(InstrumentType t);
 

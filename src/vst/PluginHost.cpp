@@ -140,6 +140,9 @@ public:
     bool m_instrument = false;
     float m_sr = 48000;
     std::vector<float> inL, inR;
+    std::vector<std::pair<int, double>> pendingParams;
+    std::vector<std::pair<int, double>> outputs;
+    bool hasSideBus = false;
     std::unique_ptr<PluginEditorWindow> editor;
 
     ~Vst3Instance() override {
@@ -156,8 +159,27 @@ public:
     QString name() const override { return m_name; }
     bool isInstrument() const override { return m_instrument; }
 
-    void process(float* L, float* R, int n, const std::vector<NoteEvent>& evs, const TransportInfo& t) override {
+    void setParameter(int id, double normalized) override {
+        for (auto& p : pendingParams) if (p.first == id) { p.second = normalized; return; }
+        pendingParams.push_back({ id, normalized });
+    }
+    double outputValue(int id) const override {
+        for (auto& o : outputs) if (o.first == id) return o.second;
+        return 0.0;
+    }
+    void process(float* L, float* R, int n, const std::vector<NoteEvent>& evs, const TransportInfo& t,
+                 const float* sideL, const float* sideR) override {
         if (!processor) return;
+        inChanges.clearQueue();
+        for (auto& [id, value] : pendingParams) {
+            int32 index = 0;
+            if (auto* q = inChanges.addParameterData(ParamID(id), index)) {
+                int32 point = 0;
+                q->addPoint(0, value, point);
+            }
+            if (controller) controller->setParamNormalized(ParamID(id), value);
+        }
+        pendingParams.clear();
         events.clear();
         for (auto& e : evs) {
             Event ev {};
@@ -165,12 +187,13 @@ public:
             ev.sampleOffset = e.offset;
             if (e.on) {
                 ev.type = Event::kNoteOnEvent;
-                ev.noteOn.channel = 0; ev.noteOn.pitch = int16(e.key); ev.noteOn.velocity = e.velocity;
-                ev.noteOn.noteId = -1; ev.noteOn.length = 0; ev.noteOn.tuning = 0;
+                // Slides go to MIDI channel 2 (Halfstar convention, understood by the native 808)
+                ev.noteOn.channel = e.slide ? 1 : 0; ev.noteOn.pitch = int16(e.key); ev.noteOn.velocity = e.velocity;
+                ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = 0;
             } else {
                 ev.type = Event::kNoteOffEvent;
                 ev.noteOff.channel = 0; ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;
-                ev.noteOff.noteId = -1; ev.noteOff.tuning = 0;
+                ev.noteOff.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOff.tuning = 0;
             }
             events.addEvent(ev);
         }
@@ -194,6 +217,14 @@ public:
                 std::copy(L + done, L + done + m, data.inputs[0].channelBuffers32[0]);
                 std::copy(R + done, R + done + m, data.inputs[0].channelBuffers32[1]);
             }
+            if (hasSideBus && data.numInputs > 1 && data.inputs[1].numChannels >= 2) {
+                // Without an external source the plugin hears its own input
+                const float* sl = sideL ? sideL : L;
+                const float* sr = sideL ? (sideR ? sideR : sideL) : R;
+                std::copy(sl + done, sl + done + m, data.inputs[1].channelBuffers32[0]);
+                std::copy(sr + done, sr + done + m, data.inputs[1].channelBuffers32[1]);
+            }
+            outChanges.clearQueue();
             if (processor->process(data) == kResultOk && data.numOutputs > 0) {
                 auto& out = data.outputs[0];
                 float* oL = out.channelBuffers32[0];
@@ -201,6 +232,19 @@ public:
                 std::copy(oL, oL + m, L + done);
                 std::copy(oR, oR + m, R + done);
             }
+            for (int32 i = 0; i < outChanges.getParameterCount(); ++i) {
+                IParamValueQueue* q = outChanges.getParameterData(i);
+                const int32 pts = q ? q->getPointCount() : 0;
+                if (pts <= 0) continue;
+                int32 off = 0;
+                ParamValue v = 0;
+                q->getPoint(pts - 1, off, v);
+                const int id = int(q->getParameterId());
+                bool found = false;
+                for (auto& o : outputs) if (o.first == id) { o.second = v; found = true; }
+                if (!found) outputs.push_back({ id, v });
+            }
+            inChanges.clearQueue();
             events.clear();
             done += m;
         }
@@ -212,9 +256,16 @@ public:
         for (int k = 0; k < 128; ++k) offs.push_back({ 0, false, k, 0.f, false, 0 });
         std::vector<float> l(64), r(64);
         TransportInfo t;
-        process(l.data(), r.data(), 64, offs, t);
+        process(l.data(), r.data(), 64, offs, t, nullptr, nullptr);
     }
 
+    void reset() override {
+        if (!processor || !component) return;
+        processor->setProcessing(false);
+        component->setActive(false);
+        component->setActive(true);
+        processor->setProcessing(true);
+    }
     QByteArray saveState() override {
         QByteArray out;
         if (!component) return out;
@@ -327,6 +378,13 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
     std::vector<SpeakerArrangement> ins(size_t(nIn), stereo), outs(size_t(nOut), stereo);
     inst->processor->setBusArrangements(ins.data(), nIn, outs.data(), nOut);
     if (nIn > 0) inst->component->activateBus(kAudio, kInput, 0, true);
+    if (nIn > 1) {
+        BusInfo bi {};
+        if (inst->component->getBusInfo(kAudio, kInput, 1, bi) == kResultOk && bi.busType == kAux) {
+            inst->component->activateBus(kAudio, kInput, 1, true);
+            inst->hasSideBus = true;
+        }
+    }
     if (nOut > 0) inst->component->activateBus(kAudio, kOutput, 0, true);
     if (inst->component->getBusCount(kEvent, kInput) > 0) inst->component->activateBus(kEvent, kInput, 0, true);
 
@@ -336,6 +394,8 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
         return nullptr;
     }
     inst->m_sr = sampleRate;
+    inst->pendingParams.reserve(256);
+    inst->outputs.reserve(16);
     inst->inL.assign(size_t(setup.maxSamplesPerBlock), 0.f);
     inst->inR.assign(size_t(setup.maxSamplesPerBlock), 0.f);
     inst->data.prepare(*inst->component, setup.maxSamplesPerBlock, kSample32);

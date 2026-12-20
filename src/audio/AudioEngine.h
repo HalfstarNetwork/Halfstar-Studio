@@ -2,7 +2,6 @@
 // Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
 #include "core/Project.h"
-#include "dsp/Effects.h"
 #include "vst/PluginHost.h"
 
 #include <QObject>
@@ -73,6 +72,9 @@ public:
     // Call (main thread) after any project change:
     // loads samples, prepares audio clips, creates/destroys plugins.
     void syncRuntime();
+    static void pushParams(PluginInstance& plugin, std::vector<float>& sent, const std::vector<float>& values,
+                           const std::vector<ParamInfo>& infos);
+    static constexpr int kMeterParamId = 9000; // kit::kMeterParamId
     // Plugins (main thread)
     PluginInstance* channelPlugin(int channelId);
     PluginInstance* effectPlugin(int uid);
@@ -107,14 +109,17 @@ private:
         std::unique_ptr<PluginInstance> plugin;
         QString pluginPath;
         QString samplePath;
+        bool native = false;       // native VST3 plugin driven by the project's parameters
+        std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<NoteEvent> events;
         std::vector<float> bufL, bufR;
     };
     struct EffectRT {
         EffectType type = EffectType::EQ;
-        std::unique_ptr<dsp::Effect> fx;
         std::unique_ptr<PluginInstance> plugin;
         QString pluginPath;
+        bool native = false;
+        std::vector<float> sent;
         std::atomic<float> reduction { 0.f };
     };
     struct LiveEvent { int channel; int key; float vel; bool on; };

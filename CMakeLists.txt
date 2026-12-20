@@ -19,7 +19,7 @@ if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 endif()
 
-option(HALFSTAR_WITH_VST3 "Enable VST3 plugin hosting" ON)
+option(HALFSTAR_WITH_VST3 "Enable VST3 plugin hosting and the native VST3 plugins (required for the built-in instruments and effects)" ON)
 option(HALFSTAR_WITH_MP3  "Enable MP3 export (LAME)" ON)
 option(HALFSTAR_BUILD_TOOLS "Build the installer, launcher and packaging tool" ON)
 # Version shown in the app and used by the updater (release builds pass the git tag)
@@ -37,6 +37,7 @@ set(CMAKE_AUTOMOC ON)
 # 2) Every other library through FetchContent
 include(Dependencies)
 
+add_subdirectory(Plugins)
 add_subdirectory(src)
 if(HALFSTAR_BUILD_TOOLS)
     add_subdirectory(tools)

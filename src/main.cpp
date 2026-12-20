@@ -105,6 +105,9 @@ int main(int argc, char* argv[]) {
         QString err;
         int failures = 0;
         auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s %s\n", ok ? "PASS" : "FAIL", what, ok ? "" : qPrintable(err)); failures += !ok; };
+        // Leftovers of an interrupted run
+        for (const QFileInfo& fi : QDir(ProjectStore::projectsDir()).entryInfoList({ QStringLiteral("Selftest*") }, QDir::Dirs | QDir::NoDotAndDotDot))
+            QDir(fi.absoluteFilePath()).removeRecursively();
         const QString p1 = ProjectStore::createProject(QStringLiteral("Selftest Drill"), TemplateStyle::Drill, &err);
         check(!p1.isEmpty() && QFileInfo::exists(p1), "create project");
         check(a.openProject(p1, &err), "open project");

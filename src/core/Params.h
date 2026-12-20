@@ -7,6 +7,18 @@
 #include <cmath>
 #include <algorithm>
 
+// Parameter tables of the native plugins (Plugins/Instruments, Plugins/Effects)
+#include "Instruments/Halfstar808/Source/808Params.h"
+#include "Instruments/HalfstarSynth/Source/SynthParams.h"
+#include "Effects/HalfstarEQ/Source/EQParams.h"
+#include "Effects/HalfstarCompressor/Source/CompressorParams.h"
+#include "Effects/HalfstarReverb/Source/ReverbParams.h"
+#include "Effects/HalfstarDelay/Source/DelayParams.h"
+#include "Effects/HalfstarSaturation/Source/SaturationParams.h"
+#include "Effects/HalfstarFilter/Source/FilterParams.h"
+#include "Effects/HalfstarLimiter/Source/LimiterParams.h"
+#include "Effects/HalfstarChorus/Source/ChorusParams.h"
+
 namespace halfstar {
 
 enum class ParamKind { Linear, Log, Int, Bool, Choice };
@@ -47,24 +59,16 @@ const std::vector<ParamInfo>& instrumentParams(InstrumentType t);
 const std::vector<ParamInfo>& effectParams(EffectType t);
 QString instrumentName(InstrumentType t);
 QString effectName(EffectType t);
+// Native plugins: "instrument:Synth", "effect:Reverb"... (see Plugins/*/ *.hsplugin "Provides")
+QString nativeProvides(InstrumentType t);
+QString nativeProvides(EffectType t);
+bool isNative(InstrumentType t); // provided by a native VST3 plugin
+std::vector<ParamInfo> fromSpecs(const kit::ParamTable& t);
 std::vector<float> defaultValues(const std::vector<ParamInfo>& infos);
 
 // Parameter indices (for readable DSP code)
 namespace SamplerP { enum { Pitch, Fine, Attack, Decay, Sustain, Release, OneShot, Reverse, CutItself,
                             Cutoff, Resonance, Start, Slices, RootKey, Count }; }
-namespace B808P { enum { Tune, Decay, Sustain, Release, Punch, PunchTime, Glide, GlideMode, Drive, Tone,
-                         Click, Cutoff, Count }; }
-namespace SynthP { enum { Wave1, Wave2, Osc2Semi, Detune, Osc2Mix, Unison, Spread, Sub, Noise,
-                          Cutoff, Resonance, FilterEnv, FAttack, FDecay, FSustain, FRelease,
-                          Attack, Decay, Sustain, Release, Glide, Mono, Count }; }
-namespace EqP { enum { LowCut, LowGain, LowFreq, MidGain, MidFreq, MidQ, HighGain, HighFreq, HighCut, Count }; }
-namespace CompP { enum { Threshold, Ratio, Attack, Release, Makeup, Sidechain, Mix, Count }; }
-namespace RevP { enum { Size, Damping, Width, PreDelay, LowCut, Mix, Count }; }
-namespace DelP { enum { Time, Feedback, PingPong, Tone, Mix, Count }; }
-namespace SatP { enum { Drive, Type, Tone, Output, Mix, Count }; }
-namespace FiltP { enum { Type, Freq, Resonance, Mix, Count }; }
-namespace LimP { enum { Gain, Ceiling, Release, Count }; }
-namespace ChoP { enum { Rate, Depth, Mix, Count }; }
 
 // Built-in instrument presets
 struct SynthPreset { QString name; std::vector<std::pair<int, float>> values; };
