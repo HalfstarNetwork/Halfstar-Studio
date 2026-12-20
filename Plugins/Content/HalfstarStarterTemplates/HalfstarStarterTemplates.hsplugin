@@ -1,0 +1,30 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarStarterTemplates",
+    "FriendlyName": "Starter Templates",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Ready-to-play starter projects for hip-hop, electronic, pop, R&B, lo-fi and ambient music.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Provides": [
+        "templates"
+    ],
+    "Genres": [
+        "Hip-hop",
+        "Trap",
+        "Drill",
+        "Boom bap",
+        "Afro",
+        "House",
+        "Techno",
+        "EDM",
+        "Pop",
+        "R&B",
+        "Lo-fi",
+        "Ambient"
+    ]
+}
