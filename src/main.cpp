@@ -1,5 +1,5 @@
-// Halfstar Studio — station de production musicale.
-// Licence Apache 2.0, voir le fichier LICENSE.
+// Halfstar Studio — music production workstation.
+// Licensed under the Apache License 2.0, see LICENSE.
 #include "core/App.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
@@ -28,9 +28,9 @@ int main(int argc, char* argv[]) {
 
     halfstar::App::create();
 
-    // Modes d'automatisation (tests, intégration continue)
-    //   --export <fichier.wav>      exporte la prod de démo puis quitte
-    //   --screenshot <fichier.png>  capture la fenêtre principale puis quitte
+    // Automation modes (tests, continuous integration)
+    //   --export <file.wav|.mp3>   renders the demo project and exits
+    //   --screenshot <file.png>    grabs the main window and exits
     const QStringList args = QApplication::arguments();
     const int exportIdx = int(args.indexOf(QStringLiteral("--export")));
     if (exportIdx > 0 && exportIdx + 1 < args.size()) {
@@ -42,7 +42,7 @@ int main(int argc, char* argv[]) {
         if (opt.wavPath.endsWith(".mp3")) { opt.mp3Path = opt.wavPath; opt.wavPath.clear(); }
         QString e;
         const bool ok = a.engine().exportSong(opt, nullptr, &e);
-        if (!ok) fprintf(stderr, "Échec de l'export : %s\n", qPrintable(e));
+        if (!ok) fprintf(stderr, "Export failed: %s\n", qPrintable(e));
         a.engine().shutdown();
         halfstar::App::destroy();
         return ok ? 0 : 1;
@@ -56,7 +56,7 @@ int main(int argc, char* argv[]) {
         w.show();
         if (!audioOk)
             QMessageBox::warning(&w, QStringLiteral("Audio"),
-                                 QStringLiteral("%1\nTu peux quand même composer et exporter.").arg(err));
+                                 QStringLiteral("%1\nYou can still compose and export.").arg(err));
         if (args.size() > 1 && QFileInfo::exists(args[1])) w.openFile(args[1]);
         const int shotIdx = int(args.indexOf(QStringLiteral("--screenshot")));
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {

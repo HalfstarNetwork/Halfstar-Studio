@@ -25,7 +25,7 @@ static std::vector<ThemeColors> buildThemes() {
         return c;
     };
     // Palette sobre : gris neutres mats, un seul accent réservé à la sélection et à la lecture
-    t.push_back(mk("Halfstar", true, "#121316", "#18191d", "#1d1e23", "#24262b", "#2c2e34", "#d8d9de", "#7d808a", "#fc5ea1", "#b06bff"));
+    t.push_back(mk("Halfstar", true, "#121316", "#18191d", "#1d1e23", "#24262b", "#2c2e34", "#d8d9de", "#7d808a", "#fc6478", "#8558fe"));
     t.push_back(mk("Minuit", true, "#0f1218", "#151922", "#1a1f29", "#222833", "#2a313d", "#d6dce6", "#7a8496", "#8b7cff", "#e8679a"));
     t.push_back(mk("Graphite", true, "#161616", "#1c1c1c", "#212121", "#2a2a2a", "#333333", "#dadada", "#858585", "#e0e0e0", "#fc5ea1"));
     t.push_back(mk("Clair", false, "#e4e5e9", "#f3f4f6", "#ebecef", "#ffffff", "#d2d4da", "#1e2026", "#6b6f7a", "#d6337f", "#7c4dff"));
@@ -174,7 +174,7 @@ ads--CTitleBarButton { background: transparent; border: none; padding: 2px; }
     s.replace("%hover%", (c.dark ? c.raised.lighter(118) : c.raised.darker(104)).name());
     s.replace("%field%", (c.dark ? c.window.lighter(115) : QColor("#ffffff")).name());
     s.replace("%borderStrong%", (c.dark ? c.border.lighter(135) : c.border.darker(112)).name());
-    s.replace("%chevron%", c.dark ? QStringLiteral(":/icons/chevron-clair.png") : QStringLiteral(":/icons/chevron-sombre.png"));
+    s.replace("%chevron%", c.dark ? QStringLiteral(":/icons/chevron-light.png") : QStringLiteral(":/icons/chevron-dark.png"));
     s.replace("%window%", c.window.name());
     s.replace("%panelAlt%", c.panelAlt.name());
     s.replace("%panel%", c.panel.name());

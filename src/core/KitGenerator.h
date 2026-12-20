@@ -1,6 +1,6 @@
 #pragma once
-// Génère au premier lancement un kit de batterie 100 % original (synthèse),
-// pour pouvoir faire une prod immédiatement, sans aucun sample externe.
+// Generates a fully original drum kit (pure synthesis) on first launch, so a
+// beat can be made right away without any external sample.
 #include <QString>
 
 namespace halfstar::KitGenerator {

@@ -1,6 +1,6 @@
 #pragma once
-// Contexte global de l'application : projet courant, moteur audio, historique
-// d'annulation, sélection. Les panneaux s'abonnent à ses signaux.
+// Application-wide context: current project, audio engine, undo history and
+// selection. Panels subscribe to its signals.
 #include "Project.h"
 #include "audio/AudioEngine.h"
 
@@ -22,7 +22,7 @@ public:
     Project& project() { return m_project; }
     AudioEngine& engine() { return *m_engine; }
 
-    // --- Sélection ---
+    // --- Selection ---
     int currentPattern() const { return m_currentPattern; }
     void setCurrentPattern(int id);
     int selectedChannel() const { return m_selectedChannel; }
@@ -30,34 +30,34 @@ public:
     int selectedTrack() const { return m_selectedTrack; }
     void selectTrack(int t);
 
-    // --- Historique (annuler / rétablir) ---
-    // Appelé après chaque modification terminée par l'utilisateur.
+    // --- History (undo / redo) ---
+    // Called after every edit the user finishes.
     void commit(const QString& label);
     bool canUndo() const { return m_undoIndex > 0; }
     bool canRedo() const { return m_undoIndex + 1 < int(m_history.size()); }
     void undo();
     void redo();
 
-    // --- Fichiers ---
+    // --- Files ---
     QString projectPath() const { return m_path; }
     bool isModified() const { return m_modified; }
     void newProject(bool fromTemplate = true);
     bool openProject(const QString& path, QString* err);
     bool saveProject(const QString& path, QString* err);
 
-    // Dossiers
-    static QString userDir();       // Musique/Halfstar Studio
-    static QString kitDir();        // sons de base générés
+    // Folders
+    static QString userDir();       // Music/Halfstar Studio
+    static QString kitDir();        // generated starter kit
     static QString projectsDir();
 
-    // Crée un clip d'automation pour ce paramètre dans l'arrangement
+    // Creates an automation clip for this parameter in the arrangement
     int createAutomation(const QString& paramId);
 
-    // Notifie l'interface + resynchronise le moteur
+    // Notifies the UI and resyncs the engine
     void notifyChanged(bool structural = true);
 
 signals:
-    void projectChanged();          // tout peut avoir changé (rechargement, annulation...)
+    void projectChanged();          // anything may have changed (load, undo...)
     void patternChanged(int id);
     void channelSelected(int id);
     void trackSelected(int t);

@@ -77,7 +77,7 @@ Buf clap() {
         float env = 0;
         for (float s : bursts) if (t >= s) env = std::max(env, std::exp(-(t - s) * (s == bursts[3] ? 18.f : 160.f)));
         float x = hp.process(bp.process(rng.next())) * env * 3.f;
-        // léger élargissement stéréo
+        // slight stereo widening
         b.l[size_t(i)] = x;
         b.r[size_t(i)] = x * 0.9f + (i > 30 ? b.l[size_t(i - 30)] * 0.1f : 0.f);
     }
@@ -87,7 +87,7 @@ Buf clap() {
 
 Buf hat(double len, float decay) {
     Buf b(len);
-    // Bruit métallique : somme d'oscillateurs carrés à rapports inharmoniques
+    // Metallic noise: square oscillators at inharmonic ratios
     const float ratios[] = { 2.f, 3.f, 4.16f, 5.43f, 6.79f, 8.21f };
     double ph[6] = {};
     Biquad hp; hp.set(Biquad::HighPass, SR, 7000, 0.7f);
@@ -181,13 +181,13 @@ void ensureKit(const QString& dir) {
         { "Kick.wav", kick },
         { "Snare.wav", snare },
         { "Clap.wav", clap },
-        { "Hat fermé.wav", [] { return hat(0.12, 55.f); } },
-        { "Hat ouvert.wav", [] { return hat(0.6, 7.f); } },
+        { "Closed Hat.wav", [] { return hat(0.12, 55.f); } },
+        { "Open Hat.wav", [] { return hat(0.6, 7.f); } },
         { "Rim.wav", rim },
         { "Perc.wav", perc },
         { "Snap.wav", snap },
         { "Crash.wav", crash },
-        { "808 (Do).wav", b808Sample },
+        { "808 (C).wav", b808Sample },
     };
     for (auto& [name, gen] : sounds) {
         const QString path = QDir(dir).filePath(name);

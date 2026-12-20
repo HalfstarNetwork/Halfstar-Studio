@@ -27,8 +27,8 @@ QString App::userDir() {
     QDir().mkpath(d);
     return d;
 }
-QString App::kitDir() { QString d = userDir() + "/Sons/Kit de base"; QDir().mkpath(d); return d; }
-QString App::projectsDir() { QString d = userDir() + "/Projets"; QDir().mkpath(d); return d; }
+QString App::kitDir() { QString d = userDir() + "/Sounds/Starter Kit"; QDir().mkpath(d); return d; }
+QString App::projectsDir() { QString d = userDir() + "/Projects"; QDir().mkpath(d); return d; }
 
 void App::setCurrentPattern(int id) {
     if (m_currentPattern == id) return;
@@ -65,7 +65,7 @@ int App::createAutomation(const QString& paramId) {
         const int bar = int(m_engine->positionTicks()) / TICKS_PER_BAR * TICKS_PER_BAR;
         const int start = m_project.songMode ? bar : 0;
         const int len = 4 * TICKS_PER_BAR;
-        // Première piste libre sur cette période
+        // First lane that is free over that time range
         int lane = -1;
         for (int l = 0; l < int(m_project.lanes.size()) && lane < 0; ++l) {
             bool busy = false;
@@ -75,12 +75,12 @@ int App::createAutomation(const QString& paramId) {
         }
         if (lane < 0) {
             Lane l;
-            l.name = QStringLiteral("Piste %1").arg(m_project.lanes.size() + 1);
+            l.name = QStringLiteral("Track %1").arg(m_project.lanes.size() + 1);
             l.color = Project::paletteColor(int(m_project.lanes.size()));
             m_project.lanes.push_back(l);
             lane = int(m_project.lanes.size()) - 1;
         }
-        if (m_project.lanes[size_t(lane)].name.startsWith(QStringLiteral("Piste ")))
+        if (m_project.lanes[size_t(lane)].name.startsWith(QStringLiteral("Track ")))
             m_project.lanes[size_t(lane)].name = QStringLiteral("Auto · ") + r.info.name;
         Clip c;
         c.id = clipId = m_project.newId();
@@ -94,8 +94,8 @@ int App::createAutomation(const QString& paramId) {
         m_project.clips.push_back(c);
     }
     notifyChanged(false);
-    commit(QStringLiteral("Créer une automation"));
-    emit statusMessage(QStringLiteral("Automation créée pour « %1 » dans l'Arrangement (passe en mode Morceau pour l'entendre).").arg(label));
+    commit(QStringLiteral("Create automation"));
+    emit statusMessage(QStringLiteral("Automation created for \"%1\" in the Arrangement (switch to Song mode to hear it).").arg(label));
     return clipId;
 }
 
@@ -142,7 +142,7 @@ void App::redo() {
 void App::resetHistory() {
     m_history.clear();
     m_undoIndex = -1;
-    commit(QStringLiteral("Ouverture"));
+    commit(QStringLiteral("Open"));
     m_modified = false;
     emit titleChanged();
 }

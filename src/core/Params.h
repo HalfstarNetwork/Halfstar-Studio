@@ -1,7 +1,6 @@
 #pragma once
-// Description générique des paramètres (instruments, effets) : l'interface
-// génère automatiquement ses boutons à partir de ces tables, et l'automation
-// s'appuie dessus.
+// Generic parameter descriptions (instruments, effects): the UI builds its
+// controls automatically from these tables, and automation relies on them.
 #include <QString>
 #include <QStringList>
 #include <vector>
@@ -13,12 +12,12 @@ namespace halfstar {
 enum class ParamKind { Linear, Log, Int, Bool, Choice };
 
 struct ParamInfo {
-    QString name;        // nom affiché (français)
+    QString name;        // display name
     float min = 0.f, max = 1.f, def = 0.f;
     ParamKind kind = ParamKind::Linear;
     QString unit;        // "dB", "s", "Hz", "%", "st"...
-    QStringList choices; // pour ParamKind::Choice
-    QString group;       // regroupement visuel dans l'inspecteur
+    QStringList choices; // for ParamKind::Choice
+    QString group;       // visual grouping in the inspector
 
     float toValue(float norm) const {
         norm = std::clamp(norm, 0.f, 1.f);
@@ -50,7 +49,7 @@ QString instrumentName(InstrumentType t);
 QString effectName(EffectType t);
 std::vector<float> defaultValues(const std::vector<ParamInfo>& infos);
 
-// Index des paramètres (pour la lisibilité du code DSP)
+// Parameter indices (for readable DSP code)
 namespace SamplerP { enum { Pitch, Fine, Attack, Decay, Sustain, Release, OneShot, Reverse, CutItself,
                             Cutoff, Resonance, Start, Slices, RootKey, Count }; }
 namespace B808P { enum { Tune, Decay, Sustain, Release, Punch, PunchTime, Glide, GlideMode, Drive, Tone,
@@ -67,7 +66,7 @@ namespace FiltP { enum { Type, Freq, Resonance, Mix, Count }; }
 namespace LimP { enum { Gain, Ceiling, Release, Count }; }
 namespace ChoP { enum { Rate, Depth, Mix, Count }; }
 
-// Préréglages du synthé intégré
+// Built-in instrument presets
 struct SynthPreset { QString name; std::vector<std::pair<int, float>> values; };
 const std::vector<SynthPreset>& synthPresets();
 struct B808Preset { QString name; std::vector<std::pair<int, float>> values; };

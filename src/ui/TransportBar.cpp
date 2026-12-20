@@ -58,7 +58,7 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
     l->setSpacing(4);
 
     m_logo = new QLabel(this);
-    m_logo->setPixmap(QPixmap(":/icons/logo-blanc.png").scaledToHeight(20, Qt::SmoothTransformation));
+    m_logo->setPixmap(QPixmap(":/icons/logo-light.png").scaledToHeight(30, Qt::SmoothTransformation));
     m_logo->setToolTip(QStringLiteral("Halfstar Studio"));
     l->addWidget(m_logo);
     l->addSpacing(16);
@@ -180,8 +180,8 @@ TransportBar::TransportBar(QWidget* parent) : QWidget(parent) {
         if (m_play->isChecked() != playing) m_play->setChecked(playing);
     });
     connect(&Theme::instance(), &Theme::changed, this, [this] {
-        m_logo->setPixmap(QPixmap(Theme::c().dark ? ":/icons/logo-blanc.png" : ":/icons/logo-noir.png")
-                              .scaledToHeight(20, Qt::SmoothTransformation));
+        m_logo->setPixmap(QPixmap(Theme::c().dark ? ":/icons/logo-light.png" : ":/icons/logo-dark.png")
+                              .scaledToHeight(30, Qt::SmoothTransformation));
         applyStyle();
     });
     applyStyle();
