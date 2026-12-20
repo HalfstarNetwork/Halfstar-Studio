@@ -2,6 +2,8 @@
 #include <QWidget>
 
 class QVBoxLayout;
+class QFrame;
+class QHBoxLayout;
 
 namespace halfstar {
 
@@ -30,6 +32,8 @@ private:
     void fillPatternWithSlices();
     QWidget* m_content = nullptr;
     QVBoxLayout* m_layout;
+    QFrame* m_header = nullptr;
+    QHBoxLayout* m_headerLayout = nullptr;
     ParamPanel* m_params = nullptr;
     WaveformView* m_wave = nullptr;
     int m_channel = -1; // track id

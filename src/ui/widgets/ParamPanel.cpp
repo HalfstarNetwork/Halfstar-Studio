@@ -10,13 +10,15 @@
 #include <QLabel>
 #include <QMap>
 #include <QVBoxLayout>
+#include <QFrame>
+#include "FlowLayout.h"
 
 namespace halfstar {
 
 ParamPanel::ParamPanel(const std::vector<ParamInfo>& infos, const QString& prefix, QWidget* parent) : QWidget(parent) {
-    auto* root = new QVBoxLayout(this);
+    // Each group is a "module" (like a hardware device section); modules flow and wrap
+    auto* root = new FlowLayout(this, 8, 8);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(8);
 
     // Group by "group", keeping the order of appearance
     QStringList order;
@@ -26,24 +28,25 @@ ParamPanel::ParamPanel(const std::vector<ParamInfo>& infos, const QString& prefi
         if (!groups.contains(g)) order << g;
         groups[g].append(i);
     }
-    const bool useBoxes = order.size() > 1;
-
     for (const QString& g : order) {
-        QWidget* host = this;
+        auto* module = new QFrame(this);
+        module->setProperty("module", true);
+        auto* ml = new QVBoxLayout(module);
+        ml->setContentsMargins(10, 6, 10, 8);
+        ml->setSpacing(6);
+        auto* title = new QLabel(g.toUpper(), module);
+        title->setProperty("moduleTitle", true);
+        ml->addWidget(title);
+        QWidget* host = module;
         QGridLayout* grid = new QGridLayout;
-        grid->setHorizontalSpacing(4);
+        grid->setHorizontalSpacing(6);
         grid->setVerticalSpacing(6);
-        if (useBoxes) {
-            auto* box = new QGroupBox(g, this);
-            box->setLayout(grid);
-            root->addWidget(box);
-            host = box;
-        } else {
-            root->addLayout(grid);
-        }
+        grid->setContentsMargins(0, 0, 0, 0);
+        ml->addLayout(grid);
+        ml->addStretch(1);
+        root->addWidget(module);
         int col = 0, row = 0;
         const int perRow = 4;
-        grid->setContentsMargins(6, 4, 6, 4);
         for (int idx : groups[g]) {
             const ParamInfo& info = infos[size_t(idx)];
             const QString id = prefix + QString::number(idx);
@@ -115,9 +118,7 @@ ParamPanel::ParamPanel(const std::vector<ParamInfo>& infos, const QString& prefi
                 ++col;
             }
         }
-        grid->setColumnStretch(perRow, 1);
     }
-    root->addStretch(1);
 }
 
 void ParamPanel::refresh() {

@@ -12,6 +12,9 @@
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QHBoxLayout>
+#include <QToolButton>
+#include <QFrame>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QPushButton>
@@ -24,6 +27,13 @@ InstrumentEditor::InstrumentEditor(int trackId, QWidget* parent) : QWidget(paren
     setAcceptDrops(true);
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+    m_header = new QFrame(this);
+    m_header->setProperty("toolbar", true);
+    m_headerLayout = new QHBoxLayout(m_header);
+    m_headerLayout->setContentsMargins(10, 5, 8, 5);
+    m_headerLayout->setSpacing(6);
+    outer->addWidget(m_header);
     auto* scroll = new QScrollArea(this);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
@@ -31,8 +41,8 @@ InstrumentEditor::InstrumentEditor(int trackId, QWidget* parent) : QWidget(paren
     m_content = new QWidget;
     m_content->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_layout = new QVBoxLayout(m_content);
-    m_layout->setContentsMargins(10, 10, 10, 10);
-    m_layout->setSpacing(8);
+    m_layout->setContentsMargins(12, 12, 12, 12);
+    m_layout->setSpacing(10);
     scroll->setWidget(m_content);
     outer->addWidget(scroll);
 
@@ -62,6 +72,10 @@ void InstrumentEditor::rebuild() {
         if (auto* l = item->layout()) { while (auto* i2 = l->takeAt(0)) { if (i2->widget()) i2->widget()->deleteLater(); delete i2; } }
         delete item;
     }
+    while (auto* item = m_headerLayout->takeAt(0)) {
+        if (auto* w = item->widget()) w->deleteLater();
+        delete item;
+    }
     m_params = nullptr;
     m_wave = nullptr;
 
@@ -81,15 +95,28 @@ void InstrumentEditor::rebuild() {
         m_type = int(ch.type);
     }
 
-    auto* title = new QLabel(ch.name, m_content);
+    // Header: colour chip, name and kind, then the presets and actions
+    auto* chip = new QFrame(m_header);
+    chip->setFixedSize(4, 18);
+    chip->setStyleSheet(QStringLiteral("background: %1; border-radius: 2px;").arg(ch.color.name()));
+    m_headerLayout->addWidget(chip);
+    auto* title = new QLabel(ch.name, m_header);
     title->setProperty("title", true);
-
-    m_layout->addWidget(title);
+    m_headerLayout->addWidget(title);
     int number;
     { auto g = a.project().lock(); number = a.project().trackNumber(ch.id); }
-    auto* sub = new QLabel(trackKindLabel(ch) + QStringLiteral(" · track %1").arg(number), m_content);
+    auto* sub = new QLabel(trackKindLabel(ch) + QStringLiteral(" · track %1").arg(number), m_header);
     sub->setProperty("dim", true);
-    m_layout->addWidget(sub);
+    m_headerLayout->addWidget(sub);
+    m_headerLayout->addStretch(1);
+    auto headerButton = [this](const QString& text, const QString& tip) {
+        auto* b = new QToolButton(m_header);
+        b->setText(text);
+        b->setToolTip(tip);
+        b->setProperty("framed", true);
+        m_headerLayout->addWidget(b);
+        return b;
+    };
 
     const QString prefix = QStringLiteral("tr/%1/p/").arg(ch.id);
     switch (ch.type) {
@@ -106,46 +133,36 @@ void InstrumentEditor::rebuild() {
             a.engine().liveNote(m_channel, root + idx, 0.85f, true);
             a.engine().liveNote(m_channel, root + idx, 0.f, false);
         });
+        m_wave->setToolTip(QStringLiteral("Click to audition a slice. Slicing: choose 4/8/16 slices or Auto; slice 1 plays on the root note (C5), "
+                                          "slice 2 on the next note up, and so on."));
+        m_wave->setMinimumHeight(120);
         m_layout->addWidget(m_wave);
-        auto* row = new QVBoxLayout;
-        auto* load = new QPushButton(QStringLiteral("Load sample…"), m_content);
+        auto* load = headerButton(QStringLiteral("Load sample…"), QStringLiteral("Replace the sample (or drop an audio file here)"));
         const QString startDir = ch.samplePath.isEmpty() ? QString() : QFileInfo(ch.samplePath).absolutePath();
-        connect(load, &QPushButton::clicked, this, [this, startDir] {
+        connect(load, &QToolButton::clicked, this, [this, startDir] {
             QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Choose a sample"), startDir,
                                                      QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
             if (!f.isEmpty()) loadSample(f);
         });
-        row->addWidget(load);
-        auto* chop = new QPushButton(QStringLiteral("Write slices to the loop section"), m_content);
-        chop->setToolTip(QStringLiteral("Writes the slices into the clip on the loop section, one per step: a great starting point to rechop a loop"));
-        connect(chop, &QPushButton::clicked, this, &InstrumentEditor::fillPatternWithSlices);
-        row->addWidget(chop);
-        m_layout->addLayout(row);
-        auto* tip = new QLabel(QStringLiteral("Slicing: choose 4/8/16 slices or Auto. Slice 1 plays on the root note (C5), "
-                                              "slice 2 on the next note up, and so on. Click the waveform to audition a slice."), m_content);
-        tip->setWordWrap(true);
-        tip->setProperty("dim", true);
-        m_layout->addWidget(tip);
+        auto* chop = headerButton(QStringLiteral("Slices → loop"),
+                                  QStringLiteral("Writes the slices into the clip on the loop section, one per step: a great starting point to rechop a loop"));
+        connect(chop, &QToolButton::clicked, this, &InstrumentEditor::fillPatternWithSlices);
         break;
     }
     case InstrumentType::Bass808:
     case InstrumentType::Synth: {
         const bool synth = ch.type == InstrumentType::Synth;
         if (!synth) {
-            auto* tip = new QLabel(QStringLiteral("Tip: enable \"Slide\" in the Piano roll (or double-click a note) to make the 808 glide into the next note."), m_content);
-            tip->setWordWrap(true);
-            tip->setProperty("dim", true);
-            m_layout->addWidget(tip);
+            sub->setToolTip(QStringLiteral("Tip: enable \"Slide\" in the Piano roll (or double-click a note) to make the 808 glide into the next note."));
         }
         break;
     }
     case InstrumentType::Vst3: {
-        auto* btn = new QPushButton(QStringLiteral("Open %1 editor").arg(ch.pluginName), m_content);
-        connect(btn, &QPushButton::clicked, this, [this] {
+        auto* btn = headerButton(QStringLiteral("Open %1 editor").arg(ch.pluginName), QStringLiteral("Show the plugin's own window"));
+        connect(btn, &QToolButton::clicked, this, [this] {
             if (auto* p = App::get().engine().trackPlugin(m_channel)) p->showEditor();
             else QMessageBox::warning(this, QStringLiteral("Plugin"), QStringLiteral("The plugin could not be loaded.\n%1").arg(App::get().engine().lastError()));
         });
-        m_layout->addWidget(btn);
         break;
     }
     }
@@ -164,8 +181,9 @@ void InstrumentEditor::rebuild() {
                 { auto g = a.project().lock(); if (Track* c = a.project().track(chId)) presets::apply(p, c->params); }
                 if (m_params) m_params->refresh();
                 a.commit(QStringLiteral("Preset"));
-            }, m_content);
-        m_layout->addWidget(bar);
+            }, m_header);
+        bar->setFixedWidth(320);
+        m_headerLayout->insertWidget(m_headerLayout->count() - (ch.type == InstrumentType::Sampler ? 2 : 0), bar);
         m_params = new ParamPanel(instrumentParams(ch.type), prefix, m_content);
         connect(m_params, &ParamPanel::paramEdited, this, [this](int idx) {
             auto& a = App::get();
