@@ -1,5 +1,5 @@
 #pragma once
-// Moteur audio : séquenceur, instruments, table de mixage, enregistrement, export.
+// Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
 #include "core/Project.h"
 #include "dsp/Effects.h"
@@ -19,7 +19,7 @@ struct ma_device;
 
 namespace halfstar {
 
-// Pattern joué en mode « Pattern » (mis à jour par l'interface)
+// Pattern played in Pattern mode (set by the UI)
 extern std::atomic<int> g_currentPatternId;
 
 class AudioEngine : public QObject {
@@ -49,33 +49,33 @@ public:
     void setMetronome(bool on) { m_metronome = on; }
     bool metronome() const { return m_metronome; }
 
-    // Enregistrement (voix) sur une piste de l'arrangement
+    // Recording (vocals) onto an arrangement track
     void setRecordArmed(bool on, int lane);
     bool recordArmed() const { return m_recordArmed; }
     bool isRecording() const { return m_recording.load(); }
     float inputLevel() const { return m_inputPeak.load(); }
     QString recordingsDir() const;
 
-    // Jeu en direct (clavier, clics dans le piano roll)
+    // Live playing (keyboard, clicks in the piano roll)
     void liveNote(int channelId, int key, float velocity, bool on);
     void allLiveNotesOff();
     void previewSample(const QString& path);
     void stopPreview();
 
-    // À appeler (thread principal) après toute modification du projet :
-    // charge les samples, prépare les clips audio, crée/détruit les plugins.
+    // Call (main thread) after any project change:
+    // loads samples, prepares audio clips, creates/destroys plugins.
     void syncRuntime();
-    // Plugins (thread principal)
+    // Plugins (main thread)
     PluginInstance* channelPlugin(int channelId);
     PluginInstance* effectPlugin(int uid);
-    void storePluginStates(); // copie l'état des plugins dans le projet (avant sauvegarde)
+    void storePluginStates(); // copies plugin states into the project (before saving)
     QString lastError() const { return m_lastError; }
 
-    // Indicateurs
+    // Metering
     float trackPeak(int track, int side) const;
     float effectReduction(int uid) const;
 
-    // Export hors-temps réel. stemsDir non vide => une piste WAV par piste de mixage.
+    // Offline export. Non-empty stemsDir => one WAV per mixer track.
     struct ExportOptions {
         QString wavPath, mp3Path, stemsDir;
         int bits = 24;
@@ -84,7 +84,7 @@ public:
     };
     bool exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error);
 
-    // Appelé par le callback audio
+    // Called from the audio callback
     void audioCallback(float* out, const float* in, int frames);
 
 signals:
@@ -137,25 +137,25 @@ private:
 
     std::map<int, std::unique_ptr<ChannelRT>> m_channels;
     std::map<int, std::unique_ptr<EffectRT>> m_effects;
-    std::map<int, SamplePtr> m_audioClips; // id de clip -> buffer prêt (étiré)
+    std::map<int, SamplePtr> m_audioClips; // clip id -> ready (stretched) buffer
     unsigned m_syncedVersion = 0;
 
     std::mutex m_liveMutex;
     std::vector<LiveEvent> m_live;
-    std::vector<ScheduledOff> m_pendingOffs; // notes en cours (pour stop propre)
+    std::vector<ScheduledOff> m_pendingOffs; // sounding notes (for a clean stop)
     SamplePtr m_preview;
     double m_previewPos = 0;
 
-    // Bus de mixage
-    std::vector<std::array<std::vector<float>, 2>> m_tracks;      // entrée/sortie de chaque piste
-    std::vector<std::array<std::vector<float>, 2>> m_trackOut;    // sortie post-effets (sidechain, stems)
+    // Mixer buses
+    std::vector<std::array<std::vector<float>, 2>> m_tracks;      // input/output of each track
+    std::vector<std::array<std::vector<float>, 2>> m_trackOut;    // post-effects output (sidechain, stems)
     std::array<std::array<std::atomic<float>, 2>, MAX_TRACKS> m_peaks {};
     std::vector<float> m_tmpL, m_tmpR;
     float* m_outL = nullptr;
     float* m_outR = nullptr;
     int m_outPos = 0;
 
-    // Enregistrement
+    // Recording
     bool m_recordArmed = false;
     int m_recordLane = 2;
     std::atomic<bool> m_recording { false };
@@ -166,7 +166,7 @@ private:
     const float* m_in = nullptr;
     void finishRecording();
 
-    // Capture des pistes séparées pendant l'export
+    // Per-track capture during stem export
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
 };
 

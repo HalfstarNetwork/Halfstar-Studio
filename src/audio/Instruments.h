@@ -1,5 +1,5 @@
 #pragma once
-// Instruments intégrés : Sampler (avec découpage), 808, Synthé.
+// Built-in instruments: Sampler (with slicing), 808, Synth.
 #include "Sample.h"
 #include "core/Project.h"
 #include "dsp/Dsp.h"
@@ -10,19 +10,19 @@
 namespace halfstar {
 
 struct NoteEvent {
-    int offset = 0;     // position dans le bloc (en échantillons)
+    int offset = 0;     // position inside the block (samples)
     bool on = true;
     int key = 60;
     float velocity = 0.8f;
     bool slide = false;
-    int voiceTag = 0;   // identifie la note (pour faire correspondre on/off)
+    int voiceTag = 0;   // identifies the note (to match on/off)
 };
 
 class Instrument {
 public:
     virtual ~Instrument() = default;
     virtual void prepare(float sampleRate) { m_sr = sampleRate; }
-    // Ajoute (+=) le rendu dans L/R. Les événements sont triés par offset.
+    // Adds (+=) its output to L/R. Events are sorted by offset.
     void process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const Channel& ch);
     virtual void allNotesOff() = 0;
     virtual bool isSilent() const = 0;

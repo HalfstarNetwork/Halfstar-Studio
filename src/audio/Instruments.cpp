@@ -71,7 +71,7 @@ void SamplerInstrument::noteOn(const NoteEvent& e, const Channel&) {
 
     Voice* voice = nullptr;
     for (auto& v : m_voices) if (!v.active) { voice = &v; break; }
-    if (!voice) { // vol de voix : la plus avancée
+    if (!voice) { // voice stealing: quietest voice
         voice = &m_voices[0];
         for (auto& v : m_voices) if (v.env.value < voice->env.value) voice = &v;
     }
@@ -133,7 +133,7 @@ void SamplerInstrument::render(float* L, float* R, int n) {
 }
 
 // ===========================================================================
-// 808 : sinus avec enveloppe de hauteur (punch), glide, saturation
+// 808: sine with pitch envelope (punch), glide, saturation
 // ===========================================================================
 void Bass808Instrument::noteOn(const NoteEvent& e, const Channel&) {
     using namespace B808P;
@@ -164,7 +164,7 @@ void Bass808Instrument::noteOn(const NoteEvent& e, const Channel&) {
 void Bass808Instrument::noteOff(const NoteEvent& e) {
     m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
     if (m_held.empty()) { m_env.gate(false); return; }
-    // Legato : on revient sur la dernière note encore tenue
+    // Legato: return to the last note still held
     float back = float(m_held.back().second);
     if (back != m_targetKey && int(m_p[B808P::GlideMode]) != 2) {
         m_glideFrom = m_curKey;
@@ -187,7 +187,7 @@ void Bass808Instrument::render(float* L, float* R, int n) {
     for (int i = 0; i < n; ++i) {
         if (m_glidePos < 1.f) {
             m_glidePos = std::min(1.f, m_glidePos + m_glideInc);
-            float t = m_glidePos * m_glidePos * (3 - 2 * m_glidePos); // courbe douce
+            float t = m_glidePos * m_glidePos * (3 - 2 * m_glidePos); // smooth curve
             m_curKey = m_glideFrom + (m_targetKey - m_glideFrom) * t;
         }
         float punch = 0;
@@ -216,7 +216,7 @@ void Bass808Instrument::render(float* L, float* R, int n) {
 }
 
 // ===========================================================================
-// Synthé soustractif : 2 oscillateurs, unisson, sub, bruit, filtre + enveloppes
+// Subtractive synth: 2 oscillators, unison, sub, noise, filter + envelopes
 // ===========================================================================
 void SynthInstrument::begin(const Channel& ch) { m_p = ch.params.data(); }
 

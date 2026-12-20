@@ -1,6 +1,6 @@
 #pragma once
-// Interface d'hébergement de plugins (VST3). Le moteur ne connaît que cette
-// interface : la build reste fonctionnelle même sans le SDK VST3.
+// Plugin hosting interface (VST3). The engine only knows this interface, so
+// the build still works without the VST3 SDK.
 #include "audio/Instruments.h"
 #include <QByteArray>
 #include <QList>
@@ -21,7 +21,7 @@ struct PluginDescription {
 
 struct TransportInfo {
     double bpm = 140.0;
-    double ppqPosition = 0.0;  // position en temps (noires)
+    double ppqPosition = 0.0;  // position in beats (quarter notes)
     bool playing = false;
 };
 
@@ -30,7 +30,7 @@ public:
     virtual ~PluginInstance() = default;
     virtual QString name() const = 0;
     virtual bool isInstrument() const = 0;
-    // Instruments : L/R sont remplis (écrasés). Effets : traitement en place.
+    // Instruments overwrite L/R. Effects process in place.
     virtual void process(float* L, float* R, int n, const std::vector<NoteEvent>& events, const TransportInfo& t) = 0;
     virtual void allNotesOff() {}
     virtual QByteArray saveState() = 0;
@@ -41,9 +41,9 @@ public:
 
 class PluginHost {
 public:
-    static bool available();                       // compilé avec le SDK VST3 ?
+    static bool available();                       // built with the VST3 SDK?
     static QStringList searchPaths();
-    static QList<PluginDescription> scan();         // plugins VST3 installés
+    static QList<PluginDescription> scan();         // installed VST3 plugins
     static std::unique_ptr<PluginInstance> load(const QString& path, bool wantInstrument,
                                                 float sampleRate, int maxBlock, QString* error);
 };

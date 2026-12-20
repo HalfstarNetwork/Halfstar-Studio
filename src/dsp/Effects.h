@@ -1,5 +1,5 @@
 #pragma once
-// Effets intégrés de la table de mixage.
+// Built-in mixer effects.
 #include "Dsp.h"
 #include "core/Params.h"
 #include <memory>
@@ -9,7 +9,7 @@ namespace halfstar::dsp {
 struct EffectContext {
     float sampleRate = 48000.f;
     double bpm = 140.0;
-    // Signal de sidechain (sortie d'une autre piste), nullptr si aucun
+    // Sidechain signal (output of another track), nullptr when unused
     const float* sideL = nullptr;
     const float* sideR = nullptr;
 };
@@ -19,9 +19,9 @@ public:
     virtual ~Effect() = default;
     virtual void prepare(float sampleRate) = 0;
     virtual void reset() {}
-    // Traitement en place, params = valeurs réelles (cf. effectParams())
+    // In-place processing, params = real values (see effectParams())
     virtual void process(float* L, float* R, int n, const float* params, const EffectContext& ctx) = 0;
-    // Réduction de gain courante (dB, pour l'affichage du compresseur/limiteur)
+    // Current gain reduction (dB, for compressor/limiter metering)
     virtual float gainReductionDb() const { return 0.f; }
 };
 

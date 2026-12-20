@@ -40,7 +40,7 @@ AudioEngine::~AudioEngine() { shutdown(); }
 bool AudioEngine::start(QString* error) {
     if (m_device) return true;
     m_device = new ma_device;
-    // On tente d'abord un périphérique duplex (sortie + micro), sinon sortie seule
+    // Try a duplex device first (output + mic), then output only
     for (int attempt = 0; attempt < 2; ++attempt) {
         const bool duplex = attempt == 0;
         ma_device_config cfg = ma_device_config_init(duplex ? ma_device_type_duplex : ma_device_type_playback);
@@ -69,8 +69,8 @@ bool AudioEngine::start(QString* error) {
     }
     delete m_device;
     m_device = nullptr;
-    if (error) *error = QStringLiteral("Aucune sortie audio disponible.");
-    // Pas de carte son : on prépare quand même le moteur pour l'export
+    if (error) *error = QStringLiteral("No audio output available.");
+    // No sound card: still prepare the engine so export works
     SampleCache::instance().setSampleRate(m_sr);
     syncRuntime();
     return false;
@@ -84,7 +84,7 @@ void AudioEngine::shutdown() {
 }
 
 QString AudioEngine::recordingsDir() const {
-    QString d = QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + "/Halfstar Studio/Enregistrements";
+    QString d = QStandardPaths::writableLocation(QStandardPaths::MusicLocation) + "/Halfstar Studio/Recordings";
     QDir().mkpath(d);
     return d;
 }
@@ -115,7 +115,7 @@ void AudioEngine::stop() {
             if (rt->plugin) rt->plugin->allNotesOff();
         }
         m_pendingOffs.clear();
-        if (!wasPlaying) m_position = m_project.songMode ? double(m_project.loopStart) : 0.0; // 2e stop = retour au début
+        if (!wasPlaying) m_position = m_project.songMode ? double(m_project.loopStart) : 0.0; // second stop = back to start
     }
     if (m_recording.exchange(false)) finishRecording();
     emit transportChanged();
@@ -141,7 +141,7 @@ void AudioEngine::finishRecording() {
     }
     if (L.size() < size_t(m_sr * 0.2f)) return;
     const QString path = recordingsDir() + "/" +
-        QStringLiteral("Voix %1.wav").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH'h'mm'm'ss"));
+        QStringLiteral("Vocal %1.wav").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss"));
     if (!SampleCache::writeWav(path, L.data(), R.data(), int(L.size()), int(m_sr), 24)) return;
     int clipId = 0;
     {
@@ -163,7 +163,7 @@ void AudioEngine::finishRecording() {
 }
 
 // ---------------------------------------------------------------------------
-// Jeu en direct / pré-écoute
+// Live playing / preview
 // ---------------------------------------------------------------------------
 void AudioEngine::liveNote(int channelId, int key, float velocity, bool on) {
     std::lock_guard g(m_liveMutex);
@@ -188,10 +188,10 @@ void AudioEngine::stopPreview() {
 }
 
 // ---------------------------------------------------------------------------
-// Synchronisation des objets d'exécution avec le projet (thread principal)
+// Sync runtime objects with the project (main thread)
 // ---------------------------------------------------------------------------
 void AudioEngine::syncRuntime() {
-    // 1) Préparation hors verrou : chargement des samples et étirement des clips
+    // 1) Work outside the lock: load samples and stretch clips
     struct Load { int id; QString path; SamplePtr s; };
     std::vector<Load> loads;
     struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; };
@@ -235,7 +235,7 @@ void AudioEngine::syncRuntime() {
         if (!r.inst) m_lastError = err;
     }
 
-    // 2) Mise à jour sous verrou
+    // 2) Update under the lock
     auto g = m_project.lock();
     std::map<int, bool> seen;
     for (auto& c : m_project.channels) {
@@ -319,17 +319,17 @@ float AudioEngine::effectReduction(int uid) const {
 }
 
 // ---------------------------------------------------------------------------
-// Rendu
+// Rendering
 // ---------------------------------------------------------------------------
 void AudioEngine::audioCallback(float* out, const float* in, int frames) {
     std::memset(out, 0, sizeof(float) * size_t(frames) * 2);
     if (m_offline) return;
     auto g = m_project.lock();
     if (m_project.structureVersion != m_syncedVersion) {
-        // La structure a changé et syncRuntime() n'a pas encore tourné : silence prudent
+        // Structure changed and syncRuntime() has not run yet: stay silent
         return;
     }
-    // Niveau d'entrée + enregistrement
+    // Input level + recording
     if (in) {
         float pk = 0;
         for (int i = 0; i < frames * 2; ++i) pk = std::max(pk, std::abs(in[i]));
@@ -372,10 +372,10 @@ void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
 }
 
 void AudioEngine::renderSub(int n, bool realtime) {
-    const double tps = m_project.bpm * PPQ / (60.0 * m_sr); // ticks par échantillon
+    const double tps = m_project.bpm * PPQ / (60.0 * m_sr); // ticks per sample
     for (auto& [id, rt] : m_channels) rt->events.clear();
 
-    // Événements en direct
+    // Live events
     if (realtime) {
         std::lock_guard g(m_liveMutex);
         for (auto& e : m_live) {
@@ -393,13 +393,13 @@ void AudioEngine::renderSub(int n, bool realtime) {
         if (t0 >= end) t0 = start;
         double t1 = t0 + n * tps;
         if (t1 > end) {
-            // Bouclage au milieu du bloc
+            // Loop wraps inside this block
             int split = std::clamp(int((end - t0) / tps), 0, n);
             collectEvents(t0, end, split, tps);
-            // décale les événements de la 2e partie
+            // shift events of the second part
             std::vector<std::pair<int, size_t>> firstCounts;
             for (auto& [id, rt] : m_channels) firstCounts.push_back({ id, rt->events.size() });
-            // notes coupées à la boucle
+            // notes cut at the loop point
             for (auto& off : m_pendingOffs) {
                 auto it = m_channels.find(off.channel);
                 if (it != m_channels.end()) it->second->events.push_back({ split, false, off.key, 0, false, off.tag });
@@ -425,14 +425,14 @@ void AudioEngine::renderSub(int n, bool realtime) {
         }
     }
 
-    // Mise à zéro des bus
+    // Clear the buses
     const int nt = std::min(int(m_project.mixer.size()), MAX_TRACKS);
     for (int t = 0; t < nt; ++t) {
         std::fill_n(m_tracks[size_t(t)][0].begin(), n, 0.f);
         std::fill_n(m_tracks[size_t(t)][1].begin(), n, 0.f);
     }
 
-    // Clips audio
+    // Audio clips
     if (m_playing && m_project.songMode) renderAudioClips(t0, n, tps);
 
     // Instruments
@@ -464,7 +464,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         for (int i = 0; i < n; ++i) { dl[i] += L[i] * g * pl; dr[i] += R[i] * g * pr; }
     }
 
-    // Métronome
+    // Metronome
     if (m_metronome && m_playing && nt > 0) {
         float* dl = m_tracks[0][0].data();
         float* dr = m_tracks[0][1].data();
@@ -484,7 +484,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         }
     }
 
-    // Pré-écoute du navigateur
+    // Browser preview
     if (m_preview && nt > 0) {
         const Sample& s = *m_preview;
         float* dl = m_tracks[0][0].data();
@@ -527,7 +527,7 @@ void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
 void AudioEngine::addPatternEvents(const Pattern& pat, int clipStart, int clipEnd, int clipOffset, int clipId,
                                    double t0, double t1, int n, double tps) {
     const int plen = std::max(1, pat.lengthTicks());
-    // Répétitions du pattern touchées par la fenêtre [t0, t1)
+    // Pattern repetitions touched by the window [t0, t1)
     double localStart = t0 - clipStart + clipOffset;
     int firstRep = std::max(0, int(std::floor((localStart - plen) / plen)));
     int lastRep = int(std::floor((t1 - clipStart + clipOffset) / plen));
@@ -720,7 +720,7 @@ void AudioEngine::resetAllState() {
 }
 
 // ---------------------------------------------------------------------------
-// Export hors-temps réel
+// Offline export
 // ---------------------------------------------------------------------------
 bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error) {
     if (m_project.structureVersion != m_syncedVersion) syncRuntime();
@@ -757,7 +757,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         {
             auto g = m_project.lock();
             if (done >= musicFrames && m_playing) {
-                // fin du morceau : on laisse sonner les queues (réverb, délai)
+                // end of song: let tails ring out (reverb, delay)
                 m_playing = false;
                 for (auto& [id, rt] : m_channels) if (rt->inst) rt->inst->allNotesOff();
             }
@@ -779,7 +779,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         resetAllState();
     }
     m_offline = false;
-    if (cancelled) { if (error) *error = QStringLiteral("Export annulé."); return false; }
+    if (cancelled) { if (error) *error = QStringLiteral("Export cancelled."); return false; }
 
     const int frames = int(outL.size());
     if (!opt.wavPath.isEmpty() && !SampleCache::writeWav(opt.wavPath, outL.data(), outR.data(), frames, int(m_sr), opt.bits, error))
@@ -793,7 +793,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
             auto& sr = stems[size_t(t) * 2 + 1];
             float pk = 0;
             for (size_t i = 0; i < sl.size(); ++i) pk = std::max(pk, std::max(std::abs(sl[i]), std::abs(sr[i])));
-            if (pk < 1e-5f) continue; // piste vide
+            if (pk < 1e-5f) continue; // silent track
             QString name = m_project.mixer[size_t(t)].name;
             name.replace(QRegularExpression(QStringLiteral("[^\\w\\- ]")), "_");
             QString path = QDir(opt.stemsDir).filePath(QStringLiteral("%1 - %2.wav").arg(t, 2, 10, QChar('0')).arg(name));
@@ -810,7 +810,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         lame_set_brate(gf, opt.mp3Kbps);
         lame_set_mode(gf, JOINT_STEREO);
         lame_set_quality(gf, 2);
-        if (lame_init_params(gf) < 0) { lame_close(gf); if (error) *error = "Échec de l'initialisation de LAME."; return false; }
+        if (lame_init_params(gf) < 0) { lame_close(gf); if (error) *error = "Failed to initialize LAME."; return false; }
         QFile f(opt.mp3Path);
         if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) { lame_close(gf); if (error) *error = f.errorString(); return false; }
         std::vector<unsigned char> mp3(size_t(1.25 * 8192 + 7200));
@@ -823,7 +823,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         if (bytes > 0) f.write(reinterpret_cast<const char*>(mp3.data()), bytes);
         lame_close(gf);
 #else
-        if (error) *error = QStringLiteral("Cette version a été compilée sans l'export MP3.");
+        if (error) *error = QStringLiteral("This build has no MP3 export.");
         return false;
 #endif
     }

@@ -1,5 +1,5 @@
 #pragma once
-// Échantillons audio en mémoire + cache partagé (chargement WAV/MP3/FLAC via miniaudio).
+// In-memory audio samples + shared cache (WAV/MP3/FLAC loading via miniaudio).
 #include <QHash>
 #include <QString>
 #include <memory>
@@ -14,7 +14,7 @@ struct Sample {
     float sampleRate = 48000.f;
     int frames() const { return int(left.size()); }
     double seconds() const { return sampleRate > 0 ? frames() / double(sampleRate) : 0; }
-    // Mini-forme d'onde pour l'affichage (crêtes par blocs)
+    // Small waveform for display (peak per bucket)
     std::vector<float> peaks;
     void computePeaks(int buckets = 2048);
 };
@@ -25,17 +25,17 @@ public:
     static SampleCache& instance();
     void setSampleRate(float sr);
     float sampleRate() const { return m_sr; }
-    // Charge (ou renvoie depuis le cache) un fichier, rééchantillonné au taux du moteur
+    // Loads (or returns from cache) a file, resampled to the engine rate
     SamplePtr get(const QString& path, QString* error = nullptr);
-    // Version étirée au tempo / transposée (signalsmith-stretch), mise en cache
+    // Tempo-stretched / transposed version (signalsmith-stretch), cached
     SamplePtr stretched(const QString& path, double ratio, float semitones);
     void clear();
     static SamplePtr decodeFile(const QString& path, float targetSr, QString* error = nullptr);
     static bool writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
                          int bits = 24, QString* error = nullptr);
-    // Détection simple du tempo à partir du nom (« loop_140bpm.wav ») ou de la durée
+    // Simple tempo guess from the file name ("loop_140bpm.wav") or duration
     static double guessBpm(const QString& path, double seconds, double projectBpm);
-    // Détection des transitoires (pour le découpage automatique)
+    // Transient detection (for automatic slicing)
     static std::vector<float> detectTransients(const Sample& s, int maxSlices = 32);
 
 private:

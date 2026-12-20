@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="resources/icons/logo-noir.png" alt="Halfstar" height="90">
+  <img src="resources/icons/logo-dark.png" alt="Halfstar" height="90">
 </p>
 
 <h1 align="center">Halfstar Studio</h1>

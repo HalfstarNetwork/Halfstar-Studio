@@ -49,14 +49,14 @@ QStringList PluginHost::searchPaths() {
 bool PluginHost::available() { return false; }
 QList<PluginDescription> PluginHost::scan() { return {}; }
 std::unique_ptr<PluginInstance> PluginHost::load(const QString&, bool, float, int, QString* error) {
-    if (error) *error = QStringLiteral("Cette version a été compilée sans la prise en charge des plugins VST3.");
+    if (error) *error = QStringLiteral("This build has no VST3 plugin support.");
     return nullptr;
 }
 
 #else
 
 // ---------------------------------------------------------------------------
-// Contexte hôte unique partagé par tous les plugins
+// Single host context shared by all plugins
 // ---------------------------------------------------------------------------
 static HostApplication& hostContext() {
     static HostApplication* host = [] {
@@ -67,7 +67,7 @@ static HostApplication& hostContext() {
     return *host;
 }
 
-// Fenêtre qui héberge l'interface graphique d'un plugin
+// Window hosting a plugin's editor
 class PluginEditorWindow : public QWidget, public IPlugFrame {
 public:
     PluginEditorWindow(IPtr<IPlugView> view, const QString& title) : QWidget(nullptr, Qt::Window), m_view(view) {
@@ -268,7 +268,7 @@ QList<PluginDescription> PluginHost::scan() {
         QDirIterator it(root, { "*.vst3" }, QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QString path = it.next();
-            if (path.contains(".vst3/")) continue; // contenu d'un bundle
+            if (path.contains(".vst3/")) continue; // inside a bundle
             std::string err;
             auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
             if (!mod) continue;
@@ -294,7 +294,7 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
     std::string err;
     auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
     if (!mod) {
-        if (error) *error = QStringLiteral("Impossible de charger le plugin : %1").arg(QString::fromStdString(err));
+        if (error) *error = QStringLiteral("Could not load the plugin: %1").arg(QString::fromStdString(err));
         return nullptr;
     }
     auto inst = std::make_unique<Vst3Instance>();
@@ -308,19 +308,19 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
         break;
     }
     if (!inst->provider) {
-        if (error) *error = QStringLiteral("Ce fichier ne contient aucun plugin audio utilisable.");
+        if (error) *error = QStringLiteral("This file contains no usable audio plugin.");
         return nullptr;
     }
     inst->component = inst->provider->getComponentPtr();
     inst->controller = inst->provider->getControllerPtr();
     inst->processor = FUnknownPtr<IAudioProcessor>(inst->component);
     if (!inst->processor) {
-        if (error) *error = QStringLiteral("Le plugin ne fournit pas de traitement audio.");
+        if (error) *error = QStringLiteral("The plugin has no audio processor.");
         return nullptr;
     }
     (void)wantInstrument;
 
-    // Bus stéréo principaux
+    // Main stereo buses
     SpeakerArrangement stereo = SpeakerArr::kStereo;
     int32 nIn = inst->component->getBusCount(kAudio, kInput);
     int32 nOut = inst->component->getBusCount(kAudio, kOutput);
@@ -332,7 +332,7 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
 
     ProcessSetup setup { kRealtime, kSample32, std::min(maxBlock, 1024), double(sampleRate) };
     if (inst->processor->setupProcessing(setup) != kResultOk) {
-        if (error) *error = QStringLiteral("Le plugin refuse la configuration audio.");
+        if (error) *error = QStringLiteral("The plugin rejected the audio setup.");
         return nullptr;
     }
     inst->m_sr = sampleRate;

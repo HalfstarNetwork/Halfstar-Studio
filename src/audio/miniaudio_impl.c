@@ -1,3 +1,3 @@
-// Unité de compilation de miniaudio (bibliothèque mono-fichier).
+// Compilation unit for miniaudio (single-file library).
 #define MINIAUDIO_IMPLEMENTATION
 #include "miniaudio.h"

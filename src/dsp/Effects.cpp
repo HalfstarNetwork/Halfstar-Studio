@@ -5,7 +5,7 @@
 namespace halfstar::dsp {
 
 // ---------------------------------------------------------------------------
-// Égaliseur : coupe-bas, plateau grave, cloche médium, plateau aigu, coupe-haut
+// EQ: low cut, low shelf, mid bell, high shelf, high cut
 // ---------------------------------------------------------------------------
 class EqEffect : public Effect {
     float sr = 48000;
@@ -43,7 +43,7 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Compresseur (détection crête lissée, genou doux) avec sidechain externe
+// Compressor (smoothed peak detection, soft knee) with external sidechain
 // ---------------------------------------------------------------------------
 class CompressorEffect : public Effect {
     float sr = 48000, env = 0, gr = 0;
@@ -79,8 +79,8 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Réverbération : réseau de 8 filtres en peigne amortis + 4 passe-tout par canal
-// (topologie classique de Schroeder/Moorer, coefficients maison)
+// Reverb: 8 damped comb filters + 4 all-passes per channel
+// (classic Schroeder/Moorer topology, our own tuning)
 // ---------------------------------------------------------------------------
 class ReverbEffect : public Effect {
     struct Comb { DelayLine d; float store = 0; int len = 0; };
@@ -150,7 +150,7 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Délai synchronisé au tempo, ping-pong, filtrage des répétitions
+// Tempo-synced delay, ping-pong, filtered feedback
 // ---------------------------------------------------------------------------
 class DelayEffect : public Effect {
     float sr = 48000;
@@ -190,7 +190,7 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Saturation : douce (tanh), dure (écrêtage), lampe (asymétrique), bitcrush
+// Saturation: soft (tanh), hard (clipping), tube (asymmetric), bitcrush
 // ---------------------------------------------------------------------------
 class SaturationEffect : public Effect {
     float sr = 48000;
@@ -228,7 +228,7 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Filtre résonant (idéal pour les montées automatisées)
+// Resonant filter (great for automated build-ups)
 // ---------------------------------------------------------------------------
 class FilterEffect : public Effect {
     float sr = 48000;
@@ -255,7 +255,7 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Limiteur à anticipation (5 ms) pour le master
+// Look-ahead limiter (5 ms) for the master bus
 // ---------------------------------------------------------------------------
 class LimiterEffect : public Effect {
     float sr = 48000, env = 1.f, gr = 0;
@@ -295,7 +295,7 @@ public:
 };
 
 // ---------------------------------------------------------------------------
-// Chorus stéréo (deux lignes modulées en quadrature)
+// Stereo chorus (two delay lines modulated in quadrature)
 // ---------------------------------------------------------------------------
 class ChorusEffect : public Effect {
     float sr = 48000;

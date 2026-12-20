@@ -49,7 +49,7 @@ SamplePtr SampleCache::decodeFile(const QString& path, float targetSr, QString* 
     ma_result r = ma_decoder_init_file(QFile::encodeName(path).constData(), &cfg, &dec);
 #endif
     if (r != MA_SUCCESS) {
-        if (error) *error = QStringLiteral("Impossible de lire « %1 » (format non supporté ?)").arg(QFileInfo(path).fileName());
+        if (error) *error = QStringLiteral("Could not read \"%1\" (unsupported format?)").arg(QFileInfo(path).fileName());
         return nullptr;
     }
     auto s = std::make_shared<Sample>();
@@ -68,7 +68,7 @@ SamplePtr SampleCache::decodeFile(const QString& path, float targetSr, QString* 
     }
     ma_decoder_uninit(&dec);
     if (s->left.empty()) {
-        if (error) *error = QStringLiteral("Le fichier « %1 » est vide.").arg(QFileInfo(path).fileName());
+        if (error) *error = QStringLiteral("The file \"%1\" is empty.").arg(QFileInfo(path).fileName());
         return nullptr;
     }
     s->computePeaks();
@@ -172,7 +172,7 @@ double SampleCache::guessBpm(const QString& path, double seconds, double project
         double b = m.captured(1).toDouble();
         if (b >= 50 && b <= 250) return b;
     }
-    // Sinon : on suppose une boucle d'un nombre entier de mesures (1, 2, 4, 8, 16)
+    // Otherwise assume a loop of a whole number of bars (1, 2, 4, 8, 16)
     if (seconds <= 0.5) return 0;
     double best = 0, bestDiff = 1e9;
     for (int bars : { 1, 2, 4, 8, 16 }) {
@@ -186,7 +186,7 @@ double SampleCache::guessBpm(const QString& path, double seconds, double project
 }
 
 std::vector<float> SampleCache::detectTransients(const Sample& s, int maxSlices) {
-    // Flux d'énergie sur fenêtres de 10 ms, pics au-dessus d'un seuil adaptatif
+    // Energy flux over 10 ms windows, peaks above an adaptive threshold
     std::vector<float> res { 0.f };
     const int n = s.frames();
     const int win = std::max(64, int(s.sampleRate * 0.01f));
@@ -205,7 +205,7 @@ std::vector<float> SampleCache::detectTransients(const Sample& s, int maxSlices)
     }
     std::sort(cands.begin(), cands.end(), [](auto& a, auto& b) { return a.first > b.first; });
     std::vector<int> picked;
-    const int minGap = int(0.06f * s.sampleRate / win) + 1; // au moins 60 ms entre deux tranches
+    const int minGap = int(0.06f * s.sampleRate / win) + 1; // at least 60 ms between slices
     for (auto& [score, idx] : cands) {
         if (int(picked.size()) >= maxSlices - 1) break;
         bool ok = idx > minGap;

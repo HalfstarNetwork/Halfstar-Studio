@@ -1,5 +1,5 @@
 #pragma once
-// Briques DSP de base : filtres, enveloppes, oscillateurs, utilitaires.
+// Basic DSP building blocks: filters, envelopes, oscillators, helpers.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -21,13 +21,13 @@ inline void panGains(float pan, float& l, float& r) {
 }
 inline float softClip(float x) { return std::tanh(x); }
 
-// Générateur pseudo-aléatoire rapide (bruit)
+// Fast pseudo-random generator (noise)
 struct Rng {
     uint32_t s = 0x12345678u;
     float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return float(s) * (2.f / 4294967296.f) - 1.f; }
 };
 
-// Paramètre lissé (évite les clics lors des changements)
+// Smoothed parameter (avoids clicks when values change)
 struct Smoothed {
     float cur = 0.f, target = 0.f, coef = 0.999f;
     void setTime(float sr, float seconds = 0.02f) { coef = std::exp(-1.f / std::max(1.f, sr * seconds)); }
@@ -35,7 +35,7 @@ struct Smoothed {
     float next() { cur = target + (cur - target) * coef; return cur; }
 };
 
-// Biquad (formules du « Audio EQ Cookbook » de R. Bristow-Johnson)
+// Biquad (formulas from R. Bristow-Johnson's "Audio EQ Cookbook")
 struct Biquad {
     enum Type { LowPass, HighPass, BandPass, Peak, LowShelf, HighShelf };
     float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
@@ -74,7 +74,7 @@ struct Biquad {
     void reset() { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
 };
 
-// Filtre à variables d'état (TPT, Zavalishin) : stable même modulé rapidement
+// State-variable filter (TPT, Zavalishin): stable even under fast modulation
 struct Svf {
     float g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0;
     float ic1 = 0, ic2 = 0;
@@ -84,7 +84,7 @@ struct Svf {
         k = 2.f - 1.96f * std::clamp(res01, 0.f, 1.f);
         a1 = 1.f / (1.f + g * (g + k)); a2 = g * a1; a3 = g * a2;
     }
-    // mode : 0 = passe-bas, 1 = passe-haut, 2 = passe-bande
+    // mode: 0 = low-pass, 1 = high-pass, 2 = band-pass
     inline float process(float x, int mode = 0) {
         float v3 = x - ic2;
         float v1 = a1 * ic1 + a2 * v3;
@@ -97,7 +97,7 @@ struct Svf {
     void reset() { ic1 = ic2 = 0; }
 };
 
-// Enveloppe ADSR exponentielle
+// Exponential ADSR envelope
 struct Adsr {
     enum Stage { Idle, Attack, Decay, Sustain, Release };
     Stage stage = Idle;
@@ -137,7 +137,7 @@ struct Adsr {
     }
 };
 
-// Oscillateur à anti-repliement PolyBLEP
+// PolyBLEP anti-aliased oscillator
 struct Osc {
     double phase = 0;
     static inline float blep(double t, double dt) {
@@ -145,7 +145,7 @@ struct Osc {
         if (t > 1.0 - dt) { t = (t - 1.0) / dt; return float(t * t + t + t + 1.0); }
         return 0.f;
     }
-    // wave : 0 scie, 1 carré, 2 triangle, 3 sinus
+    // wave: 0 saw, 1 square, 2 triangle, 3 sine
     inline float next(int wave, double dt, float& triState) {
         float out;
         switch (wave) {
@@ -162,7 +162,7 @@ struct Osc {
             sq += blep(phase, dt);
             double p2 = phase + 0.5; if (p2 >= 1.0) p2 -= 1.0;
             sq -= blep(p2, dt);
-            triState = float(dt) * 4.f * sq + (1.f - float(dt) * 0.5f) * triState; // intégration -> triangle
+            triState = float(dt) * 4.f * sq + (1.f - float(dt) * 0.5f) * triState; // integrate -> triangle
             out = triState;
             break;
         }
@@ -174,7 +174,7 @@ struct Osc {
     }
 };
 
-// Ligne de retard circulaire
+// Circular delay line
 struct DelayLine {
     std::vector<float> buf;
     int pos = 0;
