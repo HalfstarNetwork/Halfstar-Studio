@@ -49,7 +49,12 @@ void PluginManager::scanRoot(const QString& root, bool builtIn) {
     QDirIterator it(root, { QStringLiteral("*.hsplugin") }, QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext()) {
         const QString path = it.next();
-        if (path.contains(QStringLiteral("/Content/")) || path.contains(QStringLiteral("/Binaries/"))) continue;
+        // Ignore descriptors shipped inside another plugin's files (e.g. a pack in Content/)
+        const QStringList parts = QDir(root).relativeFilePath(path).split(QLatin1Char('/'));
+        bool nested = false;
+        for (int i = 1; i + 1 < parts.size(); ++i)
+            nested |= parts[i] == QStringLiteral("Content") || parts[i] == QStringLiteral("Binaries");
+        if (nested) continue;
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly)) continue;
         const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
@@ -67,6 +72,7 @@ void PluginManager::scanRoot(const QString& root, bool builtIn) {
         d.bundle = o.value("Bundle").toString();
         d.provides = toList(o.value("Provides"));
         d.genres = toList(o.value("Genres"));
+        d.soundCategory = o.value("SoundCategory").toString();
         d.enabledByDefault = o.value("EnabledByDefault").toBool(true);
         d.builtIn = builtIn;
         const QString key = QStringLiteral("plugins/enabled/") + d.name;

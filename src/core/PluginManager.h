@@ -20,6 +20,7 @@ struct PluginDescriptor {
     QString bundle;        // VST3: bundle name in Binaries/
     QStringList provides;  // "effect:Reverb", "tool:chords", "templates", "sounds", "presets"...
     QStringList genres;    // Content: genres it is made for
+    QString soundCategory; // Sound libraries: "Drum kits", "Textures"...
     bool enabledByDefault = true;
     bool builtIn = true;   // shipped with Halfstar Studio
     bool enabled = true;   // state for this session

@@ -1,0 +1,123 @@
+#pragma once
+// Extension points filled by plugin modules (Plugins/Tools, Plugins/Content).
+//
+// A module is compiled with the application, like an Unreal engine plugin in a
+// monolithic build, and is started only when its plugin is enabled in the
+// Plugins window. The core never calls module code directly: it only reads
+// what modules registered here.
+#include "Project.h"
+
+#include <QList>
+#include <QString>
+#include <QStringList>
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace halfstar {
+
+struct NoteToolContext {
+    int gridTicks = TICKS_PER_STEP;
+    int scaleRoot = 0;
+    ScaleType scale = ScaleType::None;
+    unsigned seed = 1;
+};
+
+// Piano roll "Tools" menu entry (and the sequencer menu when inSequencer is set)
+struct NoteTool {
+    QString menuPath;   // "Arpeggiate/Up/1/16" — slashes create submenus
+    QString label;      // undo label
+    bool inSequencer = false;
+    std::function<void(std::vector<Note>&, const NoteToolContext&)> apply;
+};
+
+// Piano roll chord mode: one click places the whole chord
+struct ChordShape {
+    QString name;
+    std::function<std::vector<int>(int root, int scaleRoot, ScaleType scale)> keys;
+};
+
+// Sequencer "Generate" menu entry: fills a pattern row
+struct PatternGenerator {
+    QString menuPath;   // "Hi-hats/Trap"
+    std::function<std::vector<Note>(int lengthSteps, unsigned seed)> generate;
+};
+
+struct NoteTrack {
+    QString name;
+    std::vector<Note> notes;
+};
+
+// Note file import/export (MIDI...)
+struct NoteFileFormat {
+    QString name;       // "MIDI file"
+    QString filter;     // "MIDI files (*.mid *.midi)"
+    QString extension;  // "mid"
+    std::function<bool(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, QString* error)> read;
+    std::function<bool(const QString& path, const std::vector<NoteTrack>& tracks, double bpm, QString* error)> write;
+};
+
+// Compressed audio export (MP3...)
+struct AudioEncoder {
+    QString id;         // "mp3"
+    QString name;       // "MP3"
+    QString extension;  // "mp3"
+    QList<int> bitrates;
+    std::function<bool(const QString& path, const float* L, const float* R, size_t frames, int sampleRate,
+                       int kbps, QString* error)> encode;
+};
+
+// Project template (home screen and File > New project)
+struct ProjectTemplate {
+    QString id;          // stable identifier, e.g. "halfstar.trap"
+    QString name;        // "Trap"
+    QString category;    // "Beats", "Electronic", "Songs", "Chill", "Start"
+    QString genre;       // "Hip-hop", "House", "Pop", "Lo-fi"...
+    QString description; // "140 BPM · rolling hats, 808 and a pluck melody"
+    int bpm = 120;
+    std::function<void(Project& p)> build;
+};
+
+class Extensions {
+public:
+    static Extensions& get();
+
+    QList<NoteTool> noteTools;
+    QList<ChordShape> chordShapes;
+    QList<PatternGenerator> generators;
+    QList<NoteFileFormat> noteFormats;
+    QList<AudioEncoder> encoders;
+    QList<ProjectTemplate> templates;
+
+    const AudioEncoder* encoder(const QString& id) const;
+    const ProjectTemplate* projectTemplate(const QString& id) const;
+};
+
+// Fills a project from a template; an unknown or empty id gives an empty project
+void buildFromTemplate(Project& p, const QString& templateId);
+QString defaultTemplateId();
+
+// ---------------------------------------------------------------------------
+// Modules
+// ---------------------------------------------------------------------------
+class Module {
+public:
+    virtual ~Module() = default;
+    virtual void startup() = 0; // register extensions here
+    virtual void shutdown() {}
+};
+
+namespace modules {
+using Factory = std::function<std::unique_ptr<Module>()>;
+bool registerModule(const char* pluginName, Factory factory);
+void startupAll();  // starts the modules whose plugin is enabled
+void shutdownAll();
+QStringList started();
+} // namespace modules
+
+} // namespace halfstar
+
+// In a module's source file: HALFSTAR_IMPLEMENT_MODULE(MyModule, "MyPluginFolderName")
+#define HALFSTAR_IMPLEMENT_MODULE(Class, PluginName)                                                          \
+    static const bool s_halfstarModule_##Class = halfstar::modules::registerModule(                          \
+        PluginName, [] { return std::unique_ptr<halfstar::Module>(new Class()); })
