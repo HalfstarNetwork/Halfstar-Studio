@@ -1,0 +1,349 @@
+#include "PluginHost.h"
+
+#include <QDir>
+#include <QDirIterator>
+#include <QFileInfo>
+#include <QStandardPaths>
+
+#ifdef HALFSTAR_HAS_VST3
+#include <QCloseEvent>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QWidget>
+
+#include "pluginterfaces/gui/iplugview.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
+#include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "public.sdk/source/common/memorystream.h"
+#include "public.sdk/source/vst/hosting/eventlist.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
+#include "public.sdk/source/vst/hosting/module.h"
+#include "public.sdk/source/vst/hosting/parameterchanges.h"
+#include "public.sdk/source/vst/hosting/plugprovider.h"
+#include "public.sdk/source/vst/hosting/processdata.h"
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+#endif
+
+namespace halfstar {
+
+QStringList PluginHost::searchPaths() {
+    QStringList paths;
+#ifdef _WIN32
+    paths << "C:/Program Files/Common Files/VST3";
+    QString local = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    if (!local.isEmpty()) paths << local + "/Programs/Common/VST3";
+#elif defined(__APPLE__)
+    paths << "/Library/Audio/Plug-Ins/VST3" << QDir::homePath() + "/Library/Audio/Plug-Ins/VST3";
+#else
+    paths << "/usr/lib/vst3" << "/usr/local/lib/vst3" << QDir::homePath() + "/.vst3";
+#endif
+    return paths;
+}
+
+#ifndef HALFSTAR_HAS_VST3
+
+bool PluginHost::available() { return false; }
+QList<PluginDescription> PluginHost::scan() { return {}; }
+std::unique_ptr<PluginInstance> PluginHost::load(const QString&, bool, float, int, QString* error) {
+    if (error) *error = QStringLiteral("Cette version a été compilée sans la prise en charge des plugins VST3.");
+    return nullptr;
+}
+
+#else
+
+// ---------------------------------------------------------------------------
+// Contexte hôte unique partagé par tous les plugins
+// ---------------------------------------------------------------------------
+static HostApplication& hostContext() {
+    static HostApplication* host = [] {
+        auto* h = new HostApplication();
+        PluginContextFactory::instance().setPluginContext(h);
+        return h;
+    }();
+    return *host;
+}
+
+// Fenêtre qui héberge l'interface graphique d'un plugin
+class PluginEditorWindow : public QWidget, public IPlugFrame {
+public:
+    PluginEditorWindow(IPtr<IPlugView> view, const QString& title) : QWidget(nullptr, Qt::Window), m_view(view) {
+        setWindowTitle(title + QStringLiteral(" — Halfstar Studio"));
+        setAttribute(Qt::WA_NativeWindow);
+        setAttribute(Qt::WA_DeleteOnClose, false);
+        ViewRect r;
+        if (m_view->getSize(&r) == kResultOk) resize(std::max(200, r.getWidth()), std::max(100, r.getHeight()));
+        m_view->setFrame(this);
+    }
+    ~PluginEditorWindow() override {
+        if (m_attached) m_view->removed();
+        m_view->setFrame(nullptr);
+    }
+    void open() {
+        show();
+        if (!m_attached) {
+#ifdef _WIN32
+            m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeHWND) == kResultOk;
+#else
+            m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeX11EmbedWindowID) == kResultOk;
+#endif
+        }
+        raise();
+        activateWindow();
+    }
+    // IPlugFrame
+    tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* newSize) override {
+        if (!newSize) return kInvalidArgument;
+        resize(newSize->getWidth(), newSize->getHeight());
+        view->onSize(newSize);
+        return kResultOk;
+    }
+    tresult PLUGIN_API queryInterface(const TUID _iid, void** obj) override {
+        if (FUnknownPrivate::iidEqual(_iid, IPlugFrame::iid) || FUnknownPrivate::iidEqual(_iid, FUnknown::iid)) {
+            *obj = static_cast<IPlugFrame*>(this);
+            return kResultOk;
+        }
+        *obj = nullptr;
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef() override { return 1; }
+    uint32 PLUGIN_API release() override { return 1; }
+
+protected:
+    void resizeEvent(QResizeEvent* e) override {
+        QWidget::resizeEvent(e);
+        if (!m_attached) return;
+        ViewRect r(0, 0, width(), height());
+        m_view->onSize(&r);
+    }
+
+private:
+    IPtr<IPlugView> m_view;
+    bool m_attached = false;
+};
+
+class Vst3Instance : public PluginInstance {
+public:
+    VST3::Hosting::Module::Ptr module;
+    std::unique_ptr<PlugProvider> provider;
+    IPtr<IComponent> component;
+    IPtr<IEditController> controller;
+    IPtr<IAudioProcessor> processor;
+    HostProcessData data;
+    EventList events;
+    ParameterChanges inChanges, outChanges;
+    ProcessContext context {};
+    QString m_name;
+    bool m_instrument = false;
+    float m_sr = 48000;
+    std::vector<float> inL, inR;
+    std::unique_ptr<PluginEditorWindow> editor;
+
+    ~Vst3Instance() override {
+        editor.reset();
+        if (processor) processor->setProcessing(false);
+        if (component) component->setActive(false);
+        data.unprepare();
+        processor = nullptr;
+        controller = nullptr;
+        component = nullptr;
+        provider.reset();
+    }
+
+    QString name() const override { return m_name; }
+    bool isInstrument() const override { return m_instrument; }
+
+    void process(float* L, float* R, int n, const std::vector<NoteEvent>& evs, const TransportInfo& t) override {
+        if (!processor) return;
+        events.clear();
+        for (auto& e : evs) {
+            Event ev {};
+            ev.busIndex = 0;
+            ev.sampleOffset = e.offset;
+            if (e.on) {
+                ev.type = Event::kNoteOnEvent;
+                ev.noteOn.channel = 0; ev.noteOn.pitch = int16(e.key); ev.noteOn.velocity = e.velocity;
+                ev.noteOn.noteId = -1; ev.noteOn.length = 0; ev.noteOn.tuning = 0;
+            } else {
+                ev.type = Event::kNoteOffEvent;
+                ev.noteOff.channel = 0; ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;
+                ev.noteOff.noteId = -1; ev.noteOff.tuning = 0;
+            }
+            events.addEvent(ev);
+        }
+        context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
+                        (t.playing ? ProcessContext::kPlaying : 0);
+        context.sampleRate = m_sr;
+        context.tempo = t.bpm;
+        context.projectTimeMusic = t.ppqPosition;
+        context.timeSigNumerator = 4;
+        context.timeSigDenominator = 4;
+
+        int done = 0;
+        while (done < n) {
+            int m = std::min(n - done, int(inL.size()));
+            data.numSamples = m;
+            data.processContext = &context;
+            data.inputEvents = &events;
+            data.inputParameterChanges = &inChanges;
+            data.outputParameterChanges = &outChanges;
+            if (data.numInputs > 0 && data.inputs[0].numChannels >= 2) {
+                std::copy(L + done, L + done + m, data.inputs[0].channelBuffers32[0]);
+                std::copy(R + done, R + done + m, data.inputs[0].channelBuffers32[1]);
+            }
+            if (processor->process(data) == kResultOk && data.numOutputs > 0) {
+                auto& out = data.outputs[0];
+                float* oL = out.channelBuffers32[0];
+                float* oR = out.numChannels > 1 ? out.channelBuffers32[1] : oL;
+                std::copy(oL, oL + m, L + done);
+                std::copy(oR, oR + m, R + done);
+            }
+            events.clear();
+            done += m;
+        }
+    }
+
+    void allNotesOff() override {
+        if (!processor || !m_instrument) return;
+        std::vector<NoteEvent> offs;
+        for (int k = 0; k < 128; ++k) offs.push_back({ 0, false, k, 0.f, false, 0 });
+        std::vector<float> l(64), r(64);
+        TransportInfo t;
+        process(l.data(), r.data(), 64, offs, t);
+    }
+
+    QByteArray saveState() override {
+        QByteArray out;
+        if (!component) return out;
+        IPtr<MemoryStream> cs = owned(new MemoryStream());
+        IPtr<MemoryStream> ctl = owned(new MemoryStream());
+        component->getState(cs);
+        if (controller) controller->getState(ctl);
+        QDataStream ds(&out, QIODevice::WriteOnly);
+        ds << QByteArray(cs->getData(), int(cs->getSize())) << QByteArray(ctl->getData(), int(ctl->getSize()));
+        return out;
+    }
+
+    void loadState(const QByteArray& state) override {
+        if (!component || state.isEmpty()) return;
+        QByteArray cs, ctl;
+        QDataStream ds(state);
+        ds >> cs >> ctl;
+        if (!cs.isEmpty()) {
+            IPtr<MemoryStream> s = owned(new MemoryStream(cs.data(), cs.size()));
+            component->setState(s);
+            if (controller) {
+                IPtr<MemoryStream> s2 = owned(new MemoryStream(cs.data(), cs.size()));
+                controller->setComponentState(s2);
+            }
+        }
+        if (controller && !ctl.isEmpty()) {
+            IPtr<MemoryStream> s = owned(new MemoryStream(ctl.data(), ctl.size()));
+            controller->setState(s);
+        }
+    }
+
+    bool hasEditor() const override { return controller != nullptr; }
+
+    void showEditor() override {
+        if (!controller) return;
+        if (!editor) {
+            IPtr<IPlugView> view = owned(controller->createView(ViewType::kEditor));
+            if (!view) return;
+            editor = std::make_unique<PluginEditorWindow>(view, m_name);
+        }
+        editor->open();
+    }
+};
+
+bool PluginHost::available() { return true; }
+
+QList<PluginDescription> PluginHost::scan() {
+    hostContext();
+    QList<PluginDescription> list;
+    for (const QString& root : searchPaths()) {
+        QDirIterator it(root, { "*.vst3" }, QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            if (path.contains(".vst3/")) continue; // contenu d'un bundle
+            std::string err;
+            auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
+            if (!mod) continue;
+            for (auto& ci : mod->getFactory().classInfos()) {
+                if (ci.category() != kVstAudioEffectClass) continue;
+                PluginDescription d;
+                d.name = QString::fromStdString(ci.name());
+                d.vendor = QString::fromStdString(ci.vendor());
+                d.path = path;
+                d.instrument = QString::fromStdString(ci.subCategoriesString()).contains("Instrument");
+                list.push_back(d);
+                break;
+            }
+        }
+    }
+    std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
+    return list;
+}
+
+std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantInstrument, float sampleRate,
+                                                 int maxBlock, QString* error) {
+    hostContext();
+    std::string err;
+    auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
+    if (!mod) {
+        if (error) *error = QStringLiteral("Impossible de charger le plugin : %1").arg(QString::fromStdString(err));
+        return nullptr;
+    }
+    auto inst = std::make_unique<Vst3Instance>();
+    inst->module = mod;
+    for (auto& ci : mod->getFactory().classInfos()) {
+        if (ci.category() != kVstAudioEffectClass) continue;
+        inst->provider = std::make_unique<PlugProvider>(mod->getFactory(), ci, true);
+        if (!inst->provider->initialize()) { inst->provider.reset(); continue; }
+        inst->m_name = QString::fromStdString(ci.name());
+        inst->m_instrument = QString::fromStdString(ci.subCategoriesString()).contains("Instrument");
+        break;
+    }
+    if (!inst->provider) {
+        if (error) *error = QStringLiteral("Ce fichier ne contient aucun plugin audio utilisable.");
+        return nullptr;
+    }
+    inst->component = inst->provider->getComponentPtr();
+    inst->controller = inst->provider->getControllerPtr();
+    inst->processor = FUnknownPtr<IAudioProcessor>(inst->component);
+    if (!inst->processor) {
+        if (error) *error = QStringLiteral("Le plugin ne fournit pas de traitement audio.");
+        return nullptr;
+    }
+    (void)wantInstrument;
+
+    // Bus stéréo principaux
+    SpeakerArrangement stereo = SpeakerArr::kStereo;
+    int32 nIn = inst->component->getBusCount(kAudio, kInput);
+    int32 nOut = inst->component->getBusCount(kAudio, kOutput);
+    std::vector<SpeakerArrangement> ins(size_t(nIn), stereo), outs(size_t(nOut), stereo);
+    inst->processor->setBusArrangements(ins.data(), nIn, outs.data(), nOut);
+    if (nIn > 0) inst->component->activateBus(kAudio, kInput, 0, true);
+    if (nOut > 0) inst->component->activateBus(kAudio, kOutput, 0, true);
+    if (inst->component->getBusCount(kEvent, kInput) > 0) inst->component->activateBus(kEvent, kInput, 0, true);
+
+    ProcessSetup setup { kRealtime, kSample32, std::min(maxBlock, 1024), double(sampleRate) };
+    if (inst->processor->setupProcessing(setup) != kResultOk) {
+        if (error) *error = QStringLiteral("Le plugin refuse la configuration audio.");
+        return nullptr;
+    }
+    inst->m_sr = sampleRate;
+    inst->inL.assign(size_t(setup.maxSamplesPerBlock), 0.f);
+    inst->inR.assign(size_t(setup.maxSamplesPerBlock), 0.f);
+    inst->data.prepare(*inst->component, setup.maxSamplesPerBlock, kSample32);
+    inst->component->setActive(true);
+    inst->processor->setProcessing(true);
+    return inst;
+}
+
+#endif
+
+} // namespace halfstar

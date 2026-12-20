@@ -1,0 +1,79 @@
+set(HALFSTAR_SOURCES
+    main.cpp
+    core/Params.cpp
+    core/Project.cpp
+    core/App.cpp
+    core/KitGenerator.cpp
+    dsp/Effects.cpp
+    audio/Sample.cpp
+    audio/Instruments.cpp
+    audio/AudioEngine.cpp
+    vst/PluginHost.cpp
+    ui/Theme.cpp
+    ui/MainWindow.cpp
+    ui/TransportBar.cpp
+    ui/BrowserPanel.cpp
+    ui/SequencerPanel.cpp
+    ui/PianoRollPanel.cpp
+    ui/ArrangementPanel.cpp
+    ui/MixerPanel.cpp
+    ui/InspectorPanel.cpp
+    ui/ExportDialog.cpp
+    ui/widgets/Knob.cpp
+    ui/widgets/Meter.cpp
+    ui/widgets/ParamPanel.cpp
+    ui/widgets/WaveformView.cpp
+)
+
+if(WIN32)
+    list(APPEND HALFSTAR_SOURCES ${CMAKE_SOURCE_DIR}/resources/halfstar.rc)
+endif()
+
+qt_add_executable(HalfstarStudio WIN32 ${HALFSTAR_SOURCES})
+qt_add_resources(HalfstarStudio "ressources"
+    PREFIX "/"
+    BASE ${CMAKE_SOURCE_DIR}/resources
+    FILES
+        ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.svg
+        ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png
+)
+
+set_target_properties(HalfstarStudio PROPERTIES
+    OUTPUT_NAME "Halfstar Studio"
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(HalfstarStudio PRIVATE
+    HALFSTAR_VERSION="${PROJECT_VERSION}")
+
+target_link_libraries(HalfstarStudio PRIVATE
+    Qt6::Core Qt6::Gui Qt6::Widgets
+    qtadvanceddocking-qt6
+    miniaudio_impl
+    signalsmith-stretch)
+
+if(TARGET mp3lame)
+    target_link_libraries(HalfstarStudio PRIVATE mp3lame)
+    target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_MP3)
+endif()
+if(TARGET vst3host)
+    target_link_libraries(HalfstarStudio PRIVATE vst3host)
+    target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_VST3)
+endif()
+
+if(MSVC)
+    target_compile_options(HalfstarStudio PRIVATE /W3 /permissive-)
+    target_compile_definitions(HalfstarStudio PRIVATE NOMINMAX _USE_MATH_DEFINES)
+else()
+    target_compile_options(HalfstarStudio PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
+
+# Copie automatique des DLL Qt à côté du .exe (Windows) : lancement direct depuis l'explorateur
+if(WIN32 AND DEFINED HALFSTAR_QT_BIN_DIR AND EXISTS "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe")
+    add_custom_command(TARGET HalfstarStudio POST_BUILD
+        COMMAND "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe" --no-translations --no-system-d3d-compiler
+                --no-opengl-sw --no-compiler-runtime "$<TARGET_FILE:HalfstarStudio>"
+        COMMENT "Copie des bibliothèques Qt à côté de l'exécutable")
+endif()
+
+install(TARGETS HalfstarStudio RUNTIME DESTINATION .)
