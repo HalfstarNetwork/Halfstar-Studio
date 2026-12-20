@@ -8,6 +8,9 @@
 #include "vst/PluginHost.h"
 #include "widgets/Knob.h"
 #include "widgets/Meter.h"
+#include "widgets/Fader.h"
+#include <QPainter>
+#include <cmath>
 #include "widgets/ParamPanel.h"
 #include "widgets/PresetBar.h"
 
@@ -33,8 +36,16 @@ namespace halfstar {
 // Clickable strip (selects the track)
 class StripFrame : public QFrame {
 public:
-    StripFrame(int track, QWidget* parent) : QFrame(parent), m_track(track) {}
+    StripFrame(int track, QColor color, QWidget* parent) : QFrame(parent), m_track(track), m_color(color) {}
 protected:
+    void paintEvent(QPaintEvent*) override {
+        const auto& t = Theme::c();
+        QPainter p(this);
+        const bool sel = App::get().selectedTrack() == m_track;
+        p.fillRect(rect(), sel ? (t.dark ? t.panel.lighter(112) : QColor(0xe8, 0xeb, 0xf2)) : t.panel);
+        p.fillRect(QRect(0, 0, width(), 4), m_color.isValid() ? m_color : t.textDim);
+        if (sel) p.fillRect(QRect(0, height() - 2, width(), 2), t.accent);
+    }
     void mousePressEvent(QMouseEvent* e) override {
         App::get().selectTrack(m_track);
         if (e->button() == Qt::RightButton) showTrackMenu(m_track, e->globalPosition().toPoint());
@@ -54,12 +65,13 @@ protected:
     }
 private:
     int m_track;
+    QColor m_color;
 };
 
 MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     auto& a = App::get();
     auto* root = new QHBoxLayout(this);
-    root->setContentsMargins(8, 8, 8, 8);
+    root->setContentsMargins(0, 0, 0, 0);
     auto* split = new QSplitter(Qt::Horizontal, this);
     root->addWidget(split);
 
@@ -68,9 +80,11 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     m_scroll->setWidgetResizable(true);
     m_scroll->setMinimumWidth(300);
     m_stripsHost = new QWidget;
+    m_stripsHost->setObjectName("mixerStrips");
+    m_stripsHost->setAttribute(Qt::WA_StyledBackground, true);
     m_strips = new QHBoxLayout(m_stripsHost);
-    m_strips->setContentsMargins(0, 0, 0, 0);
-    m_strips->setSpacing(4);
+    m_strips->setContentsMargins(0, 0, 1, 0);
+    m_strips->setSpacing(1);
     m_scroll->setWidget(m_stripsHost);
     split->addWidget(m_scroll);
 
@@ -79,18 +93,21 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     fx->setMinimumWidth(320);
     fx->setMaximumWidth(460);
     auto* fl = new QVBoxLayout(fx);
-    fl->setContentsMargins(8, 0, 0, 0);
+    fl->setContentsMargins(0, 0, 0, 0);
+    fl->setSpacing(0);
     m_fxTitle = new QLabel(fx);
     m_fxTitle->setProperty("title", true);
+    m_fxTitle->setContentsMargins(12, 8, 12, 8);
     fl->addWidget(m_fxTitle);
     // Routing: output and sends of the selected track
     m_routing = new QFrame(fx);
     m_routing->setProperty("card", true);
     m_routingLayout = new QVBoxLayout(m_routing);
-    m_routingLayout->setContentsMargins(10, 8, 10, 8);
+    m_routingLayout->setContentsMargins(12, 8, 12, 10);
     m_routingLayout->setSpacing(6);
     fl->addWidget(m_routing);
     auto* row = new QHBoxLayout;
+    row->setContentsMargins(8, 6, 8, 4);
     auto* add = new QToolButton(fx);
     add->setText(QStringLiteral("Effect"));
     add->setIcon(Icons::get(Icons::Id::Plus));
@@ -189,7 +206,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     scroll->setWidgetResizable(true);
     m_fxEditorHost = new QWidget;
     m_fxEditorLayout = new QVBoxLayout(m_fxEditorHost);
-    m_fxEditorLayout->setContentsMargins(0, 6, 0, 0);
+    m_fxEditorLayout->setContentsMargins(12, 6, 12, 12);
     scroll->setWidget(m_fxEditorHost);
     fl->addWidget(scroll, 1);
     split->addWidget(fx);
@@ -238,7 +255,7 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
         a.commit(QStringLiteral("Bypass effect"));
     });
 
-    connect(&a, &App::trackSelected, this, [this] { rebuildEffects(); for (auto* f : m_stripsHost->findChildren<QFrame*>("strip")) f->update(); rebuildStrips(); });
+    connect(&a, &App::trackSelected, this, [this] { rebuildEffects(); for (auto* f : m_stripsHost->findChildren<QFrame*>("strip")) f->update(); });
     connect(&a, &App::projectChanged, this, [this] {
         rebuildStrips();
         rebuildEffects();
@@ -260,66 +277,64 @@ QWidget* MixerPanel::makeStrip(int track) {
         number = a.project().trackNumber(track);
         kind = track == MASTER_ID ? QStringLiteral("Master") : trackKindLabel(*tr);
     }
-    auto* f = new StripFrame(track, m_stripsHost);
+    auto* f = new StripFrame(track, color, m_stripsHost);
     f->setObjectName("strip");
-    f->setProperty("selected", a.selectedTrack() == track);
-    f->setFixedWidth(track == MASTER_ID ? 86 : 74);
+    f->setFixedWidth(track == MASTER_ID ? 84 : 76);
     auto* l = new QVBoxLayout(f);
-    l->setContentsMargins(5, 0, 5, 6);
-    l->setSpacing(4);
-    auto* colorBar = new QFrame(f);
-    colorBar->setFixedHeight(3);
-    colorBar->setAutoFillBackground(true);
-    QPalette cp = colorBar->palette();
-    cp.setColor(QPalette::Window, color.isValid() ? color : Theme::c().textDim);
-    colorBar->setPalette(cp);
-    l->addWidget(colorBar);
-    auto* num = new QLabel(track == MASTER_ID ? QStringLiteral("Out") : QString::number(number), f);
-    num->setAlignment(Qt::AlignCenter);
-    num->setProperty("dim", true);
-    l->addWidget(num);
+    l->setContentsMargins(4, 9, 4, 6);
+    l->setSpacing(5);
     auto* lab = new QLabel(f);
     lab->setAlignment(Qt::AlignCenter);
     lab->setToolTip(QStringLiteral("%1 (%2)\nDouble-click to rename · Right click: options").arg(name, kind));
-    QFont fn = lab->font(); fn.setPointSizeF(8.5); fn.setWeight(QFont::DemiBold); lab->setFont(fn);
-    lab->setText(lab->fontMetrics().elidedText(name, Qt::ElideRight, f->width() - 10));
+    QFont fn = lab->font(); fn.setWeight(QFont::DemiBold); lab->setFont(fn);
+    lab->setText(lab->fontMetrics().elidedText(name, Qt::ElideRight, f->width() - 8));
     l->addWidget(lab);
+    auto* kl = new QLabel(kind, f);
+    kl->setAlignment(Qt::AlignCenter);
+    kl->setProperty("dim", true);
+    kl->setFont(Theme::uiFont(7.5));
+    l->addWidget(kl);
     auto* pan = new Knob(f);
     pan->setCompact(true);
     pan->bind(QStringLiteral("tr/%1/pan").arg(track), QStringLiteral("Pan"));
     l->addWidget(pan, 0, Qt::AlignHCenter);
 
-    auto* mid = new QHBoxLayout;
-    mid->setSpacing(3);
-    auto* fader = new QSlider(Qt::Vertical, f);
+    // Fader + meter. The engine's gain is volume² × 1.4125 (+3 dB at the top).
+    auto* fader = new Fader(f);
     fader->setObjectName("fader");
-    fader->setRange(0, 1000);
+    auto toGain = [](float v) { return v * v * 1.4125f; };
+    auto toVolume = [](float g) { return std::sqrt(std::max(0.f, g) / 1.4125f); };
     {
         auto g = a.project().lock();
-        fader->setValue(int(a.project().track(track)->volume * 1000));
+        fader->setGain(toGain(a.project().track(track)->volume));
     }
-    fader->setToolTip(QStringLiteral("Volume"));
-    connect(fader, &QSlider::valueChanged, f, [track](int v) {
+    fader->setDefaultGain(toGain(0.8f));
+    fader->setMeterSource([track](int c) { return App::get().engine().trackPeak(track, c); });
+    auto* db = new QLabel(Fader::gainText(fader->gain()), f);
+    db->setAlignment(Qt::AlignCenter);
+    db->setFont(Theme::monoFont(8));
+    db->setProperty("readout", true);
+    connect(fader, &Fader::gainChanged, f, [track, db, toVolume](float g) {
+        db->setText(Fader::gainText(g));
         auto& a = App::get();
-        auto g = a.project().lock();
-        if (Track* t = a.project().track(track)) t->volume = v / 1000.f;
+        auto lock = a.project().lock();
+        if (Track* t = a.project().track(track)) t->volume = toVolume(g);
     });
-    connect(fader, &QSlider::sliderReleased, f, [] { App::get().commit(QStringLiteral("Volume")); });
-    auto* meter = new Meter(f);
-    meter->setFixedWidth(10);
-    meter->setSource([track](int c) { return App::get().engine().trackPeak(track, c); });
-    mid->addWidget(fader);
-    mid->addWidget(meter);
-    l->addLayout(mid, 1);
+    connect(fader, &Fader::editingFinished, f, [] { App::get().commit(QStringLiteral("Volume")); });
+    l->addWidget(fader, 1);
+    l->addWidget(db);
 
     auto* btns = new QHBoxLayout;
-    btns->setSpacing(2);
+    btns->setSpacing(3);
+    btns->setContentsMargins(2, 0, 2, 0);
     auto* m = new QToolButton(f);
     m->setText(QStringLiteral("M"));
     m->setCheckable(true);
     m->setChecked(muted);
     m->setToolTip(QStringLiteral("Mute"));
-    m->setFixedSize(26, 22);
+    m->setProperty("mute", true);
+    m->setFixedHeight(20);
+    m->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     connect(m, &QToolButton::toggled, f, [track](bool on) {
         auto& a = App::get();
         { auto g = a.project().lock(); if (Track* t = a.project().track(track)) t->muted = on; }
@@ -332,7 +347,9 @@ QWidget* MixerPanel::makeStrip(int track) {
         s->setCheckable(true);
         s->setChecked(solo);
         s->setToolTip(QStringLiteral("Solo"));
-        s->setFixedSize(26, 22);
+        s->setProperty("solo", true);
+        s->setFixedHeight(20);
+        s->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         connect(s, &QToolButton::toggled, f, [track](bool on) {
             auto& a = App::get();
             { auto g = a.project().lock(); if (Track* t = a.project().track(track)) t->solo = on; }
@@ -341,6 +358,11 @@ QWidget* MixerPanel::makeStrip(int track) {
         btns->addWidget(s);
     }
     l->addLayout(btns);
+    auto* num = new QLabel(track == MASTER_ID ? QStringLiteral("Master") : QString::number(number), f);
+    num->setAlignment(Qt::AlignCenter);
+    num->setProperty("dim", true);
+    num->setFont(Theme::uiFont(7.5));
+    l->addWidget(num);
     return f;
 }
 
@@ -353,12 +375,9 @@ void MixerPanel::rebuildStrips() {
         delete item;
     }
     for (int id : ids) m_strips->addWidget(makeStrip(id));
-    m_strips->addStretch(1);
-    auto* sep = new QFrame(m_stripsHost);
-    sep->setProperty("hline", true);
-    sep->setFixedWidth(1);
-    m_strips->addWidget(sep);
     m_strips->addWidget(makeStrip(MASTER_ID));
+    // empty space after the master reads as the console background
+    m_strips->addStretch(1);
     m_stripCount = int(ids.size());
 }
 
