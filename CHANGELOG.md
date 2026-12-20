@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [2026.0.1] — Beta (unreleased)
 
 ### Added
+- Plugin architecture (`Plugins/`): built-in instruments and effects are native VST3 plugins built with the Halfstar Plugin Kit; composition tools, MIDI, MP3 export, sound libraries, presets and templates are plugins that can be turned on and off in *Tools › Plugins*
+- Sound libraries for hip-hop, electronic, pop & R&B, lo-fi and ambient, synthesized from code at build time
+- Starter templates by category and genre: Trap, Drill, Boom bap, Afrobeats, House, Techno, EDM, Pop, R&B, Lo-fi, Ambient, Basic
+- Chord mode, arpeggiator, humanize, quantize, legato, hi-hat and kick generators
+- MIDI keyboards (live play and recording), MIDI file import and export
+- Preset library with favorites and user presets
+- Project library with home screen, autosave, versions, tags and notes
+- Startup splash screen, command palette, settings window, GitHub Sponsors prompt
+- Single-file installer and auto-updating launcher
 - Docked, tabbed interface: Browser, Arrangement, Piano roll, Sequencer, Mixer, Instrument
 - Step sequencer with rolls, velocity and swing
 - Piano roll with scales, slides, velocity and copy/paste

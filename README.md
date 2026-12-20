@@ -4,7 +4,8 @@
 
 <p align="center">
   <b>A free, open-source music production workstation for every genre.</b><br>
-  Make beats from start to finish: drums, 808s, melodies, arrangement, mixing, vocals and export.
+  Make music from start to finish: drums, bass, melodies, arrangement, mixing, vocals and export.<br>
+  <sub>Version 2026.0.1 · Beta</sub>
 </p>
 
 <p align="center">
@@ -22,10 +23,10 @@
 
 ## Why Halfstar Studio?
 
-- **Easy to learn**: one window, docked panels organized in tabs (no floating windows to lose), tooltips everywhere and a demo project ready to play on first launch.
+- **Easy to learn**: one window, docked panels organized in tabs (no floating windows to lose), tooltips everywhere and starter projects ready to play.
 - **Made for every genre**: starter projects and sound libraries for hip-hop, house, techno, pop, R&B, lo-fi and ambient, scale snapping so you never hit a wrong note, sidechain, and stem export.
 - **Free and open**: Apache 2.0 licensed, no subscription, no account.
-- **Works with your plugins**: load your **VST3** instruments and effects.
+- **Built from plugins**: instruments and effects are real **VST3** plugins (use them in other DAWs too), and tools, file formats, sound libraries, presets and templates are plugins you can turn on and off — like engine plugins in Unreal. Your own VST3 plugins load right next to them.
 
 ## Features
 
@@ -38,14 +39,20 @@
 | **Instrument** | Sampler (with loop slicing), 808 and synth settings, presets |
 | **Browser** | Preview sounds, drag and drop, scan VST3 plugins |
 
-**Built-in instruments**
-- **Sampler**: one-shot or sustained, reverse, filter, envelope, "cut itself" for hi-hats, slicing into 4/8/16 parts or by transient detection.
-- **808**: punch, glide (slide notes or legato), drive, click, presets (drill, distorted, boom bap…).
-- **Synth**: 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope, presets (pluck, pad, lead, bell, strings…).
+**Sampler** (core): one-shot or sustained, reverse, filter, envelope, "cut itself" for hi-hats, slicing into 4/8/16 parts or by transient detection.
 
-**Built-in effects**: EQ, compressor (with sidechain), reverb, tempo-synced ping-pong delay, saturation (soft, hard, tube, bitcrush), filter, limiter, chorus.
+**Built-in plugins** (`Plugins/`, all enabled by default — *Tools › Plugins*):
 
-**Also included**: vocal recording, metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **MP3** (up to 320 kbps) and **stem** export, 4 color themes, a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ, and an original drum kit generated on first launch.
+| Category | Plugins |
+|---|---|
+| **Instruments** (VST3) | **Halfstar Synth** — 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope · **Halfstar 808** — punch, glide, drive, click |
+| **Effects** (VST3) | EQ, Compressor (with sidechain), Reverb, Delay (tempo-synced, ping-pong), Saturation, Filter, Limiter, Chorus |
+| **Tools** | **Compose Tools** — chord mode, arpeggiator, humanize, quantize, legato, hi-hat and kick generators · **MIDI** — MIDI keyboards, `.mid` import/export · **MP3 Export** |
+| **Content** | Sound libraries (Hip-hop, Electronic, Pop & R&B, Lo-fi, Ambient textures — every sound synthesized from code, 100% original) · Factory presets · Starter templates |
+
+**Starter templates** by category: *Beats* (Trap, Drill, Boom bap, Afrobeats), *Electronic* (House, Techno, EDM), *Songs* (Pop, R&B), *Chill* (Lo-fi, Ambient), *Start* (Basic, Empty).
+
+**Also included**: project library with autosave and versions, vocal recording, metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **MP3** (up to 320 kbps) and **stem** export, command palette (`Ctrl+K`), dark and light themes, and a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ.
 
 ## Download
 
@@ -105,15 +112,20 @@ cmake --preset linux && cmake --build --preset linux
 ## Architecture
 
 ```
-src/
-├── core/    Project model, parameters, serialization, undo/redo, starter kit
-├── dsp/     Filters, envelopes, oscillators, built-in effects
-├── audio/   Real-time engine (sequencer, mixer, recording, export), instruments, samples
-├── vst/     VST3 plugin hosting
-└── ui/      Qt interface: docked panels, custom-painted widgets, themes
+src/                 the core
+├── core/            project model, parameters, project library, plugin manager, extension points
+├── audio/           real-time engine (sequencer, mixer, recording, export), sampler
+├── vst/             VST3 host
+└── ui/              Qt interface: docked panels, custom-painted widgets, themes
+Plugins/             everything else, as plugins (see Plugins/README.md)
+├── SDK/             Halfstar Plugin Kit: VST3 wrapper, parameter tables, DSP, sound generator
+├── Instruments/     native VST3 instruments
+├── Effects/         native VST3 effects
+├── Tools/           editor modules
+└── Content/         sound libraries, presets, templates
 ```
 
-The audio engine runs on its own thread (miniaudio / WASAPI). Panels edit the project under a lock, and every completed action is recorded in the undo history. The `--export <file>` and `--screenshot <file>` command-line options render the demo project or capture the window without user interaction; CI uses them as smoke tests.
+The audio engine runs on its own thread (miniaudio / WASAPI). Native instruments and effects are loaded through the same VST3 host as third-party plugins. Panels edit the project under a lock, and every completed action is recorded in the undo history. The `--export <file> [--template <id>]` and `--screenshot <file>` command-line options render a starter project or capture the window without user interaction; CI uses them as smoke tests.
 
 ## Third-party libraries
 
