@@ -6,7 +6,8 @@ set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
 # ---------------------------------------------------------------------------
 # Qt Advanced Docking System : panneaux ancrés + onglets (style Unreal Engine)
 # ---------------------------------------------------------------------------
-set(BUILD_STATIC ON CACHE BOOL "" FORCE)
+# Bibliothèque partagée (DLL) : respecte la LGPL d'ADS (remplaçable par l'utilisateur)
+set(BUILD_STATIC OFF CACHE BOOL "" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(ADS_VERSION "4.5.0" CACHE STRING "" FORCE)
 FetchContent_Declare(qtads
@@ -16,6 +17,9 @@ FetchContent_Declare(qtads
 # Le CMakeLists d'ADS attend ses modules (Versioning.cmake) dans CMAKE_MODULE_PATH
 list(APPEND CMAKE_MODULE_PATH "${FETCHCONTENT_BASE_DIR}/qtads-src/cmake/modules")
 FetchContent_MakeAvailable(qtads)
+set_target_properties(qtadvanceddocking-qt6 PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # ---------------------------------------------------------------------------
 # miniaudio : entrées/sorties audio (WASAPI sous Windows) + décodage WAV/MP3/FLAC
@@ -52,7 +56,12 @@ if(HALFSTAR_WITH_MP3)
         SOURCE_SUBDIR  _pas_de_cmake)
     FetchContent_MakeAvailable(lame)
     file(GLOB _lame_src ${lame_SOURCE_DIR}/libmp3lame/*.c)
-    add_library(mp3lame STATIC ${_lame_src})
+    # Bibliothèque partagée (DLL) : respecte la LGPL de LAME (remplaçable par l'utilisateur)
+    add_library(mp3lame SHARED ${_lame_src})
+    set_target_properties(mp3lame PROPERTIES
+        WINDOWS_EXPORT_ALL_SYMBOLS ON
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     target_include_directories(mp3lame
         PUBLIC  ${lame_SOURCE_DIR}/include
         PRIVATE ${lame_SOURCE_DIR}/libmp3lame ${CMAKE_SOURCE_DIR}/cmake/lame)
