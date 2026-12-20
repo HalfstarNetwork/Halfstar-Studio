@@ -27,6 +27,8 @@
 namespace halfstar {
 
 static constexpr int STEP_W = 24;
+static constexpr int GROUP_GAP = 6; // extra space every 4 steps (beat grouping)
+static double stepX(int s) { return 4 + s * STEP_W + (s / 4) * GROUP_GAP; }
 static constexpr int ROW_H = 30;
 static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
 
@@ -48,7 +50,7 @@ QSize StepRow::sizeHint() const {
     auto g = a.project().lock();
     Pattern* p = a.project().pattern(a.currentPattern());
     int steps = p ? p->lengthSteps : 16;
-    return { steps * STEP_W + 8, ROW_H };
+    return { int(stepX(steps)) + 8, ROW_H };
 }
 
 int StepRow::defaultKey(int channelId) {
@@ -62,7 +64,12 @@ int StepRow::defaultKey(int channelId) {
     }
 }
 
-int StepRow::stepAt(int x) const { return x < 4 ? -1 : (x - 4) / STEP_W; }
+int StepRow::stepAt(int x) const {
+    if (x < 4) return -1;
+    for (int s = 0; s < 1024; ++s)
+        if (x < stepX(s) + STEP_W) return s;
+    return -1;
+}
 
 void StepRow::setStep(int step, bool on) {
     auto& a = App::get();
@@ -106,7 +113,7 @@ void StepRow::paintEvent(QPaintEvent*) {
 
     for (int s = 0; s < p->lengthSteps; ++s) {
         // one cell per step
-        QRectF r(4 + s * STEP_W + 1, 5, STEP_W - 3, ROW_H - 10);
+        QRectF r(stepX(s) + 1, 5, STEP_W - 3, ROW_H - 10);
         const bool strong = (s / 4) % 2 == 0;
         const Note* on = nullptr;
         for (auto& n : notes) if (n.start == s * TICKS_PER_STEP) { on = &n; break; }
@@ -118,15 +125,15 @@ void StepRow::paintEvent(QPaintEvent*) {
         } else {
             pa.setBrush(strong ? t.stepOffAlt : t.stepOff);
         }
-        pa.drawRoundedRect(r, 2.5, 2.5);
+        pa.drawRoundedRect(r, 5, 5);
         if (on) {
             // thin highlight on top for a crisp look
-            pa.setBrush(QColor(255, 255, 255, 40));
-            pa.drawRoundedRect(QRectF(r.left(), r.top(), r.width(), 2), 1, 1);
+            pa.setBrush(QColor(255, 255, 255, 46));
+            pa.drawRoundedRect(QRectF(r.left() + 3, r.top() + 2, r.width() - 6, 2), 1, 1);
         }
         if (s == playStep) {
             pa.setBrush(QColor(255, 255, 255, on ? 70 : 28));
-            pa.drawRoundedRect(r, 2.5, 2.5);
+            pa.drawRoundedRect(r, 5, 5);
         }
         if (on && on->roll > 1) {
             pa.setBrush(QColor(0, 0, 0, 120));
@@ -140,7 +147,7 @@ void StepRow::paintEvent(QPaintEvent*) {
     pa.setPen(QPen(t.text, 2));
     for (auto& n : notes) {
         if (n.start % TICKS_PER_STEP == 0) continue;
-        qreal x = 4 + double(n.start) / TICKS_PER_STEP * STEP_W;
+        qreal x = stepX(n.start / TICKS_PER_STEP) + double(n.start % TICKS_PER_STEP) / TICKS_PER_STEP * STEP_W;
         pa.drawLine(QPointF(x, ROW_H - 6), QPointF(x + 4, ROW_H - 6));
     }
 }

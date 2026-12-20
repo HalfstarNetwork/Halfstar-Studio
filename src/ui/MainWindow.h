@@ -17,6 +17,7 @@ public:
 
 signals:
     void firstShown();
+    void homeRequested();
 
 protected:
     void closeEvent(QCloseEvent*) override;
@@ -33,6 +34,8 @@ private:
     void showShortcuts();
     void showAbout();
     void showCommandPalette();
+    void showSettings();
+    void showHome();
     ads::CDockWidget* addPanel(QWidget* w, const QString& title, const QString& objectName);
 
     ads::CDockManager* m_docks = nullptr;

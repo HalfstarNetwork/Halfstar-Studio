@@ -7,7 +7,8 @@ namespace halfstar::Icons {
 
 enum class Id {
     Play, Stop, Record, Metronome, Pencil, Scissors, Eraser, Plus, Minus, Loop,
-    ZoomIn, ZoomOut, Up, Down, Trash, Copy, Folder, Plugin, Pattern, Song, Mute, Solo, Wave
+    ZoomIn, ZoomOut, Up, Down, Trash, Copy, Folder, Plugin, Pattern, Song, Mute, Solo, Wave,
+    Gear, Search, Home, Star, Dice, Chord, Midi, Save, Clock
 };
 
 // Two-state icon (normal / active) matching the current theme

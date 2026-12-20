@@ -46,7 +46,12 @@ MainWindow::MainWindow() {
     auto* tb = new QToolBar(QStringLiteral("Transport"), this);
     tb->setMovable(false);
     tb->setFloatable(false);
-    tb->addWidget(new TransportBar(tb));
+    auto* transport = new TransportBar(tb);
+    tb->addWidget(transport);
+    tb->setStyleSheet(QStringLiteral("QToolBar{border:none;padding:0;}"));
+    connect(transport, &TransportBar::searchRequested, this, &MainWindow::showCommandPalette);
+    connect(transport, &TransportBar::settingsRequested, this, &MainWindow::showSettings);
+    connect(transport, &TransportBar::homeRequested, this, &MainWindow::showHome);
     tb->setObjectName("transport");
     addToolBar(Qt::TopToolBarArea, tb);
 
@@ -155,11 +160,7 @@ void MainWindow::buildMenus() {
     auto* undo = edit->addAction(QStringLiteral("Undo"), QKeySequence::Undo, &a, &App::undo);
     auto* redo = edit->addAction(QStringLiteral("Redo"), QKeySequence(Qt::CTRL | Qt::Key_Y), &a, &App::redo);
     edit->addSeparator();
-    edit->addAction(QStringLiteral("Settings…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this, [this] {
-        SettingsDialog d(this);
-        Theme::styleWindow(&d);
-        d.exec();
-    });
+    edit->addAction(QStringLiteral("Settings…"), QKeySequence(Qt::CTRL | Qt::Key_Comma), this, &MainWindow::showSettings);
     auto upd = [undo, redo] { undo->setEnabled(App::get().canUndo()); redo->setEnabled(App::get().canRedo()); };
     connect(&a, &App::historyChanged, this, upd);
     upd();
@@ -198,6 +199,16 @@ void MainWindow::buildMenus() {
     auto* space = new QShortcut(QKeySequence(Qt::Key_Space), this);
     space->setContext(Qt::ApplicationShortcut);
     connect(space, &QShortcut::activated, this, [] { App::get().engine().togglePlay(); });
+}
+
+void MainWindow::showSettings() {
+    SettingsDialog d(this);
+    Theme::styleWindow(&d);
+    d.exec();
+}
+
+void MainWindow::showHome() {
+    emit homeRequested();
 }
 
 void MainWindow::showCommandPalette() {

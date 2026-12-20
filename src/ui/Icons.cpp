@@ -4,6 +4,7 @@
 #include <QIconEngine>
 #include <QPainter>
 #include <QPainterPath>
+#include <cmath>
 
 namespace halfstar::Icons {
 
@@ -116,6 +117,65 @@ void draw(QPainter& p, Id id, const QColor& c) {
         break;
     }
     case Id::Solo: p.drawEllipse(QPointF(8, 8), 5, 5); fill(); p.drawEllipse(QPointF(8, 8), 2, 2); break;
+    case Id::Gear: {
+        p.drawEllipse(QPointF(8, 8), 2.2, 2.2);
+        QPainterPath g;
+        for (int i = 0; i < 8; ++i) {
+            const qreal a0 = i * M_PI / 4 - 0.22, a1 = i * M_PI / 4 + 0.22;
+            const qreal r1 = 5.2, r2 = 6.8;
+            QPointF p0(8 + r1 * std::cos(a0), 8 + r1 * std::sin(a0));
+            if (i == 0) g.moveTo(p0); else g.lineTo(p0);
+            g.lineTo(8 + r2 * std::cos(a0), 8 + r2 * std::sin(a0));
+            g.lineTo(8 + r2 * std::cos(a1), 8 + r2 * std::sin(a1));
+            g.lineTo(8 + r1 * std::cos(a1), 8 + r1 * std::sin(a1));
+        }
+        g.closeSubpath();
+        p.drawPath(g);
+        break;
+    }
+    case Id::Search: p.drawEllipse(QPointF(7, 7), 4.2, 4.2); p.drawLine(QPointF(10.2, 10.2), QPointF(13.5, 13.5)); break;
+    case Id::Home:
+        p.drawPolyline(QPolygonF({ { 2.5, 8 }, { 8, 3 }, { 13.5, 8 } }));
+        p.drawPolyline(QPolygonF({ { 4.5, 7 }, { 4.5, 13 }, { 11.5, 13 }, { 11.5, 7 } }));
+        break;
+    case Id::Star: {
+        QPainterPath st;
+        for (int i = 0; i < 10; ++i) {
+            const qreal a = -M_PI / 2 + i * M_PI / 5, r = (i % 2) ? 2.6 : 6.2;
+            QPointF pt(8 + r * std::cos(a), 8.5 + r * std::sin(a));
+            if (i == 0) st.moveTo(pt); else st.lineTo(pt);
+        }
+        st.closeSubpath();
+        fill();
+        p.drawPath(st);
+        break;
+    }
+    case Id::Dice:
+        p.drawRoundedRect(QRectF(2.5, 2.5, 11, 11), 2.5, 2.5);
+        fill();
+        for (QPointF d : { QPointF(5.5, 5.5), QPointF(8, 8), QPointF(10.5, 10.5) }) p.drawEllipse(d, 1.1, 1.1);
+        break;
+    case Id::Chord:
+        fill();
+        for (int i = 0; i < 3; ++i) p.drawRoundedRect(QRectF(3 + i * 0.6, 11 - i * 4, 10, 2.6), 1, 1);
+        break;
+    case Id::Midi:
+        p.drawEllipse(QPointF(8, 8), 6, 6);
+        fill();
+        for (int i = 0; i < 5; ++i) {
+            const qreal a = M_PI + i * M_PI / 4;
+            p.drawEllipse(QPointF(8 + 3.6 * std::cos(a), 8 + 3.6 * std::sin(a)), 0.9, 0.9);
+        }
+        break;
+    case Id::Save:
+        p.drawRoundedRect(QRectF(2.5, 2.5, 11, 11), 2, 2);
+        p.drawRect(QRectF(5, 2.5, 6, 3.5));
+        p.drawRect(QRectF(4.5, 8.5, 7, 5));
+        break;
+    case Id::Clock:
+        p.drawEllipse(QPointF(8, 8), 5.8, 5.8);
+        p.drawPolyline(QPolygonF({ { 8, 4.5 }, { 8, 8 }, { 10.5, 9.5 } }));
+        break;
     case Id::Wave:
         p.drawPolyline(QPolygonF({ { 2, 8 }, { 4, 8 }, { 5.5, 3.5 }, { 7, 12.5 }, { 8.5, 5 }, { 10, 11 }, { 11.5, 8 }, { 14, 8 } }));
         break;

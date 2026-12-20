@@ -200,7 +200,8 @@ QPushButton[primary="true"] {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ffb72b, stop:0.5 #ff5f8f, stop:1 #9a6bff);
 }
 QPushButton[primary="true"]:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ffc24d, stop:0.5 #ff76a0, stop:1 #ab84ff); }
-QToolButton[flat="true"], QPushButton[flat="true"] { background: transparent; border-color: transparent; padding: 4px; }
+QToolButton { padding: 4px 8px; }
+QToolButton[flat="true"], QPushButton[flat="true"] { background: transparent; border-color: transparent; padding: 2px; }
 QToolButton[flat="true"]:hover, QPushButton[flat="true"]:hover { background: %raised%; }
 QToolButton[flat="true"]:checked { background: %accentSoft%; border-color: transparent; }
 QToolButton::menu-indicator { image: none; width: 0; }
