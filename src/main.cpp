@@ -1,19 +1,27 @@
 // Halfstar Studio — music production workstation.
 // Licensed under the Apache License 2.0, see LICENSE.
 #include "core/App.h"
+#include "core/CrashHandler.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
 #include <QApplication>
+#include <QDir>
 #include <QFileInfo>
 #include <QFont>
 #include <QMessageBox>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTimer>
 
 int main(int argc, char* argv[]) {
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication app(argc, argv);
+    {
+        QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+        if (music.isEmpty()) music = QDir::homePath();
+        halfstar::CrashHandler::install(music + QStringLiteral("/Halfstar Studio/Crash Reports"));
+    }
     QApplication::setOrganizationName(QStringLiteral("Halfstar"));
     QApplication::setApplicationName(QStringLiteral("Halfstar Studio"));
     QApplication::setApplicationVersion(QStringLiteral(HALFSTAR_VERSION));

@@ -4,6 +4,7 @@ set(HALFSTAR_SOURCES
     core/Project.cpp
     core/App.cpp
     core/KitGenerator.cpp
+    core/CrashHandler.cpp
     dsp/Effects.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
@@ -63,6 +64,10 @@ endif()
 if(TARGET vst3host)
     target_link_libraries(HalfstarStudio PRIVATE vst3host)
     target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_VST3)
+endif()
+
+if(WIN32)
+    target_link_libraries(HalfstarStudio PRIVATE dbghelp)
 endif()
 
 if(MSVC)

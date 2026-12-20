@@ -46,6 +46,22 @@ jobs:
           if (-not (Test-Path $out)) { throw "Export file missing" }
           "Exported $((Get-Item $out).Length) bytes"
 
+      - name: GUI startup smoke test
+        shell: pwsh
+        env:
+          HALFSTAR_NO_CRASH_DIALOG: "1"
+        run: |
+          # Starts the full application (window + audio engine), grabs a screenshot and quits
+          $shot = "$env:RUNNER_TEMP\startup.png"
+          $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" `
+                             -ArgumentList "--screenshot", "`"$shot`"" -Wait -PassThru `
+                             -RedirectStandardError "$env:RUNNER_TEMP\stderr.txt"
+          Get-Content "$env:RUNNER_TEMP\stderr.txt" -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:USERPROFILE\Music\Halfstar Studio\Crash Reports\*.txt" -ErrorAction SilentlyContinue |
+            ForEach-Object { "=== $($_.Name)"; Get-Content $_ }
+          if ($p.ExitCode -ne 0) { throw "Startup exited with code $($p.ExitCode)" }
+          if (-not (Test-Path $shot)) { throw "Screenshot missing" }
+
       - name: Upload the application
         uses: actions/upload-artifact@v4
         with:
