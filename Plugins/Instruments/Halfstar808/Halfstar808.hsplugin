@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "Halfstar808",
+    "FriendlyName": "Halfstar 808",
+    "Version": "2026.0.1",
+    "Category": "Instruments",
+    "Description": "Sub bass with punch, glide, drive and click \u2014 the classic 808.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar 808.vst3",
+    "Provides": [
+        "instrument:808"
+    ]
+}

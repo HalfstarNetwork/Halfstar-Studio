@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSynth",
+    "FriendlyName": "Halfstar Synth",
+    "Version": "2026.0.1",
+    "Category": "Instruments",
+    "Description": "Subtractive synthesizer: two oscillators, unison, sub, noise, filter and envelopes.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Synth.vst3",
+    "Provides": [
+        "instrument:Synth"
+    ]
+}
