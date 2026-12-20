@@ -1,6 +1,6 @@
-## Ce que change cette PR
+## What this PR changes
 
-## Comment tester
+## How to test
 
-- [ ] Compile sous Windows (`build.bat`)
-- [ ] `--export` produit toujours un fichier audio
+- [ ] Builds on Windows (`build.bat`)
+- [ ] `--export` still produces an audio file

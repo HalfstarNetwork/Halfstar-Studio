@@ -1,57 +1,59 @@
 <p align="center">
-  <img src="resources/icons/logo-dark.png" alt="Halfstar" height="90">
-</p>
-
-<h1 align="center">Halfstar Studio</h1>
-
-<p align="center">
-  <b>La station de production musicale libre et gratuite, pensée pour le rap français.</b><br>
-  Fais tes prods de A à Z : batterie, 808, mélodies, arrangement, mixage, voix et export.
+  <img src="resources/icons/logo-dark.png" alt="Halfstar Studio" height="110">
 </p>
 
 <p align="center">
-  <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/actions/workflows/build.yml"><img src="https://github.com/HalfstarNetwork/Halfstar-Studio/actions/workflows/build.yml/badge.svg" alt="Compilation"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache%202.0-fc5ea1" alt="Licence Apache 2.0"></a>
-  <img src="https://img.shields.io/badge/plateforme-Windows%2010%2F11-c751fe" alt="Windows">
+  <b>A free, open-source music production workstation built for hip-hop and rap producers.</b><br>
+  Make beats from start to finish: drums, 808s, melodies, arrangement, mixing, vocals and export.
+</p>
+
+<p align="center">
+  <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/actions/workflows/build.yml"><img src="https://github.com/HalfstarNetwork/Halfstar-Studio/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-fc6478" alt="Apache 2.0 license"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-8558fe" alt="Windows">
   <img src="https://img.shields.io/badge/C%2B%2B-20-15151d" alt="C++20">
 </p>
 
 <p align="center">
-  <img src="docs/capture.png" alt="Capture d'écran de Halfstar Studio" width="900">
+  <img src="docs/screenshot.png" alt="Halfstar Studio screenshot" width="900">
 </p>
 
 ---
 
-## Pourquoi Halfstar Studio ?
+## Why Halfstar Studio?
 
-- **Simple pour débuter** : une seule fenêtre, des panneaux rangés en onglets (pas de fenêtres flottantes qui se perdent), des bulles d'aide partout et un projet de démo prêt à jouer dès l'ouverture.
-- **Fait pour le rap** : rolls de hi-hats en un clic droit, 808 avec glide, gammes pour ne jamais faire de fausse note, sidechain, export des pistes séparées pour l'ingé son.
-- **Gratuit et libre** : open source sous licence Apache 2.0, pas d'abonnement, pas de compte.
-- **Compatible avec tes plugins** : charge tes instruments et effets **VST3**.
+- **Easy to learn**: one window, docked panels organized in tabs (no floating windows to lose), tooltips everywhere and a demo project ready to play on first launch.
+- **Made for beatmaking**: one-click hi-hat rolls, 808 with glide, scale snapping so you never hit a wrong note, sidechain, and stem export for your engineer.
+- **Free and open**: Apache 2.0 licensed, no subscription, no account.
+- **Works with your plugins**: load your **VST3** instruments and effects.
 
-## Fonctionnalités
+## Features
 
-| Panneau | Ce que tu peux faire |
+| Panel | What you can do |
 |---|---|
-| **Séquenceur** | Programmer la batterie pas à pas (16 à 128 pas), rolls (x2, x3 triolet, x4, x6, x8), vélocité à la molette, swing, patterns multiples |
-| **Piano roll** | Dessiner mélodies et 808, grilles en triolets, surbrillance de la gamme, « rester dans la gamme », slides, notes fantômes des autres instruments, copier / coller / transposer |
-| **Arrangement** | Poser les patterns, glisser des boucles audio (calées automatiquement au tempo), couper, dupliquer, boucler, courbes d'automation |
-| **Table de mixage** | 16 pistes + master, volume, pan, muet/solo, vu-mètres, jusqu'à 8 effets par piste |
-| **Instrument** | Réglages du sampler (découpage de boucles), de la 808 et du synthé, préréglages |
-| **Navigateur** | Pré-écoute des sons, glisser-déposer, recherche des plugins VST3 |
+| **Sequencer** | Program drums step by step (16 to 128 steps), rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, multiple patterns |
+| **Piano roll** | Draw melodies and 808 lines, triplet grids, scale highlighting and snapping, slides, ghost notes from other instruments, copy / paste / transpose |
+| **Arrangement** | Place patterns, drop audio loops (automatically stretched to the project tempo), split, duplicate, loop, automation curves |
+| **Mixer** | 16 inserts + master, volume, pan, mute/solo, meters, up to 8 effects per track |
+| **Instrument** | Sampler (with loop slicing), 808 and synth settings, presets |
+| **Browser** | Preview sounds, drag and drop, scan VST3 plugins |
 
-**Instruments intégrés**
-- **Sampler** : one-shot ou tenu, inversion, filtre, enveloppe, « couper » pour les hi-hats, découpage en 4/8/16 tranches ou par détection des transitoires.
-- **808** : punch, glide (slide ou legato), distorsion, click, préréglages (drill, saturée, boom bap…).
-- **Synthé** : 2 oscillateurs + sub + bruit, unisson jusqu'à 7 voix, filtre avec enveloppe, préréglages (pluck, pad, lead, cloche, cordes…).
+**Built-in instruments**
+- **Sampler**: one-shot or sustained, reverse, filter, envelope, "cut itself" for hi-hats, slicing into 4/8/16 parts or by transient detection.
+- **808**: punch, glide (slide notes or legato), drive, click, presets (drill, distorted, boom bap…).
+- **Synth**: 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope, presets (pluck, pad, lead, bell, strings…).
 
-**Effets intégrés** : égaliseur, compresseur (avec sidechain), réverb, délai synchronisé ping-pong, saturation (douce, dure, lampe, bitcrush), filtre, limiteur, chorus.
+**Built-in effects**: EQ, compressor (with sidechain), reverb, tempo-synced ping-pong delay, saturation (soft, hard, tube, bitcrush), filter, limiter, chorus.
 
-**Et aussi** : enregistrement de la voix au micro, métronome, annuler/rétablir illimité, export **WAV** (16/24/32 bits), **MP3** (jusqu'à 320 kb/s) et **pistes séparées**, 5 thèmes visuels, jeu au clavier de l'ordi (AZERTY), kit de batterie original généré au premier lancement.
+**Also included**: vocal recording, metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **MP3** (up to 320 kbps) and **stem** export, 4 color themes, a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ, and an original drum kit generated on first launch.
 
-## Installer et compiler (Windows)
+## Download
 
-Tu as seulement besoin de **Visual Studio 2022** avec la charge de travail *« Développement Desktop en C++ »*. Tout le reste (Qt, bibliothèques audio, SDK VST3) est **téléchargé automatiquement** par CMake.
+Every push to `main` is built by GitHub Actions. Open the [latest successful run](https://github.com/HalfstarNetwork/Halfstar-Studio/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download the **HalfstarStudio-windows-x64** artifact, unzip it and run `Halfstar Studio.exe`.
+
+## Building from source (Windows)
+
+The only requirement is **Visual Studio 2022** with the *Desktop development with C++* workload. Everything else (Qt, audio libraries, VST3 SDK) is **downloaded automatically** by CMake.
 
 ```bat
 git clone https://github.com/HalfstarNetwork/Halfstar-Studio.git
@@ -59,77 +61,77 @@ cd Halfstar-Studio
 build.bat
 ```
 
-Le premier lancement prend quelques minutes, le temps de télécharger Qt (une seule fois). L'application se trouve ensuite dans `build\msvc\bin\Release\Halfstar Studio.exe`.
+The first build takes a few minutes while Qt is downloaded (only once). The application ends up in `build\msvc\bin\Release\Halfstar Studio.exe`.
 
-Tu peux aussi ouvrir le dossier directement dans Visual Studio (*Fichier › Ouvrir › Dossier*) : le preset **Windows (Visual Studio 2022, x64)** est détecté automatiquement.
+You can also open the folder in Visual Studio (*File › Open › Folder*): the **Windows (Visual Studio 2022, x64)** preset is picked up automatically.
 
 <details>
-<summary>Autres options de compilation</summary>
+<summary>More build options</summary>
 
 ```bash
-# Ligne de commande
+# Command line
 cmake --preset windows-msvc
 cmake --build --preset windows-msvc
 
-# Utiliser un Qt déjà installé
+# Use an existing Qt installation
 cmake --preset windows-msvc -DHALFSTAR_DOWNLOAD_QT=OFF -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 
-# Sans VST3 ou sans MP3
+# Without VST3 or MP3 support
 cmake --preset windows-msvc -DHALFSTAR_WITH_VST3=OFF -DHALFSTAR_WITH_MP3=OFF
 
-# Linux (Qt du système : sudo apt install qt6-base-dev qt6-base-private-dev libasound2-dev)
+# Linux (system Qt: sudo apt install qt6-base-dev qt6-base-private-dev libasound2-dev)
 cmake --preset linux && cmake --build --preset linux
 ```
 </details>
 
-## Premiers pas
+## Getting started
 
-1. **Séquenceur** : clique sur les cases pour placer kick, clap et hi-hats. Un clic droit sur un hi-hat ajoute un *roll*.
-2. **Piano roll** : sélectionne la 808 ou la mélodie dans le Séquenceur, puis dessine tes notes.
-3. **Arrangement** : choisis un pattern à gauche, clique dans une piste pour le poser, puis passe en mode **Morceau**.
-4. **Table de mixage** : ajoute tes effets. Le master a déjà un limiteur.
-5. **Fichier › Exporter** : WAV, MP3 et pistes séparées.
+1. **Sequencer**: click cells to place kick, clap and hi-hats. Right-click a hi-hat step to add a *roll*.
+2. **Piano roll**: select the 808 or the melody in the Sequencer, then draw notes.
+3. **Arrangement**: pick a pattern on the left, click in a track to place it, then switch to **Song** mode.
+4. **Mixer**: add effects. The master already has a limiter.
+5. **File › Export**: WAV, MP3 and stems.
 
-| Raccourci | Action |
+| Shortcut | Action |
 |---|---|
-| `Espace` | Lecture / stop |
-| `Ctrl+Z` / `Ctrl+Y` | Annuler / rétablir |
-| `Ctrl+S` | Enregistrer |
-| `Ctrl+E` | Exporter |
-| `F5` `F6` `F7` `F9` | Arrangement, Séquenceur, Piano roll, Mixage |
-| `W S X D C V G B H N J ,` | Jouer l'instrument sélectionné (AZERTY) |
-| `A Z E R T Y U I O P` | Octave du dessus |
+| `Space` | Play / stop |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+S` | Save |
+| `Ctrl+E` | Export |
+| `F5` `F6` `F7` `F9` | Arrangement, Sequencer, Piano roll, Mixer |
+| Bottom letter row | Play the selected instrument (white keys from C, black keys on the row above) |
+| Top letter row | One octave higher |
 
 ## Architecture
 
 ```
 src/
-├── core/    Modèle du projet, paramètres, sérialisation, annuler/rétablir, kit de sons
-├── dsp/     Filtres, enveloppes, oscillateurs, effets intégrés
-├── audio/   Moteur temps réel (séquenceur, mixage, enregistrement, export), instruments, samples
-├── vst/     Hébergement des plugins VST3
-└── ui/      Interface Qt : panneaux ancrés, widgets dessinés, thèmes
+├── core/    Project model, parameters, serialization, undo/redo, starter kit
+├── dsp/     Filters, envelopes, oscillators, built-in effects
+├── audio/   Real-time engine (sequencer, mixer, recording, export), instruments, samples
+├── vst/     VST3 plugin hosting
+└── ui/      Qt interface: docked panels, custom-painted widgets, themes
 ```
 
-Le moteur audio tourne dans son propre thread (miniaudio / WASAPI). Les panneaux modifient le projet sous verrou, et chaque action terminée est enregistrée dans l'historique d'annulation.
+The audio engine runs on its own thread (miniaudio / WASAPI). Panels edit the project under a lock, and every completed action is recorded in the undo history. The `--export <file>` and `--screenshot <file>` command-line options render the demo project or capture the window without user interaction; CI uses them as smoke tests.
 
-## Bibliothèques utilisées
+## Third-party libraries
 
-| Bibliothèque | Rôle | Licence |
+| Library | Purpose | License |
 |---|---|---|
-| [Qt 6](https://www.qt.io) | Interface graphique | LGPL v3 |
-| [Qt Advanced Docking System](https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System) | Panneaux ancrés et onglets | LGPL v2.1 |
-| [miniaudio](https://github.com/mackron/miniaudio) | Entrées/sorties audio, décodage WAV/MP3/FLAC | MIT-0 / domaine public |
-| [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) | Time-stretch et pitch-shift | MIT |
-| [LAME](https://lame.sourceforge.io) | Encodage MP3 | LGPL v2 |
-| [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | Hébergement de plugins VST3 | MIT |
+| [Qt 6](https://www.qt.io) | User interface | LGPL v3 |
+| [Qt Advanced Docking System](https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System) | Docked panels and tabs | LGPL v2.1 |
+| [miniaudio](https://github.com/mackron/miniaudio) | Audio I/O, WAV/MP3/FLAC decoding | MIT-0 / public domain |
+| [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) | Time-stretching and pitch-shifting | MIT |
+| [LAME](https://lame.sourceforge.io) | MP3 encoding | LGPL v2 |
+| [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | VST3 plugin hosting | MIT |
 
-Détails dans [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 
-## Contribuer
+## Contributing
 
-Les contributions sont les bienvenues : bugs, idées, code, sons, traductions. Lis le [guide de contribution](CONTRIBUTING.md).
+Bug reports, ideas, code and sounds are welcome. Please read the [contributing guide](CONTRIBUTING.md).
 
-## Licence
+## License
 
-Halfstar Studio est distribué sous **licence Apache 2.0** ([LICENSE](LICENSE)). Les logos et la marque Halfstar appartiennent à Halfstar.
+Halfstar Studio is released under the **Apache License 2.0** ([LICENSE](LICENSE)). The Halfstar name and logos belong to Halfstar.

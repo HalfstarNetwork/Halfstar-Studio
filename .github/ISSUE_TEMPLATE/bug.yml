@@ -1,22 +1,22 @@
-name: Signaler un bug
-description: Quelque chose ne marche pas comme prévu
+name: Bug report
+description: Something doesn't work as expected
 labels: [bug]
 body:
   - type: textarea
-    id: quoi
+    id: what
     attributes:
-      label: Que s'est-il passé ?
-      description: Décris le problème et ce que tu attendais.
+      label: What happened?
+      description: Describe the problem and what you expected instead.
     validations:
       required: true
   - type: textarea
-    id: etapes
+    id: steps
     attributes:
-      label: Étapes pour reproduire
+      label: Steps to reproduce
       placeholder: |
-        1. Ouvrir le Piano roll
+        1. Open the Piano roll
         2. …
   - type: input
     id: version
     attributes:
-      label: Version de Halfstar Studio et de Windows
+      label: Halfstar Studio version and Windows version

@@ -1,4 +1,4 @@
-name: Compilation
+name: Build
 
 on:
   push:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache Qt et dépendances
+      - name: Cache Qt and dependencies
         uses: actions/cache@v4
         with:
           path: |
@@ -21,19 +21,19 @@ jobs:
             build/msvc/_deps
           key: deps-windows-${{ hashFiles('cmake/*.cmake') }}
 
-      - name: Configurer
+      - name: Configure
         run: cmake --preset windows-msvc
 
-      - name: Compiler
+      - name: Build
         run: cmake --build --preset windows-msvc
 
-      - name: Test d'export audio
+      - name: Audio export smoke test
         shell: pwsh
         run: |
           & "build/msvc/bin/Release/Halfstar Studio.exe" --export "$env:RUNNER_TEMP/demo.wav"
-          if (-not (Test-Path "$env:RUNNER_TEMP/demo.wav")) { throw "Export manquant" }
+          if (-not (Test-Path "$env:RUNNER_TEMP/demo.wav")) { throw "Export file missing" }
 
-      - name: Publier l'application
+      - name: Upload the application
         uses: actions/upload-artifact@v4
         with:
           name: HalfstarStudio-windows-x64
@@ -45,16 +45,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Installer Qt et ALSA
+      - name: Install Qt and ALSA
         run: |
           sudo apt-get update
           sudo apt-get install -y qt6-base-dev qt6-base-private-dev libxkbcommon-dev libgl-dev libasound2-dev libx11-dev
 
-      - name: Configurer
+      - name: Configure
         run: cmake --preset linux
 
-      - name: Compiler
+      - name: Build
         run: cmake --build --preset linux -j $(nproc)
 
-      - name: Test d'export audio
+      - name: Audio export smoke test
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --export "$RUNNER_TEMP/demo.mp3" && test -s "$RUNNER_TEMP/demo.mp3"
