@@ -54,6 +54,14 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\selftest.txt"
           if ($p.ExitCode -ne 0) { throw "Project self-test failed ($($p.ExitCode))" }
 
+      - name: Composition tools self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList "--selftest-tools" `
+                             -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP	ools.txt"
+          Get-Content "$env:RUNNER_TEMP\tools.txt"
+          if ($p.ExitCode -ne 0) { throw "Tools self-test failed ($($p.ExitCode))" }
+
       - name: GUI startup smoke test
         shell: pwsh
         env:
@@ -108,3 +116,6 @@ jobs:
 
       - name: Project library self-test
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-projects
+
+      - name: Composition tools self-test
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-tools

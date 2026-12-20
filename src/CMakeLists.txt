@@ -6,10 +6,14 @@ set(HALFSTAR_SOURCES
     core/KitGenerator.cpp
     core/CrashHandler.cpp
     core/ProjectStore.cpp
+    core/MusicTools.cpp
+    core/MidiFile.cpp
+    core/Presets.cpp
     dsp/Effects.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
+    audio/MidiInput.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp
@@ -29,6 +33,7 @@ set(HALFSTAR_SOURCES
     ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
     ui/widgets/ParamPanel.cpp
+    ui/widgets/PresetBar.cpp
     ui/widgets/WaveformView.cpp
 )
 
@@ -64,7 +69,8 @@ target_link_libraries(HalfstarStudio PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets
     qtadvanceddocking-qt6
     miniaudio_impl
-    signalsmith-stretch)
+    signalsmith-stretch
+    rtmidi)
 
 if(TARGET mp3lame)
     target_link_libraries(HalfstarStudio PRIVATE mp3lame)

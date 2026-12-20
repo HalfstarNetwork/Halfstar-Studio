@@ -1,6 +1,10 @@
 // Halfstar Studio — music production workstation.
 // Licensed under the Apache License 2.0, see LICENSE.
 #include "core/App.h"
+#include "core/MidiFile.h"
+#include "core/MusicTools.h"
+#include "core/Presets.h"
+#include <QDir>
 #include "core/CrashHandler.h"
 #include "core/ProjectStore.h"
 #include "ui/MainWindow.h"
@@ -37,6 +41,43 @@ int main(int argc, char* argv[]) {
     //   --export <file.wav|.mp3>   renders the demo project and exits
     //   --screenshot <file.png>    grabs the main window and exits
     const QStringList args = QApplication::arguments();
+    //   --selftest-tools            checks chords, arpeggiator, generators, MIDI files and presets
+    if (args.contains(QStringLiteral("--selftest-tools"))) {
+        using namespace halfstar;
+        int failures = 0;
+        auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+        const auto minor = music::chordKeys(57, music::Chord::Minor, 0, ScaleType::None);
+        check(minor == std::vector<int>({ 57, 60, 64 }), "A minor chord");
+        std::vector<Note> chord;
+        for (int k : minor) chord.push_back({ 0, PPQ * 4, k, 0.8f, 1, false });
+        const auto arp = music::arpeggiate(chord, music::ArpMode::Up, PPQ / 4);
+        check(arp.size() == 16 && arp[0].key == 57 && arp[1].key == 60 && arp[3].key == 57, "arpeggiator up 1/16");
+        const auto hats = music::generateHats(music::HatStyle::Trap, 32, 3);
+        check(!hats.empty() && hats.back().start < 32 * TICKS_PER_STEP, "hi-hat generator");
+        const auto kicks = music::generateKicks(music::KickStyle::Drill, 32, 3);
+        check(!kicks.empty() && kicks.front().start == 0, "kick generator");
+        auto q = arp;
+        for (auto& n : q) n.start += 5;
+        music::quantize(q, PPQ / 4);
+        check(q[2].start == arp[2].start, "quantize");
+        const QString mid = QDir::temp().filePath(QStringLiteral("halfstar-selftest.mid"));
+        QString err;
+        std::vector<midi::Track> out { { QStringLiteral("Keys"), arp }, { QStringLiteral("Hats"), hats } };
+        check(midi::write(mid, out, 143, &err), "write MIDI");
+        std::vector<midi::Track> in;
+        double bpm = 0;
+        check(midi::read(mid, in, &bpm, &err), "read MIDI");
+        check(in.size() == 2 && in[0].notes.size() == arp.size() && std::abs(bpm - 143) < 0.01, "MIDI round trip");
+        if (in.size() == 2 && !in[0].notes.empty()) check(in[0].notes[5].start == arp[5].start && in[0].notes[5].key == arp[5].key, "MIDI note timing");
+        const QString kind = presets::kindFor(EffectType::Reverb);
+        check(presets::list(kind).size() >= 3, "factory presets");
+        check(presets::save(kind, QStringLiteral("Selftest"), { 0.5f, 0.5f, 1.f, 10.f, 100.f, 0.3f }, &err), "save preset");
+        bool found = false;
+        for (auto& p : presets::list(kind)) if (p.name == QStringLiteral("Selftest") && !p.factory) { found = true; presets::remove(p); }
+        check(found, "list user preset");
+        fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
+        return failures ? 1 : 0;
+    }
     //   --selftest-projects         exercises the project library (create, save, rename, duplicate, versions)
     if (args.contains(QStringLiteral("--selftest-projects"))) {
         using namespace halfstar;
