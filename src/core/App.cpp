@@ -1,0 +1,152 @@
+#include "App.h"
+#include "KitGenerator.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QStandardPaths>
+
+namespace halfstar {
+
+static App* s_app = nullptr;
+
+App& App::get() { return *s_app; }
+void App::create() { if (!s_app) s_app = new App(); }
+void App::destroy() { delete s_app; s_app = nullptr; }
+
+App::App() {
+    m_engine = std::make_unique<AudioEngine>(m_project);
+    KitGenerator::ensureKit(kitDir());
+    newProject(true);
+}
+
+QString App::userDir() {
+    QString d = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+    if (d.isEmpty()) d = QDir::homePath();
+    d += "/Halfstar Studio";
+    QDir().mkpath(d);
+    return d;
+}
+QString App::kitDir() { QString d = userDir() + "/Sons/Kit de base"; QDir().mkpath(d); return d; }
+QString App::projectsDir() { QString d = userDir() + "/Projets"; QDir().mkpath(d); return d; }
+
+void App::setCurrentPattern(int id) {
+    if (m_currentPattern == id) return;
+    m_currentPattern = id;
+    g_currentPatternId = id;
+    emit patternChanged(id);
+}
+
+void App::selectChannel(int id) {
+    if (m_selectedChannel == id) return;
+    m_selectedChannel = id;
+    emit channelSelected(id);
+}
+
+void App::selectTrack(int t) {
+    if (m_selectedTrack == t) return;
+    m_selectedTrack = t;
+    emit trackSelected(t);
+}
+
+void App::notifyChanged(bool structural) {
+    if (structural) m_engine->syncRuntime();
+    emit projectChanged();
+}
+
+void App::commit(const QString& label) {
+    QByteArray snap;
+    {
+        auto g = m_project.lock();
+        snap = QJsonDocument(m_project.toJson()).toJson(QJsonDocument::Compact);
+    }
+    if (m_undoIndex >= 0 && m_history[size_t(m_undoIndex)].second == snap) return;
+    m_history.resize(size_t(m_undoIndex + 1));
+    m_history.push_back({ label, snap });
+    if (m_history.size() > 200) m_history.erase(m_history.begin());
+    m_undoIndex = int(m_history.size()) - 1;
+    if (!m_modified) { m_modified = true; emit titleChanged(); }
+    emit historyChanged();
+}
+
+void App::restore(const QByteArray& snapshot) {
+    {
+        auto g = m_project.lock();
+        m_project.fromJson(QJsonDocument::fromJson(snapshot).object());
+    }
+    if (!m_project.pattern(m_currentPattern) && !m_project.patterns.empty()) setCurrentPattern(m_project.patterns.front().id);
+    if (!m_project.channel(m_selectedChannel)) m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
+    m_modified = true;
+    notifyChanged(true);
+    emit historyChanged();
+    emit titleChanged();
+}
+
+void App::undo() {
+    if (!canUndo()) return;
+    --m_undoIndex;
+    restore(m_history[size_t(m_undoIndex)].second);
+}
+
+void App::redo() {
+    if (!canRedo()) return;
+    ++m_undoIndex;
+    restore(m_history[size_t(m_undoIndex)].second);
+}
+
+void App::resetHistory() {
+    m_history.clear();
+    m_undoIndex = -1;
+    commit(QStringLiteral("Ouverture"));
+    m_modified = false;
+    emit titleChanged();
+}
+
+void App::newProject(bool fromTemplate) {
+    m_engine->stop();
+    {
+        auto g = m_project.lock();
+        if (fromTemplate) m_project.setupTemplate(kitDir());
+        else m_project.clear();
+    }
+    m_path.clear();
+    m_currentPattern = -1;
+    setCurrentPattern(m_project.patterns.front().id);
+    m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
+    notifyChanged(true);
+    emit channelSelected(m_selectedChannel);
+    resetHistory();
+}
+
+bool App::openProject(const QString& path, QString* err) {
+    m_engine->stop();
+    Project tmp;
+    if (!tmp.load(path, err)) return false;
+    {
+        auto g = m_project.lock();
+        m_project.fromJson(tmp.toJson());
+    }
+    m_path = path;
+    m_currentPattern = -1;
+    setCurrentPattern(m_project.patterns.front().id);
+    m_selectedChannel = m_project.channels.empty() ? 0 : m_project.channels.front().id;
+    notifyChanged(true);
+    emit channelSelected(m_selectedChannel);
+    resetHistory();
+    return true;
+}
+
+bool App::saveProject(const QString& path, QString* err) {
+    m_engine->storePluginStates();
+    {
+        auto g = m_project.lock();
+        m_project.title = QFileInfo(path).completeBaseName();
+        if (!m_project.save(path, err)) return false;
+    }
+    m_path = path;
+    m_modified = false;
+    emit titleChanged();
+    return true;
+}
+
+} // namespace halfstar
