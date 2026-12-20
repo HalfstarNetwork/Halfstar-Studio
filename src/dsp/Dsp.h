@@ -1,0 +1,194 @@
+#pragma once
+// Briques DSP de base : filtres, enveloppes, oscillateurs, utilitaires.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace halfstar::dsp {
+
+constexpr float PI = 3.14159265358979f;
+constexpr float TWO_PI = 6.28318530717959f;
+
+inline float dbToGain(float db) { return std::pow(10.f, db / 20.f); }
+inline float gainToDb(float g) { return 20.f * std::log10(std::max(g, 1e-9f)); }
+inline float midiToHz(float key) { return 440.f * std::pow(2.f, (key - 69.f) / 12.f); }
+inline float faderGain(float v) { return v * v * 1.4125f; } // 0.8 ≈ -0.9 dB, 1.0 = +3 dB
+inline void panGains(float pan, float& l, float& r) {
+    float a = (std::clamp(pan, -1.f, 1.f) + 1.f) * 0.25f * PI;
+    l = std::cos(a) * 1.41421356f; r = std::sin(a) * 1.41421356f;
+    l = std::min(l, 1.f); r = std::min(r, 1.f);
+}
+inline float softClip(float x) { return std::tanh(x); }
+
+// Générateur pseudo-aléatoire rapide (bruit)
+struct Rng {
+    uint32_t s = 0x12345678u;
+    float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return float(s) * (2.f / 4294967296.f) - 1.f; }
+};
+
+// Paramètre lissé (évite les clics lors des changements)
+struct Smoothed {
+    float cur = 0.f, target = 0.f, coef = 0.999f;
+    void setTime(float sr, float seconds = 0.02f) { coef = std::exp(-1.f / std::max(1.f, sr * seconds)); }
+    void reset(float v) { cur = target = v; }
+    float next() { cur = target + (cur - target) * coef; return cur; }
+};
+
+// Biquad (formules du « Audio EQ Cookbook » de R. Bristow-Johnson)
+struct Biquad {
+    enum Type { LowPass, HighPass, BandPass, Peak, LowShelf, HighShelf };
+    float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    float z1[2] = { 0, 0 }, z2[2] = { 0, 0 };
+    void set(Type t, float sr, float freq, float q, float gainDb = 0.f) {
+        freq = std::clamp(freq, 10.f, sr * 0.49f);
+        q = std::max(q, 0.05f);
+        float A = std::pow(10.f, gainDb / 40.f);
+        float w = TWO_PI * freq / sr, cw = std::cos(w), sw = std::sin(w);
+        float alpha = sw / (2.f * q);
+        float a0 = 1;
+        switch (t) {
+        case LowPass: b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha; break;
+        case HighPass: b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = (1 + cw) / 2; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha; break;
+        case BandPass: b0 = alpha; b1 = 0; b2 = -alpha; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha; break;
+        case Peak: b0 = 1 + alpha * A; b1 = -2 * cw; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cw; a2 = 1 - alpha / A; break;
+        case LowShelf: {
+            float s = 2 * std::sqrt(A) * alpha;
+            b0 = A * ((A + 1) - (A - 1) * cw + s); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - s);
+            a0 = (A + 1) + (A - 1) * cw + s; a1 = -2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - s; break;
+        }
+        case HighShelf: {
+            float s = 2 * std::sqrt(A) * alpha;
+            b0 = A * ((A + 1) + (A - 1) * cw + s); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - s);
+            a0 = (A + 1) - (A - 1) * cw + s; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - s; break;
+        }
+        }
+        b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
+    }
+    inline float process(float x, int ch = 0) {
+        float y = b0 * x + z1[ch];
+        z1[ch] = b1 * x - a1 * y + z2[ch];
+        z2[ch] = b2 * x - a2 * y;
+        return y;
+    }
+    void reset() { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
+};
+
+// Filtre à variables d'état (TPT, Zavalishin) : stable même modulé rapidement
+struct Svf {
+    float g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0;
+    float ic1 = 0, ic2 = 0;
+    void set(float sr, float cutoff, float res01) {
+        cutoff = std::clamp(cutoff, 15.f, sr * 0.45f);
+        g = std::tan(PI * cutoff / sr);
+        k = 2.f - 1.96f * std::clamp(res01, 0.f, 1.f);
+        a1 = 1.f / (1.f + g * (g + k)); a2 = g * a1; a3 = g * a2;
+    }
+    // mode : 0 = passe-bas, 1 = passe-haut, 2 = passe-bande
+    inline float process(float x, int mode = 0) {
+        float v3 = x - ic2;
+        float v1 = a1 * ic1 + a2 * v3;
+        float v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+        if (mode == 1) return x - k * v1 - v2;
+        if (mode == 2) return v1;
+        return v2;
+    }
+    void reset() { ic1 = ic2 = 0; }
+};
+
+// Enveloppe ADSR exponentielle
+struct Adsr {
+    enum Stage { Idle, Attack, Decay, Sustain, Release };
+    Stage stage = Idle;
+    float value = 0, sr = 48000;
+    float attack = 0.005f, decay = 0.2f, sustain = 0.7f, release = 0.2f;
+    float attackInc = 0, decayCoef = 0, releaseCoef = 0;
+    void setup(float sampleRate, float a, float d, float s, float r) {
+        sr = sampleRate; attack = a; decay = d; sustain = std::clamp(s, 0.f, 1.f); release = r;
+        attackInc = 1.f / std::max(1.f, a * sr);
+        decayCoef = std::exp(-4.6f / std::max(1.f, d * sr));
+        releaseCoef = std::exp(-4.6f / std::max(1.f, r * sr));
+    }
+    void gate(bool on) {
+        if (on) stage = Attack;
+        else if (stage != Idle) stage = Release;
+    }
+    void kill() { stage = Idle; value = 0; }
+    bool active() const { return stage != Idle; }
+    inline float next() {
+        switch (stage) {
+        case Attack:
+            value += attackInc;
+            if (value >= 1.f) { value = 1.f; stage = Decay; }
+            break;
+        case Decay:
+            value = sustain + (value - sustain) * decayCoef;
+            if (value - sustain < 1e-4f) { value = sustain; stage = Sustain; }
+            break;
+        case Sustain: value = sustain; if (sustain <= 1e-4f) { stage = Idle; value = 0; } break;
+        case Release:
+            value *= releaseCoef;
+            if (value < 1e-5f) { value = 0; stage = Idle; }
+            break;
+        default: break;
+        }
+        return value;
+    }
+};
+
+// Oscillateur à anti-repliement PolyBLEP
+struct Osc {
+    double phase = 0;
+    static inline float blep(double t, double dt) {
+        if (t < dt) { t /= dt; return float(t + t - t * t - 1.0); }
+        if (t > 1.0 - dt) { t = (t - 1.0) / dt; return float(t * t + t + t + 1.0); }
+        return 0.f;
+    }
+    // wave : 0 scie, 1 carré, 2 triangle, 3 sinus
+    inline float next(int wave, double dt, float& triState) {
+        float out;
+        switch (wave) {
+        case 0: out = float(2.0 * phase - 1.0) - blep(phase, dt); break;
+        case 1: {
+            out = phase < 0.5 ? 1.f : -1.f;
+            out += blep(phase, dt);
+            double p2 = phase + 0.5; if (p2 >= 1.0) p2 -= 1.0;
+            out -= blep(p2, dt);
+            break;
+        }
+        case 2: {
+            float sq = phase < 0.5 ? 1.f : -1.f;
+            sq += blep(phase, dt);
+            double p2 = phase + 0.5; if (p2 >= 1.0) p2 -= 1.0;
+            sq -= blep(p2, dt);
+            triState = float(dt) * 4.f * sq + (1.f - float(dt) * 0.5f) * triState; // intégration -> triangle
+            out = triState;
+            break;
+        }
+        default: out = std::sin(float(phase) * TWO_PI); break;
+        }
+        phase += dt;
+        if (phase >= 1.0) phase -= 1.0;
+        return out;
+    }
+};
+
+// Ligne de retard circulaire
+struct DelayLine {
+    std::vector<float> buf;
+    int pos = 0;
+    void resize(int n) { buf.assign(size_t(std::max(n, 4)), 0.f); pos = 0; }
+    inline void push(float x) { buf[size_t(pos)] = x; if (++pos >= int(buf.size())) pos = 0; }
+    inline float read(float delaySamples) const {
+        float d = std::clamp(delaySamples, 1.f, float(buf.size() - 2));
+        float rp = float(pos) - d;
+        while (rp < 0) rp += float(buf.size());
+        int i0 = int(rp); float f = rp - float(i0);
+        int i1 = i0 + 1; if (i1 >= int(buf.size())) i1 = 0;
+        return buf[size_t(i0)] + (buf[size_t(i1)] - buf[size_t(i0)]) * f;
+    }
+    void clear() { std::fill(buf.begin(), buf.end(), 0.f); }
+};
+
+} // namespace halfstar::dsp
