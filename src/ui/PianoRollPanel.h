@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Project.h"
 #include <QWidget>
+#include <functional>
 #include <set>
 
 class QCheckBox;
@@ -75,6 +76,11 @@ public:
     int snapKey(int key) const;
     int lastLength = TICKS_PER_STEP * 2;
     bool slideMode() const;
+    int chordMode() const;
+    // Runs fn on the selected notes (or all notes when nothing is selected)
+    void editNotes(const QString& label, const std::function<void(std::vector<Note>&)>& fn);
+    void importMidi();
+    void exportMidi();
     void ensureVisibleKey(int key);
     void refreshHeader();
 
@@ -88,6 +94,7 @@ private:
     QComboBox* m_scale;
     QCheckBox* m_lockScale;
     QCheckBox* m_slide;
+    QComboBox* m_chord;
     friend class PianoRollCanvas;
 };
 

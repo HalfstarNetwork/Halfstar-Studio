@@ -3,9 +3,16 @@
 #include "Icons.h"
 #include "Theme.h"
 #include "core/App.h"
+#include "core/MidiFile.h"
+#include "core/MusicTools.h"
 #include "widgets/Meter.h"
 
 #include <QCheckBox>
+#include <QFileDialog>
+#include <QInputDialog>
+#include <QMenu>
+#include <QMessageBox>
+#include <random>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -243,6 +250,17 @@ void PianoRollCanvas::mousePressEvent(QMouseEvent* e) {
         list->push_back(n);
         idx = int(list->size()) - 1;
         selection = { idx };
+        // Chord mode: add the rest of the chord on top of the clicked note
+        const auto chord = music::Chord(m_panel->chordMode());
+        if (chord != music::Chord::Off) {
+            const auto keys = music::chordKeys(n.key, chord, a.project().scaleRoot, a.project().scale);
+            for (size_t k = 1; k < keys.size(); ++k) {
+                Note c = n;
+                c.key = std::clamp(keys[k], 0, 127);
+                list->push_back(c);
+                selection.insert(int(list->size()) - 1);
+            }
+        }
         m_changed = true;
     } else if (e->modifiers() & Qt::ControlModifier) {
         if (selection.count(idx)) selection.erase(idx); else selection.insert(idx);
@@ -506,6 +524,42 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     m_slide = new QCheckBox(QStringLiteral("Slide"), this);
     m_slide->setToolTip(QStringLiteral("New notes glide from the previous one (808). Double-click a note to toggle."));
     bar->addWidget(m_slide);
+    bar->addSpacing(8);
+    bar->addWidget(lab(QStringLiteral("Chord")));
+    m_chord = new QComboBox(this);
+    for (int c = 0; c < int(music::Chord::Count); ++c) m_chord->addItem(music::chordName(music::Chord(c)), c);
+    m_chord->setToolTip(QStringLiteral("Each click places a whole chord. \"Scale\" chords always fit the project key."));
+    bar->addWidget(m_chord);
+    auto* tools = new QToolButton(this);
+    tools->setText(QStringLiteral("Tools"));
+    tools->setPopupMode(QToolButton::InstantPopup);
+    auto* tm = new QMenu(tools);
+    auto* arp = tm->addMenu(QStringLiteral("Arpeggiate"));
+    const std::pair<QString, int> rates[] = { { QStringLiteral("1/8"), PPQ / 2 }, { QStringLiteral("1/16"), PPQ / 4 },
+                                              { QStringLiteral("1/16 triplet"), PPQ / 6 }, { QStringLiteral("1/32"), PPQ / 8 } };
+    for (int m = 0; m < int(music::ArpMode::Count); ++m) {
+        auto* sub = arp->addMenu(music::arpModeName(music::ArpMode(m)));
+        for (auto& [name, rate] : rates)
+            sub->addAction(name, this, [this, m, rate] {
+                editNotes(QStringLiteral("Arpeggiate"), [m, rate](std::vector<Note>& n) { n = music::arpeggiate(n, music::ArpMode(m), rate); });
+            });
+    }
+    tm->addAction(QStringLiteral("Humanize"), this, [this] {
+        static unsigned seed = 1;
+        editNotes(QStringLiteral("Humanize"), [](std::vector<Note>& n) { music::humanize(n, 0.6f, 4, ++seed); });
+    });
+    tm->addAction(QStringLiteral("Quantize to grid"), this, [this] {
+        const int grid = snapTicks();
+        editNotes(QStringLiteral("Quantize"), [grid](std::vector<Note>& n) { music::quantize(n, grid); });
+    });
+    tm->addAction(QStringLiteral("Legato (fill gaps)"), this, [this] {
+        editNotes(QStringLiteral("Legato"), [](std::vector<Note>& n) { music::legato(n); });
+    });
+    tm->addSeparator();
+    tm->addAction(QStringLiteral("Import MIDI file…"), this, &PianoRollPanel::importMidi);
+    tm->addAction(QStringLiteral("Export pattern as MIDI…"), this, &PianoRollPanel::exportMidi);
+    tools->setMenu(tm);
+    bar->addWidget(tools);
     bar->addStretch(1);
     auto* zoomOut = new QToolButton(this); zoomOut->setIcon(Icons::get(Icons::Id::ZoomOut)); zoomOut->setProperty("flat", true);
     auto* zoomIn = new QToolButton(this); zoomIn->setIcon(Icons::get(Icons::Id::ZoomIn)); zoomIn->setProperty("flat", true);
@@ -570,6 +624,80 @@ void PianoRollPanel::refreshHeader() {
 
 void PianoRollPanel::ensureVisibleKey(int key) {
     m_scroll->verticalScrollBar()->setValue(int(m_canvas->yOf(key) - m_scroll->viewport()->height() / 2));
+}
+
+int PianoRollPanel::chordMode() const { return m_chord->currentData().toInt(); }
+
+void PianoRollPanel::editNotes(const QString& label, const std::function<void(std::vector<Note>&)>& fn) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Pattern* p = a.project().pattern(a.currentPattern());
+        if (!p || !a.project().channel(a.selectedChannel())) return;
+        auto& all = p->notes[a.selectedChannel()];
+        std::vector<Note> picked, rest;
+        const auto& sel = m_canvas->selection;
+        for (size_t i = 0; i < all.size(); ++i) (sel.empty() || sel.count(int(i)) ? picked : rest).push_back(all[i]);
+        fn(picked);
+        m_canvas->selection.clear();
+        all = rest;
+        for (auto& n : picked) {
+            all.push_back(n);
+            if (!sel.empty()) m_canvas->selection.insert(int(all.size()) - 1);
+        }
+        // Grow the pattern if the edit produced notes beyond its end
+        int end = 0;
+        for (auto& n : all) end = std::max(end, n.start + n.length);
+        while (p->lengthTicks() < end && p->lengthSteps < 256) p->lengthSteps *= 2;
+    }
+    emit a.patternChanged(a.currentPattern());
+    a.commit(label);
+    m_canvas->update();
+}
+
+void PianoRollPanel::importMidi() {
+    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Import MIDI"), QString(), QStringLiteral("MIDI files (*.mid *.midi)"));
+    if (path.isEmpty()) return;
+    std::vector<midi::Track> tracks;
+    double bpm = 0;
+    QString err;
+    if (!midi::read(path, tracks, &bpm, &err)) { QMessageBox::warning(this, QStringLiteral("Import MIDI"), err); return; }
+    int pick = 0;
+    if (tracks.size() > 1) {
+        QStringList names;
+        for (auto& t : tracks) names << QStringLiteral("%1 (%2 notes)").arg(t.name).arg(t.notes.size());
+        bool ok = false;
+        const QString chosen = QInputDialog::getItem(this, QStringLiteral("Import MIDI"), QStringLiteral("Track to import:"), names, 0, false, &ok);
+        if (!ok) return;
+        pick = int(names.indexOf(chosen));
+    }
+    const auto notes = tracks[size_t(pick)].notes;
+    editNotes(QStringLiteral("Import MIDI"), [notes](std::vector<Note>& n) { n.insert(n.end(), notes.begin(), notes.end()); });
+}
+
+void PianoRollPanel::exportMidi() {
+    auto& a = App::get();
+    std::vector<midi::Track> tracks;
+    double bpm;
+    QString patternName;
+    {
+        auto g = a.project().lock();
+        Pattern* p = a.project().pattern(a.currentPattern());
+        if (!p) return;
+        bpm = a.project().bpm;
+        patternName = p->name;
+        for (auto& c : a.project().channels) {
+            auto it = p->notes.find(c.id);
+            if (it == p->notes.end() || it->second.empty()) continue;
+            tracks.push_back({ c.name, it->second });
+        }
+    }
+    if (tracks.empty()) { QMessageBox::information(this, QStringLiteral("Export MIDI"), QStringLiteral("This pattern has no notes yet.")); return; }
+    const QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Export MIDI"), patternName + QStringLiteral(".mid"), QStringLiteral("MIDI files (*.mid)"));
+    if (path.isEmpty()) return;
+    QString err;
+    if (!midi::write(path, tracks, bpm, &err)) QMessageBox::warning(this, QStringLiteral("Export MIDI"), err);
+    else emit a.statusMessage(QStringLiteral("Exported %1 tracks to %2").arg(tracks.size()).arg(QDir::toNativeSeparators(path)));
 }
 
 int PianoRollPanel::snapTicks() const { return std::max(1, m_snap->currentData().toInt()); }
