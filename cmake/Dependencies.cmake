@@ -1,0 +1,119 @@
+# Bibliothèques tierces, toutes téléchargées automatiquement par CMake.
+include(FetchContent)
+set(FETCHCONTENT_QUIET OFF)
+set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+
+# ---------------------------------------------------------------------------
+# Qt Advanced Docking System : panneaux ancrés + onglets (style Unreal Engine)
+# ---------------------------------------------------------------------------
+set(BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(ADS_VERSION "4.5.0" CACHE STRING "" FORCE)
+FetchContent_Declare(qtads
+    GIT_REPOSITORY https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System.git
+    GIT_TAG        4.5.0
+    GIT_SHALLOW    ON)
+FetchContent_MakeAvailable(qtads)
+
+# ---------------------------------------------------------------------------
+# miniaudio : entrées/sorties audio (WASAPI sous Windows) + décodage WAV/MP3/FLAC
+# ---------------------------------------------------------------------------
+FetchContent_Declare(miniaudio
+    GIT_REPOSITORY https://github.com/mackron/miniaudio.git
+    GIT_TAG        0.11.22
+    GIT_SHALLOW    ON
+    SOURCE_SUBDIR  _pas_de_cmake)
+FetchContent_MakeAvailable(miniaudio)
+add_library(miniaudio_impl STATIC ${CMAKE_SOURCE_DIR}/src/audio/miniaudio_impl.c)
+target_include_directories(miniaudio_impl PUBLIC ${miniaudio_SOURCE_DIR})
+target_compile_definitions(miniaudio_impl PUBLIC MA_NO_ENGINE MA_NO_NODE_GRAPH MA_NO_GENERATION)
+if(UNIX AND NOT APPLE)
+    target_link_libraries(miniaudio_impl PUBLIC dl pthread m)
+endif()
+
+# ---------------------------------------------------------------------------
+# Signalsmith Stretch : time-stretch / pitch-shift de qualité (loops au BPM)
+# ---------------------------------------------------------------------------
+FetchContent_Declare(signalsmith_stretch
+    GIT_REPOSITORY https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+    GIT_TAG        1.4.0
+    GIT_SHALLOW    ON)
+FetchContent_MakeAvailable(signalsmith_stretch)
+
+# ---------------------------------------------------------------------------
+# LAME : encodeur MP3 (export des prods en MP3)
+# ---------------------------------------------------------------------------
+if(HALFSTAR_WITH_MP3)
+    FetchContent_Declare(lame
+        GIT_REPOSITORY https://github.com/rbrito/lame.git
+        GIT_TAG        af984672a95bb0eedc9f3193604e269c97cca162
+        SOURCE_SUBDIR  _pas_de_cmake)
+    FetchContent_MakeAvailable(lame)
+    file(GLOB _lame_src ${lame_SOURCE_DIR}/libmp3lame/*.c)
+    add_library(mp3lame STATIC ${_lame_src})
+    target_include_directories(mp3lame
+        PUBLIC  ${lame_SOURCE_DIR}/include
+        PRIVATE ${lame_SOURCE_DIR}/libmp3lame ${CMAKE_SOURCE_DIR}/cmake/lame)
+    target_compile_definitions(mp3lame PRIVATE HAVE_CONFIG_H _CRT_SECURE_NO_WARNINGS)
+    if(MSVC)
+        target_compile_options(mp3lame PRIVATE /w)
+    else()
+        target_compile_options(mp3lame PRIVATE -w)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# VST3 SDK (licence MIT depuis la 3.8) : hébergement de plugins VST3
+# ---------------------------------------------------------------------------
+if(HALFSTAR_WITH_VST3)
+    FetchContent_Declare(vst3sdk
+        GIT_REPOSITORY https://github.com/steinbergmedia/vst3sdk.git
+        GIT_TAG        v3.8.0_build_66
+        GIT_SHALLOW    ON
+        GIT_SUBMODULES base pluginterfaces public.sdk
+        SOURCE_SUBDIR  _pas_de_cmake)
+    FetchContent_MakeAvailable(vst3sdk)
+    set(VST3_SDK_ROOT ${vst3sdk_SOURCE_DIR})
+    set(_sdk ${VST3_SDK_ROOT}/public.sdk/source)
+    set(_vst3_host_src
+        ${_sdk}/vst/hosting/module.cpp
+        ${_sdk}/vst/hosting/hostclasses.cpp
+        ${_sdk}/vst/hosting/pluginterfacesupport.cpp
+        ${_sdk}/vst/hosting/plugprovider.cpp
+        ${_sdk}/vst/hosting/processdata.cpp
+        ${_sdk}/vst/hosting/parameterchanges.cpp
+        ${_sdk}/vst/hosting/eventlist.cpp
+        ${_sdk}/vst/hosting/connectionproxy.cpp
+        ${_sdk}/vst/utility/stringconvert.cpp
+        ${_sdk}/vst/vstinitiids.cpp
+        ${_sdk}/common/memorystream.cpp
+        ${VST3_SDK_ROOT}/pluginterfaces/base/coreiids.cpp
+        ${VST3_SDK_ROOT}/pluginterfaces/base/funknown.cpp
+        ${VST3_SDK_ROOT}/pluginterfaces/base/ustring.cpp
+        ${VST3_SDK_ROOT}/base/source/fobject.cpp
+        ${VST3_SDK_ROOT}/base/source/fstring.cpp
+        ${VST3_SDK_ROOT}/base/source/fdebug.cpp
+        ${VST3_SDK_ROOT}/base/source/updatehandler.cpp
+        ${VST3_SDK_ROOT}/base/source/baseiids.cpp
+        ${VST3_SDK_ROOT}/base/thread/source/flock.cpp)
+    if(WIN32)
+        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_win32.cpp)
+    elseif(APPLE)
+        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_mac.mm)
+    else()
+        list(APPEND _vst3_host_src ${_sdk}/vst/hosting/module_linux.cpp)
+    endif()
+    add_library(vst3host STATIC ${_vst3_host_src})
+    target_include_directories(vst3host PUBLIC ${VST3_SDK_ROOT})
+    target_compile_definitions(vst3host PUBLIC $<IF:$<CONFIG:Debug>,DEVELOPMENT=1,RELEASE=1>)
+    if(MSVC)
+        target_compile_options(vst3host PRIVATE /w)
+    else()
+        target_compile_options(vst3host PRIVATE -w)
+    endif()
+    if(WIN32)
+        target_link_libraries(vst3host PUBLIC ole32 shell32)
+    elseif(UNIX AND NOT APPLE)
+        target_link_libraries(vst3host PUBLIC dl stdc++fs)
+    endif()
+endif()

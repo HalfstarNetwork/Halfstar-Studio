@@ -1,0 +1,16 @@
+# Build
+build/
+out/
+cmake-build-*/
+external/
+CMakeUserPresets.json
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
