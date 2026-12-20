@@ -790,6 +790,13 @@ void AudioEngine::processMixer(int n) {
             pkL = std::max(pkL, std::abs(l));
             pkR = std::max(pkR, std::abs(r));
         }
+        // Post-fader sends to buses (higher inserts, processed later in this loop)
+        for (const auto& sd : tr.sends) {
+            if (sd.target <= t || sd.target >= nt || sd.level <= 0.f) continue;
+            float* sl = m_tracks[size_t(sd.target)][0].data();
+            float* sr = m_tracks[size_t(sd.target)][1].data();
+            for (int i = 0; i < n; ++i) { sl[i] += oL[i] * sd.level; sr[i] += oR[i] * sd.level; }
+        }
         m_peaks[size_t(t)][0] = std::max(pkL, m_peaks[size_t(t)][0].load() * 0.92f);
         m_peaks[size_t(t)][1] = std::max(pkR, m_peaks[size_t(t)][1].load() * 0.92f);
         if (m_stemCapture && size_t(t) < m_stemCapture->size() / 2) {

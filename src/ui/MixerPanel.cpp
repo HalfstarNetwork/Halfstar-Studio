@@ -17,6 +17,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
+#include <QComboBox>
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QScrollArea>
@@ -73,6 +74,13 @@ MixerPanel::MixerPanel(QWidget* parent) : QWidget(parent) {
     m_fxTitle = new QLabel(fx);
     m_fxTitle->setProperty("title", true);
     fl->addWidget(m_fxTitle);
+    // Routing: output and sends of the selected track
+    m_routing = new QFrame(fx);
+    m_routing->setProperty("card", true);
+    m_routingLayout = new QVBoxLayout(m_routing);
+    m_routingLayout->setContentsMargins(10, 8, 10, 8);
+    m_routingLayout->setSpacing(6);
+    fl->addWidget(m_routing);
     auto* row = new QHBoxLayout;
     auto* add = new QToolButton(fx);
     add->setText(QStringLiteral("Effect"));
@@ -333,7 +341,102 @@ void MixerPanel::rebuildStrips() {
     m_stripCount = n;
 }
 
+void MixerPanel::rebuildRouting() {
+    while (QLayoutItem* it = m_routingLayout->takeAt(0)) {
+        if (it->widget()) it->widget()->deleteLater();
+        if (it->layout()) {
+            while (QLayoutItem* c = it->layout()->takeAt(0)) { if (c->widget()) c->widget()->deleteLater(); delete c; }
+        }
+        delete it;
+    }
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    QStringList names;
+    int output = 0;
+    std::vector<Send> sends;
+    {
+        auto g = a.project().lock();
+        if (track <= 0 || track >= int(a.project().mixer.size())) { m_routing->hide(); return; }
+        for (auto& t : a.project().mixer) names << t.name;
+        output = a.project().mixer[size_t(track)].output;
+        sends = a.project().mixer[size_t(track)].sends;
+    }
+    m_routing->show();
+    auto label = [this](const QString& t) { auto* l = new QLabel(t, m_routing); l->setProperty("dim", true); return l; };
+
+    // Output: the master or a bus (an insert further right)
+    auto* outRow = new QHBoxLayout;
+    outRow->addWidget(label(QStringLiteral("Output")));
+    auto* out = new QComboBox(m_routing);
+    out->addItem(QStringLiteral("Master"), 0);
+    for (int t = track + 1; t < names.size(); ++t) out->addItem(QStringLiteral("%1 · %2").arg(t).arg(names[t]), t);
+    out->setCurrentIndex(std::max(0, out->findData(output > track ? output : 0)));
+    out->setToolTip(QStringLiteral("Send this track to the master, or group it into a bus (e.g. all drums into one insert)."));
+    connect(out, &QComboBox::activated, this, [out, track] {
+        auto& a = App::get();
+        { auto g = a.project().lock(); a.project().mixer[size_t(track)].output = out->currentData().toInt(); }
+        a.commit(QStringLiteral("Route track"));
+    });
+    outRow->addWidget(out, 1);
+
+    // Sends
+    auto* addSend = new QToolButton(m_routing);
+    addSend->setText(QStringLiteral("Send"));
+    addSend->setIcon(Icons::get(Icons::Id::Plus));
+    addSend->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    addSend->setPopupMode(QToolButton::InstantPopup);
+    addSend->setToolTip(QStringLiteral("Send a copy of this track to a bus (shared reverb, delay…)."));
+    auto* sendMenu = new QMenu(addSend);
+    for (int t = track + 1; t < names.size(); ++t) {
+        if (std::any_of(sends.begin(), sends.end(), [t](const Send& s) { return s.target == t; })) continue;
+        sendMenu->addAction(QStringLiteral("%1 · %2").arg(t).arg(names[t]), this, [this, track, t] {
+            auto& a = App::get();
+            { auto g = a.project().lock(); a.project().mixer[size_t(track)].sends.push_back({ t, 0.4f }); }
+            a.commit(QStringLiteral("Add send"));
+            rebuildRouting();
+        });
+    }
+    addSend->setMenu(sendMenu);
+    addSend->setEnabled(!sendMenu->isEmpty());
+    outRow->addWidget(addSend);
+    m_routingLayout->addLayout(outRow);
+
+    for (size_t i = 0; i < sends.size(); ++i) {
+        const int target = sends[i].target;
+        auto* r = new QHBoxLayout;
+        r->addWidget(label(QStringLiteral("→ %1").arg(target < names.size() ? names[target] : QString::number(target))));
+        auto* level = new QSlider(Qt::Horizontal, m_routing);
+        level->setRange(0, 100);
+        level->setValue(int(std::round(sends[i].level * 100)));
+        level->setToolTip(QStringLiteral("Send level"));
+        connect(level, &QSlider::valueChanged, this, [track, target](int v) {
+            auto& a = App::get();
+            auto g = a.project().lock();
+            for (auto& sd : a.project().mixer[size_t(track)].sends) if (sd.target == target) sd.level = v / 100.f;
+        });
+        connect(level, &QSlider::sliderReleased, this, [] { App::get().commit(QStringLiteral("Send level")); });
+        r->addWidget(level, 1);
+        auto* rm = new QToolButton(m_routing);
+        rm->setIcon(Icons::get(Icons::Id::Trash));
+        rm->setProperty("flat", true);
+        rm->setToolTip(QStringLiteral("Remove this send"));
+        connect(rm, &QToolButton::clicked, this, [this, track, target] {
+            auto& a = App::get();
+            {
+                auto g = a.project().lock();
+                auto& v = a.project().mixer[size_t(track)].sends;
+                v.erase(std::remove_if(v.begin(), v.end(), [target](const Send& s) { return s.target == target; }), v.end());
+            }
+            a.commit(QStringLiteral("Remove send"));
+            rebuildRouting();
+        });
+        r->addWidget(rm);
+        m_routingLayout->addLayout(r);
+    }
+}
+
 void MixerPanel::rebuildEffects() {
+    rebuildRouting();
     auto& a = App::get();
     const int track = a.selectedTrack();
     QSignalBlocker b(m_fxList);

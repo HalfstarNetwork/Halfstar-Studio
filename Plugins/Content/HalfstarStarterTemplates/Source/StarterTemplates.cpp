@@ -191,7 +191,23 @@ void build(Project& p, const Recipe& r) {
         p.mixer[size_t(p.channel(channelId)->mixerTrack)].effects.push_back(fx);
         return fx.uid;
     };
-    if (keys && !r.keysReverb.isEmpty()) addFx(keys, EffectType::Reverb, r.keysReverb);
+    if (keys && !r.keysReverb.isEmpty()) {
+        // Shared reverb on a bus (the last insert): keys and snare/clap are sent to it
+        const int bus = int(p.mixer.size()) - 1;
+        MixerTrack& b = p.mixer[size_t(bus)];
+        b.name = QStringLiteral("Reverb");
+        EffectSlot rev;
+        rev.uid = p.newId();
+        rev.type = EffectType::Reverb;
+        rev.params = defaultValues(effectParams(EffectType::Reverb));
+        presets::applyNamed(effectName(EffectType::Reverb), r.keysReverb, rev.params);
+        rev.params[RevP::Mix] = 1.f; // fully wet on a bus
+        b.effects.push_back(rev);
+        p.mixer[size_t(p.channel(keys)->mixerTrack)].sends.push_back({ bus, 0.35f });
+        for (auto& [id, d] : drumIds)
+            if (d->name == QStringLiteral("Clap") || d->name == QStringLiteral("Snare") || d->name == QStringLiteral("Snap"))
+                p.mixer[size_t(p.channel(id)->mixerTrack)].sends.push_back({ bus, 0.15f });
+    }
     if (keys && !r.keysDelay.isEmpty()) addFx(keys, EffectType::Delay, r.keysDelay);
     if (bass && r.sidechain && kickTrack > 0) {
         // Classic pumping low end: the bass ducks under the kick

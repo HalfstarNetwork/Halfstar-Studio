@@ -100,6 +100,12 @@ struct EffectSlot {
     QByteArray pluginState;
 };
 
+// Post-fader send to a bus (an insert with a higher number, e.g. a shared reverb)
+struct Send {
+    int target = 0;
+    float level = 0.5f;
+};
+
 struct MixerTrack {
     QString name;
     QColor color;
@@ -108,6 +114,7 @@ struct MixerTrack {
     bool muted = false;
     bool solo = false;
     int output = MASTER_TRACK;
+    std::vector<Send> sends;
     std::vector<EffectSlot> effects;
 };
 

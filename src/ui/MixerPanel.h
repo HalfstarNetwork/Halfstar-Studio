@@ -21,6 +21,7 @@ private:
     void rebuildStrips();
     void rebuildEffects();
     void showEffect(int uid);
+    void rebuildRouting();
     QWidget* makeStrip(int track);
 
     QScrollArea* m_scroll;
@@ -28,6 +29,8 @@ private:
     QHBoxLayout* m_strips;
     QLabel* m_fxTitle;
     QListWidget* m_fxList;
+    QWidget* m_routing = nullptr;
+    QVBoxLayout* m_routingLayout = nullptr;
     QWidget* m_fxEditorHost;
     QVBoxLayout* m_fxEditorLayout;
     ParamPanel* m_fxEditor = nullptr;

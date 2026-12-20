@@ -299,6 +299,11 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         QJsonObject j;
         j["name"] = t.name; j["color"] = t.color.name(); j["volume"] = t.volume; j["pan"] = t.pan;
         j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
+        if (!t.sends.empty()) {
+            QJsonArray sends;
+            for (auto& sd : t.sends) sends.append(QJsonObject { { "target", sd.target }, { "level", sd.level } });
+            j["sends"] = sends;
+        }
         QJsonArray fx;
         for (auto& e : t.effects) {
             QJsonObject f;
@@ -393,6 +398,8 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         t.name = j["name"].toString(); t.color = QColor(j["color"].toString());
         t.volume = float(j["volume"].toDouble(0.8)); t.pan = float(j["pan"].toDouble());
         t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt();
+        for (auto sv : j["sends"].toArray())
+            t.sends.push_back({ sv.toObject()["target"].toInt(), float(sv.toObject()["level"].toDouble(0.5)) });
         for (auto fv : j["effects"].toArray()) {
             QJsonObject f = fv.toObject();
             EffectSlot e;
