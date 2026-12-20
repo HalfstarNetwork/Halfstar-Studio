@@ -49,6 +49,23 @@ FetchContent_Declare(miniz
 FetchContent_MakeAvailable(miniz)
 
 # ---------------------------------------------------------------------------
+# RtMidi: MIDI keyboards and controllers (WinMM on Windows, ALSA on Linux)
+# ---------------------------------------------------------------------------
+set(_hs_shared ${BUILD_SHARED_LIBS})
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(RTMIDI_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(RTMIDI_API_JACK OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(rtmidi
+    GIT_REPOSITORY https://github.com/thestk/rtmidi.git
+    GIT_TAG        6.0.0
+    GIT_SHALLOW    ON)
+FetchContent_MakeAvailable(rtmidi)
+set(BUILD_SHARED_LIBS ${_hs_shared} CACHE BOOL "" FORCE)
+if(MSVC)
+    target_compile_options(rtmidi PRIVATE /w)
+endif()
+
+# ---------------------------------------------------------------------------
 # Signalsmith Stretch: high-quality time-stretch / pitch-shift (loops at project tempo)
 # ---------------------------------------------------------------------------
 FetchContent_Declare(signalsmith_stretch

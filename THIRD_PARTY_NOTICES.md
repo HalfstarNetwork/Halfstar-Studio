@@ -9,6 +9,9 @@ Halfstar Studio uses the following components. They are downloaded at build time
 | miniaudio | 0.11.26 | MIT-0 or public domain | https://github.com/mackron/miniaudio |
 | Signalsmith Stretch | 1.4.0 | MIT | https://github.com/Signalsmith-Audio/signalsmith-stretch |
 | Signalsmith Linear | 0.6.4 | MIT | https://github.com/Signalsmith-Audio/linear |
+| RtMidi | 6.0.0 | MIT (with a non-binding notification request) | https://github.com/thestk/rtmidi |
+| miniz | 3.0.2 | MIT | https://github.com/richgel999/miniz |
+| Inter, JetBrains Mono, Fredoka (fonts) | — | SIL Open Font License 1.1 | resources/fonts |
 | LAME | 3.100 | LGPL v2 | https://lame.sourceforge.io |
 | VST3 SDK | 3.8.0 | MIT | https://github.com/steinbergmedia/vst3sdk |
 

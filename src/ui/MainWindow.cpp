@@ -3,6 +3,10 @@
 #include "BrowserPanel.h"
 #include "CommandPalette.h"
 #include "SettingsDialog.h"
+#include "audio/MidiInput.h"
+#include <QComboBox>
+#include <QCheckBox>
+#include <QFormLayout>
 #include "SponsorDialog.h"
 #include "ExportDialog.h"
 #include "InspectorPanel.h"
@@ -64,6 +68,7 @@ MainWindow::MainWindow() {
 
     buildDocks();
     buildMenus();
+    setupMidi();
 
     auto& a = App::get();
     connect(&a, &App::titleChanged, this, &MainWindow::updateTitle);
@@ -283,6 +288,44 @@ void MainWindow::showCommandPalette() {
     for (auto& c : m_extraCommands) cmds.append(c);
     CommandPalette p(cmds, this);
     p.exec();
+}
+
+void MainWindow::setupMidi() {
+    auto& midi = MidiInput::instance();
+    const QString saved = QSettings().value("midi/input").toString();
+    if (QSettings().value("midi/enabled", true).toBool()) {
+        if (!midi.open(saved) && !saved.isEmpty()) midi.open(QString());
+    }
+    SettingsDialog::registerPage(QStringLiteral("MIDI"), [] {
+        auto* page = new QWidget;
+        auto* form = new QFormLayout(page);
+        auto& midi = MidiInput::instance();
+        auto* port = new QComboBox(page);
+        port->addItem(QStringLiteral("None"));
+        port->addItems(midi.ports());
+        port->setCurrentText(midi.currentPort().isEmpty() ? QStringLiteral("None") : midi.currentPort());
+        if (midi.ports().isEmpty()) port->setToolTip(QStringLiteral("No MIDI keyboard detected. Plug it in, then reopen Settings."));
+        QObject::connect(port, &QComboBox::activated, page, [port](int i) {
+            auto& midi = MidiInput::instance();
+            if (i == 0) { midi.close(); QSettings().setValue("midi/enabled", false); return; }
+            QSettings().setValue("midi/enabled", true);
+            midi.open(port->currentText());
+        });
+        form->addRow(QStringLiteral("MIDI keyboard"), port);
+        auto* rec = new QCheckBox(QStringLiteral("Record notes into the pattern while playing"), page);
+        rec->setChecked(midi.recording());
+        QObject::connect(rec, &QCheckBox::toggled, page, [](bool on) { MidiInput::instance().setRecording(on); });
+        form->addRow(QString(), rec);
+        auto* tip = new QLabel(QStringLiteral("The keyboard plays the selected instrument. Recorded notes snap to the "
+                                              "16th grid and loop with the pattern."), page);
+        tip->setWordWrap(true);
+        tip->setProperty("dim", true);
+        form->addRow(QString(), tip);
+        return page;
+    });
+    connect(&midi, &MidiInput::portChanged, this, [](const QString& name) {
+        emit App::get().statusMessage(QStringLiteral("MIDI keyboard connected: %1").arg(name));
+    });
 }
 
 void MainWindow::showEvent(QShowEvent* e) {

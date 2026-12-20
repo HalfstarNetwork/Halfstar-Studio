@@ -1,0 +1,112 @@
+#include "MidiInput.h"
+#include "core/App.h"
+
+#include <QMetaObject>
+#include <QSettings>
+#include <RtMidi.h>
+
+namespace halfstar {
+
+MidiInput& MidiInput::instance() {
+    static MidiInput m;
+    return m;
+}
+
+MidiInput::MidiInput() {
+    try {
+        m_in = std::make_unique<RtMidiIn>();
+        m_in->ignoreTypes(true, true, true); // no sysex, timing or active sensing
+    } catch (...) {
+        m_in.reset();
+    }
+    m_record = QSettings().value("midi/record", false).toBool();
+}
+
+MidiInput::~MidiInput() { close(); }
+
+QStringList MidiInput::ports() const {
+    QStringList l;
+    if (!m_in) return l;
+    try {
+        const unsigned n = m_in->getPortCount();
+        for (unsigned i = 0; i < n; ++i) l << QString::fromStdString(m_in->getPortName(i));
+    } catch (...) {}
+    return l;
+}
+
+bool MidiInput::open(const QString& port) {
+    close();
+    if (!m_in) return false;
+    const QStringList available = ports();
+    int index = port.isEmpty() ? (available.isEmpty() ? -1 : 0) : int(available.indexOf(port));
+    if (index < 0) return false;
+    try {
+        m_in->openPort(unsigned(index));
+        m_in->setCallback(&MidiInput::callback, this);
+    } catch (...) {
+        return false;
+    }
+    m_port = available[index];
+    QSettings().setValue("midi/input", m_port);
+    emit portChanged(m_port);
+    return true;
+}
+
+void MidiInput::close() {
+    if (m_in && m_in->isPortOpen()) {
+        try { m_in->cancelCallback(); m_in->closePort(); } catch (...) {}
+    }
+    m_port.clear();
+    m_held.clear();
+}
+
+void MidiInput::setRecording(bool on) {
+    m_record = on;
+    QSettings().setValue("midi/record", on);
+}
+
+void MidiInput::callback(double, std::vector<unsigned char>* msg, void* user) {
+    if (!msg || msg->size() < 3) return;
+    static_cast<MidiInput*>(user)->handle((*msg)[0], (*msg)[1], (*msg)[2]);
+}
+
+// Runs on the RtMidi thread: playback goes straight to the engine (thread-safe
+// queue); pattern edits are posted to the UI thread.
+void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2) {
+    auto& a = App::get();
+    const int kind = status & 0xf0;
+    const bool on = kind == 0x90 && d2 > 0;
+    const bool off = kind == 0x80 || (kind == 0x90 && d2 == 0);
+    if (!on && !off) return;
+    const int channel = a.selectedChannel();
+    a.engine().liveNote(channel, d1, d2 / 127.f, on);
+    QMetaObject::invokeMethod(this, [this] { emit activity(); }, Qt::QueuedConnection);
+
+    if (!m_record || !a.engine().isPlaying()) return;
+    const double tick = a.engine().positionTicks();
+    if (on) {
+        m_held.push_back({ d1, tick, d2 / 127.f });
+        return;
+    }
+    auto it = std::find_if(m_held.begin(), m_held.end(), [&](const Held& h) { return h.key == d1; });
+    if (it == m_held.end()) return;
+    const Held h = *it;
+    m_held.erase(it);
+    QMetaObject::invokeMethod(&a, [h, tick, channel] {
+        auto& a = App::get();
+        {
+            auto g = a.project().lock();
+            Pattern* p = a.project().pattern(a.currentPattern());
+            if (!p || !a.project().channel(channel)) return;
+            const int len = std::max(1, p->lengthTicks());
+            const int grid = TICKS_PER_STEP;
+            int start = int(std::round(std::fmod(h.startTick, double(len)) / grid)) * grid % len;
+            int length = std::max(grid, int(std::round((tick - h.startTick) / grid)) * grid);
+            p->notes[channel].push_back({ start, length, h.key, h.vel, 1, false });
+        }
+        emit a.patternChanged(a.currentPattern());
+        a.commit(QStringLiteral("Record MIDI"));
+    }, Qt::QueuedConnection);
+}
+
+} // namespace halfstar

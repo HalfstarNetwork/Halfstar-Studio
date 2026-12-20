@@ -1,0 +1,40 @@
+#pragma once
+// MIDI keyboard input (RtMidi). Notes play the selected instrument live; while
+// "record MIDI" is on and the transport plays, they are written into the
+// current pattern, quantized to the piano roll grid.
+#include <QObject>
+#include <QStringList>
+#include <memory>
+
+class RtMidiIn;
+
+namespace halfstar {
+
+class MidiInput : public QObject {
+    Q_OBJECT
+public:
+    static MidiInput& instance();
+    QStringList ports() const;
+    QString currentPort() const { return m_port; }
+    bool open(const QString& port); // empty = first available
+    void close();
+    bool recording() const { return m_record; }
+    void setRecording(bool on);
+
+signals:
+    void portChanged(const QString& name);
+    void activity();
+
+private:
+    MidiInput();
+    ~MidiInput() override;
+    static void callback(double delta, std::vector<unsigned char>* msg, void* user);
+    void handle(unsigned char status, unsigned char d1, unsigned char d2);
+    std::unique_ptr<RtMidiIn> m_in;
+    QString m_port;
+    bool m_record = false;
+    struct Held { int key; double startTick; float vel; };
+    std::vector<Held> m_held;
+};
+
+} // namespace halfstar
