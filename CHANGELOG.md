@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [2026.0.1] — Beta (unreleased)
 
 ### Added
+- Universal tracks: each track is a sequencer row, an arrangement lane and a mixer strip; clips with linked copies; a loop section instead of Pattern/Song modes (older projects are converted)
+- Custom title bar with the menus and the transport; every panel and every instrument is a closable tab (Window menu)
+- Flat light and dark themes that follow the system and switch live
 - Plugin architecture (`Plugins/`): built-in instruments and effects are native VST3 plugins built with the Halfstar Plugin Kit; composition tools, MIDI, MP3 export, sound libraries, presets and templates are plugins that can be turned on and off in *Tools › Plugins*
 - Sound libraries for hip-hop, electronic, pop & R&B, lo-fi and ambient, synthesized from code at build time
 - Starter templates by category and genre: Trap, Drill, Boom bap, Afrobeats, House, Techno, EDM, Pop, R&B, Lo-fi, Ambient, Basic

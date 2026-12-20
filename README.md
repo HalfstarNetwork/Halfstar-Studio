@@ -30,14 +30,18 @@
 
 ## Features
 
-| Panel | What you can do |
+Everything is organized in **tracks**: one track is a row of the Sequencer, a lane of the Arrangement and a strip of the Mixer — no separate patterns, channels and inserts to keep in sync.
+
+| Tab | What you can do |
 |---|---|
-| **Sequencer** | Program drums step by step (16 to 128 steps), rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, multiple patterns |
-| **Piano roll** | Draw melodies and 808 lines, triplet grids, scale highlighting and snapping, slides, ghost notes from other instruments, copy / paste / transpose |
-| **Arrangement** | Place patterns, drop audio loops (automatically stretched to the project tempo), split, duplicate, loop, automation curves |
-| **Mixer** | 16 inserts + master, volume, pan, mute/solo, meters, up to 8 effects per track |
-| **Instrument** | Sampler (with loop slicing), 808 and synth settings, presets |
-| **Browser** | Preview sounds, drag and drop, scan VST3 plugins |
+| **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing |
+| **Piano roll** | Draw melodies and bass lines in a clip, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator |
+| **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes, loop section |
+| **Mixer** | One strip per track plus the master, buses and sends, up to 8 effects per track |
+| **Instruments** | Each instrument opens in its own tab |
+| **Browser** | Sound libraries, preview, drag and drop, VST3 plugins |
+
+Every panel is a tab of the same window, can be closed and brought back from the **Window** menu, and the title bar holds the menus and the transport.
 
 **Sampler** (core): one-shot or sustained, reverse, filter, envelope, "cut itself" for hi-hats, slicing into 4/8/16 parts or by transient detection.
 
@@ -93,11 +97,11 @@ cmake --preset linux && cmake --build --preset linux
 
 ## Getting started
 
-1. **Sequencer**: click cells to place kick, clap and hi-hats. Right-click a hi-hat step to add a *roll*.
-2. **Piano roll**: select the 808 or the melody in the Sequencer, then draw notes.
-3. **Arrangement**: pick a pattern on the left, click in a track to place it, then switch to **Song** mode.
-4. **Mixer**: add effects. The master already has a limiter.
-5. **File › Export**: WAV, MP3 and stems.
+1. **Home**: pick a starter template (or Basic / Empty).
+2. **Sequencer**: click the cells to place kicks, claps and hi-hats on the loop section. Right-click a step to add a *roll*.
+3. **Piano roll**: double-click a clip in the Arrangement to draw melodies and bass lines.
+4. **Arrangement**: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section; turn looping off to play the whole song.
+5. **Mixer**: effects, buses and sends. **File › Export**: WAV, MP3 and stems.
 
 | Shortcut | Action |
 |---|---|
@@ -105,7 +109,7 @@ cmake --preset linux && cmake --build --preset linux
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+S` | Save |
 | `Ctrl+E` | Export |
-| `F5` `F6` `F7` `F9` | Arrangement, Sequencer, Piano roll, Mixer |
+| `F5` `F6` `F7` `F9` `F8` | Arrangement, Sequencer, Piano roll, Mixer, Browser |
 | Bottom letter row | Play the selected instrument (white keys from C, black keys on the row above) |
 | Top letter row | One octave higher |
 
