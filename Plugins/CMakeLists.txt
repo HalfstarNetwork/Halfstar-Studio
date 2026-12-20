@@ -115,9 +115,8 @@ if(TARGET vst3host)
     # plugins load in any host without extra DLLs.
     add_library(halfstar_vst3_kit STATIC
         ${_sdk}/main/pluginfactory.cpp
-        ${_sdk}/vst/vstsinglecomponenteffect.cpp
+        ${_sdk}/vst/vstsinglecomponenteffect.cpp  # also compiles vsteditcontroller.cpp
         ${_sdk}/vst/vstcomponentbase.cpp
-        ${_sdk}/vst/vsteditcontroller.cpp
         ${_sdk}/vst/vstparameters.cpp
         ${_sdk}/vst/vstbus.cpp
         ${_sdk}/vst/vstinitiids.cpp
