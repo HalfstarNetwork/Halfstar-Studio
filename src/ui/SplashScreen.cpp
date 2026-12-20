@@ -42,20 +42,7 @@ QPixmap SplashScreen::render(const QString& status, qreal dpr) {
     // Soft rounded card in the warm dark palette
     QPainterPath card;
     card.addRoundedRect(QRectF(0.5, 0.5, W - 1, H - 1), 18, 18);
-    QLinearGradient bg(0, 0, 0, H);
-    bg.setColorAt(0, QColor(0x1d, 0x1b, 0x21));
-    bg.setColorAt(1, QColor(0x12, 0x11, 0x15));
-    p.fillPath(card, bg);
-    p.save();
-    p.setClipPath(card);
-    // Brand glow in the top-right corner
-    QRadialGradient glow(QPointF(W - 60, -20), 330);
-    QColor a(0xff, 0x5f, 0x8f, 70), b(0x9a, 0x6b, 0xff, 30);
-    glow.setColorAt(0, a);
-    glow.setColorAt(0.5, b);
-    glow.setColorAt(1, Qt::transparent);
-    p.fillRect(QRectF(0, 0, W, H), glow);
-    p.restore();
+    p.fillPath(card, QColor(0x26, 0x27, 0x2b));
     p.setPen(QPen(QColor(255, 255, 255, 22), 1));
     p.drawPath(card);
 
@@ -78,7 +65,7 @@ QPixmap SplashScreen::render(const QString& status, qreal dpr) {
         const int w = QFontMetrics(p.font()).horizontalAdvance(channel.toUpper()) + 16;
         QRectF pill(x, 165, w, 18);
         p.setPen(Qt::NoPen);
-        p.setBrush(Theme::brandGradient(pill.left(), pill.right()));
+        p.setBrush(QColor(0xf2, 0x58, 0x8a));
         p.drawRoundedRect(pill, 9, 9);
         p.setPen(Qt::white);
         p.drawText(pill, Qt::AlignCenter, channel.toUpper());

@@ -25,9 +25,7 @@ protected:
         QPainterPath clip;
         clip.addRoundedRect(QRectF(rect()), 12, 12);
         p.setClipPath(clip);
-        QLinearGradient g = Theme::brandGradient(0, width());
-        p.fillRect(rect(), g);
-        p.fillRect(rect(), QColor(0, 0, 0, 30));
+        p.fillRect(rect(), Theme::c().accent);
         // cup
         const QPointF c(width() / 2.0, height() / 2.0 + 6);
         p.setPen(Qt::NoPen);

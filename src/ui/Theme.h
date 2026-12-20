@@ -46,7 +46,8 @@ public:
     QString mode() const { return m_mode; }
     void apply(const QString& mode);
 
-    // Brand gradient (yellow → pink → violet), horizontal between x0 and x1
+    static bool systemIsDark();
+    // Brand gradient (yellow → pink → violet): only for the logo artwork
     static QLinearGradient brandGradient(qreal x0, qreal x1);
     static QFont uiFont(qreal pt = 9.5, int weight = QFont::Normal);
     static QFont monoFont(qreal pt = 9.5, int weight = QFont::Medium);
@@ -61,7 +62,7 @@ private:
     void loadFonts();
     QString styleSheet() const;
     ThemeColors m_colors;
-    QString m_mode = QStringLiteral("Dark");
+    QString m_mode = QStringLiteral("System");
     bool m_fontsLoaded = false;
 };
 

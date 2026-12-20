@@ -142,10 +142,8 @@ void PluginsDialog::rebuild() {
         auto* tile = new QLabel(d.friendlyName.left(1).toUpper(), card);
         tile->setFixedSize(44, 44);
         tile->setAlignment(Qt::AlignCenter);
-        tile->setStyleSheet(QStringLiteral("QLabel{border-radius:10px;font-size:15pt;font-weight:600;color:%1;"
-                                           "background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 %2,stop:1 %3);}")
-                                .arg(tint.name(), QColor(tint.red(), tint.green(), tint.blue(), 60).name(QColor::HexArgb),
-                                     QColor(tint.red(), tint.green(), tint.blue(), 20).name(QColor::HexArgb)));
+        tile->setStyleSheet(QStringLiteral("QLabel{border-radius:8px;font-size:14pt;font-weight:600;color:%1;background:%2;}")
+                                .arg(tint.name(), QColor(tint.red(), tint.green(), tint.blue(), 45).name(QColor::HexArgb)));
         l->addWidget(tile, 0, Qt::AlignTop);
 
         auto* text = new QVBoxLayout;

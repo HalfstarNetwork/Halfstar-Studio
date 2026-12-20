@@ -63,21 +63,20 @@ public:
         p->setBrush(t.raised);
         p->drawRoundedRect(r, 12, 12);
 
-        // Artwork: soft gradient from the project color, with a waveform-like motif
+        // Artwork: a flat tint with a waveform-like motif
         QRectF art(r.left() + 6, r.top() + 6, r.width() - 12, 92);
         QPainterPath clip;
         clip.addRoundedRect(art, 8, 8);
         p->setClipPath(clip);
         // Each project gets its own pair of brand colors (stable, based on its path)
-        static const QColor brand[] = { QColor("#ffb72b"), QColor("#ff5f8f"), QColor("#9a6bff"), QColor("#5fd0a0"), QColor("#4aa8ff") };
         const uint hsh = qHash(idx.data(PathRole).toString());
-        const QColor c1 = brand[hsh % 5], c2 = brand[(hsh / 5 + 1 + hsh % 4) % 5];
-        QLinearGradient g(art.topLeft(), art.bottomRight());
-        g.setColorAt(0, c1);
-        g.setColorAt(1, c2.darker(t.dark ? 125 : 100));
-        p->fillRect(art, g);
+        const QColor c1 = Project::paletteColor(int(hsh % 12));
+        QColor tint = c1;
+        tint.setAlpha(t.dark ? 70 : 60);
+        p->fillRect(art, t.field);
+        p->fillRect(art, tint);
         p->setPen(Qt::NoPen);
-        p->setBrush(QColor(255, 255, 255, 60));
+        p->setBrush(t.dark ? c1.lighter(120) : c1.darker(110));
         const uint seed = qHash(idx.data(PathRole).toString());
         for (int i = 0; i < 28; ++i) {
             const qreal h = 8 + ((seed >> (i % 24)) & 0x1F) * 1.6 + (i % 4 == 0 ? 14 : 0);
@@ -137,21 +136,24 @@ QPushButton* templateCard(const QString& title, const QString& genre, const QStr
     b->setFixedSize(184, 118);
     b->setToolTip(description);
     const QColor c = categoryColor(category);
-    b->setStyleSheet(QStringLiteral(
-        "QPushButton{border:1px solid %1;border-radius:12px;text-align:left;padding:12px;"
-        "background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 %2,stop:1 %3);}"
-        "QPushButton:hover{border-color:%4;}")
-        .arg(Theme::c().border.name(), QColor(c.red(), c.green(), c.blue(), 70).name(QColor::HexArgb),
-             Theme::c().raised.name(), c.name()));
+    b->setProperty("templateCard", true);
     auto* l = new QVBoxLayout(b);
     l->setContentsMargins(14, 12, 14, 12);
     l->setSpacing(4);
+    auto* bar = new QFrame(b);
+    bar->setFixedSize(22, 3);
+    bar->setAutoFillBackground(true);
+    QPalette bp = bar->palette();
+    bp.setColor(QPalette::Window, c);
+    bar->setPalette(bp);
+    l->addWidget(bar);
     auto* name = new QLabel(title, b);
-    name->setFont(Theme::displayFont(13.5));
+    name->setFont(Theme::displayFont(12, QFont::DemiBold));
     l->addWidget(name);
     if (!genre.isEmpty()) {
         auto* chip = new QLabel(genre.toUpper(), b);
-        chip->setStyleSheet(QStringLiteral("QLabel{color:%1;font-size:7pt;font-weight:600;letter-spacing:0.6px;}").arg(c.name()));
+        chip->setProperty("dim", true);
+        QFont cf = chip->font(); cf.setPointSizeF(7.5); cf.setWeight(QFont::DemiBold); chip->setFont(cf);
         l->addWidget(chip);
     }
     auto* desc = new QLabel(description, b);

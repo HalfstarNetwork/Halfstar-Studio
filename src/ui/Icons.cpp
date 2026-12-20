@@ -73,6 +73,45 @@ void draw(QPainter& p, Id id, const QColor& c) {
         p.drawLine(QPointF(5, 7), QPointF(9, 7));
         if (id == Id::ZoomIn) p.drawLine(QPointF(7, 5), QPointF(7, 9));
         break;
+    case Id::Left: p.drawPolyline(QPolygonF({ { 10, 4 }, { 6, 8 }, { 10, 12 } })); break;
+    case Id::Right: p.drawPolyline(QPolygonF({ { 6, 4 }, { 10, 8 }, { 6, 12 } })); break;
+    case Id::WinMinimize: p.setPen(QPen(c, 1.0)); p.drawLine(QPointF(3.5, 8.5), QPointF(12.5, 8.5)); break;
+    case Id::WinMaximize: p.setPen(QPen(c, 1.0)); p.drawRect(QRectF(3.5, 3.5, 9, 9)); break;
+    case Id::WinRestore:
+        p.setPen(QPen(c, 1.0));
+        p.drawRect(QRectF(3.5, 5.5, 7, 7));
+        p.drawPolyline(QPolygonF({ { 5.5, 5.5 }, { 5.5, 3.5 }, { 12.5, 3.5 }, { 12.5, 10.5 }, { 10.5, 10.5 } }));
+        break;
+    case Id::WinClose:
+        p.setPen(QPen(c, 1.0));
+        p.drawLine(QPointF(3.5, 3.5), QPointF(12.5, 12.5));
+        p.drawLine(QPointF(12.5, 3.5), QPointF(3.5, 12.5));
+        break;
+    case Id::Link:
+        p.drawRoundedRect(QRectF(2, 6, 7, 4.5), 2.2, 2.2);
+        p.drawRoundedRect(QRectF(7, 5.5, 7, 4.5), 2.2, 2.2);
+        break;
+    case Id::Piano:
+        p.drawRoundedRect(QRectF(2.5, 3, 11, 10), 1.5, 1.5);
+        p.drawLine(QPointF(6.2, 8.5), QPointF(6.2, 13)); p.drawLine(QPointF(9.8, 8.5), QPointF(9.8, 13));
+        fill();
+        p.drawRect(QRectF(5.2, 3, 2, 5.5)); p.drawRect(QRectF(8.8, 3, 2, 5.5));
+        break;
+    case Id::Mixer:
+        for (int k = 0; k < 3; ++k) {
+            const qreal x = 4 + k * 4;
+            p.drawLine(QPointF(x, 2.5), QPointF(x, 13.5));
+        }
+        fill();
+        p.drawRoundedRect(QRectF(2.5, 9, 3, 2), 0.8, 0.8);
+        p.drawRoundedRect(QRectF(6.5, 4.5, 3, 2), 0.8, 0.8);
+        p.drawRoundedRect(QRectF(10.5, 7, 3, 2), 0.8, 0.8);
+        break;
+    case Id::Grid:
+        fill();
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < 3; ++x) p.drawRoundedRect(QRectF(2.5 + x * 4, 2.5 + y * 4, 3, 3), 0.7, 0.7);
+        break;
     case Id::Up: p.drawPolyline(QPolygonF({ { 4, 10 }, { 8, 6 }, { 12, 10 } })); break;
     case Id::Down: p.drawPolyline(QPolygonF({ { 4, 6 }, { 8, 10 }, { 12, 6 } })); break;
     case Id::Trash:
