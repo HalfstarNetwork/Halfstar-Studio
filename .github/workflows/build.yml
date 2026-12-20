@@ -30,8 +30,13 @@ jobs:
       - name: Audio export smoke test
         shell: pwsh
         run: |
-          & "build/msvc/bin/Release/Halfstar Studio.exe" --export "$env:RUNNER_TEMP/demo.wav"
-          if (-not (Test-Path "$env:RUNNER_TEMP/demo.wav")) { throw "Export file missing" }
+          # GUI-subsystem executables don't block the shell: wait for the process explicitly
+          $out = "$env:RUNNER_TEMP\demo.wav"
+          $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" `
+                             -ArgumentList "--export", "`"$out`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Export exited with code $($p.ExitCode)" }
+          if (-not (Test-Path $out)) { throw "Export file missing" }
+          "Exported $((Get-Item $out).Length) bytes"
 
       - name: Upload the application
         uses: actions/upload-artifact@v4
