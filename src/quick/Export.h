@@ -9,6 +9,7 @@ class ExportController : public QObject {
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
     Q_PROPERTY(bool mp3Available READ mp3Available CONSTANT)
     Q_PROPERTY(QString lastFile READ lastFile NOTIFY busyChanged)
+    Q_PROPERTY(QString report READ report NOTIFY busyChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
 public:
@@ -16,18 +17,21 @@ public:
     QString folder() const { return m_folder; }
     void setFolder(const QString& f) { if (f != m_folder) { m_folder = f; emit folderChanged(); } }
     bool mp3Available() const;
+    QString report() const { return m_report; }         // loudness of the file, in plain words
     QString lastFile() const { return m_lastFile; }     // the WAV, or the MP3 without one
     Q_INVOKABLE int defaultMp3() const;                 // from the options of the MP3 plugin
     bool busy() const { return m_busy; }
     double progress() const { return m_progress; }
 
     Q_INVOKABLE QString projectTitle() const;
-    Q_INVOKABLE QString scopeText() const;
+    Q_INVOKABLE QString scopeText(int part) const;
     Q_INVOKABLE void browse();
     Q_INVOKABLE void cancel() { m_cancel = true; }
     Q_INVOKABLE void openFolder();
+    Q_INVOKABLE QStringList parts() const;      // whole song, loop section (with its bars)...
+    // part: index in parts(). level: 0 as mixed, 1 highest peak at -1 dB, otherwise a loudness (LUFS)
     // Returns an error message, or an empty string on success
-    Q_INVOKABLE QString run(const QString& name, bool wav, int bits, bool mp3, int kbps, bool stems);
+    Q_INVOKABLE QString run(const QString& name, bool wav, int bits, bool mp3, int kbps, bool stems, int part, double level);
 
 signals:
     void folderChanged();
@@ -36,7 +40,7 @@ signals:
 
 private:
     QString m_folder;
-    QString m_lastFile;
+    QString m_lastFile, m_report;
     bool m_busy = false;
     bool m_cancel = false;
     double m_progress = 0;

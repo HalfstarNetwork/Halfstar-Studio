@@ -16,7 +16,8 @@ HDialog {
         done = false
         error = ""
         nameField.text = exp.projectTitle()
-        scope.text = exp.scopeText()
+        part.model = exp.parts()
+        part.currentIndex = 0
         mp3.checked = exp.mp3Available
     }
 
@@ -38,6 +39,13 @@ HDialog {
         FormLabel { text: "Name" }
         HTextField { id: nameField; Layout.fillWidth: true }
 
+        FormLabel { text: "Part" }
+        HComboBox {
+            id: part
+            Layout.fillWidth: true
+            model: exp.parts()
+            tip: "Part\nThe whole song, or only the bars of the loop section: to send an idea, or to make a loop for another project"
+        }
         FormLabel { text: "Formats" }
         RowLayout {
             HCheckBox { id: wav; text: "WAV (studio quality)"; tip: "WAV\nThe full quality, for distribution and mastering"; checked: true }
@@ -55,10 +63,20 @@ HDialog {
         }
         Item { implicitWidth: 1 }
         HCheckBox { id: stems; text: "Stems — one WAV file per track"; tip: "Stems\nTo mix elsewhere, or to send to someone who will" }
+        FormLabel { text: "Level" }
+        HComboBox {
+            id: level
+            readonly property var values: [0, -14, -9, 1]
+            Layout.fillWidth: true
+            enabled: wav.checked || mp3.checked
+            model: ["As mixed", "Streaming · −14 LUFS (Spotify, YouTube…)", "Loud · −9 LUFS (clubs, beats)", "As loud as its peaks allow (−1 dB)"]
+            tip: "Level\nThe file is raised or lowered as a whole, never compressed, and its peaks stay under −1 dB. Stems keep the level of the mix"
+        }
     }
     Text {
         id: scope
         visible: !dlg.done
+        text: dlg.visible ? exp.scopeText(part.currentIndex) : ""
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.textDim
@@ -77,7 +95,7 @@ HDialog {
         visible: dlg.error !== "" || dlg.done
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: dlg.done ? "Your files are in " + exp.folder + "." : dlg.error
+        text: dlg.done ? "Your files are in " + exp.folder + "." + (exp.report !== "" ? "\n\n" + exp.report : "") : dlg.error
         color: dlg.done ? Theme.text : "#e5484d"
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize
@@ -106,7 +124,8 @@ HDialog {
             text: exp.busy ? "Exporting… " + Math.round(exp.progress * 100) + " %" : "Export"
             onClicked: {
                 dlg.error = exp.run(nameField.text, wav.checked, [24, 16, 32][bits.currentIndex],
-                                    mp3.checked, [320, 256, 192][kbps.currentIndex], stems.checked)
+                                    mp3.checked, [320, 256, 192][kbps.currentIndex], stems.checked,
+                                    part.currentIndex, level.values[level.currentIndex])
                 dlg.done = dlg.error === ""
             }
         },
