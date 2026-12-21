@@ -75,8 +75,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 3 — Projects you can count on
 
-- [~] Find the sounds that a project is missing, wherever they went
-- [~] Save a project as a template
+- [x] Find the sounds that a project is missing, wherever they went
+- [x] Save a project as a template
 
 ## Later
 
