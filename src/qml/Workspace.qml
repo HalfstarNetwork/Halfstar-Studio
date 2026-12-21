@@ -64,6 +64,8 @@ Item {
     function nextTab(dir) {
         if (tabs.count > 0) current = (current + dir + tabs.count) % tabs.count
     }
+    function searchBrowser() { browserVisible = true; browserPanel.focusSearch() }
+    function showBrowserPage(i) { browserVisible = true; browserPanel.page = i }
     function toggleBrowser() { browserVisible = !browserVisible }
     function resetLayout() {
         tabs.clear()
@@ -101,6 +103,7 @@ Item {
 
     Connections {
         target: Studio
+        function onBrowserPageRequested(page) { ws.showBrowserPage(page) }
         function onPanelRequested(name) { ws.showPanel(name) }
         function onInstrumentRequested(trackId, name) { ws.openInstrument(trackId, name) }
         function onTabSwipe(dir) { ws.nextTab(dir) }
@@ -116,6 +119,7 @@ Item {
         }
 
         BrowserPanel {
+            id: browserPanel
             visible: ws.browserVisible
             T.SplitView.preferredWidth: 260
             T.SplitView.minimumWidth: 180

@@ -180,6 +180,7 @@ signals:
     void projectInfoRequested(const QString& path);
     void tabSwipe(int direction);   // three-finger swipe: +1 next tab, -1 previous   // a QML dialog to open ("export", "settings"...)
     void newProjectRequested();
+    void browserPageRequested(int page);
     void panelRequested(const QString& name);
     void instrumentRequested(int trackId, const QString& name);
     void projectOpened();

@@ -57,6 +57,7 @@ T.MenuBar {
         id: windowMenu
         title: "&Window"
         T.Action { text: "Browser"; shortcut: "F8"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.browserVisible : false; onTriggered: menuBar.workspace.toggleBrowser() }
+        T.Action { text: "Search sounds and instruments"; shortcut: "Ctrl+F"; onTriggered: menuBar.workspace.searchBrowser() }
         T.Action { text: "Arrangement"; shortcut: "F5"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("arrangement") >= 0 : false; onTriggered: menuBar.workspace.showPanel("arrangement") }
         T.Action { text: "Sequencer"; shortcut: "F6"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("sequencer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("sequencer") }
         T.Action { text: "Piano roll"; shortcut: "F7"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("pianoroll") >= 0 : false; onTriggered: menuBar.workspace.showPanel("pianoroll") }

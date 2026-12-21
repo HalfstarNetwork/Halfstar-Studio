@@ -323,6 +323,8 @@ int main(int argc, char* argv[]) {
             if (selected) a.selectTrack(selected);
         }
         if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) emit studio->panelRequested(args[pi + 1]);
+        // --browser <0|1|2>: page of the Browser (screenshots)
+        if (const int bi = int(args.indexOf(QStringLiteral("--browser"))); bi > 0 && bi + 1 < args.size()) emit studio->browserPageRequested(args[bi + 1].toInt());
         if (args.contains(QStringLiteral("--instrument"))) {
             auto& a = halfstar::App::get();
             int id = selected;
