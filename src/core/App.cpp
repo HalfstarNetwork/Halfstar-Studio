@@ -197,6 +197,7 @@ void App::step(const QByteArray& from, const QByteArray& to) {
     fixSelection();
     m_modified = true;
     notifyChanged(true);
+    emit notesChanged(0);
     emit historyChanged();
     emit titleChanged();
 }

@@ -21,7 +21,8 @@ std::vector<Note> arpeggiate(const std::vector<Note>& notes, ArpMode mode, int r
 // Random velocity and timing variations (amount 0..1), deterministic for a seed
 void humanize(std::vector<Note>& notes, float velocityAmount, int timingTicks, unsigned seed);
 // Moves note starts toward the grid (strength 0..1)
-void quantize(std::vector<Note>& notes, int gridTicks, float strength = 1.f);
+// length: of the pattern, whose end is its start again (0: no end)
+void quantize(std::vector<Note>& notes, int gridTicks, float strength = 1.f, int length = 0);
 // Extends each note up to the next one (smooth 808 lines and pads)
 void legato(std::vector<Note>& notes);
 

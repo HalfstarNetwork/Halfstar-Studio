@@ -31,7 +31,7 @@ public:
         x.noteTools.push_back({ QStringLiteral("Humanize velocities"), QStringLiteral("Humanize"), true,
                                 [](std::vector<Note>& n, const NoteToolContext& c) { music::humanize(n, 0.7f, 0, c.seed); } });
         x.noteTools.push_back({ QStringLiteral("Quantize to grid"), QStringLiteral("Quantize"), false,
-                                [](std::vector<Note>& n, const NoteToolContext& c) { music::quantize(n, c.gridTicks); } });
+                                [](std::vector<Note>& n, const NoteToolContext& c) { music::quantize(n, c.gridTicks, 1.f, c.lengthTicks); } });
         x.noteTools.push_back({ QStringLiteral("Legato (fill gaps)"), QStringLiteral("Legato"), false,
                                 [](std::vector<Note>& n, const NoteToolContext&) { music::legato(n); } });
 

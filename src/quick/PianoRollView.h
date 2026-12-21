@@ -83,6 +83,7 @@ public:
     void centerOnNotes();   // or around middle C for an empty clip
 
     // Runs fn on the selected notes (or all notes when nothing is selected)
+    void notesEdited();         // tells the others, and keeps our selection
     void editNotes(const QString& label, const std::function<void(std::vector<Note>&)>& fn);
     void importNotes(int formatIndex);
     void exportNotes(int formatIndex);
@@ -109,6 +110,7 @@ protected:
     void geometryChange(const QRectF& n, const QRectF& o) override;
 
 private:
+    bool m_ownEdit = false;
     enum class Drag { None, Move, Resize, Select, Erase, Keyboard, Seek };
     void refresh() { update(); emit selectionChanged(); }
     int noteAt(const QPointF& p, bool* nearRightEdge = nullptr) const;

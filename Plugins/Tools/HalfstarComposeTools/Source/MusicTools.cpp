@@ -98,11 +98,13 @@ void humanize(std::vector<Note>& notes, float velocityAmount, int timingTicks, u
     }
 }
 
-void quantize(std::vector<Note>& notes, int gridTicks, float strength) {
+void quantize(std::vector<Note>& notes, int gridTicks, float strength, int length) {
     if (gridTicks <= 1) return;
     for (Note& n : notes) {
         const int target = int(std::round(double(n.start) / gridTicks)) * gridTicks;
+        const int from = n.start;
         n.start = n.start + int(std::round((target - n.start) * strength));
+        if (length > 0 && from < length && n.start >= length) n.start -= length;
     }
 }
 
