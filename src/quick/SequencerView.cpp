@@ -64,43 +64,12 @@ QSize SequencerView::contentSize() const {
     return { int(stepX(steps())) + 12, RULER_H + int(m_tracks.size() + 1) * ROW_H + 8 };   // + the "Add track" row
 }
 
-QString SequencerView::sectionText() const {
-    auto& p = App::get().project();
-    auto g = p.lock();
-    const int first = p.loopStart / TICKS_PER_BAR + 1;
-    const int bars = std::max(1, (p.loopEnd - p.loopStart) / TICKS_PER_BAR);
-    return bars == 1 ? QStringLiteral("Bar %1").arg(first) : QStringLiteral("Bars %1 – %2").arg(first).arg(first + bars - 1);
-}
-int SequencerView::lengthBars() const {
-    auto& p = App::get().project();
-    auto g = p.lock();
-    return std::max(1, (p.loopEnd - p.loopStart) / TICKS_PER_BAR);
-}
 double SequencerView::swing() const {
     auto& a = App::get();
     auto g = a.project().lock();
     if (const Clip* c = a.project().noteClipAt(a.selectedTrack(), a.project().loopStart))
         if (const Pattern* pat = a.project().pattern(c->patternId)) return pat->swing;
     return 0;
-}
-
-void SequencerView::moveSection(int dir) {
-    auto& a = App::get();
-    {
-        auto g = a.project().lock();
-        const int len = a.project().loopEnd - a.project().loopStart;
-        const int start = std::max(0, a.project().loopStart + dir * len);
-        a.project().loopStart = start;
-        a.project().loopEnd = start + len;
-    }
-    emit a.projectChanged();
-}
-
-void SequencerView::setLengthBars(int bars) {
-    auto& a = App::get();
-    { auto g = a.project().lock(); a.project().loopEnd = a.project().loopStart + std::max(1, bars) * TICKS_PER_BAR; }
-    emit a.projectChanged();
-    a.commit(QStringLiteral("Loop section"));
 }
 
 void SequencerView::setSwing(double v, bool commit) {
@@ -210,16 +179,10 @@ bool SequencerView::setStep(int row, int step, bool on) {
     if (row < 0 || step < 0) return false;
     auto& a = App::get();
     const int trackId = m_tracks[size_t(row)];
-    int clipId = 0;
-    {
-        auto g = a.project().lock();
-        Clip* c = a.project().noteClipAt(trackId, a.project().loopStart + step * TICKS_PER_STEP);
-        clipId = c ? c->id : 0;
-    }
-    if (!clipId) {
-        if (!on) return false;
-        clipId = a.clipForSection(trackId, true); // a new clip over the loop section
-    }
+    int start;
+    { auto g = a.project().lock(); start = a.project().loopStart; }
+    const int clipId = a.clipAtTick(trackId, start + step * TICKS_PER_STEP, on); // a new clip where the section is empty
+    if (!clipId) return false;
     auto g = a.project().lock();
     Clip* c = a.project().clip(clipId);
     Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;

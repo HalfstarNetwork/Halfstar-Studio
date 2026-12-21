@@ -910,7 +910,7 @@ void ArrangementView::canvasDoubleClick(QMouseEvent* e) {
         id = clipAt(pt);
         if (Clip* c = a.project().clip(id)) type = c->type;
     }
-    if (id >= 0 && type == ClipType::Notes) a.openPianoRoll(id);
+    if (id >= 0 && type == ClipType::Notes) a.openPianoRoll(id, int(tickAt(pt.x())));
 }
 
 void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {

@@ -74,6 +74,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a, &App::statusMessage, this, [this](const QString& m) { setStatus(m, 8000); });
     connect(&a.engine(), &AudioEngine::transportChanged, this, &Studio::transportChanged);
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] { setStatus(QStringLiteral("Recording added to the audio track.")); });
+    connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
     connect(&a, &App::instrumentRequested, this, [this](int id) {
         auto& p = App::get().project();
         QString name;
@@ -224,10 +225,9 @@ void Studio::capture() {
     }
     a.notifyChanged(false);
     emit a.notesChanged(0);
-    a.selectClip(clipId);
     a.commit(QStringLiteral("Capture"));
     setStatus(QStringLiteral("Captured %1 notes into a clip at bar %2.").arg(notes.size()).arg(bar));
-    emit panelRequested(QStringLiteral("pianoroll"));
+    a.openPianoRoll(clipId);
 }
 
 void Studio::renameTrack() { halfstar::renameTrack(App::get().selectedTrack()); }

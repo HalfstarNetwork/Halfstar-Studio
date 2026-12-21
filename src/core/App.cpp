@@ -1,4 +1,5 @@
 #include "App.h"
+#include "Section.h"
 #include "Extensions.h"
 #include "ProjectStore.h"
 
@@ -69,26 +70,35 @@ void App::fixSelection() {
     if (!m_project.track(m_selectedTrack))
         m_selectedTrack = m_project.tracks.empty() ? MASTER_ID : m_project.tracks.front().id;
     if (m_selectedClip && !m_project.clip(m_selectedClip)) m_selectedClip = 0;
-    if (!m_selectedClip) {
-        // First note clip of the selected track, if any
-        for (auto& c : m_project.clips)
-            if (c.type == ClipType::Notes && c.track == m_selectedTrack) { m_selectedClip = c.id; break; }
-    }
 }
 
 int App::clipForSection(int trackId, bool create) {
+    int start;
+    { auto g = m_project.lock(); start = m_project.loopStart; }
+    return clipAtTick(trackId, start, create);
+}
+
+int App::clipAtTick(int trackId, int tick, bool create) {
     int id = 0;
+    bool created = false;
+    { auto g = m_project.lock(); id = section::clipAt(m_project, trackId, tick, create, &created); }
+    if (created) notifyChanged(false);
+    return id;
+}
+
+void App::openPianoRoll(int clipId, int tick) {
+    int track;
     {
         auto g = m_project.lock();
-        const Track* t = m_project.track(trackId);
-        if (!t || !t->isInstrument()) return 0;
-        if (Clip* c = m_project.noteClipAt(trackId, m_project.loopStart)) return c->id;
-        if (!create) return 0;
-        const int len = std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
-        id = m_project.addNoteClip(trackId, m_project.loopStart, len, std::min(len, 4 * TICKS_PER_BAR)).id;
+        const Clip* c = m_project.clip(clipId);
+        if (!c || c->type != ClipType::Notes) return;
+        track = c->track;
+        section::focus(m_project, *c, tick);
     }
+    selectTrack(track);
+    selectClip(clipId);
     notifyChanged(false);
-    return id;
+    emit pianoRollRequested();
 }
 
 void App::notifyChanged(bool structural) {

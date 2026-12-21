@@ -7,6 +7,7 @@ import Halfstar.Core
 Rectangle {
     id: panel
     color: Theme.panel
+    onVisibleChanged: if (visible) arr.forceActiveFocus()   // its keys work at once
 
     TrackList { id: tracks }
 

@@ -59,6 +59,8 @@ class Theme : public QObject {
 public:
     static Theme& instance();
     static const ThemeColors& c() { return instance().m_colors; }
+    // Black or white, whichever reads on this colour
+    static QColor inkOn(const QColor& c) { return c.red() * 299 + c.green() * 587 + c.blue() * 114 > 140000 ? QColor(0x1b, 0x1c, 0x1f) : QColor(255, 255, 255); }
     static const Look& look() { return instance().m_look; }
     void setLook(const Look& look);
 

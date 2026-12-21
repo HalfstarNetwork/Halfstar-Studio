@@ -1,6 +1,7 @@
 #pragma once
-// Piano roll (Qt Quick): the notes of the selected clip, with the keyboard
-// pinned to the left; VelocityView is the velocity lane below it.
+// Piano roll (Qt Quick): the notes of the selected track on the section shown by the
+// Sequencer, with the keyboard pinned to the left and the bars at the top; VelocityView
+// is the velocity lane below it. Horizontal positions are ticks of the section.
 #include "CanvasItem.h"
 #include "core/Project.h"
 
@@ -25,6 +26,8 @@ class PianoRollView : public CanvasItem {
     Q_PROPERTY(int scaleIndex READ scaleIndex NOTIFY headerChanged)
     Q_PROPERTY(QString headerText READ headerText NOTIFY headerChanged)
     Q_PROPERTY(bool hasClip READ hasClip NOTIFY headerChanged)
+    Q_PROPERTY(bool hasInstrument READ hasInstrument NOTIFY headerChanged)
+    Q_PROPERTY(bool repeats READ repeats NOTIFY headerChanged)   // the pattern is shorter than what is shown
     Q_PROPERTY(int keysWidth READ keysWidth CONSTANT)
 public:
     explicit PianoRollView(QQuickItem* parent = nullptr);
@@ -32,14 +35,16 @@ public:
 
     static constexpr int KEY_H = 15;
     static constexpr int KEYS_W = 60;
+    static constexpr int RULER_H = 24;
     double pxPerTick = 0.5;
     std::set<int> selection;    // indices into the clip's note list
     int lastLength = TICKS_PER_STEP * 2;
 
     int tickAt(double x) const { return int((x - KEYS_W) / pxPerTick); }
-    int keyAt(double y) const { return 127 - int(y / KEY_H); }
+    int keyAt(double y) const { return 127 - int((y - RULER_H) / KEY_H); }
     double xOf(int tick) const { return KEYS_W + tick * pxPerTick; }
-    double yOf(int key) const { return (127 - key) * KEY_H; }
+    double noteX(const Note& n) const;     // left edge of a note, far away when it is not in the section
+    double yOf(int key) const { return RULER_H + (127 - key) * KEY_H; }
     int keysWidth() const { return KEYS_W; }
 
     int snapIndex() const { return m_snapIndex; }
@@ -64,10 +69,12 @@ public:
     int scaleIndex() const;
     QString headerText() const;
     bool hasClip() const;
+    bool hasInstrument() const;
+    bool repeats() const;
 
     Q_INVOKABLE void setScale(int root, int scale);
     Q_INVOKABLE void zoom(double factor);
-    Q_INVOKABLE void createClip();
+    Q_INVOKABLE void writeRepeats();
     Q_INVOKABLE void showToolsMenu();
     Q_INVOKABLE void ensureVisibleKey(int key);
     void centerOnNotes();   // or around middle C for an empty clip
@@ -95,10 +102,15 @@ protected:
     void geometryChange(const QRectF& n, const QRectF& o) override;
 
 private:
-    enum class Drag { None, Move, Resize, Select, Erase, Keyboard };
+    enum class Drag { None, Move, Resize, Select, Erase, Keyboard, Seek };
     void refresh() { update(); emit selectionChanged(); }
     int noteAt(const QPointF& p, bool* nearRightEdge = nullptr) const;
     std::vector<Note>* notes();
+    void follow();
+    void fitSection();
+    void seekTo(double x);
+    void shiftNotes(std::vector<Note>& list, const std::vector<Note>& from, int shift) const;
+    int m_clip = 0, m_length = 0;   // what was shown last
     void preview(int key, bool on);
     int m_snapIndex = 2;
     bool m_slideMode = false;

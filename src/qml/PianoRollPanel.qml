@@ -1,4 +1,4 @@
-// Piano roll: the notes of the selected clip, with a velocity lane below
+// Piano roll: the selected track on the section of the Sequencer, with a velocity lane below
 import QtQuick
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
@@ -7,6 +7,7 @@ import Halfstar.Core
 Rectangle {
     id: panel
     color: Theme.panel
+    onVisibleChanged: if (visible) roll.forceActiveFocus()   // its keys work at once
     readonly property bool roomy: width > 1230   // labels only when everything still fits
 
     ColumnLayout {
@@ -23,6 +24,16 @@ Rectangle {
                 font.weight: Font.DemiBold
                 Layout.maximumWidth: panel.roomy ? 240 : 130
                 elide: Text.ElideRight
+            }
+            SectionBar {}
+            HButton {
+                visible: roll.repeats
+                text: "Write repeats"
+                iconName: "loop"
+                onClicked: roll.writeRepeats()
+                T.ToolTip.visible: hovered
+                T.ToolTip.delay: 600
+                T.ToolTip.text: "This clip repeats a shorter pattern (lighter notes). Writes them out, to change each bar on its own."
             }
             HButton {
                 text: "Write & edit"
@@ -55,28 +66,12 @@ Rectangle {
                 onActivated: (i) => roll.setScale(roll.scaleRoot, i)
             }
             HCheckBox {
-                text: "In key"
-                checked: roll.snapToScale
-                onToggled: roll.snapToScale = checked
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "New notes always land on notes of the scale"
-            }
-            HCheckBox {
                 text: "Slide"
                 checked: roll.slideMode
                 onToggled: roll.slideMode = checked
                 T.ToolTip.visible: hovered
                 T.ToolTip.delay: 600
                 T.ToolTip.text: "New notes glide from the previous one (808). Double-click a note to toggle."
-            }
-            HCheckBox {
-                text: "Ghosts"
-                checked: roll.ghostNotes
-                onToggled: roll.ghostNotes = checked
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Shows what the other melodic tracks play at the same time"
             }
             Item { implicitWidth: 8; visible: roll.chordNames.length > 0 }
             ToolLabel { text: "Chord"; visible: panel.roomy && roll.chordNames.length > 0 }
@@ -86,6 +81,16 @@ Rectangle {
                 model: ["Chord: off"].concat(roll.chordNames)
                 currentIndex: roll.chordMode + 1
                 onActivated: (i) => roll.chordMode = i - 1
+            }
+            HIconButton {
+                iconName: "gear"
+                tip: "Piano roll options"
+                onClicked: options.popup()
+                HMenu {
+                    id: options
+                    T.Action { text: "Only notes of the scale"; checkable: true; checked: roll.snapToScale; onTriggered: roll.snapToScale = checked }
+                    T.Action { text: "Show the notes of the other tracks"; checkable: true; checked: roll.ghostNotes; onTriggered: roll.ghostNotes = checked }
+                }
             }
             Item { Layout.fillWidth: true }
             HIconButton { iconName: "zoom-out"; tip: "Zoom out"; onClicked: roll.zoom(1 / 1.4) }
@@ -102,7 +107,7 @@ Rectangle {
             // No clip to edit
             Rectangle {
                 anchors.fill: parent
-                visible: !roll.hasClip
+                visible: !roll.hasInstrument
                 color: Theme.panel
                 Column {
                     anchors.centerIn: parent
@@ -110,12 +115,12 @@ Rectangle {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         horizontalAlignment: Text.AlignHCenter
-                        text: "No clip to edit.\nPick a clip in the Arrangement, or create one on the loop section."
+                        text: "No notes on this track.\nPick an instrument in the Sequencer, or add one."
                         color: Theme.textDim
                         font.family: Theme.fontFamily
                         font.pointSize: Theme.fontSize
                     }
-                    HButton { anchors.horizontalCenter: parent.horizontalCenter; primary: true; text: "Create a clip"; onClicked: roll.createClip() }
+                    HButton { anchors.horizontalCenter: parent.horizontalCenter; primary: true; text: "Open the Sequencer"; onClicked: Studio.panelRequested("sequencer") }
                 }
             }
         }

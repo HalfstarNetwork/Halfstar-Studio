@@ -44,7 +44,7 @@ T.MenuBar {
         HMenuSeparator {}
         T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: "Ctrl+E"; onTriggered: Studio.showExport() }
         HMenuSeparator {}
-        T.Action { text: "Quit"; shortcut: "Ctrl+Q"; onTriggered: menuBar.workspace.window.close() }
+        T.Action { text: "Quit"; onTriggered: menuBar.workspace.window.close() }
     }
     HMenu {
         title: "&Edit"

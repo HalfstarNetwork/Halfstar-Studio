@@ -7,6 +7,7 @@ import Halfstar.Core
 Rectangle {
     id: panel
     color: Theme.panel
+    onVisibleChanged: if (visible) seq.forceActiveFocus()   // its keys work at once
 
     TrackList { id: tracks }
 
@@ -16,25 +17,7 @@ Rectangle {
 
         Toolbar {
             Layout.fillWidth: true
-            HIconButton { iconName: "left"; tip: "Previous section"; onClicked: seq.moveSection(-1) }
-            Text {
-                Layout.preferredWidth: 120
-                horizontalAlignment: Text.AlignHCenter
-                text: seq.sectionText
-                color: Theme.text
-                font.family: Theme.fontFamily
-                font.pointSize: Theme.fontSize
-                font.weight: Font.DemiBold
-            }
-            HIconButton { iconName: "right"; tip: "Next section"; onClicked: seq.moveSection(1) }
-            HComboBox {
-                id: lengthBox
-                implicitWidth: 110
-                model: [ { text: "1 bar", bars: 1 }, { text: "2 bars", bars: 2 }, { text: "4 bars", bars: 4 }, { text: "8 bars", bars: 8 } ]
-                textRole: "text"
-                currentIndex: [1, 2, 4, 8].indexOf(seq.lengthBars)
-                onActivated: (i) => seq.setLengthBars(model[i].bars)
-            }
+            SectionBar {}
             Item { implicitWidth: 10 }
             ToolLabel { text: "Swing" }
             HSlider {

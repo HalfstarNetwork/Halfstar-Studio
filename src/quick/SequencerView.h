@@ -11,8 +11,6 @@ namespace halfstar {
 
 class SequencerView : public CanvasItem {
     Q_OBJECT
-    Q_PROPERTY(QString sectionText READ sectionText NOTIFY sectionChanged)
-    Q_PROPERTY(int lengthBars READ lengthBars NOTIFY sectionChanged)
     Q_PROPERTY(double swing READ swing NOTIFY sectionChanged)
     Q_PROPERTY(bool hasGrooves READ hasGrooves CONSTANT)
     Q_PROPERTY(bool empty READ empty NOTIFY sectionChanged)
@@ -29,14 +27,10 @@ public:
     double stepX(int s) const { return HEADER_W + 10 + s * stepW() + (s / 4) * GROUP_GAP + (s / 16) * BAR_GAP; }
 
     QSize contentSize() const override;
-    QString sectionText() const;
-    int lengthBars() const;
     double swing() const;
     bool hasGrooves() const;
     bool empty() const { return m_tracks.empty(); }
 
-    Q_INVOKABLE void moveSection(int dir);
-    Q_INVOKABLE void setLengthBars(int bars);
     Q_INVOKABLE void setSwing(double v, bool commit);
     Q_INVOKABLE void showGrooveMenu();       // drum grooves by style (Grooves plugin)
     Q_INVOKABLE void clearSection();         // empties every row of the section

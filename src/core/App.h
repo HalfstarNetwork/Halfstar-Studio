@@ -26,14 +26,16 @@ public:
     // The selected track (sequencer row, mixer strip, arrangement lane), MASTER_ID for the master
     int selectedTrack() const { return m_selectedTrack; }
     void selectTrack(int id);
-    // The clip shown in the piano roll (0 = none)
+    // The clip picked in the arrangement (0 = none). The Piano roll and the Sequencer show the
+    // selected track on the loop section, whatever is picked here.
     int selectedClip() const { return m_selectedClip; }
     void selectClip(int id);
-    // Asks the main window to show a track's instrument / a clip in the piano roll
+    // Asks the main window to show a track's instrument / the piano roll, moved over a clip
     void openInstrument(int trackId) { selectTrack(trackId); emit instrumentRequested(trackId); }
-    void openPianoRoll(int clipId) { selectClip(clipId); emit pianoRollRequested(clipId); }
+    void openPianoRoll(int clipId, int tick = -1);
     // Note clip of a track at the loop section (created if needed, linked copies untouched)
     int clipForSection(int trackId, bool create);
+    int clipAtTick(int trackId, int tick, bool create);   // the same, anywhere in the section
 
     // --- History (undo / redo) ---
     // Called after every edit the user finishes.
@@ -69,7 +71,7 @@ signals:
     void trackSelected(int id);
     void clipSelected(int id);
     void instrumentRequested(int trackId);
-    void pianoRollRequested(int clipId);
+    void pianoRollRequested();
     void historyChanged();
     void titleChanged();
     void statusMessage(const QString& msg);

@@ -11,6 +11,7 @@ set(HALFSTAR_SOURCES
     tests/PluginSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
+    core/Section.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
@@ -26,6 +27,7 @@ set(HALFSTAR_SOURCES
     quick/Items.cpp
     quick/Controllers.cpp
     quick/CanvasItem.cpp
+    quick/SectionController.cpp
     quick/TrackReorder.cpp
     quick/SequencerView.cpp
     quick/ArrangementView.cpp

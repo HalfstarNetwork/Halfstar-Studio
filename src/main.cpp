@@ -19,6 +19,8 @@
 #include "quick/IconProvider.h"
 #include "quick/Items.h"
 #include "quick/Controllers.h"
+#include "quick/SectionController.h"
+#include "core/Section.h"
 #include "quick/SequencerView.h"
 #include "quick/ArrangementView.h"
 #include "quick/PianoRollView.h"
@@ -289,6 +291,29 @@ int main(int argc, char* argv[]) {
             const double expected = 120.0 * PPQ / 60.0 * 480 / 48000.0; // ticks per callback
             check(wrapped && maxStep < expected * 1.5, "loop playback runs at the right speed");
         }
+        // The section shown by the Sequencer and the Piano roll
+        {
+            Project p;
+            const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Lead")).id;
+            p.loopStart = 4 * TICKS_PER_BAR;
+            p.loopEnd = 8 * TICKS_PER_BAR;
+            // 8 bars from bar 3, repeating 3 bars: bar 5 plays the last bar of the pattern
+            const int clip = p.addNoteClip(track, 2 * TICKS_PER_BAR, 3 * TICKS_PER_BAR, 3 * TICKS_PER_BAR).id;
+            section::SectionClip s;
+            check(section::active(p, track, 0, &s) && s.clip == clip && s.from == 0 && s.to == TICKS_PER_BAR && s.local == 2 * TICKS_PER_BAR, "a clip that began before the section");
+            check(s.viewOf(2 * TICKS_PER_BAR + 24) == 24 && s.patternTickOf(24) == 2 * TICKS_PER_BAR + 24, "section ticks to pattern ticks and back");
+            Note hidden; hidden.start = 0;
+            check(!s.shows(hidden), "notes outside the section are not shown");
+            bool created = false;
+            const int second = section::clipAt(p, track, 6 * TICKS_PER_BAR, true, &created);
+            check(created && p.clip(second)->start == 5 * TICKS_PER_BAR && p.clip(second)->length == 3 * TICKS_PER_BAR, "a new clip fills the empty bars only");
+            check(section::clips(p, track).size() == 2 && section::active(p, track, second, &s) && s.clip == second, "the clip that was clicked is edited");
+            Pattern loop;
+            loop.length = TICKS_PER_BAR;
+            loop.notes = { hidden };
+            section::unroll(loop, 4 * TICKS_PER_BAR);
+            check(loop.length == 4 * TICKS_PER_BAR && loop.notes.size() == 4 && loop.notes[3].start == 3 * TICKS_PER_BAR, "write the repeats of a pattern");
+        }
         // Track list: unique names, and an order that never changes the sound
         {
             a.newProject(QStringLiteral("halfstar.basic"));
@@ -382,6 +407,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Theme", palette);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Params", new halfstar::ParamBridge(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", new halfstar::PluginsController(studio));
         qmlRegisterType<halfstar::StyleSpec>("Halfstar.Style", 1, 0, "Style");
