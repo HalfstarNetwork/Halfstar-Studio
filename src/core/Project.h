@@ -155,6 +155,9 @@ public:
 
     // --- helpers ---
     int newId() { return nextId++; }
+    // Several people editing the same project take their new ids from different ranges.
+    // 0, 0: the whole range, the usual case
+    void setIdRange(int first, int last);
     Track* track(int id);           // MASTER_ID gives the master
     const Track* track(int id) const;
     int trackIndex(int id) const;   // position in `tracks` (-1 for the master / unknown)
@@ -201,6 +204,8 @@ private:
     // number, which is updated to follow the same track
     template <class F> void editTrackList(F edit);
     bool fromJsonV1(const QJsonObject& o, const QString& baseDir); // projects saved before tracks existed
+    void fixNextId();
+    int m_firstId = 0, m_lastId = 0;
     mutable std::recursive_mutex m_mutex;
 };
 

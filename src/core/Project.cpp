@@ -524,6 +524,25 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     }
 }
 
+// Ids stay unique: the next one follows the largest of our range
+void Project::fixNextId() {
+    const bool all = m_lastId <= 0;
+    int maxId = all ? 0 : m_firstId - 1;
+    const auto seen = [&](int id) { if (all || (id >= m_firstId && id <= m_lastId)) maxId = std::max(maxId, id); };
+    for (auto& t : tracks) { seen(t.id); for (auto& e : t.effects) seen(e.uid); }
+    for (auto& e : master.effects) seen(e.uid);
+    for (auto& p : patterns) seen(p.id);
+    for (auto& c : clips) seen(c.id);
+    const bool kept = all || (nextId >= m_firstId && nextId <= m_lastId);
+    nextId = kept ? std::max(nextId, maxId + 1) : maxId + 1;
+}
+
+void Project::setIdRange(int first, int last) {
+    m_firstId = first;
+    m_lastId = last;
+    fixNextId();
+}
+
 bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
     if (o["format"].toString() != "halfstar-studio") return false;
     clear();
@@ -578,13 +597,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         if (std::any_of(tracks.begin(), tracks.begin() + i, same)) tracks[i].name = uniqueTrackName(tracks[i].name, tracks[i].id);
     }
     if (loopEnd <= loopStart) loopEnd = loopStart + TICKS_PER_BAR;
-    // Make sure ids stay unique
-    int maxId = 0;
-    for (auto& t : tracks) { maxId = std::max(maxId, t.id); for (auto& e : t.effects) maxId = std::max(maxId, e.uid); }
-    for (auto& e : master.effects) maxId = std::max(maxId, e.uid);
-    for (auto& p : patterns) maxId = std::max(maxId, p.id);
-    for (auto& c : clips) maxId = std::max(maxId, c.id);
-    nextId = std::max(nextId, maxId + 1);
+    fixNextId();
     ++structureVersion;
     return true;
 }
