@@ -1,0 +1,130 @@
+#include "Pads.h"
+#include "PluginManager.h"
+
+#include <QDir>
+#include <QDirIterator>
+#include <QFileInfo>
+#include <algorithm>
+#include <set>
+
+namespace halfstar::pads {
+
+QString path(const Track& t, int pad) { return pad >= 0 && pad < int(t.padSamples.size()) ? t.padSamples[size_t(pad)] : QString(); }
+
+QString name(const Track& t, int pad) {
+    const QString p = path(t, pad);
+    return p.isEmpty() ? QStringLiteral("Pad %1").arg(pad + 1) : QFileInfo(p).completeBaseName();
+}
+
+bool empty(const Track& t) { return std::all_of(t.padSamples.begin(), t.padSamples.end(), [](const QString& p) { return p.isEmpty(); }); }
+
+int firstFree(const Track& t) {
+    for (int i = 0; i < COUNT; ++i) if (path(t, i).isEmpty()) return i;
+    return -1;
+}
+
+void setSound(Track& t, int pad, const QString& file) {
+    if (pad < 0 || pad >= COUNT) return;
+    t.padSamples.resize(COUNT);
+    t.padSamples[size_t(pad)] = file;
+    const auto& infos = instrumentParams(InstrumentType::DrumPads);
+    if (t.params.size() < infos.size()) t.params = defaultValues(infos);
+    for (const int which : { PadP::Pitch, PadP::Start, PadP::Decay, PadP::Cutoff, PadP::Reverse }) t.params[size_t(param(pad, which))] = infos[size_t(param(pad, which))].def;
+}
+
+void swap(Project& p, int trackId, int a, int b) {
+    Track* t = p.track(trackId);
+    if (!t || !is(*t) || a == b || std::min(a, b) < 0 || std::max(a, b) >= COUNT) return;
+    t->padSamples.resize(COUNT);
+    std::swap(t->padSamples[size_t(a)], t->padSamples[size_t(b)]);
+    for (int i = 0; i < PadP::Count; ++i) std::swap(t->params[size_t(param(a, i))], t->params[size_t(param(b, i))]);
+    std::set<int> patterns;
+    for (Clip& c : p.clips) {
+        if (c.track != trackId) continue;
+        if (c.type == ClipType::Notes) patterns.insert(c.patternId);
+        // the automation of a pad goes with it
+        const QString prefix = QStringLiteral("tr/%1/p/").arg(trackId);
+        if (c.type != ClipType::Automation || !c.paramId.startsWith(prefix)) continue;
+        const int n = c.paramId.mid(prefix.size()).toInt(), pad = n / PadP::Count;
+        if (pad == a || pad == b) c.paramId = prefix + QString::number(param(pad == a ? b : a, n % PadP::Count));
+    }
+    for (QString& id : t->automation) {
+        const QString prefix = QStringLiteral("tr/%1/p/").arg(trackId);
+        if (!id.startsWith(prefix)) continue;
+        const int n = id.mid(prefix.size()).toInt(), pad = n / PadP::Count;
+        if (pad == a || pad == b) id = prefix + QString::number(param(pad == a ? b : a, n % PadP::Count));
+    }
+    for (const int id : patterns)
+        if (Pattern* pat = p.pattern(id))
+            for (Note& n : pat->notes) if (n.key == keyOf(a)) n.key = keyOf(b); else if (n.key == keyOf(b)) n.key = keyOf(a);
+    ++p.structureVersion;
+}
+
+// ---------------------------------------------------------------------------
+// Roles
+// ---------------------------------------------------------------------------
+QString role(const QString& text) {
+    static const QList<std::pair<QString, QString>> words = {
+        { "open hat", "openhat" }, { "openhat", "openhat" }, { "hat", "hat" }, { "kick", "kick" }, { "clap", "clap" }, { "snap", "clap" },
+        { "snare", "snare" }, { "rim", "rim" }, { "shaker", "shaker" }, { "tambourine", "shaker" }, { "log drum", "bass" },
+        { "perc", "perc" }, { "conga", "perc" }, { "bongo", "perc" }, { "cowbell", "perc" }, { "tom", "perc" }, { "woodblock", "perc" },
+        { "metal", "perc" }, { "squeak", "perc" } };
+    const QString n = text.toLower();
+    for (const auto& [word, r] : words) if (n.contains(word)) return r;
+    return {};
+}
+
+int padFor(const Track& t, const QString& wanted) {
+    for (int i = 0; i < COUNT; ++i) if (const QString p = path(t, i); !p.isEmpty() && role(QFileInfo(p).completeBaseName()) == wanted) return i;
+    return -1;
+}
+
+// ---------------------------------------------------------------------------
+// Kits
+// ---------------------------------------------------------------------------
+// One-shot drums of a pack, in alphabetical order
+static QStringList drumsOf(const PluginDescriptor& d) {
+    QStringList l;
+    QDirIterator it(d.contentDir(QStringLiteral("Sounds")), { QStringLiteral("*.wav"), QStringLiteral("*.flac"), QStringLiteral("*.ogg"), QStringLiteral("*.mp3") }, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString f = it.next(), rel = f.mid(d.contentDir(QStringLiteral("Sounds")).size()).toLower();
+        if (!rel.contains(QLatin1String("loop")) && !rel.contains(QLatin1String("bpm")) && !rel.contains(QLatin1String("reverse"))) l << f;
+    }
+    l.sort(Qt::CaseInsensitive);
+    return l;
+}
+
+QList<Kit> kits() {
+    QList<Kit> out;
+    for (const auto* d : PluginManager::instance().providers(QStringLiteral("sounds"))) {
+        std::set<QString> roles;
+        for (const QString& f : drumsOf(*d)) roles.insert(role(QFileInfo(f).completeBaseName()));
+        if (roles.count("kick") && roles.count("hat") && (roles.count("snare") || roles.count("clap"))) out << Kit { d->name, d->friendlyName };
+    }
+    return out;
+}
+
+void loadKit(Track& t, const QString& plugin) {
+    const auto* d = PluginManager::instance().find(plugin);
+    if (!d) return;
+    QStringList left = drumsOf(*d);
+    auto take = [&](const std::function<bool(const QString&)>& fits) {
+        for (int i = 0; i < left.size(); ++i) if (fits(QFileInfo(left[i]).completeBaseName())) return left.takeAt(i);
+        return QString();
+    };
+    auto as = [](const char* r) { return [r = QString::fromLatin1(r)](const QString& n) { return role(n) == r; }; };
+    auto called = [](const char* w) { return [w = QString::fromLatin1(w)](const QString& n) { return n.contains(w, Qt::CaseInsensitive); }; };
+    t.params = defaultValues(instrumentParams(InstrumentType::DrumPads));
+    t.padSamples.assign(COUNT, QString());
+    // The places of General MIDI, from C3 up: kick, rim, snare, clap, snare 2...
+    const std::pair<int, std::function<bool(const QString&)>> places[] = {
+        { 0, as("kick") }, { 1, as("rim") }, { 2, as("snare") }, { 3, as("clap") }, { 6, as("hat") }, { 10, as("openhat") },
+        { 13, called("crash") }, { 15, called("ride") }, { 8, as("shaker") }, { 4, as("snare") }, { 5, as("perc") }, { 7, as("perc") },
+        { 9, as("kick") }, { 11, as("clap") }, { 12, as("kick") }, { 14, as("perc") } };
+    for (const auto& [pad, fits] : places) t.padSamples[size_t(pad)] = take(fits);
+    t.params[size_t(param(6, PadP::Level))] = t.params[size_t(param(10, PadP::Level))] = 0.6f;
+    // An open hi-hat is closed by the other one
+    t.params[size_t(param(6, PadP::Choke))] = t.params[size_t(param(10, PadP::Choke))] = 1;
+}
+
+} // namespace halfstar::pads

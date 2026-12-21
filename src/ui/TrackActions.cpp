@@ -5,6 +5,7 @@
 #include "core/App.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
+#include "core/Pads.h"
 #include "core/Presets.h"
 #include "core/Sampling.h"
 
@@ -39,6 +40,7 @@ int defaultKey(int trackId) {
     if (!t || !t->isInstrument()) return 60;
     switch (t->type) {
     case InstrumentType::Sampler: return t->params.size() > size_t(SamplerP::RootKey) ? int(t->params[SamplerP::RootKey]) : 60;
+    case InstrumentType::DrumPads: return pads::keyOf(App::get().selectedPad());
     case InstrumentType::Bass808: return 24 + 12 + p.scaleRoot; // scale root, low octave
     default: return 60 + p.scaleRoot - (p.scaleRoot > 6 ? 12 : 0);
     }
@@ -69,6 +71,8 @@ int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QSt
         if (kind == TrackKind::Instrument) t.params = preset ? defaultValues(instrumentParams(type)) : initialParams(type);
         if (preset) presets::apply(*preset, t.params);
         t.samplePath = samplePath;
+        // Ready to play: an empty grid says nothing to a beginner
+        if (type == InstrumentType::DrumPads) if (const auto kits = pads::kits(); !kits.isEmpty()) pads::loadKit(t, kits.front().plugin);
         if (!pluginPath.isEmpty()) { t.pluginPath = pluginPath; t.pluginName = name; }
         id = t.id;
     }
@@ -141,6 +145,24 @@ int addEffectToTrack(int trackId, const QString& item) {
     return e.uid;
 }
 
+void setPadSound(int trackId, int pad, const QString& item) {
+    auto& a = App::get();
+    const QString file = localPath(item);
+    QString err;
+    if (!file.isEmpty() && !SampleCache::instance().get(file, &err)) { emit a.statusMessage(err); return; }
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(trackId);
+        if (!t || !pads::is(*t)) return;
+        pads::setSound(*t, pad, file);
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.selectTrack(trackId);
+    a.selectPad(pad);
+    a.commit(file.isEmpty() ? QStringLiteral("Empty the pad") : QStringLiteral("Sound of a pad"));
+}
+
 int dropOnTrack(int trackId, const QString& item) {
     auto& a = App::get();
     InstrumentType type = InstrumentType::Sampler;
@@ -159,6 +181,9 @@ int dropOnTrack(int trackId, const QString& item) {
         name = preset->name;
     } else if (item == QStringLiteral("native:Sampler")) {
         name = instrumentName(type);
+    } else if (item == QStringLiteral("native:Drum pads")) {
+        type = InstrumentType::DrumPads;
+        name = instrumentName(type);
     } else if (item.startsWith(QStringLiteral("native:"))) {
         type = instrumentForFeature(QStringLiteral("instrument:") + item.mid(7));
         name = instrumentName(type);
@@ -176,6 +201,13 @@ int dropOnTrack(int trackId, const QString& item) {
         auto g = a.project().lock();
         Track* t = a.project().track(trackId);
         if (!t || !t->isInstrument()) return 0;
+        // A sound goes on a pad: the first free one, or the one being edited
+        if (pads::is(*t) && !sample.isEmpty()) {
+            const int free = pads::firstFree(*t), pad = free < 0 ? a.selectedPad() : free;
+            g.unlock();
+            setPadSound(trackId, pad, sample);
+            return trackId;
+        }
         // A name given by what the track played before changes with it ("Kick 2" counts as "Kick")
         static const QRegularExpression number(QStringLiteral("\\s+\\d+$"));
         auto automatic = [&](const QString& n) {
@@ -188,6 +220,8 @@ int dropOnTrack(int trackId, const QString& item) {
             t->type = type;
             t->params = initialParams(type);
             t->pluginState.clear();
+            t->padSamples.clear();
+            if (type == InstrumentType::DrumPads) if (const auto kits = pads::kits(); !kits.isEmpty()) pads::loadKit(*t, kits.front().plugin);
         }
         if (preset) {
             t->params = defaultValues(instrumentParams(type));
@@ -207,6 +241,7 @@ int dropOnTrack(int trackId, const QString& item) {
 
 void fillAddTrackMenu(QMenu* menu) {
     menu->addAction(QStringLiteral("Sampler (drop a sound on it)"), [] { addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Sampler")); });
+    menu->addAction(QStringLiteral("Drum pads (sixteen sounds on one track)"), [] { addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Drums")); });
     // Every native instrument, from the enabled plugins
     for (const InstrumentType t : nativeInstruments())
         menu->addAction(QStringLiteral("Halfstar ") + instrumentName(t), [t] { addTrack(TrackKind::Instrument, t, instrumentName(t)); });

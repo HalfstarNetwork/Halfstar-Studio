@@ -75,11 +75,18 @@ Rectangle {
                 font.family: Theme.fontFamily
                 font.pointSize: Theme.fontSize - 0.5
             }
-            ParamModules {
-                visible: inst.type !== "vst3"
+            Loader {
+                active: inst.type === "pads"
+                visible: active
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                params: inst.exists && inst.type !== "vst3" ? Params.instrumentParams(inst.typeIndex, inst.prefix) : []
+                sourceComponent: PadsPanel { trackId: panel.trackId; trackColor: inst.color }
+            }
+            ParamModules {
+                visible: inst.type !== "vst3" && inst.type !== "pads"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                params: inst.exists && inst.type !== "vst3" && inst.type !== "pads" ? Params.instrumentParams(inst.typeIndex, inst.prefix) : []
             }
             Text {
                 visible: inst.type === "vst3"

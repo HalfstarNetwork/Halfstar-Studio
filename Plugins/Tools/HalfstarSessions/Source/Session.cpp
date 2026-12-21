@@ -1,5 +1,6 @@
 #include "Session.h"
 
+#include <QRegularExpression>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -23,7 +24,10 @@ static QColor colorOf(int id) {
 // ---------------------------------------------------------------------------
 // Paths <-> references
 // ---------------------------------------------------------------------------
-static bool isSound(const QString& key) { return (key.startsWith(QLatin1String("t/")) && key.endsWith(QLatin1String("/sample"))) || (key.startsWith(QLatin1String("c/")) && key.endsWith(QLatin1String("/audio"))); }
+static bool isSound(const QString& key) {
+    static const QRegularExpression ofTrack(QStringLiteral("^t/[^/]+/(sample|pad\\d+)$"));     // samplers, drum pads
+    return ofTrack.match(key).hasMatch() || (key.startsWith(QLatin1String("c/")) && key.endsWith(QLatin1String("/audio")));
+}
 static bool isPlugin(const QString& key) { return key.startsWith(QLatin1String("t/")) && key.endsWith(QLatin1String("/plugin")); }
 static bool isEffect(const QString& key) { return key.contains(QLatin1String("/fx/")); }
 

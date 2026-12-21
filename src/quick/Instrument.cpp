@@ -61,6 +61,7 @@ QString InstrumentController::type() const {
     case InstrumentType::Bass808: return QStringLiteral("808");
     case InstrumentType::Synth: return QStringLiteral("synth");
     case InstrumentType::Vst3: return QStringLiteral("vst3");
+    case InstrumentType::DrumPads: return QStringLiteral("pads");
     }
     return QStringLiteral("native");
 }
@@ -72,7 +73,7 @@ QString InstrumentController::pluginName() const {
 QString InstrumentController::presetKind() const {
     auto g = App::get().project().lock();
     const Track* t = App::get().project().track(m_track);
-    return t && t->type != InstrumentType::Vst3 ? presets::kindFor(t->type) : QString();
+    return t && t->type != InstrumentType::Vst3 && t->type != InstrumentType::DrumPads ? presets::kindFor(t->type) : QString();
 }
 QString InstrumentController::hint() const {
     auto g = App::get().project().lock();
