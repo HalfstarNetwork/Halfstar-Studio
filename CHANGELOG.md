@@ -5,13 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Sampler: End, Loop (forward, back and forth), Loop start and Crossfade; the waveform zooms, has handles for the start, the end and the loop, and slices are moved, added and deleted by hand
+- Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
+- Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
+- Slice an audio clip to a new sampler track, with the notes that play it back
 - Sessions plugin (off by default): several people on the same project, live. One computer starts a session, the others join with an invitation; everybody edits, hears and undoes their own changes, sounds are sent to those who miss them, messages, avatars in the status bar and on the tracks. Encrypted with a key made from the invitation
 - Hints: hold the mouse on any button, knob, fader or tab to read what it does, in plain words, with its shortcut (Settings › General to turn them off)
 - Settings: the options of every plugin have their page, and a plugin can be turned on or off there
 - A click of the wheel closes tabs, windows and the Browser
 
+### Changed
+- Slices → loop keeps the rhythm of a loop
+- A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
+
 ### Fixed
 - Closing a tab could leave an empty page
+- Switches and lists of instruments and effects did not follow undo and presets
+- A sound cut before its end no longer clicks
+- Another sound on a sampler starts at its beginning, whatever the start of the previous one
 
 ## [2026.0.3] — Beta — 2026-12-21
 
