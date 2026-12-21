@@ -12,6 +12,9 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <locale>
+#include <sstream>
+#include <string>
 
 #ifndef HALFSTAR_PLUGIN_VERSION
 #define HALFSTAR_PLUGIN_VERSION "2026.0.1"
@@ -251,6 +254,49 @@ FUnknown* createKitEffect(void* context) {
 } // namespace
 
 } // namespace halfstar::kit
+
+// ---------------------------------------------------------------------------
+// Self-description: Halfstar Studio reads the parameter table from here, so a
+// plugin works in it (knobs, presets, automation) without any change to the app
+// ---------------------------------------------------------------------------
+static std::string jsonText(const std::string& s) {
+    std::string out = "\"";
+    for (char c : s) {
+        if (c == '"' || c == '\\') out += '\\';
+        out += c;
+    }
+    return out + "\"";
+}
+
+static std::string jsonNumber(float v) {
+    // independent of the C locale (a host may use a decimal comma)
+    std::ostringstream s;
+    s.imbue(std::locale::classic());
+    s.precision(9);
+    s << v;
+    return s.str();
+}
+
+extern "C" SMTG_EXPORT_SYMBOL const char* halfstarPluginDescription() {
+    static const std::string json = [] {
+        const auto defs = halfstar::kit::moduleDefinitions();
+        std::string o = "{\"name\":" + jsonText(defs.empty() ? std::string() : defs.front().name) + ",\"params\":[";
+        if (!defs.empty()) {
+            bool first = true;
+            for (const auto& p : defs.front().params()) {
+                o += first ? "{" : ",{";
+                first = false;
+                o += "\"name\":" + jsonText(p.name) + ",\"min\":" + jsonNumber(p.min) + ",\"max\":" + jsonNumber(p.max) +
+                     ",\"default\":" + jsonNumber(p.def) + ",\"kind\":" + std::to_string(int(p.kind)) +
+                     ",\"unit\":" + jsonText(p.unit) + ",\"group\":" + jsonText(p.group) + ",\"choices\":[";
+                for (size_t i = 0; i < p.choices.size(); ++i) o += (i ? "," : "") + jsonText(p.choices[i]);
+                o += "]}";
+            }
+        }
+        return o + "]}";
+    }();
+    return json.c_str();
+}
 
 // ---------------------------------------------------------------------------
 // Module factory

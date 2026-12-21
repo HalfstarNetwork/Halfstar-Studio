@@ -20,6 +20,7 @@ struct PluginDescriptor {
     QString bundle;        // VST3: bundle name in Binaries/
     QStringList provides;  // "effect:Reverb", "tool:chords", "templates", "sounds", "presets"...
     QStringList genres;    // Content: genres it is made for
+    QString defaultPreset; // Instruments and effects: preset loaded when one is added
     QString soundCategory; // Sound libraries: "Drum kits", "Textures"...
     bool enabledByDefault = true;
     bool builtIn = true;   // shipped with Halfstar Studio
@@ -45,6 +46,7 @@ public:
     QList<const PluginDescriptor*> providers(const QString& feature) const;
     // Native VST3 bundle providing e.g. "effect:Reverb" (empty if missing or disabled)
     QString nativeBundle(const QString& feature) const;
+    QString defaultPreset(const QString& feature) const;
 
     bool isEnabledSetting(const QString& name) const; // saved state (next launch)
     void setEnabled(const QString& name, bool on);

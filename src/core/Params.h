@@ -53,8 +53,12 @@ struct ParamInfo {
     QString format(float v) const;
 };
 
+// The values below are the types the core knows by name. Every other native plugin gets a
+// value from NATIVE_TYPE_BASE up at run time (see instrumentForFeature): it describes its own
+// parameters, so adding one never touches the core. Projects store such plugins by feature.
+constexpr int NATIVE_TYPE_BASE = 1000;
 enum class InstrumentType { Sampler = 0, Bass808 = 1, Synth = 2, Vst3 = 3 };
-// Values are stored in projects: add new types at the end (before Count)
+// Values are stored in projects: never reorder them
 enum class EffectType { EQ = 0, Compressor, Reverb, Delay, Saturation, Filter, Limiter, Chorus, Vst3, PitchCorrect, Count };
 
 const std::vector<ParamInfo>& instrumentParams(InstrumentType t);
@@ -65,6 +69,15 @@ QString effectName(EffectType t);
 QString nativeProvides(InstrumentType t);
 QString nativeProvides(EffectType t);
 bool isNative(InstrumentType t); // provided by a native VST3 plugin
+// Type of a feature ("instrument:Keys", "effect:Pump"). A plugin that is missing or turned off
+// still gets a type (without parameters), so projects using it keep their settings.
+InstrumentType instrumentForFeature(const QString& feature);
+EffectType effectForFeature(const QString& feature);
+inline bool isDynamic(InstrumentType t) { return int(t) >= NATIVE_TYPE_BASE; }
+inline bool isDynamic(EffectType t) { return int(t) >= NATIVE_TYPE_BASE; }
+// Every native instrument / effect of the enabled plugins, in menu order
+std::vector<InstrumentType> nativeInstruments();
+std::vector<EffectType> nativeEffects();
 std::vector<ParamInfo> fromSpecs(const kit::ParamTable& t);
 std::vector<float> defaultValues(const std::vector<ParamInfo>& infos);
 

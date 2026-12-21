@@ -11,6 +11,7 @@
     "EnabledByDefault": true,
     "Type": "VST3",
     "Bundle": "Halfstar Synth.vst3",
+    "DefaultPreset": "Pluck",
     "Provides": [
         "instrument:Synth"
     ]

@@ -61,7 +61,7 @@ QString InstrumentController::type() const {
     case InstrumentType::Synth: return QStringLiteral("synth");
     case InstrumentType::Vst3: return QStringLiteral("vst3");
     }
-    return {};
+    return QStringLiteral("native");
 }
 QString InstrumentController::pluginName() const {
     auto g = App::get().project().lock();

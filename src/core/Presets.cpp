@@ -29,6 +29,8 @@ static QString favKey(const QString& kind, const QString& name) { return kind + 
 static const std::vector<ParamInfo>* paramsFor(const QString& kind) {
     for (auto t : { InstrumentType::Sampler, InstrumentType::Bass808, InstrumentType::Synth })
         if (instrumentName(t) == kind) return &instrumentParams(t);
+    for (auto t : nativeInstruments()) if (instrumentName(t) == kind) return &instrumentParams(t);
+    for (auto t : nativeEffects()) if (effectName(t) == kind) return &effectParams(t);
     for (int i = 0; i < int(EffectType::Count); ++i)
         if (effectName(EffectType(i)) == kind) return &effectParams(EffectType(i));
     return nullptr;

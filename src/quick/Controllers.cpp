@@ -31,7 +31,7 @@ static QVariantList describe(const std::vector<ParamInfo>& infos, const QString&
 }
 
 QVariantList ParamBridge::effectParams(int type, const QString& prefix) const {
-    if (type < 0 || type >= int(EffectType::Count) || EffectType(type) == EffectType::Vst3) return {};
+    if (type < 0 || EffectType(type) == EffectType::Vst3) return {};
     return describe(halfstar::effectParams(EffectType(type)), prefix);
 }
 QVariantList ParamBridge::instrumentParams(int type, const QString& prefix) const {
@@ -207,6 +207,8 @@ void MixerController::addEffect(int type) {
         e.uid = uid = a.project().newId();
         e.type = et;
         e.params = defaultValues(effectParams(et));
+        const QString preset = PluginManager::instance().defaultPreset(nativeProvides(et));
+        if (!preset.isEmpty()) presets::applyNamed(presets::kindFor(et), preset, e.params);
         if (et == EffectType::PitchCorrect) {
             // Start in the project's key
             e.params[PitchP::Key] = float(a.project().scaleRoot);
@@ -230,13 +232,8 @@ void MixerController::addEffect(int type) {
 
 void MixerController::showAddEffectMenu() {
     QMenu menu;
-    for (int i = 0; i < int(EffectType::Count); ++i) {
-        const EffectType et = EffectType(i);
-        if (et == EffectType::Vst3) continue;
-        // Only the effects whose plugin is installed and enabled
-        if (PluginManager::instance().nativeBundle(nativeProvides(et)).isEmpty()) continue;
-        menu.addAction(effectName(et), [this, i] { addEffect(i); });
-    }
+    // Every native effect, from the enabled plugins
+    for (const EffectType et : nativeEffects()) menu.addAction(effectName(et), [this, et] { addEffect(int(et)); });
     menu.addSeparator();
     menu.addAction(QStringLiteral("VST3 plugin…"), [this] {
         auto& a = App::get();

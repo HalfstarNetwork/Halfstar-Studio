@@ -33,13 +33,20 @@ QString trackKindLabel(const Track& t) {
     }
 }
 
+std::vector<float> initialParams(InstrumentType type) {
+    std::vector<float> v = defaultValues(instrumentParams(type));
+    const QString preset = PluginManager::instance().defaultPreset(nativeProvides(type));
+    if (!preset.isEmpty()) presets::applyNamed(presets::kindFor(type), preset, v);
+    return v;
+}
+
 int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QString& samplePath, const QString& pluginPath) {
     auto& a = App::get();
     int id;
     {
         auto g = a.project().lock();
         Track& t = a.project().addTrack(kind, type, name);
-        if (type == InstrumentType::Synth) presets::applyNamed(QStringLiteral("Synth"), QStringLiteral("Pluck"), t.params);
+        if (kind == TrackKind::Instrument) t.params = initialParams(type);
         t.samplePath = samplePath;
         if (!pluginPath.isEmpty()) { t.pluginPath = pluginPath; t.pluginName = name; }
         id = t.id;
@@ -70,10 +77,9 @@ int dropOnTrack(int trackId, const QString& item) {
     if (isSoundItem(item)) {
         sample = localPath(item);
         name = QFileInfo(sample).completeBaseName().left(24);
-    } else if (item == QStringLiteral("native:Synth")) {
-        type = InstrumentType::Synth; name = QStringLiteral("Synth");
-    } else if (item == QStringLiteral("native:808")) {
-        type = InstrumentType::Bass808; name = QStringLiteral("808");
+    } else if (item.startsWith(QStringLiteral("native:"))) {
+        type = instrumentForFeature(QStringLiteral("instrument:") + item.mid(7));
+        name = instrumentName(type);
     } else if (item.startsWith(QStringLiteral("vst3:"))) {
         type = InstrumentType::Vst3;
         const QStringList parts = item.mid(5).split(QLatin1Char('|'));
@@ -88,14 +94,12 @@ int dropOnTrack(int trackId, const QString& item) {
         auto g = a.project().lock();
         Track* t = a.project().track(trackId);
         if (!t || !t->isInstrument()) return 0;
-        const bool keepName = !(t->name == QStringLiteral("Sampler") || t->name == QStringLiteral("Synth") ||
-                                t->name == QStringLiteral("808") || t->name == t->pluginName ||
+        const bool keepName = !(t->name == instrumentName(t->type) || t->name == t->pluginName ||
                                 QFileInfo(t->samplePath).completeBaseName().left(24) == t->name);
         if (t->type != type) {
             // another instrument: fresh settings for it, the clips stay
             t->type = type;
-            t->params = defaultValues(instrumentParams(type));
-            if (type == InstrumentType::Synth) presets::applyNamed(QStringLiteral("Synth"), QStringLiteral("Pluck"), t->params);
+            t->params = initialParams(type);
             t->pluginState.clear();
         }
         t->samplePath = sample;
@@ -113,12 +117,10 @@ int dropOnTrack(int trackId, const QString& item) {
 }
 
 void fillAddTrackMenu(QMenu* menu) {
-    auto& plugins = PluginManager::instance();
     menu->addAction(QStringLiteral("Sampler (drop a sound on it)"), [] { addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Sampler")); });
-    if (!plugins.nativeBundle(nativeProvides(InstrumentType::Synth)).isEmpty())
-        menu->addAction(QStringLiteral("Halfstar Synth"), [] { addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth")); });
-    if (!plugins.nativeBundle(nativeProvides(InstrumentType::Bass808)).isEmpty())
-        menu->addAction(QStringLiteral("Halfstar 808"), [] { addTrack(TrackKind::Instrument, InstrumentType::Bass808, QStringLiteral("808")); });
+    // Every native instrument, from the enabled plugins
+    for (const InstrumentType t : nativeInstruments())
+        menu->addAction(QStringLiteral("Halfstar ") + instrumentName(t), [t] { addTrack(TrackKind::Instrument, t, instrumentName(t)); });
     menu->addSeparator();
     menu->addAction(QStringLiteral("Audio track (recording, loops)"), [] { addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Audio")); });
     menu->addAction(QStringLiteral("Bus (shared effects, groups)"), [] { addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus")); });

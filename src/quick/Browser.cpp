@@ -199,8 +199,7 @@ void BrowserModel::addPlugin(int i) {
     const QVariantMap m = m_plugins[i].toMap();
     if (!m.value("instrument").toBool()) return;
     const QString native = m.value("native").toString();
-    if (native == QStringLiteral("Synth")) addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth"));
-    else if (native == QStringLiteral("808")) addTrack(TrackKind::Instrument, InstrumentType::Bass808, QStringLiteral("808"));
+    if (!native.isEmpty()) dropOnTrack(0, QStringLiteral("native:") + native);
     else BrowserPanel::addPluginChannel(m.value("path").toString(), m.value("name").toString());
 }
 

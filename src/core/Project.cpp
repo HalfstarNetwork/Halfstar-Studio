@@ -251,7 +251,9 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
     QJsonArray fx;
     for (auto& e : effects) {
         QJsonObject f;
-        f["uid"] = e.uid; f["type"] = int(e.type); f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
+        f["uid"] = e.uid; f["type"] = int(e.type);
+        if (isDynamic(e.type)) f["native"] = nativeProvides(e.type); // run-time type: stored by feature
+        f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
         if (!e.pluginPath.isEmpty()) {
             f["plugin"] = e.pluginPath; f["pluginName"] = e.pluginName;
             f["pluginState"] = QString::fromLatin1(e.pluginState.toBase64());
@@ -267,7 +269,8 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
         QJsonObject f = fv.toObject();
         EffectSlot e;
         e.uid = f["uid"].toInt();
-        e.type = EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
+        e.type = f.contains("native") ? effectForFeature(f["native"].toString())
+                                      : EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
         e.bypass = f["bypass"].toBool();
         e.params = floatsFromJson(f["params"], effectParams(e.type));
         e.pluginPath = f["plugin"].toString(); e.pluginName = f["pluginName"].toString();
@@ -337,6 +340,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         j["id"] = t.id; j["name"] = t.name; j["color"] = t.color.name(); j["kind"] = int(t.kind);
         if (t.kind == TrackKind::Instrument) {
             j["instrument"] = int(t.type);
+            if (isDynamic(t.type)) j["native"] = nativeProvides(t.type);
             j["params"] = floatsToJson(t.params);
             if (!t.samplePath.isEmpty()) j["sample"] = relPath(t.samplePath, baseDir);
             if (!t.slicePoints.empty()) j["slices"] = floatsToJson(t.slicePoints);
@@ -399,7 +403,7 @@ static void readCommon(Project& p, const QJsonObject& o) {
 }
 
 static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDir, const char* typeKey) {
-    t.type = InstrumentType(std::clamp(j[typeKey].toInt(), 0, 3));
+    t.type = j.contains("native") ? instrumentForFeature(j["native"].toString()) : InstrumentType(std::clamp(j[typeKey].toInt(), 0, 3));
     t.params = floatsFromJson(j["params"], instrumentParams(t.type));
     t.samplePath = absPath(j["sample"].toString(), baseDir);
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));

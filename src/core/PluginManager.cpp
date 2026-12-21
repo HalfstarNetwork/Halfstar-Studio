@@ -72,6 +72,7 @@ void PluginManager::scanRoot(const QString& root, bool builtIn) {
         d.bundle = o.value("Bundle").toString();
         d.provides = toList(o.value("Provides"));
         d.genres = toList(o.value("Genres"));
+        d.defaultPreset = o.value("DefaultPreset").toString();
         d.soundCategory = o.value("SoundCategory").toString();
         d.enabledByDefault = o.value("EnabledByDefault").toBool(true);
         d.builtIn = builtIn;
@@ -112,6 +113,11 @@ QList<const PluginDescriptor*> PluginManager::providers(const QString& feature) 
 QString PluginManager::nativeBundle(const QString& feature) const {
     const auto* p = provider(feature);
     return p ? p->binaryPath() : QString();
+}
+
+QString PluginManager::defaultPreset(const QString& feature) const {
+    const auto* p = provider(feature);
+    return p ? p->defaultPreset : QString();
 }
 
 bool PluginManager::isEnabledSetting(const QString& name) const {

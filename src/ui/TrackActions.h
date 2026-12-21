@@ -10,6 +10,9 @@ class QWidget;
 
 namespace halfstar {
 
+// Settings of a new instrument: its defaults, then the default preset of its plugin
+std::vector<float> initialParams(InstrumentType type);
+
 // Note played by a step in the sequencer (sampler root, 808 in the scale's low octave...)
 int defaultKey(int trackId);
 

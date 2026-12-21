@@ -1,5 +1,5 @@
 #include "Params.h"
-#include <QObject>
+#include "NativePlugins.h"
 
 namespace halfstar {
 
@@ -58,13 +58,36 @@ QString nativeProvides(InstrumentType t) {
     switch (t) {
     case InstrumentType::Synth: return QStringLiteral("instrument:Synth");
     case InstrumentType::Bass808: return QStringLiteral("instrument:808");
-    default: return {};
+    default: return isDynamic(t) ? native::feature(int(t)) : QString();
     }
 }
 
 QString nativeProvides(EffectType t) {
+    if (isDynamic(t)) return native::feature(int(t));
     if (t == EffectType::Vst3 || t == EffectType::Count) return {};
     return QStringLiteral("effect:") + effectName(t);
+}
+
+InstrumentType instrumentForFeature(const QString& feature) {
+    for (auto t : { InstrumentType::Synth, InstrumentType::Bass808 }) if (nativeProvides(t) == feature) return t;
+    return InstrumentType(native::typeFor(feature));
+}
+
+EffectType effectForFeature(const QString& feature) {
+    for (int i = 0; i < int(EffectType::Count); ++i) if (nativeProvides(EffectType(i)) == feature) return EffectType(i);
+    return EffectType(native::typeFor(feature));
+}
+
+std::vector<InstrumentType> nativeInstruments() {
+    std::vector<InstrumentType> l;
+    for (const QString& f : native::features(QStringLiteral("instrument:"))) l.push_back(instrumentForFeature(f));
+    return l;
+}
+
+std::vector<EffectType> nativeEffects() {
+    std::vector<EffectType> l;
+    for (const QString& f : native::features(QStringLiteral("effect:"))) l.push_back(effectForFeature(f));
+    return l;
 }
 
 bool isNative(InstrumentType t) { return !nativeProvides(t).isEmpty(); }
@@ -99,7 +122,7 @@ const std::vector<ParamInfo>& instrumentParams(InstrumentType t) {
     case InstrumentType::Sampler: return sampler;
     case InstrumentType::Bass808: return b808;
     case InstrumentType::Synth: return synth;
-    default: return none;
+    default: return isDynamic(t) ? native::params(int(t)) : none;
     }
 }
 
@@ -124,7 +147,7 @@ const std::vector<ParamInfo>& effectParams(EffectType t) {
     case EffectType::Limiter: return lim;
     case EffectType::Chorus: return cho;
     case EffectType::PitchCorrect: return pitch;
-    default: return none;
+    default: return isDynamic(t) ? native::params(int(t)) : none;
     }
 }
 
@@ -135,7 +158,7 @@ QString instrumentName(InstrumentType t) {
     case InstrumentType::Synth: return QStringLiteral("Synth");
     case InstrumentType::Vst3: return QStringLiteral("VST3");
     }
-    return {};
+    return isDynamic(t) ? native::name(int(t)) : QString();
 }
 
 QString effectName(EffectType t) {
@@ -150,7 +173,7 @@ QString effectName(EffectType t) {
     case EffectType::Chorus: return QStringLiteral("Chorus");
     case EffectType::Vst3: return QStringLiteral("VST3 plugin");
     case EffectType::PitchCorrect: return QStringLiteral("Pitch Correct");
-    default: return {};
+    default: return isDynamic(t) ? native::name(int(t)) : QString();
     }
 }
 
