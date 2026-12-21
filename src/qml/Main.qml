@@ -140,6 +140,14 @@ T.ApplicationWindow {
     SettingsDialog { id: settingsDialog }
     SponsorDialog { id: sponsorDialog }
     PluginsDialog { id: pluginsDialog }
+    PluginOptionsDialog { id: pluginOptions }
+    ShareDialog { id: shareDialog }
+    Connections { target: Plugins; function onOptionsRequested(plugin) { pluginOptions.show(plugin) } }
+    Connections {
+        target: Studio
+        function onShareRequested(file, title) { if (file === "") shareDialog.shareProject(); else shareDialog.shareFile(file, title) }
+        function onCommunityRequested() { pluginsDialog.showCommunity() }
+    }
     VersionsDialog { id: versionsDialog }
     ProjectInfoDialog { id: projectInfoDialog; onSaved: home.reload() }
     InfoDialog {

@@ -190,6 +190,8 @@ signals:
     void newProjectRequested();
     void browserPageRequested(int page);
     void panelRequested(const QString& name);
+    void shareRequested(const QString& file, const QString& title);   // no file: the project
+    void communityRequested();
     void instrumentRequested(int trackId, const QString& name);
     void projectOpened();
 

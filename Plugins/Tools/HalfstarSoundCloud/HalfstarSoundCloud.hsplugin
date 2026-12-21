@@ -1,0 +1,24 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSoundCloud",
+    "FriendlyName": "SoundCloud",
+    "Version": "2026.0.2",
+    "Category": "Tools",
+    "Description": "Sends your exports to your SoundCloud account, private or public, without leaving Halfstar Studio.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "cloud",
+    "Color": "#e8662a",
+    "Provides": [
+        "share:soundcloud"
+    ],
+    "Options": [
+        { "Id": "private", "Label": "New tracks are private", "Kind": "check", "Default": true },
+        { "Id": "tag", "Label": "Mention Halfstar Studio in the description", "Kind": "check", "Default": false },
+        { "Id": "clientId", "Label": "Client ID", "Kind": "text", "Hint": "Only to use your own SoundCloud application. Redirect address: http://127.0.0.1:47823/callback" },
+        { "Id": "clientSecret", "Label": "Client secret", "Kind": "secret" }
+    ]
+}

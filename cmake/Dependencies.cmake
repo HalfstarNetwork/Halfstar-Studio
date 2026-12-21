@@ -38,7 +38,7 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # ---------------------------------------------------------------------------
-# miniz: zip archives (launcher updates, single-file installer)
+# miniz: zip archives (community packs, project backups)
 # ---------------------------------------------------------------------------
 FetchContent_Declare(miniz
     GIT_REPOSITORY https://github.com/richgel999/miniz.git
@@ -46,6 +46,12 @@ FetchContent_Declare(miniz
     GIT_SHALLOW    ON
     SOURCE_SUBDIR  _no_cmake)
 FetchContent_MakeAvailable(miniz)
+if(NOT TARGET miniz)
+    file(WRITE ${CMAKE_BINARY_DIR}/miniz/miniz_export.h "#define MINIZ_EXPORT\n")
+    add_library(miniz STATIC ${miniz_SOURCE_DIR}/miniz.c ${miniz_SOURCE_DIR}/miniz_zip.c ${miniz_SOURCE_DIR}/miniz_tinfl.c ${miniz_SOURCE_DIR}/miniz_tdef.c)
+    target_include_directories(miniz PUBLIC ${miniz_SOURCE_DIR} ${CMAKE_BINARY_DIR}/miniz)
+    set_target_properties(miniz PROPERTIES AUTOMOC OFF)
+endif()
 
 # ---------------------------------------------------------------------------
 # RtMidi: MIDI keyboards and controllers (WinMM on Windows, ALSA on Linux)

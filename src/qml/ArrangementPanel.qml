@@ -68,6 +68,7 @@ Rectangle {
                 T.ToolTip.delay: 600
                 T.ToolTip.text: "Name, insert or delete bars on every track at once"
             }
+            PluginButtons { place: "arrangement" }
             Item { Layout.fillWidth: true }
             HIconButton { iconName: "follow"; checkable: true; checked: arr.follow; tip: "Follow the playhead"; onClicked: arr.follow = checked }
         }

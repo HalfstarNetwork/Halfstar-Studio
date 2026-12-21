@@ -12,5 +12,8 @@
     "Type": "Module",
     "Provides": [
         "format:mp3"
+    ],
+    "Options": [
+        { "Id": "quality", "Label": "Usual quality", "Kind": "choice", "Choices": ["320 kbps", "256 kbps", "192 kbps"], "Default": "320 kbps" }
     ]
 }

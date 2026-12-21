@@ -6,6 +6,7 @@
 // monolithic build, and is started only when its plugin is enabled in the
 // Plugins window. The core never calls module code directly: it only reads
 // what modules registered here.
+#include "PluginOptions.h"
 #include "Project.h"
 
 #include <QList>
@@ -123,6 +124,8 @@ public:
     QList<AudioEncoder> encoders;
     QList<ProjectTemplate> templates;
     QList<SettingsPageSpec> settingsPages;
+    QList<PluginAction> actions;
+    std::vector<std::unique_ptr<ShareTarget>> shareTargets;
 
     const AudioEncoder* encoder(const QString& id) const;
     const ProjectTemplate* projectTemplate(const QString& id) const;

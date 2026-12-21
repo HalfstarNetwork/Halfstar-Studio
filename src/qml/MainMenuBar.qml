@@ -43,6 +43,7 @@ T.MenuBar {
         T.Action { text: "Show project folder"; onTriggered: Studio.showProjectFolder("") }
         HMenuSeparator {}
         T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: "Ctrl+E"; onTriggered: Studio.showExport() }
+        T.Action { text: "Back up the project online…"; onTriggered: Studio.shareRequested("", "") }
         HMenuSeparator {}
         T.Action { text: "Quit"; onTriggered: menuBar.workspace.window.close() }
     }
@@ -93,6 +94,18 @@ T.MenuBar {
     HMenu {
         title: "&Tools"
         T.Action { text: "Plugins…"; shortcut: "Ctrl+Shift+P"; onTriggered: Studio.showPlugins() }
+        T.Action { text: "Community packs and plugins…"; onTriggered: Studio.communityRequested() }
+    }
+    // Filled by the plugins that have something to put there
+    HMenu {
+        id: pluginMenu
+        title: "&Plugins"
+        Instantiator {
+            model: Plugins.menu()
+            delegate: HMenuItem { text: modelData.text; onTriggered: modelData.action >= 0 ? Plugins.run(modelData.action) : Plugins.optionsRequested(modelData.plugin) }
+            onObjectAdded: (i, o) => pluginMenu.insertItem(i, o)
+            onObjectRemoved: (i, o) => pluginMenu.removeItem(o)
+        }
     }
     HMenu {
         title: "&Help"

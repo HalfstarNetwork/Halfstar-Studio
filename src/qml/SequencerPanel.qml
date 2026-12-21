@@ -29,6 +29,7 @@ Rectangle {
                 onPressedChanged: if (!pressed) seq.setSwing(value, true)
             }
             ToolLabel { text: Math.round(seq.swing * 100) + " %"; Layout.preferredWidth: 40 }
+            PluginButtons { place: "sequencer" }
             Item { Layout.fillWidth: true }
             HButton {
                 text: "Groove"

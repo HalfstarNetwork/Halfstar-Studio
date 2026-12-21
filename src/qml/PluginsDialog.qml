@@ -18,6 +18,7 @@ T.Popup {
     closePolicy: T.Popup.CloseOnEscape
     background: MenuSurface {}
     onAboutToShow: reload()
+    function showCommunity() { category = "Community"; open() }
     onCategoryChanged: reload()
 
     contentItem: ColumnLayout {
@@ -58,8 +59,22 @@ T.Popup {
                         MouseArea { anchors.fill: parent; onClicked: dlg.category = modelData }
                     }
                 }
+                Item { width: 1; height: 10 }
+                Rectangle {
+                    width: 180; height: 34; radius: 7
+                    color: dlg.category === "Community" ? Theme.accent : (comHover.hovered ? Theme.hover : Theme.control)
+                    HoverHandler { id: comHover }
+                    Row {
+                        x: 10; spacing: 8; anchors.verticalCenter: parent.verticalCenter
+                        Icon { name: "community"; size: 16; color: dlg.category === "Community" ? "#ffffff" : Theme.accent }
+                        Text { text: "Community"; color: dlg.category === "Community" ? "#ffffff" : Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: dlg.category = "Community" }
+                }
             }
+            CommunityPage { visible: dlg.category === "Community"; Layout.fillWidth: true; Layout.fillHeight: true }
             ColumnLayout {
+                visible: dlg.category !== "Community"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 10
@@ -106,6 +121,7 @@ T.Popup {
                             ColumnLayout {
                                 Layout.alignment: Qt.AlignTop
                                 HCheckBox { text: "Enabled"; checked: modelData.enabled; onToggled: Plugins.setEnabled(modelData.name, checked) }
+                                HButton { visible: modelData.hasOptions; text: "Options…"; onClicked: Plugins.optionsRequested(modelData.name) }
                                 HButton { flat: true; text: "Show files"; onClicked: Plugins.openFolder(modelData.dir) }
                             }
                         }

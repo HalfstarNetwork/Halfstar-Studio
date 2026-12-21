@@ -7,6 +7,11 @@ set(HALFSTAR_SOURCES
     core/ProjectStore.cpp
     core/Presets.cpp
     core/PluginManager.cpp
+    core/PluginOptions.cpp
+    net/SecretStore.cpp
+    net/OAuthAccount.cpp
+    net/Archive.cpp
+    net/Registry.cpp
     core/NativePlugins.cpp
     tests/PluginSelfTest.cpp
     core/Extensions.cpp
@@ -48,6 +53,8 @@ set(HALFSTAR_SOURCES
     quick/Export.cpp
     quick/Settings.cpp
     quick/Plugins.cpp
+    quick/ShareController.cpp
+    quick/CommunityController.cpp
     quick/Looks.cpp
 )
 
@@ -105,9 +112,18 @@ target_compile_definitions(HalfstarStudio PRIVATE
     HALFSTAR_VERSION="${HALFSTAR_VERSION_STRING}"
     HALFSTAR_CHANNEL="${HALFSTAR_CHANNEL}")
 
+# Identifiers of the online services this build is registered with (from the environment of the
+# release build). Without them, users can enter their own in the options of the plugins.
+foreach(_key SOUNDCLOUD_ID SOUNDCLOUD_SECRET GOOGLE_ID GOOGLE_SECRET)
+    if(NOT "$ENV{HALFSTAR_${_key}}" STREQUAL "")
+        target_compile_definitions(HalfstarStudio PRIVATE "HALFSTAR_${_key}=\"$ENV{HALFSTAR_${_key}}\"")
+    endif()
+endforeach()
+
 target_link_libraries(HalfstarStudio PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Network
     miniaudio_impl
+    miniz
     signalsmith-stretch)
 
 if(TARGET vst3host)
@@ -116,7 +132,7 @@ if(TARGET vst3host)
 endif()
 
 if(WIN32)
-    target_link_libraries(HalfstarStudio PRIVATE dbghelp dwmapi)
+    target_link_libraries(HalfstarStudio PRIVATE dbghelp dwmapi crypt32)
 endif()
 
 if(MSVC)

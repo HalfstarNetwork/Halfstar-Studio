@@ -35,6 +35,8 @@ void ExportController::browse() {
     if (!d.isEmpty()) setFolder(d);
 }
 
+int ExportController::defaultMp3() const { return std::max(0, int(QStringList { "320 kbps", "256 kbps", "192 kbps" }.indexOf(pluginOption(QStringLiteral("HalfstarMp3"), QStringLiteral("quality")).toString()))); }
+
 void ExportController::openFolder() { QDesktopServices::openUrl(QUrl::fromLocalFile(m_folder)); }
 
 QString ExportController::run(const QString& rawName, bool wav, int bits, bool mp3, int kbps, bool stems) {
@@ -66,6 +68,7 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool m
         return !m_cancel;
     }, &err);
     m_busy = false;
+    m_lastFile = !ok ? QString() : !opt.wavPath.isEmpty() ? opt.wavPath : opt.mp3Path;
     emit busyChanged();
     if (ok) return {};
     if (m_cancel) return QStringLiteral("Export cancelled.");

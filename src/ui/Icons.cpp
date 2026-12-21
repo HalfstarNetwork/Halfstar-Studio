@@ -235,6 +235,13 @@ void draw(QPainter& p, Id id, const QColor& c) {
     case Id::ZoomY: p.drawLine(QPointF(8, 2), QPointF(8, 14)); p.drawPolyline(QPolygonF({ { 5.5, 4.5 }, { 8, 2 }, { 10.5, 4.5 } })); p.drawPolyline(QPolygonF({ { 5.5, 11.5 }, { 8, 14 }, { 10.5, 11.5 } })); break;
     case Id::Fit: for (int i = 0; i < 4; ++i) { const double sx = i % 2 ? 1 : -1, sy = i / 2 ? 1 : -1; p.drawPolyline(QPolygonF({ { 8 + sx * 2.5, 8 + sy * 5 }, { 8 + sx * 5.5, 8 + sy * 5 }, { 8 + sx * 5.5, 8 + sy * 2 } })); } break;
     case Id::Follow: p.drawLine(QPointF(4, 2.5), QPointF(4, 13.5)); p.drawLine(QPointF(7, 8), QPointF(13, 8)); p.drawPolyline(QPolygonF({ { 10.5, 5.5 }, { 13, 8 }, { 10.5, 10.5 } })); break;
+    case Id::Cloud: {
+        QPainterPath s(QPointF(4.5, 12.5));
+        s.cubicTo(1, 12.5, 1, 8, 4.2, 7.8); s.cubicTo(4.4, 3, 11, 2.8, 11.6, 7); s.cubicTo(15.2, 7, 15.2, 12.5, 11.8, 12.5); s.closeSubpath();
+        p.drawPath(s);
+        break;
+    }
+    case Id::Community: p.drawEllipse(QPointF(8, 8), 6, 6); p.drawEllipse(QPointF(8, 8), 2.6, 6); p.drawLine(QPointF(2, 8), QPointF(14, 8)); break;
     default: drawPlugin(p, id, c); break;
     }
 }
@@ -290,7 +297,7 @@ bool fromName(const QString& name, Id* id) {
                                    "zoom-in", "zoom-out", "up", "down", "trash", "copy", "folder", "plugin", "pattern", "song", "mute",
                                    "solo", "wave", "gear", "search", "home", "star", "dice", "chord", "midi", "save", "clock",
                                    "left", "right", "win-minimize", "win-maximize", "win-restore", "win-close", "link", "piano",
-                                   "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow",
+                                   "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow", "cloud", "community",
                                    "eq", "filter", "tune", "stereo", "compress", "limit", "bands", "drive", "crush", "tape", "console",
                                    "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "bass", "bell", "strings", "macro", "saw" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)

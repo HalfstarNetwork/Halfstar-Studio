@@ -8,6 +8,7 @@ class ExportController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
     Q_PROPERTY(bool mp3Available READ mp3Available CONSTANT)
+    Q_PROPERTY(QString lastFile READ lastFile NOTIFY busyChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
 public:
@@ -15,6 +16,8 @@ public:
     QString folder() const { return m_folder; }
     void setFolder(const QString& f) { if (f != m_folder) { m_folder = f; emit folderChanged(); } }
     bool mp3Available() const;
+    QString lastFile() const { return m_lastFile; }     // the WAV, or the MP3 without one
+    Q_INVOKABLE int defaultMp3() const;                 // from the options of the MP3 plugin
     bool busy() const { return m_busy; }
     double progress() const { return m_progress; }
 
@@ -33,6 +36,7 @@ signals:
 
 private:
     QString m_folder;
+    QString m_lastFile;
     bool m_busy = false;
     bool m_cancel = false;
     double m_progress = 0;

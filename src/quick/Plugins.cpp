@@ -1,5 +1,6 @@
 #include "Plugins.h"
 #include "Studio.h"
+#include "core/Extensions.h"
 #include "core/PluginManager.h"
 
 #include <QColor>
@@ -65,6 +66,7 @@ QVariantList PluginsController::plugins(const QString& cat, const QString& query
             { "extra", extra.join(QStringLiteral("   ·   ")) },
             { "enabled", pm.isEnabledSetting(d.name) },
             { "dir", d.dir },
+            { "hasOptions", d.enabled && !d.options.isEmpty() },
         };
     }
     return out;
@@ -86,6 +88,68 @@ void PluginsController::restart() {
     if (auto* studio = qobject_cast<Studio*>(parent()); studio && !studio->maybeSave()) return;
     QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
     QCoreApplication::quit();
+}
+
+QString PluginsController::titleOf(const QString& plugin) const {
+    const auto* d = PluginManager::instance().find(plugin);
+    return d ? d->friendlyName : plugin;
+}
+
+QVariantList PluginsController::options(const QString& plugin) const {
+    QVariantList out;
+    const auto* d = PluginManager::instance().find(plugin);
+    if (!d || !d->enabled) return out;
+    for (const auto& o : d->options)
+        out << QVariantMap { { "id", o.id }, { "label", o.label }, { "hint", o.hint }, { "kind", o.kind }, { "choices", o.choices }, { "min", o.min }, { "max", o.max }, { "step", o.step },
+                             { "suffix", o.suffix }, { "value", pluginOption(plugin, o.id) } };
+    return out;
+}
+
+void PluginsController::setOption(const QString& plugin, const QString& id, const QVariant& value) {
+    if (pluginOption(plugin, id) == value) return;
+    setPluginOption(plugin, id, value);
+    emit changed();
+}
+
+// "Actions" of descriptors: plugins without code can open their page or a file of theirs
+void PluginsController::addDescriptorActions() {
+    for (const auto& d : PluginManager::instance().plugins()) {
+        if (!d.enabled) continue;
+        for (const auto& v : d.actions) {
+            const QJsonObject o = v.toObject();
+            const QString target = o["Open"].toString();
+            const QString file = QDir::cleanPath(d.dir + QLatin1Char('/') + target);
+            const bool page = target.startsWith(QStringLiteral("https://"));
+            // nothing outside its own folder, and no program
+            if (!page && (target.isEmpty() || !file.startsWith(QDir::cleanPath(d.dir) + QLatin1Char('/')) ||
+                          !QStringList { "txt", "md", "pdf", "html", "png", "jpg", "jpeg" }.contains(QFileInfo(file).suffix().toLower()))) continue;
+            const QUrl url = page ? QUrl(target) : QUrl::fromLocalFile(file);
+            Extensions::get().actions.push_back({ d.name, o["Text"].toString(d.friendlyName), o["Icon"].toString(QStringLiteral("plugin")), o["Place"].toString(), o["Tip"].toString(), [url] { QDesktopServices::openUrl(url); } });
+        }
+    }
+}
+
+QVariantList PluginsController::actions(const QString& place) const {
+    QVariantList out;
+    const auto& list = Extensions::get().actions;
+    for (int i = 0; i < list.size(); ++i)
+        if (place.isEmpty() || list[i].place == place)
+            out << QVariantMap { { "index", i }, { "text", list[i].text }, { "icon", list[i].icon }, { "tip", list[i].tip.isEmpty() ? list[i].text : list[i].tip }, { "plugin", list[i].plugin } };
+    return out;
+}
+
+void PluginsController::run(int index) {
+    const auto& list = Extensions::get().actions;
+    if (index >= 0 && index < list.size() && list[index].run) list[index].run();
+}
+
+QVariantList PluginsController::menu() const {
+    QVariantList out;
+    const auto& list = Extensions::get().actions;
+    for (int i = 0; i < list.size(); ++i) out << QVariantMap { { "text", list[i].text }, { "plugin", QString() }, { "action", i } };
+    for (const auto& d : PluginManager::instance().plugins())
+        if (d.enabled && !d.options.isEmpty()) out << QVariantMap { { "text", d.friendlyName + QStringLiteral(" options…") }, { "plugin", d.name }, { "action", -1 } };
+    return out;
 }
 
 } // namespace halfstar

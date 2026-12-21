@@ -92,6 +92,7 @@ Rectangle {
                     T.Action { text: "Show the notes of the other tracks"; checkable: true; checked: roll.ghostNotes; onTriggered: roll.ghostNotes = checked }
                 }
             }
+            PluginButtons { place: "pianoroll" }
             Item { Layout.fillWidth: true }
         }
 

@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarGoogleDrive",
+    "FriendlyName": "Google Drive",
+    "Version": "2026.0.2",
+    "Category": "Tools",
+    "Description": "Sends exports to Google Drive and backs up projects there, with their sounds. It only sees the files it created.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "cloud",
+    "Color": "#3f9b63",
+    "Provides": [
+        "share:googledrive"
+    ],
+    "Options": [
+        { "Id": "folder", "Label": "Folder in your Drive", "Kind": "text", "Default": "Halfstar Studio" },
+        { "Id": "clientId", "Label": "Client ID", "Kind": "text", "Hint": "Only to use your own Google application (type “Desktop app”, Drive API enabled)." },
+        { "Id": "clientSecret", "Label": "Client secret", "Kind": "secret" }
+    ]
+}

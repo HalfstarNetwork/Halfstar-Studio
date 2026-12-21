@@ -19,8 +19,17 @@ public:
     Q_INVOKABLE void openFolder(const QString& dir);
     Q_INVOKABLE void openUserFolder();
     Q_INVOKABLE void restart();
+    // What plugins add to the interface (see core/PluginOptions.h)
+    Q_INVOKABLE QVariantList options(const QString& plugin) const;   // empty: no Options button
+    Q_INVOKABLE void setOption(const QString& plugin, const QString& id, const QVariant& value);
+    Q_INVOKABLE QVariantList actions(const QString& place) const;    // [{ index, text, icon, tip }], "" = all of them
+    Q_INVOKABLE void run(int index);
+    Q_INVOKABLE QVariantList menu() const;                           // [{ text, plugin, action }]: the Plugins menu
+    Q_INVOKABLE QString titleOf(const QString& plugin) const;
+    void addDescriptorActions();                                     // once, after the modules have started
 signals:
     void changed();
+    void optionsRequested(const QString& plugin);
 };
 
 } // namespace halfstar

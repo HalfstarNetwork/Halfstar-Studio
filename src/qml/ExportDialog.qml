@@ -52,7 +52,7 @@ HDialog {
                 T.ToolTip.visible: hovered && !exp.mp3Available
                 T.ToolTip.text: "Turn on the “MP3 Export” plugin in Tools › Plugins to export MP3 files."
             }
-            HComboBox { id: kbps; enabled: mp3.checked; implicitWidth: 140; model: ["320 kbps", "256 kbps", "192 kbps"] }
+            HComboBox { id: kbps; enabled: mp3.checked; implicitWidth: 140; model: ["320 kbps", "256 kbps", "192 kbps"]; currentIndex: exp.defaultMp3() }
         }
         Item { implicitWidth: 1 }
         HCheckBox { id: stems; text: "Stems — one WAV file per track" }
@@ -82,6 +82,16 @@ HDialog {
         color: dlg.done ? Theme.text : "#e5484d"
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize
+    }
+
+    RowLayout {
+        visible: dlg.done && Share.targets.some(t => t.music) && exp.lastFile !== ""
+        spacing: 8
+        Text { text: "Send it to"; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
+        Repeater {
+            model: Share.targets.filter(t => t.music)
+            HButton { iconName: modelData.icon; text: modelData.name; onClicked: { dlg.close(); shareDialog.current = index; Studio.shareRequested(exp.lastFile, nameField.text) } }
+        }
     }
 
     buttons: [

@@ -3,6 +3,8 @@
 // <app>/Plugins and <Music>/Halfstar Studio/Plugins, and keeps track of which
 // ones are enabled. Like engine plugins in Unreal, built-in plugins are
 // enabled by default and can be turned off (takes effect after a restart).
+#include "PluginOptions.h"
+
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -23,6 +25,8 @@ struct PluginDescriptor {
     QString menuGroup;     // Effects: heading in the "add effect" menu ("Dynamics", "Rhythm"...)
     QString defaultPreset; // Instruments and effects: preset loaded when one is added
     QString icon, color;   // Instruments and effects: how it looks in the Browser ("delay", "#8f66cc")
+    QList<PluginOption> options;      // what the user can set
+    QJsonArray actions;    // menu entries and buttons that open a page or a file
     QString soundCategory; // Sound libraries: "Drum kits", "Textures"...
     bool enabledByDefault = true;
     bool builtIn = true;   // shipped with Halfstar Studio
@@ -53,6 +57,7 @@ public:
     bool isEnabledSetting(const QString& name) const; // saved state (next launch)
     void setEnabled(const QString& name, bool on);
     bool restartRequired() const { return m_restartRequired; }
+    void setRestartRequired() { m_restartRequired = true; }   // something was installed or removed
 
 private:
     PluginManager() = default;

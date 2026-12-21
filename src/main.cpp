@@ -20,7 +20,9 @@
 #include "quick/Items.h"
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
+#include "quick/CommunityController.h"
 #include "quick/Controllers.h"
+#include "quick/ShareController.h"
 #include "quick/PluginBrowser.h"
 #include "quick/SectionController.h"
 #include "quick/SpectrumItem.h"
@@ -460,7 +462,11 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
-        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", new halfstar::PluginsController(studio));
+        auto* plugins = new halfstar::PluginsController(studio);
+        plugins->addDescriptorActions();
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", plugins);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Share", new halfstar::ShareController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Community", new halfstar::CommunityController(&app));
         qmlRegisterType<halfstar::StyleSpec>("Halfstar.Style", 1, 0, "Style");
         auto* looks = new halfstar::LookManager(studio);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Looks", looks);

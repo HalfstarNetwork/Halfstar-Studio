@@ -119,6 +119,7 @@ ColumnLayout {
             font.family: Theme.fontFamily
             font.pointSize: Theme.fontSize - 1
         }
+        HIconButton { iconName: "community"; tip: "More packs and plugins, from the community"; onClicked: Studio.communityRequested() }
         HIconButton {
             iconName: "folder"
             tip: "Your VST3 plugins"
