@@ -29,6 +29,8 @@ public:
     SamplePtr get(const QString& path, QString* error = nullptr);
     // Tempo-stretched / transposed version (signalsmith-stretch), cached
     SamplePtr stretched(const QString& path, double ratio, float semitones);
+    // Forgets the sounds that nobody uses any more once they take more than this many bytes
+    void trim(size_t bytes = 512u << 20);
     void clear();
     static SamplePtr decodeFile(const QString& path, float targetSr, QString* error = nullptr);
     static bool writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
