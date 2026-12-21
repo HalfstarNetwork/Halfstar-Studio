@@ -137,7 +137,8 @@ public:
     IPtr<IEditController> controller;
     IPtr<IAudioProcessor> processor;
     HostProcessData data;
-    EventList events;
+    EventList events { 1024 };     // the default (50) loses notes
+    std::vector<std::pair<int, int>> sounding;   // key, tag of the notes that were started
     ParameterChanges inChanges, outChanges;
     ProcessContext context {};
     QString m_name;
@@ -186,6 +187,8 @@ public:
         pendingParams.clear();
         events.clear();
         for (auto& e : evs) {
+            if (e.on) sounding.push_back({ e.key, e.voiceTag });
+            else std::erase_if(sounding, [&](const auto& s) { return s.first == e.key && s.second == e.voiceTag; });
             Event ev {};
             ev.busIndex = 0;
             ev.sampleOffset = e.offset;
@@ -257,7 +260,9 @@ public:
     void allNotesOff() override {
         if (!processor || !m_instrument) return;
         std::vector<NoteEvent> offs;
-        for (int k = 0; k < 128; ++k) offs.push_back({ 0, false, k, 0.f, false, 0 });
+        // exactly the notes that sound: plugins match them by their tag
+        for (const auto& [key, tag] : sounding) offs.push_back({ 0, false, key, 0.f, false, tag });
+        if (offs.empty()) return;
         std::vector<float> l(64), r(64);
         TransportInfo t;
         process(l.data(), r.data(), 64, offs, t, nullptr, nullptr);

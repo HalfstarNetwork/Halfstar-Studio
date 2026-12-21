@@ -23,6 +23,7 @@
 #include "quick/Controllers.h"
 #include "quick/PluginBrowser.h"
 #include "quick/SectionController.h"
+#include "core/ClipEditing.h"
 #include "core/Section.h"
 #include "quick/SequencerView.h"
 #include "quick/ArrangementView.h"
@@ -293,6 +294,51 @@ int main(int argc, char* argv[]) {
             a.engine().stop();
             const double expected = 120.0 * PPQ / 60.0 * 480 / 48000.0; // ticks per callback
             check(wrapped && maxStep < expected * 1.5, "loop playback runs at the right speed");
+        }
+        // Stop, and a clip deleted or muted while it plays, never leave a note ringing
+        {
+            a.newProject(QStringLiteral("halfstar.basic"));
+            Project& p = a.project();
+            const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Held")).id;
+            const int clip = p.addNoteClip(track, 0, 4 * TICKS_PER_BAR).id;
+            for (const int key : { 40, 60, 60, 72, 96 }) { Note n; n.length = 2 * TICKS_PER_BAR; n.key = key; n.start = key == 96 ? 12 : 0; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+            p.loopEnd = 4 * TICKS_PER_BAR;
+            a.notifyChanged(true);
+            a.engine().prepareOffline();
+            std::vector<float> buf(2 * 480);
+            auto run = [&](int blocks) { float peak = 0; for (int i = 0; i < blocks; ++i) { a.engine().audioCallback(buf.data(), 480); if (i >= blocks - 20) for (float v : buf) peak = std::max(peak, std::abs(v)); } return peak; };
+            a.engine().setPosition(0);
+            a.engine().play();
+            const float playing = run(60);
+            a.engine().stop();
+            check(playing > 0.01f && run(400) < 1e-3f, "stop releases every note");
+            a.engine().setPosition(0);
+            a.engine().play();
+            run(60);
+            p.clip(clip)->muted = true;
+            check(run(1000) < 1e-3f, "a clip muted while it plays falls silent");
+            a.engine().stop();
+        }
+        // Editing several clips
+        {
+            Project p;
+            const int keys = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("A")).id;
+            const int other = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("B")).id;
+            p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("C"));
+            const int c1 = p.addNoteClip(keys, 0, TICKS_PER_BAR).id, c2 = p.addNoteClip(other, TICKS_PER_BAR, TICKS_PER_BAR).id;
+            clips::move(p, { *p.clip(c1) }, TICKS_PER_BAR, 1);
+            check(p.clip(c1)->track == other && p.clip(c1)->start == TICKS_PER_BAR, "a clip moves to another track");
+            clips::move(p, { *p.clip(c1), *p.clip(c2) }, -9 * TICKS_PER_BAR, 1);
+            check(p.clip(c1)->track == other && p.clip(c1)->start == 0 && p.clip(c2)->start == 0, "clips stop at the start and stay on tracks of their kind");
+            const auto board = clips::copy(p, { c1, c2 });
+            clips::remove(p, { c1, c2 });
+            const auto pasted = clips::paste(p, board, 2 * TICKS_PER_BAR);
+            check(p.clips.size() == 2 && pasted.size() == 2 && p.pattern(p.clips[0].patternId) && p.clips[0].start == 2 * TICKS_PER_BAR, "paste after the originals were deleted");
+            Clip& f = p.clips[0];
+            f.muted = true; f.transpose = -5; f.fadeIn = 24; f.color = QColor("#123456");
+            Project q;
+            q.fromJson(p.toJson());
+            check(q.clips[0].muted && q.clips[0].transpose == -5 && q.clips[0].fadeIn == 24 && q.clips[0].color == QColor("#123456"), "clip settings are saved");
         }
         // The section shown by the Sequencer and the Piano roll
         {
