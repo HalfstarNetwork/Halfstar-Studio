@@ -1,0 +1,22 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Amapiano keys",
+    "type": "Keys",
+    "values": {
+        "Algorithm": 1.0,
+        "Level 1": 1.0,
+        "Ratio 2": 1.0,
+        "Level 2": 0.3,
+        "Decay 2": 1.0,
+        "Level 3": 0.3,
+        "Ratio 4": 7.0,
+        "Level 4": 0.18,
+        "Decay 4": 0.2,
+        "Decay": 1.6,
+        "Sustain": 0.15,
+        "Release": 0.5,
+        "Cutoff": 6000.0,
+        "Detune": 8.0
+    }
+}

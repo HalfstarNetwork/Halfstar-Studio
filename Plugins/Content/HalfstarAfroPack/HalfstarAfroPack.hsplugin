@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarAfroPack",
+    "FriendlyName": "Afro & Amapiano Pack",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Afrobeats, amapiano and afro house: log drums, shakers, congas, talking drum and rolling loops.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds",
+        "presets"
+    ],
+    "Genres": [
+        "Afrobeats",
+        "Amapiano",
+        "House"
+    ],
+    "SoundCategory": "Genre packs"
+}

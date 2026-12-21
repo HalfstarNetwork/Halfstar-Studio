@@ -1,0 +1,28 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Log drum long",
+    "type": "Bass",
+    "values": {
+        "Algorithm": 0.0,
+        "Feedback": 0.15,
+        "Ratio 2": 2.0,
+        "Level 2": 0.35,
+        "Decay 2": 0.5,
+        "Ratio 3": 5.0,
+        "Level 3": 0.18,
+        "Decay 3": 0.06,
+        "Level 4": 0.0,
+        "Pitch drop": 16.0,
+        "Drop time": 0.06,
+        "Drive": 0.55,
+        "Cutoff": 2400.0,
+        "Decay": 2.2,
+        "Sustain": 0.15,
+        "Release": 0.2,
+        "Detune": 0.0,
+        "Mono": 1.0,
+        "Glide": 0.04,
+        "Volume": 0.75
+    }
+}

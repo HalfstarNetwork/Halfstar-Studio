@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Afro guitar",
+    "type": "Pluck",
+    "values": {
+        "Instrument": 1.0,
+        "Octave": 1.0,
+        "Tone": 9000.0,
+        "Length": 0.8,
+        "Release": 0.15
+    }
+}

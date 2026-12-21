@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Highlife brass",
+    "type": "Lead",
+    "values": {
+        "Instrument": 6.0,
+        "Octave layer": 0.3,
+        "Release": 0.12
+    }
+}

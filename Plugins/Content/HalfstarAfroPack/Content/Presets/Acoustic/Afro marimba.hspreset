@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Afro marimba",
+    "type": "Pluck",
+    "values": {
+        "Instrument": 8.0,
+        "Tone": 9000.0
+    }
+}

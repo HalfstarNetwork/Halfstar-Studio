@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Gate",
+    "name": "Afro rhythm",
+    "type": "Effect",
+    "values": {
+        "Pattern": 6.0,
+        "Rate": 1.0,
+        "Length": 0.75,
+        "Amount": 0.8
+    }
+}

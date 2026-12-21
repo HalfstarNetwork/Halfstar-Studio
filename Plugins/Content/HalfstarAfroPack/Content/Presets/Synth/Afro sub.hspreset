@@ -1,0 +1,19 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Afro sub",
+    "type": "Bass",
+    "values": {
+        "Osc 1": 3.0,
+        "Osc 2": 2.0,
+        "Osc 2 mix": 0.2,
+        "Sub": 0.4,
+        "Cutoff": 900.0,
+        "Env amount": 0.1,
+        "Decay": 0.6,
+        "Sustain": 0.7,
+        "Release": 0.12,
+        "Mono": 1.0,
+        "Glide": 0.03
+    }
+}
