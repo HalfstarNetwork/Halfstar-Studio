@@ -1,5 +1,8 @@
 #include "ClipController.h"
+#include "audio/SampleAnalysis.h"
+#include "audio/SampleEdit.h"
 #include "core/App.h"
+#include "core/Sampling.h"
 
 #include <QFileInfo>
 #include <cmath>
@@ -77,6 +80,7 @@ qreal ClipController::fadeIn() const { return read<qreal>(0, [](const Clip& c) {
 qreal ClipController::fadeOut() const { return read<qreal>(0, [](const Clip& c) { return qreal(c.fadeOut) / PPQ; }); }
 bool ClipController::tempoSync() const { return read<bool>(false, [](const Clip& c) { return c.tempoSync; }); }
 void ClipController::setTempoSync(bool on) { edit(QStringLiteral("Follow the tempo"), true, true, [on](Clip& c) { if (c.type == ClipType::Audio) c.tempoSync = on; }); }
+qreal ClipController::tempo() const { return read<qreal>(0, [](const Clip& c) { return qreal(c.sourceBpm); }); }
 bool ClipController::linked() const {
     return read<bool>(false, [](const Clip& c) { return c.type == ClipType::Notes && App::get().project().linkedCount(c.patternId) > 1; });
 }
@@ -92,6 +96,7 @@ void ClipController::set(const QString& key, qreal value, bool commit) {
     else if (key == QStringLiteral("pitch")) edit(QStringLiteral("Clip pitch"), commit, true, [=](Clip& c) { c.pitch = float(std::clamp(value, -24.0, 24.0)); });
     else if (key == QStringLiteral("fadeIn")) edit(QStringLiteral("Fade in"), commit, false, [=](Clip& c) { c.fadeIn = std::clamp(int(value * PPQ), 0, std::max(0, c.length - c.fadeOut)); });
     else if (key == QStringLiteral("fadeOut")) edit(QStringLiteral("Fade out"), commit, false, [=](Clip& c) { c.fadeOut = std::clamp(int(value * PPQ), 0, std::max(0, c.length - c.fadeIn)); });
+    else if (key == QStringLiteral("tempo") && commit) edit(QStringLiteral("Tempo of the loop"), true, true, [=](Clip& c) { if (c.type == ClipType::Audio) sampling::setClipTempo(c, value); });
 }
 
 void ClipController::setColor(const QString& color) {
@@ -104,6 +109,149 @@ void ClipController::makeUnique() {
     { auto g = a.project().lock(); for (const int id : a.selectedClips()) if (const Clip* c = a.project().clip(id); c && c->type == ClipType::Notes) a.project().makeUnique(id); }
     a.notifyChanged(false);
     a.commit(QStringLiteral("Make unique"));
+}
+
+// ---------------------------------------------------------------------------
+// The sound of audio clips
+// ---------------------------------------------------------------------------
+std::vector<ClipController::Heard> ClipController::heard() const {
+    auto& a = App::get();
+    std::vector<Heard> out;
+    {
+        auto g = a.project().lock();
+        for (const int id : a.selectedClips()) if (const Clip* c = a.project().clip(id); c && c->type == ClipType::Audio) out.push_back({ *c, nullptr });
+    }
+    for (Heard& h : out) h.sound = SampleCache::instance().get(h.clip.audioPath);
+    std::erase_if(out, [](const Heard& h) { return !h.sound; });
+    return out;
+}
+
+static QString keyName(const analysis::Key& k) { return noteName(k.root).chopped(1) + QLatin1Char(' ') + scaleName(k.scale).toLower(); }
+
+void ClipController::findTempo() {
+    auto& a = App::get();
+    double near;
+    { auto g = a.project().lock(); near = a.project().bpm; }
+    QStringList said;
+    bool any = false;
+    for (const Heard& h : heard()) {
+        const auto t = analysis::tempo(*h.sound, near);
+        if (t.bpm <= 0) continue;
+        said << QString::number(t.bpm, 'f', t.bpm == std::round(t.bpm) ? 0 : 1);
+        auto g = a.project().lock();
+        Clip* c = a.project().clip(h.clip.id);
+        if (!c) continue;
+        sampling::setClipTempo(*c, t.bpm);
+        c->tempoSync = true;
+        any = true;
+    }
+    if (!any) { emit a.statusMessage(QStringLiteral("No regular beat was heard in this sound.")); return; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Find the tempo"));
+    emit a.statusMessage(QStringLiteral("Tempo of the loop: %1 BPM. Counted twice too fast or too slow? Use Half or Double.").arg(said.join(QStringLiteral(", "))));
+}
+
+void ClipController::useTempoForProject() {
+    auto& a = App::get();
+    const double bpm = tempo();
+    if (bpm < 40 || bpm > 300) return;
+    { auto g = a.project().lock(); a.project().bpm = bpm; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Tempo"));
+    emit a.statusMessage(QStringLiteral("The project is now at %1 BPM.").arg(bpm, 0, 'g', 5));
+}
+
+void ClipController::tuneToProject() {
+    auto& a = App::get();
+    int root;
+    ScaleType scale;
+    { auto g = a.project().lock(); root = a.project().scaleRoot; scale = a.project().scale; }
+    if (scale == ScaleType::None) { emit a.statusMessage(QStringLiteral("The project has no key yet: choose one in the Piano roll, or use the key of this sound.")); return; }
+    QStringList said;
+    for (const Heard& h : heard()) {
+        const auto k = analysis::key(*h.sound);
+        if (!k.valid()) continue;
+        const int by = analysis::semitonesTo(k, root, scale);
+        said << QStringLiteral("%1, %2%3 semitones").arg(keyName(k), by > 0 ? QStringLiteral("+") : QString()).arg(by);
+        auto g = a.project().lock();
+        if (Clip* c = a.project().clip(h.clip.id)) c->pitch = float(by);
+    }
+    if (said.isEmpty()) { emit a.statusMessage(QStringLiteral("No clear key was heard in this sound (drums and noises have none).")); return; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Tune to the project"));
+    emit a.statusMessage(QStringLiteral("The sound is in %1.").arg(said.join(QStringLiteral(" · "))));
+}
+
+void ClipController::useKeyForProject() {
+    auto& a = App::get();
+    for (const Heard& h : heard()) {
+        auto k = analysis::key(*h.sound);
+        if (!k.valid()) continue;
+        k.root = ((k.root + int(std::lround(h.clip.pitch))) % 12 + 12) % 12;
+        { auto g = a.project().lock(); a.project().scaleRoot = k.root; a.project().scale = k.scale; }
+        a.notifyChanged(false);
+        a.commit(QStringLiteral("Key of the project"));
+        emit a.statusMessage(QStringLiteral("The project is now in %1.").arg(keyName(k)));
+        return;
+    }
+    emit a.statusMessage(QStringLiteral("No clear key was heard in this sound (drums and noises have none)."));
+}
+
+void ClipController::reverse() {
+    auto& a = App::get();
+    QString err;
+    bool any = false;
+    for (const Heard& h : heard()) {
+        const QString path = edit::save(*edit::reverse(*h.sound), h.clip.audioPath, a.engine().recordingsDir(), &err);
+        if (path.isEmpty()) { emit a.statusMessage(err); return; }
+        auto g = a.project().lock();
+        Clip* c = a.project().clip(h.clip.id);
+        if (!c) continue;
+        // The name of the file changes, not the one shown
+        if (c->name.isEmpty()) c->name = QFileInfo(h.clip.audioPath).completeBaseName();
+        sampling::reverseClip(*c, path, h.sound->seconds(), a.project().bpm);
+        any = true;
+    }
+    if (!any) return;
+    { auto g = a.project().lock(); ++a.project().structureVersion; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Reverse"));
+}
+
+void ClipController::normalize() {
+    auto& a = App::get();
+    bool any = false;
+    for (const Heard& h : heard()) {
+        auto g = a.project().lock();
+        Clip* c = a.project().clip(h.clip.id);
+        if (!c) continue;
+        const double all = std::max(1, sampling::sourceTicks(*c, h.sound->seconds(), a.project().bpm));
+        const float peak = edit::peak(*h.sound, c->offset / all, (c->offset + c->length) / all);
+        if (peak < 1e-4f) continue;
+        c->gain = std::min(3.98f, 0.98f / peak);    // +12 dB, as the gain of a clip
+        any = true;
+    }
+    if (!any) return;
+    a.notifyChanged(false);
+    a.commit(QStringLiteral("Normalize"));
+}
+
+void ClipController::sliceToSampler() {
+    auto& a = App::get();
+    int track = 0;
+    for (const Heard& h : heard()) {
+        const auto slices = SampleCache::detectTransients(*h.sound, 64);
+        auto g = a.project().lock();
+        if (const int id = sampling::clipToSampler(a.project(), h.clip.id, slices, h.sound->seconds())) track = id;
+    }
+    if (!track) { emit a.statusMessage(QStringLiteral("Nothing to slice: no separate hits were heard in this sound.")); return; }
+    a.notifyChanged(true);
+    a.selectTrack(track);
+    int clip = 0;
+    { auto g = a.project().lock(); for (const Clip& c : a.project().clips) if (c.track == track) clip = c.id; }
+    a.selectClip(clip);
+    a.commit(QStringLiteral("Slice to a sampler"));
+    emit a.statusMessage(QStringLiteral("Every slice is a note of the new sampler track. The audio clip is muted."));
 }
 
 void ClipController::open() { App::get().openPianoRoll(App::get().selectedClip()); }

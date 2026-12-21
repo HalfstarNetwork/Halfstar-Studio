@@ -25,7 +25,8 @@ Item {
         color: area.pressed || area.containsMouse ? Theme.controlHover : Theme.control
         Text {
             anchors.centerIn: parent
-            text: (box.signed && box.value > 0 ? "+" : "") + box.value.toFixed(box.decimals) + box.suffix
+            readonly property real shown: area.pressed ? area.last : box.value   // while it is dragged, what it will be
+            text: (box.signed && shown > 0 ? "+" : "") + shown.toFixed(box.decimals) + box.suffix
             color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5
         }
         MouseArea {
