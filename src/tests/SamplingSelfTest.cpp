@@ -1,4 +1,5 @@
 #include "SamplingSelfTest.h"
+#include "Transcription.h"
 #include "audio/Instruments.h"
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
@@ -244,6 +245,59 @@ void project() {
     check(q.fromJson(old) && q.track(keys)->params.size() == size_t(SamplerP::Count) && q.track(keys)->params[SamplerP::End] == 1.f && q.track(keys)->params[SamplerP::Loop] == 0.f, "samplers of older projects are unchanged");
 }
 
+void transcription() {
+    using namespace transcriber;
+    // A voice: harmonics, vibrato, slides, and a singer who is a third of a semitone low
+    struct Sung { double start, end; int key; };
+    static const std::vector<Sung> song = { { 0.5, 1.0, 60 }, { 1.0, 1.5, 62 }, { 1.5, 2.0, 64 }, { 2.0, 2.5, 64 }, { 2.5, 3.5, 67 }, { 4.0, 4.5, 65 }, { 4.5, 4.75, 64 }, { 4.75, 5.0, 62 }, { 5.0, 6.0, 60 } };
+    double phase = 0, now = 60;
+    const auto voice = sound(6.5, [&](double t) {
+        double v = 0;
+        for (const Sung& n : song) {
+            if (t < n.start || t >= n.end) continue;
+            now += (n.key - now) / (0.012 * kRate);
+            phase += hz(now - 0.33 + 0.25 * std::sin(2 * M_PI * 5.5 * t)) / kRate;
+            const double g = std::min({ 1.0, (t - n.start) / 0.02, (n.end - t) / 0.03 });
+            for (int h = 1; h < 8; ++h) v += 0.2 * g * std::sin(2 * M_PI * phase * h) / h;
+        }
+        return v;
+    });
+    const auto heard = melody(voice->left, kRate);
+    Place place;                        // 120 BPM: a second is two beats
+    place.length = 4 * TICKS_PER_BAR;
+    place.grid = TICKS_PER_STEP;
+    const auto notes = melodyNotes(heard, place);
+    bool ok = notes.size() == song.size();
+    for (size_t i = 0; ok && i < notes.size(); ++i) ok = notes[i].key == song[i].key && notes[i].start == int(song[i].start * 192) && std::abs(notes[i].length - (song[i].end - song[i].start) * 192) <= TICKS_PER_STEP;
+    check(ok, "a melody that was sung becomes notes");
+    if (!ok) for (const Note& n : notes) fprintf(stderr, "     %d at %d, %d long\n", n.key, n.start, n.length);
+    place.scaleRoot = 0;
+    place.scale = ScaleType::MinorPentatonic;   // C Eb F G Bb
+    ok = true;
+    for (const Note& n : melodyNotes(heard, place)) ok &= noteInScale(n.key, 0, ScaleType::MinorPentatonic);
+    check(ok, "in the key of the project");
+    place.length = TICKS_PER_BAR;
+    ok = true;
+    int end = 0;
+    for (const Note& n : melodyNotes(heard, place)) { ok &= n.start >= end && n.length > 0 && n.start + n.length <= place.length; end = n.start + n.length; }
+    check(ok && end > 0, "inside the clip, one at a time");
+    check(melody(sound(2.0, [](double) { return 0.0; })->left, kRate).empty() && drums(sound(2.0, [](double) { return 0.0; })->left, kRate).empty(), "nothing in silence");
+
+    // One of our own breaks, whose steps are known: kick X......x..X....., snare ....X.......X..o
+    const auto* pack = PluginManager::instance().find(QStringLiteral("HalfstarBoomBapPack"));
+    const auto s = pack ? SampleCache::decodeFile(pack->contentDir(QStringLiteral("Sounds/Loops/Boom Bap Break 84 BPM.wav")), kRate) : nullptr;
+    check(s != nullptr, "a break to listen to");
+    if (!s) return;
+    std::vector<float> mono(s->left);
+    for (size_t i = 0; i < mono.size(); ++i) mono[i] = 0.5f * (mono[i] + s->right[i]);
+    Place at;
+    at.ticksPerSecond = 84 / 60.0 * PPQ;
+    at.length = 2 * TICKS_PER_BAR;
+    at.grid = TICKS_PER_STEP;
+    auto steps = [&](Drum d) { std::vector<int> l; for (const Note& n : drumNotes(drums(mono, kRate), d, 60, at)) l.push_back(n.start / TICKS_PER_STEP); return l; };
+    check(steps(Drum::Kick) == std::vector<int>({ 0, 2, 10, 16, 18, 23, 26 }) && steps(Drum::Snare) == std::vector<int>({ 4, 12, 20, 28 }), "the kicks and the snares of a break are found");
+}
+
 } // namespace
 
 int runSamplingSelfTest() {
@@ -252,6 +306,7 @@ int runSamplingSelfTest() {
     sampler();
     editing();
     project();
+    transcription();
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     return failures;
 }
