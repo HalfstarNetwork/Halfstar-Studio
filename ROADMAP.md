@@ -102,8 +102,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 2 — One track plays with another
 
 - [x] Sidechain for every plugin that asks for one, not only the Compressor
-- [ ] Vocoder, driven by a voice on another track
-- [ ] Noise gate, with a sidechain to key it
+- [x] Vocoder, driven by a voice on another track
+- [x] Noise gate, with a sidechain to key it
+- [x] Tracks that are not heard and only drive the others (ghost kick)
 
 ## Chapter 3 — Halfstar Wave
 
