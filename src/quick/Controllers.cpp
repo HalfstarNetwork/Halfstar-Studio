@@ -1,5 +1,6 @@
 #include "Controllers.h"
 #include "core/App.h"
+#include "ui/TrackActions.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "vst/PluginHost.h"
@@ -205,46 +206,21 @@ void MixerController::rebuild() {
             }
         }
     }
-    if (!currentFound) {
-        m_current = m_effects.isEmpty() ? -1 : m_effects.first().toMap().value("uid").toInt();
-        emit currentChanged();
-    }
+    if (!currentFound) m_current = m_effects.isEmpty() ? -1 : m_effects.first().toMap().value("uid").toInt();
     emit changed();
+    emit currentChanged(); // also when addEffect() already chose the new effect
 }
 
 void MixerController::addEffect(int type) {
-    const EffectType et = EffectType(type);
+    addEffectItem(App::get().selectedTrack(), nativeProvides(EffectType(type)));
+}
+
+// Also what a drop from the Browser calls: "effect:Reverb" or "vst3fx:<path>|<name>"
+void MixerController::addEffectItem(int trackId, const QString& item) {
     auto& a = App::get();
-    int uid = 0;
-    {
-        auto g = a.project().lock();
-        Track* tr = a.project().track(a.selectedTrack());
-        if (!tr || tr->effects.size() >= MAX_EFFECTS_PER_TRACK) return;
-        EffectSlot e;
-        e.uid = uid = a.project().newId();
-        e.type = et;
-        e.params = defaultValues(effectParams(et));
-        const QString preset = PluginManager::instance().defaultPreset(nativeProvides(et));
-        if (!preset.isEmpty()) presets::applyNamed(presets::kindFor(et), preset, e.params);
-        if (et == EffectType::PitchCorrect) {
-            // Start in the project's key
-            e.params[PitchP::Key] = float(a.project().scaleRoot);
-            switch (a.project().scale) {
-            case ScaleType::Major: e.params[PitchP::Scale] = 1; break;
-            case ScaleType::Minor: e.params[PitchP::Scale] = 2; break;
-            case ScaleType::HarmonicMinor: e.params[PitchP::Scale] = 3; break;
-            case ScaleType::MinorPentatonic: e.params[PitchP::Scale] = 5; break;
-            case ScaleType::Dorian: e.params[PitchP::Scale] = 6; break;
-            case ScaleType::Phrygian: e.params[PitchP::Scale] = 7; break;
-            default: e.params[PitchP::Scale] = 0; break;
-            }
-        }
-        tr->effects.push_back(e);
-        ++a.project().structureVersion;
-    }
-    m_current = uid;
-    a.notifyChanged(true);
-    a.commit(QStringLiteral("Add %1").arg(effectName(et)));
+    if (a.selectedTrack() != trackId) a.selectTrack(trackId);
+    const int uid = addEffectToTrack(trackId, item);
+    if (uid) { m_current = uid; rebuild(); }
 }
 
 void MixerController::showAddEffectMenu() {
@@ -285,22 +261,7 @@ void MixerController::showAddEffectMenu() {
         const QString pick = QInputDialog::getItem(nullptr, QStringLiteral("VST3 effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
         if (!ok) return;
         const auto& d = fxs[names.indexOf(pick)];
-        int uid;
-        {
-            auto g = a.project().lock();
-            Track* tr = a.project().track(a.selectedTrack());
-            if (!tr) return;
-            EffectSlot e;
-            e.uid = uid = a.project().newId();
-            e.type = EffectType::Vst3;
-            e.pluginPath = d.path;
-            e.pluginName = d.name;
-            tr->effects.push_back(e);
-            ++a.project().structureVersion;
-        }
-        m_current = uid;
-        a.notifyChanged(true);
-        a.commit(QStringLiteral("Add %1").arg(d.name));
+        addEffectItem(a.selectedTrack(), QStringLiteral("vst3fx:%1|%2").arg(d.path, d.name));
     });
     menu.exec(QCursor::pos());
 }

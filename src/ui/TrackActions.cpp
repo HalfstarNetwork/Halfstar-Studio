@@ -72,6 +72,54 @@ bool isInstrumentItem(const QString& item) {
     return item.startsWith(QStringLiteral("native:")) || item.startsWith(QStringLiteral("preset:")) || item.startsWith(QStringLiteral("vst3:"));
 }
 
+bool isEffectItem(const QString& item) { return item.startsWith(QStringLiteral("effect:")) || item.startsWith(QStringLiteral("vst3fx:")); }
+
+int addEffectToTrack(int trackId, const QString& item) {
+    auto& a = App::get();
+    EffectSlot e;
+    QString label;
+    if (item.startsWith(QStringLiteral("vst3fx:"))) {
+        e.type = EffectType::Vst3;
+        e.pluginPath = item.mid(7).section(QLatin1Char('|'), 0, 0);
+        e.pluginName = label = item.section(QLatin1Char('|'), 1);
+    } else {
+        e.type = effectForFeature(item);
+        e.params = defaultValues(effectParams(e.type));
+        label = effectName(e.type);
+        if (e.params.empty()) return 0;
+        const QString preset = PluginManager::instance().defaultPreset(nativeProvides(e.type));
+        if (!preset.isEmpty()) presets::applyNamed(presets::kindFor(e.type), preset, e.params);
+    }
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(trackId);
+        if (!t) return 0;
+        if (t->effects.size() >= MAX_EFFECTS_PER_TRACK) {
+            emit a.statusMessage(QStringLiteral("“%1” already has %2 effects.").arg(t->name).arg(MAX_EFFECTS_PER_TRACK));
+            return 0;
+        }
+        if (e.type == EffectType::PitchCorrect) {
+            // Start in the project's key
+            e.params[PitchP::Key] = float(a.project().scaleRoot);
+            switch (a.project().scale) {
+            case ScaleType::Major: e.params[PitchP::Scale] = 1; break;
+            case ScaleType::Minor: e.params[PitchP::Scale] = 2; break;
+            case ScaleType::HarmonicMinor: e.params[PitchP::Scale] = 3; break;
+            case ScaleType::MinorPentatonic: e.params[PitchP::Scale] = 5; break;
+            case ScaleType::Dorian: e.params[PitchP::Scale] = 6; break;
+            case ScaleType::Phrygian: e.params[PitchP::Scale] = 7; break;
+            default: e.params[PitchP::Scale] = 0; break;
+            }
+        }
+        e.uid = a.project().newId();
+        t->effects.push_back(e);
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Add %1").arg(label));
+    return e.uid;
+}
+
 int dropOnTrack(int trackId, const QString& item) {
     auto& a = App::get();
     InstrumentType type = InstrumentType::Sampler;

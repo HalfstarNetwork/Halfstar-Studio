@@ -24,7 +24,7 @@ constexpr int PPQ = 96;                       // ticks per beat (quarter note)
 constexpr int TICKS_PER_STEP = PPQ / 4;       // one step = sixteenth note
 constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar
 constexpr int MASTER_ID = 0;                  // id of the master strip
-constexpr int MAX_EFFECTS_PER_TRACK = 8;
+constexpr int MAX_EFFECTS_PER_TRACK = 32;
 
 struct Note {
     int start = 0;          // ticks from the start of the pattern

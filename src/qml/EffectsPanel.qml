@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Halfstar.Core
 
 Rectangle {
+    id: panel
     color: Theme.panel
     ColumnLayout {
         anchors.fill: parent
@@ -77,16 +78,33 @@ Rectangle {
             spacing: 2
             HButton { text: "Effect"; iconName: "plus"; flat: true; onClicked: Mixer.showAddEffectMenu() }
             Item { Layout.fillWidth: true }
-            Text { text: Mixer.effects.length + " / 8"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim; Layout.rightMargin: 6 }
+            Text { text: Mixer.effects.length + " / " + Mixer.maxEffects; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim; Layout.rightMargin: 6 }
         }
-        Repeater {
+        HListView {
+            id: chain
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            // the chain scrolls when it is long, the settings below always keep room
+            Layout.preferredHeight: Math.min(contentHeight, Math.max(32 * 4, panel.height * 0.36))
+            visible: count > 0
             model: Mixer.effects
+            // the model is rebuilt after each edit: stay where we were, and show what was just added
+            property real keepY: 0
+            onContentYChanged: if (moved) keepY = contentY
+            property bool moved: false
+            onModelChanged: Qt.callLater(reveal)
+            function reveal() {
+                const i = Mixer.effects.findIndex(e => e.uid === Mixer.currentEffect)
+                moved = false
+                contentY = Math.max(0, Math.min(keepY, contentHeight - height))
+                if (i >= 0) positionViewAtIndex(i, ListView.Contain)
+                moved = true
+                keepY = contentY
+            }
             delegate: Rectangle {
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
+                width: chain.width - 8
                 implicitHeight: 32
-                radius: 7
+                radius: 5
                 color: Mixer.currentEffect === modelData.uid ? Theme.selection : rowHover.hovered ? Theme.hover : "transparent"
                 HoverHandler { id: rowHover }
                 TapHandler { onTapped: Mixer.currentEffect = modelData.uid }
