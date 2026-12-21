@@ -96,6 +96,14 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Upward", "Brings up the quiet details" },
         { "Amount", "How strong the effect is" },
         { "Curve", "Shape of the movement: soft or sudden" },
+        // doubler and utility
+        { "Voices", "How many copies sing along" },
+        { "Drift", "How much the copies wander, as real singers do" },
+        { "Delay", "How late the sound comes back" },
+        { "Channels", "What goes to each ear. Mono shows what a phone or a club will play" },
+        { "Flip left", "Turns the wave of the left side upside down: gives the bass back when two microphones cancel each other" },
+        { "Flip right", "Turns the wave of the right side upside down" },
+        { "Rumble filter", "Removes what is too low to be heard and only takes room in the mix" },
         // space and time
         { "Size", "From a small room to a cathedral" },
         { "Pre-delay", "Silence before the reverb: keeps the voice in front" },

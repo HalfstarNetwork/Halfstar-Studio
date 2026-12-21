@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Audio to Notes plugin: hum a melody or play a bass and get its notes, beatbox and get a kick, a snare and a hi-hat (Sound menu of audio clips)
 - Plugins can add entries to the Sound menu of audio clips
 - Missing sounds: a project looks for the ones that moved when it opens, and says which are nowhere; search for them in a folder (File › Find missing sounds)
+- Effects: Doubler (copies of a voice, slightly late and out of tune) and Utility (volume, mono, swap, phase, rumble filter)
 - Save a project as a template (File), and start new projects from it, under Yours
 - Sessions plugin (off by default): several people on the same project, live. One computer starts a session, the others join with an invitation; everybody edits, hears and undoes their own changes, sounds are sent to those who miss them, messages, avatars in the status bar and on the tracks. Encrypted with a key made from the invitation
 - Hints: hold the mouse on any button, knob, fader or tab to read what it does, in plain words, with its shortcut (Settings › General to turn them off)

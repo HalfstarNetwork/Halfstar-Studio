@@ -78,6 +78,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Find the sounds that a project is missing, wherever they went
 - [x] Save a project as a template
 
+## Chapter 4 — Mixing helpers
+
+- [x] Doubler: a voice sung several times
+- [x] Utility: volume, mono, swap, phase, rumble filter
+
 ## Later
 
 - [ ] Shortcuts that can be changed

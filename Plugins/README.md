@@ -29,6 +29,7 @@ Plugins/
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
 │   ├── HalfstarPump/  HalfstarGate/  HalfstarTime/  HalfstarMultiband/  HalfstarStereo/
+│   ├── HalfstarDoubler/  HalfstarUtility/
 │   └── HalfstarTape/  HalfstarSpace/  HalfstarConsole/  HalfstarCrusher/
 ├── Tools/                  editor modules (composition tools, file formats)
 └── Content/                sound libraries, preset banks and project templates
