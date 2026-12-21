@@ -76,6 +76,7 @@ DAW.
 | `Provides` | Features the plugin brings, e.g. `effect:Reverb`, `instrument:Synth`, `tool:chords`, `format:midi`, `templates`, `sounds`, `presets` |
 | `Genres` | Content plugins: genres the content is made for (used to sort templates and sounds) |
 | `DefaultPreset` | Instruments and effects: preset loaded when one is added |
+| `Icon`, `Color` | Instruments and effects: icon (`delay`, `eq`, `bell`… see `src/ui/PluginIcons.cpp`) and colour (`#8f66cc`) of the tile in the Browser; the family gives them when left out |
 | `MenuGroup` | Effects: heading in the “add effect” menu (`Tone`, `Dynamics`, `Drive and character`, `Space`, `Rhythm`) |
 | `EnabledByDefault` | Whether the plugin is on for new installations |
 

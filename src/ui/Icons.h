@@ -10,7 +10,10 @@ enum class Id {
     Play, Stop, Record, Metronome, Pencil, Scissors, Eraser, Plus, Minus, Loop,
     ZoomIn, ZoomOut, Up, Down, Trash, Copy, Folder, Plugin, Pattern, Song, Mute, Solo, Wave,
     Gear, Search, Home, Star, Dice, Chord, Midi, Save, Clock,
-    Left, Right, WinMinimize, WinMaximize, WinRestore, WinClose, Link, Piano, Mixer, Grid, Capture
+    Left, Right, WinMinimize, WinMaximize, WinRestore, WinClose, Link, Piano, Mixer, Grid, Capture,
+    // Plugins (PluginIcons.cpp)
+    Eq, Filter, Tune, Stereo, Compress, Limit, Bands, Drive, Crush, Tape, Console, Reverb, Delay, Chorus, Gate, Pump, Speed, Halo,
+    Bass, Bell, Strings, Macro, Saw
 };
 
 // Two-state icon (normal / active) matching the current theme

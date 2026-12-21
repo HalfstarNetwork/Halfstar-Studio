@@ -10,6 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "bell",
     "Bundle": "Halfstar FM.vst3",
     "Provides": [
         "instrument:FM",

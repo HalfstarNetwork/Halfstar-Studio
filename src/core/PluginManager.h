@@ -22,6 +22,7 @@ struct PluginDescriptor {
     QStringList genres;    // Content: genres it is made for
     QString menuGroup;     // Effects: heading in the "add effect" menu ("Dynamics", "Rhythm"...)
     QString defaultPreset; // Instruments and effects: preset loaded when one is added
+    QString icon, color;   // Instruments and effects: how it looks in the Browser ("delay", "#8f66cc")
     QString soundCategory; // Sound libraries: "Drum kits", "Textures"...
     bool enabledByDefault = true;
     bool builtIn = true;   // shipped with Halfstar Studio

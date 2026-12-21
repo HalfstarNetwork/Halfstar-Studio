@@ -19,6 +19,7 @@
 #include "quick/IconProvider.h"
 #include "quick/Items.h"
 #include "quick/Controllers.h"
+#include "quick/PluginBrowser.h"
 #include "quick/SectionController.h"
 #include "core/Section.h"
 #include "quick/SequencerView.h"
@@ -424,6 +425,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
+        qmlRegisterType<halfstar::PluginBrowser>("Halfstar.Core", 1, 0, "PluginBrowser");
         qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");
         qmlRegisterType<halfstar::ExportController>("Halfstar.Core", 1, 0, "ExportController");
         QQmlApplicationEngine engine;

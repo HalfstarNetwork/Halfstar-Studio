@@ -1,5 +1,6 @@
 #include "Controllers.h"
 #include "core/App.h"
+#include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
@@ -143,6 +144,11 @@ void ParamBridge::setFavorite(const QString& kind, const QString& name, bool on)
 // ===========================================================================
 MixerController::MixerController(QObject* parent) : QObject(parent) {
     auto& a = App::get();
+    connect(&App::get(), &App::effectAdded, this, [this](int trackId, int uid) {
+        if (trackId != App::get().selectedTrack()) return;
+        m_current = uid;
+        rebuild();
+    });
     connect(&a, &App::projectChanged, this, &MixerController::rebuild);
     connect(&a, &App::trackSelected, this, [this] { m_current = -1; rebuild(); });
     rebuild();
@@ -177,8 +183,10 @@ void MixerController::rebuild() {
         const Track* t = a.project().track(track);
         if (t) {
             for (auto& e : t->effects) {
+                const PluginLook look = PluginLook::ofFeature(nativeProvides(e.type));
                 m_effects << QVariantMap{ { "uid", e.uid },
                                           { "name", e.type == EffectType::Vst3 ? e.pluginName : effectName(e.type) },
+                                          { "icon", look.icon }, { "color", look.color },
                                           { "enabled", !e.bypass },
                                           { "type", int(e.type) },
                                           { "vst", e.type == EffectType::Vst3 },
@@ -218,17 +226,8 @@ void MixerController::rebuild() {
     emit currentChanged(); // also when addEffect() already chose the new effect
 }
 
-void MixerController::addEffect(int type) {
-    addEffectItem(App::get().selectedTrack(), nativeProvides(EffectType(type)));
-}
-
-// Also what a drop from the Browser calls: "effect:Reverb" or "vst3fx:<path>|<name>"
-void MixerController::addEffectItem(int trackId, const QString& item) {
-    auto& a = App::get();
-    if (a.selectedTrack() != trackId) a.selectTrack(trackId);
-    const int uid = addEffectToTrack(trackId, item);
-    if (uid) { m_current = uid; rebuild(); }
-}
+void MixerController::addEffect(int type) { addEffectItem(nativeProvides(EffectType(type))); }
+void MixerController::addEffectItem(const QString& item) { addEffectToTrack(App::get().selectedTrack(), item); }
 
 void MixerController::showAddEffectMenu() {
     QMenu menu;
@@ -268,7 +267,7 @@ void MixerController::showAddEffectMenu() {
         const QString pick = QInputDialog::getItem(nullptr, QStringLiteral("VST3 effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
         if (!ok) return;
         const auto& d = fxs[names.indexOf(pick)];
-        addEffectItem(a.selectedTrack(), QStringLiteral("vst3fx:%1|%2").arg(d.path, d.name));
+        addEffectItem(QStringLiteral("vst3fx:%1|%2").arg(d.path, d.name));
     });
     menu.exec(QCursor::pos());
 }

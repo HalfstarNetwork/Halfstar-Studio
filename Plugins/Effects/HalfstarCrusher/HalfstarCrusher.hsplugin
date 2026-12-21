@@ -10,6 +10,7 @@
     "License": "Apache-2.0, MIT",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "crush",
     "Bundle": "Halfstar Crusher.vst3",
     "Credits": "DeRez2 by Airwindows (Chris Johnson), MIT license",
     "MenuGroup": "Drive and character",

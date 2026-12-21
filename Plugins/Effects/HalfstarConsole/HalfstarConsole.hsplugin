@@ -10,6 +10,7 @@
     "License": "Apache-2.0, MIT",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "console",
     "Bundle": "Halfstar Console.vst3",
     "Credits": "Mackity by Airwindows (Chris Johnson), MIT license",
     "MenuGroup": "Drive and character",

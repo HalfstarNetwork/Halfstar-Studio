@@ -10,6 +10,7 @@
 #include <QLineEdit>
 #include <QMap>
 #include <QMenu>
+#include <QRegularExpression>
 #include <QUrl>
 
 namespace halfstar {
@@ -117,6 +118,8 @@ int addEffectToTrack(int trackId, const QString& item) {
     }
     a.notifyChanged(true);
     a.commit(QStringLiteral("Add %1").arg(label));
+    a.selectTrack(trackId);
+    emit a.effectAdded(trackId, e.uid);
     return e.uid;
 }
 
@@ -125,6 +128,7 @@ int dropOnTrack(int trackId, const QString& item) {
     InstrumentType type = InstrumentType::Sampler;
     QString name, sample, plugin;
     std::optional<presets::Preset> preset;
+    if (isEffectItem(item)) return trackId ? addEffectToTrack(trackId, item) : 0;
     if (isSoundItem(item)) {
         sample = localPath(item);
         name = QFileInfo(sample).completeBaseName().left(24);
@@ -135,6 +139,8 @@ int dropOnTrack(int trackId, const QString& item) {
         if (!preset) return 0;
         type = instrumentForFeature(QStringLiteral("instrument:") + kind);
         name = preset->name;
+    } else if (item == QStringLiteral("native:Sampler")) {
+        name = instrumentName(type);
     } else if (item.startsWith(QStringLiteral("native:"))) {
         type = instrumentForFeature(QStringLiteral("instrument:") + item.mid(7));
         name = instrumentName(type);
@@ -152,9 +158,13 @@ int dropOnTrack(int trackId, const QString& item) {
         auto g = a.project().lock();
         Track* t = a.project().track(trackId);
         if (!t || !t->isInstrument()) return 0;
-        const bool presetName = presets::find(presets::kindFor(t->type), t->name).has_value();
-        const bool keepName = !(presetName || t->name == instrumentName(t->type) || t->name == t->pluginName ||
-                                QFileInfo(t->samplePath).completeBaseName().left(24) == t->name);
+        // A name given by what the track played before changes with it ("Kick 2" counts as "Kick")
+        static const QRegularExpression number(QStringLiteral("\\s+\\d+$"));
+        auto automatic = [&](const QString& n) {
+            return presets::find(presets::kindFor(t->type), n).has_value() || n == instrumentName(t->type) || n == t->pluginName ||
+                   n == QFileInfo(t->samplePath).completeBaseName().left(24);
+        };
+        const bool keepName = !automatic(t->name) && !automatic(QString(t->name).remove(number));
         if (t->type != type) {
             // another instrument: fresh settings for it, the clips stay
             t->type = type;

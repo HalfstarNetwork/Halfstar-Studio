@@ -114,6 +114,12 @@ Rectangle {
                     anchors.rightMargin: 4
                     spacing: 6
                     HCheckBox { checked: modelData.enabled; onToggled: Mixer.setEffectEnabled(modelData.uid, checked); T.ToolTip.text: "On / bypass"; T.ToolTip.visible: hovered; T.ToolTip.delay: 600 }
+                    Rectangle {
+                        implicitWidth: 20; implicitHeight: 20; radius: 4
+                        color: modelData.color
+                        opacity: modelData.enabled ? 1 : 0.4
+                        Icon { anchors.centerIn: parent; name: modelData.icon; size: 14; color: "#ffffff" }
+                    }
                     Text { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: modelData.enabled ? Theme.text : Theme.textDim }
                     HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "up"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, -1) }
                     HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "down"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, 1) }
@@ -126,7 +132,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: 12
             wrapMode: Text.WordWrap
-            text: "No effect on this track. Click “Effect” to add one (EQ, compressor, reverb…)."
+            text: "No effect on this track. Click “Effect” to add one, or drag it here from the Browser."
             font.family: Theme.fontFamily
             font.pointSize: Theme.fontSize
             color: Theme.textDim

@@ -10,6 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "chorus",
     "Bundle": "Halfstar Chorus.vst3",
     "MenuGroup": "Space",
     "Provides": [

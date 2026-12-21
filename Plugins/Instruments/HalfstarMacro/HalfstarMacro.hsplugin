@@ -10,6 +10,7 @@
     "License": "Apache-2.0, MIT",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "macro",
     "Bundle": "Halfstar Macro.vst3",
     "Credits": "Synthesis engines: Plaits by Emilie Gillet, MIT license",
     "Provides": [

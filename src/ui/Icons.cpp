@@ -1,4 +1,5 @@
 #include "Icons.h"
+#include "PluginIcons.h"
 #include "Theme.h"
 
 #include <QIconEngine>
@@ -224,6 +225,7 @@ void draw(QPainter& p, Id id, const QColor& c) {
     case Id::Wave:
         p.drawPolyline(QPolygonF({ { 2, 8 }, { 4, 8 }, { 5.5, 3.5 }, { 7, 12.5 }, { 8.5, 5 }, { 10, 11 }, { 11.5, 8 }, { 14, 8 } }));
         break;
+    default: drawPlugin(p, id, c); break;
     }
 }
 
@@ -278,7 +280,9 @@ bool fromName(const QString& name, Id* id) {
                                    "zoom-in", "zoom-out", "up", "down", "trash", "copy", "folder", "plugin", "pattern", "song", "mute",
                                    "solo", "wave", "gear", "search", "home", "star", "dice", "chord", "midi", "save", "clock",
                                    "left", "right", "win-minimize", "win-maximize", "win-restore", "win-close", "link", "piano",
-                                   "mixer", "grid", "capture" };
+                                   "mixer", "grid", "capture",
+                                   "eq", "filter", "tune", "stereo", "compress", "limit", "bands", "drive", "crush", "tape", "console",
+                                   "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "bass", "bell", "strings", "macro", "saw" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
         if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
     return false;

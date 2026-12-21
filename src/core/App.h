@@ -72,6 +72,7 @@ signals:
     void clipSelected(int id);
     void instrumentRequested(int trackId);
     void pianoRollRequested();
+    void effectAdded(int trackId, int uid);  // the mixer shows its settings
     void historyChanged();
     void titleChanged();
     void statusMessage(const QString& msg);

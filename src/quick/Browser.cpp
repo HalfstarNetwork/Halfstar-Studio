@@ -2,8 +2,8 @@
 #include "core/App.h"
 #include "core/PluginManager.h"
 #include "ui/BrowserPanel.h"
+#include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
-#include "vst/PluginHost.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QGuiApplication>
 #include <QMap>
 #include <QSettings>
 #include <QStandardPaths>
@@ -62,7 +61,6 @@ BrowserModel::BrowserModel(QObject* parent) : QAbstractListModel(parent) {
     if (!m_styles.contains(m_instrumentStyle)) m_instrumentStyle.clear();
     buildInstruments();
     buildPlaces();
-    buildPlugins({});
     // Start where the user was last time, otherwise with every library
     const QString last = QSettings().value("browser/lastPlace").toString();
     for (int i = 0; i < m_places.size(); ++i)
@@ -139,7 +137,6 @@ void BrowserModel::setSearch(const QString& text) {
     emit searchChanged();
     refresh();
     buildInstruments();
-    filterPlugins();
 }
 
 QList<BrowserModel::Row> BrowserModel::listDir(const QString& path, int depth) const {
@@ -241,7 +238,8 @@ void BrowserModel::buildInstruments() {
         const QString type = !p.factory ? QStringLiteral("Your presets") : p.type.isEmpty() ? QStringLiteral("Other") : p.type;
         const QString text = QStringList { p.name, p.kind, type, p.library, p.genres.join(QLatin1Char(' ')) }.join(QLatin1Char(' '));
         if (!matches(text, m_search)) continue;
-        list << QVariantMap { { "kind", p.kind }, { "name", p.name }, { "type", type }, { "library", p.library }, { "favorite", p.favorite } };
+        const PluginLook look = PluginLook::ofFeature(QStringLiteral("instrument:") + p.kind);
+        list << QVariantMap { { "icon", look.icon }, { "color", look.color }, { "kind", p.kind }, { "name", p.name }, { "type", type }, { "library", p.library }, { "favorite", p.favorite } };
     }
     auto rank = [](const QVariant& v) {
         const QString t = v.toMap().value("type").toString();
@@ -344,75 +342,6 @@ QVariant BrowserModel::data(const QModelIndex& idx, int role) const {
 QHash<int, QByteArray> BrowserModel::roleNames() const {
     return { { PathRole, "path" }, { NameRole, "name" }, { DepthRole, "depth" }, { IsDirRole, "isDir" },
              { ExpandedRole, "expanded" }, { UrlRole, "url" }, { DetailRole, "detail" }, { FavoriteRole, "favorite" } };
-}
-
-QString BrowserModel::pluginInfo() const {
-    return PluginHost::available() ? QStringLiteral("Folders: %1").arg(PluginHost::searchPaths().join(", "))
-                                   : QStringLiteral("VST3 support is disabled in this build.");
-}
-
-// Halfstar's own instruments and effects (VST3 plugins shipped in Plugins/), then the scanned ones
-void BrowserModel::buildPlugins(const QVariantList& scanned) {
-    m_allPlugins.clear();
-    for (const auto& d : PluginManager::instance().plugins()) {
-        if (d.type != QStringLiteral("VST3") || !d.enabled) continue;
-        QString native;
-        for (const QString& p : d.provides) if (p.startsWith(QStringLiteral("instrument:"))) native = p.mid(11);
-        m_allPlugins << QVariantMap { { "name", d.friendlyName }, { "vendor", QStringLiteral("Halfstar") }, { "path", d.binaryPath() },
-                                   { "instrument", d.category == QStringLiteral("Instruments") }, { "native", native },
-                                   { "group", QStringLiteral("Included with Halfstar Studio") } };
-    }
-    // instruments first
-    std::stable_sort(m_allPlugins.begin(), m_allPlugins.end(), [](const QVariant& a, const QVariant& b) {
-        return a.toMap().value("instrument").toBool() > b.toMap().value("instrument").toBool();
-    });
-    m_allPlugins << scanned;
-    filterPlugins();
-}
-
-void BrowserModel::filterPlugins() {
-    m_plugins.clear();
-    for (const QVariant& v : m_allPlugins) {
-        const QVariantMap m = v.toMap();
-        const QString kind = m.value("instrument").toBool() ? QStringLiteral(" instrument ") : QStringLiteral(" effect ");
-        if (matches(m.value("name").toString() + kind + m.value("vendor").toString(), m_search)) m_plugins << v;
-    }
-    emit pluginsChanged();
-}
-
-void BrowserModel::ensureScanned() { if (!m_scanned) scanPlugins(); }
-
-void BrowserModel::scanPlugins() {
-    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    const auto list = PluginHost::scan();
-    QGuiApplication::restoreOverrideCursor();
-    const QString own = QDir(PluginManager::appPluginsDir()).absolutePath();
-    QVariantList scanned;
-    for (auto& d : list) {
-        if (QDir(d.path).absolutePath().startsWith(own)) continue;   // already listed above
-        scanned << QVariantMap { { "name", d.name }, { "vendor", d.vendor }, { "path", d.path }, { "instrument", d.instrument },
-                                 { "native", QString() }, { "group", QStringLiteral("Installed on this computer") } };
-    }
-    m_scanned = true;
-    buildPlugins(scanned);
-}
-
-void BrowserModel::addFolder() {
-    const QString d = QFileDialog::getExistingDirectory(nullptr, QStringLiteral("Folder with VST3 plugins"));
-    if (d.isEmpty()) return;
-    QStringList folders = QSettings().value("vst3/folders").toStringList();
-    if (!folders.contains(d)) folders << d;
-    QSettings().setValue("vst3/folders", folders);
-    scanPlugins();
-}
-
-void BrowserModel::addPlugin(int i) {
-    if (i < 0 || i >= m_plugins.size()) return;
-    const QVariantMap m = m_plugins[i].toMap();
-    if (!m.value("instrument").toBool()) return;
-    const QString native = m.value("native").toString();
-    if (!native.isEmpty()) dropOnTrack(0, QStringLiteral("native:") + native);
-    else BrowserPanel::addPluginChannel(m.value("path").toString(), m.value("name").toString());
 }
 
 } // namespace halfstar

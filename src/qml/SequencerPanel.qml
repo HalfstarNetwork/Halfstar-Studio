@@ -68,18 +68,12 @@ Rectangle {
                 font.family: Theme.fontFamily
                 font.pointSize: Theme.fontSize
             }
-            DropArea {
+            StudioDropArea {
                 anchors.fill: parent
-                keys: ["text/uri-list", "application/x-halfstar-instrument"]
-                function itemsOf(drop) {
-                    const l = drop.urls.map(u => u.toString())
-                    if (drop.formats.indexOf("application/x-halfstar-instrument") >= 0) l.push(drop.getDataAsString("application/x-halfstar-instrument"))
-                    return l
-                }
                 onEntered: (drag) => seq.dragHover(drag.x, drag.y, true)
                 onPositionChanged: (drag) => seq.dragHover(drag.x, drag.y, true)
                 onExited: seq.dragHover(0, 0, false)
-                onDropped: (drop) => { seq.dropItems(itemsOf(drop), drop.x, drop.y); drop.accept(Qt.CopyAction) }
+                onItemsDropped: (items, x, y) => seq.dropItems(items, x, y)
             }
         }
     }

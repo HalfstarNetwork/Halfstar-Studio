@@ -50,17 +50,11 @@ Rectangle {
                         delegate: MixerStrip {
                             id: strip
                             height: stripsRow.height
-                            DropArea {
+                            StudioDropArea {
                                 anchors.fill: parent
-                                enabled: model.isInstrument
-                                keys: ["text/uri-list", "application/x-halfstar-instrument"]
-                                Rectangle { anchors.fill: parent; visible: parent.containsDrag; color: "transparent"; border.width: 2; border.color: Theme.accent; radius: 4 }
-                                onDropped: (drop) => {
-                                    const l = drop.urls.map(u => u.toString())
-                                    if (drop.formats.indexOf("application/x-halfstar-instrument") >= 0) l.push(drop.getDataAsString("application/x-halfstar-instrument"))
-                                    tracks.dropOn(model.trackId, l)
-                                    drop.accept(Qt.CopyAction)
-                                }
+                                instruments: model.isInstrument
+                                Rectangle { anchors.fill: parent; visible: parent.containsDrag; color: Theme.accentSoft; opacity: 0.6; border.width: 2; border.color: Theme.accent }
+                                onItemsDropped: (items) => tracks.dropOn(model.trackId, items)
                             }
                             onMenuRequested: tracks.showMenu(trackId)
                             readonly property int stripTrack: model.trackId
@@ -101,16 +95,11 @@ Rectangle {
                             }
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tracks.showAddMenu() }
-                        DropArea {
+                        StudioDropArea {
                             id: addDrop
                             anchors.fill: parent
-                            keys: ["text/uri-list", "application/x-halfstar-instrument"]
-                            onDropped: (drop) => {
-                                const l = drop.urls.map(u => u.toString())
-                                if (drop.formats.indexOf("application/x-halfstar-instrument") >= 0) l.push(drop.getDataAsString("application/x-halfstar-instrument"))
-                                tracks.dropOn(0, l)
-                                drop.accept(Qt.CopyAction)
-                            }
+                            effects: false
+                            onItemsDropped: (items) => tracks.dropOn(0, items)
                         }
                     }
                 }
@@ -129,6 +118,12 @@ Rectangle {
         EffectsPanel {
             Layout.fillHeight: true
             Layout.preferredWidth: 400
+            StudioDropArea {
+                anchors.fill: parent
+                instruments: false
+                Rectangle { anchors.fill: parent; visible: parent.containsDrag; color: "transparent"; border.width: 2; border.color: Theme.accent }
+                onItemsDropped: (items) => { for (const i of items) Mixer.addEffectItem(i) }
+            }
         }
     }
 }

@@ -10,6 +10,7 @@
     "License": "Apache-2.0, MIT",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "halo",
     "Bundle": "Halfstar Space.vst3",
     "Credits": "Galactic by Airwindows (Chris Johnson), MIT license",
     "MenuGroup": "Space",

@@ -48,7 +48,8 @@ HFlickable {
                     x: 10
                     anchors.top: title.bottom
                     anchors.topMargin: 6
-                    columns: 4
+                    // lists are wide: fewer columns in a narrow panel, nothing is cut off
+                    columns: modelData.params.some(p => p.kind === "choice") ? Math.max(1, Math.min(4, Math.floor((view.width - 14) / 136))) : Math.max(1, Math.min(4, Math.floor((view.width - 14) / 70)))
                     spacing: 6
                     Repeater {
                         model: modelData.params

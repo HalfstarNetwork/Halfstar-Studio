@@ -57,7 +57,7 @@ public:
     Q_PROPERTY(int maxEffects READ maxEffects CONSTANT)
     int maxEffects() const { return MAX_EFFECTS_PER_TRACK; }
     Q_INVOKABLE void showAddEffectMenu();
-    Q_INVOKABLE void addEffectItem(int trackId, const QString& item);
+    Q_INVOKABLE void addEffectItem(const QString& item);   // from the Browser
     Q_INVOKABLE void moveEffect(int uid, int delta);
     Q_INVOKABLE void removeEffect(int uid);
     Q_INVOKABLE void setEffectEnabled(int uid, bool on);

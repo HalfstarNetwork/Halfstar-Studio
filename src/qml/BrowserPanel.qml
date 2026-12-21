@@ -1,4 +1,4 @@
-// Browser: sounds and instruments by style (click: listen, double-click: new track, drag onto a track), VST3 plugins
+// Browser: sounds and instruments by style (click: listen, double-click: new track, drag onto a track), plugins
 import QtQuick
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
@@ -9,7 +9,6 @@ Rectangle {
     signal closeRequested()
     color: Theme.panel
     property int page: 0
-    onPageChanged: if (page === 2) Qt.callLater(browser.ensureScanned)
 
     BrowserModel { id: browser }
     Connections { target: Params; function onPresetsChanged() { browser.reloadInstruments() } }
@@ -292,7 +291,12 @@ Rectangle {
                         x: 12
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 7
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "piano"; size: 13; color: Theme.textDim }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 20; height: 20; radius: 4
+                            color: pr.modelData.color
+                            Icon { anchors.centerIn: parent; name: pr.modelData.icon; size: 14; color: "#ffffff" }
+                        }
                         Text { id: prName; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.name; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
@@ -349,90 +353,11 @@ Rectangle {
         }
 
         // ---- Plugins ----
-        ColumnLayout {
+        BrowserPlugins {
             visible: panel.page === 2
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 6
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 10
-                Layout.rightMargin: 10
-                HButton { Layout.fillWidth: true; text: browser.scanned ? "Scan again" : "Scan VST3 plugins"; onClicked: browser.scanPlugins() }
-                HButton { iconName: "folder"; text: "Add a folder…"; onClicked: browser.addFolder() }
-            }
-            HListView {
-                id: plugList
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                model: browser.plugins
-                // shown under the list (never on top of it) when nothing else was found
-                footer: Text {
-                    readonly property bool shown: browser.scanned && !browser.plugins.some(p => p.group !== "Included with Halfstar Studio")
-                    width: plugList.width
-                    height: shown ? implicitHeight : 0
-                    visible: shown
-                    padding: 14
-                    topPadding: 18
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    text: "No other VST3 plugin found on this computer. If yours are in another folder, use “Add a folder…”."
-                    color: Theme.textDim
-                    font.family: Theme.fontFamily
-                    font.pointSize: Theme.fontSize - 0.5
-                }
-                section.property: "group"
-                section.delegate: Text {
-                    required property string section
-                    width: plugList.width
-                    leftPadding: 12; topPadding: 10; bottomPadding: 4
-                    text: section.toUpperCase()
-                    color: Theme.textDim
-                    font.family: Theme.fontFamily
-                    font.pointSize: Theme.fontSize - 1.5
-                    font.weight: Font.DemiBold
-                }
-                delegate: Rectangle {
-                    width: plugList.width
-                    height: 40
-                    color: ph.hovered ? Theme.hover : "transparent"
-                    HoverHandler { id: ph }
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: 12
-                        Text { text: modelData.name; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
-                        Text { text: (modelData.instrument ? "Instrument" : "Effect") + " · " + modelData.vendor; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1 }
-                    }
-                    // drag an instrument onto a track (replaces its instrument) or under the tracks (new track)
-                    Item {
-                        id: plugDrag
-                        Drag.active: plugArea.drag.active
-                        Drag.dragType: Drag.Automatic
-                        Drag.supportedActions: Qt.CopyAction
-                        Drag.mimeData: ({ "application/x-halfstar-instrument": modelData.native ? "native:" + modelData.native : "vst3:" + modelData.path + "|" + modelData.name })
-                        Drag.keys: ["application/x-halfstar-instrument"]
-                    }
-                    MouseArea {
-                        id: plugArea
-                        anchors.fill: parent
-                        drag.target: modelData.instrument ? plugDrag : null
-                        onDoubleClicked: browser.addPlugin(index)
-                    }
-                    T.ToolTip.visible: ph.hovered
-                    T.ToolTip.delay: 700
-                    T.ToolTip.text: modelData.instrument ? "Double-click for a new track, or drag it onto a track to replace its instrument" : "Effects are added from the Mixer (+ Effect)"
-                }
-            }
-            Text {
-                Layout.fillWidth: true
-                Layout.margins: 10
-                wrapMode: Text.WordWrap
-                text: browser.pluginInfo
-                color: Theme.textDim
-                font.family: Theme.fontFamily
-                font.pointSize: Theme.fontSize - 1
-            }
+            search: browser.search
         }
     }
 }

@@ -18,6 +18,8 @@ set(HALFSTAR_SOURCES
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp
+    ui/PluginIcons.cpp
+    ui/PluginLook.cpp
     ui/TrackActions.cpp
     ui/BrowserPanel.cpp
     ui/SponsorDialog.cpp
@@ -35,6 +37,7 @@ set(HALFSTAR_SOURCES
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/Browser.cpp
+    quick/PluginBrowser.cpp
     quick/Export.cpp
     quick/Settings.cpp
     quick/Plugins.cpp

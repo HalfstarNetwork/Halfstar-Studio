@@ -10,6 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "delay",
     "Bundle": "Halfstar Delay.vst3",
     "MenuGroup": "Space",
     "Provides": [

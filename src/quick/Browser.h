@@ -1,6 +1,6 @@
 #pragma once
 // Sound browser (Qt Quick): places (sound libraries, user folders), the folder
-// tree flattened into a list for a ListView, and the VST3 plugin list.
+// tree flattened into a list for a ListView, and instrument presets by style.
 #include "core/Presets.h"
 
 #include <QAbstractListModel>
@@ -12,9 +12,6 @@ class BrowserModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(QVariantList places READ places NOTIFY placesChanged)   // [{name, path, header}]
     Q_PROPERTY(int placeIndex READ placeIndex NOTIFY placeChanged)
-    Q_PROPERTY(QVariantList plugins READ plugins NOTIFY pluginsChanged) // [{name, vendor, path, instrument}]
-    Q_PROPERTY(QString pluginInfo READ pluginInfo NOTIFY pluginsChanged)
-    Q_PROPERTY(bool scanned READ scanned NOTIFY pluginsChanged)
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
     Q_PROPERTY(QStringList styles READ styles CONSTANT)                  // genres of the installed packs
     Q_PROPERTY(QVariantList instruments READ instruments NOTIFY instrumentsChanged)
@@ -29,9 +26,6 @@ public:
 
     QVariantList places() const { return m_places; }
     int placeIndex() const { return m_place; }
-    QVariantList plugins() const { return m_plugins; }
-    QString pluginInfo() const;
-    bool scanned() const { return m_scanned; }
 
     Q_INVOKABLE void choosePlace(int index);
     Q_INVOKABLE void toggle(int row);
@@ -39,7 +33,7 @@ public:
     Q_INVOKABLE void addToProject(int row); // double-click: new sampler track
     Q_INVOKABLE void toggleFavorite(int row);
 
-    // Sounds, instruments and plugins share the search field
+    // Sounds and instruments share the search field
     QString search() const { return m_search; }
     void setSearch(const QString& s);
     QStringList styles() const { return m_styles; }
@@ -53,15 +47,10 @@ public:
     Q_INVOKABLE void reloadInstruments();   // after presets were saved or deleted
     Q_INVOKABLE void toggleInstrumentFavorite(const QString& kind, const QString& name);
 
-    Q_INVOKABLE void scanPlugins();
-    Q_INVOKABLE void addPlugin(int index);
-    Q_INVOKABLE void addFolder();          // another folder to search for VST3 plugins
-    Q_INVOKABLE void ensureScanned();      // scans once, the first time the list is shown
 
 signals:
     void placesChanged();
     void placeChanged();
-    void pluginsChanged();
     void searchChanged();
     void instrumentsChanged();
 
@@ -73,16 +62,11 @@ private:
     void refresh();                 // rebuilds the rows after a new place or search
     void buildInstruments();
     void buildPlaces();
-    void buildPlugins(const QVariantList& scanned);
-    void filterPlugins();
     void setRoot(const QString& path);
     QList<Row> listDir(const QString& path, int depth) const;
     QVariantList m_places;
     int m_place = -1;
     QList<Row> m_rows;
-    QVariantList m_plugins;
-    QVariantList m_allPlugins;
-    bool m_scanned = false;
     QList<Sound> m_sounds;
     QStringList m_styles;
     QStringList m_favorites;

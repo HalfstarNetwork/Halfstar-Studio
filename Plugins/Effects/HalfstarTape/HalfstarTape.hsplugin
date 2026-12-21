@@ -10,6 +10,7 @@
     "License": "Apache-2.0, MIT",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "tape",
     "Bundle": "Halfstar Tape.vst3",
     "Credits": "ToTape6 by Airwindows (Chris Johnson), MIT license",
     "MenuGroup": "Drive and character",

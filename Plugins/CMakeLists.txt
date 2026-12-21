@@ -40,6 +40,8 @@ function(_halfstar_stage_plugin target category folder)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${_dst}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${_src}/${folder}.hsplugin" "${_dst}/${folder}.hsplugin"
         VERBATIM)
+    # an edited descriptor is staged again on the next build
+    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${_src}/${folder}.hsplugin")
     if(EXISTS ${_src}/Content)
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${_src}/Content" "${_dst}/Content"

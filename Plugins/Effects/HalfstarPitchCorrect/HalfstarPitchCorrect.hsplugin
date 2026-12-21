@@ -10,6 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
+    "Icon": "tune",
     "Bundle": "Halfstar Pitch Correct.vst3",
     "MenuGroup": "Tone",
     "Provides": [
