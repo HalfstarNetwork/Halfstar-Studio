@@ -22,7 +22,9 @@ QString ParamInfo::format(float v) const {
         int i = int(std::round(v));
         return (i >= 0 && i < choices.size()) ? choices[i] : QString::number(i);
     }
-    case ParamKind::Int: return QString::number(int(std::round(v))) + (unit.isEmpty() ? QString() : " " + unit);
+    case ParamKind::Int:
+        if (unit == "track") return v < 0.5f ? QStringLiteral("None") : QStringLiteral("Track %1").arg(int(std::round(v)));
+        return QString::number(int(std::round(v))) + (unit.isEmpty() ? QString() : " " + unit);
     default: break;
     }
     if (unit == "s") {
@@ -71,6 +73,13 @@ QString nativeProvides(EffectType t) {
 InstrumentType instrumentForFeature(const QString& feature) {
     for (auto t : { InstrumentType::Synth, InstrumentType::Bass808 }) if (nativeProvides(t) == feature) return t;
     return InstrumentType(native::typeFor(feature));
+}
+
+int sidechainParam(EffectType t) {
+    if (t == EffectType::Vst3) return -1;
+    const auto& infos = effectParams(t);
+    for (size_t i = 0; i < infos.size(); ++i) if (infos[i].unit == QStringLiteral("track")) return int(i);
+    return -1;
 }
 
 EffectType effectForFeature(const QString& feature) {

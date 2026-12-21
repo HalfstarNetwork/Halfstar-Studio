@@ -503,6 +503,7 @@ void AudioEngine::syncRuntime() {
             slot->plugin = std::move(r.inst);
             slot->pluginPath = r.path;
             slot->native = r.native;
+            slot->sidechain = r.native ? sidechainParam(slot->type) : -1;
             slot->sent.clear();
         }
     }
@@ -905,9 +906,9 @@ void AudioEngine::processMixer(int n) {
             const float* sideR = nullptr;
             if (rt.native) {
                 pushParams(*rt.plugin, rt.sent, e.params, effectParams(e.type));
-                if (e.type == EffectType::Compressor) {
+                if (rt.sidechain >= 0 && size_t(rt.sidechain) < e.params.size()) {
                     // Sidechain source: the track with that number (its output from this or the previous block)
-                    const int src = int(e.params[CompP::Sidechain]);
+                    const int src = int(e.params[size_t(rt.sidechain)]);
                     if (src > 0 && src < slotCount && src != slot) {
                         sideL = m_slotOut[size_t(src)][0].data();
                         sideR = m_slotOut[size_t(src)][1].data();

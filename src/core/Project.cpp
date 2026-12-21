@@ -168,23 +168,28 @@ QString Project::uniqueTrackName(const QString& wanted, int exceptId) const {
     }
 }
 
+// The sidechain source of an effect, as a number of track; nullptr when it has none
+static float* sidechainOf(EffectSlot& e) {
+    const int i = sidechainParam(e.type);
+    return i >= 0 && size_t(i) < e.params.size() ? &e.params[size_t(i)] : nullptr;
+}
+
 template <class F> void Project::editTrackList(F edit) {
-    auto compressors = [this](auto fn) {
+    auto sidechains = [this](auto fn) {
         auto visit = [&](Track& t) {
-            for (auto& e : t.effects)
-                if (e.type == EffectType::Compressor && e.params.size() > size_t(CompP::Sidechain)) fn(e);
+            for (auto& e : t.effects) if (float* source = sidechainOf(e)) fn(e, *source);
         };
         for (auto& t : tracks) visit(t);
         visit(master);
     };
     std::map<int, int> source; // effect uid -> track id
-    compressors([&](EffectSlot& e) {
-        const int n = int(e.params[CompP::Sidechain]);
+    sidechains([&](EffectSlot& e, float& number) {
+        const int n = int(number);
         if (n > 0 && n <= int(tracks.size())) source[e.uid] = tracks[size_t(n - 1)].id;
     });
     edit();
-    compressors([&](EffectSlot& e) {
-        if (const auto it = source.find(e.uid); it != source.end()) e.params[CompP::Sidechain] = float(trackNumber(it->second));
+    sidechains([&](EffectSlot& e, float& number) {
+        if (const auto it = source.find(e.uid); it != source.end()) number = float(trackNumber(it->second));
     });
     ++structureVersion;
 }
@@ -192,13 +197,12 @@ template <class F> void Project::editTrackList(F edit) {
 int Project::insertTrack(int index, const Track& t) {
     index = std::clamp(index, 0, int(tracks.size()));
     Track added = t;
-    // Its own compressors still hold the numbers from before the insertion
+    // Its own effects still hold the numbers from before the insertion
     std::vector<std::pair<size_t, int>> sources;
     for (size_t i = 0; i < added.effects.size(); ++i)
-        if (auto& e = added.effects[i]; e.type == EffectType::Compressor && e.params.size() > size_t(CompP::Sidechain))
-            if (const int n = int(e.params[CompP::Sidechain]); n > index) sources.push_back({ i, n + 1 });
+        if (const float* number = sidechainOf(added.effects[i]); number && int(*number) > index) sources.push_back({ i, int(*number) + 1 });
     editTrackList([&] { tracks.insert(tracks.begin() + index, added); });
-    for (const auto& [i, n] : sources) tracks[size_t(index)].effects[i].params[CompP::Sidechain] = float(n);
+    for (const auto& [i, n] : sources) *sidechainOf(tracks[size_t(index)].effects[i]) = float(n);
     return added.id;
 }
 

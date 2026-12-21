@@ -210,7 +210,7 @@ public:
     static QColor paletteColor(int i);
 
 private:
-    // Runs an edit of the track list; compressors designate their sidechain source by track
+    // Runs an edit of the track list; effects designate their sidechain source by track
     // number, which is updated to follow the same track
     template <class F> void editTrackList(F edit);
     bool fromJsonV1(const QJsonObject& o, const QString& baseDir); // projects saved before tracks existed
