@@ -30,7 +30,7 @@ std::vector<float> hann(int n) {
 struct Onsets { std::vector<float> value; double perSecond = 0; };
 
 Onsets onsets(const std::vector<float>& x, float sr) {
-    constexpr int kSize = 1024, kBands = 24;
+    constexpr int kSize = 2048, kBands = 24;   // long enough for two waves of a deep bass
     const int hop = std::max(1, int(sr / 200));
     Onsets o;
     o.perSecond = double(sr) / hop;
@@ -92,8 +92,8 @@ Tempo tempo(const Sample& s, double near) {
     // One hit, or two, is not a beat
     const double top = *std::max_element(v.begin(), v.end());
     int hits = 0;
-    for (int i = 1; i + 1 < n; ++i) hits += v[size_t(i)] > top * 0.15 && v[size_t(i)] >= v[size_t(i) - 1] && v[size_t(i)] > v[size_t(i) + 1];
-    if (hits < 4) return {};
+    for (int i = 0; i + 1 < n; ++i) hits += v[size_t(i)] > top * 0.15 && (i == 0 || v[size_t(i)] >= v[size_t(i) - 1]) && v[size_t(i)] > v[size_t(i) + 1];
+    if (hits < 3) return {};
     near = std::clamp(near, 60.0, 200.0);
 
     // How much the sound looks like itself, a given time later
@@ -142,6 +142,7 @@ Tempo tempo(const Sample& s, double near) {
         }
         if (exactScore > 0.65 * bestScore) { best = exact; bestScore = std::max(bestScore, exactScore); }
     }
+    if (bestScore < 0.2) return {};     // nothing regular enough
     if (std::abs(best - std::round(best)) < 0.15) best = std::round(best);
     return { best, float(std::clamp(bestScore, 0.0, 1.0)) };
 }
