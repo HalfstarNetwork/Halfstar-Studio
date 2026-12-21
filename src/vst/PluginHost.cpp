@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QSettings>
 #include <QStandardPaths>
+#include <mutex>
 
 #ifdef HALFSTAR_HAS_VST3
 #include <QCloseEvent>
@@ -24,6 +25,7 @@
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
 #include "public.sdk/source/vst/hosting/plugprovider.h"
 #include "public.sdk/source/vst/hosting/processdata.h"
+#include "public.sdk/source/vst/utility/stringconvert.h"
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -79,7 +81,7 @@ public:
         setAttribute(Qt::WA_NativeWindow);
         setAttribute(Qt::WA_DeleteOnClose, false);
         ViewRect r;
-        if (m_view->getSize(&r) == kResultOk) resize(std::max(200, r.getWidth()), std::max(100, r.getHeight()));
+        if (m_view->getSize(&r) == kResultOk) fit(r);
         m_view->setFrame(this);
     }
     ~PluginEditorWindow() override {
@@ -101,7 +103,7 @@ public:
     // IPlugFrame
     tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* newSize) override {
         if (!newSize) return kInvalidArgument;
-        resize(newSize->getWidth(), newSize->getHeight());
+        fit(*newSize);
         view->onSize(newSize);
         return kResultOk;
     }
@@ -120,16 +122,29 @@ protected:
     void resizeEvent(QResizeEvent* e) override {
         QWidget::resizeEvent(e);
         if (!m_attached) return;
-        ViewRect r(0, 0, width(), height());
+        ViewRect r(0, 0, int32(std::lround(width() * scale())), int32(std::lround(height() * scale())));
         m_view->onSize(&r);
     }
 
 private:
+    // Plugins count in pixels of the screen, Qt in its own units: they differ when Windows scales the display
+    qreal scale() const {
+#ifdef __APPLE__
+        return 1.0;
+#else
+        return devicePixelRatioF();
+#endif
+    }
+    void fit(const ViewRect& r) {
+        const QSize size(int(std::ceil(std::max(200, int(r.getWidth())) / scale())), int(std::ceil(std::max(100, int(r.getHeight())) / scale())));
+        if (m_view->canResize() == kResultTrue) { setMinimumSize(0, 0); setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX); resize(size); }
+        else setFixedSize(size);
+    }
     IPtr<IPlugView> m_view;
     bool m_attached = false;
 };
 
-class Vst3Instance : public PluginInstance {
+class Vst3Instance : public PluginInstance, public IComponentHandler {
 public:
     VST3::Hosting::Module::Ptr module;
     std::unique_ptr<PlugProvider> provider;
@@ -150,8 +165,15 @@ public:
     bool hasSideBus = false;
     std::unique_ptr<PluginEditorWindow> editor;
 
+    // Three parts of a plugin never talk to each other directly: its window, its sound (audio
+    // thread) and what describes its settings (main thread). What one says waits here for the others
+    std::mutex exchange;
+    std::vector<std::pair<int, double>> forController;
+    Feedback feedback;
+
     ~Vst3Instance() override {
         editor.reset();
+        if (controller) controller->setComponentHandler(nullptr);
         if (processor) processor->setProcessing(false);
         if (component) component->setActive(false);
         data.unprepare();
@@ -164,9 +186,97 @@ public:
     QString name() const override { return m_name; }
     bool isInstrument() const override { return m_instrument; }
 
+    static void put(std::vector<std::pair<int, double>>& list, int id, double value) {
+        for (auto& p : list) if (p.first == id) { p.second = value; return; }
+        list.push_back({ id, value });
+    }
     void setParameter(int id, double normalized) override {
-        for (auto& p : pendingParams) if (p.first == id) { p.second = normalized; return; }
-        pendingParams.push_back({ id, normalized });
+        const std::lock_guard g(exchange);
+        put(pendingParams, id, normalized);
+        put(forController, id, normalized);
+    }
+
+    // --- IComponentHandler: a knob is turned in the window of the plugin ---
+    tresult PLUGIN_API beginEdit(ParamID) override { return kResultOk; }
+    tresult PLUGIN_API performEdit(ParamID id, ParamValue value) override {
+        const std::lock_guard g(exchange);
+        put(pendingParams, int(id), value);     // without this, the knob turns and nothing is heard
+        for (auto& e : feedback.edits) if (e.id == id) { e.value = value; return kResultOk; }
+        feedback.edits.push_back({ id, value, false });
+        return kResultOk;
+    }
+    tresult PLUGIN_API endEdit(ParamID id) override {
+        const std::lock_guard g(exchange);
+        for (auto& e : feedback.edits) if (e.id == id) { e.done = true; return kResultOk; }
+        // Released after its last move was taken
+        feedback.edits.push_back({ id, controller ? controller->getParamNormalized(id) : 0.0, true });
+        return kResultOk;
+    }
+    tresult PLUGIN_API restartComponent(int32 flags) override {
+        const std::lock_guard g(exchange);
+        if (flags & kParamValuesChanged) feedback.valuesChanged = true;
+        if (flags & kLatencyChanged) feedback.latencyChanged = true;
+        return kResultOk;
+    }
+    tresult PLUGIN_API queryInterface(const TUID _iid, void** obj) override {
+        if (FUnknownPrivate::iidEqual(_iid, IComponentHandler::iid) || FUnknownPrivate::iidEqual(_iid, FUnknown::iid)) {
+            *obj = static_cast<IComponentHandler*>(this);
+            return kResultOk;
+        }
+        *obj = nullptr;
+        return kNoInterface;
+    }
+    uint32 PLUGIN_API addRef() override { return 1; }       // belongs to the engine
+    uint32 PLUGIN_API release() override { return 1; }
+
+    // --- Settings ---
+    std::vector<PluginParam> parameters() override {
+        std::vector<PluginParam> out;
+        if (!controller) return out;
+        for (int32 i = 0, n = controller->getParameterCount(); i < n; ++i) {
+            ParameterInfo info {};
+            if (controller->getParameterInfo(i, info) != kResultOk) continue;
+            if (!(info.flags & ParameterInfo::kCanAutomate) || (info.flags & (ParameterInfo::kIsReadOnly | ParameterInfo::kIsHidden))) continue;
+            PluginParam p;
+            p.id = info.id;
+            p.name = QString::fromStdString(VST3::StringConvert::convert(info.title)).trimmed();
+            // Some plugins list the controllers of a keyboard, by the thousand
+            if (p.name.isEmpty() || p.name.startsWith(QLatin1String("MIDI CC "))) continue;
+            p.unit = QString::fromStdString(VST3::StringConvert::convert(info.units)).trimmed();
+            p.steps = std::max<int32>(0, info.stepCount);
+            p.def = p.info().toValue(float(info.defaultNormalizedValue));
+            p.value = parameterValue(p);
+            out.push_back(p);
+        }
+        return out;
+    }
+    float parameterValue(const PluginParam& p) override {
+        return controller ? p.info().toValue(float(controller->getParamNormalized(p.id))) : p.value;
+    }
+    QString parameterText(unsigned id, double normalized) override {
+        String128 text {};
+        if (!controller || controller->getParamStringByValue(id, std::clamp(normalized, 0.0, 1.0), text) != kResultOk) return {};
+        return QString::fromStdString(VST3::StringConvert::convert(text)).trimmed();
+    }
+    Feedback takeFeedback() override {
+        std::vector<std::pair<int, double>> set;
+        Feedback out;
+        {
+            const std::lock_guard g(exchange);
+            if (!forController.empty()) {
+                set.swap(forController);
+                forController.reserve(256);     // filled on the audio thread
+            }
+            std::swap(out, feedback);
+        }
+        if (controller) for (const auto& [id, value] : set) controller->setParamNormalized(ParamID(id), value);
+        return out;
+    }
+    void editLikeWindow(unsigned id, double normalized) override {
+        if (controller) controller->setParamNormalized(id, normalized);
+        beginEdit(id);
+        performEdit(id, normalized);
+        endEdit(id);
     }
     double outputValue(int id) const override {
         for (auto& o : outputs) if (o.first == id) return o.second;
@@ -176,15 +286,17 @@ public:
                  const float* sideL, const float* sideR) override {
         if (!processor) return;
         inChanges.clearQueue();
-        for (auto& [id, value] : pendingParams) {
-            int32 index = 0;
-            if (auto* q = inChanges.addParameterData(ParamID(id), index)) {
-                int32 point = 0;
-                q->addPoint(0, value, point);
+        {
+            const std::lock_guard g(exchange);
+            for (const auto& [id, value] : pendingParams) {
+                int32 index = 0;
+                if (auto* q = inChanges.addParameterData(ParamID(id), index)) {
+                    int32 point = 0;
+                    q->addPoint(0, value, point);
+                }
             }
-            if (controller) controller->setParamNormalized(ParamID(id), value);
+            pendingParams.clear();
         }
-        pendingParams.clear();
         events.clear();
         for (auto& e : evs) {
             if (e.on) sounding.push_back({ e.key, e.voiceTag });
@@ -406,6 +518,8 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
     }
     inst->m_sr = sampleRate;
     inst->pendingParams.reserve(256);
+    inst->forController.reserve(256);
+    if (inst->controller) inst->controller->setComponentHandler(inst.get());
     inst->outputs.reserve(16);
     inst->inL.assign(size_t(setup.maxSamplesPerBlock), 0.f);
     inst->inR.assign(size_t(setup.maxSamplesPerBlock), 0.f);
