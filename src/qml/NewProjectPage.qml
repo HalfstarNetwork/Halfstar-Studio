@@ -85,7 +85,7 @@ ColumnLayout {
                         Row {
                             spacing: 8
                             Text { text: modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize + 0.5; font.weight: Font.DemiBold; color: Theme.text }
-                            Text { text: modelData.genre; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5; color: Theme.textDim; anchors.verticalCenter: parent.verticalCenter }
+                            Text { visible: modelData.genre !== modelData.name; text: modelData.genre; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5; color: Theme.textDim; anchors.verticalCenter: parent.verticalCenter }
                         }
                         Text { text: modelData.description; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5; color: Theme.textDim }
                     }

@@ -139,14 +139,14 @@ QString drumRole(const Track& t) {
     return {};
 }
 
-static QString soundPath(const GrooveRow& row) {
+QString groovePath(const GrooveRow& row) {
     const auto* lib = PluginManager::instance().find(row.library);
     if (!lib || !lib->enabled) return {};
     const QString path = lib->contentDir(QStringLiteral("Sounds/") + row.file);
     return QFileInfo::exists(path) ? path : QString();
 }
 
-static void writeSteps(Pattern& pat, const QString& text, float swing) {
+void writeSteps(Pattern& pat, const QString& text, float swing) {
     QString steps = text;
     steps.remove(QLatin1Char(' '));
     pat.notes.clear();
@@ -182,12 +182,12 @@ void applyGroove(const Groove& groove, const GrooveOptions& options) {
                 targets.push_back({ it->second, &row });
                 byRole.erase(it);
                 if (options.useSounds)
-                    if (const QString path = soundPath(row); !path.isEmpty())
+                    if (const QString path = groovePath(row); !path.isEmpty())
                         if (Track* t = p.track(targets.back().first)) t->samplePath = path;
                 continue;
             }
             Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, row.track);
-            t.samplePath = soundPath(row);
+            t.samplePath = groovePath(row);
             t.volume = row.volume;
             t.params[SamplerP::CutItself] = row.cutItself ? 1.f : 0.f;
             targets.push_back({ t.id, &row });

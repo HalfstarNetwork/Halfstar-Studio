@@ -1,0 +1,1 @@
+halfstar_add_module(HalfstarGenreTemplates CATEGORY Content SOURCES Source/GenreTemplates.cpp)

@@ -27,6 +27,8 @@ std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOn
 
 // --- Grooves ---
 QString drumRole(const Track& t);                       // "kick", "hat"..., empty when it is not a drum
+QString groovePath(const GrooveRow& row);                // its sound, empty when the pack is off
+void writeSteps(Pattern& pat, const QString& steps, float swing);
 struct GrooveOptions { bool setTempo = false; bool useSounds = false; };
 void applyGroove(const Groove& g, const GrooveOptions& options); // takes the lock itself, commits
 
