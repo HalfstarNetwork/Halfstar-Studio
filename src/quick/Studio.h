@@ -160,6 +160,7 @@ signals:
     void tick();
     void homeRequested();
     void paletteRequested();
+    void dialogRequested(const QString& name);   // a QML dialog to open ("export", "settings"...)
     void newProjectRequested();
     void panelRequested(const QString& name);
     void instrumentRequested(int trackId, const QString& name);

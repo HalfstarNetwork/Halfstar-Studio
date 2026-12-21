@@ -21,6 +21,7 @@
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
 #include "quick/Browser.h"
+#include "quick/Export.h"
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QtQml>
@@ -260,6 +261,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
         qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");
+        qmlRegisterType<halfstar::ExportController>("Halfstar.Core", 1, 0, "ExportController");
         QQmlApplicationEngine engine;
         QWK::registerTypes(&engine);
         engine.addImageProvider(QStringLiteral("icons"), new halfstar::IconProvider);
@@ -296,6 +298,7 @@ int main(int argc, char* argv[]) {
         }
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
+        if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);
         if (args.contains(QStringLiteral("--new-project"))) emit studio->newProjectRequested();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];

@@ -2,7 +2,6 @@
 #include "core/App.h"
 #include "core/Extensions.h"
 #include "core/ProjectStore.h"
-#include "ui/ExportDialog.h"
 #include "ui/PluginsDialog.h"
 #include "ui/ProjectBrowser.h"
 #include "ui/SettingsDialog.h"
@@ -363,11 +362,7 @@ void Studio::showProjectFolder(const QString& path) {
 void Studio::showProjectsFolder() { QDesktopServices::openUrl(QUrl::fromLocalFile(App::projectsDir())); }
 
 // --- Dialogs (Qt Widgets for now) ---
-void Studio::showExport() {
-    ExportDialog d;
-    Theme::styleWindow(&d);
-    d.exec();
-}
+void Studio::showExport() { emit dialogRequested(QStringLiteral("export")); }
 void Studio::showSettings() {
     SettingsDialog d;
     Theme::styleWindow(&d);
