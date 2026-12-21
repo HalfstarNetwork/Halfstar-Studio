@@ -53,7 +53,7 @@ T.ComboBox {
         highlighted: control.highlightedIndex === index
         contentItem: Text {
             leftPadding: 4
-            text: control.textRole ? (Array.isArray(control.model) ? modelData[control.textRole] : model[control.textRole]) : modelData
+            text: control.textAt(index)   // works for every kind of model (lists, arrays of objects, item models)
             font: control.font
             color: highlighted ? "#ffffff" : Theme.text
             verticalAlignment: Text.AlignVCenter

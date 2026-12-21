@@ -162,7 +162,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.margins: 10
                 wrapMode: Text.WordWrap
-                text: "Click: preview · Double-click: new track · Drag to the Arrangement: audio clip"
+                text: "Click: preview · Double-click: new track · Drag onto a track to use it there, or under the tracks for a new one"
                 color: Theme.textDim
                 font.family: Theme.fontFamily
                 font.pointSize: Theme.fontSize - 1
@@ -189,6 +189,21 @@ Rectangle {
                 clip: true
                 model: browser.plugins
                 T.ScrollBar.vertical: T.ScrollBar {}
+                // shown under the list (never on top of it) when nothing else was found
+                footer: Text {
+                    readonly property bool shown: browser.scanned && !browser.plugins.some(p => p.group !== "Included with Halfstar Studio")
+                    width: plugList.width
+                    height: shown ? implicitHeight : 0
+                    visible: shown
+                    padding: 14
+                    topPadding: 18
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: "No other VST3 plugin found on this computer. If yours are in another folder, use “Add a folder…”."
+                    color: Theme.textDim
+                    font.family: Theme.fontFamily
+                    font.pointSize: Theme.fontSize - 0.5
+                }
                 section.property: "group"
                 section.delegate: Text {
                     required property string section
@@ -211,23 +226,24 @@ Rectangle {
                         Text { text: modelData.name; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
                         Text { text: (modelData.instrument ? "Instrument" : "Effect") + " · " + modelData.vendor; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1 }
                     }
-                    MouseArea { anchors.fill: parent; onDoubleClicked: browser.addPlugin(index) }
+                    // drag an instrument onto a track (replaces its instrument) or under the tracks (new track)
+                    Item {
+                        id: plugDrag
+                        Drag.active: plugArea.drag.active
+                        Drag.dragType: Drag.Automatic
+                        Drag.supportedActions: Qt.CopyAction
+                        Drag.mimeData: ({ "application/x-halfstar-instrument": modelData.native ? "native:" + modelData.native : "vst3:" + modelData.path + "|" + modelData.name })
+                        Drag.keys: ["application/x-halfstar-instrument"]
+                    }
+                    MouseArea {
+                        id: plugArea
+                        anchors.fill: parent
+                        drag.target: modelData.instrument ? plugDrag : null
+                        onDoubleClicked: browser.addPlugin(index)
+                    }
                     T.ToolTip.visible: ph.hovered
                     T.ToolTip.delay: 700
-                    T.ToolTip.text: modelData.instrument ? "Double-click to add a track with this instrument" : "Effects are added from the Mixer (+ Effect)"
-                }
-                Text {
-                    width: parent.width - 30
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WordWrap
-                    visible: browser.scanned && !browser.plugins.some(p => p.group !== "Included with Halfstar Studio")
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 20
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: "No other VST3 plugin found on this computer. If yours are elsewhere, use “Add a folder…”."
-                    color: Theme.textDim
-                    font.family: Theme.fontFamily
-                    font.pointSize: Theme.fontSize
+                    T.ToolTip.text: modelData.instrument ? "Double-click for a new track, or drag it onto a track to replace its instrument" : "Effects are added from the Mixer (+ Effect)"
                 }
             }
             Text {
