@@ -1,5 +1,6 @@
 #include "StepGraph.h"
 #include "core/App.h"
+#include "core/Pads.h"
 #include "core/StepTools.h"
 #include "ui/TrackActions.h"
 
@@ -19,6 +20,7 @@ StepGraph::StepGraph(QQuickItem* parent) : CrispItem(parent) {
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, [this] { update(); emit trackChanged(); });
     connect(&a, &App::notesChanged, this, [this] { update(); });
+    connect(&a, &App::padSelected, this, [this] { update(); emit trackChanged(); });
     connect(&a, &App::trackSelected, this, [this] { update(); emit trackChanged(); });
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
 }
@@ -45,6 +47,7 @@ QString StepGraph::track() const {
     auto& a = App::get();
     auto g = a.project().lock();
     const Track* t = a.project().track(a.selectedTrack());
+    if (t && pads::is(*t)) return pads::name(*t, a.selectedPad());
     return t && t->isInstrument() ? t->name : QString();
 }
 
@@ -105,6 +108,7 @@ void StepGraph::edit(const QPointF& pt, bool reset) {
     const double v = std::clamp(1.0 - (pt.y() - 8) / (height() - 14), 0.0, 1.0);
     const int root = defaultKey(track);
     QString text;
+    if (m_mode == 1 && m_view->currentKey() >= 0) { emit a.statusMessage(QStringLiteral("On drum pads, a note is a sound: tune the pad itself, in its instrument tab.")); return; }
     const bool done = m_view->editStep(track, step, [&](Note& n) {
         if (m_mode == 1) {
             const int key = reset ? root : root + int(std::round((v - 0.5) * 2 * kPitchRange));
@@ -141,7 +145,9 @@ void StepGraph::showToolsMenu() {
     if (this->track().isEmpty()) return;
     static std::vector<Note> clipboard;
     static int clipboardLength = 0;
-    auto apply = [track](const QString& label, const std::function<void(Pattern&)>& fn) {
+    // On drum pads, a row is the notes of one pad: the others are put aside during the edit
+    const int pad = m_view ? m_view->currentKey() : -1;
+    auto apply = [track, pad](const QString& label, const std::function<void(Pattern&)>& fn) {
         auto& a = App::get();
         const int clip = a.clipForSection(track, true);
         {
@@ -149,7 +155,11 @@ void StepGraph::showToolsMenu() {
             const Clip* c = a.project().clip(clip);
             Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;
             if (!p) return;
+            std::vector<Note> others;
+            if (pad >= 0) for (const Note& n : p->notes) if (n.key != pad) others.push_back(n);
+            if (pad >= 0) std::erase_if(p->notes, [pad](const Note& n) { return n.key != pad; });
             fn(*p);
+            p->notes.insert(p->notes.end(), others.begin(), others.end());
         }
         emit a.notesChanged(0);
         a.commit(label);
@@ -174,12 +184,16 @@ void StepGraph::showToolsMenu() {
         const int clip = a.clipForSection(track, false);
         auto g = a.project().lock();
         const Clip* c = a.project().clip(clip);
-        if (const Pattern* p = c ? a.project().pattern(c->patternId) : nullptr) { clipboard = p->notes; clipboardLength = p->length; }
+        if (const Pattern* p = c ? a.project().pattern(c->patternId) : nullptr) {
+            clipboard.clear();
+            for (const Note& n : p->notes) if (pad < 0 || n.key == pad) clipboard.push_back(n);
+            clipboardLength = p->length;
+        }
     });
     m.addAction(QStringLiteral("Paste the row"), [=] {
-        apply(QStringLiteral("Paste row"), [](Pattern& p) {
+        apply(QStringLiteral("Paste row"), [pad](Pattern& p) {
             p.notes.clear();
-            for (Note n : clipboard) for (int at = n.start; at < p.length; at += std::max(TICKS_PER_STEP, clipboardLength)) { n.start = at; p.notes.push_back(n); }
+            for (Note n : clipboard) for (int at = n.start; at < p.length; at += std::max(TICKS_PER_STEP, clipboardLength)) { n.start = at; if (pad >= 0) n.key = pad; p.notes.push_back(n); }
         });
     })->setEnabled(clipboardLength > 0);
     m.addAction(QStringLiteral("Clear the row"), [=] { apply(QStringLiteral("Clear row"), [](Pattern& p) { p.notes.clear(); }); });

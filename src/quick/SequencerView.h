@@ -35,7 +35,7 @@ public:
     QSize contentSize() const override;
     double swing() const;
     bool hasGrooves() const;
-    bool empty() const { return m_tracks.empty(); }
+    bool empty() const { return m_rows.empty(); }
 
     Q_INVOKABLE void setSwing(double v, bool commit);
     Q_INVOKABLE void showGrooveMenu();       // drum grooves by style (Grooves plugin)
@@ -45,7 +45,8 @@ public:
     Q_INVOKABLE void dragHover(qreal viewX, qreal viewY, bool active);
     Q_INVOKABLE void dropItems(const QStringList& items, qreal viewX, qreal viewY);
 
-    // Steps of a row, for the graph below. False when there is no note there.
+    // Steps of the row being edited, for the graph below. False when there is no note there.
+    int currentKey() const;                  // the note of its pad, -1 for a track with one row
     int steps() const;
     int stepAt(double x) const;
     bool readStep(int track, int step, Note* out) const;
@@ -77,7 +78,13 @@ private:
     int rowAt(double y) const;
     bool setStep(int row, int step, bool on);
     void paintHeaders(QPainter& p);
-    std::vector<int> m_tracks;
+    // A row is a track, or one pad of a track of drum pads
+    struct Line { int track = 0; int key = -1; bool first = true; };     // key -1: whatever the note
+    std::vector<Line> m_rows;
+    static bool plays(const Line& l, const Note& n) { return l.key < 0 || n.key == l.key; }
+    bool current(const Line& l) const;       // the row being edited
+    void pick(const Line& l);
+    float* knobValue(int track, int key, int which) const;      // pan or volume, of the track or of its pad
     std::vector<TrackReorder::Slot> trackPlaces() const;
     TrackReorder m_reorder;
     int dropTarget(qreal contentY) const;   // row, -2 = new track, -1 = none
@@ -89,7 +96,7 @@ private:
     // Volume and pan knobs in the track headers
     QRectF knobRect(int row, int which) const;   // 0 = pan, 1 = volume
     int knobAt(const QPointF& pos, int* row) const;
-    int m_knobTrack = 0, m_knob = -1;
+    int m_knobTrack = 0, m_knobKey = -1, m_knob = -1;
     double m_knobY = 0;
     float m_knobStart = 0;
 };
