@@ -16,13 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache Qt and dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            external/qt
-            build/msvc/_deps
-          key: deps-windows-${{ hashFiles('cmake/*.cmake') }}
+      - uses: ./.github/actions/windows-toolchain
 
       - name: Configure
         shell: pwsh
@@ -33,10 +27,10 @@ jobs:
           HALFSTAR_GOOGLE_SECRET: ${{ secrets.HALFSTAR_GOOGLE_SECRET }}
         run: |
           $version = "${{ github.ref_name }}".TrimStart("v")
-          cmake --preset windows-msvc -DHALFSTAR_VERSION_STRING="$version"
+          cmake --preset windows-ci -DHALFSTAR_VERSION_STRING="$version"
 
       - name: Build
-        run: cmake --build --preset windows-msvc
+        run: cmake --build --preset windows-ci
 
       - name: Smoke tests
         shell: pwsh

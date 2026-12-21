@@ -5,7 +5,8 @@
 param(
     [string]$Build = "build/msvc",
     [string]$Config = "Release",
-    [string]$Out = "dist"
+    [string]$Out = "dist",
+    [switch]$NoSymbols      # test builds: large, and only useful for released versions
 )
 $ErrorActionPreference = "Stop"
 $pack = "$Build/tools/$Config/halfstar-pack.exe"
@@ -17,7 +18,7 @@ Copy-Item -Recurse "$Build/bin/$Config/*" "$Out/app"
 Get-ChildItem "$Out/app" -Recurse -Filter *.pdb | Move-Item -Destination "$Out/symbols" -Force
 & $pack zip "$Out/app" "$Out/HalfstarStudio-windows-x64.zip"
 if ($LASTEXITCODE) { throw "zip failed" }
-& $pack zip "$Out/symbols" "$Out/HalfstarStudio-symbols.zip"
+if (-not $NoSymbols) { & $pack zip "$Out/symbols" "$Out/HalfstarStudio-symbols.zip" }
 
 # Installer: the setup UI at the root, the launcher in payload/
 Copy-Item -Recurse "$Build/setup/$Config/*" "$Out/setup-root"
