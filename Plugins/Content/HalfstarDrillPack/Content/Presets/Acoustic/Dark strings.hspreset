@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Dark strings",
+    "type": "Strings",
+    "values": {
+        "Instrument": 4.0,
+        "Tone": 2600.0,
+        "Attack": 0.06,
+        "Release": 0.6,
+        "Octave layer": 0.25
+    }
+}

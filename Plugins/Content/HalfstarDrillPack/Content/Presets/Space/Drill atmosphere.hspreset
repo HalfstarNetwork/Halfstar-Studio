@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Space",
+    "name": "Drill atmosphere",
+    "type": "Effect",
+    "values": {
+        "Size": 0.6,
+        "Freeze": 0.35,
+        "Brightness": 0.3,
+        "Mix": 0.25
+    }
+}

@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Drill flute",
+    "type": "Lead",
+    "values": {
+        "Instrument": 5.0,
+        "Tone": 6000.0,
+        "Release": 0.2,
+        "Wobble": 0.15,
+        "Wobble rate": 4.5
+    }
+}

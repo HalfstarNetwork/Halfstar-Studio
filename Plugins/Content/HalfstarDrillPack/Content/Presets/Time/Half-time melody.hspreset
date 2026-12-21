@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Time",
+    "name": "Half-time melody",
+    "type": "Effect",
+    "values": {
+        "Mode": 0.0,
+        "Length": 2.0,
+        "Mix": 1.0
+    }
+}

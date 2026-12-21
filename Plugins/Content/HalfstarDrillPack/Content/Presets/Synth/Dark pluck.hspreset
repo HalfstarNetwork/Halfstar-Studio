@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Dark pluck",
+    "type": "Pluck",
+    "values": {
+        "Osc 1": 2.0,
+        "Osc 2": 0.0,
+        "Osc 2 mix": 0.25,
+        "Detune": 6.0,
+        "Unison": 2.0,
+        "Cutoff": 900.0,
+        "Resonance": 0.15,
+        "Env amount": 0.45,
+        "F. decay": 0.18,
+        "F. sustain": 0.0,
+        "Decay": 0.45,
+        "Sustain": 0.0,
+        "Release": 0.3
+    }
+}

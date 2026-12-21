@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Ice bell",
+    "type": "Bell",
+    "values": {
+        "Model": 15.0,
+        "Tone": 0.45,
+        "Shape": 0.55,
+        "Morph": 0.55,
+        "Release": 1.5
+    }
+}

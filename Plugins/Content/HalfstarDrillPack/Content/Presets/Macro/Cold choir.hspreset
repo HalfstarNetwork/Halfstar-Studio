@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Cold choir",
+    "type": "Pad",
+    "values": {
+        "Model": 4.0,
+        "Tone": 0.35,
+        "Shape": 0.55,
+        "Morph": 0.3,
+        "Attack": 0.12,
+        "Decay": 2.0,
+        "Sustain": 0.8,
+        "Release": 0.8,
+        "Cutoff": 3500.0,
+        "LFO > shape": 0.15,
+        "LFO rate": 0.3,
+        "Volume": 0.7
+    }
+}

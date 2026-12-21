@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDrillPack",
+    "FriendlyName": "Drill Pack",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "UK and New York drill: sliding 808s, bouncing hats, dry snares and dark percussion, with ready-made loops.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds",
+        "presets"
+    ],
+    "Genres": [
+        "Drill",
+        "Trap",
+        "Hip-hop"
+    ],
+    "SoundCategory": "Genre packs"
+}
