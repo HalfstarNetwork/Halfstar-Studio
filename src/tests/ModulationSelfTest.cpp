@@ -17,7 +17,7 @@ using namespace modulation;
 int runModulationSelfTest() {
     int failures = 0;
     auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
-    auto near = [](float a, float b) { return std::abs(a - b) < 1e-3f; };
+    auto close = [](float a, float b) { return std::abs(a - b) < 1e-3f; };
     auto& a = App::get();
     Project& p = a.project();
     a.engine().prepareOffline(48000);
@@ -35,9 +35,9 @@ int runModulationSelfTest() {
         }
         check(ok, "LFO shapes stay in their range, and are the same each time");
         l.values[LfoP::Shape] = 0;
-        check(near(lfoValue(l, 0), 0) && near(lfoValue(l, 24), 1) && near(lfoValue(l, 72), -1), "a sine lasts a cycle");
+        check(close(lfoValue(l, 0), 0) && close(lfoValue(l, 24), 1) && close(lfoValue(l, 72), -1), "a sine lasts a cycle");
         l.values[LfoP::Phase] = 0.25f;
-        check(near(lfoValue(l, 0), 1), "the phase moves its start");
+        check(close(lfoValue(l, 0), 1), "the phase moves its start");
         l.values[LfoP::Shape] = float(LfoShape::Random);
         l.values[LfoP::Phase] = 0;
         check(lfoValue(l, 10) == lfoValue(l, 90) && lfoValue(l, 10) != lfoValue(l, 100), "random steps change at each cycle");
@@ -97,19 +97,19 @@ int runModulationSelfTest() {
         start();
         const auto x = listen(50);
         const float up = x[10000], down = x[22000];
-        check(up > 0 && near(up / down, 16.f), "an LFO moves the fader both ways, in time");     // 0.8 and 0.2, squared
+        check(up > 0 && close(up / down, 16.f), "an LFO moves the fader both ways, in time");     // 0.8 and 0.2, squared
         Project saved;
         { auto g = p.lock(); saved.fromJson(p.toJson()); }
-        check(near(saved.track(track)->volume, 0.5f) && saved.lfos.size() == 1 && saved.lfos[0].values == p.lfos[0].values, "it is saved, and the fader where it rests");
+        check(close(saved.track(track)->volume, 0.5f) && saved.lfos.size() == 1 && saved.lfos[0].values == p.lfos[0].values, "it is saved, and the fader where it rests");
         { auto g = p.lock(); p.track(track)->volume = 0.3f; }       // the user moves it
         listen(4);
         a.engine().stop();
-        check(near(p.track(track)->volume, 0.3f), "stopping gives the fader back where it was put");
+        check(close(p.track(track)->volume, 0.3f), "stopping gives the fader back where it was put");
         start();
         listen(2);
         { auto g = p.lock(); removeLfo(p, id); }
         listen(2);
-        check(near(p.track(track)->volume, 0.3f), "without the LFO, it rests at once");
+        check(close(p.track(track)->volume, 0.3f), "without the LFO, it rests at once");
         a.engine().stop();
         { auto g = p.lock(); check(!addLfo(p, lfoParam(id, 2)) && !addLfo(p, QStringLiteral("tr/999/vol")), "an LFO moves neither an LFO nor what does not exist"); }
     }
@@ -128,14 +128,14 @@ int runModulationSelfTest() {
         const QString macro = macroParam(2);
         {
             auto g = p.lock();
-            check(link(p, 2, volume.arg(track)) && near(p.macros[2].value, 0.5f) && near(p.track(track)->volume, 0.5f), "the first setting gives its place to the macro");
+            check(link(p, 2, volume.arg(track)) && close(p.macros[2].value, 0.5f) && close(p.track(track)->volume, 0.5f), "the first setting gives its place to the macro");
             p.track(track)->pan = 0.2f;     // 60 % of its range
             link(p, 2, pan.arg(track));
             setValue(p, macro, p.macros[2].value);
-            check(near(p.track(track)->pan, 0.2f), "linking another one makes nothing jump");
+            check(close(p.track(track)->pan, 0.2f), "linking another one makes nothing jump");
             p.macros[2].targets[1] = { pan.arg(track), 1.f, 0.f };
             setValue(p, macro, 0.75f);
-            check(near(p.track(track)->volume, 0.75f) && near(p.track(track)->pan, -0.5f), "a macro moves its settings, backwards too");
+            check(close(p.track(track)->volume, 0.75f) && close(p.track(track)->pan, -0.5f), "a macro moves its settings, backwards too");
             check(!link(p, 2, macroParam(1)) && link(p, 4, pan.arg(track)) && p.macros[2].targets.size() == 1, "a setting follows one macro, and a macro none");
             unlink(p, 4, pan.arg(track));
             Clip c;                         // the macro opens in the arrangement
@@ -151,7 +151,7 @@ int runModulationSelfTest() {
         const auto x = listen(100);
         check(x[4000] < 0.01f && x[47000] > x[24000] && x[24000] > x[4000], "an automated macro moves its settings");
         a.engine().stop();
-        check(near(p.track(track)->volume, 0.75f) && near(p.macros[2].value, 0.75f), "and everything comes back to rest");
+        check(close(p.track(track)->volume, 0.75f) && close(p.macros[2].value, 0.75f), "and everything comes back to rest");
         Project saved;
         saved.fromJson(p.toJson());
         check(saved.toJson() == p.toJson() && saved.macros[2].targets.size() == 1, "macros are saved");
@@ -169,17 +169,17 @@ int runModulationSelfTest() {
         const auto value = [&] { return p.track(track)->volume; };
         midi.learn(id);
         midi.control(0, 21, 10);
-        check(midi.learning().isEmpty() && p.midiLinks.size() == 1 && near(value(), 0.5f), "a controller is learned, and nothing moves yet");
+        check(midi.learning().isEmpty() && p.midiLinks.size() == 1 && close(value(), 0.5f), "a controller is learned, and nothing moves yet");
         midi.control(0, 21, 30);
         midi.control(1, 21, 64);
-        check(near(value(), 0.5f), "it waits until it passes the value");
+        check(close(value(), 0.5f), "it waits until it passes the value");
         midi.control(0, 21, 70);
-        check(near(value(), 70 / 127.f), "then takes hold");
+        check(close(value(), 70 / 127.f), "then takes hold");
         midi.control(0, 21, 10);
-        check(near(value(), 10 / 127.f), "and keeps it");
+        check(close(value(), 10 / 127.f), "and keeps it");
         { auto g = p.lock(); p.track(track)->volume = 0.9f; }
         midi.control(0, 21, 12);
-        check(near(value(), 0.9f), "a value changed by hand is not lost");
+        check(close(value(), 0.9f), "a value changed by hand is not lost");
         Project saved;
         saved.fromJson(p.toJson());
         check(saved.midiLinks.size() == 1 && MidiLinks::describe(saved, id) == QStringLiteral("CC 21, channel 1"), "controllers are saved");
