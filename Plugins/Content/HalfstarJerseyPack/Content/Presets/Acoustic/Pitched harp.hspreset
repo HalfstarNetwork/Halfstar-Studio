@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Pitched harp",
+    "type": "Pluck",
+    "values": {
+        "Instrument": 7.0,
+        "Octave": 1.0,
+        "Length": 0.7,
+        "Release": 0.15
+    }
+}

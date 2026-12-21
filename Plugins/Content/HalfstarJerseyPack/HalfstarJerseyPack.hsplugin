@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarJerseyPack",
+    "FriendlyName": "Jersey & Club Pack",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Jersey, Baltimore and hyperpop club: bouncing kicks, bed squeaks, vocal chops and club loops.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds",
+        "presets"
+    ],
+    "Genres": [
+        "Jersey club",
+        "Hyperpop",
+        "EDM"
+    ],
+    "SoundCategory": "Genre packs"
+}

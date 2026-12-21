@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Hyper lead",
+    "type": "Lead",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 1.0,
+        "Osc 2 tune": 12.0,
+        "Osc 2 mix": 0.5,
+        "Detune": 22.0,
+        "Unison": 7.0,
+        "Width": 1.0,
+        "Cutoff": 14000.0,
+        "Env amount": 0.05,
+        "Decay": 0.6,
+        "Sustain": 0.7,
+        "Release": 0.15
+    }
+}

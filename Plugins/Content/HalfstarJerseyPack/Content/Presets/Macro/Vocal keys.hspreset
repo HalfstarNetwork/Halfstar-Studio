@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Vocal keys",
+    "type": "Keys",
+    "values": {
+        "Model": 4.0,
+        "Tone": 0.6,
+        "Shape": 0.5,
+        "Morph": 0.6,
+        "Env > shape": 0.25,
+        "Env decay": 0.25,
+        "Decay": 0.8,
+        "Sustain": 0.4,
+        "Release": 0.25
+    }
+}

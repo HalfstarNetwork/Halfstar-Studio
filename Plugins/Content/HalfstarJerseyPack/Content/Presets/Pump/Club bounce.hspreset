@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Pump",
+    "name": "Club bounce",
+    "type": "Effect",
+    "values": {
+        "Amount": 0.9,
+        "Rate": 1.0,
+        "Release": 0.5,
+        "Curve": 0.6
+    }
+}

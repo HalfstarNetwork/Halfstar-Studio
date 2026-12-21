@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Multiband",
+    "name": "Hyper loud",
+    "type": "Effect",
+    "values": {
+        "Depth": 0.85,
+        "Time": 0.5,
+        "Upward": 1.0,
+        "High": 3.0
+    }
+}

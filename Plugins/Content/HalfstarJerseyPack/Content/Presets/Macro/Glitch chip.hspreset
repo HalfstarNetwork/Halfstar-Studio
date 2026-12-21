@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Glitch chip",
+    "type": "Lead",
+    "values": {
+        "Model": 11.0,
+        "Tone": 0.6,
+        "Shape": 0.4,
+        "Morph": 0.5,
+        "Decay": 0.4,
+        "Sustain": 0.5,
+        "Release": 0.08,
+        "Volume": 0.65
+    }
+}
