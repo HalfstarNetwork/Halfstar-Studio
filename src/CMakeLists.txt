@@ -39,6 +39,7 @@ set(HALFSTAR_SOURCES
     core/Pads.cpp
     core/Keymap.cpp
     core/Sampling.cpp
+    core/SoundIndex.cpp
     core/StepTools.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
