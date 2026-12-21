@@ -172,6 +172,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The mascot: icon, start-up screen, launcher, installer, documentation
 - [x] Glass style, in the spirit of macOS 26
 
-## Later
+## Chapter 6 — Hands on the song
 
-- [ ] Pitch wheel and modulation wheel (the sustain pedal is in `feat/pro-workflow`)
+- [ ] Pitch wheel, on every instrument; pitch bend of a track, to draw, automate or move with an LFO
+- [ ] Modulation wheel: vibrato, or whatever it is linked to
+- [ ] Write automation by moving the knobs while the song plays
