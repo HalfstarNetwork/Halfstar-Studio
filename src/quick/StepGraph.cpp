@@ -1,6 +1,7 @@
 #include "StepGraph.h"
 #include "core/App.h"
 #include "core/Pads.h"
+#include "core/Section.h"
 #include "core/StepTools.h"
 #include "ui/TrackActions.h"
 
@@ -19,7 +20,7 @@ StepGraph::StepGraph(QQuickItem* parent) : CrispItem(parent) {
     m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 2);
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, [this] { update(); emit trackChanged(); });
-    connect(&a, &App::notesChanged, this, [this] { update(); });
+    connect(&a, &App::notesChanged, this, [this] { update(); emit trackChanged(); });
     connect(&a, &App::padSelected, this, [this] { update(); emit trackChanged(); });
     connect(&a, &App::trackSelected, this, [this] { update(); emit trackChanged(); });
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
@@ -139,6 +140,67 @@ void StepGraph::mouseReleaseEvent(QMouseEvent*) {
 }
 
 // Edits of the whole row
+int StepGraph::length() const {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Track* t = a.project().track(a.selectedTrack());
+    if (!t || !t->isInstrument()) return 0;
+    section::SectionClip s;
+    return section::active(a.project(), t->id, a.selectedClip(), &s) ? s.period / TICKS_PER_STEP : section::length(a.project()) / TICKS_PER_STEP;
+}
+
+void StepGraph::setLength(int count) {
+    auto& a = App::get();
+    const int clip = a.clipForSection(a.selectedTrack(), true);
+    int meet;
+    {
+        auto g = a.project().lock();
+        const Clip* c = a.project().clip(clip);
+        Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;
+        if (!p) return;
+        steps::setLength(*p, count);
+        meet = section::barsToMeet(a.project());
+        if (meet * TICKS_PER_BAR <= section::length(a.project())) meet = 0;
+    }
+    emit a.notesChanged(0);
+    a.commit(QStringLiteral("Length of the row"));
+    if (meet) emit a.statusMessage(QStringLiteral("The rows meet again after %1 bars, the section is shorter: Length can extend it").arg(meet));
+}
+
+void StepGraph::extendSection(int bars) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); section::extend(a.project(), bars); }
+    a.notifyChanged(false);
+    a.commit(QStringLiteral("Extend the section"));
+}
+
+void StepGraph::showLengthMenu() {
+    const int now = length();
+    if (!now) return;
+    auto& a = App::get();
+    int sectionSteps, meet;
+    {
+        auto g = a.project().lock();
+        sectionSteps = section::length(a.project()) / TICKS_PER_STEP;
+        meet = section::barsToMeet(a.project());
+    }
+    QMenu m;
+    const auto add = [&](const QString& text, int count) {
+        QAction* act = m.addAction(text, [this, count] { setLength(count); });
+        act->setCheckable(true);
+        act->setChecked(count == now);
+    };
+    for (const int count : { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }) add(QStringLiteral("%1 steps").arg(count), count);
+    m.addSeparator();
+    for (int count = 16; count < sectionSteps; count *= 2) add(count == 16 ? QStringLiteral("1 bar") : QStringLiteral("%1 bars").arg(count / 16), count);
+    add(QStringLiteral("The whole section"), sectionSteps);
+    if (meet * 16 > sectionSteps) {
+        m.addSeparator();
+        m.addAction(QStringLiteral("Extend the section to %1 bars, where the rows meet").arg(meet), [this, meet] { extendSection(meet); });
+    }
+    m.exec(QCursor::pos());
+}
+
 void StepGraph::showToolsMenu() {
     auto& a = App::get();
     const int track = a.selectedTrack();
