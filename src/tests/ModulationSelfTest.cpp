@@ -138,6 +138,19 @@ int runModulationSelfTest() {
             p.macros[2].targets[1] = { pan.arg(track), 1.f, 0.f };
             setValue(p, macro, 0.75f);
             check(close(p.track(track)->volume, 0.75f) && close(p.track(track)->pan, -0.5f), "a macro moves its settings, backwards too");
+            bool inside = true;             // whatever the rounding: they are the same once saved
+            for (int i = 0; i <= 100; ++i)
+                for (int k = 0; k <= 100; ++k) {
+                    p.macros[5] = { {}, i / 100.f, { { volume.arg(track) } } };
+                    p.track(track)->pan = k / 50.f - 1;
+                    link(p, 5, pan.arg(track));
+                    const MacroTarget& t = p.macros[5].targets.back();
+                    inside &= t.from >= 0 && t.from <= 1 && t.to >= 0 && t.to <= 1;
+                }
+            p.macros[5] = {};
+            check(inside, "ranges stay between 0 and 1");
+            link(p, 2, pan.arg(track));
+            p.track(track)->pan = -0.5f;
             check(!link(p, 2, macroParam(1)) && link(p, 4, pan.arg(track)) && p.macros[2].targets.size() == 1, "a setting follows one macro, and a macro none");
             unlink(p, 4, pan.arg(track));
             Clip c;                         // the macro opens in the arrangement
