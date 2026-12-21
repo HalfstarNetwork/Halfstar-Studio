@@ -4,6 +4,7 @@
 #include "vst/PluginHost.h"
 
 #include <QElapsedTimer>
+#include <array>
 #include <cmath>
 #include <cstdio>
 
@@ -113,6 +114,41 @@ int runPluginSelfTest() {
     };
     for (const auto t : nativeInstruments()) check(nativeProvides(t), presets::kindFor(t), instrumentParams(t), true);
     for (const auto t : nativeEffects()) check(nativeProvides(t), presets::kindFor(t), effectParams(t), false);
+    // What the mixing helpers do to a sine on the left and silence on the right
+    auto through = [&](const QString& effect, const std::vector<std::pair<QString, float>>& settings, double hz) {
+        const auto t = effectForFeature(QStringLiteral("effect:") + effect);
+        const auto& infos = effectParams(t);
+        std::vector<float> values = defaultValues(infos), l(kBlock), r(kBlock);
+        for (const auto& [name, v] : settings) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == name) values[i] = v;
+        std::array<std::vector<float>, 2> out;
+        QString err;
+        auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+        if (!plug) return out;
+        sendParams(*plug, infos, values);
+        for (int b = 0; b < 750; ++b) {
+            for (int i = 0; i < kBlock; ++i) { l[size_t(i)] = float(0.5 * std::sin((b * kBlock + i) * 2 * M_PI * hz / kRate)); r[size_t(i)] = 0; }
+            plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true }, nullptr, nullptr);
+            if (b < 100) continue;      // the settings are in place
+            out[0].insert(out[0].end(), l.begin(), l.end());
+            out[1].insert(out[1].end(), r.begin(), r.end());
+        }
+        return out;
+    };
+    auto level = [](const std::vector<float>& x) { double sum = 0; for (float v : x) sum += double(v) * v; return x.empty() ? 0.0 : std::sqrt(2 * sum / double(x.size())); };
+    auto verdict = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Utility"))) {
+        const auto swapped = through(QStringLiteral("Utility"), { { QStringLiteral("Channels"), 4.f }, { QStringLiteral("Gain"), -6.f } }, 440);
+        const auto mono = through(QStringLiteral("Utility"), { { QStringLiteral("Channels"), 1.f } }, 440);
+        verdict(level(swapped[0]) < 1e-3 && std::abs(level(swapped[1]) - 0.25) < 0.005 && std::abs(level(mono[0]) - 0.25) < 0.005 && mono[0] == mono[1], "Utility swaps the sides, turns down and makes mono");
+    }
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Doubler"))) {
+        const auto copy = through(QStringLiteral("Doubler"), { { QStringLiteral("Voices"), 1.f }, { QStringLiteral("Detune"), 50.f }, { QStringLiteral("Drift"), 0.f }, { QStringLiteral("Mix"), 1.f } }, 1000);
+        int turns = 0;
+        for (size_t i = 1; i < copy[0].size(); ++i) turns += copy[0][i - 1] < 0 && copy[0][i] >= 0;
+        const double hz = turns * double(kRate) / double(std::max<size_t>(1, copy[0].size()));
+        fprintf(stderr, "     1000 Hz, 50 cents higher: %.0f Hz\n", hz);
+        verdict(std::abs(hz - 1029.3) < 8, "Doubler sings as far out of tune as it is told");
+    }
     fprintf(stderr, failures ? "SELFTEST FAILED (%d)\n" : "SELFTEST OK\n", failures);
     return failures;
 }
