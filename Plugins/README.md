@@ -103,7 +103,7 @@ All of this is optional. A plugin with nothing here adds nothing to the interfac
 
 A module reads them with `pluginOption("MyPlugin", "quality")`.
 
-**Actions** appear in the Plugins menu and the command palette, and as a button in the toolbar of an editor when they name a `Place` (`arrangement`, `sequencer`, `pianoroll`). Files-only plugins declare them in the descriptor, to open a web page or a document of theirs:
+**Actions** appear in the Plugins menu and the command palette, and as a button in the toolbar of an editor when they name a `Place` (`arrangement`, `sequencer`, `pianoroll`). `audioclip` puts them in the Sound menu of audio clips instead. Files-only plugins declare them in the descriptor, to open a web page or a document of theirs:
 
 ```json
 "Actions": [ { "Text": "How to use this pack", "Icon": "folder", "Open": "Content/Guide.pdf" } ]

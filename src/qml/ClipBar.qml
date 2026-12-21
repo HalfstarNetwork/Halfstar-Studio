@@ -83,7 +83,7 @@ Rectangle {
             visible: Clips.type === "audio"
             iconName: "wave"
             text: bar.width > 1040 ? "Sound" : ""
-            tip: "Sound\nTempo, key, reverse, slices"
+            tip: soundMenu.visible ? "" : "Sound\nTempo, key, reverse, slices, notes"
             onClicked: soundMenu.popup(0, -soundMenu.implicitHeight - 4)
             HMenu {
                 id: soundMenu
@@ -98,6 +98,12 @@ Rectangle {
                 T.Action { text: "Reverse"; onTriggered: Clips.reverse() }
                 T.Action { text: "Normalize the volume"; onTriggered: Clips.normalize() }
                 T.Action { text: "Slice to a new sampler track"; onTriggered: Clips.sliceToSampler() }
+                Instantiator {
+                    model: Plugins.actions("audioclip")
+                    delegate: HMenuItem { text: modelData.text; onTriggered: Plugins.run(modelData.index) }
+                    onObjectAdded: (i, o) => soundMenu.addItem(o)
+                    onObjectRemoved: (i, o) => soundMenu.removeItem(o)
+                }
             }
         }
 
