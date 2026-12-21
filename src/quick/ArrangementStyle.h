@@ -38,7 +38,10 @@ public:
     void notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern);
     void audio(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const std::vector<float>& peaks, double sourceTicks, const QRectF& visible);
     void fades(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
-    void automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip);
+    void automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
+    // Where the points of an automation clip are, and the handles that bend the segments
+    static QRectF automationArea(const QRectF& r) { return QRectF(r.left() + 2, r.top() + BAND_H + 3, r.width() - 4, r.height() - BAND_H - 5); }
+    bool bendHandle(const QRectF& r, const Clip& clip, size_t segment, QPointF* place) const;   // false: none, too small or flat
     // Where the content goes, under the title
     static QRectF inner(const QRectF& r) { return QRectF(r.left() + 1, r.top() + BAND_H + 2, r.width() - 2, r.height() - BAND_H - 4); }
 

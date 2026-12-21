@@ -2,6 +2,7 @@
 #include "ArrangementStyle.h"
 #include "core/App.h"
 #include "core/Arranging.h"
+#include "core/Automation.h"
 #include "ui/BrowserPanel.h"
 #include "ui/Icons.h"
 #include "ui/TrackActions.h"
@@ -126,13 +127,18 @@ void ArrangementView::rebuildRows() {
             y += autoH();
         }
     }
+    // The master has no clips: only its automation is shown, under the tracks
+    for (const QString& param : a.project().master.automation) {
+        m_rows.push_back({ MASTER_ID, param, y, autoH() });
+        y += autoH();
+    }
 }
 
 std::vector<TrackReorder::Slot> ArrangementView::trackPlaces() const {
     std::vector<TrackReorder::Slot> out;
     for (const Row& r : m_rows) {
         if (r.param.isEmpty()) out.push_back({ r.track, r.y, r.y + r.h });
-        else if (!out.empty()) out.back().bottom = r.y + r.h;   // automation lanes go with their track
+        else if (r.track != MASTER_ID && !out.empty()) out.back().bottom = r.y + r.h;   // automation lanes go with their track
     }
     return out;
 }
@@ -149,6 +155,102 @@ int ArrangementView::rowAt(double y) const {
     for (size_t i = 0; i < m_rows.size(); ++i)
         if (y >= m_rows[i].y && y < m_rows[i].y + m_rows[i].h) return int(i);
     return -1;
+}
+
+static QPointF pointPlace(const ArrangementView& v, const QRectF& clip, const Clip& c, const AutoPoint& a) {
+    const QRectF in = ClipPainter::automationArea(clip);
+    return QPointF(v.xOf(c.start + a.tick - c.offset), in.bottom() - a.value * in.height());
+}
+
+int ArrangementView::pointAt(const Clip& c, const QPointF& pt) const {
+    int best = -1;
+    double nearest = 9;
+    for (size_t i = 0; i < c.points.size(); ++i)
+        if (const double d = QLineF(pointPlace(*this, clipRect(c), c, c.points[i]), pt).length(); d < nearest) { nearest = d; best = int(i); }
+    return best;
+}
+
+int ArrangementView::bendAt(const Clip& c, const QPointF& pt) const {
+    const ArrangementStyle style = ArrangementStyle::current();
+    QPainter none;
+    const ClipPainter painter(none, style, pxPerTick, [this](double tick) { return xOf(tick); });
+    for (size_t i = 0; i + 1 < c.points.size(); ++i)
+        if (QPointF h; painter.bendHandle(clipRect(c), c, i, &h) && QLineF(h, pt).length() < 7) return int(i);
+    return -1;
+}
+
+int ArrangementView::magnet(double tick) const {
+    const int grid = std::min(m_snap, PPQ);     // points are finer than clips
+    const int line = int(std::lround(tick / grid)) * grid;
+    return std::abs(line - tick) * pxPerTick < 6 ? line : int(std::lround(tick));
+}
+
+void ArrangementView::editPoint(int clip, int point, const QString& label, const std::function<void(std::vector<AutoPoint>&, size_t)>& fn) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Clip* c = a.project().clip(clip);
+        if (!c || point < 0 || point >= int(c->points.size())) return;
+        fn(c->points, size_t(point));
+    }
+    a.notifyChanged(false);
+    a.commit(label);
+}
+
+// Right-click on a point: its exact value, the way to the next one, delete
+void ArrangementView::fillPointMenu(QMenu* menu, int clip, int point) {
+    AutoPoint at;
+    ParamInfo info;
+    bool last = false, only = false;
+    {
+        auto g = App::get().project().lock();
+        const Clip* c = App::get().project().clip(clip);
+        if (!c || point < 0 || point >= int(c->points.size())) return;
+        at = c->points[size_t(point)];
+        last = point + 1 == int(c->points.size());
+        only = c->points.size() == 1;
+        info = resolveParam(App::get().project(), c->paramId).info;
+    }
+    menu->addAction(QStringLiteral("Value: %1…").arg(menuText(info.format(info.toValue(at.value)))), this, [this, clip, point, at, info] {
+        // Percentages are typed as they are shown
+        const double scale = info.unit == QStringLiteral("%") ? 100 : 1;
+        bool ok = false;
+        const double v = QInputDialog::getDouble(nullptr, info.name, info.unit.isEmpty() ? QStringLiteral("Value:") : QStringLiteral("Value (%1):").arg(info.unit),
+                                                 info.toValue(at.value) * scale, info.min * scale, info.max * scale, 3, &ok);
+        if (ok) editPoint(clip, point, QStringLiteral("Automation value"), [&](std::vector<AutoPoint>& p, size_t i) { p[i].value = info.toNorm(float(v / scale)); });
+    });
+    if (!last) {
+        menu->addSeparator();
+        const auto way = [&](const QString& text, bool on, bool hold, float curve) {
+            QAction* act = menu->addAction(text, this, [this, clip, point, hold, curve] {
+                editPoint(clip, point, QStringLiteral("Automation shape"), [&](std::vector<AutoPoint>& p, size_t i) { p[i].hold = hold; p[i].curve = curve; });
+            });
+            act->setCheckable(true);
+            act->setChecked(on);
+        };
+        way(QStringLiteral("Straight to the next point"), !at.hold && at.curve == 0.f, false, 0.f);
+        way(QStringLiteral("Slow, then fast"), !at.hold && at.curve > 0.f, false, 0.5f);
+        way(QStringLiteral("Fast, then slow"), !at.hold && at.curve < 0.f, false, -0.5f);
+        way(QStringLiteral("Step: hold until the next point"), at.hold, true, 0.f);
+    }
+    menu->addSeparator();
+    menu->addAction(Icons::get(Icons::Id::Trash), QStringLiteral("Delete this point"), this, [this, clip, point] {
+        editPoint(clip, point, QStringLiteral("Delete automation point"), [](std::vector<AutoPoint>& p, size_t i) { p.erase(p.begin() + long(i)); });
+    })->setEnabled(!only);
+}
+
+void ArrangementView::drawPointValue(QPainter& p, const Clip& c, size_t point) const {
+    const ParamRef ref = resolveParam(App::get().project(), c.paramId);
+    if (!ref.valid() || point >= c.points.size()) return;
+    const QString text = ref.info.format(ref.info.toValue(c.points[point].value));
+    const QPointF at = pointPlace(*this, clipRect(c), c, c.points[point]);
+    p.setFont(Theme::uiFont(8, QFont::DemiBold));
+    const double w = p.fontMetrics().horizontalAdvance(text) + 12;
+    const double x = std::clamp(at.x() + 10, double(scrollX + HEADER_W + 2), std::max(double(scrollX + HEADER_W + 2), scrollX + width() - w - 2));
+    const QRectF box(x, std::max(at.y() - 22, double(scrollY + RULER_H + 2)), w, 17);
+    crisp::fill(p, box, Theme::c().menu);
+    p.setPen(Theme::c().text);
+    p.drawText(box, Qt::AlignCenter, text);
 }
 
 // 1 = fade in, 2 = fade out, 0 = none
@@ -202,7 +304,7 @@ void ArrangementView::drawClip(QPainter& p, const ArrangementStyle& style, const
     if (!exact.isValid()) return;
     const QRectF r(std::round(exact.left()), exact.top(), std::max(3.0, std::round(exact.right()) - std::round(exact.left())), exact.height());
     const Track* tr = pr.track(c.track);
-    const auto colors = style.clip(c.color.isValid() ? c.color : tr && tr->color.isValid() ? tr->color : Theme::c().accent, c.muted || (tr && tr->muted));
+    const auto colors = style.clip(c.color.isValid() ? c.color : tr && tr->id != MASTER_ID && tr->color.isValid() ? tr->color : Theme::c().accent, c.muted || (tr && tr->muted));
     ClipPainter painter(p, style, pxPerTick, [this](double tick) { return xOf(tick); });
     QString title;
     switch (c.type) {
@@ -227,7 +329,7 @@ void ArrangementView::drawClip(QPainter& p, const ArrangementStyle& style, const
         if (const SamplePtr sample = SampleCache::instance().get(c.audioPath)) painter.audio(r, colors, c, sample->peaks, sourceLengthTicks(c), vis);
         painter.fades(r, colors, c, selected || c.id == m_hoverClip);
     } else {
-        painter.automation(r, colors, c);
+        painter.automation(r, colors, c, selected || c.id == m_hoverClip);
     }
 }
 
@@ -241,7 +343,8 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     p.setRenderHint(QPainter::Antialiasing, false);
     crisp::fill(p, r, sel ? style.headerSelected : style.header);
     crisp::fill(p, QRectF(hx, r.bottom() - 1, HEADER_W, 1), style.headerLine);
-    const QColor color = tr->muted ? style.clip(tr->color, true).band : tr->color;
+    const QColor own = tr->id == MASTER_ID ? Theme::c().accent : tr->color;     // the master has no colour
+    const QColor color = tr->muted ? style.clip(own, true).band : own;
     if (!row.param.isEmpty()) {
         // Automation lane header
         const ParamRef ref = resolveParam(a.project(), row.param);
@@ -249,7 +352,7 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
         p.setFont(Theme::uiFont(8));
         p.setPen(t.textDim);
         p.drawText(r.adjusted(34, 0, -26, 0), Qt::AlignVCenter | Qt::AlignLeft,
-                   p.fontMetrics().elidedText(ref.valid() ? ref.info.name : row.param, Qt::ElideRight, HEADER_W - 62));
+                   p.fontMetrics().elidedText((tr->id == MASTER_ID ? QStringLiteral("Master · ") : QString()) + (ref.valid() ? ref.info.name : row.param), Qt::ElideRight, HEADER_W - 62));
         Icons::get(Icons::Id::WinClose).paint(&p, QRect(int(hx) + HEADER_W - 21, int(r.center().y()) - 5, 10, 10));
         return;
     }
@@ -313,6 +416,8 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         const QRectF r = clipRect(c);
         if (r.isValid() && r.intersects(vis)) drawClip(p, style, c, a.selectedClips().count(c.id) > 0, vis);
     }
+    if (m_drag == Drag::AutoPoint && m_dragPoint >= 0)
+        if (const Clip* c = pr.clip(m_dragClip)) drawPointValue(p, *c, size_t(m_dragPoint));
     // What the loop leaves out steps back a little
     if (pr.looping) {
         crisp::fill(p, QRectF(HEADER_W, RULER_H, std::max(0.0, xOf(pr.loopStart) - HEADER_W), ch()), style.outside);
@@ -685,6 +790,12 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
 
     if (tool == Tool::Eraser) {
         if (id < 0) return;
+        if (const Clip* c = pr.clip(id); c && c->type == ClipType::Automation && c->points.size() > 1)
+            if (const int point = pointAt(*c, pt); point >= 0) {
+                g.unlock();
+                editPoint(id, point, QStringLiteral("Delete automation point"), [](std::vector<AutoPoint>& p, size_t i) { p.erase(p.begin() + long(i)); });
+                return;
+            }
         pr.removeClip(id);
         g.unlock();
         a.notifyChanged(true);
@@ -712,7 +823,9 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         update();
         return;
     }
-    if (id >= 0 && more && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+    const Clip* under = id >= 0 ? pr.clip(id) : nullptr;
+    const bool onPoint = under && under->type == ClipType::Automation && pointAt(*under, pt) >= 0;
+    if (id >= 0 && more && !onPoint && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
         // Shift+click: adds a clip to the selection, or takes it out
         g.unlock();
         std::set<int> ids = a.selectedClips();
@@ -773,17 +886,22 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
 
     // Automation: click in the body to add / move a point
     const QRectF r = clipRect(*c);
-    if (c->type == ClipType::Automation && pt.y() > r.top() + 16 && !nearRight) {
-        const double inH = r.height() - 19;
-        int best = -1;
-        for (size_t i = 0; i < c->points.size(); ++i) {
-            const QPointF pp(xOf(c->start + c->points[i].tick - c->offset), r.bottom() - 2 - c->points[i].value * inH);
-            if (QLineF(pp, pt).length() < 9) best = int(i);
-        }
+    const int grabbed = c->type == ClipType::Automation ? pointAt(*c, pt) : -1;
+    if (c->type == ClipType::Automation && pt.y() > r.top() + 16 && (grabbed >= 0 || !nearRight)) {
+        const QRectF in = ClipPainter::automationArea(r);
+        int best = grabbed;
         if (best < 0) {
+            if (const int bend = bendAt(*c, pt); bend >= 0) {
+                m_dragPoint = bend;
+                m_drag = Drag::AutoBend;
+                g.unlock();
+                a.selectClip(id);
+                update();
+                return;
+            }
             AutoPoint ap;
-            ap.tick = std::clamp(int(tickAt(pt.x())) - c->start + c->offset, 0, c->length + c->offset);
-            ap.value = float(std::clamp((r.bottom() - 2 - pt.y()) / inH, 0.0, 1.0));
+            ap.tick = std::clamp(magnet(tickAt(pt.x())) - c->start + c->offset, c->offset, c->length + c->offset);
+            ap.value = float(std::clamp((in.bottom() - pt.y()) / in.height(), 0.0, 1.0));
             auto it = std::upper_bound(c->points.begin(), c->points.end(), ap.tick, [](int t, const AutoPoint& p) { return t < p.tick; });
             best = int(it - c->points.begin());
             c->points.insert(it, ap);
@@ -823,7 +941,16 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
             }
         return {};
     }
-    if (pt.y() >= scrollY + RULER_H) return {};
+    if (pt.y() >= scrollY + RULER_H) {
+        auto g = App::get().project().lock();
+        const Clip* c = App::get().project().clip(clipAt(pt));
+        if (!c || c->type != ClipType::Automation) return {};
+        const bool point = pointAt(*c, pt) >= 0;
+        if (!point && bendAt(*c, pt) < 0) return {};
+        *part = QRectF(pt.x() - 5, pt.y() - 5, 10, 10);
+        return point ? QStringLiteral("Automation point\nDrag to move it (Shift: only up and down). Right-click: exact value, shape, delete")
+                     : QStringLiteral("Bend\nDrag up or down to curve the way between the two points");
+    }
     const double x = pt.x() - 1;
     if (pt.y() < scrollY + SECTION_H) { *part = QRectF(x, scrollY, 2, SECTION_H); return QStringLiteral("Parts of the song\nClick a part to loop it, or an empty place to name one: Intro, Verse, Drop…"); }
     if (pt.y() > scrollY + RULER_H - 11) { *part = QRectF(x, scrollY + RULER_H - 11, 2, 11); return QStringLiteral("Loop section\nDrag here to choose the bars that repeat"); }
@@ -848,6 +975,10 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         const int id = clipAt(pt, &nr, &nl);
         if (id != m_hoverClip) { m_hoverClip = id; update(); }
         if (const Clip* c = id >= 0 ? a.project().clip(id) : nullptr; c && c->type == ClipType::Audio && fadeHandleAt(*c, pt)) { setCursor(Qt::PointingHandCursor); return; }
+        if (const Clip* c = id >= 0 && m_tool != Tool::Scissors ? a.project().clip(id) : nullptr; c && c->type == ClipType::Automation) {
+            const bool point = pointAt(*c, pt) >= 0;
+            if (point || bendAt(*c, pt) >= 0) { setCursor(point ? Qt::PointingHandCursor : Qt::SizeVerCursor); return; }
+        }
         if (pt.y() < scrollY + RULER_H) setCursor(Qt::PointingHandCursor);
         else setCursor(id >= 0 ? (nr || (nl && m_tool != Tool::Scissors) ? Qt::SizeHorCursor : (m_tool == Tool::Scissors ? Qt::IBeamCursor : Qt::OpenHandCursor))
                                : Qt::ArrowCursor);
@@ -914,8 +1045,17 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         auto& ap = c->points[size_t(m_dragPoint)];
         const int lo = m_dragPoint > 0 ? c->points[size_t(m_dragPoint - 1)].tick : 0;
         const int hi = m_dragPoint + 1 < int(c->points.size()) ? c->points[size_t(m_dragPoint + 1)].tick : c->length + c->offset;
-        ap.tick = std::clamp(int(tickAt(pt.x())) - c->start + c->offset, lo, hi);
-        ap.value = float(std::clamp((r.bottom() - 2 - pt.y()) / (r.height() - 19), 0.0, 1.0));
+        // Shift: only up and down
+        if (!(e->modifiers() & Qt::ShiftModifier)) ap.tick = std::clamp(magnet(tickAt(pt.x())) - c->start + c->offset, lo, std::max(lo, hi));
+        const QRectF in = ClipPainter::automationArea(r);
+        ap.value = float(std::clamp((in.bottom() - pt.y()) / in.height(), 0.0, 1.0));
+    } else if (m_drag == Drag::AutoBend && m_dragPoint >= 0 && m_dragPoint + 1 < int(c->points.size())) {
+        AutoPoint& from = c->points[size_t(m_dragPoint)];
+        const AutoPoint& to = c->points[size_t(m_dragPoint + 1)];
+        const QRectF in = ClipPainter::automationArea(clipRect(*c));
+        const float value = float((in.bottom() - pt.y()) / in.height());
+        if (std::abs(to.value - from.value) > 1e-3f) from.curve = automation::curveThrough((value - from.value) / (to.value - from.value));
+        if (std::abs(from.curve) < 0.03f) from.curve = 0.f;     // straight is easy to find again
     }
     m_changed = true;
     update();
@@ -931,7 +1071,7 @@ void ArrangementView::canvasRelease(QMouseEvent*) {
     }
     if (m_drag == Drag::Band) update();
     if (m_changed) {
-        a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::Loop);
+        a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::AutoBend && m_drag != Drag::Loop);
         a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : QStringLiteral("Arrangement"));
     }
     m_drag = Drag::None;
@@ -1057,6 +1197,11 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
     }
     if (!a.selectedClips().count(id)) a.selectClip(id);
     QMenu m;
+    if (type == ClipType::Automation) {
+        int point = -1;
+        { auto g = a.project().lock(); if (const Clip* c = a.project().clip(id)) point = pointAt(*c, pt); }
+        if (point >= 0) { fillPointMenu(&m, id, point); m.exec(gpos); return; }
+    }
     if (type == ClipType::Notes) {
         m.addAction(Icons::get(Icons::Id::Piano), QStringLiteral("Open in piano roll"), this, [id] { App::get().openPianoRoll(id); });
         m.addSeparator();
