@@ -102,7 +102,7 @@ bool link(Project& p, int n, const QString& id) {
         m.value = now;
     } else {
         const float slope = std::min(at > 0 ? now / at : 1.f, at < 1 ? (1 - now) / (1 - at) : 1.f);
-        if (slope >= 0.25f) { t.from = now - slope * at; t.to = now + slope * (1 - at); }
+        if (slope >= 0.25f) { t.from = std::clamp(now - slope * at, 0.f, 1.f); t.to = std::clamp(now + slope * (1 - at), 0.f, 1.f); }
     }
     m.targets.push_back(t);
     return true;

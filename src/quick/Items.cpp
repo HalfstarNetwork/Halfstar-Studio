@@ -183,7 +183,7 @@ void KnobItem::paintKnob(QPainter* p) {
             p->setPen(m_dragging ? t.text : t.textDim);
             QFont f = Theme::uiFont(7.5);
             p->setFont(f);
-            const QString txt = m_dragging ? m_info.format(m_value) : m_label;
+            const QString txt = m_dragging ? valueText() : m_label;
             p->drawText(QRectF(0, r.bottom() + 1, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
                         QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
         }
@@ -207,17 +207,25 @@ void KnobItem::paintKnob(QPainter* p) {
         p->setPen(m_dragging ? t.text : t.textDim);
         QFont f = Theme::uiFont(7.5);
         p->setFont(f);
-        const QString txt = m_dragging ? m_info.format(m_value) : m_label;
+        const QString txt = m_dragging ? valueText() : m_label;
         p->drawText(QRectF(0, r.bottom() + 2, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
                     QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
     }
+}
+
+// A plugin from elsewhere writes its values itself ("1.2 kHz")
+QString KnobItem::valueText() const {
+    if (m_paramId.contains(QLatin1String("/v/")))
+        if (auto* plugin = App::get().engine().pluginOf(m_paramId))
+            if (const QString text = plugin->parameterText(m_paramId.section(QLatin1Char('/'), -1).toUInt(), norm()); !text.isEmpty()) return text;
+    return m_info.format(m_value);
 }
 
 void KnobItem::hoverEnterEvent(QHoverEvent*) {
     if (m_dragging) return;
     const QString what = paramHelp(m_info.name, m_info.group);
     Hints::instance()->enter(this, QStringLiteral("%1 : %2\n%3Drag up or down, or turn the wheel. Double-click: back to normal. Right-click: automation, LFO, macros, MIDI")
-                                       .arg(m_label, m_info.format(m_value), what.isEmpty() ? QString() : what + QLatin1Char('\n')));
+                                       .arg(m_label, valueText(), what.isEmpty() ? QString() : what + QLatin1Char('\n')));
 }
 void KnobItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
 
@@ -247,7 +255,7 @@ void KnobItem::mouseMoveEvent(QMouseEvent* e) {
     const float speed = (e->modifiers() & Qt::ShiftModifier) ? 0.0015f : 0.006f;
     m_dragNorm = std::clamp(m_dragNorm + float(dy) * speed, 0.f, 1.f);
     setNorm(m_dragNorm);
-    QToolTip::showText(gp.toPoint() + QPoint(12, 0), m_label + QStringLiteral(" : ") + m_info.format(m_value));
+    QToolTip::showText(gp.toPoint() + QPoint(12, 0), m_label + QStringLiteral(" : ") + valueText());
 }
 
 void KnobItem::mouseReleaseEvent(QMouseEvent*) {

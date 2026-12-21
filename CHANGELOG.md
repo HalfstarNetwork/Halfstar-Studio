@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Control tab (F4): eight macros that move several settings at once, each on its own range; LFOs on any knob or fader, in time with the song and the same at each export; knobs of MIDI controllers, learned with a right-click, that take hold without a jump
 - A dot on the knobs that something moves
+- VST3 plugins: any of their settings can have a knob in the app, to be automated, or moved by an LFO, a macro or a MIDI controller. Turn it in the window of the plugin, then add it
 - Halfstar Wave: a wavetable synth. Ten tables that change shape while they play, two oscillators with unison, filter and drive, and four movements driven by LFOs, an envelope, the velocity or chance; the waves are drawn, and dragged, above the knobs; sixteen presets
 - Graphs in the effects of the Mixer: the curve of an EQ over the live spectrum, with points to drag; the curve of the Compressor, and how much it and the Limiter turn the sound down
 - Parametric EQ: eight bands (bells, shelves, notches, cuts up to 48 dB per octave), on both sides, the middle or the sides
@@ -45,6 +46,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Launcher: a damaged download is refused, and a computer that stops during an update keeps the previous version
+- VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved
+- VST3 plugins: their window had the wrong size when Windows scales the display, and could be stretched when the plugin does not allow it
+- VST3 plugins: a new latency, or another program chosen in the plugin, is taken into account
+- Replacing a VST3 instrument by another one gave it the settings of the first
 - Closing a tab could leave an empty page
 - After a fade-out by automation, the song stayed silent when played again or exported
 - Saving or undoing while the song plays no longer records the position of automated faders

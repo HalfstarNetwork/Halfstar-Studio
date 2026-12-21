@@ -48,6 +48,7 @@ struct EffectSlot {
     QString pluginPath;
     QString pluginName;
     QByteArray pluginState;
+    std::vector<PluginParam> exposed;   // its settings that have a knob
 };
 
 // Post-fader send to a bus track (e.g. a shared reverb)
@@ -71,6 +72,7 @@ struct Track {
     QString pluginPath;             // VST3
     QString pluginName;
     QByteArray pluginState;
+    std::vector<PluginParam> exposed;   // its settings that have a knob
     // Mixer
     float volume = 0.8f;            // 0..1 (quadratic fader curve)
     float pan = 0.f;                // -1..1
@@ -234,6 +236,9 @@ public:
 
     // Forgets the macros, LFOs and controllers of tracks and effects that are gone
     void pruneLinks();
+    // Settings of the VST3 plugin at "tr/<track>/v/" or "fx/<track>/<uid>/v/"; nullptr when there is none
+    std::vector<PluginParam>* pluginParams(const QString& prefix);
+    void removePluginParam(const QString& paramId);     // with its automation, LFOs...
     void dropLinks(const QString& prefix);      // "tr/12/p/": another instrument, other settings
     QString macroName(int n) const;
 
@@ -261,7 +266,8 @@ private:
 
 // --- Generic parameter access by text id (automation, knobs) ---
 // Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
-// (track id 0 = master), "macro/0/<n>", "lfo/0/<id>/<n>"
+// (track id 0 = master), "macro/0/<n>", "lfo/0/<id>/<n>".
+// VST3 plugins from elsewhere: "tr/<id>/v/<id given by the plugin>", "fx/<trackId>/<uid>/v/<...>"
 struct ParamRef {
     float* value = nullptr;
     ParamInfo info;

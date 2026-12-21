@@ -37,6 +37,7 @@
 #include "quick/ShareController.h"
 #include "quick/ShortcutController.h"
 #include "quick/PluginBrowser.h"
+#include "quick/PluginSettings.h"
 #include "quick/SectionController.h"
 #include "quick/EffectGraphItem.h"
 #include "quick/SpectrumItem.h"
@@ -535,6 +536,7 @@ int main(int argc, char* argv[]) {
         // --look <name>: start with a style (screenshots; Qt itself uses --style)
         if (const int si = int(args.indexOf(QStringLiteral("--look"))); si > 0 && si + 1 < args.size()) looks->setStyle(args[si + 1]);
         qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
+        qmlRegisterType<halfstar::PluginSettings>("Halfstar.Core", 1, 0, "PluginSettings");
         qmlRegisterType<halfstar::LfoItem>("Halfstar.Core", 1, 0, "LfoGraph");
         qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
         qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");

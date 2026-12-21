@@ -15,6 +15,17 @@ static ParamInfo B(const QString& n, bool d, const QString& group = {}) {
     return P(n, 0, 1, d ? 1.f : 0.f, ParamKind::Bool, {}, group);
 }
 
+ParamInfo PluginParam::info() const {
+    ParamInfo i;
+    i.name = name;
+    i.max = float(std::max(1, steps));
+    i.def = def;
+    i.kind = steps == 0 ? ParamKind::Linear : steps == 1 ? ParamKind::Bool : ParamKind::Int;
+    i.unit = steps == 0 ? QStringLiteral("%") : QString();
+    i.group = QStringLiteral("Plugin");
+    return i;
+}
+
 QString ParamInfo::format(float v) const {
     switch (kind) {
     case ParamKind::Bool: return v >= 0.5f ? QStringLiteral("On") : QStringLiteral("Off");

@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTimer>
 #include <cmath>
 #include <cstring>
 
@@ -39,6 +40,9 @@ AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m
     m_tmpL.assign(MAX_BLOCK, 0.f);
     m_tmpR.assign(MAX_BLOCK, 0.f);
     for (auto& p : m_peaks) { p[0] = 0; p[1] = 0; }
+    auto* poll = new QTimer(this);
+    connect(poll, &QTimer::timeout, this, &AudioEngine::pollPlugins);
+    poll->start(30);
 }
 
 AudioEngine::~AudioEngine() { shutdown(); }
@@ -390,6 +394,65 @@ void AudioEngine::pushParams(PluginInstance& plugin, std::vector<float>& sent, c
     }
 }
 
+void AudioEngine::pushExposed(PluginInstance& plugin, std::vector<SentParam>& sent, const std::vector<PluginParam>& params) {
+    for (const auto& p : params) {
+        auto it = std::find_if(sent.begin(), sent.end(), [&](const SentParam& s) { return s.id == p.id; });
+        if (it != sent.end() && it->value == p.value) continue;
+        if (it != sent.end()) it->value = p.value; else sent.push_back({ p.id, p.value });
+        plugin.setParameter(int(p.id), p.info().toNorm(p.value));
+    }
+}
+
+void AudioEngine::pollPlugins() {
+    struct Told { QString param; bool known, done; };
+    std::vector<Told> told;
+    bool latency = false;
+    const auto poll = [&](PluginInstance* plugin, bool native, std::vector<SentParam>& sent, const auto& place) {
+        if (!plugin) return;
+        const auto fb = plugin->takeFeedback();
+        if (native || (fb.edits.empty() && !fb.valuesChanged && !fb.latencyChanged)) return;
+        auto g = m_project.lock();
+        const QString prefix = place();
+        auto* params = m_project.pluginParams(prefix);
+        if (!params) return;
+        // The plugin already has these values: they are not sent back to it
+        const auto take = [&](PluginParam& p, float value) {
+            p.value = value;
+            for (auto& s : sent) if (s.id == p.id) { s.value = value; return; }
+            sent.push_back({ p.id, value });
+        };
+        if (fb.valuesChanged)
+            for (auto& p : *params) {
+                const QString id = prefix + QString::number(p.id);
+                const bool moving = std::any_of(m_project.automated.begin(), m_project.automated.end(), [&](const auto& a) { return a.param == id; });
+                if (!moving) take(p, plugin->parameterValue(p));
+            }
+        for (const auto& e : fb.edits) {
+            bool known = false;
+            for (auto& p : *params) if (p.id == e.id) { take(p, p.info().toValue(float(e.value))); known = true; }
+            told.push_back({ prefix + QString::number(e.id), known, e.done });
+        }
+        if (fb.valuesChanged && fb.edits.empty()) told.push_back({ prefix, false, true });
+        if (fb.latencyChanged) { plugin->reset(); latency = true; }
+    };
+    for (auto& [id, rt] : m_instruments) poll(rt->plugin.get(), rt->native, rt->sentExposed, [track = id] { return QStringLiteral("tr/%1/v/").arg(track); });
+    for (auto& [uid, rt] : m_effects)
+        poll(rt->plugin.get(), rt->native, rt->sentExposed, [this, effect = uid] {
+            const auto has = [effect](const Track& t) { return std::any_of(t.effects.begin(), t.effects.end(), [effect](const EffectSlot& e) { return e.uid == effect; }); };
+            int track = has(m_project.master) ? MASTER_ID : -1;
+            for (const auto& t : m_project.tracks) if (has(t)) track = t.id;
+            return QStringLiteral("fx/%1/%2/v/").arg(track).arg(effect);
+        });
+    if (latency) syncRuntime();
+    for (const auto& t : told) emit pluginEdited(t.param, t.known, t.done);
+}
+
+PluginInstance* AudioEngine::pluginOf(const QString& id) {
+    const QStringList at = id.split(QLatin1Char('/'));
+    if (at.size() < 3) return nullptr;
+    return at[0] == QLatin1String("tr") ? trackPlugin(at[1].toInt()) : at[0] == QLatin1String("fx") ? effectPlugin(at[2].toInt()) : nullptr;
+}
+
 // ---------------------------------------------------------------------------
 // Sync runtime objects with the project (main thread)
 // ---------------------------------------------------------------------------
@@ -495,6 +558,7 @@ void AudioEngine::syncRuntime() {
             it->second->pluginPath = r.path;
             it->second->native = r.native;
             it->second->sent.clear();
+            it->second->sentExposed.clear();
         } else {
             if (!fxSeen.count(r.id)) continue;
             auto& slot = m_effects[r.id];
@@ -505,6 +569,7 @@ void AudioEngine::syncRuntime() {
             slot->native = r.native;
             slot->sidechain = r.native ? sidechainParam(slot->type) : -1;
             slot->sent.clear();
+            slot->sentExposed.clear();
         }
     }
 
@@ -541,6 +606,7 @@ PluginInstance* AudioEngine::effectPlugin(int uid) {
 }
 
 void AudioEngine::storePluginStates() {
+    pollPlugins();      // the last moves
     auto g = m_project.lock();
     for (auto& t : m_project.tracks) {
         if (t.isInstrument() && t.type == InstrumentType::Vst3)
@@ -704,6 +770,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             rt.inst->process(L, R, n, ev, t);
         } else if (rt.plugin) {
             if (rt.native) pushParams(*rt.plugin, rt.sent, t.params, instrumentParams(t.type));
+            else pushExposed(*rt.plugin, rt.sentExposed, t.exposed);
             rt.plugin->process(L, R, n, ev, ti);
         } else continue;
         float* dl = m_bus[size_t(i + 1)][0].data();
@@ -920,7 +987,7 @@ void AudioEngine::processMixer(int n) {
                         }
                     }
                 }
-            }
+            } else pushExposed(*rt.plugin, rt.sentExposed, e.exposed);
             rt.plugin->process(L, R, n, noEvents, ti, sideL, sideR);
             now += rt.latency;
             if (rt.native) rt.reduction = float(rt.plugin->outputValue(kMeterParamId) * 48.0);

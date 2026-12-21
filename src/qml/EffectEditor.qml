@@ -65,11 +65,20 @@ Item {
             params: editor.effect && !editor.effect.vst ? Params.effectParams(editor.effect.type, editor.prefix) : []
         }
     }
-    HButton {
-        visible: editor.effect && editor.effect.vst
-        x: 12; y: 12
-        text: "Open plugin editor"
-        tip: "Open plugin editor\nThe window of this VST3 plugin"
-        onClicked: Mixer.openPluginEditor(Mixer.currentEffect)
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 10
+        visible: editor.effect !== null && editor.effect.vst
+        HButton {
+            text: "Open plugin editor"
+            tip: "Open plugin editor\nThe window of this VST3 plugin"
+            onClicked: Mixer.openPluginEditor(Mixer.currentEffect)
+        }
+        PluginKnobs {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            prefix: editor.effect && editor.effect.vst ? editor.prefix + "v/" : ""
+        }
     }
 }

@@ -20,6 +20,7 @@ public:
     Q_INVOKABLE QString help(const QString& name, const QString& group = {}) const;   // what a knob does
     Q_INVOKABLE QVariantList effectParams(int effectType, const QString& prefix) const;
     Q_INVOKABLE QVariantList instrumentParams(int instrumentType, const QString& prefix) const;
+    static QVariantList knobsOf(const QString& prefix);     // of a VST3 plugin: "tr/3/v/", "fx/1/7/v/"
     Q_INVOKABLE QVariantList lfoParams(const QString& prefix) const;
     // [{ number, name }]: the tracks that can drive an effect
     Q_INVOKABLE QVariantList sidechainTracks(const QString& prefix) const;
