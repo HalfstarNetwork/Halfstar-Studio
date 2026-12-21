@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarDelay",
     "FriendlyName": "Halfstar Delay",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Effects",
     "Description": "Tempo-synced stereo delay with ping-pong and filtered feedback.",
     "CreatedBy": "Halfstar Network",

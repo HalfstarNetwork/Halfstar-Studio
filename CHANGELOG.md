@@ -4,6 +4,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2026.0.3] — Beta — 2026-12-21
+
 ### Added
 - Community: packs, plugins and free VST3s listed in the app (Tools › Community); one click to install a pack, checked against its fingerprint; anyone can add to the list with a pull request (docs/registry)
 - SoundCloud and Google Drive plugins: send an export, or back up a whole project with its sounds, without leaving the app (off by default, in Tools › Plugins)
@@ -27,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Arrangement: new look, darker timeline with bars in groups of four, clearer clips and headers, new track colours (older projects get them too)
 - Buses can be anywhere in the track list
 - Lists scroll with the wheel, the trackpad and the scroll bar, never by dragging their content
+- SoundCloud, Google Drive and Songwriter are off until you turn them on in Tools › Plugins
 - Ctrl+Q no longer quits: it quantizes in the Piano roll
 
 ### Fixed

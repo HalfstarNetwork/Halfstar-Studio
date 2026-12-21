@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarGoogleDrive",
     "FriendlyName": "Google Drive",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Tools",
     "Description": "Sends exports to Google Drive and backs up projects there, with their sounds. It only sees the files it created.",
     "CreatedBy": "Halfstar Network",

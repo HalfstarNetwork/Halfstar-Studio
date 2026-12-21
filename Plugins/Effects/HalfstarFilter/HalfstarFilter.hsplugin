@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarFilter",
     "FriendlyName": "Halfstar Filter",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Effects",
     "Description": "Resonant low-pass, high-pass and band-pass filter for sweeps and build-ups.",
     "CreatedBy": "Halfstar Network",

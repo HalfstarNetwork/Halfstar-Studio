@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarMp3",
     "FriendlyName": "MP3 Export",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Tools",
     "Description": "Exports songs as MP3 files with the LAME encoder.",
     "CreatedBy": "Halfstar Network",

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(HalfstarStudio VERSION 2026.0.2 DESCRIPTION "Music production workstation" LANGUAGES C CXX)
+project(HalfstarStudio VERSION 2026.0.3 DESCRIPTION "Music production workstation" LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -18,7 +18,7 @@
 #include <string>
 
 #ifndef HALFSTAR_PLUGIN_VERSION
-#define HALFSTAR_PLUGIN_VERSION "2026.0.2"
+#define HALFSTAR_PLUGIN_VERSION "2026.0.3"
 #endif
 
 using namespace Steinberg;

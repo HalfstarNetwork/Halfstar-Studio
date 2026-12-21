@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarMidi",
     "FriendlyName": "MIDI",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Tools",
     "Description": "MIDI keyboards and controllers (live play and recording into patterns), and MIDI file import and export.",
     "CreatedBy": "Halfstar Network",

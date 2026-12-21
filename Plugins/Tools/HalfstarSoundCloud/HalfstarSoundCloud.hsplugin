@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarSoundCloud",
     "FriendlyName": "SoundCloud",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Tools",
     "Description": "Sends your exports to your SoundCloud account, private or public, without leaving Halfstar Studio.",
     "CreatedBy": "Halfstar Network",

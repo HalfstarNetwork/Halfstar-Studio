@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarStereo",
     "FriendlyName": "Halfstar Stereo",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Effects",
     "Description": "Stereo width with a mono low end, so a wide mix still hits in a club.",
     "CreatedBy": "Halfstar Network",

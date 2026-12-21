@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarCompressor",
     "FriendlyName": "Halfstar Compressor",
-    "Version": "2026.0.2",
+    "Version": "2026.0.3",
     "Category": "Effects",
     "Description": "Smooth compressor with soft knee and sidechain input.",
     "CreatedBy": "Halfstar Network",
