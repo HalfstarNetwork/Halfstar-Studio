@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Sequencer: a row can have its own length, from 1 step up (3 against 4, 12 against 16…). The section can be extended to where all the rows meet again
 - Amp: a guitar and bass amplifier with its loudspeaker. Four amplifiers, four speakers, the place of the microphone, eight presets
 - Graphs of the Filter (frequency and resonance in one point) and of the Multiband (bands and where they meet)
 - Glass style (Settings › Appearance): rounder controls with a light on them, translucent menus and windows, in the spirit of macOS 26. Styles of your own can use it too, with `glass: true`

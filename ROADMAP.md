@@ -137,9 +137,13 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Amp: guitar and bass amplifiers with their loudspeakers
 - [x] Graphs of the Filter and the Multiband
 
+## Chapter 7 — Rows that turn
+
+- [x] Rows of the Sequencer with their own length (polymeter)
+- [x] Extend the section to where the rows meet
+
 ## Later
 
-- [ ] Rows of the Sequencer with their own length (polymeter)
 
 # Movement and control — the `feat/modulation` branch
 
