@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vocoder",
+    "name": "Robot",
+    "values": {
+        "Bands": 14.0,
+        "Clarity": 0.7,
+        "Consonants": 0.2,
+        "Attack": 1.5,
+        "Release": 18.0
+    }
+}

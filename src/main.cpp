@@ -35,6 +35,7 @@
 #include "quick/ShortcutController.h"
 #include "quick/PluginBrowser.h"
 #include "quick/SectionController.h"
+#include "quick/EffectGraphItem.h"
 #include "quick/SpectrumItem.h"
 #include "quick/StepGraph.h"
 #include "core/ClipEditing.h"
@@ -60,6 +61,7 @@
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
+#include "ui/TrackActions.h"
 
 #include <QApplication>
 #include <QDir>
@@ -535,6 +537,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Clips", new halfstar::ClipController(&app));
         qmlRegisterType<halfstar::StepGraph>("Halfstar.Core", 1, 0, "StepGraph");
         qmlRegisterType<halfstar::SpectrumItem>("Halfstar.Core", 1, 0, "Spectrum");
+        qmlRegisterType<halfstar::EffectGraphItem>("Halfstar.Core", 1, 0, "EffectGraph");
         qmlRegisterType<halfstar::ArrangementView>("Halfstar.Core", 1, 0, "ArrangementView");
         qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
@@ -599,6 +602,10 @@ int main(int argc, char* argv[]) {
             if (!id) { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.isInstrument()) { id = t.id; break; } }
             if (id) a.openInstrument(id);
         }
+        // --effect <name>: adds an effect to the selected track; --play: plays while the picture is taken
+        if (const int ei = int(args.indexOf(QStringLiteral("--effect"))); ei > 0 && ei + 1 < args.size())
+            halfstar::addEffectToTrack(halfstar::App::get().selectedTrack(), QStringLiteral("effect:") + args[ei + 1]);
+        if (args.contains(QStringLiteral("--play"))) halfstar::App::get().engine().play();
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
         if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);

@@ -15,7 +15,7 @@ inline const kit::ParamTable& compressor() {
         P("Attack", 0.1f, 100, 8, Kind::Log, "ms"),
         P("Release", 10, 1000, 120, Kind::Log, "ms"),
         P("Makeup", 0, 24, 0, Kind::Linear, "dB"),
-        P("Sidechain (track)", 0, 32, 0, Kind::Int),
+        P("Sidechain (track)", 0, 128, 0, Kind::Int, "track"),
         P("Mix", 0, 1, 1, Kind::Linear, "%"),
     };
     return t;

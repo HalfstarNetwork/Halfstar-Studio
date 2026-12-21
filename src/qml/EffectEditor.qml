@@ -22,18 +22,32 @@ Item {
             kind: editor.effect ? editor.effect.kind : ""
             prefix: editor.prefix
         }
-        Text {
-            visible: editor.effect && editor.effect.type === 1 /* Compressor */
+        EffectGraph {
+            id: graph
+            visible: kind !== ""
             Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: "Sidechain: enter the kick's track number (shown on its mixer strip) so this track ducks on every kick."
-            font.family: Theme.fontFamily
-            font.pointSize: Theme.fontSize - 0.5
-            color: Theme.textDim
+            Layout.preferredHeight: kind === "eq" ? Math.min(210, editor.height * 0.45) : kind === "dynamics" ? Math.min(170, editor.height * 0.4) : 90
+            effectType: editor.effect && !editor.effect.vst ? editor.effect.type : -1
+            prefix: editor.prefix
+        }
+        RowLayout {
+            visible: graph.kind === "eq" && graph.hiddenGroups.length > 0
+            Layout.fillWidth: true
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: graph.band >= 0 ? "Band " + (graph.band + 1) : "Click a point to change it, double-click the graph to add one"
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pointSize: Theme.fontSize
+                color: graph.band >= 0 ? Theme.text : Theme.textDim
+            }
+            HButton { text: "Band"; iconName: "plus"; enabled: graph.canAdd; tip: "Add a band\nOr double-click the graph where you want it"; onClicked: graph.addBand() }
         }
         ParamModules {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            hiddenGroups: graph.hiddenGroups
             params: editor.effect && !editor.effect.vst ? Params.effectParams(editor.effect.type, editor.prefix) : []
         }
     }

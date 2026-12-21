@@ -93,7 +93,16 @@ QString paramHelp(const QString& full, const QString& group) {
         { "Threshold", "Level above which it starts to act: lower acts more" },
         { "Ratio", "How hard loud sounds are held back" },
         { "Ceiling", "The loudest level allowed out" },
-        { "Sidechain (track)", "Number of the track that makes this one duck, usually the kick" },
+        { "Sidechain (track)", "The track that drives this effect. On a bass, choose the kick: the bass makes room for it on every hit" },
+        { "Voice (track)", "The track that speaks or sings: its words are heard through this sound" },
+        { "Key (track)", "The track that opens the gate. None: the sound opens it by itself" },
+        { "Hold", "Stays open this long after the sound falls: stops the gate from fluttering" },
+        { "Closed", "What is left when the gate is closed: all the way down for silence, a little for a natural room" },
+        { "Listen above", "The gate does not hear what is under this frequency: rumble no longer opens it" },
+        { "Bands", "How many slices the sound is cut into: few for an old robot, many to understand every word" },
+        { "Formant", "Smaller or bigger mouth: the voice changes size, not note" },
+        { "Clarity", "Evens out the sound that is shaped, so that the words stand out" },
+        { "Consonants", "Lets the S and T of the voice itself through: words are easier to understand" },
         { "Upward", "Brings up the quiet details" },
         { "Amount", "How strong the effect is" },
         { "Curve", "Shape of the movement: soft or sudden" },
@@ -141,6 +150,16 @@ QString paramHelp(const QString& full, const QString& group) {
     if (name.startsWith(QStringLiteral("Ratio ")) && name.size() == 7) return QStringLiteral("Pitch of this operator against the note: whole numbers are musical, others are metallic");
     if (name.startsWith(QStringLiteral("Level ")) && name.size() == 7) return QStringLiteral("How loud this operator is, or how much it colours the next one");
     if (name.startsWith(QStringLiteral("Decay ")) && name.size() == 7) return QStringLiteral("How fast this operator dies away");
+    if (group.startsWith(QStringLiteral("Band "))) {    // of an equalizer
+        static const QHash<QString, QString> band = {
+            { "Type", "What the band does: a bell for one area, a shelf for everything above or below, a cut to remove, a notch for one precise note" },
+            { "Freq", "Where it acts: bass on the left, treble on the right" },
+            { "Gain", "Louder or quieter in this area. Cuts and notches do not use it" },
+            { "Q", "How narrow the band is: high for a precise fix, low for a gentle colour" },
+            { "Works on", "Both sides, only what is in the middle (voice, kick, bass) or only what is on the sides" },
+        };
+        return band.value(name.section(QLatin1Char(' '), 0, -2));
+    }
     if (group == QStringLiteral("Slicer") && name != QStringLiteral("Slicing")) return {};
     return help.value(name);
 }

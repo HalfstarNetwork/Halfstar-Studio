@@ -13,6 +13,7 @@
     "Icon": "compress",
     "Bundle": "Halfstar Compressor.vst3",
     "MenuGroup": "Dynamics",
+    "Graph": { "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 },
     "Provides": [
         "effect:Compressor"
     ]

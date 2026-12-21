@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Noise Gate",
+    "name": "Tight drums",
+    "values": {
+        "Threshold": -28.0,
+        "Closed": -60.0,
+        "Attack": 0.2,
+        "Hold": 25.0,
+        "Release": 60.0
+    }
+}

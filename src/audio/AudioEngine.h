@@ -137,6 +137,7 @@ private:
         QString pluginPath;
         bool native = false;
         std::vector<float> sent;
+        int sidechain = -1;        // parameter with the number of the track that drives it
         std::atomic<float> reduction { 0.f };
         int latency = 0;
     };

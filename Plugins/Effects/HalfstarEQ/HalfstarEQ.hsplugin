@@ -13,6 +13,16 @@
     "Icon": "eq",
     "Bundle": "Halfstar EQ.vst3",
     "MenuGroup": "Tone",
+    "Graph": {
+        "Kind": "eq",
+        "Bands": [
+            { "Shape": "Low cut 12", "Freq": "Low cut" },
+            { "Shape": "Low shelf", "Freq": "Low freq", "Gain": "Low" },
+            { "Shape": "Bell", "Freq": "Mid freq", "Gain": "Mid", "Q": "Mid Q" },
+            { "Shape": "High shelf", "Freq": "High freq", "Gain": "High" },
+            { "Shape": "High cut 12", "Freq": "High cut" }
+        ]
+    },
     "Provides": [
         "effect:EQ"
     ]

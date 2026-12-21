@@ -16,6 +16,7 @@ Plugins/
 ├── SDK/                    Halfstar Plugin Kit (shared by every native plugin)
 │   ├── Include/halfstar/kit/
 │   │   ├── Dsp.h           filters, envelopes, oscillators, delay lines
+│   │   ├── EqBand.h        a band of an equalizer: filters and curve
 │   │   ├── ParamSpec.h     parameter tables (one table drives the VST3 parameters and the editor)
 │   │   ├── Processor.h     the DSP interface a plugin implements
 │   │   └── Vst3Plugin.h    PluginDefinition + HALFSTAR_PLUGIN_MODULE
@@ -29,7 +30,8 @@ Plugins/
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
 │   ├── HalfstarPump/  HalfstarGate/  HalfstarTime/  HalfstarMultiband/  HalfstarStereo/
-│   ├── HalfstarDoubler/  HalfstarUtility/
+│   ├── HalfstarDoubler/  HalfstarUtility/  HalfstarParametricEQ/
+│   ├── HalfstarNoiseGate/  HalfstarVocoder/
 │   └── HalfstarTape/  HalfstarSpace/  HalfstarConsole/  HalfstarCrusher/
 ├── Tools/                  editor modules (composition tools, file formats)
 └── Content/                sound libraries, preset banks and project templates
@@ -79,6 +81,7 @@ DAW.
 | `DefaultPreset` | Instruments and effects: preset loaded when one is added |
 | `Icon`, `Color` | Instruments and effects: icon (`delay`, `eq`, `bell`… see `src/ui/PluginIcons.cpp`) and colour (`#8f66cc`) of the tile in the Browser; the family gives them when left out |
 | `MenuGroup` | Effects: heading in the “add effect” menu (`Tone`, `Dynamics`, `Drive and character`, `Space`, `Rhythm`) |
+| `Graph` | Effects: what the graph above the knobs shows (see below) |
 | `Options` | Settings the user can change (see below) |
 | `Actions` | Menu entries and buttons that open a page or a file (see below) |
 | `EnabledByDefault` | Whether the plugin is on for new installations |
@@ -181,6 +184,21 @@ pack: the genre packs carry presets for all the instruments.
 and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 **Airwindows effects** take about twenty lines with `halfstar/kit/Airwindows.h` (see `HalfstarTape`).
+
+**Graph**: an effect can show one above its knobs. Name the parameters it is made of in the descriptor:
+
+```json
+"Graph": { "Kind": "eq", "Bands": [
+    { "Shape": "Low cut 24", "Freq": "Low cut" },
+    { "Shape": "Type 2", "Freq": "Freq 2", "Gain": "Gain 2", "Q": "Q 2" }
+] }
+```
+
+`Shape` is a shape (`Bell`, `Low shelf`, `High shelf`, `Low cut 12`, `High cut 48`, `Notch`…) or the name of a list parameter whose choices are such names, with `Off` for a band that is not used. Filter the sound with `dsp::EqBand` (`halfstar/kit/EqBand.h`): the curve is drawn with the same code. `--selftest-plugins` checks that both agree.
+
+`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+
+**Sidechain**: set `sidechain` in the `PluginDefinition` and add an `Int` parameter whose unit is `track`: it becomes a list of the tracks, and the one that is chosen arrives in `ctx.sideL` and `ctx.sideR`.
 
 ## Writing a sound pack
 

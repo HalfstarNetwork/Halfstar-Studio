@@ -374,7 +374,7 @@
         <dt>Fader</dt><dd>Drag to set the volume, <kbd>Ctrl</kbd>+drag for fine moves, double-click to reset, or use the mouse wheel.</dd>
         <dt>Meter</dt><dd>Green is fine, yellow is loud, red means the track clips: lower the fader.</dd>
         <dt>M / S</dt><dd>Mute silences the track, Solo plays only the soloed tracks.</dd>
-        <dt>Output</dt><dd>Where the track goes: the Master, or a bus.</dd>
+        <dt>Output</dt><dd>Where the track goes: the Master, or a bus. <b>Nowhere</b>: the track is not heard, but the effects of other tracks can still listen to it. A hidden kick keeps a pad pumping even when the real one stops. Solo lets you hear it.</dd>
         <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb.</dd>
       </dl>
       <h3>Effects</h3>
@@ -383,9 +383,12 @@
         <table>
           <thead><tr><th>Effect</th><th>What it does</th></tr></thead>
           <tbody>
-            <tr><td><b>EQ</b></td><td>Shapes the tone: cut the mud, add air.</td></tr>
-            <tr><td><b>Compressor</b></td><td>Evens out the level. With <b>sidechain</b> (enter the kick's track number), the track ducks on every kick.</td></tr>
+            <tr><td><b>EQ</b></td><td>Shapes the tone: cut the mud, add air. Five simple bands.</td></tr>
+            <tr><td><b>Parametric EQ</b></td><td>Eight bands placed by hand: bells, shelves, notches and steep cuts, on both sides, on the middle only or on the sides only.</td></tr>
+            <tr><td><b>Compressor</b></td><td>Evens out the level. Choose the kick as its <b>Sidechain</b>, and the track ducks on every kick.</td></tr>
             <tr><td><b>Multiband</b></td><td>Loud and detailed: brings quiet sounds up and loud ones down, in three bands. EDM, dubstep, hyperpop.</td></tr>
+            <tr><td><b>Noise Gate</b></td><td>Silence between the words and the hits: hiss, breath, room. With a <b>Key</b> track, a rhythm opens and closes a long sound.</td></tr>
+            <tr><td><b>Vocoder</b></td><td>A synth that speaks: put it on the synth and choose the track of the voice. Send the voice nowhere to hear only the synth.</td></tr>
             <tr><td><b>Pump</b></td><td>The volume ducks on every beat, without a sidechain track. House, EDM, techno.</td></tr>
             <tr><td><b>Gate</b></td><td>Cuts the sound in rhythm: trance, garage chops, dembow, afro.</td></tr>
             <tr><td><b>Time</b></td><td>Half-time, stutter, reverse and tape stop, on the beat.</td></tr>
@@ -403,6 +406,9 @@
             <tr><td><b>Limiter</b></td><td>Keeps the Master from clipping (on the Master by default).</td></tr>
           </tbody>
         </table>
+        <h4>Graphs</h4>
+        <p>The equalizers show their curve over the sound of the track, as it plays: low notes on the left, high ones on the right. Drag a point left or right for the frequency, up or down for the volume; <kbd>Shift</kbd> keeps the frequency, the wheel makes the band wider or narrower, a double-click makes it flat again. In the Parametric EQ, double-click the graph to add a band, right-click a point to change its shape or remove it.</p>
+        <p>The Compressor shows its curve, with the threshold and the ratio to drag, and how much it turns the sound down. The Limiter shows this too.</p>
         <p>Your own VST3 effects appear in the same menu.</p>
       </div>
     </section>

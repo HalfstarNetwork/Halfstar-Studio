@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Noise Gate",
+    "name": "Clean voice",
+    "values": {
+        "Threshold": -42.0,
+        "Closed": -24.0,
+        "Attack": 2.0,
+        "Hold": 120.0,
+        "Release": 180.0,
+        "Listen above": 120.0
+    }
+}

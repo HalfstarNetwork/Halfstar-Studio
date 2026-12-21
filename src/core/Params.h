@@ -63,6 +63,8 @@ enum class EffectType { EQ = 0, Compressor, Reverb, Delay, Saturation, Filter, L
 
 const std::vector<ParamInfo>& instrumentParams(InstrumentType t);
 const std::vector<ParamInfo>& effectParams(EffectType t);
+// The parameter that holds the number of the sidechain track (its unit is "track"), or -1
+int sidechainParam(EffectType t);
 QString instrumentName(InstrumentType t);
 QString effectName(EffectType t);
 // Native plugins: "instrument:Synth", "effect:Reverb"... (see Plugins/*/ *.hsplugin "Provides")

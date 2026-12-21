@@ -7,9 +7,11 @@ import Halfstar.Core
 HFlickable {
     id: view
     property var params: []
+    property var hiddenGroups: []   // names of modules left out
     readonly property var groups: {
         const order = [], map = {}
         for (const p of params) {
+            if (hiddenGroups.indexOf(p.group) >= 0) continue
             if (!map[p.group]) { map[p.group] = []; order.push(p.group) }
             map[p.group].push(p)
         }
@@ -43,44 +45,82 @@ HFlickable {
                     font.letterSpacing: 0.5
                     color: Theme.textDim
                 }
-                Grid {
+                Column {
                     id: grid
                     x: 10
                     anchors.top: title.bottom
                     anchors.topMargin: 6
-                    // lists are wide: fewer columns in a narrow panel, nothing is cut off
-                    columns: modelData.params.some(p => p.kind === "choice") ? Math.max(1, Math.min(4, Math.floor((view.width - 14) / 136))) : Math.max(1, Math.min(4, Math.floor((view.width - 14) / 70)))
-                    spacing: 6
+                    spacing: 8
+                    // Knobs with knobs and lists with lists: they are not as wide. The first setting stays first
+                    readonly property var lists: modelData.params.filter(p => p.kind === "choice" || p.kind === "track")
+                    readonly property var others: modelData.params.filter(p => p.kind !== "choice" && p.kind !== "track")
+                    readonly property bool listsFirst: modelData.params[0].kind === "choice" || modelData.params[0].kind === "track"
                     Repeater {
-                        model: modelData.params
-                        delegate: Loader {
-                            sourceComponent: modelData.kind === "toggle" ? toggleC : modelData.kind === "choice" ? choiceC : knobC
-                            property var p: modelData
+                        model: (grid.listsFirst ? [grid.lists, grid.others] : [grid.others, grid.lists]).filter(l => l.length > 0)
+                        Grid {
+                            // fewer columns in a narrow panel, nothing is cut off
+                            readonly property bool wide: modelData[0].kind === "choice" || modelData[0].kind === "track"
+                            columns: Math.max(1, Math.min(wide ? 2 : 4, Math.floor((view.width - 14) / (wide ? 136 : 70))))
+                            spacing: 6
+                            Repeater {
+                                model: modelData
+                                delegate: Loader {
+                                    sourceComponent: modelData.kind === "toggle" ? toggleC : modelData.kind === "choice" ? choiceC : modelData.kind === "track" ? trackC : knobC
+                                    property var p: modelData
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
-    Component { id: knobC; Knob { width: 64; height: 66; paramId: p.id } }
+    // "Freq 3" in the module "Band 3" is simply "Freq"
+    function shortName(p) {
+        const n = p.group.match(/ \d+$/)
+        return n && p.name.endsWith(n[0]) ? p.name.slice(0, -n[0].length) : p.name
+    }
+    Component { id: knobC; Knob { width: 64; height: 66; paramId: p.id; label: view.shortName(p) } }
     Component {
         id: toggleC
         HCheckBox {
             width: 96
-            text: p.name
-            tip: p.name + "\n" + Params.help(p.name)
+            text: view.shortName(p)
+            tip: view.shortName(p) + "\n" + Params.help(p.name, p.group)
             checked: Params.revision >= 0 && Params.value(p.id) >= 0.5
             onToggled: Params.setValue(p.id, checked ? 1 : 0)
+        }
+    }
+    Component {
+        id: trackC
+        Column {
+            id: source
+            // read again when tracks are added, moved or renamed
+            readonly property var tracks: Params.revision >= 0 ? Params.sidechainTracks(p.id) : []
+            readonly property string label: p.name.replace(" (track)", "")
+            spacing: 2
+            Text { text: source.label; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
+            HComboBox {
+                implicitWidth: 130
+                tip: source.label + "\n" + Params.help(p.name, p.group)
+                model: source.tracks
+                textRole: "name"
+                currentIndex: {
+                    const n = Params.revision >= 0 ? Math.round(Params.value(p.id)) : 0
+                    return Math.max(0, source.tracks.findIndex(t => t.number === n))
+                }
+                onActivated: (i) => Params.setValue(p.id, source.tracks[i].number)
+            }
         }
     }
     Component {
         id: choiceC
         Column {
             spacing: 2
-            Text { text: p.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
+            Text { text: view.shortName(p); font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
             HComboBox {
                 implicitWidth: 130
-                tip: p.name + "\n" + Params.help(p.name)
+                tip: view.shortName(p) + "\n" + Params.help(p.name, p.group)
                 model: p.choices
                 currentIndex: Params.revision >= 0 ? Math.round(Params.value(p.id)) : 0
                 onActivated: (i) => Params.setValue(p.id, i)

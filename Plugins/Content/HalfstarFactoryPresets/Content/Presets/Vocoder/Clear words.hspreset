@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vocoder",
+    "name": "Clear words",
+    "values": {
+        "Bands": 28.0,
+        "Clarity": 0.8,
+        "Consonants": 0.55,
+        "Attack": 2.0,
+        "Release": 25.0
+    }
+}

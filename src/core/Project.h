@@ -24,6 +24,7 @@ constexpr int PPQ = 96;                       // ticks per beat (quarter note)
 constexpr int TICKS_PER_STEP = PPQ / 4;       // one step = sixteenth note
 constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar
 constexpr int MASTER_ID = 0;                  // id of the master strip
+constexpr int NO_OUTPUT = -2;                 // output of a track that is not heard, and only drives sidechains
 constexpr int MAX_EFFECTS_PER_TRACK = 32;
 
 struct Note {
@@ -72,7 +73,7 @@ struct Track {
     float pan = 0.f;                // -1..1
     bool muted = false;
     bool solo = false;
-    int output = MASTER_ID;         // master or a bus track id
+    int output = MASTER_ID;         // master, a bus track id or NO_OUTPUT
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
     // Automation lanes shown under the track in the arrangement (parameter ids)
@@ -211,7 +212,7 @@ public:
     static QColor paletteColor(int i);
 
 private:
-    // Runs an edit of the track list; compressors designate their sidechain source by track
+    // Runs an edit of the track list; effects designate their sidechain source by track
     // number, which is updated to follow the same track
     template <class F> void editTrackList(F edit);
     bool fromJsonV1(const QJsonObject& o, const QString& baseDir); // projects saved before tracks existed

@@ -1,4 +1,5 @@
 #include "Controllers.h"
+#include "EffectGraphItem.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
 #include "ui/PluginLook.h"
@@ -20,7 +21,7 @@ namespace halfstar {
 // ===========================================================================
 // Params
 // ===========================================================================
-QString ParamBridge::help(const QString& name) const { return paramHelp(name); }
+QString ParamBridge::help(const QString& name, const QString& group) const { return paramHelp(name, group); }
 ParamBridge::ParamBridge(QObject* parent) : QObject(parent) {
     connect(&App::get(), &App::projectChanged, this, [this] { ++m_revision; emit revisionChanged(); });
 }
@@ -30,7 +31,7 @@ static QVariantList describe(const std::vector<ParamInfo>& infos, const QString&
     for (size_t i = 0; i < infos.size(); ++i) {
         const ParamInfo& p = infos[i];
         const QString kind = p.kind == ParamKind::Bool ? QStringLiteral("toggle")
-                           : p.kind == ParamKind::Choice ? QStringLiteral("choice") : QStringLiteral("knob");
+                           : p.kind == ParamKind::Choice ? QStringLiteral("choice") : p.unit == QStringLiteral("track") ? QStringLiteral("track") : QStringLiteral("knob");
         out << QVariantMap{ { "id", prefix + QString::number(i) }, { "name", p.name }, { "kind", kind },
                             { "choices", p.choices }, { "group", p.group.isEmpty() ? QStringLiteral("Settings") : p.group } };
     }
@@ -44,6 +45,16 @@ QVariantList ParamBridge::effectParams(int type, const QString& prefix) const {
 QVariantList ParamBridge::instrumentParams(int type, const QString& prefix) const {
     if (type < 0 || InstrumentType(type) == InstrumentType::Vst3) return {};
     return describe(halfstar::instrumentParams(InstrumentType(type)), prefix);
+}
+
+QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
+    const int self = prefix.section('/', 1, 1).toInt();
+    QVariantList out { QVariantMap { { "number", 0 }, { "name", QStringLiteral("None") } } };
+    auto& p = App::get().project();
+    auto g = p.lock();
+    for (size_t i = 0; i < p.tracks.size(); ++i)
+        if (p.tracks[i].id != self) out << QVariantMap { { "number", int(i + 1) }, { "name", QStringLiteral("%1 · %2").arg(i + 1).arg(p.tracks[i].name) } };
+    return out;
 }
 
 double ParamBridge::value(const QString& id) const {
@@ -194,6 +205,7 @@ void MixerController::rebuild() {
                                           { "enabled", !e.bypass },
                                           { "type", int(e.type) },
                                           { "vst", e.type == EffectType::Vst3 },
+                                          { "graph", EffectGraphItem::kindOf(int(e.type)) },
                                           { "kind", e.type == EffectType::Vst3 ? QString() : presets::kindFor(e.type) } };
                 if (e.uid == m_current) currentFound = true;
             }
@@ -219,6 +231,8 @@ void MixerController::rebuild() {
                             m_sendTargets << QVariantMap{ { "id", o.id }, { "name", label } };
                     }
                 }
+                if (t->output == NO_OUTPUT) m_outputIndex = int(m_outputs.size());
+                m_outputs << QVariantMap{ { "id", NO_OUTPUT }, { "name", QStringLiteral("Nowhere (sidechain only)") } };
                 for (auto& s : t->sends)
                     m_sends << QVariantMap{ { "target", s.target }, { "name", names.value(s.target, QString::number(s.target)) },
                                             { "level", s.level } };

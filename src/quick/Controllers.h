@@ -16,10 +16,12 @@ class ParamBridge : public QObject {
 public:
     explicit ParamBridge(QObject* parent = nullptr);
     int revision() const { return m_revision; }
-    // [{ id, name, kind ("knob" | "toggle" | "choice"), choices, group }]
-    Q_INVOKABLE QString help(const QString& name) const;   // what a knob does
+    // [{ id, name, kind ("knob" | "toggle" | "choice" | "track"), choices, group }]
+    Q_INVOKABLE QString help(const QString& name, const QString& group = {}) const;   // what a knob does
     Q_INVOKABLE QVariantList effectParams(int effectType, const QString& prefix) const;
     Q_INVOKABLE QVariantList instrumentParams(int instrumentType, const QString& prefix) const;
+    // [{ number, name }]: the tracks that can drive an effect
+    Q_INVOKABLE QVariantList sidechainTracks(const QString& prefix) const;
     Q_INVOKABLE double value(const QString& id) const;
     Q_INVOKABLE void setValue(const QString& id, double v, bool commit = true);
     // Presets: kind is "Reverb", "Synth"... prefix is where the parameters live ("fx/2/7/")
@@ -43,7 +45,7 @@ class MixerController : public QObject {
     Q_PROPERTY(int trackId READ trackId NOTIFY changed)
     Q_PROPERTY(QString trackName READ trackName NOTIFY changed)
     Q_PROPERTY(bool isMaster READ isMaster NOTIFY changed)
-    Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst }]
+    Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst, graph }]
     Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
     Q_PROPERTY(int outputIndex READ outputIndex NOTIFY changed)

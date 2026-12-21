@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarVocoder",
+    "FriendlyName": "Halfstar Vocoder",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "A synth that speaks: the words of a voice on another track, with the notes and the colour of this one.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "tune",
+    "Bundle": "Halfstar Vocoder.vst3",
+    "MenuGroup": "Drive and character",
+    "Provides": [
+        "effect:Vocoder"
+    ]
+}

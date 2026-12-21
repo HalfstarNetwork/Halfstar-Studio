@@ -98,3 +98,29 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Later
 
 - [ ] Granular instrument
+
+# Mixing tools and sound design — the `feat/mixing-tools` branch
+
+## Chapter 1 — See what you mix
+
+- [x] EQ: its curve over the live spectrum, with points to drag
+- [x] Parametric EQ plugin: eight bands, steep cuts, mid and side
+- [x] Compressor and Limiter: curve, gain reduction as it happens
+- [x] Sidechain chosen by the name of the track, not by its number
+- [x] Any plugin can have a graph: it is described in its `.hsplugin`
+
+## Chapter 2 — One track plays with another
+
+- [x] Sidechain for every plugin that asks for one, not only the Compressor
+- [x] Vocoder, driven by a voice on another track
+- [x] Noise gate, with a sidechain to key it
+- [x] Tracks that are not heard and only drive the others (ghost kick)
+
+## Chapter 3 — Halfstar Wave
+
+- [ ] Wavetable synth: tables that move, two oscillators, modulation
+
+## Later
+
+- [ ] Rows of the Sequencer with their own length (polymeter)
+- [ ] Launcher: clearer when there is no internet

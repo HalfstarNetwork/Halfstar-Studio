@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vocoder",
+    "name": "Dreamy choir",
+    "values": {
+        "Bands": 18.0,
+        "Clarity": 0.4,
+        "Consonants": 0.05,
+        "Attack": 15.0,
+        "Release": 220.0
+    }
+}
