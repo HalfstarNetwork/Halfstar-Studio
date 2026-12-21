@@ -14,6 +14,8 @@
 #include <QToolButton>
 #include <QWindow>
 #include <QMenu>
+#include <QAbstractSpinBox>
+#include <QAbstractButton>
 #include <QDir>
 #include "core/ProjectStore.h"
 
@@ -50,6 +52,7 @@ TitleBar::TitleBar(QWidget* window) : QWidget(window), m_window(window) {
     logo->setToolTip(QStringLiteral("Projects (Ctrl+Shift+O)"));
     logo->setFocusPolicy(Qt::NoFocus);
     connect(logo, &QToolButton::clicked, this, &TitleBar::homeRequested);
+    m_logo = logo;
     l->addWidget(logo);
 
     m_menu = new QMenuBar(this);
@@ -162,6 +165,8 @@ TitleBar::TitleBar(QWidget* window) : QWidget(window), m_window(window) {
     auto* min = caption(Icons::Id::WinMinimize, QStringLiteral("Minimize"));
     m_max = caption(Icons::Id::WinMaximize, QStringLiteral("Maximize"));
     auto* close = caption(Icons::Id::WinClose, QStringLiteral("Close"));
+    m_min = min;
+    m_close = close;
     close->setObjectName("closeButton");
     connect(min, &QToolButton::clicked, m_window, &QWidget::showMinimized);
     connect(m_max, &QToolButton::clicked, this, [this] { m_window->isMaximized() ? m_window->showNormal() : m_window->showMaximized(); });
@@ -234,14 +239,16 @@ bool TitleBar::eventFilter(QObject* o, QEvent* e) {
     return QWidget::eventFilter(o, e);
 }
 
-void TitleBar::mousePressEvent(QMouseEvent* e) {
-    // Empty areas of the bar move the window (native move: Aero snap works)
-    if (e->button() == Qt::LeftButton && m_window->windowHandle()) m_window->windowHandle()->startSystemMove();
-    QWidget::mousePressEvent(e);
-}
-
-void TitleBar::mouseDoubleClickEvent(QMouseEvent* e) {
-    if (e->button() == Qt::LeftButton) m_window->isMaximized() ? m_window->showNormal() : m_window->showMaximized();
+QList<QWidget*> TitleBar::interactiveWidgets() const {
+    // Everything clickable in the bar; the rest of it drags the window
+    QList<QWidget*> list;
+    for (QWidget* w : findChildren<QWidget*>()) {
+        if (w == m_min || w == m_max || w == m_close) continue;
+        if (qobject_cast<QAbstractButton*>(w) || qobject_cast<QMenuBar*>(w) || qobject_cast<QAbstractSpinBox*>(w) ||
+            w->objectName() == QStringLiteral("timeDisplay"))
+            list << w;
+    }
+    return list;
 }
 
 } // namespace halfstar

@@ -47,11 +47,9 @@ private:
     void showVersions();
     ads::CDockWidget* addPanel(QWidget* w, const QString& title, const QString& objectName, Icons::Id icon);
     void openInstrument(int trackId);
-    Qt::Edges edgesAt(const QPoint& globalPos) const;
     TitleBar* m_titleBar = nullptr;
     ads::CDockWidget* m_pianoRoll = nullptr;
     ads::CDockAreaWidget* m_mainArea = nullptr;
-    bool m_edgeCursor = false;
 
     ads::CDockManager* m_docks = nullptr;
     QList<ads::CDockWidget*> m_panels;

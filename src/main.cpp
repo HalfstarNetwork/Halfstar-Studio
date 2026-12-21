@@ -32,7 +32,8 @@
 
 int main(int argc, char* argv[]) {
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
-    halfstar::Theme::applyScaleSetting();   // interface scale from the settings (needs a restart to change)
+    halfstar::Theme::applyScaleSetting();
+    QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);   // required by QWindowKit   // interface scale from the settings (needs a restart to change)
     QApplication app(argc, argv);
     {
         QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);

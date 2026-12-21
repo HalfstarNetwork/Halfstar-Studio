@@ -23,6 +23,24 @@ set_target_properties(qtadvanceddocking-qt6 PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # ---------------------------------------------------------------------------
+# QWindowKit: frameless main window with native resizing, snapping (Snap
+# Layouts on Windows 11), shadows and rounded corners — Apache 2.0
+# ---------------------------------------------------------------------------
+set(QWINDOWKIT_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(QWINDOWKIT_BUILD_WIDGETS ON CACHE BOOL "" FORCE)
+set(QWINDOWKIT_BUILD_QUICK OFF CACHE BOOL "" FORCE)
+set(QWINDOWKIT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(QWINDOWKIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(QWINDOWKIT_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(qwindowkit
+    GIT_REPOSITORY https://github.com/stdware/qwindowkit.git
+    GIT_TAG        1.5.0
+    GIT_SHALLOW    ON
+    GIT_SUBMODULES_RECURSE ON
+    PATCH_COMMAND  ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/qwindowkit-wayland.cmake)
+FetchContent_MakeAvailable(qwindowkit)
+
+# ---------------------------------------------------------------------------
 # miniaudio: audio I/O (WASAPI on Windows) + WAV/MP3/FLAC decoding
 # ---------------------------------------------------------------------------
 FetchContent_Declare(miniaudio

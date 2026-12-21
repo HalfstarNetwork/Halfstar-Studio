@@ -1,8 +1,9 @@
 #pragma once
 // Custom title bar (IntelliJ style): logo, menus, project name, transport,
-// search and settings, and the window buttons. Dragging it moves the window,
-// double-clicking maximizes.
+// search and settings, and the window buttons. Moving, snapping and
+// double-click-to-maximize are handled natively by QWindowKit.
 #include <QWidget>
+#include <QToolButton>
 
 class QDoubleSpinBox;
 class QLabel;
@@ -18,6 +19,11 @@ public:
     QMenuBar* menuBar() const { return m_menu; }
     void setProjectTitle(const QString& title);
     void refreshTransport();
+    QWidget* logoButton() const { return m_logo; }
+    QWidget* minimizeButton() const { return m_min; }
+    QWidget* maximizeButton() const { return m_max; }
+    QWidget* closeButton() const { return m_close; }
+    QList<QWidget*> interactiveWidgets() const;
 
 signals:
     void searchRequested();
@@ -28,8 +34,6 @@ signals:
     void openProjectRequested(const QString& path);
 
 protected:
-    void mousePressEvent(QMouseEvent*) override;
-    void mouseDoubleClickEvent(QMouseEvent*) override;
     bool eventFilter(QObject* o, QEvent* e) override;
 
 private:
@@ -44,6 +48,9 @@ private:
     QDoubleSpinBox* m_bpm;
     QLabel* m_position;
     QToolButton* m_max;
+    QToolButton* m_min = nullptr;
+    QToolButton* m_close = nullptr;
+    QWidget* m_logo = nullptr;
 };
 
 } // namespace halfstar

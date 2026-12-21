@@ -12,6 +12,7 @@
 #include "ExportDialog.h"
 #include "InstrumentEditor.h"
 #include "TitleBar.h"
+#include <QWKWidgets/widgetwindowagent.h>
 #include "TrackActions.h"
 #include "MixerPanel.h"
 #include "PianoRollPanel.h"
@@ -59,13 +60,21 @@ namespace halfstar {
 
 MainWindow::MainWindow() {
     setWindowIcon(QIcon(":/icons/halfstar.png"));
-    // Custom title bar: the window draws its own frame
-    setWindowFlags(Qt::Window | Qt::FramelessWindowHint);
-    resize(1500, 920);
-    setMinimumSize(900, 560);
-
+    // Custom title bar on a frameless window. QWindowKit keeps every native
+    // behaviour: resizing from the edges, Aero Snap / Snap Layouts, shadow,
+    // rounded corners, double-click to maximize.
+    auto* agent = new QWK::WidgetWindowAgent(this);
+    agent->setup(this);
     m_titleBar = new TitleBar(this);
     setMenuWidget(m_titleBar);
+    agent->setTitleBar(m_titleBar);
+    agent->setSystemButton(QWK::WindowAgentBase::WindowIcon, m_titleBar->logoButton());
+    agent->setSystemButton(QWK::WindowAgentBase::Minimize, m_titleBar->minimizeButton());
+    agent->setSystemButton(QWK::WindowAgentBase::Maximize, m_titleBar->maximizeButton());
+    agent->setSystemButton(QWK::WindowAgentBase::Close, m_titleBar->closeButton());
+    for (QWidget* w : m_titleBar->interactiveWidgets()) agent->setHitTestVisible(w, true);
+    resize(1500, 920);
+    setMinimumSize(900, 560);
     connect(m_titleBar, &TitleBar::searchRequested, this, &MainWindow::showCommandPalette);
     connect(m_titleBar, &TitleBar::settingsRequested, this, &MainWindow::showSettings);
     connect(m_titleBar, &TitleBar::homeRequested, this, &MainWindow::showHome);
@@ -374,14 +383,6 @@ void MainWindow::showCommandPalette() {
 
 void MainWindow::showEvent(QShowEvent* e) {
     QMainWindow::showEvent(e);
-#ifdef _WIN32
-    // Frameless window: keep the system shadow and Windows 11 rounded corners
-    HWND hwnd = reinterpret_cast<HWND>(winId());
-    const MARGINS shadow = { 1, 1, 1, 1 };
-    DwmExtendFrameIntoClientArea(hwnd, &shadow);
-    const int round = 2; // DWMWCP_ROUND
-    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
-#endif
     if (m_firstShow) {
         m_firstShow = false;
         if (!qApp->property("automation").toBool())
@@ -487,41 +488,7 @@ static int keyToSemitone(int key) {
     }
 }
 
-// Window edges of the frameless window: resize cursor and native resize
-Qt::Edges MainWindow::edgesAt(const QPoint& globalPos) const {
-    if (isMaximized() || isFullScreen()) return {};
-    const QRect r = frameGeometry();
-    const int m = 6;
-    Qt::Edges e;
-    if (globalPos.x() <= r.left() + m) e |= Qt::LeftEdge;
-    if (globalPos.x() >= r.right() - m) e |= Qt::RightEdge;
-    if (globalPos.y() <= r.top() + m) e |= Qt::TopEdge;
-    if (globalPos.y() >= r.bottom() - m) e |= Qt::BottomEdge;
-    return e;
-}
-
 bool MainWindow::eventFilter(QObject* obj, QEvent* ev) {
-    if (ev->type() == QEvent::MouseMove || ev->type() == QEvent::MouseButtonPress) {
-        auto* w = qobject_cast<QWidget*>(obj);
-        if (w && w->window() == this) {
-            auto* me = static_cast<QMouseEvent*>(ev);
-            const Qt::Edges edges = edgesAt(me->globalPosition().toPoint());
-            if (ev->type() == QEvent::MouseButtonPress && edges && me->button() == Qt::LeftButton && windowHandle()) {
-                windowHandle()->startSystemResize(edges);
-                return true;
-            }
-            if (ev->type() == QEvent::MouseMove && me->buttons() == Qt::NoButton) {
-                Qt::CursorShape shape = Qt::ArrowCursor;
-                if ((edges & Qt::LeftEdge && edges & Qt::TopEdge) || (edges & Qt::RightEdge && edges & Qt::BottomEdge)) shape = Qt::SizeFDiagCursor;
-                else if ((edges & Qt::RightEdge && edges & Qt::TopEdge) || (edges & Qt::LeftEdge && edges & Qt::BottomEdge)) shape = Qt::SizeBDiagCursor;
-                else if (edges & (Qt::LeftEdge | Qt::RightEdge)) shape = Qt::SizeHorCursor;
-                else if (edges & (Qt::TopEdge | Qt::BottomEdge)) shape = Qt::SizeVerCursor;
-                if (edges) { if (!m_edgeCursor) { QApplication::setOverrideCursor(shape); m_edgeCursor = true; } else QApplication::changeOverrideCursor(shape); }
-                else if (m_edgeCursor) { QApplication::restoreOverrideCursor(); m_edgeCursor = false; }
-            }
-        }
-        return QMainWindow::eventFilter(obj, ev);
-    }
     if (ev->type() != QEvent::KeyPress && ev->type() != QEvent::KeyRelease) return QMainWindow::eventFilter(obj, ev);
     auto* ke = static_cast<QKeyEvent*>(ev);
     QWidget* fw = QApplication::focusWidget();

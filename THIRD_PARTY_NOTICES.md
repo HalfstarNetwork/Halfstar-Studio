@@ -24,6 +24,10 @@ A small build-time patch is applied to Qt Advanced Docking System (`cmake/patche
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
 
+## QWindowKit
+
+QWindowKit (https://github.com/stdware/qwindowkit) gives the main window its custom title bar while keeping native resizing, snapping and shadows. Licensed under the Apache License 2.0. A small build-time patch (`cmake/patches/qwindowkit-wayland.cmake`) lets it build against Qt packages without Wayland support.
+
 ## Inter
 
 The Inter typeface (https://github.com/rsms/inter) is bundled as the interface font.

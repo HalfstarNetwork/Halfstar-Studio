@@ -77,7 +77,7 @@ set_target_properties(HalfstarStudio PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/Plugins)
-target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit)
+target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Widgets)
 if(HALFSTAR_PLUGIN_TARGETS)
     add_dependencies(HalfstarStudio ${HALFSTAR_PLUGIN_TARGETS})
 endif()
