@@ -1,37 +1,16 @@
 #include "SpectrumItem.h"
+#include "audio/Fft.h"
 #include "core/App.h"
 #include "ui/Theme.h"
 #include "ui/widgets/Meter.h"
 
 #include <QPainterPath>
 #include <cmath>
-#include <complex>
 
 namespace halfstar {
 
 static constexpr int kBands = 120;
 static constexpr double kLow = 25, kHigh = 20000;
-
-static void fft(std::vector<std::complex<float>>& a) {
-    const size_t n = a.size();
-    for (size_t i = 1, j = 0; i < n; ++i) {
-        size_t bit = n >> 1;
-        for (; j & bit; bit >>= 1) j ^= bit;
-        j ^= bit;
-        if (i < j) std::swap(a[i], a[j]);
-    }
-    for (size_t len = 2; len <= n; len <<= 1) {
-        const std::complex<float> step = std::polar(1.f, -2.f * float(M_PI) / float(len));
-        for (size_t i = 0; i < n; i += len) {
-            std::complex<float> w(1.f);
-            for (size_t k = 0; k < len / 2; ++k, w *= step) {
-                const auto u = a[i + k], v = a[i + k + len / 2] * w;
-                a[i + k] = u + v;
-                a[i + k + len / 2] = u - v;
-            }
-        }
-    }
-}
 
 SpectrumItem::SpectrumItem(QQuickItem* parent) : CrispItem(parent), m_level(kBands, 0.f), m_hold(kBands, 0.f) {
     setAntialiasing(true);
