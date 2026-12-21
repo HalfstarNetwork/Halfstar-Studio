@@ -7,6 +7,24 @@ import Halfstar.Core
 T.Popup {
     id: dlg
     property int page: 0
+    // Pages: ours, then those of the plugins (a page they draw, or the options of their descriptor)
+    readonly property var extra: Prefs.extraPages()
+    property var pluginPages: []
+    readonly property var entries: [
+        { n: "Settings", header: true },
+        { n: "General", i: "gear", page: 0 }, { n: "Audio", i: "wave", page: 1 }, { n: "Appearance", i: "star", page: 2 },
+        { n: "Editing", i: "pencil", page: 3 }, { n: "Folders", i: "folder", page: 4 },
+        { n: "Plugins", header: true }, { n: "All plugins…", i: "grid", page: -1 } ]
+        .concat(extra.map((p, i) => ({ n: p.name, i: "plugin", page: 5 + i })))
+        .concat(pluginPages.map((p, i) => ({ n: p.title, i: p.icon, page: 5 + extra.length + i, off: !p.enabled })))
+    onAboutToShow: pluginPages = Plugins.withOptions()
+    onPageChanged: if (page < 0) { page = 0; close(); Studio.showPlugins() }
+    function showPlugin(name) {
+        pluginPages = Plugins.withOptions()
+        const i = pluginPages.findIndex(p => p.name === name)
+        if (i >= 0) page = 5 + extra.length + i
+        open()
+    }
     anchors.centerIn: parent
     width: Math.min(820, parent ? parent.width - 80 : 820)
     height: Math.min(560, parent ? parent.height - 80 : 560)
@@ -38,6 +56,7 @@ T.Popup {
     }
 
     contentItem: RowLayout {
+        MiddleClose { onClosed: dlg.close() }
         spacing: 0
         // Navigation
         Rectangle {
@@ -47,30 +66,40 @@ T.Popup {
             radius: 10
             Rectangle { anchors.right: parent.right; width: 10; height: parent.height; color: Theme.window }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
-            Column {
+            HListView {
+                id: nav
                 anchors.fill: parent
                 anchors.margins: 10
                 anchors.topMargin: 16
+                clip: true
                 spacing: 2
-                Text { leftPadding: 10; bottomPadding: 10; text: "Settings"; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5; font.weight: Font.DemiBold }
-                Repeater {
-                    model: [ { n: "General", i: "gear" }, { n: "Audio", i: "wave" }, { n: "Appearance", i: "star" },
-                             { n: "Editing", i: "pencil" }, { n: "Folders", i: "folder" } ]
-                             .concat(Prefs.extraPages().map(p => ({ n: p.name, i: "plugin" })))
-                    delegate: Rectangle {
-                        width: parent.width
-                        height: 32
+                model: dlg.entries
+                delegate: Item {
+                    required property var modelData
+                    readonly property bool current: modelData.page === dlg.page
+                    width: nav.width
+                    height: modelData.header ? (modelData.n === "Settings" ? 26 : 38) : 32
+                    Text {
+                        visible: parent.modelData.header === true
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: 8
+                        x: 10
+                        text: parent.modelData.n
+                        color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5; font.weight: Font.DemiBold
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: !parent.modelData.header
                         radius: 7
-                        color: dlg.page === index ? Theme.accent : (navHover.hovered ? Theme.hover : "transparent")
-                        HoverHandler { id: navHover }
+                        color: parent.current ? Theme.accent : (navArea.containsMouse ? Theme.hover : "transparent")
                         Row {
                             anchors.verticalCenter: parent.verticalCenter
                             x: 10
                             spacing: 9
-                            Icon { anchors.verticalCenter: parent.verticalCenter; name: modelData.i; size: 15; color: dlg.page === index ? "#ffffff" : Theme.textDim }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.n; color: dlg.page === index ? "#ffffff" : Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
+                            opacity: modelData.off && !current ? 0.55 : 1
+                            Icon { anchors.verticalCenter: parent.verticalCenter; name: modelData.i || "plugin"; size: 15; color: current ? "#ffffff" : Theme.textDim }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.n; color: current ? "#ffffff" : Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
                         }
-                        MouseArea { anchors.fill: parent; onClicked: dlg.page = index }
+                        MouseArea { id: navArea; anchors.fill: parent; hoverEnabled: true; onClicked: dlg.page = modelData.page }
                     }
                 }
             }
@@ -91,6 +120,7 @@ T.Popup {
                     subtitle: "Startup, autosave and help."
                     Check { text: "Show the project browser at startup"; key: "ui/showHome" }
                     Check { text: "Reopen the last project at startup"; key: "ui/reopenLast"; def: false }
+                    Check { text: "Explain buttons and knobs when the mouse stays on them"; key: "ui/hints" }
                     Check { text: "Show the splash screen while loading"; key: "ui/showSplash" }
                     Check { text: "Show the “Buy me a coffee” message at startup"; key: "ui/showSponsor" }
                     FieldLabel { text: "Autosave every" }
@@ -188,8 +218,7 @@ T.Popup {
                                         Text { width: parent.width; elide: Text.ElideRight; text: modelData.description; color: modelData.broken ? "#e5484d" : Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1.5 }
                                     }
                                     MouseArea { anchors.fill: parent; enabled: !modelData.broken; onClicked: Looks.setStyle(modelData.name) }
-                                    T.ToolTip.visible: styleHover.hovered && modelData.description.length > 30
-                                    T.ToolTip.text: modelData.description
+                                    Tip { text: modelData.name + "\n" + modelData.description; on: styleHover.hovered }
                                 }
                             }
                         }
@@ -198,7 +227,7 @@ T.Popup {
                             HButton { text: "Import a style…"; onClicked: styleError.text = Looks.importStyle() }
                             HButton { text: "New style…"; onClicked: styleError.text = Looks.createStyle() }
                             HButton { flat: true; iconName: "folder"; text: "Styles folder"; onClicked: Looks.openFolder() }
-                            HButton { flat: true; text: "Reload"; onClicked: Looks.reload() }
+                            HButton { flat: true; text: "Reload"; tip: "Reads the style files again, after you changed one"; onClicked: Looks.reload() }
                         }
                         Text { id: styleError; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#e5484d"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5 }
                         Hint { text: "A style is a small .qml file: knobs and faders (flat or analog) and colours. “New style…” creates one you can edit." }
@@ -239,8 +268,7 @@ T.Popup {
                                 border.width: Studio.accent === modelData.name ? 2 : 0
                                 border.color: Theme.text
                                 MouseArea { anchors.fill: parent; onClicked: Prefs.setAccent(modelData.name) }
-                                T.ToolTip.visible: accHover.hovered
-                                T.ToolTip.text: modelData.name
+                                Tip { text: modelData.name; on: accHover.hovered }
                                 HoverHandler { id: accHover }
                             }
                         }
@@ -359,6 +387,32 @@ T.Popup {
                                 Hint { visible: modelData.kind === "hint"; text: modelData.label }
                             }
                         }
+                    }
+                }
+
+                // ---- Options of the plugins ----
+                Repeater {
+                    model: dlg.pluginPages
+                    delegate: SettingsPage {
+                        title: modelData.title
+                        subtitle: modelData.description
+                        HCheckBox {
+                            Layout.columnSpan: 2
+                            text: "Use this plugin"
+                            tip: "Takes effect at the next start of Halfstar Studio"
+                            checked: modelData.wanted
+                            onToggled: { Plugins.setEnabled(modelData.name, checked); restartRow.visible = Plugins.restartRequired }
+                        }
+                        RowLayout {
+                            id: restartRow
+                            visible: modelData.wanted !== modelData.enabled
+                            Layout.columnSpan: 2
+                            Hint { text: "Applied after a restart." }
+                            HButton { text: "Restart now"; onClicked: Plugins.restart() }
+                        }
+                        Item { implicitHeight: 2; Layout.columnSpan: 2 }
+                        PluginOptionsForm { visible: modelData.enabled; Layout.columnSpan: 2; Layout.fillWidth: true; plugin: modelData.name }
+                        Hint { visible: !modelData.enabled; Layout.columnSpan: 2; text: "This plugin is off. Turn it on to see its options." }
                     }
                 }
             }

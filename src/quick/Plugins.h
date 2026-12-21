@@ -21,6 +21,8 @@ public:
     Q_INVOKABLE void restart();
     // What plugins add to the interface (see core/PluginOptions.h)
     Q_INVOKABLE QVariantList options(const QString& plugin) const;   // empty: no Options button
+    // Plugins that have options, for Settings: [{name, title, description, icon, enabled, wanted}]
+    Q_INVOKABLE QVariantList withOptions() const;
     Q_INVOKABLE void setOption(const QString& plugin, const QString& id, const QVariant& value);
     Q_INVOKABLE QVariantList actions(const QString& place) const;    // [{ index, text, icon, tip }], "" = all of them
     Q_INVOKABLE void run(int index);

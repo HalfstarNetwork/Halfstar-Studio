@@ -105,6 +105,16 @@ QVariantList PluginsController::options(const QString& plugin) const {
     return out;
 }
 
+QVariantList PluginsController::withOptions() const {
+    QVariantList out;
+    auto& pm = PluginManager::instance();
+    for (const auto& d : pm.plugins())
+        if (!d.options.isEmpty())
+            out << QVariantMap { { "name", d.name }, { "title", d.friendlyName }, { "description", d.description }, { "icon", d.icon.isEmpty() ? QStringLiteral("plugin") : d.icon },
+                                 { "enabled", d.enabled }, { "wanted", pm.isEnabledSetting(d.name) } };
+    return out;
+}
+
 void PluginsController::setOption(const QString& plugin, const QString& id, const QVariant& value) {
     if (pluginOption(plugin, id) == value) return;
     setPluginOption(plugin, id, value);
