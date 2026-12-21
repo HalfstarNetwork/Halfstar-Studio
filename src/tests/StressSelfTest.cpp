@@ -58,7 +58,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.engine().audioCallback(out.data(), 512);
             for (float v : out) if (!std::isfinite(v) || std::abs(v) > 64.f) { ++bad; break; }
             ++blocks;
-            std::this_thread::yield();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));   // as a sound card does
         }
     });
     a.engine().play();
@@ -74,7 +74,6 @@ int runStressSelfTest(int seconds, unsigned seed) {
     clock.start();
     while (clock.elapsed() < seconds * 1000 && failure.isEmpty()) {
         ++count;
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));   // lets the audio in
         int track = 0, clip = 0;
         clips::Ids some;
         {

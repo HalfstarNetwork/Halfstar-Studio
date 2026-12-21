@@ -31,13 +31,16 @@ using namespace halfstar::dsp;
 namespace MacroP { enum { Model, Harmonics, Timbre, Morph, Octave, EnvTimbre, EnvMorph, EnvDecay, LfoRate, LfoTimbre,
                           Cutoff, Resonance, Attack, Decay, Sustain, Release, Width, Glide, Mono, Volume, Count }; }
 
+// plaits::Engine has no virtual destructor: a shared_ptr remembers the real type to destroy
+using EnginePtr = std::shared_ptr<plaits::Engine>;
+
 struct ModelSpec {
     const char* name;
     bool plucked;     // the engine has its own envelope, started by the note
     float gain;
-    std::unique_ptr<plaits::Engine> (*create)();
+    EnginePtr (*create)();
 };
-template <class T> static std::unique_ptr<plaits::Engine> make() { return std::unique_ptr<plaits::Engine>(new T()); }
+template <class T> static EnginePtr make() { return std::make_shared<T>(); }
 
 static const ModelSpec kModels[] = {
     { "Analog pair", false, 0.8f, make<plaits::VirtualAnalogEngine> },
@@ -94,7 +97,7 @@ class MacroInstrument : public kit::InstrumentProcessor {
     static constexpr int kVoices = 8;
     static constexpr int kBlock = int(plaits::kBlockSize);
     struct Voice {
-        std::array<std::unique_ptr<plaits::Engine>, kModelCount> engines;
+        std::array<EnginePtr, kModelCount> engines;
         std::vector<char> memory = std::vector<char>(32768);
         bool active = false, trigger = false, held = false;
         int model = -1, tag = 0, key = 60;
