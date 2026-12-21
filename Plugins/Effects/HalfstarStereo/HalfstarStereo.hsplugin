@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarStereo",
+    "FriendlyName": "Halfstar Stereo",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Stereo width with a mono low end, so a wide mix still hits in a club.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Stereo.vst3",
+    "Provides": [
+        "effect:Stereo"
+    ]
+}

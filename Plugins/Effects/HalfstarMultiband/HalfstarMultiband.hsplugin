@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarMultiband",
+    "FriendlyName": "Halfstar Multiband",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Three-band upward and downward compressor: the loud, detailed sound of EDM, dubstep and hyperpop.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Multiband.vst3",
+    "Provides": [
+        "effect:Multiband"
+    ]
+}
