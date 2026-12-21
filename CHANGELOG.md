@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Control tab (F4): eight macros that move several settings at once, each on its own range; LFOs on any knob or fader, in time with the song and the same at each export; knobs of MIDI controllers, learned with a right-click, that take hold without a jump
+- A dot on the knobs that something moves
 - Graphs in the effects of the Mixer: the curve of an EQ over the live spectrum, with points to drag; the curve of the Compressor, and how much it and the Limiter turn the sound down
 - Parametric EQ: eight bands (bells, shelves, notches, cuts up to 48 dB per octave), on both sides, the middle or the sides
 - The sidechain of an effect is chosen in the list of tracks, by name
@@ -32,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
 
 ### Changed
+- A duplicated track keeps its LFOs and macros
 - Settings of effects and instruments take less room: knobs together, lists together
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 - Slices → loop keeps the rhythm of a loop

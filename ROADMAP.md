@@ -123,11 +123,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 1 — Everything moves
 
-- [ ] Eight macros: one knob moves several settings, each on its own range
-- [ ] LFO on any setting: shapes, in time with the song, the same at each export
-- [ ] MIDI learn: a knob of a controller moves a setting, without a jump when it is touched
-- [ ] Control tab, where all of these are seen and changed; right-click on any knob or fader
-- [ ] `--selftest-modulation`, run by CI
+- [x] Eight macros: one knob moves several settings, each on its own range
+- [x] LFO on any setting: shapes, in time with the song, the same at each export
+- [x] MIDI learn: a knob of a controller moves a setting, without a jump when it is touched
+- [x] Control tab, where all of these are seen and changed; right-click on any knob or fader
+- [x] `--selftest-modulation`, run by CI
 
 ## Chapter 2 — Plugins from elsewhere
 
