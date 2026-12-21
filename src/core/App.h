@@ -98,6 +98,7 @@ private:
     int m_selectedClip = 0;
     std::set<int> m_selectedClips;
     void fixSelection();
+    void thawChanged();             // frozen tracks that were edited
     QByteArray snapshot() const;
     void step(const QByteArray& from, const QByteArray& to);
     struct Edit { QString label; QByteArray before, after; };

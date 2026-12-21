@@ -34,6 +34,7 @@ int addEffectToTrack(int trackId, const QString& item);
 bool isEffectItem(const QString& item);
 // Asks for a new name (F2). Names are unique: a taken one gets a number.
 void renameTrack(int trackId);
+void freezeTrack(int trackId);               // records it, showing the progress
 void moveTrack(int trackId, int beforeId);   // 0 = at the end
 // Fills a menu with "add track" entries (sampler, 808, synth, audio, bus...)
 void fillAddTrackMenu(QMenu* menu);

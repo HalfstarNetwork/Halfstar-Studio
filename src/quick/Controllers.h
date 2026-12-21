@@ -43,6 +43,7 @@ class MixerController : public QObject {
     Q_PROPERTY(int trackId READ trackId NOTIFY changed)
     Q_PROPERTY(QString trackName READ trackName NOTIFY changed)
     Q_PROPERTY(bool isMaster READ isMaster NOTIFY changed)
+    Q_PROPERTY(bool frozen READ frozen NOTIFY changed)
     Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst }]
     Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
@@ -54,6 +55,8 @@ public:
     int trackId() const;
     QString trackName() const;
     bool isMaster() const;
+    bool frozen() const;
+    Q_INVOKABLE void unfreeze();
     QVariantList effects() const { return m_effects; }
     int currentEffect() const { return m_current; }
     void setCurrentEffect(int uid);

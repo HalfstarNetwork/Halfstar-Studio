@@ -2,6 +2,7 @@
 #include "ProjectDoc.h"
 #include "Section.h"
 #include "Extensions.h"
+#include "Freeze.h"
 #include "ProjectStore.h"
 
 #include <QDateTime>
@@ -154,7 +155,16 @@ QByteArray App::snapshot() const {
     return QJsonDocument(m_project.toJson()).toJson(QJsonDocument::Compact);
 }
 
+void App::thawChanged() {
+    QStringList names;
+    { auto g = m_project.lock(); names = freeze::thawChanged(m_project); }
+    if (names.isEmpty()) return;
+    notifyChanged(true);
+    emit statusMessage(QStringLiteral("%1 changed: no longer frozen.").arg(names.join(QStringLiteral(", "))));
+}
+
 void App::commit(const QString& label) {
+    thawChanged();
     const QByteArray snap = snapshot();
     if (m_undoIndex >= 0 && m_base == snap) return;
     m_history.resize(size_t(m_undoIndex + 1));
@@ -212,6 +222,7 @@ void App::loadShared(const QJsonObject& project) {
     fixSelection();
     m_modified = true;
     notifyChanged(true);
+    thawChanged();
     if (track != m_selectedTrack) emit trackSelected(m_selectedTrack);
     if (clip != m_selectedClip) emit clipSelected(m_selectedClip);
     emit titleChanged();

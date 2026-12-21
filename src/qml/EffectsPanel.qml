@@ -76,6 +76,19 @@ Rectangle {
         Spectrum { Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
         LoudnessMeter { visible: Mixer.isMaster; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        RowLayout {
+            visible: Mixer.frozen
+            Layout.fillWidth: true
+            Layout.margins: 10
+            Layout.bottomMargin: 0
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: "This track is frozen: it plays a recording of itself. Changing its effects unfreezes it."
+                color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5
+            }
+            HButton { text: "Unfreeze"; onClicked: Mixer.unfreeze() }
+        }
         // Effect chain
         RowLayout {
             Layout.fillWidth: true

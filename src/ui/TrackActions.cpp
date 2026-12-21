@@ -1,6 +1,8 @@
 #include "TrackActions.h"
 #include "core/Extensions.h"
+#include "core/Freeze.h"
 
+#include <QApplication>
 #include <QPainter>
 #include "core/App.h"
 #include "core/Extensions.h"
@@ -45,6 +47,7 @@ int defaultKey(int trackId) {
 }
 
 QString trackKindLabel(const Track& t) {
+    if (!t.frozen.isEmpty()) return QStringLiteral("Frozen");
     switch (t.kind) {
     case TrackKind::Audio: return QStringLiteral("Audio");
     case TrackKind::Bus: return QStringLiteral("Bus");
@@ -250,6 +253,21 @@ void renameTrack(int trackId) {
     if (given != wanted) emit a.statusMessage(QStringLiteral("Another track is called “%1”: this one is now “%2”.").arg(wanted, given));
 }
 
+void freezeTrack(int trackId) {
+    auto& a = App::get();
+    QString name, error;
+    { auto g = a.project().lock(); if (const Track* t = a.project().track(trackId)) name = t->name; }
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const bool ok = freeze::track(trackId, [&](double done) {
+        emit a.statusMessage(QStringLiteral("Freezing %1… %2 %").arg(name).arg(int(done * 100)));
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        return true;
+    }, &error);
+    QApplication::restoreOverrideCursor();
+    emit a.statusMessage(ok ? QStringLiteral("%1 is frozen. Its fader, pan and sends still work; any other change unfreezes it.").arg(name)
+                            : QStringLiteral("%1 could not be frozen. %2").arg(name, error));
+}
+
 void moveTrack(int trackId, int beforeId) {
     auto& a = App::get();
     {
@@ -266,13 +284,15 @@ void moveTrack(int trackId, int beforeId) {
 void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
     QString name;
-    bool instrument = false, master = trackId == MASTER_ID;
+    bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false;
     {
         auto g = a.project().lock();
         const Track* t = a.project().track(trackId);
         if (!t) return;
         name = t->name;
         instrument = t->isInstrument();
+        frozen = !t->frozen.isEmpty();
+        bus = t->kind == TrackKind::Bus;
     }
     QMenu m;
     if (instrument) m.addAction(QStringLiteral("Open instrument"), [trackId] { App::get().openInstrument(trackId); });
@@ -341,6 +361,8 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
 
     if (!master) {
         m.addSeparator();
+        if (frozen) m.addAction(QStringLiteral("Unfreeze"), [trackId] { freeze::thaw(trackId); });
+        else if (!bus) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
         m.addAction(QStringLiteral("Duplicate track"), [trackId] {
             auto& a = App::get();
             int id;

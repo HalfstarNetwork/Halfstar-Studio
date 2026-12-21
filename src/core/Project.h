@@ -75,6 +75,8 @@ struct Track {
     int output = MASTER_ID;         // master or a bus track id
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
+    // Recording played instead of the instrument and the effects (core/Freeze.h), and what it was made from
+    QString frozen, frozenKey;
     // Automation lanes shown under the track in the arrangement (parameter ids)
     QStringList automation;
 

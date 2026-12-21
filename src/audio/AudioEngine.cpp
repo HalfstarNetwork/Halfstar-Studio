@@ -440,9 +440,12 @@ void AudioEngine::syncRuntime() {
             plugReqs.push_back({ false, e.uid, path, e.type == EffectType::Vst3 ? e.pluginState : QByteArray(), e.type != EffectType::Vst3, nullptr,
                                  e.params, &effectParams(e.type) });
     };
+    struct Frozen { int id; QString path; SamplePtr s; };
+    std::vector<Frozen> frozen;
     {
         auto g = m_project.lock();
         for (auto& t : m_project.tracks) {
+            if (!t.frozen.isEmpty()) { frozen.push_back({ t.id, t.frozen, nullptr }); continue; }   // plays its recording
             for (auto& e : t.effects) needsEffect(e);
             if (!t.isInstrument()) continue;
             auto it = m_instruments.find(t.id);
@@ -468,6 +471,7 @@ void AudioEngine::syncRuntime() {
             clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr });
         }
     }
+    for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
     for (auto& c : clipPreps) c.s = SampleCache::instance().stretched(c.path, c.ratio, c.pitch);
     for (auto& r : plugReqs) {
@@ -482,7 +486,7 @@ void AudioEngine::syncRuntime() {
     auto g = m_project.lock();
     std::map<int, bool> seen;
     for (auto& t : m_project.tracks) {
-        if (!t.isInstrument()) continue;
+        if (!t.isInstrument() || !t.frozen.isEmpty()) continue;
         seen[t.id] = true;
         auto& slot = m_instruments[t.id];
         if (!slot || slot->type != t.type) {
@@ -504,7 +508,7 @@ void AudioEngine::syncRuntime() {
     }
 
     std::map<int, EffectType> fxSeen;
-    for (auto& t : m_project.tracks) for (auto& e : t.effects) fxSeen[e.uid] = e.type;
+    for (auto& t : m_project.tracks) if (t.frozen.isEmpty()) for (auto& e : t.effects) fxSeen[e.uid] = e.type;
     for (auto& e : m_project.master.effects) fxSeen[e.uid] = e.type;
     for (auto it = m_effects.begin(); it != m_effects.end();)
         it = fxSeen.count(it->first) && fxSeen[it->first] == it->second->type ? std::next(it) : m_effects.erase(it);
@@ -528,6 +532,15 @@ void AudioEngine::syncRuntime() {
             slot->sent.clear();
         }
     }
+
+    std::map<int, FrozenRT> nowFrozen;
+    for (auto& f : frozen) {
+        auto& rt = nowFrozen[f.id];
+        if (const auto it = m_frozen.find(f.id); it != m_frozen.end() && it->second.path == f.path) rt = it->second;
+        rt.sample = f.s;
+        rt.path = f.path;
+    }
+    m_frozen = std::move(nowFrozen);
 
     int latencies = 0;
     for (auto& [id, rt] : m_instruments) latencies += rt->latency = rt->plugin ? rt->plugin->latency() : 0;
@@ -698,14 +711,19 @@ void AudioEngine::renderSub(int n, bool realtime) {
             }
             renderAudioClips(t0, 0, split, tps);
             renderAudioClips(start, split, n - split, tps);
+            renderFrozen(t0, 0, split, tps, true);
+            renderFrozen(start, split, n - split, tps, true);
             m_position = t1b;
         } else {
             automation::apply(m_project, t0);
             collectEvents(t0, t1, n, tps);
             renderAudioClips(t0, 0, n, tps);
+            renderFrozen(t0, 0, n, tps, true);
             m_position = t1;
         }
     }
+
+    if (!running) renderFrozen(t0, 0, n, tps, false);
 
     // Instruments: each track renders into its own mixer slot
     TransportInfo ti { m_project.bpm, t0 / PPQ, running };
@@ -779,7 +797,7 @@ void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
     if (n <= 0 || t1 <= t0) return;
     for (auto& c : m_project.clips) {
         if (c.type != ClipType::Notes || c.muted) continue;
-        if (c.start >= t1 || c.start + c.length <= t0) continue;
+        if (c.start >= t1 || c.start + c.length <= t0 - 1) continue;
         const Pattern* p = m_project.pattern(c.patternId);
         if (p) addClipEvents(c, *p, t0, t1, n, tps);
     }
@@ -801,6 +819,11 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
     const double localStart = t0 - clipStart + c.offset;
     const int firstRep = std::max(0, int(std::floor((localStart - plen) / plen)));
     const int lastRep = int(std::floor((t1 - clipStart + c.offset) / plen));
+    // The nearest sample, not the one before: cut into blocks one way or another, a song always has
+    // its notes at the same place. Two blocks share the same limit, so no note is lost or doubled.
+    const double half = 0.48 * tps, from = t0 - half, to = m_cutAt > 0 ? t1 : t1 - half;
+    const auto here = [&](double tick) { return tick >= from && tick < to; };
+    const auto sampleOf = [&](double tick) { return std::clamp(int(std::floor((tick - t0) / tps + 0.48)), 0, std::max(0, n - 1)); };
     const float swingTicks = pat.swing * TICKS_PER_STEP * 0.66f;
     for (int rep = firstRep; rep <= lastRep; ++rep) {
         const double repBase = double(clipStart) - c.offset + double(rep) * plen;
@@ -834,11 +857,11 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                     ev.push_back({ offset, false, key, 0.f, false, tag });
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
-                if (on >= t0 && on < t1) {
-                    ev.push_back({ std::clamp(int((on - t0) / tps), 0, std::max(0, n - 1)), true, key, vel, note.slide, tag });
+                if (here(on)) {
+                    ev.push_back({ sampleOf(on), true, key, vel, note.slide, tag });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
-                if (off >= t0 && off < t1) stop(std::clamp(int((off - t0) / tps), 0, std::max(0, n - 1)));
+                if (here(off)) stop(sampleOf(off));
                 else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt) stop(std::max(0, n - 1));
             }
         }
@@ -854,7 +877,7 @@ void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
         if (c.type != ClipType::Audio || c.muted) continue;
         if (c.start >= t1 || c.start + c.length <= t0) continue;
         const int slot = slotOf(c.track);
-        if (slot <= 0) continue;
+        if (slot <= 0 || m_frozen.count(c.track)) continue;
         auto it = m_audioClips.find(c.id);
         if (it == m_audioClips.end()) continue;
         const Sample& s = *it->second;
@@ -885,6 +908,42 @@ void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     }
 }
 
+// Plays the recordings of the frozen tracks. A jump in time fades the new place in while what was
+// heard dies away from its last value.
+void AudioEngine::renderFrozen(double t0, int at, int n, double tps, bool playing) {
+    if (n <= 0) return;
+    const float decay = std::exp(-1.f / (0.002f * m_sr)), rise = 1.f / (0.003f * m_sr);
+    for (auto& [id, rt] : m_frozen) {
+        const int slot = slotOf(id);
+        if (slot <= 0) continue;
+        float* dl = m_bus[size_t(slot)][0].data() + at;
+        float* dr = m_bus[size_t(slot)][1].data() + at;
+        const long long first = (long long)std::floor(t0 / tps + 0.48);
+        if (!playing || first != rt.next) {
+            rt.restL += rt.l;
+            rt.restR += rt.r;
+            rt.l = rt.r = 0;
+            // the very beginning of the song needs no fade
+            rt.fade = first == 0 ? 1.f : 0.f;
+        }
+        rt.next = playing ? first + n : -1;
+        for (int i = 0; i < n; ++i) {
+            const long long k = first + i;
+            if (playing) {
+                const bool in = rt.sample && k >= 0 && k < rt.sample->frames();
+                rt.l = in ? rt.sample->left[size_t(k)] * rt.fade : 0.f;
+                rt.r = in ? rt.sample->right[size_t(k)] * rt.fade : 0.f;
+                rt.fade = std::min(1.f, rt.fade + rise);
+            }
+            dl[i] += rt.l + rt.restL;
+            dr[i] += rt.r + rt.restR;
+            rt.restL *= decay;
+            rt.restR *= decay;
+        }
+        if (std::abs(rt.restL) + std::abs(rt.restR) < 1e-6f) rt.restL = rt.restR = 0;
+    }
+}
+
 // Samples a slot put out earlier: the block being mixed, `delay` samples ago
 void AudioEngine::readDelayed(int slot, int delay, int n, float* L, float* R) const {
     const auto& h = m_history[size_t(slot)];
@@ -900,6 +959,7 @@ void AudioEngine::updateRouting(int slotCount) {
     std::array<int, MAX_TRACKS> latency {};
     const auto effects = [&](const Track& t) {
         int sum = 0;
+        if (!t.frozen.isEmpty()) return sum;
         for (const auto& e : t.effects)
             if (!e.bypass) if (const auto it = m_effects.find(e.uid); it != m_effects.end()) sum += it->second->latency;
         return sum;
@@ -926,6 +986,7 @@ void AudioEngine::processMixer(int n) {
     auto runEffects = [&](Track& tr, int slot) {
         float* L = m_bus[size_t(slot)][0].data();
         float* R = m_bus[size_t(slot)][1].data();
+        if (!tr.frozen.isEmpty()) return;       // they are in the recording
         int now = m_routing.departure(slot);    // delay of the signal at each point of the chain
         for (const auto& e : tr.effects)
             if (!e.bypass) if (const auto it = m_effects.find(e.uid); it != m_effects.end()) now -= it->second->latency;
@@ -980,6 +1041,11 @@ void AudioEngine::processMixer(int n) {
     };
     auto finish = [&](Track& tr, int slot) {
         runEffects(tr, slot);
+        if (m_captureL && tr.id == m_captureTrack) {
+            const auto& in = m_bus[size_t(slot)];
+            m_captureL->insert(m_captureL->end(), in[0].begin(), in[0].begin() + n);
+            m_captureR->insert(m_captureR->end(), in[1].begin(), in[1].begin() + n);
+        }
         SlotGain& was = m_gains[size_t(slot)];
         const int dest = m_routing.output(slot);
         const bool direct = m_routing.open(slot, dest);
@@ -1133,6 +1199,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
         resetAllState();
         m_gains.fill({});
+        for (auto& [id, rt] : m_frozen) { rt.next = -1; rt.l = rt.r = rt.restL = rt.restR = 0; }
         m_exporting = true;
         m_exportingLoop = seamless;
         m_pass = 0;     // the same draw for every export of a song
@@ -1166,8 +1233,12 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
                 }
             }
             m_stemCapture = stems.empty() ? nullptr : &stems;
+            m_captureTrack = opt.track;
+            m_captureL = opt.trackL;
+            m_captureR = opt.trackR;
             renderBlock(m_tmpL.data(), m_tmpR.data(), n, false);
             m_stemCapture = nullptr;
+            m_captureL = m_captureR = nullptr;
             late = m_routing.departure(0);
         }
         outL.insert(outL.end(), m_tmpL.begin(), m_tmpL.begin() + n);
@@ -1194,6 +1265,13 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     };
     onTime(outL, late);
     onTime(outR, late);
+    if (opt.trackL && opt.trackR) {
+        auto g = m_project.lock();
+        const int delay = m_routing.departure(std::max(0, slotOf(opt.track)));
+        onTime(*opt.trackL, delay);
+        onTime(*opt.trackR, delay);
+        return true;
+    }
     for (size_t s = 2; s < stems.size(); ++s) if (!stems[s].empty()) onTime(stems[s], m_routing.departure(int(s / 2)));
     ExportReport own;
     setLevel(outL, outR, m_sr, opt, report ? *report : own);

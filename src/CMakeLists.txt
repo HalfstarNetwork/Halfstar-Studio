@@ -27,6 +27,7 @@ set(HALFSTAR_SOURCES
     core/ClipEditing.cpp
     core/Section.cpp
     core/Sampling.cpp
+    core/Freeze.cpp
     core/StepTools.cpp
     core/Takes.cpp
     audio/Sample.cpp

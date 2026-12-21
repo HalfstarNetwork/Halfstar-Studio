@@ -1,6 +1,7 @@
 #include "Controllers.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
+#include "core/Freeze.h"
 #include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
 #include "core/PluginManager.h"
@@ -160,6 +161,13 @@ MixerController::MixerController(QObject* parent) : QObject(parent) {
 
 int MixerController::trackId() const { return App::get().selectedTrack(); }
 bool MixerController::isMaster() const { return App::get().selectedTrack() == MASTER_ID; }
+bool MixerController::frozen() const {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    const Track* t = p.track(App::get().selectedTrack());
+    return t && !t->frozen.isEmpty();
+}
+void MixerController::unfreeze() { freeze::thaw(App::get().selectedTrack()); }
 QString MixerController::trackName() const {
     auto& p = App::get().project();
     auto g = p.lock();

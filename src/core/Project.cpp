@@ -303,14 +303,20 @@ static QString absPath(const QString& path, const QString& base) {
 
 QStringList Project::referencedFiles() const {
     QStringList l;
-    for (auto& t : tracks) if (!t.samplePath.isEmpty()) l << t.samplePath;
+    for (auto& t : tracks) {
+        if (!t.samplePath.isEmpty()) l << t.samplePath;
+        if (!t.frozen.isEmpty()) l << t.frozen;
+    }
     for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
     l.removeDuplicates();
     return l;
 }
 
 void Project::replaceFile(const QString& from, const QString& to) {
-    for (auto& t : tracks) if (t.samplePath == from) t.samplePath = to;
+    for (auto& t : tracks) {
+        if (t.samplePath == from) t.samplePath = to;
+        if (t.frozen == from) t.frozen = to;
+    }
     for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
     ++structureVersion;
 }
@@ -450,6 +456,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
                 j["pluginState"] = QString::fromLatin1(t.pluginState.toBase64());
             }
         }
+        if (!t.frozen.isEmpty()) { j["frozen"] = relPath(t.frozen, baseDir); j["frozenKey"] = t.frozenKey; }
         if (!t.automation.isEmpty()) j["automation"] = QJsonArray::fromStringList(t.automation);
         trs.append(j);
     }
@@ -596,6 +603,8 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             t.kind = TrackKind(std::clamp(j["kind"].toInt(), 0, 2));
             if (t.kind == TrackKind::Instrument) readInstrument(t, j, baseDir, "instrument");
             mixerFromJson(t, j);
+            t.frozen = absPath(j["frozen"].toString(), baseDir);
+            t.frozenKey = j["frozenKey"].toString();
             for (auto a : j["automation"].toArray()) t.automation << a.toString();
             tracks.push_back(t);
         }

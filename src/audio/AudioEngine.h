@@ -115,6 +115,10 @@ public:
         enum class Level { AsMixed, Peak, Loudness };
         Level level = Level::AsMixed;
         float lufs = -14.f;
+        // One track only, before its fader, to these buffers (freezing)
+        int track = 0;
+        std::vector<float>* trackL = nullptr;
+        std::vector<float>* trackR = nullptr;
     };
     struct ExportReport {           // about the exported file
         float lufs = Loudness::SILENCE, truePeak = Loudness::SILENCE;
@@ -204,6 +208,10 @@ private:
 
     std::map<int, std::unique_ptr<InstrumentRT>> m_instruments; // track id -> runtime
     std::map<int, std::unique_ptr<EffectRT>> m_effects;
+    // Frozen tracks: the recording, and what keeps a jump (loop, stop) from clicking
+    struct FrozenRT { SamplePtr sample; QString path; long long next = -1; float l = 0, r = 0, restL = 0, restR = 0, fade = 1; };
+    std::map<int, FrozenRT> m_frozen;      // track id
+    void renderFrozen(double t0, int at, int n, double ticksPerSample, bool playing);
     std::map<int, SamplePtr> m_audioClips; // clip id -> ready (stretched) buffer
     unsigned m_syncedVersion = 0;
 
@@ -262,6 +270,10 @@ private:
 
     // Per-track capture during stem export (slot order)
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
+    // Before the fader, when a track is being frozen
+    int m_captureTrack = 0;
+    std::vector<float>* m_captureL = nullptr;
+    std::vector<float>* m_captureR = nullptr;
 };
 
 } // namespace halfstar

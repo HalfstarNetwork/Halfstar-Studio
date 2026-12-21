@@ -4,6 +4,7 @@
 #include "core/App.h"
 #include "core/Automation.h"
 #include "core/ClipEditing.h"
+#include "core/Freeze.h"
 #include "core/ProjectStore.h"
 #include "core/Takes.h"
 
@@ -283,6 +284,71 @@ int runEngineSelfTest() {
         b.check(back.clips.back().takes == 4 && back.clips.back().take == 2 && back.clips.back().offset == p.clip(right)->offset, "takes are saved");
         const int once = takes::place(p, track, { file, 10, 5000, 0, TICKS_PER_BAR, 0 });
         b.check(p.clip(once)->takes == 1 && p.clip(once)->start == 10 && p.clip(once)->length == 5000, "a recording without a loop is one clip");
+    }
+    // Notes fall on the nearest sample, at any tempo
+    {
+        Project& p = b.fresh();
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hat")).id;
+        p.track(track)->volume = Bench::unity();
+        p.track(track)->samplePath = b.sound(QStringLiteral("hat2.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const int clip = p.addNoteClip(track, 0, 2 * TICKS_PER_BAR).id;
+        for (int i = 0; i < 32; ++i) { Note n; n.start = i * TICKS_PER_STEP; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        p.loopEnd = 2 * TICKS_PER_BAR;
+        bool ok = true;
+        for (const double bpm : { 97.0, 120.0, 143.7 }) {
+            p.bpm = bpm;
+            const double step = 60.0 / bpm / 4 * RATE;
+            const auto at = peaks(b.play(int(step * 70)), 0.1f);
+            ok &= at.size() >= 69;
+            for (size_t i = 0; i < at.size(); ++i) ok &= std::abs(at[i] - 50 - double(i) * step) < (i < 32 ? 0.53 : 3.0);
+        }
+        b.check(ok, "notes are placed to the sample");
+    }
+    // A frozen track sounds the same, with nothing loaded, until something it plays changes
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        const QString hit = b.sound(QStringLiteral("hit.wav"), 9000, [](int i) { return 0.5f * std::sin(float(i) * 0.05f) * std::exp(-float(i) / 2500.f); });
+        const int drum = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Drum")).id;
+        p.track(drum)->samplePath = hit;
+        const int clip = p.addNoteClip(drum, 0, 4 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        for (int i = 0; i < 5; ++i) { Note n; n.start = i * 72; n.key = 58 + i; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Delay;
+        e.params = defaultValues(effectParams(e.type));
+        p.track(drum)->effects.push_back(e);
+        b.addLimiter(p, *p.track(drum));
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        const Stereo live = b.play(3 * 96000);
+        QString err;
+        b.check(freeze::track(drum, nullptr, &err) && !p.track(drum)->frozen.isEmpty(), "freeze a track");
+        b.check(!b.app.engine().effectPlugin(e.uid), "its effects are unloaded");
+        const Stereo cold = b.play(3 * 96000);
+        // the limiter no longer looks ahead: the frozen track is heard sooner
+        float worst = 0;
+        const int early = 239;
+        for (size_t i = 0; i + early < live.size(); ++i) worst = std::max(worst, std::abs(live[i + early] - cold[i]));
+        b.check(worst < 1e-3f && level(cold, 0, 96000) > 0.1f, "a frozen track sounds the same");
+        p.track(drum)->volume *= 0.8f;
+        p.track(drum)->name = QStringLiteral("Drums");
+        b.app.commit(QStringLiteral("mix"));
+        b.check(!p.track(drum)->frozen.isEmpty(), "its fader and its name can change");
+        const QString folder = b.dir.filePath(QStringLiteral("frozen project"));
+        ProjectStore::collectSamples(p, folder);
+        b.app.commit(QStringLiteral("saved"));
+        b.check(p.track(drum)->frozen.startsWith(folder), "the recording is kept with the project");
+        p.pattern(p.clip(clip)->patternId)->notes[2].key += 3;
+        b.app.commit(QStringLiteral("note"));
+        b.check(p.track(drum)->frozen.isEmpty() && b.app.engine().effectPlugin(e.uid), "a note that changes thaws it");
+        b.app.undo();
+        b.check(!p.track(drum)->frozen.isEmpty(), "undo brings the frozen track back");
+        b.start();
+        b.listen(30000);
+        b.app.engine().stop();
+        const Stereo end = b.listen(4800);
+        b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
     }
     // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
     {
