@@ -24,6 +24,7 @@ set(HALFSTAR_SOURCES
     core/Section.cpp
     core/StepTools.cpp
     audio/Sample.cpp
+    audio/SampleAnalysis.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
     vst/PluginHost.cpp
