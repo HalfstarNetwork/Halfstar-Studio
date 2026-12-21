@@ -804,10 +804,32 @@ void AudioEngine::renderAudioClips(double t0, int n, double tps) {
     }
 }
 
-// Mixer: tracks (effects, fader, pan) → buses → master. Bus tracks run after
-// the other tracks, in order; a bus can only feed a bus further down the list.
+// Mixer: tracks (effects, fader, pan) → buses → master. Bus tracks run after the other
+// tracks, in the order of their routing, wherever they are in the list.
 void AudioEngine::processMixer(int n) {
     const int slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
+    // Rank of each slot: a bus comes after every bus that feeds it. The passes are bounded, and
+    // a route that does not go to a higher rank is ignored, so a loop cannot run away.
+    std::array<int, MAX_TRACKS> rank {};
+    int maxRank = 0;
+    for (int i = 0; i + 1 < slotCount; ++i) if (m_project.tracks[size_t(i)].kind == TrackKind::Bus) { rank[size_t(i + 1)] = 1; maxRank = 1; }
+    for (int pass = 0; pass < 8 && maxRank > 0; ++pass) {
+        bool moved = false;
+        for (int i = 0; i + 1 < slotCount; ++i) {
+            const Track& t = m_project.tracks[size_t(i)];
+            if (t.kind != TrackKind::Bus) continue;
+            auto feeds = [&](int target) {
+                const int d = target == MASTER_ID ? 0 : slotOf(target);
+                if (d <= 0 || d == i + 1 || rank[size_t(d)] == 0 || rank[size_t(d)] > rank[size_t(i + 1)]) return;
+                rank[size_t(d)] = rank[size_t(i + 1)] + 1;
+                maxRank = std::max(maxRank, rank[size_t(d)]);
+                moved = true;
+            };
+            feeds(t.output);
+            for (const auto& sd : t.sends) feeds(sd.target);
+        }
+        if (!moved) break;
+    }
     bool anySolo = false;
     for (int i = 0; i + 1 < slotCount; ++i) anySolo |= m_project.tracks[size_t(i)].solo;
 
@@ -851,7 +873,7 @@ void AudioEngine::processMixer(int n) {
         if (tr.output != MASTER_ID) {
             const int d = slotOf(tr.output);
             const Track* target = m_project.track(tr.output);
-            if (d > slot && target && target->kind == TrackKind::Bus) dest = d;
+            if (d > 0 && target && target->kind == TrackKind::Bus && rank[size_t(d)] > rank[size_t(slot)]) dest = d;
         }
         float* dl = m_bus[size_t(dest)][0].data();
         float* dr = m_bus[size_t(dest)][1].data();
@@ -866,7 +888,7 @@ void AudioEngine::processMixer(int n) {
         for (const auto& sd : tr.sends) {
             const int target = slotOf(sd.target);
             const Track* tt = m_project.track(sd.target);
-            if (target <= slot || !tt || tt->kind != TrackKind::Bus || sd.level <= 0.f) continue;
+            if (target <= 0 || !tt || tt->kind != TrackKind::Bus || sd.level <= 0.f || rank[size_t(target)] <= rank[size_t(slot)]) continue;
             float* sl = m_bus[size_t(target)][0].data();
             float* sr = m_bus[size_t(target)][1].data();
             for (int i = 0; i < n; ++i) { sl[i] += oL[i] * sd.level; sr[i] += oR[i] * sd.level; }
@@ -880,11 +902,9 @@ void AudioEngine::processMixer(int n) {
             sr.insert(sr.end(), oR, oR + n);
         }
     };
-    for (int pass = 0; pass < 2; ++pass)
-        for (int i = 0; i + 1 < slotCount; ++i) {
-            Track& tr = m_project.tracks[size_t(i)];
-            if ((tr.kind == TrackKind::Bus) == (pass == 1)) finish(tr, i + 1);
-        }
+    for (int r = 0; r <= maxRank; ++r)
+        for (int i = 0; i + 1 < slotCount; ++i)
+            if (rank[size_t(i + 1)] == r) finish(m_project.tracks[size_t(i)], i + 1);
 
     // Master
     Track& m = m_project.master;
