@@ -49,6 +49,8 @@ Every panel is a tab of the same window, can be closed and brought back from the
 
 **Sampler** (core): one-shot, sustained or looped (forward, back and forth, with a crossfade), reverse, filter, envelope, "cut itself" for hi-hats, slices in 4/8/16 parts, by transient detection or by hand, start, end and loop on a waveform that zooms, tuning to the note it hears.
 
+**Drum pads** (core): sixteen sounds on one track with their own settings and choke groups, kits from every sound pack, one row per pad in the Sequencer, playable with a pad controller.
+
 **Loops**: the tempo and the key of a sound are heard in the sound itself; tune it to the project, reverse it, or slice it to a sampler track.
 
 **Built-in plugins** (`Plugins/`, all enabled by default — *Tools › Plugins*):

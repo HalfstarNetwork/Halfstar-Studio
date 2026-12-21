@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Audio to Notes plugin: hum a melody or play a bass and get its notes, beatbox and get a kick, a snare and a hi-hat (Sound menu of audio clips)
 - Plugins can add entries to the Sound menu of audio clips
 - Missing sounds: a project looks for the ones that moved when it opens, and says which are nowhere; search for them in a folder (File › Find missing sounds)
+- Drum pads: sixteen sounds on one track, with kits from every sound pack, settings and choke groups per pad; each pad has its row in the Sequencer, its name in the Piano roll, and grooves can fill them
 - Shortcuts can be changed (Settings › Shortcuts), or taken from FL Studio, Ableton Live or Logic Pro; stop, record, loop, metronome and tap tempo can have one; menus and hints show the keys in use
 - Effects: Doubler (copies of a voice, slightly late and out of tune) and Utility (volume, mono, swap, phase, rumble filter)
 - Save a project as a template (File), and start new projects from it, under Yours
