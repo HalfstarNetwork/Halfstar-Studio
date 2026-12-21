@@ -8,6 +8,7 @@
 #include "core/Extensions.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
+#include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "core/PluginManager.h"
 #include "vst/PluginHost.h"
@@ -242,6 +243,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-plugins"))) return halfstar::runPluginSelfTest() ? 1 : 0;
     //   --selftest-online           sign-in, archives and the community registry (no internet needed)
     if (args.contains(QStringLiteral("--selftest-online"))) return halfstar::runOnlineSelfTest() ? 1 : 0;
+    //   --selftest-sessions         several people on one project, over this computer's own network
+    if (args.contains(QStringLiteral("--selftest-sessions"))) return halfstar::runSessionSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-stress"))); i > 0)
         return halfstar::runStressSelfTest(std::max(1, args.value(i + 1, QStringLiteral("20")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt());

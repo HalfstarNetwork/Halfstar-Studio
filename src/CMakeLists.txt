@@ -17,6 +17,7 @@ set(HALFSTAR_SOURCES
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
     tests/StressSelfTest.cpp
+    tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
     core/ClipEditing.cpp
