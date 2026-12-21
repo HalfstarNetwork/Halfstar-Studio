@@ -1,5 +1,6 @@
 #include "PianoRollView.h"
 #include "core/App.h"
+#include "core/Arranging.h"
 #include "core/Extensions.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
@@ -44,6 +45,7 @@ static const int kSnapTicks[] = { PPQ, PPQ / 2, PPQ / 4, PPQ / 8, PPQ / 3, PPQ /
 PianoRollView::PianoRollView(QQuickItem* parent) : CanvasItem(parent) {
     auto& a = App::get();
     m_snapIndex = std::clamp(QSettings().value("pianoroll/snap", 2).toInt(), 0, 7);
+    m_ghostNotes = QSettings().value("pianoroll/ghosts", true).toBool();
     connect(&a, &App::projectChanged, this, [this] { contentChanged(); emit headerChanged(); });
     connect(&a, &App::notesChanged, this, [this] { selection.clear(); contentChanged(); emit selectionChanged(); });
     connect(&a, &App::clipSelected, this, [this] {
@@ -51,7 +53,7 @@ PianoRollView::PianoRollView(QQuickItem* parent) : CanvasItem(parent) {
         contentChanged();
         emit headerChanged();
         emit selectionChanged();
-        ensureVisibleKey(defaultKey(currentTrack()));
+        centerOnNotes();
     });
     connect(&a, &App::trackSelected, this, [this](int trackId) {
         // Follow the selected track: show its clip on the loop section, or its first clip
@@ -74,7 +76,16 @@ void PianoRollView::componentComplete() {
 
 void PianoRollView::geometryChange(const QRectF& n, const QRectF& o) {
     CanvasItem::geometryChange(n, o);
-    if (m_centerPending && n.height() > 0) { m_centerPending = false; ensureVisibleKey(64); }
+    if (m_centerPending && n.height() > 0) { m_centerPending = false; centerOnNotes(); }
+}
+
+void PianoRollView::centerOnNotes() {
+    int lo = 127, hi = 0;
+    {
+        auto g = App::get().project().lock();
+        if (const auto* list = notes()) for (const Note& n : *list) { lo = std::min(lo, n.key); hi = std::max(hi, n.key); }
+    }
+    ensureVisibleKey(lo <= hi ? (lo + hi) / 2 : defaultKey(currentTrack()));
 }
 
 void PianoRollView::ensureVisibleKey(int key) { setScrollY(yOf(key) - height() / 2); }
@@ -90,6 +101,13 @@ void PianoRollView::setSnapIndex(int i) {
 }
 void PianoRollView::setSlideMode(bool on) { if (on != m_slideMode) { m_slideMode = on; emit optionsChanged(); } }
 void PianoRollView::setSnapToScale(bool on) { if (on != m_snapToScale) { m_snapToScale = on; emit optionsChanged(); } }
+void PianoRollView::setGhostNotes(bool on) {
+    if (on == m_ghostNotes) return;
+    m_ghostNotes = on;
+    QSettings().setValue("pianoroll/ghosts", on);
+    emit optionsChanged();
+    refresh();
+}
 void PianoRollView::setChordMode(int c) { if (c != m_chordMode) { m_chordMode = c; emit optionsChanged(); } }
 
 QStringList PianoRollView::snapNames() const {
@@ -172,17 +190,23 @@ void PianoRollView::showToolsMenu() {
         QString key;
         for (int i = 0; i + 1 < parts.size(); ++i) {
             key += QLatin1Char('/') + parts[i];
-            if (!submenus.contains(key)) submenus[key] = m->addMenu(parts[i]);
+            if (!submenus.contains(key)) submenus[key] = m->addMenu(menuText(parts[i]));
             m = submenus[key];
         }
         return m;
     };
-    for (const auto& tool : ext.noteTools) {
+    // what writes music comes first, then what edits it
+    QList<NoteTool> tools = ext.noteTools;
+    auto writes = [](const NoteTool& t) { return t.menuPath.startsWith(QStringLiteral("Write ")); };
+    std::stable_partition(tools.begin(), tools.end(), writes);
+    bool separated = false;
+    for (const auto& tool : tools) {
         if (tool.inSequencer) continue;
+        if (!separated && !writes(tool)) { separated = true; if (!tm.isEmpty()) tm.addSeparator(); }
         const QStringList parts = tool.menuPath.split(QLatin1Char('/'));
         auto apply = tool.apply;
         const QString label = tool.label;
-        menuFor(parts)->addAction(parts.last(), this, [this, apply, label] {
+        menuFor(parts)->addAction(menuText(parts.last()), this, [this, apply, label] {
             static unsigned seed = 1;
             NoteToolContext ctx;
             ctx.gridTicks = snapTicks();
@@ -192,6 +216,10 @@ void PianoRollView::showToolsMenu() {
                 auto g = a.project().lock();
                 ctx.scaleRoot = a.project().scaleRoot;
                 ctx.scale = a.project().scale;
+                if (const Clip* c = currentClip()) {
+                    if (const Pattern* pat = currentPattern()) ctx.lengthTicks = pat->length;
+                    ctx.harmony = arranging::notesAround(a.project(), *c, true);
+                }
             }
             editNotes(label, [apply, ctx](std::vector<Note>& n) { apply(n, ctx); });
         });
@@ -218,7 +246,7 @@ QSize PianoRollView::contentSize() const {
 void PianoRollView::hoverEnterEvent(QHoverEvent* e) {
     CanvasItem::hoverEnterEvent(e);
     emit App::get().statusMessage(QStringLiteral("Click: add/move · Right edge: length · Right click: delete · Shift+drag: select · "
-                                                 "Ctrl+C/V/D: copy/paste/duplicate · ↑↓: transpose · Double-click: slide"));
+                                                 "Ctrl+C/X/V/D: copy/cut/paste/duplicate · Ctrl+Q: quantize · ↑↓: transpose · Double-click: slide"));
 }
 
 std::vector<Note>* PianoRollView::notes() {
@@ -288,6 +316,16 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
     }
     // End of the pattern
     p.fillRect(QRectF(xOf(patLen), vis.top(), cw() - xOf(patLen), vis.height()), QColor(0, 0, 0, t.dark ? 70 : 25));
+
+    // Ghost notes: what the other tracks play during this clip, to write in harmony with them
+    if (const Clip* clip = currentClip(); clip && m_ghostNotes) {
+        QColor ghost = t.text;
+        ghost.setAlpha(t.dark ? 34 : 40);
+        for (const Note& n : arranging::notesAround(pr, *clip, true)) {
+            const QRectF r(xOf(n.start) + 0.5, yOf(n.key) + 2, std::max(3.0, n.length * pxPerTick) - 1, KEY_H - 4);
+            if (r.intersects(vis)) p.fillRect(r, ghost);
+        }
+    }
 
     // Notes of the channel
     if (pat && ch) {
@@ -560,9 +598,22 @@ void PianoRollView::keyPressEvent(QKeyEvent* e) {
             changed = keep.size() != list->size();
             *list = keep;
             selection.clear();
-        } else if (ctrl && e->key() == Qt::Key_C) {
+        } else if (ctrl && (e->key() == Qt::Key_C || e->key() == Qt::Key_X)) {
             s_clipboard.clear();
             for (int i : selection) s_clipboard.push_back((*list)[size_t(i)]);
+            if (e->key() == Qt::Key_X && !selection.empty()) {
+                for (auto it = selection.rbegin(); it != selection.rend(); ++it) list->erase(list->begin() + *it);
+                selection.clear();
+                changed = true;
+            }
+        } else if (ctrl && e->key() == Qt::Key_Q) {
+            // quick quantize: selected notes, or all of them
+            for (size_t i = 0; i < list->size(); ++i)
+                if (selection.empty() || selection.count(int(i))) {
+                    const int t = int(std::round(double((*list)[i].start) / snapTicks())) * snapTicks();
+                    changed |= t != (*list)[i].start;
+                    (*list)[i].start = t;
+                }
         } else if (ctrl && (e->key() == Qt::Key_V || e->key() == Qt::Key_D)) {
             std::vector<Note> src;
             if (e->key() == Qt::Key_D) for (int i : selection) src.push_back((*list)[size_t(i)]);
@@ -617,8 +668,17 @@ void PianoRollView::editNotes(const QString& label, const std::function<void(std
         // Grow the pattern if the edit produced notes beyond its end
         int end = 0;
         for (auto& n : all) end = std::max(end, n.start + n.length);
+        const int before = p->length;
         while (p->length < end && p->length < 64 * TICKS_PER_BAR) p->length *= 2;
+        // A clip that showed its whole pattern still does, when nothing is in the way
+        if (Clip* c = currentClip(); c && p->length > before && c->offset == 0 && c->length < p->length) {
+            const bool blocked = std::any_of(a.project().clips.begin(), a.project().clips.end(), [&](const Clip& o) {
+                return o.id != c->id && o.track == c->track && o.type == c->type && o.start >= c->start + c->length && o.start < c->start + p->length;
+            });
+            if (!blocked) c->length = p->length;
+        }
     }
+    emit a.projectChanged();
     emit a.notesChanged(0);
     a.commit(label);
     refresh();

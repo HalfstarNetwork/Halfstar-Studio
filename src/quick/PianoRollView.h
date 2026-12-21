@@ -15,6 +15,7 @@ class PianoRollView : public CanvasItem {
     Q_PROPERTY(bool slideMode READ slideMode WRITE setSlideMode NOTIFY optionsChanged)
     Q_PROPERTY(bool snapToScale READ snapToScale WRITE setSnapToScale NOTIFY optionsChanged)
     Q_PROPERTY(int chordMode READ chordMode WRITE setChordMode NOTIFY optionsChanged)
+    Q_PROPERTY(bool ghostNotes READ ghostNotes WRITE setGhostNotes NOTIFY optionsChanged)
     Q_PROPERTY(QStringList snapNames READ snapNames CONSTANT)
     Q_PROPERTY(QStringList rootNames READ rootNames CONSTANT)
     Q_PROPERTY(QStringList scaleNames READ scaleNames CONSTANT)
@@ -50,6 +51,8 @@ public:
     void setSlideMode(bool on);
     bool snapToScale() const { return m_snapToScale; }
     void setSnapToScale(bool on);
+    bool ghostNotes() const { return m_ghostNotes; }
+    void setGhostNotes(bool on);
     int chordMode() const { return m_chordMode; }
     void setChordMode(int c);
     QStringList snapNames() const;
@@ -67,6 +70,7 @@ public:
     Q_INVOKABLE void createClip();
     Q_INVOKABLE void showToolsMenu();
     Q_INVOKABLE void ensureVisibleKey(int key);
+    void centerOnNotes();   // or around middle C for an empty clip
 
     // Runs fn on the selected notes (or all notes when nothing is selected)
     void editNotes(const QString& label, const std::function<void(std::vector<Note>&)>& fn);
@@ -99,6 +103,7 @@ private:
     int m_snapIndex = 2;
     bool m_slideMode = false;
     bool m_snapToScale = false;
+    bool m_ghostNotes = true;
     int m_chordMode = -1;
     bool m_centerPending = false;
     Drag m_drag = Drag::None;

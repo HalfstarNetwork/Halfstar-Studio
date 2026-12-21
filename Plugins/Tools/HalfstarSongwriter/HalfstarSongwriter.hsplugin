@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSongwriter",
+    "FriendlyName": "Songwriter",
+    "Version": "2026.0.1",
+    "Category": "Tools",
+    "Description": "Ideas that stay in key: chord progressions, basslines that follow your chords, and melodies, by style. Plus strum, chop, mirror and other note tools.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Provides": [
+        "tool:progressions",
+        "tool:basslines",
+        "tool:melodies",
+        "tool:notes"
+    ]
+}

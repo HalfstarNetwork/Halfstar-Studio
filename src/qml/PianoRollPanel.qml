@@ -7,6 +7,7 @@ import Halfstar.Core
 Rectangle {
     id: panel
     color: Theme.panel
+    readonly property bool roomy: width > 1230   // labels only when everything still fits
 
     ColumnLayout {
         anchors.fill: parent
@@ -20,33 +21,41 @@ Rectangle {
                 font.family: Theme.fontFamily
                 font.pointSize: Theme.fontSize + 0.5
                 font.weight: Font.DemiBold
-                Layout.maximumWidth: 260
+                Layout.maximumWidth: panel.roomy ? 240 : 130
                 elide: Text.ElideRight
             }
-            Item { implicitWidth: 12 }
-            ToolLabel { text: "Snap" }
+            HButton {
+                text: "Write & edit"
+                iconName: "chord"
+                visible: roll.hasTools
+                onClicked: roll.showToolsMenu()
+                T.ToolTip.visible: hovered
+                T.ToolTip.delay: 600
+                T.ToolTip.text: "Chords, basslines and melodies by style, arpeggiator, strum, chop, MIDI…"
+            }
+            Item { implicitWidth: 4 }
+            ToolLabel { text: "Snap"; visible: panel.roomy }
             HComboBox {
-                implicitWidth: 128
+                implicitWidth: 116
                 model: roll.snapNames
                 currentIndex: roll.snapIndex
                 onActivated: (i) => roll.snapIndex = i
             }
-            Item { implicitWidth: 8 }
-            ToolLabel { text: "Scale" }
+            ToolLabel { text: "Scale"; visible: panel.roomy }
             HComboBox {
-                implicitWidth: 72
+                implicitWidth: 64
                 model: roll.rootNames
                 currentIndex: roll.scaleRoot
                 onActivated: (i) => roll.setScale(i, roll.scaleIndex)
             }
             HComboBox {
-                implicitWidth: 150
+                implicitWidth: 126
                 model: roll.scaleNames
                 currentIndex: roll.scaleIndex
                 onActivated: (i) => roll.setScale(roll.scaleRoot, i)
             }
             HCheckBox {
-                text: "Snap to scale"
+                text: "In key"
                 checked: roll.snapToScale
                 onToggled: roll.snapToScale = checked
                 T.ToolTip.visible: hovered
@@ -61,16 +70,23 @@ Rectangle {
                 T.ToolTip.delay: 600
                 T.ToolTip.text: "New notes glide from the previous one (808). Double-click a note to toggle."
             }
+            HCheckBox {
+                text: "Ghosts"
+                checked: roll.ghostNotes
+                onToggled: roll.ghostNotes = checked
+                T.ToolTip.visible: hovered
+                T.ToolTip.delay: 600
+                T.ToolTip.text: "Shows what the other melodic tracks play at the same time"
+            }
             Item { implicitWidth: 8; visible: roll.chordNames.length > 0 }
-            ToolLabel { text: "Chord"; visible: roll.chordNames.length > 0 }
+            ToolLabel { text: "Chord"; visible: panel.roomy && roll.chordNames.length > 0 }
             HComboBox {
                 visible: roll.chordNames.length > 0
                 implicitWidth: 130
-                model: ["Off"].concat(roll.chordNames)
+                model: ["Chord: off"].concat(roll.chordNames)
                 currentIndex: roll.chordMode + 1
                 onActivated: (i) => roll.chordMode = i - 1
             }
-            HButton { text: "Tools"; visible: roll.hasTools; onClicked: roll.showToolsMenu() }
             Item { Layout.fillWidth: true }
             HIconButton { iconName: "zoom-out"; tip: "Zoom out"; onClicked: roll.zoom(1 / 1.4) }
             HIconButton { iconName: "zoom-in"; tip: "Zoom in"; onClicked: roll.zoom(1.4) }
