@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#if defined(__SSE2__) || defined(_M_X64)
+#include <immintrin.h>
+#endif
 
 namespace halfstar::dsp {
 
@@ -20,6 +23,26 @@ inline void panGains(float pan, float& l, float& r) {
     l = std::min(l, 1.f); r = std::min(r, 1.f);
 }
 inline float softClip(float x) { return std::tanh(x); }
+
+// Treats denormal numbers as zero while in scope. Without it, filters and resonators whose
+// sound has died away can use a hundred times more CPU than while they were playing.
+class NoDenormals {
+public:
+#if defined(__SSE2__) || defined(_M_X64)
+    NoDenormals() : m_saved(_mm_getcsr()) { _mm_setcsr(m_saved | 0x8040); }
+    ~NoDenormals() { _mm_setcsr(m_saved); }
+private:
+    unsigned m_saved;
+#elif defined(__aarch64__) && defined(__GNUC__)
+    NoDenormals() {
+        __asm__ __volatile__("mrs %0, fpcr" : "=r"(m_saved));
+        __asm__ __volatile__("msr fpcr, %0" : : "r"(m_saved | (1ull << 24)));
+    }
+    ~NoDenormals() { __asm__ __volatile__("msr fpcr, %0" : : "r"(m_saved)); }
+private:
+    unsigned long long m_saved;
+#endif
+};
 
 // Sine of a phase in turns (1.0 = one cycle), from a table: several times faster than std::sin
 inline float fastSine(float turns) {

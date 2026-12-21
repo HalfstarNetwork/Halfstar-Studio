@@ -1,5 +1,6 @@
 // Halfstar Plugin Kit — generic VST3 wrapper around a kit::Processor.
 #include "halfstar/kit/Vst3Plugin.h"
+#include "halfstar/kit/Dsp.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -144,6 +145,7 @@ public:
             m_ctx.playing = (pc->state & Vst::ProcessContext::kPlaying) != 0;
         }
 
+        [[maybe_unused]] const dsp::NoDenormals noDenormals;
         m_proc->process(L, R, n, m_values.data(), m_ctx, m_events.data(), int(m_events.size()));
         m_events.clear();
         data.outputs[0].silenceFlags = 0;
