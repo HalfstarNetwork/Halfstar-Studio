@@ -1,5 +1,6 @@
 #include "MidiInput.h"
 #include "core/App.h"
+#include "core/MidiLinks.h"
 
 #include <QMetaObject>
 #include <QSettings>
@@ -75,6 +76,10 @@ void MidiInput::callback(double, std::vector<unsigned char>* msg, void* user) {
 void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2) {
     auto& a = App::get();
     const int kind = status & 0xf0;
+    if (kind == 0xb0) {     // a knob or a fader
+        QMetaObject::invokeMethod(&a, [channel = status & 0x0f, d1, d2] { MidiLinks::instance().control(channel, d1, d2); }, Qt::QueuedConnection);
+        return;
+    }
     const bool on = kind == 0x90 && d2 > 0;
     const bool off = kind == 0x80 || (kind == 0x90 && d2 == 0);
     if (!on && !off) return;

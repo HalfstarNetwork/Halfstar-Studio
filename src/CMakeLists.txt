@@ -28,6 +28,7 @@ set(HALFSTAR_SOURCES
     core/Arranging.cpp
     core/Automation.cpp
     core/Modulation.cpp
+    core/MidiLinks.cpp
     core/ClipEditing.cpp
     core/Section.cpp
     core/Keymap.cpp
