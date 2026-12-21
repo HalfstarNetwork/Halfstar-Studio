@@ -174,6 +174,33 @@ int runEngineSelfTest() {
         solo(two);
         b.check(std::abs(heard() - 0.375f) < 1e-3f, "solo on a track keeps its sends");
     }
+    // A track that is not heard, and what it drives
+    {
+        Project& p = b.fresh();
+        const QString half = b.sound(QStringLiteral("half.wav"), 96000, [](int i) { return i < 48000 ? 0.5f * float(std::sin(i * 2 * M_PI * 1000 / RATE)) : 0.f; });
+        const int pad = b.audioTrack(p, QStringLiteral("Pad"), flat), ghost = b.audioTrack(p, QStringLiteral("Ghost"), half);
+        p.track(ghost)->output = NO_OUTPUT;
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = effectForFeature(QStringLiteral("effect:Noise Gate"));
+        e.params = defaultValues(effectParams(e.type));
+        const int key = sidechainParam(e.type);
+        b.check(key >= 0, "a plugin of its own asks for a sidechain");
+        if (key >= 0) {
+            e.params[size_t(key)] = float(p.trackNumber(ghost));
+            p.track(pad)->effects = { e };
+            const Stereo x = b.play(96000);
+            b.check(std::abs(level(x, 24000, 47000) - 0.25f) < 1e-3f && level(x, 90000, 96000) < 1e-3f, "a track that is not heard opens the gate of another one");
+            p.moveTrack(ghost, pad);
+            b.check(int(p.track(pad)->effects[0].params[size_t(key)]) == p.trackNumber(ghost), "its number is followed when tracks move");
+            p.track(ghost)->solo = true;
+            b.check(std::abs(level(b.play(48000), 24000, 47000) - 0.5f) < 1e-3f, "solo lets one listen to it");
+            p.track(ghost)->solo = false;
+            Project back;
+            back.fromJson(p.toJson());
+            b.check(back.track(ghost)->output == NO_OUTPUT, "and it is saved");
+        }
+    }
     // Moves of the mixer make no click
     {
         Project& p = b.fresh();

@@ -150,6 +150,37 @@ int runPluginSelfTest() {
         fprintf(stderr, "     1000 Hz, 50 cents higher: %.0f Hz\n", hz);
         verdict(std::abs(hz - 1029.3) < 8, "Doubler sings as far out of tune as it is told");
     }
+    // A sawtooth that a voice makes speak: only the frequencies of the voice are left
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Vocoder"))) {
+        const auto t = effectForFeature(QStringLiteral("effect:Vocoder"));
+        const auto& infos = effectParams(t);
+        std::vector<float> values = defaultValues(infos);
+        values[size_t(sidechainParam(t))] = 1;
+        QString err;
+        auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+        double low = 0, high = 0, silent = 0;
+        if (plug) {
+            sendParams(*plug, infos, values);
+            dsp::Biquad below, above;
+            below.set(dsp::Biquad::LowPass, kRate, 600, 0.7f);
+            above.set(dsp::Biquad::HighPass, kRate, 1800, 0.7f);
+            std::vector<float> l(kBlock), r(kBlock), v(kBlock);
+            for (int b = 0; b < 1500; ++b) {
+                for (int i = 0; i < kBlock; ++i) {
+                    const int at = b * kBlock + i;
+                    l[size_t(i)] = r[size_t(i)] = float(0.3 * (2 * std::fmod(at * 110.0 / kRate, 1.0) - 1));
+                    v[size_t(i)] = b < 750 ? float(0.4 * std::sin(at * 2 * M_PI * 330 / kRate)) : 0.f;
+                }
+                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true }, v.data(), v.data());
+                for (const float x : l) {
+                    const float a = below.process(x), c = above.process(x);
+                    if (b > 200 && b < 750) { low += a * a; high += c * c; }
+                    if (b > 1300) silent += x * x;
+                }
+            }
+        }
+        verdict(plug && low > 20 * high && low > 1 && silent < 1e-4 * low, "Vocoder: the sound takes the shape of the voice, and stops with it");
+    }
     // The curve that is drawn is what the plugin does to the sound
     for (const auto t : nativeEffects()) {
         const EffectGraph& graph = EffectGraph::of(t);
