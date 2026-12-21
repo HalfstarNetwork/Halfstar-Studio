@@ -10,10 +10,25 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
+# ccache, when it is installed: files that did not change are not compiled again, even after a
+# clean build (Visual Studio projects cannot use it, Ninja and Makefiles can)
+if(NOT CMAKE_GENERATOR MATCHES "Visual Studio" AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(HALFSTAR_CCACHE ccache)
+    if(HALFSTAR_CCACHE)
+        message(STATUS "[Halfstar] Compiling with ccache")
+        set(CMAKE_C_COMPILER_LAUNCHER ${HALFSTAR_CCACHE})
+        set(CMAKE_CXX_COMPILER_LAUNCHER ${HALFSTAR_CCACHE})
+    endif()
+endif()
+
 if(MSVC)
-    add_compile_options(/utf-8 /MP)
-    # Release builds keep PDB symbols (readable crash stacks), without slowing the code down
-    add_compile_options($<$<CONFIG:Release>:/Zi>)
+    add_compile_options(/utf-8)
+    if(CMAKE_GENERATOR MATCHES "Visual Studio")
+        add_compile_options(/MP)
+    endif()
+    # Release builds keep PDB symbols (readable crash stacks), without slowing the code down.
+    # /Z7 leaves them in the object files until the link, so that these can be cached.
+    add_compile_options($<$<CONFIG:Release>:/Z7>)
     add_link_options($<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
     # Dynamic CRT everywhere (Qt is built with /MD)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")

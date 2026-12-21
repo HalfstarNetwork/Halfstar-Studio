@@ -12,6 +12,15 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
+      "name": "windows-ci",
+      "displayName": "Windows (Ninja + MSVC + ccache, used by GitHub Actions)",
+      "description": "Same folders as windows-msvc, but compiled files can be cached.",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build/msvc",
+      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Release", "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
       "name": "windows-ninja",
       "displayName": "Windows (Ninja + MSVC, from an x64 Native Tools prompt)",
       "generator": "Ninja",
@@ -31,6 +40,7 @@
   "buildPresets": [
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "Release" },
     { "name": "windows-msvc-debug", "configurePreset": "windows-msvc", "configuration": "Debug" },
+    { "name": "windows-ci", "configurePreset": "windows-ci", "configuration": "Release" },
     { "name": "windows-ninja", "configurePreset": "windows-ninja" },
     { "name": "linux", "configurePreset": "linux" }
   ]

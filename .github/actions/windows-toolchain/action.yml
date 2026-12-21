@@ -1,0 +1,42 @@
+name: Windows toolchain
+description: Restores the caches (Qt, libraries, compiled files) and opens an x64 MSVC environment for Ninja
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Qt and dependencies
+      uses: actions/cache@v4
+      with:
+        path: |
+          external/qt
+          build/msvc/_deps
+        key: deps-windows-ninja-${{ hashFiles('cmake/*.cmake') }}
+
+    # Compiled files. Every build of main saves its own; the most recent one is restored, for
+    # pull requests and release tags too. A file is only compiled again when it, one of its
+    # headers or its options changed.
+    - name: Restore compiled files
+      uses: actions/cache/restore@v4
+      with:
+        path: .ccache
+        key: ccache-windows-${{ github.sha }}
+        restore-keys: ccache-windows-
+
+    - name: Install ccache and open the MSVC environment
+      shell: pwsh
+      run: |
+        $version = "4.11.3"
+        $sha256 = "bfd031cad091b7db7e68c3303be542b0f7fee7a3e716d76ec6f7e6c7ef4b3526"
+        $zip = "$env:RUNNER_TEMP/ccache.zip"
+        Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$version/ccache-$version-windows-x86_64.zip" -OutFile $zip
+        if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sha256) { throw "ccache: unexpected fingerprint" }
+        Expand-Archive $zip "$env:RUNNER_TEMP/ccache" -Force
+
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+        cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+          if ($_ -match '^(INCLUDE|LIB|LIBPATH|Path|VC\w*|VS\w*|Windows\w*|UCRT\w*|Universal\w*)=') { $_ }
+        } | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+        @("CCACHE_DIR=$env:GITHUB_WORKSPACE\.ccache", "CCACHE_MAXSIZE=600M", "CCACHE_COMPILERCHECK=content",
+          "CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime,time_macros") | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+        "$env:RUNNER_TEMP\ccache\ccache-$version-windows-x86_64" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
