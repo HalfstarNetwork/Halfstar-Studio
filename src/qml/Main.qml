@@ -99,6 +99,7 @@ T.ApplicationWindow {
                 anchors.fill: parent
                 window: win
                 focus: true
+                enabled: !home.visible     // keys must not reach the editors behind the welcome screen
                 // computer-keyboard piano: keys that no control took
                 Keys.onPressed: (e) => { if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && Studio.pianoKey(e.key, e.nativeScanCode, true, e.isAutoRepeat)) e.accepted = true }
                 Keys.onReleased: (e) => { if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && Studio.pianoKey(e.key, e.nativeScanCode, false, e.isAutoRepeat)) e.accepted = true }

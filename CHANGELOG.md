@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - The editors were blurred, with uneven lines, when Windows scales the display (125 %, 150 %)
 - Stop left high notes ringing; deleting, moving or muting a clip while it plays no longer leaves a note on
+- Keys no longer reach the studio hidden behind the welcome screen
 - Playing uses much less of the processor: the editors are no longer redrawn on every frame
 - The options of the first effect of a track did not show until another one was added
 - Double-clicking a clip in the Arrangement opens the Piano roll again

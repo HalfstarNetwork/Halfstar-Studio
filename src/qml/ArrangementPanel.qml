@@ -19,10 +19,10 @@ Rectangle {
             Layout.fillWidth: true
             Repeater {
                 model: [
-                    { icon: "select", tip: "Select: draw a box around clips (1)" },
-                    { icon: "pencil", tip: "Pencil: create, move and resize clips (2) · Ctrl+drag: linked copy, Shift+click: select several" },
-                    { icon: "scissors", tip: "Scissors: split a clip in two (3)" },
-                    { icon: "eraser", tip: "Eraser: delete clips (4)" }
+                    { icon: "select", tip: "Select: draw a box around clips (Alt+1)" },
+                    { icon: "pencil", tip: "Pencil: create, move and resize clips (Alt+2) · Ctrl+drag: linked copy, Shift+click: select several" },
+                    { icon: "scissors", tip: "Scissors: split a clip in two (Alt+3)" },
+                    { icon: "eraser", tip: "Eraser: delete clips (Alt+4)" }
                 ]
                 delegate: HIconButton {
                     iconName: modelData.icon

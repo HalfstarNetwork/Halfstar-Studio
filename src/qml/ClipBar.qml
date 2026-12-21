@@ -17,7 +17,7 @@ Rectangle {
         width: parent.width - 28
         visible: Clips.count === 0
         elide: Text.ElideRight
-        text: "Click a clip to see its settings  ·  Shift+click or the arrow tool: several  ·  Ctrl+drag: copy  ·  Ctrl+C / Ctrl+V  ·  M: mute  ·  S: split at the playhead"
+        text: "Click a clip to see its settings  ·  Shift+click or the arrow tool: several  ·  Ctrl+drag: copy  ·  Ctrl+C / Ctrl+V  ·  Shift+M: mute  ·  Shift+S: split at the playhead"
         color: Theme.textDim
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize - 0.5
@@ -79,8 +79,8 @@ Rectangle {
         HButton { visible: Clips.type === "notes" && Clips.count === 1; iconName: "piano"; text: "Edit notes"; onClicked: Clips.open() }
         HButton { visible: Clips.linked; iconName: "link"; text: "Make unique"; onClicked: Clips.makeUnique() }
         Item { Layout.fillWidth: true }
-        HIconButton { iconName: "mute"; checkable: true; checked: Clips.muted; tip: "Mute (M)"; onClicked: Clips.muted = checked }
-        HIconButton { iconName: "scissors"; tip: "Split at the playhead (S)"; onClicked: bar.canvas.splitAtPlayhead() }
+        HIconButton { iconName: "mute"; checkable: true; checked: Clips.muted; tip: "Mute (Shift+M)"; onClicked: Clips.muted = checked }
+        HIconButton { iconName: "scissors"; tip: "Split at the playhead (Shift+S)"; onClicked: bar.canvas.splitAtPlayhead() }
         HIconButton { iconName: "copy"; tip: "Duplicate (Ctrl+D)"; onClicked: bar.canvas.duplicateSelected(true) }
         HIconButton { iconName: "trash"; tip: "Delete (Del)"; onClicked: bar.canvas.deleteSelected() }
     }

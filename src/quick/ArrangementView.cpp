@@ -1057,8 +1057,8 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         emit a.projectChanged();
         a.commit(QStringLiteral("Loop section"));
     });
-    m.addAction(QStringLiteral("Mute / unmute\tM"), this, [this] { toggleMute(); });
-    m.addAction(QStringLiteral("Split at the playhead\tS"), this, [this] { splitAtPlayhead(); });
+    m.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, [this] { toggleMute(); });
+    m.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, [this] { splitAtPlayhead(); });
     m.addSeparator();
     m.addAction(QStringLiteral("Cut\tCtrl+X"), this, [this] { copySelected(true); });
     m.addAction(QStringLiteral("Copy\tCtrl+C"), this, [this] { copySelected(false); });
@@ -1126,14 +1126,19 @@ void ArrangementView::keyPressEvent(QKeyEvent* e) {
         case Qt::Key_V: paste(); return;
         default: break;
         }
-    } else if (!(e->modifiers() & Qt::AltModifier)) {
+    } else if (e->modifiers() & Qt::AltModifier) {
+        // the number row, also where digits need Shift (AZERTY)
+        static const std::pair<int, int> tools[] = { { Qt::Key_1, Qt::Key_Ampersand }, { Qt::Key_2, Qt::Key_Eacute }, { Qt::Key_3, Qt::Key_QuoteDbl }, { Qt::Key_4, Qt::Key_Apostrophe } };
+        for (int i = 0; i < 4; ++i) if (e->key() == tools[i].first || e->key() == tools[i].second) { setTool(i); return; }
+    } else if ((e->modifiers() & Qt::ShiftModifier) && (e->key() == Qt::Key_M || e->key() == Qt::Key_S)) {
+        // letters alone play notes
+        if (e->key() == Qt::Key_M) toggleMute(); else splitAtPlayhead();
+        return;
+    } else {
         switch (e->key()) {
         case Qt::Key_Left: nudge(-m_snap); return;
         case Qt::Key_Right: nudge(m_snap); return;
-        case Qt::Key_M: toggleMute(); return;
-        case Qt::Key_S: splitAtPlayhead(); return;
         case Qt::Key_Escape: App::get().selectClip(0); return;
-        case Qt::Key_1: case Qt::Key_2: case Qt::Key_3: case Qt::Key_4: setTool(e->key() - Qt::Key_1); return;
         default: break;
         }
     }
