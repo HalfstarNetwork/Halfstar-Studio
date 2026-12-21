@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarPhaser",
+    "FriendlyName": "Halfstar Phaser",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Phaser and flanger: slow sweeps on pads and guitars, jet sounds on drums and risers.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "phaser",
+    "Bundle": "Halfstar Phaser.vst3",
+    "MenuGroup": "Space",
+    "Provides": [
+        "effect:Phaser"
+    ]
+}

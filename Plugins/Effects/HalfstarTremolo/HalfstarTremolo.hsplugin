@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarTremolo",
+    "FriendlyName": "Halfstar Tremolo",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Moves the volume or the pan in time with the song: tremolo, auto-pan, chops.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "tremolo",
+    "Bundle": "Halfstar Tremolo.vst3",
+    "MenuGroup": "Rhythm",
+    "Provides": [
+        "effect:Tremolo"
+    ]
+}
