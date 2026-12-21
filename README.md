@@ -5,7 +5,7 @@
 <p align="center">
   <b>A free, open-source music production workstation for every genre.</b><br>
   Make music from start to finish: drums, bass, melodies, arrangement, mixing, vocals and export.<br>
-  <sub>Version 2026.0.1 · Beta</sub>
+  <sub>Version 2026.0.2 · Beta</sub>
 </p>
 
 <p align="center">

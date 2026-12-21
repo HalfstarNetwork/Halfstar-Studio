@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarSynth",
     "FriendlyName": "Halfstar Synth",
-    "Version": "2026.0.1",
+    "Version": "2026.0.2",
     "Category": "Instruments",
     "Description": "Subtractive synthesizer: two oscillators, unison, sub, noise, filter and envelopes.",
     "CreatedBy": "Halfstar Network",

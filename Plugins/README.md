@@ -57,7 +57,7 @@ DAW.
     "FileVersion": 1,
     "Name": "HalfstarReverb",
     "FriendlyName": "Halfstar Reverb",
-    "Version": "2026.0.1",
+    "Version": "2026.0.2",
     "Category": "Effects",
     "Description": "Algorithmic stereo reverb with pre-delay and low cut.",
     "CreatedBy": "Halfstar Network",

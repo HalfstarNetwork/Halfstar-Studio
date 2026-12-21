@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarComposeTools",
     "FriendlyName": "Compose Tools",
-    "Version": "2026.0.1",
+    "Version": "2026.0.2",
     "Category": "Tools",
     "Description": "Chord mode, arpeggiator, humanize, quantize, legato, and hi-hat and kick pattern generators.",
     "CreatedBy": "Halfstar Network",

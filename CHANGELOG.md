@@ -2,7 +2,7 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the year: `<year>.<major>.<patch>`.
 
-## [Unreleased]
+## [2026.0.2] — Beta — 2026-12-21
 
 ### Added
 - Browser: sounds sorted by style and role, search (Ctrl+F), favourites, arrow-key preview, and an Instruments page where every preset can be heard, dragged onto a track or added as a new one

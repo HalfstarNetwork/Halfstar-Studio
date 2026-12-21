@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarCrusher",
     "FriendlyName": "Halfstar Crusher",
-    "Version": "2026.0.1",
+    "Version": "2026.0.2",
     "Category": "Effects",
     "Description": "Old-sampler crunch: lower sample rate and bit depth. For phonk, boom bap and lo-fi drums.",
     "CreatedBy": "Halfstar Network",

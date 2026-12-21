@@ -2,7 +2,7 @@
     "FileVersion": 1,
     "Name": "HalfstarEQ",
     "FriendlyName": "Halfstar EQ",
-    "Version": "2026.0.1",
+    "Version": "2026.0.2",
     "Category": "Effects",
     "Description": "Five-band equalizer: low cut, low shelf, mid bell, high shelf and high cut.",
     "CreatedBy": "Halfstar Network",
