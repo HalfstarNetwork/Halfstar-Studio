@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarUtility",
+    "FriendlyName": "Halfstar Utility",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "The small tools of a mix: volume, mono, left and right, phase.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "console",
+    "Bundle": "Halfstar Utility.vst3",
+    "MenuGroup": "Tone",
+    "Provides": [
+        "effect:Utility"
+    ]
+}
