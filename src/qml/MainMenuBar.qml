@@ -32,42 +32,42 @@ T.MenuBar {
 
     HMenu {
         title: "&File"
-        T.Action { text: "New project…"; shortcut: "Ctrl+N"; onTriggered: Studio.newProjectRequested() }
-        T.Action { text: "Projects…"; shortcut: "Ctrl+Shift+O"; onTriggered: menuBar.homeRequested() }
-        T.Action { text: "Open file…"; shortcut: "Ctrl+O"; onTriggered: Studio.openFileDialog() }
+        T.Action { text: "New project…"; shortcut: Shortcuts.keys.newProject; onTriggered: Studio.newProjectRequested() }
+        T.Action { text: "Projects…"; shortcut: Shortcuts.keys.projects; onTriggered: menuBar.homeRequested() }
+        T.Action { text: "Open file…"; shortcut: Shortcuts.keys.openFile; onTriggered: Studio.openFileDialog() }
         HMenuSeparator {}
-        T.Action { text: "Save"; shortcut: "Ctrl+S"; onTriggered: Studio.save() }
-        T.Action { text: "Save as new project…"; shortcut: "Ctrl+Shift+S"; onTriggered: Studio.saveAs() }
+        T.Action { text: "Save"; shortcut: Shortcuts.keys.save; onTriggered: Studio.save() }
+        T.Action { text: "Save as new project…"; shortcut: Shortcuts.keys.saveAs; onTriggered: Studio.saveAs() }
         T.Action { text: "Save as a template…"; onTriggered: ProjectFiles.saveAsTemplate() }
-        T.Action { text: "Project info…"; shortcut: "Ctrl+I"; onTriggered: Studio.editProjectInfo("") }
+        T.Action { text: "Project info…"; shortcut: Shortcuts.keys.projectInfo; onTriggered: Studio.editProjectInfo("") }
         T.Action { text: "Versions…"; onTriggered: Studio.showVersions() }
         T.Action { text: "Find missing sounds…"; onTriggered: Studio.dialogRequested("missingSounds") }
         T.Action { text: "Show project folder"; onTriggered: Studio.showProjectFolder("") }
         HMenuSeparator {}
-        T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: "Ctrl+E"; onTriggered: Studio.showExport() }
+        T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: Shortcuts.keys.export; onTriggered: Studio.showExport() }
         T.Action { text: "Back up the project online…"; onTriggered: Studio.shareRequested("", "") }
         HMenuSeparator {}
         T.Action { text: "Quit"; onTriggered: menuBar.workspace.window.close() }
     }
     HMenu {
         title: "&Edit"
-        T.Action { text: "Undo"; shortcut: "Ctrl+Z"; enabled: Studio.canUndo; onTriggered: Studio.undo() }
-        T.Action { text: "Redo"; shortcut: "Ctrl+Y"; enabled: Studio.canRedo; onTriggered: Studio.redo() }
+        T.Action { text: "Undo"; shortcut: Shortcuts.keys.undo; enabled: Studio.canUndo; onTriggered: Studio.undo() }
+        T.Action { text: "Redo"; shortcut: Shortcuts.keys.redo; enabled: Studio.canRedo; onTriggered: Studio.redo() }
         HMenuSeparator {}
-        T.Action { text: "Rename track…"; shortcut: "F2"; onTriggered: Studio.renameTrack() }
-        T.Action { text: "Capture what I just played"; shortcut: "Ctrl+Shift+C"; onTriggered: Studio.capture() }
+        T.Action { text: "Rename track…"; shortcut: Shortcuts.keys.renameTrack; onTriggered: Studio.renameTrack() }
+        T.Action { text: "Capture what I just played"; shortcut: Shortcuts.keys.capture; onTriggered: Studio.capture() }
         HMenuSeparator {}
-        T.Action { text: "Settings…"; shortcut: "Ctrl+,"; onTriggered: Studio.showSettings() }
+        T.Action { text: "Settings…"; shortcut: Shortcuts.keys.settings; onTriggered: Studio.showSettings() }
     }
     HMenu {
         id: windowMenu
         title: "&Window"
-        T.Action { text: "Browser"; shortcut: "F8"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.browserVisible : false; onTriggered: menuBar.workspace.toggleBrowser() }
-        T.Action { text: "Search sounds and instruments"; shortcut: "Ctrl+F"; onTriggered: menuBar.workspace.searchBrowser() }
-        T.Action { text: "Arrangement"; shortcut: "F5"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("arrangement") >= 0 : false; onTriggered: menuBar.workspace.showPanel("arrangement") }
-        T.Action { text: "Sequencer"; shortcut: "F6"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("sequencer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("sequencer") }
-        T.Action { text: "Piano roll"; shortcut: "F7"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("pianoroll") >= 0 : false; onTriggered: menuBar.workspace.showPanel("pianoroll") }
-        T.Action { text: "Mixer"; shortcut: "F9"; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("mixer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("mixer") }
+        T.Action { text: "Browser"; shortcut: Shortcuts.keys.browser; checkable: true; checked: menuBar.workspace ? menuBar.workspace.browserVisible : false; onTriggered: menuBar.workspace.toggleBrowser() }
+        T.Action { text: "Search sounds and instruments"; shortcut: Shortcuts.keys.search; onTriggered: menuBar.workspace.searchBrowser() }
+        T.Action { text: "Arrangement"; shortcut: Shortcuts.keys.arrangement; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("arrangement") >= 0 : false; onTriggered: menuBar.workspace.showPanel("arrangement") }
+        T.Action { text: "Sequencer"; shortcut: Shortcuts.keys.sequencer; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("sequencer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("sequencer") }
+        T.Action { text: "Piano roll"; shortcut: Shortcuts.keys.pianoroll; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("pianoroll") >= 0 : false; onTriggered: menuBar.workspace.showPanel("pianoroll") }
+        T.Action { text: "Mixer"; shortcut: Shortcuts.keys.mixer; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("mixer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("mixer") }
         HMenu {
             id: instrumentsMenu
             title: "Instruments"
@@ -80,11 +80,11 @@ T.MenuBar {
                 onObjectRemoved: (index, object) => instrumentsMenu.removeItem(object)
             }
         }
-        T.Action { text: "Next tab"; shortcut: "Ctrl+Tab"; onTriggered: menuBar.workspace.nextTab(1) }
-        T.Action { text: "Previous tab"; shortcut: "Ctrl+Shift+Tab"; onTriggered: menuBar.workspace.nextTab(-1) }
+        T.Action { text: "Next tab"; shortcut: Shortcuts.keys.nextTab; onTriggered: menuBar.workspace.nextTab(1) }
+        T.Action { text: "Previous tab"; shortcut: Shortcuts.keys.previousTab; onTriggered: menuBar.workspace.nextTab(-1) }
         T.Action { text: "Close instrument tabs"; onTriggered: menuBar.workspace.closeInstrumentTabs() }
         HMenuSeparator {}
-        T.Action { text: "Command palette…"; shortcut: "Ctrl+K"; onTriggered: menuBar.searchRequested() }
+        T.Action { text: "Command palette…"; shortcut: Shortcuts.keys.palette; onTriggered: menuBar.searchRequested() }
         T.Action { text: "Reset layout"; onTriggered: menuBar.workspace.resetLayout() }
         HMenu {
             title: "Appearance"
@@ -95,7 +95,7 @@ T.MenuBar {
     }
     HMenu {
         title: "&Tools"
-        T.Action { text: "Plugins…"; shortcut: "Ctrl+Shift+P"; onTriggered: Studio.showPlugins() }
+        T.Action { text: "Plugins…"; shortcut: Shortcuts.keys.plugins; onTriggered: Studio.showPlugins() }
         T.Action { text: "Community packs and plugins…"; onTriggered: Studio.communityRequested() }
     }
     // Filled by the plugins that have something to put there
@@ -111,7 +111,7 @@ T.MenuBar {
     }
     HMenu {
         title: "&Help"
-        T.Action { text: "Getting started and shortcuts"; shortcut: "F1"; onTriggered: Studio.showGettingStarted() }
+        T.Action { text: "Getting started and shortcuts"; shortcut: Shortcuts.keys.help; onTriggered: Studio.showGettingStarted() }
         T.Action { text: "Documentation"; onTriggered: Studio.openUrl("https://halfstarnetwork.github.io/Halfstar-Studio/") }
         T.Action { text: "Support Halfstar Studio (GitHub Sponsors)…"; onTriggered: Studio.openUrl("https://github.com/sponsors/oscar-soirey") }
         T.Action { text: "About Halfstar Studio"; onTriggered: Studio.showAbout() }

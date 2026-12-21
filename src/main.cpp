@@ -32,11 +32,13 @@
 #include "quick/Controllers.h"
 #include "quick/ProjectFilesController.h"
 #include "quick/ShareController.h"
+#include "quick/ShortcutController.h"
 #include "quick/PluginBrowser.h"
 #include "quick/SectionController.h"
 #include "quick/SpectrumItem.h"
 #include "quick/StepGraph.h"
 #include "core/ClipEditing.h"
+#include "core/Keymap.h"
 #include "core/Section.h"
 #include "quick/SequencerView.h"
 #include "quick/ArrangementView.h"
@@ -241,6 +243,30 @@ int main(int argc, char* argv[]) {
                 fprintf(stderr, "  pitch in %.1f Hz -> out %.1f Hz\n", inHz, hz);
                 check(std::abs(hz - 440.0) < 2.5, "pitch correction to A4");
             }
+        }
+        // Shortcuts: every preset is usable, and no key ever belongs to two commands
+        {
+            Keymap map;
+            bool ok = true;
+            for (const QString& preset : Keymap::presets()) {
+                map.usePreset(preset);
+                QSet<QString> keys;
+                for (const auto& c : Keymap::commands()) {
+                    const QString k = map.key(c.id);
+                    if (k.isEmpty()) continue;
+                    if (keys.contains(k) || !Keymap::problem(k).isEmpty() || QKeySequence::fromString(k).toString(QKeySequence::PortableText) != k) { ok = false; fprintf(stderr, "  %s: %s %s\n", qPrintable(preset), qPrintable(c.id), qPrintable(k)); }
+                    keys << k;
+                }
+                ok &= map.preset() == preset;
+            }
+            check(ok, "shortcuts of every preset");
+            map.usePreset(QStringLiteral("Ableton Live"));
+            check(map.key("record") == "F9" && map.key("mixer") == "Ctrl+Alt+M" && map.key("save") == "Ctrl+S", "a preset changes some keys and keeps the others");
+            map.usePreset(QStringLiteral("Halfstar Studio"));
+            check(map.set("loop", "Ctrl+S") == "save" && map.key("save").isEmpty() && map.key("loop") == "Ctrl+S" && map.preset().isEmpty(), "a key moves from one command to another");
+            map.reset("save");
+            check(map.key("save") == "Ctrl+S" && map.key("loop").isEmpty(), "a command takes its usual key back");
+            check(!Keymap::problem("M").isEmpty() && !Keymap::problem("Shift+M").isEmpty() && !Keymap::problem("Ctrl+C").isEmpty() && !Keymap::problem("Del").isEmpty() && Keymap::problem("Space").isEmpty() && Keymap::problem("Ctrl+M").isEmpty() && Keymap::problem("F12").isEmpty(), "keys that play notes or edit are refused");
         }
         fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
         return failures ? 1 : 0;
@@ -491,6 +517,7 @@ int main(int argc, char* argv[]) {
         plugins->addDescriptorActions();
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", plugins);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "ProjectFiles", new halfstar::ProjectFilesController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Shortcuts", new halfstar::ShortcutController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Share", new halfstar::ShareController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Community", new halfstar::CommunityController(&app));
         qmlRegisterType<halfstar::StyleSpec>("Halfstar.Style", 1, 0, "Style");
