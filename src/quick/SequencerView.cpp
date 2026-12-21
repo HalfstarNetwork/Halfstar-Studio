@@ -183,6 +183,31 @@ int SequencerView::stepAt(double x) const {
     return -1;
 }
 
+bool SequencerView::readStep(int track, int step, Note* out) const {
+    auto& pr = App::get().project();
+    auto g = pr.lock();
+    const int tick = pr.loopStart + step * TICKS_PER_STEP;
+    const Clip* c = pr.noteClipAt(track, tick);
+    const Pattern* p = c ? pr.pattern(c->patternId) : nullptr;
+    if (!p) return false;
+    const int local = localTick(*c, *p, tick);
+    for (const Note& n : p->notes) if (n.start == local) { *out = n; return true; }
+    return false;
+}
+
+bool SequencerView::editStep(int track, int step, const std::function<void(Note&)>& fn) {
+    auto& pr = App::get().project();
+    auto g = pr.lock();
+    const int tick = pr.loopStart + step * TICKS_PER_STEP;
+    const Clip* c = pr.noteClipAt(track, tick);
+    Pattern* p = c ? pr.pattern(c->patternId) : nullptr;
+    if (!p) return false;
+    const int local = localTick(*c, *p, tick);
+    bool any = false;
+    for (Note& n : p->notes) if (n.start == local) { fn(n); any = true; }
+    return any;
+}
+
 int SequencerView::rowAt(double y) const {
     if (y < RULER_H) return -1;
     const int r = int((y - RULER_H) / rowH());
@@ -452,6 +477,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     m_paintRow = row;
     m_paintState = isOn ? 0 : 1;
     m_changed = setStep(row, s, m_paintState == 1);
+    emit stepsEdited();
     if (m_paintState == 1 && !a.engine().isPlaying()) {
         const int key = defaultKey(trackId);
         a.engine().liveNote(trackId, key, 0.8f, true);
@@ -492,6 +518,7 @@ void SequencerView::canvasMove(QMouseEvent* e) {
     setCursor(pos.x() < scrollX + HEADER_W || rowAt(pos.y()) < 0 ? Qt::ArrowCursor : Qt::PointingHandCursor);
     if (m_paintState < 0) return;
     m_changed |= setStep(m_paintRow, stepAt(pos.x()), m_paintState == 1);
+    emit stepsEdited();
     update();
 }
 
@@ -556,6 +583,7 @@ bool SequencerView::canvasWheel(QWheelEvent* e) {
     }
     if (!changed) return false;   // scroll instead
     update();
+    emit stepsEdited();
     a.commit(QStringLiteral("Velocity"));
     return true;
 }

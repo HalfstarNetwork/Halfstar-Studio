@@ -1,0 +1,189 @@
+#include "StepGraph.h"
+#include "core/App.h"
+#include "core/StepTools.h"
+#include "ui/TrackActions.h"
+
+#include <QMenu>
+#include <QSettings>
+#include <cmath>
+
+namespace halfstar {
+
+static constexpr int kPitchRange = 24;    // semitones up and down
+static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
+
+StepGraph::StepGraph(QQuickItem* parent) : CrispItem(parent) {
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
+    setAntialiasing(true);
+    m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 2);
+    auto& a = App::get();
+    connect(&a, &App::projectChanged, this, [this] { update(); emit trackChanged(); });
+    connect(&a, &App::notesChanged, this, [this] { update(); });
+    connect(&a, &App::trackSelected, this, [this] { update(); emit trackChanged(); });
+    connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
+}
+
+void StepGraph::setView(SequencerView* v) {
+    if (v == m_view) return;
+    m_view = v;
+    if (v) {
+        connect(v, &CanvasItem::scrollChanged, this, [this] { update(); });
+        connect(v, &SequencerView::stepsEdited, this, [this] { update(); });
+    }
+    emit viewChanged();
+}
+
+void StepGraph::setMode(int m) {
+    if (m == m_mode) return;
+    m_mode = m;
+    QSettings().setValue("sequencer/graph", m);
+    emit modeChanged();
+    update();
+}
+
+QString StepGraph::track() const {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Track* t = a.project().track(a.selectedTrack());
+    return t && t->isInstrument() ? t->name : QString();
+}
+
+double StepGraph::valueOf(const Note& n, int root) const {
+    if (m_mode == 1) return std::clamp((n.key - root) / double(2 * kPitchRange) + 0.5, 0.0, 1.0);
+    if (m_mode == 2) {
+        int i = 0;
+        while (i < 5 && kRolls[i] < n.roll) ++i;
+        return (i + 1) / 6.0;
+    }
+    return n.velocity;
+}
+
+void StepGraph::paint(QPainter* pp) {
+    QPainter& p = *pp;
+    const auto& t = Theme::c();
+    const double left = SequencerView::HEADER_W;
+    crisp::fill(p, QRectF(left, 0, width() - left, height()), t.field);
+    if (!m_view) return;
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Track* tr = a.project().track(a.selectedTrack());
+    if (!tr || !tr->isInstrument()) return;
+    p.setClipRect(QRectF(left, 0, width() - left, height()));
+    const double top = 8, h = height() - 14;
+    if (m_mode == 1) crisp::hline(p, top + h / 2, left, width(), t.gridMajor);
+    else for (int i = 1; i < 4; ++i) crisp::hline(p, top + h * i / 4, left, width(), t.gridMinor);
+    const int root = defaultKey(tr->id);
+    p.setFont(Theme::uiFont(7.5));
+    for (int s = 0; s < m_view->steps(); ++s) {
+        const double x = m_view->stepX(s) - m_view->scrollX, w = m_view->stepW() - 3;
+        if (x + w < left || x > width()) continue;
+        if (s % 4 == 0) crisp::vline(p, x - 4, 0, height(), t.gridMinor);
+        Note n;
+        if (!m_view->readStep(tr->id, s, &n)) {
+            crisp::fill(p, QRectF(x, top + h - 2, w, 2), t.stepOff);
+            continue;
+        }
+        const double v = valueOf(n, root), y = top + (1 - v) * h;
+        const QRectF bar = m_mode == 1 ? QRectF(x, std::min(y, top + h / 2), w, std::max(2.0, std::abs(y - top - h / 2))) : QRectF(x, y, w, top + h - y);
+        QColor body = tr->color;
+        body.setAlpha(110);
+        crisp::fill(p, bar, body);
+        crisp::fill(p, QRectF(x, y - 1.5, w, 3), tr->color);
+        const QString label = m_mode == 1 ? noteName(n.key) : m_mode == 2 ? (n.roll > 1 ? QStringLiteral("×%1").arg(n.roll) : QString()) : QString();
+        if (!label.isEmpty()) {
+            p.setPen(t.text);
+            p.drawText(QRectF(x - 6, y < 18 ? y + 3 : y - 15, w + 12, 12), Qt::AlignCenter, label);
+        }
+    }
+}
+
+void StepGraph::edit(const QPointF& pt, bool reset) {
+    if (!m_view || pt.x() < SequencerView::HEADER_W) return;
+    auto& a = App::get();
+    const int track = a.selectedTrack(), step = m_view->stepAt(pt.x() + m_view->scrollX);
+    if (step < 0) return;
+    const double v = std::clamp(1.0 - (pt.y() - 8) / (height() - 14), 0.0, 1.0);
+    const int root = defaultKey(track);
+    QString text;
+    const bool done = m_view->editStep(track, step, [&](Note& n) {
+        if (m_mode == 1) {
+            const int key = reset ? root : root + int(std::round((v - 0.5) * 2 * kPitchRange));
+            n.key = std::clamp(key, 0, 127);
+            text = noteName(n.key);
+        } else if (m_mode == 2) {
+            n.roll = reset ? 1 : kRolls[std::clamp(int(v * 6), 0, 5)];
+            text = QStringLiteral("Roll ×%1").arg(n.roll);
+        } else {
+            n.velocity = reset ? 0.8f : std::max(0.05f, float(v));
+            text = QStringLiteral("Velocity %1 %").arg(int(n.velocity * 100));
+        }
+    });
+    if (!done) return;
+    m_changed = true;
+    emit a.statusMessage(text);
+    update();
+    m_view->update();
+}
+
+void StepGraph::mousePressEvent(QMouseEvent* e) { m_changed = false; e->accept(); edit(e->position(), e->button() == Qt::RightButton); }
+void StepGraph::mouseMoveEvent(QMouseEvent* e) { edit(e->position(), e->buttons() & Qt::RightButton); }
+void StepGraph::mouseReleaseEvent(QMouseEvent*) {
+    if (!m_changed) return;
+    m_changed = false;
+    emit App::get().notesChanged(0);
+    App::get().commit(m_mode == 1 ? QStringLiteral("Step pitch") : m_mode == 2 ? QStringLiteral("Step rolls") : QStringLiteral("Velocity"));
+}
+
+// Edits of the whole row
+void StepGraph::showToolsMenu() {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    if (this->track().isEmpty()) return;
+    static std::vector<Note> clipboard;
+    static int clipboardLength = 0;
+    auto apply = [track](const QString& label, const std::function<void(Pattern&)>& fn) {
+        auto& a = App::get();
+        const int clip = a.clipForSection(track, true);
+        {
+            auto g = a.project().lock();
+            const Clip* c = a.project().clip(clip);
+            Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;
+            if (!p) return;
+            fn(*p);
+        }
+        emit a.notesChanged(0);
+        a.commit(label);
+    };
+    QMenu m;
+    const int key = defaultKey(track);
+    for (const auto& [name, every] : { std::pair("Fill every 2 steps", 2), std::pair("Fill every 4 steps", 4), std::pair("Fill every 8 steps", 8), std::pair("Fill every step", 1) })
+        m.addAction(QString::fromLatin1(name), [=] { apply(QStringLiteral("Fill steps"), [=](Pattern& p) { steps::fill(p, every, key); }); });
+    m.addSeparator();
+    m.addAction(QStringLiteral("Shift left"), [=] { apply(QStringLiteral("Shift steps"), [](Pattern& p) { steps::shift(p, -1); }); });
+    m.addAction(QStringLiteral("Shift right"), [=] { apply(QStringLiteral("Shift steps"), [](Pattern& p) { steps::shift(p, 1); }); });
+    m.addAction(QStringLiteral("Reverse"), [=] { apply(QStringLiteral("Reverse steps"), [](Pattern& p) { steps::reverse(p); }); });
+    m.addSeparator();
+    static unsigned seed = 1;
+    m.addAction(QStringLiteral("Humanize velocity"), [=] { apply(QStringLiteral("Humanize"), [](Pattern& p) { steps::humanize(p, 0.12f, ++seed); }); });
+    m.addAction(QStringLiteral("Accent the beats"), [=] { apply(QStringLiteral("Accent"), [](Pattern& p) { steps::accent(p, 4); }); });
+    m.addAction(QStringLiteral("Crescendo"), [=] { apply(QStringLiteral("Crescendo"), [](Pattern& p) { steps::ramp(p, true); }); });
+    m.addAction(QStringLiteral("Decrescendo"), [=] { apply(QStringLiteral("Decrescendo"), [](Pattern& p) { steps::ramp(p, false); }); });
+    m.addSeparator();
+    m.addAction(QStringLiteral("Copy the row"), [=] {
+        auto& a = App::get();
+        const int clip = a.clipForSection(track, false);
+        auto g = a.project().lock();
+        const Clip* c = a.project().clip(clip);
+        if (const Pattern* p = c ? a.project().pattern(c->patternId) : nullptr) { clipboard = p->notes; clipboardLength = p->length; }
+    });
+    m.addAction(QStringLiteral("Paste the row"), [=] {
+        apply(QStringLiteral("Paste row"), [](Pattern& p) {
+            p.notes.clear();
+            for (Note n : clipboard) for (int at = n.start; at < p.length; at += std::max(TICKS_PER_STEP, clipboardLength)) { n.start = at; p.notes.push_back(n); }
+        });
+    })->setEnabled(clipboardLength > 0);
+    m.addAction(QStringLiteral("Clear the row"), [=] { apply(QStringLiteral("Clear row"), [](Pattern& p) { p.notes.clear(); }); });
+    m.exec(QCursor::pos());
+}
+
+} // namespace halfstar

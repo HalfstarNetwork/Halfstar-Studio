@@ -71,6 +71,8 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; Layout.topMargin: 10; implicitHeight: 1; color: Theme.border; visible: !Mixer.isMaster }
 
+        Spectrum { Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
         // Effect chain
         RowLayout {
             Layout.fillWidth: true

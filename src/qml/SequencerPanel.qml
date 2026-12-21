@@ -9,6 +9,7 @@ Rectangle {
     color: Theme.panel
     onVisibleChanged: if (visible) seq.forceActiveFocus()   // its keys work at once
 
+    property bool graph: Prefs.value("sequencer/showGraph", true) !== "false" && Prefs.value("sequencer/showGraph", true) !== false
     TrackList { id: tracks }
 
     ColumnLayout {
@@ -37,6 +38,11 @@ Rectangle {
                 T.ToolTip.visible: hovered
                 T.ToolTip.delay: 600
                 T.ToolTip.text: "Fills the whole kit with a drum groove, by style"
+            }
+            HIconButton {
+                iconName: "bands"; checkable: true; checked: panel.graph
+                tip: "Velocity, pitch and rolls of the selected row"
+                onClicked: { panel.graph = checked; Prefs.setValue("sequencer/showGraph", checked) }
             }
             HButton {
                 text: "Clear"
@@ -73,6 +79,29 @@ Rectangle {
                 onPositionChanged: (drag) => seq.dragHover(drag.x, drag.y, true)
                 onExited: seq.dragHover(0, 0, false)
                 onItemsDropped: (items, x, y) => seq.dropItems(items, x, y)
+            }
+        }
+        // Graph of the selected row
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: panel.graph ? 118 : 0
+            visible: panel.graph && !seq.empty
+            Rectangle { width: seq.leftMargin; height: parent.height; color: Theme.panel }
+            StepGraph { id: graph; anchors.fill: parent; view: seq }
+            Rectangle { width: parent.width; height: 1; color: Theme.border }
+            Column {
+                x: 12; y: 10
+                width: seq.leftMargin - 22
+                spacing: 8
+                Text { width: parent.width; elide: Text.ElideRight; text: graph.track; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
+                Row {
+                    spacing: 4
+                    Repeater {
+                        model: ["Velocity", "Pitch", "Roll"]
+                        FilterChip { text: modelData; checked: graph.mode === index; onClicked: graph.mode = index }
+                    }
+                }
+                HButton { text: "Row tools"; iconName: "gear"; implicitHeight: 24; onClicked: graph.showToolsMenu() }
             }
         }
         CanvasFooter { Layout.fillWidth: true; canvas: seq }

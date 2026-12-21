@@ -5,6 +5,9 @@
 #include "CanvasItem.h"
 #include "TrackReorder.h"
 
+#include "core/Project.h"
+
+#include <functional>
 #include <vector>
 
 namespace halfstar {
@@ -42,7 +45,14 @@ public:
     Q_INVOKABLE void dragHover(qreal viewX, qreal viewY, bool active);
     Q_INVOKABLE void dropItems(const QStringList& items, qreal viewX, qreal viewY);
 
+    // Steps of a row, for the graph below. False when there is no note there.
+    int steps() const;
+    int stepAt(double x) const;
+    bool readStep(int track, int step, Note* out) const;
+    bool editStep(int track, int step, const std::function<void(Note&)>& fn);
+
 signals:
+    void stepsEdited();
     void sectionChanged();
 
 protected:
@@ -63,8 +73,6 @@ private:
     void reload();
     int m_playStep = -1;
     int playStep() const;
-    int steps() const;
-    int stepAt(double x) const;
     int rowAt(double y) const;
     bool setStep(int row, int step, bool on);
     void paintHeaders(QPainter& p);

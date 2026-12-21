@@ -13,6 +13,7 @@ set(HALFSTAR_SOURCES
     core/Arranging.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/StepTools.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
@@ -34,6 +35,8 @@ set(HALFSTAR_SOURCES
     quick/SectionController.cpp
     quick/TrackReorder.cpp
     quick/SequencerView.cpp
+    quick/StepGraph.cpp
+    quick/SpectrumItem.cpp
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp

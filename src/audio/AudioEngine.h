@@ -7,6 +7,7 @@
 #include <QObject>
 #include <QString>
 #include <array>
+#include <array>
 #include <atomic>
 #include <functional>
 #include <map>
@@ -93,6 +94,10 @@ public:
     // Metering (track id, MASTER_ID for the master)
     float trackPeak(int trackId, int side) const;
     float effectReduction(int uid) const;
+    // Signal of one track for the analyser (mono), the last SCOPE_SIZE samples at most
+    static constexpr int SCOPE_SIZE = 8192;
+    void setScope(int trackId) { m_scopeTrack = trackId; }
+    void readScope(float* out, int n) const;
 
     // Offline export of the whole song. Non-empty stemsDir => one WAV per track.
     struct ExportOptions {
@@ -132,6 +137,10 @@ private:
         std::atomic<float> reduction { 0.f };
     };
     // Notes of clips being heard, with the tick where they end
+    void writeScope(int trackId, const float* L, const float* R, int n);
+    std::atomic<int> m_scopeTrack { MASTER_ID };
+    std::atomic<unsigned> m_scopeAt { 0 };
+    std::array<std::atomic<float>, SCOPE_SIZE> m_scope {};
     struct SoundingNote { int track, key, tag; double off; };
     std::vector<SoundingNote> m_sounding;
     struct LiveEvent { int track; int key; float vel; bool on; };

@@ -23,6 +23,8 @@
 #include "quick/Controllers.h"
 #include "quick/PluginBrowser.h"
 #include "quick/SectionController.h"
+#include "quick/SpectrumItem.h"
+#include "quick/StepGraph.h"
 #include "core/ClipEditing.h"
 #include "core/Section.h"
 #include "quick/SequencerView.h"
@@ -471,6 +473,8 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::TrackLevels>("Halfstar.Core", 1, 0, "TrackLevels");
         qmlRegisterType<halfstar::SongOverview>("Halfstar.Core", 1, 0, "SongOverview");
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Clips", new halfstar::ClipController(&app));
+        qmlRegisterType<halfstar::StepGraph>("Halfstar.Core", 1, 0, "StepGraph");
+        qmlRegisterType<halfstar::SpectrumItem>("Halfstar.Core", 1, 0, "Spectrum");
         qmlRegisterType<halfstar::ArrangementView>("Halfstar.Core", 1, 0, "ArrangementView");
         qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");

@@ -527,6 +527,17 @@ float AudioEngine::trackPeak(int trackId, int side) const {
     return s < 0 ? 0.f : m_peaks[size_t(s)][size_t(side & 1)].load();
 }
 
+void AudioEngine::writeScope(int trackId, const float* L, const float* R, int n) {
+    if (trackId != m_scopeTrack.load(std::memory_order_relaxed)) return;
+    unsigned at = m_scopeAt.load(std::memory_order_relaxed);
+    for (int i = 0; i < n; ++i) m_scope[(at++) % SCOPE_SIZE].store((L[i] + R[i]) * 0.5f, std::memory_order_relaxed);
+    m_scopeAt.store(at, std::memory_order_release);
+}
+void AudioEngine::readScope(float* out, int n) const {
+    const unsigned at = m_scopeAt.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i) out[i] = m_scope[(at - unsigned(n) + unsigned(i)) % SCOPE_SIZE].load(std::memory_order_relaxed);
+}
+
 float AudioEngine::effectReduction(int uid) const {
     auto it = m_effects.find(uid);
     return it != m_effects.end() ? it->second->reduction.load() : 0.f;
@@ -894,12 +905,15 @@ void AudioEngine::processMixer(int n) {
         float* dr = m_bus[size_t(dest)][1].data();
         float pkL = 0, pkR = 0;
         for (int i = 0; i < n; ++i) {
-            const float l = L[i] * g * pl, r = R[i] * g * pr;
+            float l = L[i] * g * pl, r = R[i] * g * pr;
+            if (!std::isfinite(l)) l = 0;     // a plugin that misbehaves is not heard on the buses
+            if (!std::isfinite(r)) r = 0;
             oL[i] = l; oR[i] = r;
             dl[i] += l; dr[i] += r;
             pkL = std::max(pkL, std::abs(l));
             pkR = std::max(pkR, std::abs(r));
         }
+        writeScope(tr.id, oL, oR, n);
         for (const auto& sd : tr.sends) {
             const int target = slotOf(sd.target);
             const Track* tt = m_project.track(sd.target);
@@ -938,6 +952,7 @@ void AudioEngine::processMixer(int n) {
         pkL = std::max(pkL, std::abs(l));
         pkR = std::max(pkR, std::abs(r));
     }
+    writeScope(MASTER_ID, m_outL + m_outPos, m_outR + m_outPos, n);
     m_peaks[0][0] = std::max(pkL, m_peaks[0][0].load() * 0.92f);
     m_peaks[0][1] = std::max(pkR, m_peaks[0][1].load() * 0.92f);
 }
