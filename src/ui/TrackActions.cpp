@@ -1,4 +1,5 @@
 #include "TrackActions.h"
+#include "core/Chains.h"
 #include "core/Extensions.h"
 #include "core/Freeze.h"
 
@@ -120,19 +121,7 @@ int addEffectToTrack(int trackId, const QString& item) {
             emit a.statusMessage(QStringLiteral("“%1” already has %2 effects.").arg(t->name).arg(MAX_EFFECTS_PER_TRACK));
             return 0;
         }
-        if (e.type == EffectType::PitchCorrect) {
-            // Start in the project's key
-            e.params[PitchP::Key] = float(a.project().scaleRoot);
-            switch (a.project().scale) {
-            case ScaleType::Major: e.params[PitchP::Scale] = 1; break;
-            case ScaleType::Minor: e.params[PitchP::Scale] = 2; break;
-            case ScaleType::HarmonicMinor: e.params[PitchP::Scale] = 3; break;
-            case ScaleType::MinorPentatonic: e.params[PitchP::Scale] = 5; break;
-            case ScaleType::Dorian: e.params[PitchP::Scale] = 6; break;
-            case ScaleType::Phrygian: e.params[PitchP::Scale] = 7; break;
-            default: e.params[PitchP::Scale] = 0; break;
-            }
-        }
+        chains::tuneToProject(e, a.project());
         e.uid = a.project().newId();
         t->effects.push_back(e);
         ++a.project().structureVersion;

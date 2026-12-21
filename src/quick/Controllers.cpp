@@ -1,6 +1,7 @@
 #include "Controllers.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
+#include "core/Chains.h"
 #include "core/Freeze.h"
 #include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
@@ -287,6 +288,69 @@ void MixerController::showAddEffectMenu() {
         const auto& d = fxs[names.indexOf(pick)];
         addEffectItem(QStringLiteral("vst3fx:%1|%2").arg(d.path, d.name));
     });
+    menu.exec(QCursor::pos());
+}
+
+// Effects copied from a track, to be pasted on another
+static QJsonObject s_copiedChain;
+
+static void applyChain(const QString& name, const std::vector<EffectSlot>& effects, const QStringList& missing, bool replace) {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    int added;
+    { auto g = a.project().lock(); added = chains::apply(a.project(), track, effects, replace); }
+    a.notifyChanged(true);
+    a.commit(name);
+    QString said = added < int(effects.size()) ? QStringLiteral("Only %1 effects fit on this track.").arg(added) : QString();
+    if (!missing.isEmpty()) said += QStringLiteral(" Not installed, or turned off: %1.").arg(missing.join(QStringLiteral(", ")));
+    if (!said.isEmpty()) emit a.statusMessage(said.trimmed());
+}
+
+void MixerController::showChainMenu() {
+    auto& a = App::get();
+    a.engine().storePluginStates();
+    std::vector<EffectSlot> own;
+    { auto g = a.project().lock(); if (const Track* t = a.project().track(a.selectedTrack())) own = t->effects; }
+    QMenu menu;
+    QMap<QString, QMenu*> types;
+    const auto all = chains::list();
+    for (const auto& c : all) {
+        QMenu*& sub = types[c.type];
+        if (!sub) sub = menu.addMenu(menuText(c.type));
+        QMenu* target = own.empty() ? sub : sub->addMenu(menuText(c.name));
+        const auto use = [c](bool replace) {
+            QStringList missing;
+            const auto effects = chains::load(c, &missing);
+            applyChain(QStringLiteral("Chain “%1”").arg(c.name), effects, missing, replace);
+        };
+        if (own.empty()) target->addAction(menuText(c.name), [use] { use(true); });
+        else {
+            target->addAction(QStringLiteral("Replace the effects"), [use] { use(true); });
+            target->addAction(QStringLiteral("Add after them"), [use] { use(false); });
+        }
+        if (!c.factory && !own.empty()) {
+            target->addSeparator();
+            target->addAction(QStringLiteral("Delete this chain"), [c] {
+                if (QMessageBox::question(nullptr, QStringLiteral("Delete the chain"), QStringLiteral("Move “%1” to the recycle bin?").arg(c.name)) == QMessageBox::Yes) chains::remove(c);
+            });
+        }
+    }
+    menu.addSeparator();
+    menu.addAction(QStringLiteral("Save this chain…"), [own] {
+        bool ok = false;
+        const QString name = QInputDialog::getText(nullptr, QStringLiteral("Save the chain"), QStringLiteral("Name:"), QLineEdit::Normal, {}, &ok).trimmed();
+        if (!ok || name.isEmpty()) return;
+        if (chains::exists(name) && QMessageBox::question(nullptr, QStringLiteral("Save the chain"), QStringLiteral("“%1” exists already. Replace it?").arg(name)) != QMessageBox::Yes) return;
+        QString error;
+        if (chains::save(name, own, &error)) emit App::get().statusMessage(QStringLiteral("Chain “%1” saved: find it in this menu, on any track.").arg(name));
+        else QMessageBox::warning(nullptr, QStringLiteral("Save the chain"), error);
+    })->setEnabled(!own.empty());
+    menu.addAction(QStringLiteral("Copy the effects"), [own] { s_copiedChain = chains::toJson(own); })->setEnabled(!own.empty());
+    menu.addAction(QStringLiteral("Paste the effects"), [] {
+        QStringList missing;
+        const auto effects = chains::fromJson(s_copiedChain, &missing);
+        applyChain(QStringLiteral("Paste effects"), effects, missing, false);
+    })->setEnabled(!s_copiedChain.isEmpty());
     menu.exec(QCursor::pos());
 }
 

@@ -1,13 +1,19 @@
 #include "PluginSelfTest.h"
+#include "core/Chains.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "vst/PluginHost.h"
 
 #include <QElapsedTimer>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <set>
 
 namespace halfstar {
 
@@ -156,6 +162,44 @@ int runPluginSelfTest() {
             report(r.finite && r.rms > 0.002f && r.peak < 4.f && std::abs(r.dc) < 0.05f && r.load < 0.9, kind + QStringLiteral(" / ") + p.name, r);
         }
     };
+    // Effect chains: ours name effects and settings that exist, and come back the same once saved
+    {
+        const auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+        bool ok = true;
+        int count = 0;
+        for (const auto& c : chains::list()) {
+            if (!c.factory) continue;
+            ++count;
+            QStringList missing;
+            const auto effects = chains::load(c, &missing);
+            QFile f(c.path);
+            const QJsonArray written = f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object()["effects"].toArray() : QJsonArray();
+            bool good = missing.isEmpty() && !effects.empty() && qsizetype(effects.size()) == written.size();
+            for (qsizetype i = 0; good && i < written.size(); ++i) {
+                const QJsonObject values = written[i].toObject()["values"].toObject();
+                const auto& infos = effectParams(effects[size_t(i)].type);
+                for (auto it = values.begin(); it != values.end(); ++it) {
+                    const auto p = std::find_if(infos.begin(), infos.end(), [&](const ParamInfo& x) { return x.name == it.key(); });
+                    // the setting exists, and the value is within its limits
+                    good &= p != infos.end() && std::abs(effects[size_t(i)].params[size_t(p - infos.begin())] - float(it->toDouble())) < 0.01f * std::max(1.f, std::abs(float(it->toDouble())));
+                    if (!good) { fprintf(stderr, "     %s: %s\n", qPrintable(c.name), qPrintable(it.key())); break; }
+                }
+            }
+            const auto again = chains::fromJson(chains::toJson(effects));
+            good &= again.size() == effects.size();
+            for (size_t i = 0; good && i < again.size(); ++i)
+                for (size_t k = 0; k < again[i].params.size(); ++k) good &= std::abs(effectParams(again[i].type)[k].toNorm(again[i].params[k]) - effectParams(effects[i].type)[k].toNorm(effects[i].params[k])) < 1e-4f;
+            ok &= good;
+        }
+        check(ok && count >= 10, "effect chains");
+        Project p;
+        const int track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+        std::vector<EffectSlot> many(20, chains::load(chains::list().front()).front());
+        check(chains::apply(p, track, many, false) == 20 && chains::apply(p, track, many, false) == 12 && chains::apply(p, track, many, true) == 20, "a chain respects the room of a track");
+        std::set<int> ids;
+        for (const auto& e : p.track(track)->effects) ids.insert(e.uid);
+        check(ids.size() == 20, "each effect of a chain has its id");
+    }
     for (const auto t : nativeInstruments()) check(nativeProvides(t), presets::kindFor(t), instrumentParams(t), true);
     for (const auto t : nativeEffects()) check(nativeProvides(t), presets::kindFor(t), effectParams(t), false);
     fprintf(stderr, failures ? "SELFTEST FAILED (%d)\n" : "SELFTEST OK\n", failures);

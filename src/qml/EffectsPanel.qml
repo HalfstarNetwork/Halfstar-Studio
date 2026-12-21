@@ -95,6 +95,7 @@ Rectangle {
             Layout.margins: 8
             spacing: 2
             HButton { text: "Effect"; iconName: "plus"; tip: "Add an effect\nEffects are applied from top to bottom"; flat: true; onClicked: Mixer.showAddEffectMenu() }
+            HButton { text: "Chains"; iconName: "link"; tip: "Effect chains\nReady-made effects for a voice, drums, a bass or the master, and your own. Also copies the effects of a track to another"; flat: true; onClicked: Mixer.showChainMenu() }
             Item { Layout.fillWidth: true }
             Text { text: Mixer.effects.length + " / " + Mixer.maxEffects; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim; Layout.rightMargin: 6 }
         }

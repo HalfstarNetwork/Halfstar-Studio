@@ -26,6 +26,7 @@ set(HALFSTAR_SOURCES
     core/Extensions.cpp
     core/Arranging.cpp
     core/Automation.cpp
+    core/Chains.cpp
     core/ClipEditing.cpp
     core/Section.cpp
     core/Sampling.cpp

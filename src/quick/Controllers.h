@@ -70,6 +70,7 @@ public:
     // Loudness of the master since the song was started: { now, song, peak } in plain text, "–" for silence
     Q_INVOKABLE QVariantMap loudness() const;
     Q_INVOKABLE void showAddEffectMenu();
+    Q_INVOKABLE void showChainMenu();       // saved chains, copy and paste
     Q_INVOKABLE void addEffectItem(const QString& item);   // from the Browser
     Q_INVOKABLE void moveEffect(int uid, int delta);
     Q_INVOKABLE void removeEffect(int uid);
