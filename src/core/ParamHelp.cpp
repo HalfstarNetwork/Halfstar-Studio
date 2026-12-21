@@ -15,6 +15,12 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Gain", "Volume, in decibels" },
         { "Width", "From mono to very wide in stereo" },
         { "Mono below", "Keeps the bass in the centre under this frequency, so it hits everywhere" },
+        // LFO and macros
+        { "Shape/LFO", "The way the setting moves" },
+        { "Rate/LFO", "How long a cycle lasts, in time with the song" },
+        { "Depth/LFO", "How far the setting moves around its value. Below zero, it starts downwards" },
+        { "Phase/LFO", "Where in the cycle the song starts" },
+        { "Macro", "Moves every setting it is linked to" },
         // envelope
         { "Attack", "Time to reach full volume: short for a punchy start, long to swell in" },
         { "Decay", "Time to fall after the start of the note" },
@@ -159,7 +165,8 @@ QString paramHelp(const QString& name, const QString& group) {
         return band.value(name.section(QLatin1Char(' '), 0, -2));
     }
     if (group == QStringLiteral("Slicer") && name != QStringLiteral("Slicing")) return {};
-    return help.value(name);
+    // "Shape/LFO": the same word means something else in this group
+    return help.value(name + QLatin1Char('/') + group, help.value(name));
 }
 
 } // namespace halfstar

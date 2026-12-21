@@ -29,7 +29,9 @@
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
 #include "quick/CommunityController.h"
+#include "quick/ControlController.h"
 #include "quick/Controllers.h"
+#include "quick/LfoItem.h"
 #include "quick/ProjectFilesController.h"
 #include "quick/ShareController.h"
 #include "quick/ShortcutController.h"
@@ -513,6 +515,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Hints", new halfstar::Hints(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Params", new halfstar::ParamBridge(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Control", new halfstar::ControlController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
         auto* plugins = new halfstar::PluginsController(studio);
@@ -528,6 +531,7 @@ int main(int argc, char* argv[]) {
         // --look <name>: start with a style (screenshots; Qt itself uses --style)
         if (const int si = int(args.indexOf(QStringLiteral("--look"))); si > 0 && si + 1 < args.size()) looks->setStyle(args[si + 1]);
         qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
+        qmlRegisterType<halfstar::LfoItem>("Halfstar.Core", 1, 0, "LfoGraph");
         qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
         qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
         qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");

@@ -75,6 +75,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a.engine(), &AudioEngine::transportChanged, this, &Studio::transportChanged);
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] { setStatus(QStringLiteral("Recording added to the audio track.")); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
+    connect(&a, &App::controlRequested, this, [this] { emit panelRequested(QStringLiteral("control")); });
     connect(&a, &App::instrumentRequested, this, [this](int id) {
         auto& p = App::get().project();
         QString name;
