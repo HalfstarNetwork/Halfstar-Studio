@@ -1,5 +1,5 @@
 #pragma once
-// Looks (styles): built-in "Modern" and "Analog", plus the user's own styles,
+// Looks (styles): built-in "Modern", "Analog" and "Glass", plus the user's own styles,
 // written as small .qml files in Music/Halfstar Studio/Styles:
 //
 //     import Halfstar.Style 1.0
@@ -28,6 +28,7 @@ class StyleSpec : public QObject {
     Q_PROPERTY(QString knobSkirt MEMBER knobSkirt)
     Q_PROPERTY(QString knobIndicator MEMBER knobIndicator)
     Q_PROPERTY(QString faderCap MEMBER faderCap)
+    Q_PROPERTY(bool glass MEMBER glass)           // rounder controls, translucent menus and windows
     // palette overrides (leave unset to keep the light/dark colours)
     Q_PROPERTY(QString accent MEMBER accent)
     Q_PROPERTY(QString window MEMBER window)
@@ -45,6 +46,7 @@ public:
     QString knob = QStringLiteral("flat"), fader = QStringLiteral("flat"), slider = QStringLiteral("flat");
     // colours are written as text ("#ff9f1a", "orange"): style files need no other import
     QString knobCap, knobSkirt, knobIndicator, faderCap;
+    bool glass = false;
     QString accent, window, panel, panelAlt, field, border, text, textDim, control, menu;
 };
 
@@ -53,11 +55,13 @@ class LookManager : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString current READ current NOTIFY changed)
     Q_PROPERTY(QString slider READ slider NOTIFY changed)          // how HSlider draws: "flat" | "analog"
+    Q_PROPERTY(bool glass READ glass NOTIFY changed)
     Q_PROPERTY(QVariantList styles READ styles NOTIFY listChanged)  // [{name, description, file, builtIn}]
 public:
     explicit LookManager(QObject* parent = nullptr);
     QString current() const;
     QString slider() const;
+    bool glass() const;
     QVariantList styles() const { return m_styles; }
 
     static QString stylesDir();

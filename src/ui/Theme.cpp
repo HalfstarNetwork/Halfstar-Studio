@@ -97,28 +97,27 @@ QColor Theme::accentColor(const QString& name, bool dark) {
     return dark ? QColor("#0a84ff") : QColor("#007aff");
 }
 
-// Floating popups (menus, pop-up lists): rounded corners. On Windows 11 the
-// system rounds them and keeps the shadow; elsewhere they are drawn translucent.
+// Floating popups (menus, pop-up lists, tooltips): the style sheet draws them with round corners,
+// so their window is transparent. Windows only allows it without a frame and without its own
+// shadow, which is square; its rounding is turned off, as it is not the same as ours.
 class PopupStyler : public QObject {
 public:
     using QObject::QObject;
     static bool isPopup(QWidget* w) {
-        return qobject_cast<QMenu*>(w) || w->inherits("QComboBoxPrivateContainer");
+        return qobject_cast<QMenu*>(w) || w->inherits("QComboBoxPrivateContainer") || w->inherits("QTipLabel");
     }
     bool eventFilter(QObject* o, QEvent* e) override {
         if (!o->isWidgetType()) return false;
         auto* w = static_cast<QWidget*>(o);
-        if (e->type() == QEvent::Polish && isPopup(w)) {
-#ifdef _WIN32
-            Q_UNUSED(w);
-#else
+        if (e->type() == QEvent::Polish && isPopup(w) && w->isWindow() && !w->isVisible()) {
+            constexpr Qt::WindowFlags bare = Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint;
+            if ((w->windowFlags() & bare) != bare) w->setWindowFlags(w->windowFlags() | bare);
             w->setAttribute(Qt::WA_TranslucentBackground);
-#endif
         }
 #ifdef _WIN32
         if (e->type() == QEvent::Show && isPopup(w)) {
-            DWORD pref = 3; // DWMWCP_ROUNDSMALL
-            DwmSetWindowAttribute(reinterpret_cast<HWND>(w->winId()), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &pref, sizeof(pref));
+            const DWORD square = 1; // DWMWCP_DONOTROUND
+            DwmSetWindowAttribute(reinterpret_cast<HWND>(w->winId()), 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &square, sizeof(square));
         }
 #endif
         return false;
@@ -548,6 +547,10 @@ ads--CTitleBarButton:hover { background: %hover%; }
     s.replace("%textDim%", c.textDim.name());
     s.replace("%text%", c.text.name());
     s.replace("%accent%", c.accent.name());
+    if (m_look.glass) {     // rounder menus
+        s.replace(QStringLiteral("border-radius: 9px"), QStringLiteral("border-radius: 13px"));
+        s.replace(QStringLiteral("margin: 0 5px; border-radius: 5px"), QStringLiteral("margin: 0 5px; border-radius: 8px"));
+    }
     return s;
 }
 

@@ -42,7 +42,7 @@ struct ThemeColors {
 
 // A "look" on top of the light/dark palette: how knobs, faders and sliders are
 // drawn (flat or analog, like real hardware) and optional colour overrides.
-// Built-in looks: "Modern" (flat) and "Analog"; users add their own as .qml files.
+// Built-in looks: "Modern" (flat), "Analog" and "Glass"; users add their own as .qml files.
 struct Look {
     QString name = QStringLiteral("Modern");
     QString knob = QStringLiteral("flat");     // "flat" or "analog"
@@ -50,6 +50,7 @@ struct Look {
     QString slider = QStringLiteral("flat");
     QColor knobCap, knobSkirt, knobIndicator, faderCap;   // invalid = default of the look
     QMap<QString, QColor> colors;                         // palette overrides: "accent", "panel", "window"...
+    bool glass = false;                                   // rounder controls, translucent menus and windows
     bool analogKnob() const { return knob == QStringLiteral("analog"); }
     bool analogFader() const { return fader == QStringLiteral("analog"); }
 };
