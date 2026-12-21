@@ -29,6 +29,7 @@ set(HALFSTAR_SOURCES
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
+    audio/Loudness.cpp
     audio/Routing.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp

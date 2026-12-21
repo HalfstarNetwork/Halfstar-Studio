@@ -1,6 +1,7 @@
 #pragma once
 // Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
+#include "Loudness.h"
 #include "Routing.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
@@ -106,8 +107,23 @@ public:
         int bits = 24;
         int mp3Kbps = 320;
         double tailSeconds = 2.0;
+        enum class Part { Song, Section, SeamlessSection };
+        Part part = Part::Song;     // SeamlessSection: ends as it begins, tails included, to be looped
+        // Level of the file (not of the stems): as mixed, the highest peak at -1 dB, or a loudness in LUFS
+        enum class Level { AsMixed, Peak, Loudness };
+        Level level = Level::AsMixed;
+        float lufs = -14.f;
     };
-    bool exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error);
+    struct ExportReport {           // about the exported file
+        float lufs = Loudness::SILENCE, truePeak = Loudness::SILENCE;
+        float gain = 0.f;           // dB, applied to reach the level
+        bool heldByPeaks = false;   // the loudness could not be reached without clipping
+    };
+    bool exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error, ExportReport* report = nullptr);
+
+    // Loudness of the master since the song was started
+    struct LoudnessNow { float shortTerm, integrated, truePeak; };
+    LoudnessNow loudness() const { return { m_loudShort.load(), m_loudSong.load(), m_loudPeak.load() }; }
 
     // Called from the audio callbacks
     void audioCallback(float* out, int frames);
@@ -173,6 +189,11 @@ private:
     std::atomic<double> m_position { 0.0 };
     std::atomic<bool> m_offline { false };
     bool m_exporting = false;              // song export: no looping
+    bool m_exportingLoop = false;          // ... but for a section exported as a seamless loop
+    Loudness m_loudness;                   // audio thread
+    std::atomic<float> m_loudShort { Loudness::SILENCE }, m_loudSong { Loudness::SILENCE }, m_loudPeak { Loudness::SILENCE };
+    int m_loudWait = 0;
+    float m_loudnessRate = 0;
     double m_cutAt = -1;                   // loop end while collecting the last events before a wrap
     bool m_metronome = false;
     double m_metroPhase = 0, m_metroEnv = 0, m_metroFreq = 1000;

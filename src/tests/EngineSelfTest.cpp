@@ -225,6 +225,74 @@ int runEngineSelfTest() {
         for (const QString& s : stems) ok &= position(QDir(opt.stemsDir).filePath(s)) == 1000;
         b.check(ok, "stems line up with each other");
     }
+    // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
+    {
+        const auto sine = [](double hz, double gain, double phase, int frames, int rate) {
+            std::vector<float> x(size_t(frames), 0.f);
+            for (int i = 0; i < frames; ++i) x[size_t(i)] = float(gain * std::sin(2 * M_PI * hz * i / rate + phase));
+            return x;
+        };
+        for (const int rate : { 44100, 48000, 96000 }) {
+            Loudness m;
+            m.prepare(float(rate));
+            const auto x = sine(1000, std::pow(10.0, -23 / 20.0), 0, rate * 20, rate);
+            m.process(x.data(), x.data(), int(x.size()));
+            const auto quiet = sine(1000, std::pow(10.0, -40 / 20.0), 0, rate * 20, rate);     // 17 LU under: left out
+            m.process(quiet.data(), quiet.data(), int(quiet.size()));
+            b.check(std::abs(m.integrated() + 23.f) < 0.1f && std::abs(m.shortTerm() + 40.f) < 0.1f, qPrintable(QStringLiteral("loudness of a reference tone at %1 Hz").arg(rate)));
+        }
+        Loudness m;
+        m.prepare(48000);
+        const auto x = sine(12000, 0.5, M_PI / 4, 48000, 48000);        // samples at 0.354, peaks at 0.5
+        m.process(x.data(), x.data(), int(x.size()));
+        b.check(std::abs(m.truePeak() + 6.02f) < 0.2f, "true peak between the samples");
+    }
+    // Exporting the loop section, seamless loops, target level
+    {
+        Project& p = b.fresh();
+        const QString late = b.sound(QStringLiteral("late.wav"), 96000, [](int i) { return i >= 90000 && i < 94000 ? 0.4f * std::sin(float(i) * 0.1f) : 0.f; });
+        const int one = b.audioTrack(p, QStringLiteral("One"), late);
+        p.clips.back().start = 2 * TICKS_PER_BAR;
+        p.loopStart = 2 * TICKS_PER_BAR;
+        p.loopEnd = 3 * TICKS_PER_BAR;
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Delay;
+        e.params = defaultValues(effectParams(e.type));
+        p.track(one)->effects.push_back(e);
+        b.app.notifyChanged(true);
+        const auto render = [&](AudioEngine::ExportOptions opt, AudioEngine::ExportReport* report = nullptr) {
+            opt.wavPath = b.dir.filePath(QStringLiteral("part %1.wav").arg(p.newId()));
+            opt.bits = 32;
+            QString err;
+            const bool ok = b.app.engine().exportSong(opt, nullptr, &err, report);
+            const SamplePtr s = ok ? SampleCache::decodeFile(opt.wavPath, RATE) : nullptr;
+            return s ? s->left : Stereo();
+        };
+        using Options = AudioEngine::ExportOptions;
+        Options opt;
+        opt.part = Options::Part::Section;
+        const Stereo section = render(opt);
+        b.check(section.size() == 96000 + 2 * RATE && level(section, 0, 89000) < 1e-3f && level(section, 90000, 94000) > 0.2f && level(section, 96000, 150000) > 0.01f, "only the loop section is exported, with its tail");
+        opt.part = Options::Part::SeamlessSection;
+        const Stereo loop = render(opt);
+        bool ok = loop.size() == 96000;
+        for (size_t i = 0; ok && i < 60000; ++i) ok = std::abs(loop[i] - section[i] - section[i + 96000]) < 0.02f;
+        b.check(ok && level(loop, 0, 60000) > 0.01f, "a seamless loop starts with the tail of its end");
+
+        opt = {};
+        opt.level = Options::Level::Loudness;
+        opt.lufs = -30.f;
+        AudioEngine::ExportReport report;
+        render(opt, &report);
+        b.check(std::abs(report.lufs + 30.f) < 0.05f && !report.heldByPeaks, "the file has the loudness that was asked");
+        opt.lufs = -5.f;
+        const Stereo loud = render(opt, &report);
+        Loudness check;
+        check.prepare(RATE);
+        check.process(loud.data(), loud.data(), int(loud.size()));
+        b.check(report.heldByPeaks && std::abs(report.truePeak + 1.f) < 0.05f && std::abs(check.truePeak() + 1.f) < 0.05f, "and never goes over -1 dB");
+    }
     // Automation: shapes, and parameters that come back to their resting value
     {
         using namespace automation;

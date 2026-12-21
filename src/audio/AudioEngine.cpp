@@ -181,6 +181,8 @@ void AudioEngine::play() {
         if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.bpm * 4);
         else m_recording = true;
     }
+    m_loudness.reset();
+    m_loudShort = m_loudSong = m_loudPeak = Loudness::SILENCE;
     m_playing = true;
     emit transportChanged();
 }
@@ -512,6 +514,7 @@ void AudioEngine::syncRuntime() {
     for (auto& [uid, rt] : m_effects) latencies += rt->latency = rt->plugin ? rt->plugin->latency() : 0;
     std::vector<int> slotTracks { MASTER_ID };
     for (const auto& t : m_project.tracks) if (int(slotTracks.size()) < MAX_TRACKS) slotTracks.push_back(t.id);
+    if (m_loudnessRate != m_sr) { m_loudness.prepare(m_sr); m_loudnessRate = m_sr; }
     if (latencies > 0) while (m_history.size() < slotTracks.size()) {
         auto& h = m_history.emplace_back();
         for (auto& side : h) side.assign(HISTORY, 0.f);
@@ -650,7 +653,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     const bool running = m_playing && !countIn;
     if (running) {
         // The loop section is at least a bar long: no runaway looping
-        const bool loop = m_project.looping && !m_exporting;
+        const bool loop = m_exporting ? m_exportingLoop : m_project.looping;
         const double start = double(m_project.loopStart);
         const double end = std::max(start + TICKS_PER_BAR, double(m_project.loopEnd));
         if (loop && (t0 >= end || t0 < start)) t0 = start;
@@ -1031,6 +1034,15 @@ void AudioEngine::processMixer(int n) {
         pkR = std::max(pkR, std::abs(r));
     }
     m_historyAt += unsigned(n);
+    if (ti.playing && !m_exporting) {
+        m_loudness.process(m_outL + m_outPos, m_outR + m_outPos, n);
+        if ((m_loudWait -= n) <= 0) {           // ten times a second is enough to be read
+            m_loudWait = int(m_sr / 10);
+            m_loudShort = m_loudness.shortTerm();
+            m_loudSong = m_loudness.integrated();
+            m_loudPeak = m_loudness.truePeak();
+        }
+    }
     writeScope(MASTER_ID, m_outL + m_outPos, m_outR + m_outPos, n);
     m_peaks[0][0] = std::max(pkL, m_peaks[0][0].load() * 0.92f);
     m_peaks[0][1] = std::max(pkR, m_peaks[0][1].load() * 0.92f);
@@ -1045,42 +1057,76 @@ void AudioEngine::resetAllState() {
 }
 
 // ---------------------------------------------------------------------------
-// Offline export (the whole song, from bar 1 to the end of the last clip)
+// Offline export: the whole song, from bar 1 to the end of the last clip, or the loop section
 // ---------------------------------------------------------------------------
-bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error) {
+static void setLevel(std::vector<float>& L, std::vector<float>& R, float sampleRate, const AudioEngine::ExportOptions& opt, AudioEngine::ExportReport& report) {
+    constexpr float kHighest = -1.f;    // dBTP: room for what MP3 and streaming encoders add
+    Loudness meter;
+    meter.prepare(sampleRate);
+    meter.process(L.data(), R.data(), int(L.size()));
+    report.lufs = meter.integrated();
+    report.truePeak = meter.truePeak();
+    using Level = AudioEngine::ExportOptions::Level;
+    if (opt.level == Level::AsMixed || report.truePeak <= Loudness::SILENCE) return;
+    float gain = kHighest - report.truePeak;
+    if (opt.level == Level::Loudness) {
+        if (report.lufs <= Loudness::SILENCE) return;
+        report.heldByPeaks = opt.lufs - report.lufs > gain + 0.05f;
+        gain = std::min(gain, opt.lufs - report.lufs);
+    }
+    const float g = dbToGain(gain);
+    for (float& x : L) x *= g;
+    for (float& x : R) x *= g;
+    report.gain = gain;
+    report.lufs += gain;
+    report.truePeak += gain;
+}
+
+bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error, ExportReport* report) {
+    using Part = ExportOptions::Part;
     if (m_project.structureVersion != m_syncedVersion) syncRuntime();
     if (m_playing) stop();
     m_offline = true;
 
-    double totalTicks;
+    double startTick = 0, totalTicks;
     int slotCount;
+    const bool seamless = opt.part == Part::SeamlessSection;
     {
         auto g = m_project.lock();
         totalTicks = m_project.songLengthTicks();
-        if (totalTicks <= 0) totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd);
+        if (opt.part != Part::Song) {
+            startTick = m_project.loopStart;
+            totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
+        } else if (totalTicks <= 0) {
+            totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd);
+        }
         slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
         resetAllState();
         m_gains.fill({});
         m_exporting = true;
-        m_position = 0;
+        m_exportingLoop = seamless;
+        m_position = startTick;
         m_playing = true;
     }
     const double tps = m_project.bpm * PPQ / (60.0 * m_sr);
-    const long long musicFrames = (long long)(totalTicks / tps);
-    const long long totalFrames = musicFrames + (long long)(opt.tailSeconds * m_sr);
+    const long long musicFrames = std::llround(totalTicks / tps);
+    const long long totalFrames = musicFrames + (seamless ? 0 : (long long)(opt.tailSeconds * m_sr));
+    // A seamless loop is played twice, and the second time is kept: what rings after its end is
+    // heard at its beginning, as when it repeats
+    const long long before = seamless ? musicFrames : 0;
 
     std::vector<float> outL, outR;
-    outL.reserve(size_t(totalFrames)); outR.reserve(size_t(totalFrames));
+    outL.reserve(size_t(before + totalFrames)); outR.reserve(size_t(before + totalFrames));
     std::vector<std::vector<float>> stems;
     if (!opt.stemsDir.isEmpty()) stems.resize(size_t(slotCount) * 2);
 
     bool cancelled = false;
     long long done = 0, late = 0;   // late: what the plugins add before the first sample, left out below
-    while (done < totalFrames + late) {
-        const int n = int(std::min<long long>(1024, totalFrames + late - done));
+    while (done < before + totalFrames + late) {
+        const int n = int(std::min<long long>(1024, before + totalFrames + late - done));
         {
             auto g = m_project.lock();
-            if (done >= musicFrames && m_playing) {
+            if (!seamless && done >= musicFrames && m_playing) {
                 // End of the song: let the tails ring out (reverb, delay, releases)
                 m_playing = false;
                 for (auto& [id, rt] : m_instruments) {
@@ -1096,13 +1142,14 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         outL.insert(outL.end(), m_tmpL.begin(), m_tmpL.begin() + n);
         outR.insert(outR.end(), m_tmpR.begin(), m_tmpR.begin() + n);
         done += n;
-        if (progress && (done % (1024 * 32) < 1024) && !progress(double(done) / double(totalFrames + late))) { cancelled = true; break; }
+        if (progress && (done % (1024 * 32) < 1024) && !progress(double(done) / double(before + totalFrames + late))) { cancelled = true; break; }
     }
 
     {
         auto g = m_project.lock();
         m_playing = false;
         m_exporting = false;
+        m_exportingLoop = false;
         automation::release(m_project);
         m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
         resetAllState();
@@ -1111,12 +1158,14 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     if (cancelled) { if (error) *error = QStringLiteral("Export cancelled."); return false; }
 
     const auto onTime = [&](std::vector<float>& v, long long delay) {
-        v.erase(v.begin(), v.begin() + long(std::min<long long>(delay, (long long)v.size())));
+        v.erase(v.begin(), v.begin() + std::ptrdiff_t(std::min<long long>(before + delay, (long long)v.size())));
         v.resize(size_t(totalFrames), 0.f);
     };
     onTime(outL, late);
     onTime(outR, late);
     for (size_t s = 2; s < stems.size(); ++s) if (!stems[s].empty()) onTime(stems[s], m_routing.departure(int(s / 2)));
+    ExportReport own;
+    setLevel(outL, outR, m_sr, opt, report ? *report : own);
 
     const int frames = int(outL.size());
     if (!opt.wavPath.isEmpty() && !SampleCache::writeWav(opt.wavPath, outL.data(), outR.data(), frames, int(m_sr), opt.bits, error))
