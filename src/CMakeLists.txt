@@ -14,6 +14,7 @@ set(HALFSTAR_SOURCES
     net/Archive.cpp
     net/Registry.cpp
     core/NativePlugins.cpp
+    tests/EngineSelfTest.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
     tests/StressSelfTest.cpp
@@ -26,6 +27,7 @@ set(HALFSTAR_SOURCES
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
+    audio/Routing.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp
