@@ -257,6 +257,8 @@ public:
         }
     }
 
+    int latency() const override { return processor ? int(std::min<uint32>(processor->getLatencySamples(), 1u << 20)) : 0; }
+
     void allNotesOff() override {
         if (!processor || !m_instrument) return;
         std::vector<NoteEvent> offs;

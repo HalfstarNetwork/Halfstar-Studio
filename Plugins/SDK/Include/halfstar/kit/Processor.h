@@ -37,6 +37,9 @@ public:
                          const NoteEvent* events, int eventCount) = 0;
     // Optional meter shown by hosts as a read-only parameter (e.g. gain reduction in dB)
     virtual float meter() const { return 0.f; }
+    // Samples between the input and the output (look-ahead). Hosts delay the other tracks as much,
+    // so that everything stays in time. Constant after prepare().
+    virtual int latency() const { return 0; }
 };
 
 // Instruments: the kit splits the block at each event and calls noteOn/noteOff/render.

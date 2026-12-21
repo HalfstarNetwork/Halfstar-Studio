@@ -38,6 +38,8 @@ public:
     virtual void setParameter(int id, double normalized) { (void)id; (void)normalized; }
     // Last value (normalized) the plugin reported for a read-only output parameter (meters)
     virtual double outputValue(int id) const { (void)id; return 0.0; }
+    // Samples between the input of the plugin and its output (look-ahead, spectral effects...)
+    virtual int latency() const { return 0; }
     virtual void allNotesOff() {}
     virtual void reset() {} // clears tails and internal state (deactivate + activate)
     virtual QByteArray saveState() = 0;
