@@ -39,7 +39,9 @@ option(HALFSTAR_WITH_MP3  "Enable MP3 export (LAME)" ON)
 option(HALFSTAR_BUILD_TOOLS "Build the installer, launcher and packaging tool" ON)
 # Version shown in the app and used by the updater (release builds pass the git tag)
 # Versions follow the year: <year>.<major>.<patch> (2026.0.1 is the first beta)
-set(HALFSTAR_VERSION_STRING "${PROJECT_VERSION}" CACHE STRING "Application version")
+if(NOT DEFINED HALFSTAR_VERSION_STRING)      # the release build gives it
+    set(HALFSTAR_VERSION_STRING "${PROJECT_VERSION}")
+endif()
 set(HALFSTAR_CHANNEL "Beta" CACHE STRING "Release channel shown in the app (Beta, Stable…)")
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
