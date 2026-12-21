@@ -38,21 +38,20 @@ void swap(Project& p, int trackId, int a, int b) {
     t->padSamples.resize(COUNT);
     std::swap(t->padSamples[size_t(a)], t->padSamples[size_t(b)]);
     for (int i = 0; i < PadP::Count; ++i) std::swap(t->params[size_t(param(a, i))], t->params[size_t(param(b, i))]);
+    // What moves the settings of a pad goes with it: automation, LFOs, macros
+    const auto follow = [&, prefix = QStringLiteral("tr/%1/p/").arg(trackId)](QString& id) {
+        if (!id.startsWith(prefix)) return;
+        const int n = id.mid(prefix.size()).toInt(), pad = n / PadP::Count;
+        if (pad == a || pad == b) id = prefix + QString::number(param(pad == a ? b : a, n % PadP::Count));
+    };
+    for (QString& id : t->automation) follow(id);
+    for (Lfo& l : p.lfos) follow(l.param);
+    for (Macro& m : p.macros) for (MacroTarget& to : m.targets) follow(to.param);
     std::set<int> patterns;
     for (Clip& c : p.clips) {
         if (c.track != trackId) continue;
         if (c.type == ClipType::Notes) patterns.insert(c.patternId);
-        // the automation of a pad goes with it
-        const QString prefix = QStringLiteral("tr/%1/p/").arg(trackId);
-        if (c.type != ClipType::Automation || !c.paramId.startsWith(prefix)) continue;
-        const int n = c.paramId.mid(prefix.size()).toInt(), pad = n / PadP::Count;
-        if (pad == a || pad == b) c.paramId = prefix + QString::number(param(pad == a ? b : a, n % PadP::Count));
-    }
-    for (QString& id : t->automation) {
-        const QString prefix = QStringLiteral("tr/%1/p/").arg(trackId);
-        if (!id.startsWith(prefix)) continue;
-        const int n = id.mid(prefix.size()).toInt(), pad = n / PadP::Count;
-        if (pad == a || pad == b) id = prefix + QString::number(param(pad == a ? b : a, n % PadP::Count));
+        else if (c.type == ClipType::Automation) follow(c.paramId);
     }
     for (const int id : patterns)
         if (Pattern* pat = p.pattern(id))

@@ -6,6 +6,7 @@
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
+#include "core/Modulation.h"
 #include "core/Pads.h"
 #include "core/PluginManager.h"
 #include "core/ProjectDoc.h"
@@ -355,7 +356,11 @@ void drumPads() {
     b.key = pads::keyOf(6);
     p.pattern(p.clip(clip)->patternId)->notes = { a, b };
     const QString kick = pads::path(*p.track(id), 0);
+    const auto setting = [&](int pad) { return QStringLiteral("tr/%1/p/%2").arg(id).arg(pads::param(pad, PadP::Pitch)); };
+    modulation::addLfo(p, setting(0));
+    modulation::link(p, 0, setting(6));
     pads::swap(p, id, 0, 6);
+    check(p.lfos.size() == 1 && p.lfos[0].param == setting(6) && p.macros[0].targets.size() == 1 && p.macros[0].targets[0].param == setting(0), "LFOs and macros follow the pad that they move");
     const auto& notes = p.pattern(p.clip(clip)->patternId)->notes;
     check(pads::path(*p.track(id), 6) == kick && notes[0].key == pads::keyOf(6) && notes[1].key == pads::keyOf(0) && p.track(id)->params[size_t(pads::param(0, PadP::Choke))] == 1.f, "pads change places, notes and settings follow");
 
