@@ -164,7 +164,7 @@
             <tr><td><b>Bus</b></td><td>The sound other tracks send to it</td><td>A shared reverb, a drum group</td></tr>
           </tbody>
         </table>
-        <p>Add a track with <b>+ Track</b> in the Sequencer or the Arrangement, or by dragging a sound from the Browser. Right-click a track name for its options: rename, colour, duplicate, move up or down, delete.</p>
+        <p>Add a track with <b>+ Track</b> in the Sequencer or the Arrangement, or by dragging a sound from the Browser. Right-click a track name for its options: rename (<kbd>F2</kbd>), colour, duplicate, delete. Drag a track name, or a strip of the Mixer, to put the track elsewhere in the list: the order is yours, the sound does not change.</p>
         <p>The <b>Master</b> is the last strip of the Mixer: everything you hear goes through it.</p>
       </div>
     </section>
@@ -202,7 +202,7 @@
     <section class="block" id="piano-roll">
       <h2 class="sec"><span class="num">06</span> Piano roll</h2>
       <div class="doc">
-        <p>The Piano roll edits the notes of one clip. Double-click a clip in the Arrangement, or select a track and press <kbd>F7</kbd>.</p>
+        <p>The Piano roll shows the selected track on the <b>same bars as the Sequencer</b>: select a track and press <kbd>F7</kbd>. The arrows and the length at the top move both. Double-clicking a clip in the Arrangement brings them to that clip. Drawing in empty bars creates the clip; lighter notes are the repeats of a shorter pattern, and <b>Write repeats</b> turns them into notes you can change bar by bar.</p>
       </div>
       <figure class="shot">
         <img class="on-light" src="images/piano-roll-light.webp" alt="The Piano roll showing lo-fi chords in F major" loading="lazy">
@@ -311,7 +311,14 @@
         <figcaption>Instruments: every preset, by style and by role.</figcaption>
       </figure>
       <div class="doc">
-        <p><b>Plugins</b> lists the VST3 instruments and effects found on your computer. Press <b>Scan VST3 plugins</b> after installing new ones.</p>
+        <p><b>Plugins</b> shows Halfstar's instruments and effects, then the VST3 plugins found on your computer. Filter them by kind, effects also by family. Click an instrument to hear it, drag a tile onto a track — an effect goes to the end of its chain — or double-click: an instrument makes a new track, an effect goes on the selected one. After installing a VST3 plugin, choose <b>Scan again</b> in the folder menu at the bottom.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/browser-plugins-light.webp" alt="The Plugins page of the Browser, filtered on effects" loading="lazy">
+        <img class="on-dark" src="images/browser-plugins-dark.webp" alt="The Plugins page of the Browser, filtered on effects" loading="lazy">
+        <figcaption>Plugins: drag one onto a track, a mixer strip or an effect chain.</figcaption>
+      </figure>
+      <div class="doc">
         <div class="notice"><b>Royalty-free.</b>You can use every sound shipped with Halfstar Studio in your releases. The packs are synthesized from code, 100% original; the recordings of Halfstar Acoustic are in the public domain (CC0).</div>
         <p>Add your own sample folders in <a href="#settings">Settings › Folders</a>.</p>
       </div>
@@ -359,7 +366,7 @@
       </dl>
       <h3>Effects</h3>
       <div class="doc">
-        <p>Press <b>+ Effect</b> to add up to eight effects per track; reorder them with the arrows. All built-in effects are VST3 plugins:</p>
+        <p>Press <b>+ Effect</b> to add up to 32 effects per track, or drag them from the Browser; reorder them with the arrows. All built-in effects are VST3 plugins:</p>
         <table>
           <thead><tr><th>Effect</th><th>What it does</th></tr></thead>
           <tbody>
@@ -476,6 +483,7 @@
           <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search sounds and instruments</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Capture what was just played</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>Quantize (Piano roll)</td></tr>
+          <tr><td><kbd>F2</kbd></td><td>Rename the selected track</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>Delete the selected clip or notes</td></tr>
           <tr><td><kbd>F1</kbd></td><td>Getting started and shortcuts, inside the app</td></tr>
           <tr><td>Letter rows</td><td>Play the selected instrument (bottom row: white keys from C; row above: black keys; top row: one octave higher)</td></tr>
@@ -492,7 +500,7 @@
         <h3>The sound crackles</h3>
         <p>Raise the buffer size in <i>Settings › Audio</i>, close other audio applications, and freeze heavy VST3 plugins by exporting them as audio.</p>
         <h3>A VST3 plugin is missing</h3>
-        <p>Install it in <code>C:\Program Files\Common Files\VST3</code>, then press <b>Scan VST3 plugins</b> in the Browser's Plugins tab.</p>
+        <p>Install it in <code>C:\Program Files\Common Files\VST3</code>, then choose <b>Scan again</b> in the folder menu of the Browser's Plugins tab.</p>
         <h3>Everything is too small or too big</h3>
         <p>Change the <b>Interface scale</b> or the <b>Text size</b> in <i>Settings › Appearance</i>.</p>
         <h3>Something else</h3>

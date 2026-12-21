@@ -2,6 +2,28 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the year: `<year>.<major>.<patch>`.
 
+## [Unreleased]
+
+### Added
+- Browser: the Plugins page has filters (instruments, effects and their families, favourites, installed) and coloured tiles; effects can be dragged onto any track, mixer strip or effect chain, or double-clicked
+- Tracks can be dragged to another place in the Sequencer, the Arrangement and the Mixer; the sound does not change
+- F2 renames the selected track; two tracks never share a name
+- Piano roll: a ruler with the bars of the song, and Write repeats, to change each bar of a repeated pattern
+- Up to 32 effects per track, in a chain that scrolls
+
+### Changed
+- The Piano roll edits the selected track on the section shown by the Sequencer, with the same section controls; drawing in empty bars creates the clip
+- Arrangement: new look, darker timeline with bars in groups of four, clearer clips and headers, new track colours (older projects get them too)
+- Buses can be anywhere in the track list
+- Lists scroll with the wheel, the trackpad and the scroll bar, never by dragging their content
+- Ctrl+Q no longer quits: it quantizes in the Piano roll
+
+### Fixed
+- The options of the first effect of a track did not show until another one was added
+- Double-clicking a clip in the Arrangement opens the Piano roll again
+- Crusher no longer makes noise when nothing plays
+- Effects with lists among their settings were cut off in the Mixer
+
 ## [2026.0.2] — Beta — 2026-12-21
 
 ### Added

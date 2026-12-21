@@ -147,7 +147,7 @@ T.ApplicationWindow {
         title: "Make a track in 5 steps"
         body: "1. <b>Tracks</b>: every track is a row in the Sequencer, a lane in the Arrangement and a strip in the Mixer.<br><br>"
             + "2. <b>Sequencer</b>: click the cells to place kicks, claps and hi-hats on the loop section. Right-click a step for a <i>roll</i>. <b>Groove</b> fills the whole kit, by style.<br><br>"
-            + "3. <b>Piano roll</b>: double-click a clip in the Arrangement to draw melodies and bass lines, or let <b>Write & edit</b> suggest chords, a bassline or a melody.<br><br>"
+            + "3. <b>Piano roll</b>: select a track and press F7 to draw melodies and bass lines on the same bars, or let <b>Write & edit</b> suggest chords, a bassline or a melody.<br><br>"
             + "4. <b>Arrangement</b>: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section, then <b>Duplicate section</b> to build the song.<br><br>"
             + "5. <b>Mixer</b>, then <b>File › Export</b>: WAV, MP3 and stems.<br><br>"
             + "<b>Shortcuts</b>: Space play/pause · Ctrl+K command palette · Ctrl+F search sounds · Ctrl+Shift+C capture what you just played · F5–F9 panels · Ctrl+S save · Ctrl+Z undo · "

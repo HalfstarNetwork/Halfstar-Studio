@@ -37,9 +37,9 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | Tab | What you can do |
 |---|---|
 | **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, one-click grooves by style, volume and pan on every row |
-| **Piano roll** | Draw melodies and bass lines in a clip, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
+| **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes, loop section, named song sections, duplicate or insert bars on every track |
-| **Mixer** | One strip per track plus the master, buses and sends, up to 8 effects per track |
+| **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track |
 | **Instruments** | Each instrument opens in its own tab |
 | **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
 
@@ -103,7 +103,7 @@ cmake --preset linux && cmake --build --preset linux
 
 1. **Home**: pick a starter template (or Basic / Empty).
 2. **Sequencer**: click the cells to place kicks, claps and hi-hats on the loop section. Right-click a step to add a *roll*.
-3. **Piano roll**: double-click a clip in the Arrangement to draw melodies and bass lines.
+3. **Piano roll**: select a track and press F7 to draw melodies and bass lines on the same bars.
 4. **Arrangement**: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section; turn looping off to play the whole song.
 5. **Mixer**: effects, buses and sends. **File › Export**: WAV, MP3 and stems.
 
