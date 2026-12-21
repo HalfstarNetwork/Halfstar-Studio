@@ -22,9 +22,11 @@ set(HALFSTAR_SOURCES
     core/Arranging.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/Sampling.cpp
     core/StepTools.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
+    audio/SampleEdit.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
     vst/PluginHost.cpp
