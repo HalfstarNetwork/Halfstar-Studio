@@ -1,1 +1,1 @@
-halfstar_add_sound_library(HalfstarElectronicKit CATEGORY Content LIBRARY electronic)
+halfstar_add_sound_library(HalfstarElectronicKit CATEGORY Content SOURCES Source/Sounds.cpp)

@@ -1,1 +1,1 @@
-halfstar_add_sound_library(HalfstarHipHopKit CATEGORY Content LIBRARY hiphop)
+halfstar_add_sound_library(HalfstarHipHopKit CATEGORY Content SOURCES Source/Sounds.cpp)

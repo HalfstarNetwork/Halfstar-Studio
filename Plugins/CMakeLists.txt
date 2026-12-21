@@ -47,24 +47,25 @@ function(_halfstar_stage_plugin target category folder)
     endif()
 endfunction()
 
-# Renders the built-in sound libraries at build time (see SDK/SoundGen)
-add_executable(halfstar-soundgen SDK/SoundGen/SoundGen.cpp)
-target_link_libraries(halfstar-soundgen PRIVATE halfstar_plugin_kit)
-set_target_properties(halfstar-soundgen PROPERTIES CXX_STANDARD 17 FOLDER "Plugins/SDK"
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tools)
-if(MSVC)
-    target_compile_definitions(halfstar-soundgen PRIVATE _USE_MATH_DEFINES NOMINMAX)
-endif()
-
-# halfstar_add_sound_library(<Folder> CATEGORY <Category> LIBRARY <name>)
-# A content plugin whose sounds are synthesized by halfstar-soundgen
+# halfstar_add_sound_library(<Folder> CATEGORY <Category> SOURCES <files>)
+# A content plugin whose sounds are synthesized at build time. The sources implement
+# halfstar::soundgen::sounds() with the voices of halfstar/soundgen/Voices.h.
+set(HALFSTAR_SOUNDGEN_MAIN ${CMAKE_CURRENT_SOURCE_DIR}/SDK/SoundGen/SoundGen.cpp)
 function(halfstar_add_sound_library folder)
-    cmake_parse_arguments(A "" "CATEGORY;LIBRARY" "" ${ARGN})
+    cmake_parse_arguments(A "" "CATEGORY" "SOURCES" ${ARGN})
+    set(_tool "HsSoundGen_${folder}")
+    add_executable(${_tool} ${HALFSTAR_SOUNDGEN_MAIN} ${A_SOURCES})
+    target_link_libraries(${_tool} PRIVATE halfstar_plugin_kit)
+    set_target_properties(${_tool} PROPERTIES CXX_STANDARD 20 AUTOMOC OFF FOLDER "Plugins/SDK"
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tools)
+    if(MSVC)
+        target_compile_definitions(${_tool} PRIVATE _USE_MATH_DEFINES NOMINMAX _SILENCE_ALL_CXX20_DEPRECATION_WARNINGS _CRT_SECURE_NO_WARNINGS)
+    endif()
     set(_gen ${CMAKE_CURRENT_BINARY_DIR}/Sounds)
     add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/sounds.stamp
-        COMMAND $<TARGET_FILE:halfstar-soundgen> ${A_LIBRARY} ${_gen}
+        COMMAND $<TARGET_FILE:${_tool}> ${_gen}
         COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/sounds.stamp
-        DEPENDS halfstar-soundgen
+        DEPENDS ${_tool}
         COMMENT "Rendering the ${folder} sound library"
         VERBATIM)
     set(target "HsContent_${folder}")

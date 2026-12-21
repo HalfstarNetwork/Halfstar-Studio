@@ -1,1 +1,1 @@
-halfstar_add_sound_library(HalfstarPopKit CATEGORY Content LIBRARY pop)
+halfstar_add_sound_library(HalfstarPopKit CATEGORY Content SOURCES Source/Sounds.cpp)

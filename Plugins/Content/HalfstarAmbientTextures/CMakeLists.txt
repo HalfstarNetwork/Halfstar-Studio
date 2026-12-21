@@ -1,1 +1,1 @@
-halfstar_add_sound_library(HalfstarAmbientTextures CATEGORY Content LIBRARY ambient)
+halfstar_add_sound_library(HalfstarAmbientTextures CATEGORY Content SOURCES Source/Sounds.cpp)
