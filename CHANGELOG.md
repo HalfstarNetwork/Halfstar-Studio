@@ -39,6 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
 
 ### Changed
+- New mascot: the icon, the launcher, the installer and the start-up screen, now without a window around it
 - A duplicated track keeps its LFOs and macros
 - Settings of effects and instruments take less room: knobs together, lists together
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were

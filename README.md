@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="resources/icons/logo-dark.png" alt="Halfstar Studio" height="110">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="resources/icons/banner-light.png">
+    <img src="resources/icons/banner-dark.png" alt="Halfstar Studio" height="150">
+  </picture>
 </p>
 
 <p align="center">
