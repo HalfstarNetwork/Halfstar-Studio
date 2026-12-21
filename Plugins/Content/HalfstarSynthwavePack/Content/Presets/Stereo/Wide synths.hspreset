@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Stereo",
+    "name": "Wide synths",
+    "type": "Effect",
+    "values": {
+        "Width": 1.5,
+        "Mono below": 150.0,
+        "Spread": 8.0
+    }
+}

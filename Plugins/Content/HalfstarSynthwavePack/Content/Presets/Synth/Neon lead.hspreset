@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Neon lead",
+    "type": "Lead",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": 12.0,
+        "Osc 2 mix": 0.35,
+        "Detune": 14.0,
+        "Unison": 3.0,
+        "Width": 0.7,
+        "Cutoff": 6500.0,
+        "Resonance": 0.1,
+        "Env amount": 0.1,
+        "Attack": 0.01,
+        "Decay": 1.0,
+        "Sustain": 0.8,
+        "Release": 0.35,
+        "Mono": 1.0,
+        "Glide": 0.06
+    }
+}

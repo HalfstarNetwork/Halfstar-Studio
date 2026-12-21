@@ -1,0 +1,22 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "DX piano",
+    "type": "Keys",
+    "values": {
+        "Algorithm": 1.0,
+        "Level 1": 1.0,
+        "Ratio 2": 1.0,
+        "Level 2": 0.3,
+        "Decay 2": 1.6,
+        "Level 3": 0.6,
+        "Decay 3": 2.5,
+        "Ratio 4": 14.0,
+        "Level 4": 0.35,
+        "Decay 4": 0.4,
+        "Decay": 3.0,
+        "Sustain": 0.05,
+        "Release": 0.4,
+        "Detune": 8.0
+    }
+}

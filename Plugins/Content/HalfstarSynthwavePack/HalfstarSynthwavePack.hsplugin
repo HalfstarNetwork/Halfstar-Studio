@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSynthwavePack",
+    "FriendlyName": "Synthwave Pack",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "80s synthwave and synth-pop: gated snares, drum-machine toms, brass stabs and driving loops.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds",
+        "presets"
+    ],
+    "Genres": [
+        "Synthwave",
+        "Pop",
+        "Retro"
+    ],
+    "SoundCategory": "Genre packs"
+}

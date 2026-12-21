@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Analog strings",
+    "type": "Pad",
+    "values": {
+        "Model": 10.0,
+        "Tone": 0.3,
+        "Shape": 0.75,
+        "Morph": 0.6,
+        "Attack": 0.35,
+        "Decay": 3.0,
+        "Sustain": 0.9,
+        "Release": 1.2,
+        "Width": 1.0,
+        "Cutoff": 7000.0
+    }
+}

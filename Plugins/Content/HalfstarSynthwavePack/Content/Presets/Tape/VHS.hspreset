@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Tape",
+    "name": "VHS",
+    "type": "Effect",
+    "values": {
+        "Drive": 1.0,
+        "Soften": 0.7,
+        "Flutter": 0.6,
+        "Head bump": 0.5
+    }
+}

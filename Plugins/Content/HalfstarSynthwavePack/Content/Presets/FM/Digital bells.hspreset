@@ -1,0 +1,23 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Digital bells",
+    "type": "Bell",
+    "values": {
+        "Algorithm": 1.0,
+        "Level 1": 1.0,
+        "Ratio 2": 3.5,
+        "Level 2": 0.5,
+        "Decay 2": 1.2,
+        "Ratio 3": 2.0,
+        "Level 3": 0.4,
+        "Decay 3": 1.8,
+        "Ratio 4": 7.0,
+        "Level 4": 0.3,
+        "Decay 4": 0.6,
+        "Decay": 2.5,
+        "Sustain": 0.0,
+        "Release": 1.2,
+        "Detune": 8.0
+    }
+}
