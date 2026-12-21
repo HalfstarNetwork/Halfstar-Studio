@@ -51,13 +51,17 @@ private:
         bool active = false;
         int tag = 0;
         double pos = 0, inc = 1, end = 0, startPos = 0;
-        bool reverse = false;
+        double dir = 1;             // 1 forward, -1 backward
+        int loop = 0;               // SamplerP::Loop
+        double loopStart = 0, crossfade = 0;    // frames; the loop ends at `end`
+        bool softEdge = false;      // stops inside the sound: a very short fade avoids a click
         float gain = 1, fade = 1;
         bool fadingOut = false;
         dsp::Adsr env;
         dsp::Svf filt[2];
         SamplePtr sample;
     };
+    static bool advance(Voice& v);  // to the next frame; false when the sound is over
     std::array<Voice, 32> m_voices;
     SamplePtr m_sample, m_pending;
     const float* m_p = nullptr;

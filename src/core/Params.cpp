@@ -114,6 +114,10 @@ const std::vector<ParamInfo>& instrumentParams(InstrumentType t) {
         P("Start", 0, 0.99f, 0, ParamKind::Linear, "%", "Playback"),
         C("Slicing", { "Off", "4 slices", "8 slices", "16 slices", "Auto (transients)" }, 0, "Slicer"),
         P("Root note", 24, 96, 60, ParamKind::Int, {}, "Sound"),
+        P("End", 0.01f, 1, 1, ParamKind::Linear, "%", "Playback"),
+        C("Loop", { "Off", "Forward", "Back and forth" }, 0, "Loop"),
+        P("Loop start", 0, 0.99f, 0, ParamKind::Linear, "%", "Loop"),
+        P("Crossfade", 0, 0.5f, 0.02f, ParamKind::Linear, "s", "Loop"),
     };
     static const std::vector<ParamInfo> b808 = fromSpecs(params::bass808());
     static const std::vector<ParamInfo> synth = fromSpecs(params::synth());

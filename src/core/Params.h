@@ -83,6 +83,6 @@ std::vector<float> defaultValues(const std::vector<ParamInfo>& infos);
 
 // Parameter indices (for readable DSP code)
 namespace SamplerP { enum { Pitch, Fine, Attack, Decay, Sustain, Release, OneShot, Reverse, CutItself,
-                            Cutoff, Resonance, Start, Slices, RootKey, Count }; }
+                            Cutoff, Resonance, Start, Slices, RootKey, End, Loop, LoopStart, Crossfade, Count }; }
 
 } // namespace halfstar

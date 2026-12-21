@@ -118,6 +118,10 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Reverse", "Plays the sound backwards" },
         { "Cut itself", "A new hit stops the previous one, as on a real hi-hat" },
         { "Start", "Skips the beginning of the sound" },
+        { "End", "Stops the sound before its end" },
+        { "Loop", "Keeps the sound going for as long as the note is held: makes a pad or an organ of a short sound" },
+        { "Loop start", "Where the sound comes back to when it reaches its end" },
+        { "Crossfade", "Melts the end of the loop into its start, so that it is not heard. Needs some sound before the start of the loop" },
         { "Slicing", "Cuts the sound into pieces, one per key" },
         // vocals
         { "Retune speed", "Fast for the robotic effect, slow to stay natural" },
