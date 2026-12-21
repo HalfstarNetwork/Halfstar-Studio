@@ -42,6 +42,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QMouseEvent>
+#include <QCursor>
 
 int main(int argc, char* argv[]) {
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
@@ -304,6 +306,13 @@ int main(int argc, char* argv[]) {
         if (args.contains(QStringLiteral("--new-project"))) emit studio->newProjectRequested();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
+            // keep the (virtual) pointer off the window so no tooltip or hover shows in the picture
+            if (window) {
+                QCursor::setPos(window->screen(), QPoint(-500, -500));
+                QMouseEvent leave(QEvent::MouseMove, QPointF(-500, -500), QPointF(-500, -500), QPointF(-500, -500),
+                                  Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &leave);
+            }
             QTimer::singleShot(1500, &app, [window, out] {
                 if (window) window->grabWindow().save(out);
                 QApplication::quit();
