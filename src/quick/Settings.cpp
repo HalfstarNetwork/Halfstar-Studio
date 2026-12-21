@@ -1,6 +1,7 @@
 #include "Settings.h"
 #include "Studio.h"
 #include "core/App.h"
+#include "core/Extensions.h"
 #include "ui/Theme.h"
 
 #include <QCoreApplication>
@@ -77,5 +78,22 @@ QString SettingsController::pickFolder(const QString& key) {
 }
 
 void SettingsController::openFolder(const QString& path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); }
+
+QVariantList SettingsController::extraPages() const {
+    QVariantList l;
+    for (const auto& p : Extensions::get().settingsPages) l << QVariantMap { { "name", p.name }, { "subtitle", p.subtitle } };
+    return l;
+}
+
+QVariantList SettingsController::extraFields(int page) const {
+    const auto& pages = Extensions::get().settingsPages;
+    if (page < 0 || page >= pages.size() || !pages[page].fields) return {};
+    return pages[page].fields();
+}
+
+void SettingsController::setExtra(int page, const QString& id, const QVariant& value) {
+    const auto& pages = Extensions::get().settingsPages;
+    if (page >= 0 && page < pages.size() && pages[page].set) pages[page].set(id, value);
+}
 
 } // namespace halfstar

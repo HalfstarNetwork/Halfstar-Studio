@@ -4,30 +4,11 @@ set(FETCHCONTENT_QUIET OFF)
 set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
 
 # ---------------------------------------------------------------------------
-# Qt Advanced Docking System: docked panels and tabs
-# ---------------------------------------------------------------------------
-# Shared library (DLL) to comply with ADS's LGPL (user-replaceable)
-set(BUILD_STATIC OFF CACHE BOOL "" FORCE)
-set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(ADS_VERSION "4.5.0" CACHE STRING "" FORCE)
-FetchContent_Declare(qtads
-    GIT_REPOSITORY https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System.git
-    GIT_TAG        4.5.0
-    GIT_SHALLOW    ON
-    PATCH_COMMAND  ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/patches/qtads-versioning.cmake)
-# ADS's CMakeLists expects its modules (Versioning.cmake) in CMAKE_MODULE_PATH
-list(APPEND CMAKE_MODULE_PATH "${FETCHCONTENT_BASE_DIR}/qtads-src/cmake/modules")
-FetchContent_MakeAvailable(qtads)
-set_target_properties(qtadvanceddocking-qt6 PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-
-# ---------------------------------------------------------------------------
 # QWindowKit: frameless main window with native resizing, snapping (Snap
 # Layouts on Windows 11), shadows and rounded corners — Apache 2.0
 # ---------------------------------------------------------------------------
 set(QWINDOWKIT_BUILD_STATIC ON CACHE BOOL "" FORCE)
-set(QWINDOWKIT_BUILD_WIDGETS ON CACHE BOOL "" FORCE)
+set(QWINDOWKIT_BUILD_WIDGETS OFF CACHE BOOL "" FORCE)
 set(QWINDOWKIT_BUILD_QUICK ON CACHE BOOL "" FORCE)
 set(QWINDOWKIT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(QWINDOWKIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)

@@ -14,29 +14,11 @@ set(HALFSTAR_SOURCES
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp
-    ui/MainWindow.cpp
-    ui/TitleBar.cpp
     ui/TrackActions.cpp
     ui/BrowserPanel.cpp
-    ui/SequencerPanel.cpp
-    ui/PianoRollPanel.cpp
-    ui/ArrangementPanel.cpp
-    ui/MixerPanel.cpp
-    ui/InstrumentEditor.cpp
-    ui/ExportDialog.cpp
     ui/SponsorDialog.cpp
-    ui/CommandPalette.cpp
-    ui/SettingsDialog.cpp
-    ui/ProjectBrowser.cpp
     ui/SplashScreen.cpp
-    ui/PluginsDialog.cpp
-    ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
-    ui/widgets/Fader.cpp
-    ui/widgets/FlowLayout.cpp
-    ui/widgets/ParamPanel.cpp
-    ui/widgets/PresetBar.cpp
-    ui/widgets/WaveformView.cpp
     quick/Studio.cpp
     quick/Items.cpp
     quick/Controllers.cpp
@@ -89,7 +71,7 @@ set_target_properties(HalfstarStudio PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/Plugins)
-target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Widgets QWindowKit::Quick)
+target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Quick)
 
 # Qt Quick interface (qml/): module "Halfstar.Ui"
 file(GLOB HALFSTAR_QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml)
@@ -107,7 +89,6 @@ target_compile_definitions(HalfstarStudio PRIVATE
 
 target_link_libraries(HalfstarStudio PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
-    qtadvanceddocking-qt6
     miniaudio_impl
     signalsmith-stretch)
 

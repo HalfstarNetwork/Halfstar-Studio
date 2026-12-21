@@ -2,7 +2,6 @@
 #include "core/App.h"
 #include "core/Extensions.h"
 #include "core/ProjectStore.h"
-#include "ui/ProjectBrowser.h"
 #include "ui/SponsorDialog.h"
 #include "ui/Theme.h"
 #include "ui/TrackActions.h"

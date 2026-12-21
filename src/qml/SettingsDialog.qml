@@ -56,6 +56,7 @@ T.Popup {
                 Repeater {
                     model: [ { n: "General", i: "gear" }, { n: "Audio", i: "wave" }, { n: "Appearance", i: "star" },
                              { n: "Editing", i: "pencil" }, { n: "Folders", i: "folder" } ]
+                             .concat(Prefs.extraPages().map(p => ({ n: p.name, i: "plugin" })))
                     delegate: Rectangle {
                         width: parent.width
                         height: 32
@@ -275,6 +276,41 @@ T.Popup {
                                 HTextField { Layout.fillWidth: true; readOnly: true; text: parent.parent.path }
                                 HButton { text: "Change…"; onClicked: { const d = Prefs.pickFolder(modelData.k); if (d) parent.parent.path = d } }
                                 HButton { text: "Open"; onClicked: Prefs.openFolder(parent.parent.path) }
+                            }
+                        }
+                    }
+                }
+
+                // ---- Pages added by plugins ----
+                Repeater {
+                    model: Prefs.extraPages()
+                    delegate: SettingsPage {
+                        id: extraPage
+                        readonly property int pageIndex: index
+                        property var fields: Prefs.extraFields(index)
+                        title: modelData.name
+                        subtitle: modelData.subtitle
+                        Repeater {
+                            model: extraPage.fields
+                            delegate: RowLayout {
+                                Layout.columnSpan: 2
+                                Layout.fillWidth: true
+                                spacing: 14
+                                FieldLabel { visible: modelData.kind === "choice"; text: modelData.label; Layout.preferredWidth: 150; horizontalAlignment: Text.AlignRight }
+                                HComboBox {
+                                    visible: modelData.kind === "choice"
+                                    implicitWidth: 260
+                                    model: modelData.options || []
+                                    currentIndex: modelData.options ? Math.max(0, modelData.options.indexOf(modelData.value)) : -1
+                                    onActivated: (i) => Prefs.setExtra(extraPage.pageIndex, modelData.id, modelData.options[i])
+                                }
+                                HCheckBox {
+                                    visible: modelData.kind === "check"
+                                    text: modelData.label
+                                    checked: modelData.value === true
+                                    onToggled: Prefs.setExtra(extraPage.pageIndex, modelData.id, checked)
+                                }
+                                Hint { visible: modelData.kind === "hint"; text: modelData.label }
                             }
                         }
                     }

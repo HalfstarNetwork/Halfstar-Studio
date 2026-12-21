@@ -33,6 +33,11 @@ public:
     Q_INVOKABLE QString pickFolder(const QString& key);   // the new folder, or "" when cancelled
     Q_INVOKABLE void openFolder(const QString& path);
 
+    // Pages added by plugins (MIDI...)
+    Q_INVOKABLE QVariantList extraPages() const;                // [{name, subtitle}]
+    Q_INVOKABLE QVariantList extraFields(int page) const;
+    Q_INVOKABLE void setExtra(int page, const QString& id, const QVariant& value);
+
 signals:
     void audioChanged();
 };

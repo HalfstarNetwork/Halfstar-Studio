@@ -5,7 +5,6 @@ Halfstar Studio uses the following components. They are downloaded at build time
 | Component | Version | License | Link |
 |---|---|---|---|
 | Qt | 6.8.3 | LGPL v3 | https://www.qt.io/licensing |
-| Qt Advanced Docking System | 4.5.0 | LGPL v2.1 | https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System |
 | miniaudio | 0.11.26 | MIT-0 or public domain | https://github.com/mackron/miniaudio |
 | Signalsmith Stretch | 1.4.0 | MIT | https://github.com/Signalsmith-Audio/signalsmith-stretch |
 | Signalsmith Linear | 0.6.4 | MIT | https://github.com/Signalsmith-Audio/linear |
@@ -16,9 +15,7 @@ Halfstar Studio uses the following components. They are downloaded at build time
 
 ## LGPL libraries
 
-Qt, Qt Advanced Docking System and LAME are **dynamically linked**: they ship as separate DLLs (`Qt6*.dll`, `qtadvanceddocking-qt6.dll`, `mp3lame.dll`) next to the executable. You may replace them with your own compatible build, as permitted by the LGPL. Their source code is available at the links above.
-
-A small build-time patch is applied to Qt Advanced Docking System (`cmake/patches/qtads-versioning.cmake`) so its version resource is generated from the pinned version.
+Qt and LAME are **dynamically linked**: they ship as separate DLLs (`Qt6*.dll`, `mp3lame.dll`) next to the executable. You may replace them with your own compatible build, as permitted by the LGPL. Their source code is available at the links above.
 
 ## Trademarks
 

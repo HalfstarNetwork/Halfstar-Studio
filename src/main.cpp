@@ -29,12 +29,10 @@
 #include <QtQml>
 #include <QWKQuick/qwkquickglobal.h>
 #include "ui/SplashScreen.h"
-#include "ui/PluginsDialog.h"
 #include <QElapsedTimer>
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
-#include "ui/SettingsDialog.h"
 
 #include <QApplication>
 #include <QDir>

@@ -477,7 +477,6 @@ QLabel#timeDisplay { background: %field%; border: 1px solid %fieldBorder%; borde
 QWidget#titleBar QDoubleSpinBox { border-radius: 7px; min-height: 22px; font-weight: 500; }
 
 /* ---- Docked tabs (one window, closable tabs) ---- */
-ads--CDockManager { background: %window%; }
 ads--CDockContainerWidget { background: %window%; }
 ads--CDockSplitter::handle { background: %border%; }
 ads--CDockAreaWidget { background: %panel%; border: none; margin: 0; }
