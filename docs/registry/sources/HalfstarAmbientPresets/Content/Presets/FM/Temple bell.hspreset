@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Temple bell",
+    "type": "Bell",
+    "values": {
+        "Algorithm": 1.0,
+        "Level 1": 1.0,
+        "Ratio 2": 3.5,
+        "Level 2": 0.35,
+        "Decay 2": 5.0,
+        "Level 3": 0.5,
+        "Ratio 3": 2.0,
+        "Decay 3": 4.0,
+        "Ratio 4": 7.1,
+        "Level 4": 0.2,
+        "Decay 4": 1.2,
+        "Attack": 0.004,
+        "Decay": 6.0,
+        "Sustain": 0.0,
+        "Release": 4.0,
+        "Detune": 6.0
+    }
+}

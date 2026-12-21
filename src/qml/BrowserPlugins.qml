@@ -64,7 +64,7 @@ ColumnLayout {
                 model: plugins.sections
                 Column {
                     width: sections.width
-                    spacing: 6
+                    spacing: 4
                     Text {
                         text: modelData.title
                         topPadding: 4
@@ -73,18 +73,27 @@ ColumnLayout {
                         font.pointSize: Theme.fontSize - 1
                         font.weight: Font.DemiBold
                     }
+                    // Halfstar's instruments as tiles, effects and installed plugins as a plain list
+                    readonly property bool tiles: modelData.items[0].own && modelData.items[0].instrument
                     Flow {
                         width: parent.width
-                        spacing: 6
+                        spacing: parent.tiles ? 6 : 0
                         Repeater {
                             model: modelData.items
-                            PluginTile {
-                                width: Math.floor((sections.width - (view.columns - 1) * 6) / view.columns)
-                                plugin: modelData
-                                selected: page.current === modelData.id
-                                onClicked: { page.current = modelData.id; plugins.listen(modelData.item) }
-                                onActivated: plugins.add(modelData.item)
-                                onStarred: plugins.toggleFavorite(modelData.id)
+                            Loader {
+                                id: slot
+                                required property var modelData
+                                readonly property bool tile: modelData.own && modelData.instrument
+                                width: tile ? Math.floor((sections.width - (view.columns - 1) * 6) / view.columns) : sections.width
+                                sourceComponent: tile ? tileC : rowC
+                                Component { id: tileC; PluginTile { plugin: slot.modelData; selected: page.current === plugin.id } }
+                                Component { id: rowC; PluginRow { plugin: slot.modelData; selected: page.current === plugin.id } }
+                                Connections {
+                                    target: slot.item
+                                    function onClicked() { page.current = slot.modelData.id; plugins.listen(slot.modelData.item) }
+                                    function onActivated() { plugins.add(slot.modelData.item) }
+                                    function onStarred() { plugins.toggleFavorite(slot.modelData.id) }
+                                }
                             }
                         }
                     }

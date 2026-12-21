@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarAmbientPresets",
+    "FriendlyName": "Ambient Presets",
+    "Version": "1.0",
+    "Category": "Content",
+    "Description": "Slow pads, frozen keys, bells and endless reverbs for ambient, cinematic and lo-fi intros.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "CC0-1.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "presets"
+    ],
+    "Genres": [
+        "Ambient",
+        "Lo-fi"
+    ]
+}

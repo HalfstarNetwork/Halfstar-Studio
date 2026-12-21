@@ -1,0 +1,111 @@
+{
+  "format": "halfstar-registry",
+  "version": 1,
+  "entries": [
+    {
+      "id": "HalfstarAmbientPresets",
+      "name": "Ambient Presets",
+      "author": "Halfstar Network",
+      "kind": "pack",
+      "license": "CC0-1.0",
+      "genres": [
+        "Ambient",
+        "Lo-fi"
+      ],
+      "icon": "halo",
+      "description": "Slow pads, frozen keys, bells and endless reverbs for ambient, cinematic and lo-fi intros.",
+      "url": "https://halfstarnetwork.github.io/Halfstar-Studio/registry/packs/HalfstarAmbientPresets.zip",
+      "size": 4089,
+      "sha256": "b8060f54569d980c2a54bddeaeaef6537921040ff2415c3f05467b8f201ea9ee",
+      "version": "1.0"
+    },
+    {
+      "id": "SurgeXT",
+      "name": "Surge XT",
+      "author": "Surge Synth Team",
+      "kind": "vst",
+      "openSource": true,
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "icon": "saw",
+      "license": "GPL-3.0",
+      "page": "https://surge-synthesizer.github.io/",
+      "description": "A complete hybrid synthesizer: wavetables, many filters, dozens of effects and a large preset library."
+    },
+    {
+      "id": "Vital",
+      "name": "Vital",
+      "author": "Matt Tytel",
+      "kind": "vst",
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "icon": "saw",
+      "page": "https://vital.audio/",
+      "description": "Wavetable synthesizer with visual modulation. The basic version is free."
+    },
+    {
+      "id": "Odin2",
+      "name": "Odin 2",
+      "author": "The Wave Warden",
+      "kind": "vst",
+      "openSource": true,
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "icon": "saw",
+      "page": "https://thewavewarden.com/pages/odin-2",
+      "description": "24-voice synthesizer covering analog, wavetable, FM and vector sounds."
+    },
+    {
+      "id": "Dexed",
+      "name": "Dexed",
+      "author": "Digital Suburban",
+      "kind": "vst",
+      "openSource": true,
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "icon": "bell",
+      "license": "GPL-3.0",
+      "page": "https://asb2m10.github.io/dexed/",
+      "description": "FM synthesizer modelled on the DX7; it reads its original cartridges. Take the VST3 version."
+    },
+    {
+      "id": "TALPlugins",
+      "name": "TAL free plugins",
+      "author": "TAL Software",
+      "kind": "vst",
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "icon": "chorus",
+      "page": "https://tal-software.com/products",
+      "description": "NoiseMaker synthesizer, Chorus-LX, Reverb 4 and Vocoder are free; the page also lists paid ones."
+    },
+    {
+      "id": "VoxengoSPAN",
+      "name": "SPAN",
+      "author": "Voxengo",
+      "kind": "vst",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "icon": "bands",
+      "page": "https://voxengo.com/downloads",
+      "description": "Precise spectrum analyser for mixing and mastering."
+    }
+  ]
+}

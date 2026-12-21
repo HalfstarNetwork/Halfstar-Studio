@@ -122,7 +122,7 @@ void OAuthAccount::exchange(const QUrlQuery& given, Done done) {
             return;
         }
         m_token = token;
-        m_expires = QDateTime::currentDateTimeUtc().addSecs(std::max(60, o["expires_in"].toInt(3600)) - 45);
+        m_expires = QDateTime::currentDateTimeUtc().addSecs(std::max(0, o["expires_in"].toInt(3600) - 45));
         if (const QString refresh = o["refresh_token"].toString(); !refresh.isEmpty()) setSecret("refresh", refresh);
         done(true, {});
     });

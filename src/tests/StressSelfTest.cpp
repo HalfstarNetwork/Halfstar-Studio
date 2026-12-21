@@ -1,0 +1,160 @@
+// Does what a hurried user does, at random and without a pause, while another thread plays the
+// song: every edit, undo, redo, save and load. Looks for crashes, wrong sound and broken projects.
+#include "StressSelfTest.h"
+#include "core/App.h"
+#include "core/Arranging.h"
+#include "core/ClipEditing.h"
+#include "core/Extensions.h"
+#include "core/Section.h"
+#include "core/StepTools.h"
+#include "ui/TrackActions.h"
+
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QJsonDocument>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <random>
+#include <thread>
+
+namespace halfstar {
+
+// What must always be true of a project
+static QString broken(Project& p) {
+    std::set<int> ids;
+    std::set<QString> names;
+    for (const auto& t : p.tracks) {
+        if (!ids.insert(t.id).second) return QStringLiteral("two tracks have the id %1").arg(t.id);
+        if (!names.insert(t.name.toLower()).second) return QStringLiteral("two tracks are called %1").arg(t.name);
+        if (t.output != MASTER_ID && !p.track(t.output)) return QStringLiteral("%1 goes to a track that is gone").arg(t.name);
+        if (t.effects.size() > size_t(MAX_EFFECTS_PER_TRACK)) return QStringLiteral("too many effects");
+    }
+    ids.clear();
+    for (const auto& c : p.clips) {
+        if (!ids.insert(c.id).second) return QStringLiteral("two clips have the same id");
+        if (!p.track(c.track)) return QStringLiteral("a clip has no track");
+        if (c.type == ClipType::Notes && !p.pattern(c.patternId)) return QStringLiteral("a clip has no notes");
+        if (c.length <= 0 || c.start < 0) return QStringLiteral("a clip has a wrong place: %1 + %2").arg(c.start).arg(c.length);
+    }
+    if (p.loopEnd <= p.loopStart || p.loopStart < 0) return QStringLiteral("wrong loop section");
+    return {};
+}
+
+int runStressSelfTest(int seconds, unsigned seed) {
+    auto& a = App::get();
+    std::mt19937 rng(seed);
+    auto pick = [&](int n) { return n <= 0 ? 0 : int(rng() % unsigned(n)); };
+    a.newProject(QStringLiteral("halfstar.trap"));
+    a.engine().prepareOffline();
+
+    std::atomic<bool> run { true };
+    std::atomic<int> bad { 0 };
+    std::atomic<long long> blocks { 0 };
+    std::thread audio([&] {
+        std::vector<float> out(2 * 512);
+        while (run) {
+            a.engine().audioCallback(out.data(), 512);
+            for (float v : out) if (!std::isfinite(v) || std::abs(v) > 64.f) { ++bad; break; }
+            ++blocks;
+            std::this_thread::yield();
+        }
+    });
+    a.engine().play();
+
+    QStringList templates;
+    for (const auto& t : Extensions::get().templates) templates << t.id;
+    const auto effects = nativeEffects();
+    const auto instruments = nativeInstruments();
+    clips::Clipboard board;
+    QString failure, last;
+    long long count = 0;
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < seconds * 1000 && failure.isEmpty()) {
+        ++count;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));   // lets the audio in
+        int track = 0, clip = 0;
+        clips::Ids some;
+        {
+            auto g = a.project().lock();
+            const auto& p = a.project();
+            if (!p.tracks.empty()) track = p.tracks[size_t(pick(int(p.tracks.size())))].id;
+            if (!p.clips.empty()) clip = p.clips[size_t(pick(int(p.clips.size())))].id;
+            for (const auto& c : p.clips) if (pick(5) == 0) some.insert(c.id);
+        }
+        auto edit = [&](const char* name, bool structural, const std::function<void(Project&)>& fn) {
+            last = QString::fromLatin1(name);
+            { auto g = a.project().lock(); fn(a.project()); }
+            a.notifyChanged(structural);
+            a.commit(last);
+        };
+        switch (pick(34)) {
+        case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
+        case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
+        case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
+        case 3: last = QStringLiteral("add effect"); addEffectToTrack(track, nativeProvides(effects[size_t(pick(int(effects.size())))])); break;
+        case 4: edit("remove effect", true, [&](Project& p) { if (Track* t = p.track(track); t && !t->effects.empty()) t->effects.erase(t->effects.begin() + pick(int(t->effects.size()))); }); break;
+        case 5: edit("move clips", false, [&](Project& p) { std::vector<Clip> from; for (int id : some) from.push_back(*p.clip(id)); clips::move(p, from, (pick(9) - 4) * TICKS_PER_BAR, pick(5) - 2); }); break;
+        case 6: edit("duplicate clips", true, [&](Project& p) { if (p.clips.size() < 300) clips::duplicate(p, some, TICKS_PER_BAR * (1 + pick(4)), pick(2)); }); break;
+        case 7: edit("delete clips", true, [&](Project& p) { if (p.clips.size() > 8) clips::remove(p, some); }); break;
+        case 8: edit("split", true, [&](Project& p) { if (const Clip* c = p.clip(clip); c && p.clips.size() < 300) clips::split(p, clip, c->start + pick(c->length)); }); break;
+        case 9: { auto g = a.project().lock(); board = clips::copy(a.project(), some); break; }
+        case 10: edit("paste", true, [&](Project& p) { if (p.clips.size() < 300) clips::paste(p, board, pick(32) * TICKS_PER_BAR); }); break;
+        case 11: edit("clip settings", false, [&](Project& p) { if (Clip* c = p.clip(clip)) { c->muted = pick(3) == 0; c->transpose = pick(25) - 12; c->fadeIn = pick(96); c->length = std::max(TICKS_PER_STEP, c->length + (pick(5) - 2) * PPQ); } }); break;
+        case 12: edit("section", false, [&](Project& p) { p.loopStart = pick(12) * TICKS_PER_BAR; p.loopEnd = p.loopStart + (1 + pick(8)) * TICKS_PER_BAR; p.looping = pick(4); }); break;
+        case 13: edit("duplicate section", true, [&](Project& p) { if (p.songLengthTicks() < 100 * TICKS_PER_BAR && p.clips.size() < 300) arranging::duplicateTime(p, p.loopStart, p.loopEnd); }); break;
+        case 14: edit("remove bars", true, [&](Project& p) { if (p.songLengthTicks() > 24 * TICKS_PER_BAR) arranging::removeTime(p, p.loopStart, p.loopEnd); }); break;
+        case 15: case 16: case 17: {
+            last = QStringLiteral("write notes");
+            const int id = a.clipForSection(track, true);
+            auto g = a.project().lock();
+            const Clip* c = a.project().clip(id);
+            if (Pattern* p = c ? a.project().pattern(c->patternId) : nullptr; p && p->notes.size() < 400) {
+                Note n; n.start = pick(p->length / TICKS_PER_STEP) * TICKS_PER_STEP; n.length = TICKS_PER_STEP * (1 + pick(16)); n.key = 30 + pick(60); n.roll = pick(6) ? 1 : 2 + pick(6); n.slide = !pick(8);
+                p->notes.push_back(n);
+            }
+            break;
+        }
+        case 18: { const int id = a.clipForSection(track, false); auto g = a.project().lock(); const Clip* c = a.project().clip(id); if (Pattern* p = c ? a.project().pattern(c->patternId) : nullptr) { steps::shift(*p, pick(9) - 4); steps::humanize(*p, 0.2f, rng()); if (pick(4) == 0) p->notes.clear(); } break; }
+        case 19: edit("write repeats", false, [&](Project& p) { section::SectionClip s; if (section::active(p, track, 0, &s)) if (Pattern* pat = p.pattern(s.patternId); pat && pat->notes.size() < 100) section::unroll(*pat, s.to - s.from); }); break;
+        case 20: last = QStringLiteral("undo"); for (int i = pick(6); i >= 0; --i) a.undo(); break;
+        case 21: last = QStringLiteral("redo"); for (int i = pick(6); i >= 0; --i) a.redo(); break;
+        case 22: a.engine().togglePlay(); if (!a.engine().isPlaying()) a.engine().play(); break;
+        case 23: a.engine().setPosition(pick(20 * TICKS_PER_BAR)); break;
+        case 24: a.engine().liveNote(track, 40 + pick(40), 0.8f, pick(2)); break;
+        case 25: case 26: { auto g = a.project().lock(); if (Track* t = a.project().track(track)) { t->volume = float(pick(100)) / 100.f; t->pan = float(pick(200) - 100) / 100.f; t->muted = !pick(5); t->solo = !pick(9); if (!t->params.empty() && isNative(t->type)) { const auto infos = instrumentParams(t->type); const size_t i = size_t(pick(int(infos.size()))); if (i < t->params.size()) t->params[i] = infos[i].toValue(float(pick(101)) / 100.f); } } break; }
+        case 27: case 28: { auto g = a.project().lock(); if (Track* t = a.project().track(track); t && !t->effects.empty()) { auto& e = t->effects[size_t(pick(int(t->effects.size())))]; const auto infos = effectParams(e.type); if (!infos.empty()) { const size_t i = size_t(pick(int(infos.size()))); if (i < e.params.size()) e.params[i] = infos[i].toValue(float(pick(101)) / 100.f); } e.bypass = !pick(6); } break; }
+        case 29: edit("route", true, [&](Project& p) { Track* t = p.track(track); if (!t || p.tracks.empty()) return; const Track& to = p.tracks[size_t(pick(int(p.tracks.size())))]; if (to.id != track) { if (pick(2)) t->output = to.kind == TrackKind::Bus ? to.id : MASTER_ID; else if (t->sends.size() < 4 && to.kind == TrackKind::Bus) t->sends.push_back({ to.id, 0.5f }); } }); break;
+        case 30: { last = QStringLiteral("automation"); static const char* names[] = { "vol", "pan" }; if (a.project().clips.size() < 300) a.createAutomation(QStringLiteral("tr/%1/%2").arg(track).arg(QLatin1String(names[pick(2)]))); break; }
+        case 31: {
+            last = QStringLiteral("save and load");
+            auto g = a.project().lock();
+            const QJsonObject o = a.project().toJson();
+            Project q;
+            if (!q.fromJson(o)) failure = QStringLiteral("a saved project cannot be opened");
+            else {
+                const QStringList before = QString::fromUtf8(QJsonDocument(o).toJson()).split(QLatin1Char('\n')), after = QString::fromUtf8(QJsonDocument(q.toJson()).toJson()).split(QLatin1Char('\n'));
+                for (int i = 0; i < std::max(before.size(), after.size()) && failure.isEmpty(); ++i)
+                    if (before.value(i) != after.value(i)) failure = QStringLiteral("a project changes when it is saved and opened, line %1: %2 -> %3").arg(i).arg(before.value(i).trimmed(), after.value(i).trimmed());
+            }
+            break;
+        }
+        case 32: if (pick(12) == 0 && !templates.isEmpty()) { last = QStringLiteral("new project"); a.newProject(templates[pick(int(templates.size()))]); a.engine().play(); } break;
+        case 33: last = QStringLiteral("groove"); if (!Extensions::get().grooves.isEmpty() && a.project().tracks.size() < 24) arranging::applyGroove(Extensions::get().grooves[pick(int(Extensions::get().grooves.size()))], { pick(2) == 1, pick(2) == 1 }); break;
+        }
+        a.selectClips(some);
+        if (count % 7 == 0) QCoreApplication::processEvents();
+        { auto g = a.project().lock(); if (failure.isEmpty()) failure = broken(a.project()); }
+        if (bad && failure.isEmpty()) failure = QStringLiteral("the sound went wrong");
+    }
+    run = false;
+    audio.join();
+    a.engine().stop();
+    fprintf(stderr, "%s %lld edits, %lld audio blocks, seed %u%s\n", failure.isEmpty() ? "PASS" : "FAIL", count, blocks.load(), seed,
+            failure.isEmpty() ? "" : qPrintable(QStringLiteral(": %1 (after: %2)").arg(failure, last)));
+    return failure.isEmpty() ? 0 : 1;
+}
+
+} // namespace halfstar

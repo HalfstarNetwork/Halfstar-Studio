@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Space",
+    "name": "Endless hall",
+    "values": {
+        "Size": 1.0,
+        "Freeze": 0.75,
+        "Brightness": 0.35,
+        "Detune": 0.5,
+        "Mix": 0.5
+    }
+}

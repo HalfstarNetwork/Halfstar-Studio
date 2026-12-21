@@ -5,6 +5,9 @@
 #include "core/App.h"
 #include "core/Extensions.h"
 
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMessageBox>
 #include <QSettings>
 
 namespace halfstar {
@@ -51,9 +54,44 @@ static void startMidiInput() {
     });
 }
 
+// A whole song: one track per MIDI track, on the arrangement
+static void importSong() {
+    const QString title = QStringLiteral("Import a MIDI song");
+    const QString path = QFileDialog::getOpenFileName(nullptr, title, {}, QStringLiteral("MIDI files (*.mid *.midi)"));
+    if (path.isEmpty()) return;
+    std::vector<midi::Track> tracks;
+    double bpm = 0;
+    QString error;
+    if (!midi::read(path, tracks, &bpm, &error)) { QMessageBox::warning(nullptr, title, error); return; }
+    std::erase_if(tracks, [](const midi::Track& t) { return t.notes.empty(); });
+    if (tracks.empty()) { QMessageBox::information(nullptr, title, QStringLiteral("This file contains no notes.")); return; }
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        if (p.clips.empty() && bpm >= 20 && bpm <= 400) p.bpm = bpm;    // an empty project takes the tempo of the file
+        for (const auto& t : tracks) {
+            const QString name = t.name.trimmed().isEmpty() ? QFileInfo(path).completeBaseName() : t.name.trimmed();
+            Track& track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, name.left(24));
+            track.params = defaultValues(instrumentParams(InstrumentType::Synth));
+            int end = TICKS_PER_BAR;
+            for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
+            end = (end + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR;
+            const int pattern = p.addNoteClip(track.id, 0, end).patternId;
+            p.pattern(pattern)->notes = t.notes;
+        }
+        ++p.structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(title);
+    emit a.statusMessage(QStringLiteral("%1 tracks added from %2").arg(tracks.size()).arg(QFileInfo(path).fileName()));
+}
+
 class MidiModule : public Module {
 public:
     void startup() override {
+        Extensions::get().actions.push_back({ QStringLiteral("HalfstarMidi"), QStringLiteral("Import a MIDI song…"), QStringLiteral("midi"), QStringLiteral("arrangement"),
+                                              QStringLiteral("Import a MIDI song: one track per instrument"), importSong });
         NoteFileFormat f;
         f.name = QStringLiteral("MIDI file");
         f.filter = QStringLiteral("MIDI files (*.mid *.midi)");

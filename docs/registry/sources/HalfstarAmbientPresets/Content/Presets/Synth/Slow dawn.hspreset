@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Slow dawn",
+    "type": "Pad",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": 7.0,
+        "Osc 2 mix": 0.4,
+        "Detune": 18.0,
+        "Unison": 5.0,
+        "Width": 1.0,
+        "Cutoff": 1100.0,
+        "Resonance": 0.12,
+        "Env amount": 0.25,
+        "F. attack": 2.5,
+        "F. decay": 4.0,
+        "F. sustain": 0.6,
+        "F. release": 3.0,
+        "Attack": 1.8,
+        "Decay": 3.0,
+        "Sustain": 0.85,
+        "Release": 4.0
+    }
+}

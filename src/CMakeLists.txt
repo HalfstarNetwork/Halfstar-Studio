@@ -14,6 +14,8 @@ set(HALFSTAR_SOURCES
     net/Registry.cpp
     core/NativePlugins.cpp
     tests/PluginSelfTest.cpp
+    tests/OnlineSelfTest.cpp
+    tests/StressSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
     core/ClipEditing.cpp

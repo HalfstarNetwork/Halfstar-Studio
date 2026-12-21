@@ -85,6 +85,7 @@ void Project::clear() {
     clips.clear();
     nextId = 1;
     master = Track();
+    master.output = -1;
     master.id = MASTER_ID;
     master.name = QStringLiteral("Master");
     master.kind = TrackKind::Bus;

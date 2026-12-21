@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Space",
+    "name": "Halo",
+    "values": {
+        "Size": 0.7,
+        "Freeze": 0.4,
+        "Brightness": 0.7,
+        "Detune": 0.35,
+        "Mix": 0.3
+    }
+}
