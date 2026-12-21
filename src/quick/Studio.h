@@ -129,6 +129,12 @@ public:
     Q_INVOKABLE void trashProject(const QString& path);
     Q_INVOKABLE void editProjectInfo(const QString& path);  // empty = current project
     Q_INVOKABLE void showVersions();
+    Q_INVOKABLE QVariantMap projectInfo(const QString& path) const;   // path empty = the open project
+    Q_INVOKABLE QString saveProjectInfo(const QString& path, const QString& title, const QString& tags, const QString& notes,
+                                        double bpm, int root, int scale);   // error message or ""
+    Q_INVOKABLE QVariantList versions() const;
+    Q_INVOKABLE bool hasProjectFile() const;
+    Q_INVOKABLE void restoreVersion(const QString& versionPath);
     Q_INVOKABLE void showProjectFolder(const QString& path = QString());
     Q_INVOKABLE void showProjectsFolder();
 
@@ -160,7 +166,8 @@ signals:
     void tick();
     void homeRequested();
     void paletteRequested();
-    void dialogRequested(const QString& name);   // a QML dialog to open ("export", "settings"...)
+    void dialogRequested(const QString& name);
+    void projectInfoRequested(const QString& path);   // a QML dialog to open ("export", "settings"...)
     void newProjectRequested();
     void panelRequested(const QString& name);
     void instrumentRequested(int trackId, const QString& name);

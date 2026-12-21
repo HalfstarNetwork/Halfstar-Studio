@@ -336,22 +336,75 @@ void Studio::trashProject(const QString& path) {
     if (!ProjectStore::trashProject(path, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Move to Recycle Bin"), err);
     emit homeRequested();
 }
-void Studio::editProjectInfo(const QString& path) {
-    ProjectInfoDialog d(path);
-    Theme::styleWindow(&d);
-    d.exec();
-    emit titleChanged();
+void Studio::editProjectInfo(const QString& path) { emit projectInfoRequested(path); }
+
+QVariantMap Studio::projectInfo(const QString& path) const {
+    auto& a = App::get();
+    QVariantMap m;
+    if (path.isEmpty()) {
+        auto g = a.project().lock();
+        const auto& p = a.project();
+        m = { { "title", p.title }, { "notes", p.notes }, { "tags", p.tags.join(QStringLiteral(", ")) },
+              { "bpm", p.bpm }, { "root", p.scaleRoot }, { "scale", int(p.scale) } };
+    } else {
+        ProjectInfo info;
+        ProjectStore::readInfo(path, info);
+        m = { { "title", info.title }, { "notes", info.notes }, { "tags", info.tags.join(QStringLiteral(", ")) },
+              { "bpm", info.bpm }, { "root", info.scaleRoot }, { "scale", int(info.scale) } };
+    }
+    QStringList roots, scales;
+    for (int k = 0; k < 12; ++k) roots << noteName(k).chopped(1);
+    for (int sc = 0; sc < int(ScaleType::Count); ++sc) scales << scaleName(ScaleType(sc));
+    m.insert("rootNames", roots);
+    m.insert("scaleNames", scales);
+    return m;
 }
-void Studio::showVersions() {
-    VersionsDialog d;
-    Theme::styleWindow(&d);
-    connect(&d, &VersionsDialog::restoreRequested, this, [this](const QString& version) {
+
+QString Studio::saveProjectInfo(const QString& path, const QString& title, const QString& tagsText, const QString& notes,
+                                double bpm, int root, int scale) {
+    QStringList tags;
+    for (const QString& t : tagsText.split(',', Qt::SkipEmptyParts)) tags << t.trimmed();
+    bpm = std::clamp(bpm, 40.0, 300.0);
+    auto& a = App::get();
+    if (path.isEmpty()) {
+        {
+            auto g = a.project().lock();
+            if (!title.trimmed().isEmpty()) a.project().title = title.trimmed();
+            a.project().tags = tags;
+            a.project().notes = notes;
+            a.project().bpm = bpm;
+            a.project().scaleRoot = root;
+            a.project().scale = ScaleType(scale);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("Project info"));
+        emit a.titleChanged();
+    } else {
         QString err;
-        const QString path = App::get().projectPath();
-        if (!App::get().openProject(path, &err, version)) QMessageBox::warning(dialogParent(), QStringLiteral("Versions"), err);
-        else setStatus(QStringLiteral("Version restored. Save to keep it."));
-    });
-    d.exec();
+        if (!ProjectStore::updateInfo(path, title, tags, notes, bpm, root, ScaleType(scale), &err)) return err;
+    }
+    emit titleChanged();
+    return {};
+}
+
+void Studio::showVersions() { emit dialogRequested(QStringLiteral("versions")); }
+
+QVariantList Studio::versions() const {
+    QVariantList out;
+    const QString path = App::get().projectPath();
+    if (path.isEmpty()) return out;
+    for (const VersionInfo& v : ProjectStore::versions(path))
+        out << QVariantMap { { "label", QLocale().toString(v.when, QStringLiteral("dddd d MMMM yyyy · HH:mm")) }, { "path", v.path } };
+    return out;
+}
+
+bool Studio::hasProjectFile() const { return !App::get().projectPath().isEmpty(); }
+
+void Studio::restoreVersion(const QString& version) {
+    QString err;
+    const QString path = App::get().projectPath();
+    if (!App::get().openProject(path, &err, version)) QMessageBox::warning(dialogParent(), QStringLiteral("Versions"), err);
+    else setStatus(QStringLiteral("Version restored. Save to keep it."));
 }
 void Studio::showProjectFolder(const QString& path) {
     const QString p = path.isEmpty() ? App::get().projectPath() : path;

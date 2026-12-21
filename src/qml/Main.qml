@@ -88,9 +88,11 @@ T.ApplicationWindow {
         function onNewProjectRequested() { home.page = 1; home.visible = true }
         function onProjectOpened() { home.visible = false; workspace.forceActiveFocus() }
         function onPaletteRequested() { palette.open() }
+        function onProjectInfoRequested(path) { projectInfoDialog.edit(path) }
         function onDialogRequested(name) {
+            if (name === "projectInfo") { projectInfoDialog.edit(""); return }
             const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
-                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog }[name]
+                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog }[name]
             if (d) d.open()
         }
     }
@@ -106,6 +108,8 @@ T.ApplicationWindow {
     SettingsDialog { id: settingsDialog }
     SponsorDialog { id: sponsorDialog }
     PluginsDialog { id: pluginsDialog }
+    VersionsDialog { id: versionsDialog }
+    ProjectInfoDialog { id: projectInfoDialog; onSaved: home.reload() }
     InfoDialog {
         id: gettingStarted
         title: "Make a track in 5 steps"
