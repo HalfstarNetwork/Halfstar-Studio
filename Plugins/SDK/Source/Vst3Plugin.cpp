@@ -302,6 +302,11 @@ extern "C" SMTG_EXPORT_SYMBOL const char* halfstarPluginDescription() {
     return json.c_str();
 }
 
+extern "C" SMTG_EXPORT_SYMBOL int halfstarPluginPicture(int which, const float* params, float* out, int n) {
+    static const auto defs = halfstar::kit::moduleDefinitions();
+    return !defs.empty() && defs.front().picture && defs.front().picture(which, params, out, n);
+}
+
 // ---------------------------------------------------------------------------
 // Module factory
 // ---------------------------------------------------------------------------

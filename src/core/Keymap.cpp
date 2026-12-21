@@ -31,6 +31,7 @@ const QList<Keymap::Command>& Keymap::commands() {
         { "sequencer", "Window", "Sequencer", "F6" },
         { "pianoroll", "Window", "Piano roll", "F7" },
         { "mixer", "Window", "Mixer", "F9" },
+        { "control", "Window", "Control: macros, LFOs, MIDI", "F4" },
         { "browser", "Window", "Browser", "F8" },
         { "search", "Window", "Search sounds and instruments", "Ctrl+F" },
         { "nextTab", "Window", "Next tab", "Ctrl+Tab" },

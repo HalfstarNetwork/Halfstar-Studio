@@ -1,6 +1,8 @@
 #include "PluginSelfTest.h"
 #include "core/Chains.h"
+#include "audio/Fft.h"
 #include "core/EffectGraph.h"
+#include "core/NativePlugins.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "vst/PluginHost.h"
@@ -237,6 +239,62 @@ int runPluginSelfTest() {
         const double hz = turns * double(kRate) / double(std::max<size_t>(1, copy[0].size()));
         fprintf(stderr, "     1000 Hz, 50 cents higher: %.0f Hz\n", hz);
         verdict(std::abs(hz - 1029.3) < 8, "Doubler sings as far out of tune as it is told");
+    }
+    // Wavetables: the right note, and nothing that folds back from above the sample rate
+    if (PluginManager::instance().hasFeature(QStringLiteral("instrument:Wave"))) {
+        const auto t = instrumentForFeature(QStringLiteral("instrument:Wave"));
+        const auto& infos = instrumentParams(t);
+        std::vector<float> values = defaultValues(infos);
+        const auto set = [&](const char* name, float v) { for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QLatin1String(name)) values[i] = v; };
+        set("Position A", 0.667f);      // a saw
+        set("Cutoff", 20000);
+        set("Sustain", 1);
+        set("Key follow", 0);
+        const auto note = [&](int key) {
+            std::vector<float> out;
+            QString err;
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), true, kRate, kBlock, &err);
+            if (!plug) return out;
+            sendParams(*plug, infos, values);
+            for (int b = 0; b < 600; ++b) {
+                std::vector<float> l(kBlock), r(kBlock);
+                std::vector<NoteEvent> ev;
+                if (!b) ev.push_back({ 0, true, key, 0.8f, false, 1 });
+                plug->process(l.data(), r.data(), kBlock, ev, TransportInfo { 120.0, 0.0, false }, nullptr, nullptr);
+                if (b >= 80) out.insert(out.end(), l.begin(), l.end());
+            }
+            return out;
+        };
+        const auto spectrum = [](const std::vector<float>& x) {
+            constexpr int size = 65536;
+            std::vector<std::complex<float>> a(size);
+            for (int i = 0; i < size && i < int(x.size()); ++i) a[size_t(i)] = x[size_t(i)] * float(0.5 - 0.5 * std::cos(2 * M_PI * i / size));
+            fft(a);
+            std::vector<double> power(size / 2);
+            for (int i = 0; i < size / 2; ++i) power[size_t(i)] = std::norm(a[size_t(i)]);
+            return power;
+        };
+        double worst = -200;
+        bool tuned = true;
+        for (const int key : { 45, 69, 93, 105 }) {
+            const auto x = note(key);
+            const double hz = 440 * std::pow(2.0, (key - 69) / 12.0), perBin = kRate / 65536.0;
+            const auto power = spectrum(x);
+            double on = 0, off = 0;
+            for (size_t i = size_t(40 / perBin); i < power.size(); ++i) {
+                const double h = double(i) * perBin / hz;
+                (std::abs(h - std::round(h)) * hz < 6 * perBin + 1 ? on : off) += power[i];
+            }
+            worst = std::max(worst, 10 * std::log10(off / std::max(on, 1e-12) + 1e-12));
+            const size_t first = size_t(std::lround(hz / perBin));
+            double around = 0;
+            for (size_t i = first - 3; i <= first + 3; ++i) around = std::max(around, power[i]);
+            tuned &= around > 0.2 * *std::max_element(power.begin(), power.end());
+        }
+        fprintf(stderr, "     what is not in the note: %.0f dB\n", worst);
+        verdict(tuned && worst < -50, "Wave plays the right notes, clean up to the top");
+        std::vector<float> cycle(64);
+        verdict(native::picture(nativeProvides(t), 0, values, cycle) && *std::max_element(cycle.begin(), cycle.end()) > 0.4f && !native::picture(QStringLiteral("instrument:FM"), 0, values, cycle), "a plugin draws its waves, or says that it has none");
     }
     // A sawtooth that a voice makes speak: only the frequencies of the voice are left
     if (PluginManager::instance().hasFeature(QStringLiteral("effect:Vocoder"))) {

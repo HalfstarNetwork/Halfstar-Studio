@@ -50,6 +50,9 @@ private:
     void refresh();
     void write();
     void reset();
+    void paintKnob(QPainter* p);
+    QString valueText() const;
+    bool m_linked = false;
     QString m_paramId, m_label, m_customLabel;
     ParamInfo m_info;
     float m_value = 0.f;

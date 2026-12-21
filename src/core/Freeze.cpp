@@ -49,6 +49,19 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
         if (c.contains("pattern")) patterns.insert(c["pattern"].toInt());
         out.append(c);
     }
+    // Macros and LFOs that move its settings: all of them count then, one can move another
+    const auto ours = [&](const QString& param) {
+        if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) return false;
+        return param.startsWith(fader) || param.startsWith(QStringLiteral("fx/%1/").arg(id));
+    };
+    bool moved = std::any_of(p.lfos.begin(), p.lfos.end(), [&](const Lfo& l) { return ours(l.param); });
+    for (const Macro& m : p.macros) moved |= std::any_of(m.targets.begin(), m.targets.end(), [&](const MacroTarget& t) { return ours(t.param); });
+    if (moved) {
+        out.append(json["macros"]);
+        out.append(json["lfos"]);
+        for (const auto& v : json["clips"].toArray())
+            if (const QString param = v.toObject()["param"].toString(); param.startsWith(QLatin1String("macro/")) || param.startsWith(QLatin1String("lfo/"))) out.append(v);
+    }
     for (const auto& v : json["patterns"].toArray()) if (patterns.count(v.toObject()["id"].toInt())) out.append(v);
     // What drives its effects from outside is a part of its sound
     for (const auto& e : t->effects)

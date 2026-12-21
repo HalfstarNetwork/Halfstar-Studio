@@ -1,0 +1,25 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Drawbars",
+    "type": "Keys",
+    "values": {
+        "Table A": 7.0,
+        "Position A": 0.55,
+        "Cutoff": 9000.0,
+        "Drive": 0.12,
+        "Attack": 0.003,
+        "Sustain": 1.0,
+        "Release": 0.06,
+        "Shape 1": 0.0,
+        "Rate 1": 0.0,
+        "Speed 1": 6.2,
+        "Restart 1": 0.0,
+        "From 1": 1.0,
+        "To 1": 8.0,
+        "Amount 1": 0.12,
+        "From 2": 1.0,
+        "To 2": 7.0,
+        "Amount 2": 0.4
+    }
+}

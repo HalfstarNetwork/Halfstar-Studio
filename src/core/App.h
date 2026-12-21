@@ -71,6 +71,9 @@ public:
     // Creates an automation clip for this parameter in the arrangement
     int createAutomation(const QString& paramId);
 
+    // Something changed that the history does not keep (the inside of a plugin): it has to be saved
+    void markModified();
+
     // Notifies the UI and resyncs the engine
     void notifyChanged(bool structural = true);
 
@@ -83,6 +86,7 @@ signals:
     void clipSelected(int id);
     void instrumentRequested(int trackId);
     void pianoRollRequested();
+    void controlRequested();        // the tab of the macros, LFOs and controllers
     void effectAdded(int trackId, int uid);  // the mixer shows its settings
     void historyChanged();
     void titleChanged();

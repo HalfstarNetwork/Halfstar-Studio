@@ -80,6 +80,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     });
     connect(&a.engine(), &AudioEngine::recordingFailed, this, [this](const QString& why) { setStatus(QStringLiteral("The recording could not be written: %1").arg(why), 0); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
+    connect(&a, &App::controlRequested, this, [this] { emit panelRequested(QStringLiteral("control")); });
     connect(&a, &App::instrumentRequested, this, [this](int id) {
         auto& p = App::get().project();
         QString name;

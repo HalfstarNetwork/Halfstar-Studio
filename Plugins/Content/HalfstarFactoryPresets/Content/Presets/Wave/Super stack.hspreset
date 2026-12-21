@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Super stack",
+    "type": "Lead",
+    "values": {
+        "Table A": 0.0,
+        "Position A": 0.667,
+        "Table B": 0.0,
+        "Position B": 0.667,
+        "Tune B": 12.0,
+        "Level B": 0.45,
+        "Unison": 7.0,
+        "Detune": 38.0,
+        "Width": 1.0,
+        "Sub": 0.25,
+        "Cutoff": 14000.0,
+        "Sustain": 0.95,
+        "Release": 0.35
+    }
+}

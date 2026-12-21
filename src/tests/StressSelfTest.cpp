@@ -8,6 +8,7 @@
 #include "core/Extensions.h"
 #include "core/Freeze.h"
 #include "core/Takes.h"
+#include "core/Modulation.h"
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
@@ -94,7 +95,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(41)) {
+        switch (pick(44)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -131,6 +132,9 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 25: case 26: { auto g = a.project().lock(); if (Track* t = a.project().track(track)) { t->volume = float(pick(100)) / 100.f; t->pan = float(pick(200) - 100) / 100.f; t->muted = !pick(5); t->solo = !pick(9); if (!t->params.empty() && (isNative(t->type) || t->type == InstrumentType::Sampler)) { const auto infos = instrumentParams(t->type); const size_t i = size_t(pick(int(infos.size()))); if (i < t->params.size()) t->params[i] = infos[i].toValue(float(pick(101)) / 100.f); } } break; }
         case 27: case 28: { auto g = a.project().lock(); if (Track* t = a.project().track(track); t && !t->effects.empty()) { auto& e = t->effects[size_t(pick(int(t->effects.size())))]; const auto infos = effectParams(e.type); if (!infos.empty()) { const size_t i = size_t(pick(int(infos.size()))); if (i < e.params.size()) e.params[i] = infos[i].toValue(float(pick(101)) / 100.f); } e.bypass = !pick(6); } break; }
         case 29: edit("route", true, [&](Project& p) { Track* t = p.track(track); if (!t || p.tracks.empty()) return; const Track& to = p.tracks[size_t(pick(int(p.tracks.size())))]; if (to.id != track) { if (pick(2)) t->output = to.kind == TrackKind::Bus ? to.id : MASTER_ID; else if (t->sends.size() < 4 && to.kind == TrackKind::Bus) t->sends.push_back({ to.id, 0.5f }); } }); break;
+        case 36: edit("lfo", false, [&](Project& p) { if (p.lfos.size() < 40) if (const int id = modulation::addLfo(p, pick(5) ? QStringLiteral("tr/%1/vol").arg(track) : modulation::macroParam(pick(MACRO_COUNT)))) for (auto& l : p.lfos) if (l.id == id) { l.values[modulation::LfoP::Shape] = float(pick(7)); l.values[modulation::LfoP::Rate] = float(pick(14)); } }); break;
+        case 37: edit("macro", false, [&](Project& p) { const int n = pick(MACRO_COUNT); modulation::link(p, n, QStringLiteral("tr/%1/%2").arg(track).arg(pick(2) ? QStringLiteral("pan") : QStringLiteral("p/%1").arg(pick(12)))); modulation::setValue(p, modulation::macroParam(n), float(pick(101)) / 100.f); }); break;
+        case 38: edit("remove lfo", false, [&](Project& p) { if (!p.lfos.empty()) modulation::removeLfo(p, p.lfos[size_t(pick(int(p.lfos.size())))].id); }); break;
         case 30: { last = QStringLiteral("automation"); static const char* names[] = { "vol", "pan" }; if (a.project().clips.size() < 300) a.createAutomation(QStringLiteral("tr/%1/%2").arg(track).arg(QLatin1String(names[pick(2)]))); break; }
         case 31: {
             last = QStringLiteral("save and load");
@@ -170,16 +174,16 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.commit(last);
             break;
         }
-        case 36: edit("automation shapes", false, [&](Project& p) {
+        case 39: edit("automation shapes", false, [&](Project& p) {
             for (Clip& c : p.clips) if (c.type == ClipType::Automation && !pick(3)) {
                 c.points.clear();
                 for (int k = 1 + pick(5), at = 0; k; --k, at += pick(3 * PPQ)) c.points.push_back({ at, float(pick(101)) / 100.f, float(pick(201) - 100) / 100.f, !pick(4) });
             }
         }); break;
-        case 37: edit("chances", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) n.chance = pick(2) ? 1.f : float(pick(101)) / 100.f; }); break;
-        case 38: if (!chainList.isEmpty()) { const auto effects = chains::load(chainList[pick(int(chainList.size()))]); edit("effect chain", true, [&](Project& p) { chains::apply(p, track, effects, pick(3) > 0); }); } break;
-        case 39: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
-        case 40: {
+        case 40: edit("chances", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) n.chance = pick(2) ? 1.f : float(pick(101)) / 100.f; }); break;
+        case 41: if (!chainList.isEmpty()) { const auto effects = chains::load(chainList[pick(int(chainList.size()))]); edit("effect chain", true, [&](Project& p) { chains::apply(p, track, effects, pick(3) > 0); }); } break;
+        case 42: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
+        case 43: {
             last = QStringLiteral("freeze");
             bool frozen;
             { auto g = a.project().lock(); const Track* t = a.project().track(track); frozen = t && !t->frozen.isEmpty(); if (a.project().songLengthTicks() > 40 * TICKS_PER_BAR || pick(6)) break; }

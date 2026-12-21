@@ -40,6 +40,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes with curves and steps, loop section, named song sections, duplicate or insert bars on every track |
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, plugin delay compensation |
+| **Control** | Eight macros that move several settings at once, LFOs in time with the song on any knob, knobs of MIDI controllers |
 | **Instruments** | Each instrument opens in its own tab |
 | **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
 | **Community** | Packs, plugins and free VST3s from inside the app, open to contributions ([docs/registry](docs/registry/README.md)) |
@@ -55,7 +56,7 @@ Every panel is a tab of the same window, can be closed and brought back from the
 
 | Category | Plugins |
 |---|---|
-| **Instruments** (VST3) | **Halfstar Synth** — 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope · **Halfstar 808** — punch, glide, drive, click · **Halfstar Acoustic** — ten recorded instruments (CC0): piano, guitar, strings, flute, trumpet, harp… · **Halfstar FM** — organs, electric pianos, log drums, wobble basses · **Halfstar Macro** — sixteen models based on the open-source Plaits engines |
+| **Instruments** (VST3) | **Halfstar Synth** — 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope · **Halfstar 808** — punch, glide, drive, click · **Halfstar Acoustic** — ten recorded instruments (CC0): piano, guitar, strings, flute, trumpet, harp… · **Halfstar FM** — organs, electric pianos, log drums, wobble basses · **Halfstar Wave** — ten wavetables that change shape while they play, two oscillators, LFOs and envelopes to move them · **Halfstar Macro** — sixteen models based on the open-source Plaits engines |
 | **Effects** (VST3) | EQ, Parametric EQ (eight bands on the live spectrum), Compressor (with sidechain), Reverb, Delay (tempo-synced, ping-pong), Saturation, Filter, Limiter, Chorus, Phaser and flanger, Tremolo and auto-pan, Transient, De-esser, Pitch Correct, Multiband, Pump, Gate, Time (half-time, stutter, reverse, tape stop), Stereo, Doubler, Utility, Noise Gate, Vocoder, and Tape, Space, Console and Crusher (based on Airwindows) |
 | **Tools** | **Compose Tools** — chord mode, arpeggiator, humanize, quantize, legato, hi-hat and kick generators · **Songwriter** (off by default) — chord progressions, basslines and melodies by style, strum, chop, transform · **Grooves** — drum grooves by style · **MIDI** — MIDI keyboards, `.mid` import/export · **Audio to Notes** — hum a melody or beatbox a rhythm and get the notes · **MP3 Export** |
 | **Content** | Fifteen sound packs, most made for one style, with drums, loops and instrument presets (every sound synthesized from code, 100% original) · Factory presets · Starter and genre templates |
@@ -121,7 +122,7 @@ The usual keys; change them in *Settings › Shortcuts*, or take those of FL Stu
 | `Ctrl+E` | Export |
 | `Ctrl+F` | Search sounds and instruments |
 | `Ctrl+Shift+C` | Capture what you just played |
-| `F5` `F6` `F7` `F9` `F8` | Arrangement, Sequencer, Piano roll, Mixer, Browser |
+| `F5` `F6` `F7` `F9` `F8` `F4` | Arrangement, Sequencer, Piano roll, Mixer, Browser, Control |
 | Bottom letter row | Play the selected instrument (white keys from C, black keys on the row above) |
 | Top letter row | One octave higher |
 

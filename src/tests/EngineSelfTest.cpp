@@ -5,6 +5,7 @@
 #include "core/Automation.h"
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
+#include "core/Modulation.h"
 #include "core/ProjectFiles.h"
 #include "core/ProjectStore.h"
 #include "core/Takes.h"
@@ -389,6 +390,16 @@ int runEngineSelfTest() {
             b.check(b.app.openProject(saved, &err) && p.track(drum)->frozen.isEmpty() && files::missing(p).isEmpty(), "a lost recording thaws it, without looking for a sound");
             b.check(freeze::track(drum, nullptr, &err), "freeze it again");
         }
+        const QString volume = QStringLiteral("tr/%1/vol").arg(drum), setting = QStringLiteral("tr/%1/p/0").arg(drum);
+        modulation::addLfo(p, volume);
+        b.app.commit(QStringLiteral("lfo"));
+        b.check(!p.track(drum)->frozen.isEmpty(), "an LFO on its fader leaves it frozen");
+        modulation::addLfo(p, setting);
+        b.app.commit(QStringLiteral("lfo"));
+        b.check(p.track(drum)->frozen.isEmpty(), "an LFO on its instrument thaws it");
+        b.app.undo();
+        b.app.undo();
+        b.check(!p.track(drum)->frozen.isEmpty() && p.lfos.empty(), "undo freezes it again");
         p.pattern(p.clip(clip)->patternId)->notes[2].key += 3;
         b.app.commit(QStringLiteral("note"));
         b.check(p.track(drum)->frozen.isEmpty() && b.app.engine().effectPlugin(e.uid), "a note that changes thaws it");

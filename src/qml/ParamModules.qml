@@ -75,9 +75,9 @@ HFlickable {
             }
         }
     }
-    // "Freq 3" in the module "Band 3" is simply "Freq"
+    // "Freq 3" in the module "Band 3" is simply "Freq", "Tune A" in "Oscillator A" is "Tune"
     function shortName(p) {
-        const n = p.group.match(/ \d+$/)
+        const n = p.group.match(/ (\d+|[A-Z])$/)
         return n && p.name.endsWith(n[0]) ? p.name.slice(0, -n[0].length) : p.name
     }
     Component { id: knobC; Knob { width: 64; height: 66; paramId: p.id; label: view.shortName(p) } }

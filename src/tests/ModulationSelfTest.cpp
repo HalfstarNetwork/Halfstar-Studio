@@ -1,0 +1,304 @@
+// Macros, LFOs and MIDI controllers: what they do to the settings, and to the sound
+#include "ModulationSelfTest.h"
+#include "core/App.h"
+#include "core/MidiLinks.h"
+#include "core/Modulation.h"
+#include "core/PluginManager.h"
+#include "quick/PluginSettings.h"
+#include "ui/TrackActions.h"
+
+#include <QTemporaryDir>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace halfstar {
+
+using namespace modulation;
+
+int runModulationSelfTest() {
+    int failures = 0;
+    auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+    auto close = [](float a, float b) { return std::abs(a - b) < 1e-3f; };
+    auto& a = App::get();
+    Project& p = a.project();
+    a.engine().prepareOffline(48000);
+
+    // Shapes
+    {
+        bool ok = true;
+        Lfo l;
+        l.id = 7;
+        l.values = defaultValues(lfoParams());
+        l.values[LfoP::Rate] = 5;       // a quarter note
+        for (int shape = 0; shape < int(LfoShape::Count); ++shape) {
+            l.values[LfoP::Shape] = float(shape);
+            for (int t = 0; t < 4000; ++t) ok &= std::abs(lfoValue(l, t * 0.7)) <= 1.f && lfoValue(l, t * 0.7) == lfoValue(l, t * 0.7);
+        }
+        check(ok, "LFO shapes stay in their range, and are the same each time");
+        l.values[LfoP::Shape] = 0;
+        check(close(lfoValue(l, 0), 0) && close(lfoValue(l, 24), 1) && close(lfoValue(l, 72), -1), "a sine lasts a cycle");
+        l.values[LfoP::Phase] = 0.25f;
+        check(close(lfoValue(l, 0), 1), "the phase moves its start");
+        l.values[LfoP::Shape] = float(LfoShape::Random);
+        l.values[LfoP::Phase] = 0;
+        check(lfoValue(l, 10) == lfoValue(l, 90) && lfoValue(l, 10) != lfoValue(l, 100), "random steps change at each cycle");
+        check(lfoParams()[LfoP::Shape].choices.size() == int(LfoShape::Count), "every shape has a name");
+    }
+
+    // One audio track with a constant sound: its level is the setting that moves
+    QTemporaryDir dir;
+    const QString flat = dir.filePath(QStringLiteral("flat.wav"));
+    {
+        const std::vector<float> x(96000 * 2, 0.25f);
+        SampleCache::writeWav(flat, x.data(), x.data(), int(x.size()), 48000, 32);
+    }
+    int track = 0;
+    const auto fresh = [&] {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        {
+            auto g = p.lock();
+            p.clear();
+            p.master.effects.clear();
+            track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Flat")).id;
+            p.track(track)->volume = 0.5f;
+            Clip c;
+            c.id = p.newId();
+            c.type = ClipType::Audio;
+            c.track = track;
+            c.audioPath = flat;
+            c.tempoSync = false;
+            p.clips.push_back(c);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+    };
+    const auto listen = [&](int blocks) {
+        std::vector<float> buf(2 * 480), out;
+        for (int i = 0; i < blocks; ++i) {
+            a.engine().audioCallback(buf.data(), 480);
+            for (int k = 0; k < 480; ++k) out.push_back(buf[size_t(k) * 2]);
+        }
+        return out;
+    };
+    const auto start = [&] { a.engine().setPosition(0); a.engine().play(); };
+    const QString volume = QStringLiteral("tr/%1/vol"), pan = QStringLiteral("tr/%1/pan");
+
+    // An LFO on a fader
+    {
+        fresh();
+        int id;
+        {
+            auto g = p.lock();
+            id = addLfo(p, volume.arg(track));
+            Lfo& l = p.lfos.front();
+            l.values[LfoP::Shape] = float(LfoShape::Square);
+            l.values[LfoP::Rate] = 5;   // half a second at 120 BPM
+            l.values[LfoP::Depth] = 0.6f;
+        }
+        start();
+        const auto x = listen(50);
+        const float up = x[10000], down = x[22000];
+        check(up > 0 && close(up / down, 16.f), "an LFO moves the fader both ways, in time");     // 0.8 and 0.2, squared
+        Project saved;
+        { auto g = p.lock(); saved.fromJson(p.toJson()); }
+        check(close(saved.track(track)->volume, 0.5f) && saved.lfos.size() == 1 && saved.lfos[0].values == p.lfos[0].values, "it is saved, and the fader where it rests");
+        { auto g = p.lock(); p.track(track)->volume = 0.3f; }       // the user moves it
+        listen(4);
+        a.engine().stop();
+        check(close(p.track(track)->volume, 0.3f), "stopping gives the fader back where it was put");
+        start();
+        listen(2);
+        { auto g = p.lock(); removeLfo(p, id); }
+        listen(2);
+        check(close(p.track(track)->volume, 0.3f), "without the LFO, it rests at once");
+        a.engine().stop();
+        { auto g = p.lock(); check(!addLfo(p, lfoParam(id, 2)) && !addLfo(p, QStringLiteral("tr/999/vol")), "an LFO moves neither an LFO nor what does not exist"); }
+    }
+    // The same song twice
+    {
+        fresh();
+        { auto g = p.lock(); addLfo(p, volume.arg(track)); p.lfos.front().values[LfoP::Shape] = float(LfoShape::Drift); p.lfos.front().values[LfoP::Rate] = 6; }
+        const auto play = [&] { a.engine().prepareOffline(48000); start(); auto x = listen(40); a.engine().stop(); return x; };
+        const auto one = play(), two = play();
+        // Except for the first instants, where the faders slide from where the last play left them
+        check(std::equal(one.begin() + 128, one.end(), two.begin() + 128) && *std::max_element(one.begin() + 4800, one.end()) > 0, "random movements are the same each time the song plays");
+    }
+    // Macros
+    {
+        fresh();
+        const QString macro = macroParam(2);
+        {
+            auto g = p.lock();
+            check(link(p, 2, volume.arg(track)) && close(p.macros[2].value, 0.5f) && close(p.track(track)->volume, 0.5f), "the first setting gives its place to the macro");
+            p.track(track)->pan = 0.2f;     // 60 % of its range
+            link(p, 2, pan.arg(track));
+            setValue(p, macro, p.macros[2].value);
+            check(close(p.track(track)->pan, 0.2f), "linking another one makes nothing jump");
+            p.macros[2].targets[1] = { pan.arg(track), 1.f, 0.f };
+            setValue(p, macro, 0.75f);
+            check(close(p.track(track)->volume, 0.75f) && close(p.track(track)->pan, -0.5f), "a macro moves its settings, backwards too");
+            bool inside = true;             // whatever the rounding: they are the same once saved
+            for (int i = 0; i <= 100; ++i)
+                for (int k = 0; k <= 100; ++k) {
+                    p.macros[5] = { {}, i / 100.f, { { volume.arg(track) } } };
+                    p.track(track)->pan = k / 50.f - 1;
+                    link(p, 5, pan.arg(track));
+                    const MacroTarget& t = p.macros[5].targets.back();
+                    inside &= t.from >= 0 && t.from <= 1 && t.to >= 0 && t.to <= 1;
+                }
+            p.macros[5] = {};
+            check(inside, "ranges stay between 0 and 1");
+            link(p, 2, pan.arg(track));
+            p.track(track)->pan = -0.5f;
+            check(!link(p, 2, macroParam(1)) && link(p, 4, pan.arg(track)) && p.macros[2].targets.size() == 1, "a setting follows one macro, and a macro none");
+            unlink(p, 4, pan.arg(track));
+            Clip c;                         // the macro opens in the arrangement
+            c.id = p.newId();
+            c.type = ClipType::Automation;
+            c.track = MASTER_ID;
+            c.paramId = macro;
+            c.points = { { 0, 0.f }, { TICKS_PER_BAR, 1.f } };
+            p.clips.push_back(c);
+        }
+        a.commit(QStringLiteral("test"));
+        start();
+        const auto x = listen(100);
+        check(x[4000] < 0.01f && x[47000] > x[24000] && x[24000] > x[4000], "an automated macro moves its settings");
+        a.engine().stop();
+        check(close(p.track(track)->volume, 0.75f) && close(p.macros[2].value, 0.75f), "and everything comes back to rest");
+        Project saved;
+        saved.fromJson(p.toJson());
+        check(saved.toJson() == p.toJson() && saved.macros[2].targets.size() == 1, "macros are saved");
+        { auto g = p.lock(); addLfo(p, volume.arg(track)); p.removeTrack(track); }
+        a.commit(QStringLiteral("Remove track"));
+        check(p.macros[2].targets.empty() && p.lfos.empty(), "links go with their track");
+        a.undo();
+        check(p.macros[2].targets.size() == 1, "and come back with undo");
+    }
+    // Controllers
+    {
+        fresh();
+        auto& midi = MidiLinks::instance();
+        const QString id = volume.arg(track);
+        const auto value = [&] { return p.track(track)->volume; };
+        midi.learn(id);
+        midi.control(0, 21, 10);
+        check(midi.learning().isEmpty() && p.midiLinks.size() == 1 && close(value(), 0.5f), "a controller is learned, and nothing moves yet");
+        midi.control(0, 21, 30);
+        midi.control(1, 21, 64);
+        check(close(value(), 0.5f), "it waits until it passes the value");
+        midi.control(0, 21, 70);
+        check(close(value(), 70 / 127.f), "then takes hold");
+        midi.control(0, 21, 10);
+        check(close(value(), 10 / 127.f), "and keeps it");
+        { auto g = p.lock(); p.track(track)->volume = 0.9f; }
+        midi.control(0, 21, 12);
+        check(close(value(), 0.9f), "a value changed by hand is not lost");
+        Project saved;
+        saved.fromJson(p.toJson());
+        check(saved.midiLinks.size() == 1 && MidiLinks::describe(saved, id) == QStringLiteral("CC 21, channel 1"), "controllers are saved");
+        midi.forget(id);
+        check(p.midiLinks.empty(), "and forgotten");
+    }
+    // A VST3 plugin from elsewhere: one of ours, loaded as if the app did not know it
+    {
+        fresh();
+        EffectSlot e;
+        {
+            auto g = p.lock();
+            e.uid = p.newId();
+            e.type = EffectType::Vst3;
+            e.pluginPath = PluginManager::instance().nativeBundle(QStringLiteral("effect:Utility"));
+            e.pluginName = QStringLiteral("Utility");
+            p.track(track)->effects = { e };
+            ++p.structureVersion;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        const QString prefix = QStringLiteral("fx/%1/%2/v/").arg(track).arg(e.uid);
+        PluginInstance* plugin = a.engine().pluginOf(prefix);
+        check(plugin != nullptr, "an unknown VST3 plugin is loaded");
+        if (plugin) {
+            const auto all = plugin->parameters();
+            const auto it = std::find_if(all.begin(), all.end(), [](const PluginParam& x) { return x.name == QStringLiteral("Gain"); });
+            check(it != all.end() && !plugin->parameterText(it->id, 0.5).isEmpty(), "it tells its settings, and writes their values");
+            const PluginParam gain = it != all.end() ? *it : PluginParam {};
+            const auto heard = [&] { start(); const auto x = listen(20); a.engine().stop(); return x.back(); };
+            const float before = heard();
+            plugin->editLikeWindow(gain.id, 0.0);
+            check(before > 0.05f && heard() < before * 0.2f, "a knob turned in its window is heard");
+            plugin->editLikeWindow(gain.id, gain.info().toNorm(gain.value));
+            PluginSettings settings;
+            settings.setPrefix(prefix);
+            a.engine().pollPlugins();
+            plugin->editLikeWindow(gain.id, gain.info().toNorm(gain.value));
+            a.engine().pollPlugins();
+            check(settings.lastMoved() == gain.name, "the last one that moved is offered");
+            settings.addLastMoved();
+            const QString id = prefix + QString::number(gain.id);
+            check(settings.knobs().size() == 1 && resolveParam(p, id).valid() && settings.lastMoved().isEmpty(), "and gets a knob in the app");
+            a.commit(QStringLiteral("test"));
+            const float rest = p.track(track)->effects[0].exposed[0].value;
+            plugin->editLikeWindow(gain.id, 0.25);
+            a.engine().pollPlugins();
+            check(close(p.track(track)->effects[0].exposed[0].value, 0.25f) && a.isModified(), "the knob follows the window");
+            a.undo();
+            check(close(p.track(track)->effects[0].exposed[0].value, rest) && std::abs(heard() - before) < 0.01f, "undo turns it back, and it is heard");
+            {
+                auto g = p.lock();
+                addLfo(p, id);
+                p.lfos.front().values[LfoP::Shape] = float(LfoShape::Square);
+                p.lfos.front().values[LfoP::Rate] = 5;
+                p.lfos.front().values[LfoP::Depth] = 1.f;
+            }
+            start();
+            const auto x = listen(50);
+            check(x[10000] > x[22000] * 2 && x[10000] > before, "an LFO moves a setting of the plugin");
+            a.engine().pollPlugins();
+            a.engine().stop();
+            check(close(p.track(track)->effects[0].exposed[0].value, rest), "which comes back to rest");
+            Project saved;
+            saved.fromJson(p.toJson());
+            check(saved.toJson() == p.toJson() && resolveParam(saved, id).label.endsWith(gain.name), "the knobs of plugins are saved");
+            { auto g = p.lock(); p.removePluginParam(id); }
+            check(p.lfos.empty() && !resolveParam(p, id).valid(), "a knob that is removed takes its LFO away");
+        }
+    }
+    // A copy of a track moves like the original
+    {
+        fresh();
+        EffectSlot e;
+        int copy;
+        {
+            auto g = p.lock();
+            e.uid = p.newId();
+            e.type = EffectType::Filter;
+            e.params = defaultValues(effectParams(e.type));
+            p.track(track)->effects = { e };
+            addLfo(p, QStringLiteral("fx/%1/%2/1").arg(track).arg(e.uid));
+            link(p, 1, volume.arg(track));
+        }
+        a.notifyChanged(true);
+        copy = duplicateTrack(track);
+        const int uid = p.track(copy)->effects.front().uid;
+        check(p.lfos.size() == 2 && p.lfos[1].id != p.lfos[0].id && p.lfos[1].param == QStringLiteral("fx/%1/%2/1").arg(copy).arg(uid) &&
+              p.macros[1].targets.size() == 2 && p.macros[1].targets[1].param == volume.arg(copy), "a duplicated track keeps its LFOs and macros");
+    }
+    // Another instrument on the track: its settings are others
+    {
+        fresh();
+        int synth;
+        { auto g = p.lock(); synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Lead")).id; }
+        const QString param = QStringLiteral("tr/%1/p/3").arg(synth);
+        { auto g = p.lock(); addLfo(p, param); link(p, 0, param); addLfo(p, volume.arg(synth)); }
+        a.notifyChanged(true);
+        dropOnTrack(synth, QStringLiteral("native:808"));
+        check(p.track(synth)->type == InstrumentType::Bass808 && p.lfos.size() == 1 && p.macros[0].targets.empty(), "a new instrument is not moved by the links of the old one");
+    }
+    fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
+    a.engine().shutdown();
+    return failures;
+}
+
+} // namespace halfstar

@@ -1,7 +1,9 @@
 #include "Items.h"
 #include "Hints.h"
+#include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
+#include "ui/ParamMenu.h"
 #include "ui/Theme.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
@@ -58,6 +60,7 @@ void KnobItem::refresh() {
     if (m_paramId.isEmpty() || m_dragging) return;
     auto& p = App::get().project();
     auto g = p.lock();
+    if (const bool linked = isLinked(p, m_paramId); linked != m_linked) { m_linked = linked; update(); }
     ParamRef r = resolveParam(p, m_paramId);
     if (r.valid() && *r.value != m_value) { m_value = *r.value; update(); }
 }
@@ -66,8 +69,7 @@ void KnobItem::write() {
     if (m_paramId.isEmpty()) return;
     auto& p = App::get().project();
     auto g = p.lock();
-    ParamRef r = resolveParam(p, m_paramId);
-    if (r.valid()) *r.value = m_value;
+    modulation::setValue(p, m_paramId, m_value);
 }
 
 void KnobItem::setNorm(float n) {
@@ -156,6 +158,16 @@ static void paintAnalogKnob(QPainter* p, const QRectF& r, float n, bool bipolar,
 }
 
 void KnobItem::paint(QPainter* p) {
+    paintKnob(p);
+    if (!m_linked) return;
+    // Something moves it: an LFO, a macro or a controller
+    const qreal d = m_compact ? 5 : 6;
+    p->setPen(Qt::NoPen);
+    p->setBrush(Theme::c().accentWarm);
+    p->drawEllipse(QRectF(m_compact ? width() - d : width() / 2 + 14, m_compact ? 0 : 3, d, d));
+}
+
+void KnobItem::paintKnob(QPainter* p) {
     const auto& t = Theme::c();
     p->setRenderHint(QPainter::Antialiasing);
     const QColor col = m_color.isValid() ? m_color : t.accent;
@@ -171,7 +183,7 @@ void KnobItem::paint(QPainter* p) {
             p->setPen(m_dragging ? t.text : t.textDim);
             QFont f = Theme::uiFont(7.5);
             p->setFont(f);
-            const QString txt = m_dragging ? m_info.format(m_value) : m_label;
+            const QString txt = m_dragging ? valueText() : m_label;
             p->drawText(QRectF(0, r.bottom() + 1, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
                         QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
         }
@@ -195,17 +207,25 @@ void KnobItem::paint(QPainter* p) {
         p->setPen(m_dragging ? t.text : t.textDim);
         QFont f = Theme::uiFont(7.5);
         p->setFont(f);
-        const QString txt = m_dragging ? m_info.format(m_value) : m_label;
+        const QString txt = m_dragging ? valueText() : m_label;
         p->drawText(QRectF(0, r.bottom() + 2, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
                     QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
     }
 }
 
+// A plugin from elsewhere writes its values itself ("1.2 kHz")
+QString KnobItem::valueText() const {
+    if (m_paramId.contains(QLatin1String("/v/")))
+        if (auto* plugin = App::get().engine().pluginOf(m_paramId))
+            if (const QString text = plugin->parameterText(m_paramId.section(QLatin1Char('/'), -1).toUInt(), norm()); !text.isEmpty()) return text;
+    return m_info.format(m_value);
+}
+
 void KnobItem::hoverEnterEvent(QHoverEvent*) {
     if (m_dragging) return;
     const QString what = paramHelp(m_info.name, m_info.group);
-    Hints::instance()->enter(this, QStringLiteral("%1 : %2\n%3Drag up or down, or turn the wheel. Double-click: back to normal. Right-click: automate")
-                                       .arg(m_label, m_info.format(m_value), what.isEmpty() ? QString() : what + QLatin1Char('\n')));
+    Hints::instance()->enter(this, QStringLiteral("%1 : %2\n%3Drag up or down, or turn the wheel. Double-click: back to normal. Right-click: automation, LFO, macros, MIDI")
+                                       .arg(m_label, valueText(), what.isEmpty() ? QString() : what + QLatin1Char('\n')));
 }
 void KnobItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
 
@@ -216,8 +236,7 @@ void KnobItem::mousePressEvent(QMouseEvent* e) {
         m.addAction(QStringLiteral("Reset to default"), [this] { reset(); });
         if (!m_paramId.isEmpty()) {
             m.addSeparator();
-            const QString id = m_paramId;
-            m.addAction(QStringLiteral("Create automation clip"), [id] { App::get().createAutomation(id); });
+            addParamActions(m, m_paramId);
         }
         m.exec(QCursor::pos());
         return;
@@ -236,7 +255,7 @@ void KnobItem::mouseMoveEvent(QMouseEvent* e) {
     const float speed = (e->modifiers() & Qt::ShiftModifier) ? 0.0015f : 0.006f;
     m_dragNorm = std::clamp(m_dragNorm + float(dy) * speed, 0.f, 1.f);
     setNorm(m_dragNorm);
-    QToolTip::showText(gp.toPoint() + QPoint(12, 0), m_label + QStringLiteral(" : ") + m_info.format(m_value));
+    QToolTip::showText(gp.toPoint() + QPoint(12, 0), m_label + QStringLiteral(" : ") + valueText());
 }
 
 void KnobItem::mouseReleaseEvent(QMouseEvent*) {
@@ -282,7 +301,7 @@ static float volumeToGain(float v) { return v * v * 1.4125f; }
 static float gainToVolume(float g) { return std::sqrt(std::max(0.f, g) / 1.4125f); }
 
 FaderItem::FaderItem(QQuickItem* parent) : CrispItem(parent) {
-    setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAntialiasing(true);
     setImplicitSize(56, 220);
     setCursor(Qt::PointingHandCursor);
@@ -438,12 +457,18 @@ void FaderItem::paint(QPainter* p) {
 }
 
 void FaderItem::hoverEnterEvent(QHoverEvent*) {
-    if (!m_drag) Hints::instance()->enter(this, QStringLiteral("Volume : %1 dB\nDrag the fader, Ctrl for fine changes. Double-click: back to normal. Keep the meter out of the red").arg(readout()));
+    if (!m_drag) Hints::instance()->enter(this, QStringLiteral("Volume : %1 dB\nDrag the fader, Ctrl for fine changes. Double-click: back to normal. Right-click: automation, LFO, macros, MIDI. Keep the meter out of the red").arg(readout()));
 }
 void FaderItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
 
 void FaderItem::mousePressEvent(QMouseEvent* e) {
     Hints::instance()->leave(this);
+    if (e->button() == Qt::RightButton) {
+        QMenu m;
+        addParamActions(m, QStringLiteral("tr/%1/vol").arg(m_track));
+        m.exec(QCursor::pos());
+        return;
+    }
     const float cy = yForPos(gainToPos(m_gain));
     const float y = float(e->position().y());
     m_lastY = y;

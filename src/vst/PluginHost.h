@@ -44,6 +44,21 @@ public:
     virtual void reset() {} // clears tails and internal state (deactivate + activate)
     virtual QByteArray saveState() = 0;
     virtual void loadState(const QByteArray& state) = 0;
+    // --- Settings of plugins from elsewhere, on the main thread ---
+    virtual std::vector<PluginParam> parameters() { return {}; }        // the ones that can be automated, with their value
+    virtual float parameterValue(const PluginParam& p) { return p.value; }
+    virtual QString parameterText(unsigned id, double normalized) { (void)id; (void)normalized; return {}; } // "1.2 kHz"
+    // What happened since the last call. Its window is also told about the values set by the host
+    struct Edit { unsigned id = 0; double value = 0; bool done = false; };
+    struct Feedback {
+        std::vector<Edit> edits;            // knobs turned in the window of the plugin
+        bool valuesChanged = false;         // another program: every value may be different
+        bool latencyChanged = false;
+    };
+    virtual Feedback takeFeedback() { return {}; }
+    // Does what its window does when a knob is turned (tests)
+    virtual void editLikeWindow(unsigned id, double normalized) { (void)id; (void)normalized; }
+
     virtual bool hasEditor() const = 0;
     virtual void showEditor() = 0;
 };

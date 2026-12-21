@@ -60,6 +60,7 @@ T.Popup {
         add("Sequencer", "Window", Shortcuts.keys.sequencer, () => ws.showPanel("sequencer"))
         add("Piano roll", "Window", Shortcuts.keys.pianoroll, () => ws.showPanel("pianoroll"))
         add("Mixer", "Window", Shortcuts.keys.mixer, () => ws.showPanel("mixer"))
+        add("Control: macros, LFOs, MIDI controllers", "Window", Shortcuts.keys.control, () => ws.showPanel("control"))
         add("Reset layout", "Window", "", () => ws.resetLayout())
         add("Dark appearance", "Window", "", () => Studio.setAppearance("Dark"))
         add("Light appearance", "Window", "", () => Studio.setAppearance("Light"))

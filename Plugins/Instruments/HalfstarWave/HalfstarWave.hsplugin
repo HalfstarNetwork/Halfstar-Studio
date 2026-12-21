@@ -1,0 +1,27 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarWave",
+    "FriendlyName": "Halfstar Wave",
+    "Version": "2026.0.3",
+    "Category": "Instruments",
+    "Description": "Wavetable synthesizer: ten waves that change shape while they play, moved by two LFOs, an envelope, the velocity or chance.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "wave",
+    "Color": "#5b8def",
+    "Bundle": "Halfstar Wave.vst3",
+    "DefaultPreset": "Moving pad",
+    "Graph": {
+        "Kind": "wave",
+        "Waves": [
+            { "Name": "A", "Position": "Position A" },
+            { "Name": "B", "Position": "Position B" }
+        ]
+    },
+    "Provides": [
+        "instrument:Wave"
+    ]
+}

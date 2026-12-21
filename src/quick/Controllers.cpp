@@ -1,5 +1,6 @@
 #include "Controllers.h"
 #include "EffectGraphItem.h"
+#include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
 #include "core/Chains.h"
@@ -12,6 +13,7 @@
 
 #include <QCursor>
 #include <QInputDialog>
+#include <QJsonArray>
 #include <QMap>
 #include <QMenu>
 #include <QMessageBox>
@@ -40,6 +42,22 @@ static QVariantList describe(const std::vector<ParamInfo>& infos, const QString&
     return out;
 }
 
+QVariantList ParamBridge::knobsOf(const QString& prefix) {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    const auto* exposed = p.pluginParams(prefix);
+    if (!exposed) return {};
+    std::vector<ParamInfo> infos;
+    for (const auto& e : *exposed) infos.push_back(e.info());
+    QVariantList out = describe(infos, prefix);
+    for (qsizetype i = 0; i < out.size(); ++i) {     // known by the number the plugin gave them
+        QVariantMap m = out[i].toMap();
+        m["id"] = prefix + QString::number((*exposed)[size_t(i)].id);
+        out[i] = m;
+    }
+    return out;
+}
+
 QVariantList ParamBridge::effectParams(int type, const QString& prefix) const {
     if (type < 0 || EffectType(type) == EffectType::Vst3) return {};
     return describe(halfstar::effectParams(EffectType(type)), prefix);
@@ -49,6 +67,8 @@ QVariantList ParamBridge::instrumentParams(int type, const QString& prefix) cons
     return describe(halfstar::instrumentParams(InstrumentType(type)), prefix);
 }
 
+QVariantList ParamBridge::lfoParams(const QString& prefix) const { return describe(modulation::lfoParams(), prefix); }
+
 QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
     const int self = prefix.section('/', 1, 1).toInt();
     QVariantList out { QVariantMap { { "number", 0 }, { "name", QStringLiteral("None") } } };
@@ -56,6 +76,18 @@ QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
     auto g = p.lock();
     for (size_t i = 0; i < p.tracks.size(); ++i)
         if (p.tracks[i].id != self) out << QVariantMap { { "number", int(i + 1) }, { "name", QStringLiteral("%1 · %2").arg(i + 1).arg(p.tracks[i].name) } };
+    return out;
+}
+
+QVariantList ParamBridge::waves(int type) const {
+    QVariantList out;
+    const auto* plugin = type < 0 ? nullptr : PluginManager::instance().provider(nativeProvides(InstrumentType(type)));
+    if (!plugin || plugin->graph.value("Kind").toString() != QStringLiteral("wave")) return out;
+    const auto& infos = halfstar::instrumentParams(InstrumentType(type));
+    for (const QJsonValue v : plugin->graph.value("Waves").toArray()) {
+        const auto it = std::find_if(infos.begin(), infos.end(), [&](const ParamInfo& p) { return p.name == v.toObject().value("Position").toString(); });
+        out << QVariantMap { { "name", v.toObject().value("Name").toString() }, { "position", it == infos.end() ? -1 : int(it - infos.begin()) } };
+    }
     return out;
 }
 
@@ -73,7 +105,7 @@ void ParamBridge::setValue(const QString& id, double v, bool commit) {
         auto g = p.lock();
         ParamRef r = resolveParam(p, id);
         if (!r.valid()) return;
-        *r.value = float(v);
+        modulation::setValue(p, id, float(v));
         name = r.info.name;
     }
     emit paramEdited(id);
@@ -394,6 +426,7 @@ void MixerController::removeEffect(int uid) {
         if (!tr) return;
         auto& v = tr->effects;
         v.erase(std::remove_if(v.begin(), v.end(), [uid](const EffectSlot& e) { return e.uid == uid; }), v.end());
+        a.project().pruneLinks();
         ++a.project().structureVersion;
     }
     a.notifyChanged(true);

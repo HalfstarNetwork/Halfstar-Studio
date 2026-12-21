@@ -126,6 +126,7 @@ int apply(Project& p, int track, std::vector<EffectSlot> effects, bool replace) 
         t->effects.push_back(std::move(e));
         ++added;
     }
+    if (replace) p.pruneLinks();        // macros and LFOs of the effects that left
     ++p.structureVersion;
     return added;
 }

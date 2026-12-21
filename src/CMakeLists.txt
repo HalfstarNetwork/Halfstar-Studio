@@ -28,6 +28,13 @@ set(HALFSTAR_SOURCES
     core/Arranging.cpp
     core/Automation.cpp
     core/Chains.cpp
+    core/Modulation.cpp
+    core/MidiLinks.cpp
+    ui/ParamMenu.cpp
+    quick/ControlController.cpp
+    quick/LfoItem.cpp
+    quick/PluginSettings.cpp
+    tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
     core/Section.cpp
     core/Keymap.cpp
@@ -66,6 +73,7 @@ set(HALFSTAR_SOURCES
     quick/SpectrumAnalyser.cpp
     quick/SpectrumItem.cpp
     quick/EffectGraphItem.cpp
+    quick/WaveShapeItem.cpp
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp

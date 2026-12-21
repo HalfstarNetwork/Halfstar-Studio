@@ -1,0 +1,32 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Wobble machine",
+    "type": "Bass",
+    "values": {
+        "Table A": 5.0,
+        "Position A": 0.35,
+        "Table B": 3.0,
+        "Position B": 0.4,
+        "Level B": 0.5,
+        "Tune B": -12.0,
+        "Sub": 0.5,
+        "Drive": 0.5,
+        "Filter": 1.0,
+        "Cutoff": 500.0,
+        "Resonance": 0.35,
+        "Sustain": 1.0,
+        "Release": 0.1,
+        "Mono": 1.0,
+        "Glide": 0.03,
+        "Shape 1": 0.0,
+        "Rate 1": 4.0,
+        "Restart 1": 0.0,
+        "From 1": 1.0,
+        "To 1": 4.0,
+        "Amount 1": 0.45,
+        "From 2": 1.0,
+        "To 2": 3.0,
+        "Amount 2": 0.3
+    }
+}

@@ -31,6 +31,9 @@ struct PluginDefinition {
     std::string meterName;       // e.g. "Gain reduction" (empty = no meter)
     std::function<const ParamTable&()> params;
     std::function<std::unique_ptr<Processor>()> create;
+    // Optional: draws one cycle of a wave of the plugin (-1..1, n points) with these parameters, for
+    // the editor of Halfstar Studio. Called on the main thread. False: there is no such wave
+    std::function<bool(int which, const float* params, float* out, int n)> picture = {};
 };
 
 // Implemented by each plugin module (see HALFSTAR_PLUGIN_MODULE)

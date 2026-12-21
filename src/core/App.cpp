@@ -44,6 +44,13 @@ App::App() {
         selectClip(clip);
         commit(QStringLiteral("Record"));
     });
+    connect(m_engine.get(), &AudioEngine::pluginEdited, this, [this](const QString& param, bool known, bool done) {
+        if (!done) return;
+        QString name;
+        if (known) { auto g = m_project.lock(); name = resolveParam(m_project, param).info.name; }
+        if (known) commit(QStringLiteral("Adjust %1").arg(name));
+        markModified();
+    });
     auto* t = new QTimer(this);
     connect(t, &QTimer::timeout, this, &App::autosaveTick);
     t->start(30 * 1000);
@@ -121,6 +128,12 @@ void App::openPianoRoll(int clipId, int tick) {
 void App::notifyChanged(bool structural) {
     if (structural) m_engine->syncRuntime();
     emit projectChanged();
+}
+
+void App::markModified() {
+    if (m_modified) return;
+    m_modified = true;
+    emit titleChanged();
 }
 
 int App::createAutomation(const QString& paramId) {

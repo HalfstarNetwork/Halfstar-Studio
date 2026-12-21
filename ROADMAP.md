@@ -73,7 +73,6 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [ ] FLAC export
 - [ ] Time signatures other than 4/4, tempo changes
-- [ ] MIDI learn for knobs
 - [ ] Track groups that fold
 
 # Sampling and beatmaking — the `feat/sampling` branch
@@ -134,9 +133,31 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 3 — Halfstar Wave
 
-- [ ] Wavetable synth: tables that move, two oscillators, modulation
+- [x] Wavetable synth: tables that move, two oscillators, modulation
+- [x] Its waves are drawn above the knobs: any instrument can draw its own
 
 ## Later
 
 - [ ] Rows of the Sequencer with their own length (polymeter)
 - [ ] Launcher: clearer when there is no internet
+
+# Movement and control — the `feat/modulation` branch
+
+## Chapter 1 — Everything moves
+
+- [x] Eight macros: one knob moves several settings, each on its own range
+- [x] LFO on any setting: shapes, in time with the song, the same at each export
+- [x] MIDI learn: a knob of a controller moves a setting, without a jump when it is touched
+- [x] Control tab, where all of these are seen and changed; right-click on any knob or fader
+- [x] `--selftest-modulation`, run by CI
+
+## Chapter 2 — Plugins from elsewhere
+
+- [x] The settings of VST3 plugins can be automated, moved by an LFO, a macro or a controller
+- [x] Move a knob in the window of a plugin to choose it
+- [x] Knobs turned in the window of a plugin are heard, whatever the plugin
+
+## Chapter 3 — Playing with a keyboard
+
+- [ ] Sustain pedal, pitch wheel and modulation wheel
+- [ ] Notes that are recorded keep their exact place, or snap to the grid that is chosen

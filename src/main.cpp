@@ -8,6 +8,7 @@
 #include "core/Extensions.h"
 #include "tests/EditorSelfTest.h"
 #include "tests/EngineSelfTest.h"
+#include "tests/ModulationSelfTest.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
 #include "tests/ProjectFilesSelfTest.h"
@@ -30,11 +31,14 @@
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
 #include "quick/CommunityController.h"
+#include "quick/ControlController.h"
 #include "quick/Controllers.h"
+#include "quick/LfoItem.h"
 #include "quick/ProjectFilesController.h"
 #include "quick/ShareController.h"
 #include "quick/ShortcutController.h"
 #include "quick/PluginBrowser.h"
+#include "quick/PluginSettings.h"
 #include "quick/SectionController.h"
 #include "quick/EffectGraphItem.h"
 #include "quick/SpectrumItem.h"
@@ -47,6 +51,7 @@
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
+#include "quick/WaveShapeItem.h"
 #include "quick/Browser.h"
 #include "quick/Export.h"
 #include "quick/Settings.h"
@@ -312,6 +317,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-online"))) return halfstar::runOnlineSelfTest() ? 1 : 0;
     //   --selftest-sessions         several people on one project, over this computer's own network
     if (args.contains(QStringLiteral("--selftest-sessions"))) return halfstar::runSessionSelfTest() ? 1 : 0;
+    //   --selftest-modulation       macros, LFOs and MIDI controllers
+    if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-stress"))); i > 0)
         return halfstar::runStressSelfTest(std::max(1, args.value(i + 1, QStringLiteral("20")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt());
@@ -554,6 +561,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Hints", new halfstar::Hints(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Params", new halfstar::ParamBridge(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Control", new halfstar::ControlController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
         auto* plugins = new halfstar::PluginsController(studio);
@@ -569,6 +577,8 @@ int main(int argc, char* argv[]) {
         // --look <name>: start with a style (screenshots; Qt itself uses --style)
         if (const int si = int(args.indexOf(QStringLiteral("--look"))); si > 0 && si + 1 < args.size()) looks->setStyle(args[si + 1]);
         qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
+        qmlRegisterType<halfstar::PluginSettings>("Halfstar.Core", 1, 0, "PluginSettings");
+        qmlRegisterType<halfstar::LfoItem>("Halfstar.Core", 1, 0, "LfoGraph");
         qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
         qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
         qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");
@@ -583,6 +593,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
+        qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
         qmlRegisterType<halfstar::PluginBrowser>("Halfstar.Core", 1, 0, "PluginBrowser");
         qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");
         qmlRegisterType<halfstar::ExportController>("Halfstar.Core", 1, 0, "ExportController");
@@ -625,6 +636,8 @@ int main(int argc, char* argv[]) {
         // --template <id>: start from a template; --tab <panel>: show a panel; --instrument: open the first instrument
         if (const int ti = int(args.indexOf(QStringLiteral("--template"))); ti > 0 && ti + 1 < args.size())
             halfstar::App::get().newProject(args[ti + 1]);
+        // --add <item>: a new track, as if the item were dropped from the Browser ("preset:Wave|Moving pad")
+        if (const int ai = int(args.indexOf(QStringLiteral("--add"))); ai > 0 && ai + 1 < args.size()) halfstar::dropOnTrack(0, args[ai + 1]);
         // --select <track name>: select that track (the Piano roll then shows its clip)
         int selected = 0;
         if (const int si = int(args.indexOf(QStringLiteral("--select"))); si > 0 && si + 1 < args.size()) {
