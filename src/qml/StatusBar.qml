@@ -15,7 +15,19 @@ Rectangle {
         font.pointSize: Theme.fontSize - 0.5
         color: Theme.textDim
     }
+    // Drawn by plugins
+    Row {
+        anchors.right: cpu.left
+        anchors.rightMargin: 14
+        height: parent.height
+        spacing: 12
+        Repeater {
+            model: Plugins.views("status")
+            Loader { Component.onCompleted: setSource(modelData.file, { controller: modelData.controller }) }
+        }
+    }
     Text {
+        id: cpu
         anchors.right: parent.right
         anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
