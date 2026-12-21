@@ -80,6 +80,29 @@ int runEditorSelfTest() {
         check(p.clip(clip) && points().size() == 2, "the eraser takes a point, not the clip");
     }
 
+    // The history: any step, back and forth
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        const int first = a.historyIndex();
+        for (int i = 1; i <= 5; ++i) {
+            { auto g = p.lock(); p.bpm = 100 + i; }
+            a.commit(QStringLiteral("Step %1").arg(i));
+        }
+        a.goTo(first + 2);
+        check(p.bpm == 102 && a.historyIndex() == first + 2 && a.history().size() == first + 6 && a.canRedo(), "going back several steps at once");
+        a.goTo(first + 4);
+        a.undo();
+        check(p.bpm == 103, "forth again, and undo goes on from there");
+        a.goTo(-3);
+        a.goTo(99);
+        check(p.bpm == 105 && !a.canRedo(), "never out of the list");
+        a.goTo(first + 1);
+        { auto g = p.lock(); p.bpm = 140; }
+        a.commit(QStringLiteral("Other way"));
+        check(a.history().size() == first + 3 && a.history().last() == QStringLiteral("Other way"), "a new edit replaces what was undone");
+    }
+
     // An LFO drawn by hand
     {
         a.newProject(QStringLiteral("halfstar.basic"));
