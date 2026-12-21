@@ -80,6 +80,7 @@ class Studio : public QObject {
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString currentPanel READ currentPanel WRITE setCurrentPanel NOTIFY currentPanelChanged)   // "Mixer"
     Q_PROPERTY(QString appearance READ appearance NOTIFY appearanceChanged)
     Q_PROPERTY(QString accent READ accent NOTIFY appearanceChanged)
 public:
@@ -101,6 +102,8 @@ public:
     bool canUndo() const;
     bool canRedo() const;
     QString status() const { return m_status; }
+    QString currentPanel() const { return m_panel; }
+    void setCurrentPanel(const QString& p) { if (p != m_panel) { m_panel = p; emit currentPanelChanged(); } }
     QString appearance() const;
     QString accent() const;
 
@@ -177,6 +180,7 @@ public:
 
 signals:
     void titleChanged();
+    void currentPanelChanged();
     void transportChanged();
     void historyChanged();
     void statusChanged();
@@ -199,7 +203,7 @@ private:
     void setStatus(const QString& s, int ms = 6000);
     bool openFile(const QString& path);
     double m_level[2] = { 0, 0 };
-    QString m_status;
+    QString m_status, m_panel;
     QSet<int> m_heldKeys;
     QList<qint64> m_taps;
 };

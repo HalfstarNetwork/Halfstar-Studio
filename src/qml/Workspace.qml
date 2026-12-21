@@ -101,7 +101,7 @@ Item {
         }
         restoring = false
     }
-    onCurrentChanged: saveLayout()
+    onCurrentChanged: { saveLayout(); Studio.currentPanel = current >= 0 && current < tabs.count ? tabs.get(current).title : "" }
     onOpenKeysChanged: saveLayout()
     onBrowserVisibleChanged: saveLayout()
 
