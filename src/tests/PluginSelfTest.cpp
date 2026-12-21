@@ -75,6 +75,15 @@ Render render(PluginInstance& plug, bool instrument, double seconds, int key) {
 
 int runPluginSelfTest() {
     int failures = 0;
+    {
+        // A delay a hair longer than a whole number of samples must not read past the buffer
+        dsp::DelayLine d;
+        d.resize(1448);
+        bool ok = true;
+        for (int i = 0; i < 4000; ++i) { d.push(1.f); const float v = d.read(384.00003f); ok &= v == 0.f || std::abs(v - 1.f) < 1e-3f; }
+        fprintf(stderr, "%s delay line stays inside its buffer\n", ok ? "PASS" : "FAIL");
+        failures += !ok;
+    }
     auto report = [&](bool ok, const QString& what, const Render& r) {
         fprintf(stderr, "%s %-44s peak %.2f  rms %.3f  cpu %.1f %%\n", ok ? "PASS" : "FAIL", qPrintable(what), double(r.peak), double(r.rms), r.load * 100);
         failures += !ok;
