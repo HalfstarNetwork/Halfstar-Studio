@@ -5,6 +5,7 @@
 #include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
 
+#include <QDesktopServices>
 #include <QDir>
 #include <QDirIterator>
 #include <QElapsedTimer>
@@ -26,6 +27,8 @@ namespace halfstar {
 static const QString kAll = QStringLiteral("styles:"), kStyle = QStringLiteral("style:"), kCategory = QStringLiteral("cat:"),
                      kFavorites = QStringLiteral("favorites:");
 
+static const QStringList kFiles = { "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff" };
+
 static bool isVirtual(const QString& path) {
     return path == kAll || path == kFavorites || path.startsWith(kStyle) || path.startsWith(kCategory);
 }
@@ -44,6 +47,11 @@ static QString categoryOf(const QString& folder, const QString& name) {
     return folder.isEmpty() ? QStringLiteral("FX & textures") : folder;
 }
 
+static QString letter(int note) {
+    static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    return QLatin1String(names[(note % 12 + 12) % 12]);
+}
+
 static bool matches(const QString& text, const QString& search) {
     for (const QString& word : search.split(QLatin1Char(' '), Qt::SkipEmptyParts))
         if (!text.contains(word, Qt::CaseInsensitive)) return false;
@@ -51,6 +59,8 @@ static bool matches(const QString& text, const QString& search) {
 }
 
 BrowserModel::BrowserModel(QObject* parent) : QAbstractListModel(parent) {
+    m_match = QSettings().value("browser/match", true).toBool();
+    setVolume(QSettings().value("browser/volume", 0.8).toDouble());
     m_favorites = QSettings().value("browser/favorites").toStringList();
     indexSounds();
     m_presets = presets::instrumentPresets();
@@ -61,6 +71,15 @@ BrowserModel::BrowserModel(QObject* parent) : QAbstractListModel(parent) {
     if (!m_styles.contains(m_instrumentStyle)) m_instrumentStyle.clear();
     buildInstruments();
     buildPlaces();
+    // Every sound is listened to once, in the background
+    auto& index = SoundIndex::get();
+    connect(&index, &SoundIndex::changed, this, &BrowserModel::moreIsKnown);
+    QStringList all;
+    for (const auto& s : m_sounds) all << s.path;
+    index.want(all);
+    for (const QString& f : folders()) index.wantFolder(f);
+    connect(&App::get(), &App::projectChanged, this, &BrowserModel::updateKey);
+    updateKey();
     // Start where the user was last time, otherwise with every library
     const QString last = QSettings().value("browser/lastPlace").toString();
     for (int i = 0; i < m_places.size(); ++i)
@@ -71,7 +90,7 @@ BrowserModel::BrowserModel(QObject* parent) : QAbstractListModel(parent) {
 void BrowserModel::indexSounds() {
     for (const auto* lib : PluginManager::instance().providers(QStringLiteral("sounds"))) {
         const QDir root(lib->contentDir(QStringLiteral("Sounds")));
-        QDirIterator it(root.path(), { "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff" }, QDir::Files, QDirIterator::Subdirectories);
+        QDirIterator it(root.path(), kFiles, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QFileInfo fi(it.next());
             Sound s;
@@ -107,10 +126,28 @@ void BrowserModel::buildPlaces() {
     add(QStringLiteral("Downloads"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
     add(QStringLiteral("Documents"), QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
     add(QStringLiteral("Desktop"), QStandardPaths::writableLocation(QStandardPaths::DesktopLocation));
-    const QString custom = QSettings().value("browser/custom").toString();
-    if (!custom.isEmpty()) add(QFileInfo(custom).fileName(), custom);
-    m_places << QVariantMap { { "name", QStringLiteral("Choose a folder…") }, { "path", QStringLiteral("?") }, { "header", false } };
+    for (const QString& f : folders()) m_places << QVariantMap { { "name", QFileInfo(f).fileName() }, { "path", f }, { "header", false }, { "removable", true } };
+    m_places << QVariantMap { { "name", QStringLiteral("Add a folder…") }, { "path", QStringLiteral("?") }, { "header", false } };
     emit placesChanged();
+}
+
+QStringList BrowserModel::folders() const {
+    QSettings s;
+    // There was only one before
+    if (!s.contains("browser/folders")) if (const QString one = s.value("browser/custom").toString(); !one.isEmpty()) return { one };
+    return s.value("browser/folders").toStringList();
+}
+
+void BrowserModel::removeFolder(int index) {
+    if (index < 0 || index >= m_places.size() || !m_places[index].toMap().value("removable").toBool()) return;
+    const QString path = m_places[index].toMap().value("path").toString(), current = m_place >= 0 ? m_places[m_place].toMap().value("path").toString() : QString();
+    QStringList l = folders();
+    l.removeOne(path);
+    QSettings().setValue("browser/folders", l);
+    buildPlaces();
+    for (int i = 0; i < m_places.size(); ++i)
+        if (current != path && m_places[i].toMap().value("path").toString() == current) { m_place = i; emit placeChanged(); return; }
+    choosePlace(0);
 }
 
 void BrowserModel::choosePlace(int index) {
@@ -120,7 +157,10 @@ void BrowserModel::choosePlace(int index) {
     if (path == QStringLiteral("?")) {
         path = QFileDialog::getExistingDirectory(nullptr, QStringLiteral("Sample folder"));
         if (path.isEmpty()) { emit placeChanged(); return; }
-        QSettings().setValue("browser/custom", path);
+        QStringList l = folders();
+        if (!l.contains(path)) l << path;
+        QSettings().setValue("browser/folders", l);
+        SoundIndex::get().wantFolder(path);
         buildPlaces();
         for (int i = 0; i < m_places.size(); ++i)
             if (m_places[i].toMap().value("path").toString() == path) index = i;
@@ -176,45 +216,200 @@ QList<BrowserModel::Row> BrowserModel::listDir(const QString& path, int depth) c
     QDir d(path);
     for (const QFileInfo& fi : d.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase))
         out.push_back({ fi.absoluteFilePath(), fi.fileName(), depth, true, false, {} });
-    for (const QFileInfo& fi : d.entryInfoList({ "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff" }, QDir::Files, QDir::Name | QDir::IgnoreCase))
+    for (const QFileInfo& fi : d.entryInfoList(kFiles, QDir::Files, QDir::Name | QDir::IgnoreCase))
         out.push_back({ fi.absoluteFilePath(), fi.completeBaseName(), depth, false, false, {} });
     return out;
 }
 
 void BrowserModel::setRoot(const QString& path) {
     m_root = path;
+    if (!m_similar.isEmpty()) { m_similar.clear(); emit filterChanged(); }
     refresh();
 }
 
 void BrowserModel::refresh() {
-    constexpr int kMaxResults = 300;
     beginResetModel();
+    m_unknown.clear();
+    const bool flat = !m_search.trimmed().isEmpty() || m_kind || m_inKey || !m_similar.isEmpty();
+    m_rows = flat ? found() : listDir(m_root, 0);
+    endResetModel();
+    SoundIndex::get().want(m_unknown, true);
+}
+
+// ---------------------------------------------------------------------------
+// Search and filters
+// ---------------------------------------------------------------------------
+QList<BrowserModel::Row> BrowserModel::found() {
+    constexpr int kMaxResults = 300;
     const QString search = m_search.trimmed();
-    if (search.isEmpty()) {
-        m_rows = listDir(m_root, 0);
-    } else if (isVirtual(m_root)) {
+    QList<Row> out;
+    if (!m_similar.isEmpty()) {
+        QHash<QString, const Sound*> packs;
+        QStringList among;
+        for (const auto& s : m_sounds) { packs.insert(s.path, &s); among << s.path; }
+        for (const QString& f : folders()) for (const QString& p : SoundIndex::get().known(f)) if (!packs.contains(p) && QFileInfo::exists(p)) among << p;
+        for (const QString& p : SoundIndex::get().similar(m_similar, among, 60)) {
+            const Sound* s = packs.value(p);
+            const QString name = s ? s->name : QFileInfo(p).completeBaseName();
+            if (matches(s ? s->text : name, search) && passes(p)) out.push_back({ p, name, 0, false, false, s ? s->library : QFileInfo(p).dir().dirName() });
+        }
+        return out;
+    }
+    if (isVirtual(m_root)) {
         // the packs, within the chosen style
-        m_rows.clear();
         const QString genre = m_root.startsWith(kStyle) ? m_root.mid(kStyle.size()) : QString();
         for (const auto& s : m_sounds) {
-            if (m_rows.size() >= kMaxResults) break;
+            if (out.size() >= kMaxResults) break;
             if (!genre.isEmpty() && !s.genres.contains(genre)) continue;
             if (m_root == kFavorites && !m_favorites.contains(s.path)) continue;
-            if (matches(s.text, search)) m_rows.push_back({ s.path, s.name, 0, false, false, s.library });
+            if (matches(s.text, search) && passes(s.path)) out.push_back({ s.path, s.name, 0, false, false, s.library });
         }
-    } else {
-        // a folder of the computer, with its sub-folders (bounded: it may be a whole disk)
-        m_rows.clear();
-        QDirIterator it(m_root, { "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff" }, QDir::Files, QDirIterator::Subdirectories);
-        QElapsedTimer clock;
-        clock.start();
-        while (it.hasNext() && m_rows.size() < kMaxResults && clock.elapsed() < 400) {
-            const QFileInfo fi(it.next());
-            if (matches(QDir(m_root).relativeFilePath(fi.absoluteFilePath()), search))
-                m_rows.push_back({ fi.absoluteFilePath(), fi.completeBaseName(), 0, false, false, fi.dir().dirName() });
-        }
+        return out;
     }
-    endResetModel();
+    // a folder of the computer, with its sub-folders (bounded: it may be a whole disk)
+    QDirIterator it(m_root, kFiles, QDir::Files, QDirIterator::Subdirectories);
+    QElapsedTimer clock;
+    clock.start();
+    while (it.hasNext() && out.size() < kMaxResults && clock.elapsed() < 400) {
+        const QFileInfo fi(it.next());
+        if (matches(QDir(m_root).relativeFilePath(fi.absoluteFilePath()), search) && passes(fi.absoluteFilePath()))
+            out.push_back({ fi.absoluteFilePath(), fi.completeBaseName(), 0, false, false, fi.dir().dirName() });
+    }
+    return out;
+}
+
+bool BrowserModel::passes(const QString& path) {
+    if (!m_kind && !m_inKey) return true;
+    const auto info = SoundIndex::get().info(path);
+    if (!info) { m_unknown << path; return false; }
+    if (m_kind && info->loop != (m_kind == 1)) return false;
+    if (!m_inKey) return true;
+    const Project& p = App::get().project();
+    return p.scale == ScaleType::None || analysis::fits(info->key, p.scaleRoot, p.scale);
+}
+
+// The list grows while it is looked at: rows are added in their place, nothing else moves
+void BrowserModel::moreIsKnown() {
+    emit pendingChanged();
+    if (!m_unknown.isEmpty() || (!m_similar.isEmpty() && m_rows.isEmpty())) {
+        m_unknown.clear();
+        const QList<Row> now = found();
+        qsizetype kept = 0;
+        for (const Row& r : now) kept += kept < m_rows.size() && r.path == m_rows[kept].path;
+        if (kept < m_rows.size()) { beginResetModel(); m_rows = now; endResetModel(); }     // files were removed meanwhile
+        for (int i = 0; i < now.size(); ++i) {
+            if (i < m_rows.size() && m_rows[i].path == now[i].path) continue;
+            beginInsertRows({}, i, i);
+            m_rows.insert(i, now[i]);
+            endInsertRows();
+        }
+        SoundIndex::get().want(m_unknown, true);
+    }
+    if (!m_rows.isEmpty()) emit dataChanged(index(0), index(int(m_rows.size()) - 1), { DetailRole });
+}
+
+void BrowserModel::setKind(int k) {
+    if (k == m_kind) return;
+    m_kind = k;
+    emit filterChanged();
+    refresh();
+}
+
+void BrowserModel::setInKey(bool on) {
+    if (on == m_inKey) return;
+    m_inKey = on;
+    emit filterChanged();
+    refresh();
+}
+
+void BrowserModel::updateKey() {
+    const Project& p = App::get().project();
+    const QString key = p.scale == ScaleType::None ? QString() : letter(p.scaleRoot) + QLatin1Char(' ') + scaleName(p.scale);
+    if (key == m_projectKey) return;
+    m_projectKey = key;
+    emit projectKeyChanged();
+    if (!m_inKey) return;
+    if (key.isEmpty()) setInKey(false);
+    else refresh();
+}
+
+QString BrowserModel::similarTo() const { return m_similar.isEmpty() ? QString() : QFileInfo(m_similar).completeBaseName(); }
+
+void BrowserModel::findSimilar(int row) {
+    if (row < 0 || row >= m_rows.size() || m_rows[row].dir) return;
+    m_similar = m_rows[row].path;
+    m_kind = 0;
+    m_inKey = false;
+    m_search.clear();
+    emit searchChanged();
+    emit filterChanged();
+    refresh();
+    SoundIndex::get().want({ m_similar }, true);
+}
+
+void BrowserModel::closeSimilar() {
+    m_similar.clear();
+    emit filterChanged();
+    refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Listening
+// ---------------------------------------------------------------------------
+void BrowserModel::setMatch(bool on) {
+    if (on == m_match) return;
+    m_match = on;
+    QSettings().setValue("browser/match", on);
+    emit listeningChanged();
+}
+
+void BrowserModel::setVolume(double v) {
+    m_volume = std::clamp(v, 0.0, 1.0);
+    QSettings().setValue("browser/volume", m_volume);
+    App::get().engine().setPreviewVolume(float(m_volume));
+    emit listeningChanged();
+}
+
+void BrowserModel::stop() { App::get().engine().stopPreview(); }
+
+void BrowserModel::play(const QString& path) {
+    if (!QSettings().value("browser/preview", true).toBool()) return;
+    double ratio = 1;
+    float semitones = 0;
+    const auto info = m_match ? SoundIndex::get().info(path) : std::nullopt;
+    const bool loop = info && info->loop && info->bpm > 0;
+    if (loop) {
+        const Project& p = App::get().project();
+        ratio = info->bpm / p.bpm;
+        // Half or twice the speed is the same beat: the closest one sounds best
+        while (ratio > 1.5) ratio /= 2;
+        while (ratio < 0.67) ratio *= 2;
+        if (p.scale != ScaleType::None && info->key.valid()) semitones = float(analysis::semitonesTo(info->key, p.scaleRoot, p.scale));
+    }
+    App::get().engine().previewSample(path, ratio, semitones, loop);
+}
+
+void BrowserModel::useOnTrack(int row) {
+    if (row < 0 || row >= m_rows.size() || m_rows[row].dir) return;
+    App::get().engine().stopPreview();
+    dropOnTrack(App::get().selectedTrack(), m_rows[row].path);
+}
+
+void BrowserModel::showInFolder(int row) {
+    if (row >= 0 && row < m_rows.size()) QDesktopServices::openUrl(QUrl::fromLocalFile(m_rows[row].dir ? m_rows[row].path : QFileInfo(m_rows[row].path).absolutePath()));
+}
+
+QString BrowserModel::detail(const Row& r) const {
+    if (r.dir) return r.detail;
+    const auto info = SoundIndex::get().info(r.path);
+    QStringList l;
+    if (info && info->loop) {
+        if (info->bpm > 0 && SampleCache::bpmInName(r.path) <= 0) l << QString::number(std::round(info->bpm)) + QStringLiteral(" BPM");
+        if (info->key.valid() && !analysis::keyInName(r.path).valid())
+            l << letter(info->key.root) + (info->key.scale == ScaleType::Minor ? QStringLiteral("m") : QString());
+    }
+    if (!r.detail.isEmpty()) l << r.detail;
+    return l.join(QStringLiteral(" · "));
 }
 
 void BrowserModel::toggleFavorite(int row) {
@@ -315,7 +510,7 @@ void BrowserModel::toggle(int row) {
 void BrowserModel::activate(int row) {
     if (row < 0 || row >= m_rows.size()) return;
     if (m_rows[row].dir) { toggle(row); return; }
-    if (QSettings().value("browser/preview", true).toBool()) App::get().engine().previewSample(m_rows[row].path);
+    play(m_rows[row].path);
 }
 
 void BrowserModel::addToProject(int row) {
@@ -332,7 +527,7 @@ QVariant BrowserModel::data(const QModelIndex& idx, int role) const {
     case DepthRole: return r.depth;
     case IsDirRole: return r.dir;
     case ExpandedRole: return r.expanded;
-    case DetailRole: return r.detail;
+    case DetailRole: return detail(r);
     case FavoriteRole: return !r.dir && m_favorites.contains(r.path);
     case UrlRole: return QUrl::fromLocalFile(r.path).toString();
     }
