@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Community: packs, plugins and free VST3s listed in the app (Tools › Community); one click to install a pack, checked against its fingerprint; anyone can add to the list with a pull request (docs/registry)
-- SoundCloud and Google Drive plugins: send an export, or back up a whole project with its sounds, without leaving the app
+- SoundCloud and Google Drive plugins: send an export, or back up a whole project with its sounds, without leaving the app (off by default, in Tools › Plugins)
 - Zoom in height in the Arrangement, the Piano roll and the Sequencer (Alt+wheel or the sliders), Fit, and a view that follows the playhead
 - Arrangement: select several clips (box, Shift+click, Ctrl+A), move them together across tracks, copy, cut and paste, trim from the left, split at the playhead
 - Clip settings under the Arrangement: name, colour, mute, transpose, gain, pitch, fades, tempo; fade handles on audio clips

@@ -21,7 +21,7 @@ HDialog {
 
     component Info: Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
 
-    Info { visible: dlg.list.length === 0; text: "No sharing plugin is on. Turn on SoundCloud or Google Drive in Tools › Plugins." }
+    Info { visible: dlg.list.length === 0; text: "No sharing plugin is on. Turn on SoundCloud or Google Drive in Tools › Plugins, then restart Halfstar Studio." }
     Row {
         spacing: 6
         Repeater {
@@ -62,6 +62,7 @@ HDialog {
     Text { visible: Share.sent; Layout.fillWidth: true; text: "Sent."; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
 
     buttons: [
+        HButton { visible: dlg.list.length === 0; text: "Open the plugins…"; onClicked: { dlg.close(); Studio.showPlugins() } },
         Item { Layout.fillWidth: true },
         HButton { text: Share.busy ? "Stop" : "Close"; onClicked: Share.busy ? Share.cancel() : dlg.close() },
         HButton { visible: Share.sent && Share.link !== ""; primary: true; text: "Open the page"; onClicked: Studio.openUrl(Share.link) },
