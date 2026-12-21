@@ -388,6 +388,7 @@ void Studio::renameProject(const QString& path) {
     if (!ok || name.trimmed().isEmpty()) return;
     QString err, newPath;
     if (!ProjectStore::renameProject(path, name.trimmed(), &newPath, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Rename"), err);
+    else App::get().projectMoved(path, newPath);
     emit homeRequested();
 }
 void Studio::duplicateProject(const QString& path) {
@@ -402,6 +403,7 @@ void Studio::trashProject(const QString& path) {
                               QStringLiteral("Move “%1” to the Recycle Bin?").arg(info.title)) != QMessageBox::Yes) return;
     QString err;
     if (!ProjectStore::trashProject(path, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Move to Recycle Bin"), err);
+    else if (path == App::get().projectPath()) App::get().newProject();     // or the next save would bring half of it back
     emit homeRequested();
 }
 void Studio::editProjectInfo(const QString& path) { emit projectInfoRequested(path); }
@@ -448,8 +450,22 @@ QString Studio::saveProjectInfo(const QString& path, const QString& title, const
         a.commit(QStringLiteral("Project info"));
         emit a.titleChanged();
     } else {
-        QString err;
-        if (!ProjectStore::updateInfo(path, title, tags, notes, bpm, root, ScaleType(scale), &err)) return err;
+        QString err, now;
+        if (!ProjectStore::updateInfo(path, title, tags, notes, bpm, root, ScaleType(scale), &err, &now)) return err;
+        if (path == a.projectPath()) {
+            // It is open: the same changes here, or the next save would take them back
+            {
+                auto g = a.project().lock();
+                a.project().tags = tags;
+                a.project().notes = notes;
+                a.project().bpm = bpm;
+                a.project().scaleRoot = root;
+                a.project().scale = ScaleType(scale);
+            }
+            a.projectMoved(path, now);
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("Project info"));
+        }
     }
     emit titleChanged();
     return {};

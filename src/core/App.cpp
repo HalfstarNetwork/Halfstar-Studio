@@ -316,6 +316,26 @@ bool App::saveProject(const QString& path, QString* err) {
     return true;
 }
 
+void App::projectMoved(const QString& from, const QString& to) {
+    if (m_path.isEmpty() || from == to || QDir::cleanPath(m_path) != QDir::cleanPath(from)) return;
+    const QString before = QDir::cleanPath(QFileInfo(from).absolutePath()) + QLatin1Char('/');
+    const QString after = QDir::cleanPath(QFileInfo(to).absolutePath()) + QLatin1Char('/');
+    {
+        auto g = m_project.lock();
+        for (const QString& f : m_project.referencedFiles())
+            if (const QString clean = QDir::cleanPath(f); clean.startsWith(before)) m_project.replaceFile(f, after + clean.mid(before.size()));
+        m_project.title = QFileInfo(to).completeBaseName();
+    }
+    // The history too: undo must not look for the sounds where they were
+    const auto moved = [&](QByteArray& json) { json.replace('"' + before.toUtf8(), '"' + after.toUtf8()); };
+    for (Edit& e : m_history) { moved(e.before); moved(e.after); }
+    m_path = to;
+    attachProjectFolder();
+    m_base = snapshot();
+    notifyChanged(true);
+    emit titleChanged();
+}
+
 bool App::saveAsNew(const QString& name, QString* err) {
     const QString folder = QDir(projectsDir()).filePath(ProjectStore::uniqueFolderName(name));
     if (!QDir().mkpath(folder + QStringLiteral("/Audio"))) {

@@ -340,6 +340,20 @@ int main(int argc, char* argv[]) {
         int found = 0;
         for (auto& i : ProjectStore::listProjects()) found += i.title.startsWith(QStringLiteral("Selftest"));
         check(found >= 2, "list projects");
+        // Renamed while it is open: its sounds, its history and the next save follow
+        {
+            check(a.openProject(renamed, &err) && a.saveProject(renamed, &err), "open the renamed project");
+            { auto g = a.project().lock(); a.project().tracks[0].volume = 0.33f; }
+            a.commit(QStringLiteral("edit"));
+            QString again;
+            ProjectStore::renameProject(renamed, QStringLiteral("Selftest Again"), &again, &err);
+            a.projectMoved(renamed, again);
+            const auto lost = [&] { int n = 0; for (const QString& f : a.project().referencedFiles()) n += !QFileInfo::exists(f); return n; };
+            check(a.projectPath() == again && lost() == 0 && !a.project().referencedFiles().isEmpty(), "an open project that is renamed keeps its sounds");
+            a.undo();
+            check(lost() == 0 && a.project().tracks[0].volume != 0.33f, "after undo too");
+            check(a.saveProject(a.projectPath(), &err) && !QFileInfo::exists(QFileInfo(renamed).absolutePath()), "and its old folder does not come back");
+        }
         a.newProject(QStringLiteral("halfstar.house"));
         check(a.saveAsNew(QStringLiteral("Selftest Afro"), &err), "save untitled as new");
 
