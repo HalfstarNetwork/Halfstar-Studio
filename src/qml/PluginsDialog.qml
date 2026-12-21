@@ -67,15 +67,13 @@ T.Popup {
                     HTextField { id: search; Layout.fillWidth: true; placeholderText: "Search plugins"; onTextChanged: dlg.reload() }
                     HButton { iconName: "folder"; text: "Your plugins folder"; onClicked: Plugins.openUserFolder() }
                 }
-                ListView {
+                HListView {
                     id: cards
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
                     spacing: 8
                     model: dlg.list
-                    boundsBehavior: Flickable.StopAtBounds
-                    T.ScrollBar.vertical: T.ScrollBar {}
                     delegate: Rectangle {
                         width: cards.width - 10
                         implicitHeight: cardRow.implicitHeight + 24

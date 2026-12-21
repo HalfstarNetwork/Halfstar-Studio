@@ -91,14 +91,12 @@ Rectangle {
                     border.width: 1
                     border.color: Theme.border
                     clip: true
-                    ListView {
+                    HListView {
                         id: projectList
                         anchors.fill: parent
                         anchors.margins: 4
                         model: home.filtered()
                         clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        T.ScrollBar.vertical: T.ScrollBar {}
                         delegate: ProjectRow {
                             width: projectList.width
                             project: modelData

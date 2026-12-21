@@ -69,12 +69,11 @@ T.ComboBox {
         width: Math.max(control.width, 160)
         implicitHeight: Math.min(contentItem.implicitHeight + 10, 360)
         padding: 5
-        contentItem: ListView {
+        contentItem: HListView {
             clip: true
             implicitHeight: contentHeight
             model: control.popup.visible ? control.delegateModel : null
             currentIndex: control.highlightedIndex
-            boundsBehavior: Flickable.StopAtBounds
         }
         background: MenuSurface {}
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }

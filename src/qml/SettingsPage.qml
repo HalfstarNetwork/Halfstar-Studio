@@ -4,15 +4,14 @@ import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
 import Halfstar.Core
 
-Flickable {
+HFlickable {
     id: page
     property string title
     property string subtitle
     default property alias content: form.data
     contentHeight: col.implicitHeight + 40
     clip: true
-    boundsBehavior: Flickable.StopAtBounds
-    T.ScrollBar.vertical: T.ScrollBar {}
+    T.ScrollBar.vertical: HScrollBar {}
     ColumnLayout {
         id: col
         x: 26; y: 22

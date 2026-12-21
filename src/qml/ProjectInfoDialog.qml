@@ -53,6 +53,9 @@ HDialog {
             border.width: 1
             border.color: notesField.activeFocus ? Theme.accent : Theme.border
             T.ScrollView {
+                id: notesScroll
+                Component.onCompleted: contentItem.interactive = false   // dragging selects text
+                WheelScroll { view: notesScroll.contentItem }
                 anchors.fill: parent
                 anchors.margins: 1
                 T.TextArea {

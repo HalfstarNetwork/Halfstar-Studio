@@ -132,14 +132,12 @@ Rectangle {
                 onActivated: (i) => browser.choosePlace(i)
                 delegate: StyleDelegate { highlightedRow: places.highlightedIndex }
             }
-            ListView {
+            HListView {
                 id: tree
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 model: browser
-                boundsBehavior: Flickable.StopAtBounds
-                T.ScrollBar.vertical: T.ScrollBar {}
                 currentIndex: -1
                 // Arrow keys: next sound, heard at once; Enter: new track
                 function focusFirst() { forceActiveFocus(); if (count > 0) { currentIndex = 0; browser.activate(0) } }
@@ -259,15 +257,13 @@ Rectangle {
                 onActivated: (i) => { if (!entries[i].header) browser.instrumentStyle = entries[i].key }
                 delegate: StyleDelegate { highlightedRow: styleBox.highlightedIndex }
             }
-            ListView {
+            HListView {
                 id: presets
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 model: browser.instruments
-                boundsBehavior: Flickable.StopAtBounds
                 currentIndex: -1
-                T.ScrollBar.vertical: T.ScrollBar {}
                 function listen(i) { const p = browser.instruments[i]; if (p) browser.previewInstrument(p.kind, p.name) }
                 function focusFirst() { forceActiveFocus(); if (count > 0) { currentIndex = 0; listen(0) } }
                 Keys.onDownPressed: if (currentIndex < count - 1) { currentIndex++; listen(currentIndex) }
@@ -365,13 +361,12 @@ Rectangle {
                 HButton { Layout.fillWidth: true; text: browser.scanned ? "Scan again" : "Scan VST3 plugins"; onClicked: browser.scanPlugins() }
                 HButton { iconName: "folder"; text: "Add a folder…"; onClicked: browser.addFolder() }
             }
-            ListView {
+            HListView {
                 id: plugList
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 model: browser.plugins
-                T.ScrollBar.vertical: T.ScrollBar {}
                 // shown under the list (never on top of it) when nothing else was found
                 footer: Text {
                     readonly property bool shown: browser.scanned && !browser.plugins.some(p => p.group !== "Included with Halfstar Studio")

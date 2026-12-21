@@ -19,15 +19,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             color: Theme.dark ? Qt.darker(Theme.window, 1.12) : Qt.darker(Theme.panel, 1.08)
-            Flickable {
+            HFlickable {
                 id: stripsView
                 anchors.fill: parent
                 contentWidth: stripsRow.width
                 contentHeight: height
                 clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                flickableDirection: Flickable.HorizontalFlick
-                T.ScrollBar.horizontal: T.ScrollBar { policy: T.ScrollBar.AsNeeded }
+                T.ScrollBar.horizontal: HScrollBar {}
                 Row {
                     id: stripsRow
                     height: stripsView.height

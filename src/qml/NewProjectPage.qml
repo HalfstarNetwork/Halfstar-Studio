@@ -47,7 +47,7 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 1
             spacing: 0
-            ListView {
+            HListView {
                 Layout.preferredWidth: 170
                 Layout.fillHeight: true
                 Layout.margins: 5
@@ -62,7 +62,7 @@ ColumnLayout {
                 }
             }
             Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
-            ListView {
+            HListView {
                 id: templateList
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -70,7 +70,6 @@ ColumnLayout {
                 model: page.shown
                 clip: true
                 spacing: 2
-                T.ScrollBar.vertical: T.ScrollBar {}
                 delegate: T.ItemDelegate {
                     width: templateList.width
                     implicitHeight: 54

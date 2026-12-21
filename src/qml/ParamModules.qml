@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
 import Halfstar.Core
 
-Flickable {
+HFlickable {
     id: view
     property var params: []
     readonly property var groups: {
@@ -18,8 +18,7 @@ Flickable {
     clip: true
     contentWidth: width
     contentHeight: flow.implicitHeight
-    boundsBehavior: Flickable.StopAtBounds
-    T.ScrollBar.vertical: T.ScrollBar {}
+    T.ScrollBar.vertical: HScrollBar {}
 
     Flow {
         id: flow

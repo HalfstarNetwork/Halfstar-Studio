@@ -27,13 +27,12 @@ HDialog {
         color: Theme.field
         border.width: 1
         border.color: Theme.border
-        ListView {
+        HListView {
             id: view
             anchors.fill: parent
             anchors.margins: 4
             clip: true
             model: dlg.list
-            T.ScrollBar.vertical: T.ScrollBar {}
             delegate: Rectangle {
                 width: view.width
                 height: 30

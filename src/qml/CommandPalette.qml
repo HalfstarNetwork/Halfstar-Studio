@@ -110,14 +110,13 @@ T.Popup {
             Keys.onReturnPressed: palette.run(list.currentIndex)
             Keys.onEnterPressed: palette.run(list.currentIndex)
         }
-        ListView {
+        HListView {
             id: list
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             model: palette.results
             highlightMoveDuration: 0
-            T.ScrollBar.vertical: T.ScrollBar {}
             delegate: Rectangle {
                 width: list.width
                 height: 34
