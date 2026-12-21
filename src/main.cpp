@@ -19,6 +19,7 @@
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
+#include "ui/SettingsDialog.h"
 
 #include <QApplication>
 #include <QDir>
@@ -31,6 +32,7 @@
 
 int main(int argc, char* argv[]) {
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+    halfstar::Theme::applyScaleSetting();   // interface scale from the settings (needs a restart to change)
     QApplication app(argc, argv);
     {
         QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
@@ -59,7 +61,7 @@ int main(int argc, char* argv[]) {
                           std::any_of(early.begin(), early.end(), [](const QString& a) { return a.startsWith(QStringLiteral("--selftest")); });
     std::unique_ptr<halfstar::SplashScreen> splash;
     QElapsedTimer splashClock;
-    if (!headless) {
+    if (!headless && QSettings().value("ui/showSplash", true).toBool()) {
         splash = std::make_unique<halfstar::SplashScreen>();
         splash->show();
         splashClock.start();
@@ -253,9 +255,18 @@ int main(int argc, char* argv[]) {
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
             const bool pluginsDialog = args.contains(QStringLiteral("--plugins-dialog"));
-            QTimer::singleShot(1500, &w, [&w, out, pluginsDialog] {
+            // --settings-page <n>: grab the settings dialog on that page
+            const int sp = int(args.indexOf(QStringLiteral("--settings-page")));
+            const int settingsPage = sp > 0 && sp + 1 < args.size() ? args[sp + 1].toInt() : -1;
+            QTimer::singleShot(1500, &w, [&w, out, pluginsDialog, settingsPage] {
                 if (pluginsDialog) {
                     halfstar::PluginsDialog d(&w);
+                    d.show();
+                    QApplication::processEvents();
+                    d.grab().save(out);
+                } else if (settingsPage >= 0) {
+                    halfstar::SettingsDialog d(&w);
+                    d.showPage(settingsPage);
                     d.show();
                     QApplication::processEvents();
                     d.grab().save(out);

@@ -65,6 +65,11 @@ qt_add_resources(HalfstarStudio "resources"
         ${CMAKE_SOURCE_DIR}/resources/icons/check.png
         ${CMAKE_SOURCE_DIR}/resources/icons/branch-closed-light.png
         ${CMAKE_SOURCE_DIR}/resources/icons/branch-closed-dark.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/updown-white.png
+        ${CMAKE_SOURCE_DIR}/resources/fonts/Inter-Regular.ttf
+        ${CMAKE_SOURCE_DIR}/resources/fonts/Inter-Medium.ttf
+        ${CMAKE_SOURCE_DIR}/resources/fonts/Inter-SemiBold.ttf
+        ${CMAKE_SOURCE_DIR}/resources/fonts/Inter-Bold.ttf
 )
 
 set_target_properties(HalfstarStudio PROPERTIES

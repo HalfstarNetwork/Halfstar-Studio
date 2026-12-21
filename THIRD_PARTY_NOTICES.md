@@ -23,3 +23,8 @@ A small build-time patch is applied to Qt Advanced Docking System (`cmake/patche
 ## Trademarks
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
+
+## Inter
+
+The Inter typeface (https://github.com/rsms/inter) is bundled as the interface font.
+Copyright the Inter Project Authors, licensed under the SIL Open Font License 1.1 — see `resources/fonts/Inter-LICENSE.txt`.
