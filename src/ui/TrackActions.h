@@ -9,7 +9,13 @@ class QMenu;
 class QPoint;
 class QWidget;
 
+class QPainter;
+
 namespace halfstar {
+
+// Who else is on this track: dots that end at right. Returns the room they take
+int paintTrackMarks(QPainter& p, int track, double right, double middle);
+
 
 // "&" marks a shortcut letter in Qt menus: names like "Drum & bass" must double it
 inline QString menuText(QString s) { return s.replace(QLatin1Char('&'), QStringLiteral("&&")); }

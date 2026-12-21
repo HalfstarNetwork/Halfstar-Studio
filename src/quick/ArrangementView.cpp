@@ -24,6 +24,7 @@ ArrangementView::ArrangementView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::projectChanged, this, [this] { rebuildRows(); contentChanged(); syncLooping(); });
     connect(&a, &App::notesChanged, this, [this] { update(); });
     connect(&a, &App::trackSelected, this, [this] { update(); });
+    connect(&a, &App::marksChanged, this, [this] { update(); });
     connect(&a, &App::clipSelected, this, [this] { update(); });
     connect(&UiClock::instance(), &UiClock::tick, this, &ArrangementView::followPlayhead);
     laneScale = std::clamp(QSettings().value("arrangement/height", 1.0).toDouble(), 0.5, 4.0);
@@ -258,11 +259,13 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     p.setFont(Theme::uiFont(8, QFont::DemiBold));
     p.setPen(Theme::inkOn(color));
     p.drawText(tag, Qt::AlignCenter, QString::number(a.project().trackNumber(tr->id)));
-    const double left = hx + 35, room = HEADER_W - 35 - 56;
+    const double left = hx + 35;
+    double room = HEADER_W - 35 - 56;
     p.setFont(Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Medium));
     p.setPen(tr->muted ? t.textDim : t.text);
     const bool fader = row.h >= FADER_MIN_H, kind = !fader ? row.h >= 38 : row.h >= 68;   // what fits (the fader is drawn by TrackLevels)
     const double nameY = kind || fader ? r.top() + (fader ? 7 : 5) : r.top() + (row.h - 18) / 2.0;
+    room -= paintTrackMarks(p, tr->id, left + room, nameY + 8.5);
     p.drawText(QRectF(left, nameY, room, 17), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(tr->name, Qt::ElideRight, int(room)));
     p.setFont(Theme::uiFont(7.5));
     p.setPen(t.textDim);

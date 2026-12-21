@@ -26,6 +26,7 @@ SequencerView::SequencerView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::projectChanged, this, &SequencerView::reload);
     connect(&a, &App::notesChanged, this, [this] { update(); });
     connect(&a, &App::trackSelected, this, [this] { update(); emit sectionChanged(); });
+    connect(&a, &App::marksChanged, this, [this] { update(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] {
         const int step = playStep();   // repaints once per step, not on every frame
         if (step != m_playStep) { m_playStep = step; update(); }
@@ -352,7 +353,8 @@ void SequencerView::paintHeaders(QPainter& p) {
         QFont f = Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Normal);
         p.setFont(f);
         p.setPen(tr->muted ? t.textDim : t.text);
-        const QRectF text(r.left() + 64, r.top(), HEADER_W - 64 - 60, r.height());
+        QRectF text(r.left() + 64, r.top(), HEADER_W - 64 - 60, r.height());
+        text.setRight(text.right() - paintTrackMarks(p, tr->id, text.right(), r.center().y()));
         p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(f).elidedText(tr->name, Qt::ElideRight, int(text.width())));
         // pan and volume
         for (int k = 0; k < 2; ++k) {

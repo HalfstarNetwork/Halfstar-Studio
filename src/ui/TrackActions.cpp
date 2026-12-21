@@ -1,4 +1,7 @@
 #include "TrackActions.h"
+#include "core/Extensions.h"
+
+#include <QPainter>
 #include "core/App.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
@@ -14,6 +17,20 @@
 #include <QUrl>
 
 namespace halfstar {
+
+int paintTrackMarks(QPainter& p, int track, double right, double middle) {
+    const auto& marks = Extensions::get().trackMarks;
+    if (!marks) return 0;
+    const QList<QColor> l = marks(track);
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    double x = right - 4;
+    for (const QColor& c : l) { p.setBrush(c); p.drawEllipse(QPointF(x, middle), 4, 4); x -= 10; }
+    p.restore();
+    return int(l.size()) * 10;
+}
+
 
 int defaultKey(int trackId) {
     auto& p = App::get().project();
