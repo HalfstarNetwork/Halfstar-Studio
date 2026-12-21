@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Digital keys",
+    "type": "Keys",
+    "values": {
+        "Table A": 4.0,
+        "Position A": 0.25,
+        "Table B": 5.0,
+        "Position B": 0.15,
+        "Level B": 0.4,
+        "Cutoff": 5200.0,
+        "Decay": 1.2,
+        "Sustain": 0.15,
+        "Release": 0.35,
+        "Key follow": 0.6,
+        "From 1": 4.0,
+        "To 1": 2.0,
+        "Amount 1": 0.35,
+        "From 2": 3.0,
+        "To 2": 4.0,
+        "Amount 2": 0.2
+    }
+}

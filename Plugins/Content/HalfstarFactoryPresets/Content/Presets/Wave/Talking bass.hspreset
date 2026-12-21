@@ -1,0 +1,25 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Talking bass",
+    "type": "Bass",
+    "values": {
+        "Table A": 6.0,
+        "Position A": 0.2,
+        "Sub": 0.55,
+        "Level A": 0.8,
+        "Unison": 1.0,
+        "Drive": 0.45,
+        "Cutoff": 5000.0,
+        "Sustain": 1.0,
+        "Release": 0.08,
+        "Mono": 1.0,
+        "Glide": 0.04,
+        "Shape 1": 2.0,
+        "Rate 1": 5.0,
+        "Restart 1": 0.0,
+        "From 1": 1.0,
+        "To 1": 1.0,
+        "Amount 1": 0.6
+    }
+}
