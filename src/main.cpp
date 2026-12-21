@@ -37,6 +37,7 @@
 #include "quick/ArrangementView.h"
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
+#include "quick/WaveformItem.h"
 #include "quick/Browser.h"
 #include "quick/Export.h"
 #include "quick/Settings.h"

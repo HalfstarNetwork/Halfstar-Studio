@@ -57,6 +57,7 @@ set(HALFSTAR_SOURCES
     quick/ClipController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
+    quick/WaveformItem.cpp
     quick/Browser.cpp
     quick/PluginBrowser.cpp
     quick/Export.cpp

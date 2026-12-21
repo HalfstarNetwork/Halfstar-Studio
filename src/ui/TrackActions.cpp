@@ -6,6 +6,7 @@
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
+#include "core/Sampling.h"
 
 #include <QColorDialog>
 #include <QFileInfo>
@@ -192,9 +193,7 @@ int dropOnTrack(int trackId, const QString& item) {
             t->params = defaultValues(instrumentParams(type));
             presets::apply(*preset, t->params);
         }
-        t->samplePath = sample;
-        t->slicePoints.clear();
-        if (type == InstrumentType::Sampler) t->params[SamplerP::Slices] = 0;
+        sampling::setSound(*t, sample);
         t->pluginPath = plugin;
         t->pluginName = plugin.isEmpty() ? QString() : name;
         if (!keepName) t->name = a.project().uniqueTrackName(name, trackId);
