@@ -26,6 +26,12 @@ QString paramHelp(const QString& name, const QString& group) {
         { "F. release", "Time for the filter to close after the note ends" },
         { "Env amount", "How far the envelope opens the filter" },
         { "Env decay", "How fast the envelope falls" },
+        // wavetables and movement
+        { "Table", "The family of waves this oscillator goes through" },
+        { "Position", "Where it is in the table: the shape of the wave, seen above. Make it move with an LFO or an envelope" },
+        { "Level", "How loud this oscillator is" },
+        { "Fine", "A hair higher or lower: two oscillators slightly apart sound wider" },
+        { "Key follow", "Opens the filter on high notes, so that they stay as bright as the low ones" },
         // filter and tone
         { "Cutoff", "Frequencies above this are removed: lower is darker, higher is brighter" },
         { "Resonance", "Makes the frequencies around the cutoff whistle" },
@@ -159,7 +165,22 @@ QString paramHelp(const QString& name, const QString& group) {
         return band.value(name.section(QLatin1Char(' '), 0, -2));
     }
     if (group == QStringLiteral("Slicer") && name != QStringLiteral("Slicing")) return {};
-    return help.value(name);
+    if (group.startsWith(QStringLiteral("LFO ")) || group.startsWith(QStringLiteral("Movement "))) {
+        static const QHash<QString, QString> move = {
+            { "Shape", "The path of the movement" },
+            { "Rate", "How long a turn lasts, in time with the song. Free: the Speed knob decides" },
+            { "Speed", "Turns per second, when the rate is Free" },
+            { "Restart", "Each note starts the movement again. Off: it follows the song" },
+            { "From", "What makes it move: an LFO turns round and round, Envelope 2 follows the note, Chance is different on each note" },
+            { "To", "What moves" },
+            { "Amount", "How far it moves, and which way" },
+        };
+        return move.value(name.section(QLatin1Char(' '), 0, -2));
+    }
+    if (const auto it = help.find(name); it != help.end()) return *it;
+    // "Tune A" in "Oscillator A", "Speed 2" in "LFO 2": what "Tune" and "Speed" do
+    const QString last = name.section(QLatin1Char(' '), -1);
+    return !last.isEmpty() && group.endsWith(QLatin1Char(' ') + last) ? help.value(name.chopped(last.size() + 1)) : QString();
 }
 
 } // namespace halfstar

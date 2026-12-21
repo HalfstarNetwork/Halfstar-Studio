@@ -10,6 +10,7 @@
 
 #include <QCursor>
 #include <QInputDialog>
+#include <QJsonArray>
 #include <QMap>
 #include <QMenu>
 #include <QMessageBox>
@@ -54,6 +55,18 @@ QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
     auto g = p.lock();
     for (size_t i = 0; i < p.tracks.size(); ++i)
         if (p.tracks[i].id != self) out << QVariantMap { { "number", int(i + 1) }, { "name", QStringLiteral("%1 · %2").arg(i + 1).arg(p.tracks[i].name) } };
+    return out;
+}
+
+QVariantList ParamBridge::waves(int type) const {
+    QVariantList out;
+    const auto* plugin = type < 0 ? nullptr : PluginManager::instance().provider(nativeProvides(InstrumentType(type)));
+    if (!plugin || plugin->graph.value("Kind").toString() != QStringLiteral("wave")) return out;
+    const auto& infos = halfstar::instrumentParams(InstrumentType(type));
+    for (const QJsonValue v : plugin->graph.value("Waves").toArray()) {
+        const auto it = std::find_if(infos.begin(), infos.end(), [&](const ParamInfo& p) { return p.name == v.toObject().value("Position").toString(); });
+        out << QVariantMap { { "name", v.toObject().value("Name").toString() }, { "position", it == infos.end() ? -1 : int(it - infos.begin()) } };
+    }
     return out;
 }
 
