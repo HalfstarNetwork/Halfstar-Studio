@@ -3,6 +3,8 @@
 #include "core/App.h"
 #include "core/MidiLinks.h"
 #include "core/Modulation.h"
+#include "core/PluginManager.h"
+#include "quick/PluginSettings.h"
 #include "ui/TrackActions.h"
 
 #include <QTemporaryDir>
@@ -185,6 +187,70 @@ int runModulationSelfTest() {
         check(saved.midiLinks.size() == 1 && MidiLinks::describe(saved, id) == QStringLiteral("CC 21, channel 1"), "controllers are saved");
         midi.forget(id);
         check(p.midiLinks.empty(), "and forgotten");
+    }
+    // A VST3 plugin from elsewhere: one of ours, loaded as if the app did not know it
+    {
+        fresh();
+        EffectSlot e;
+        {
+            auto g = p.lock();
+            e.uid = p.newId();
+            e.type = EffectType::Vst3;
+            e.pluginPath = PluginManager::instance().nativeBundle(QStringLiteral("effect:Utility"));
+            e.pluginName = QStringLiteral("Utility");
+            p.track(track)->effects = { e };
+            ++p.structureVersion;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        const QString prefix = QStringLiteral("fx/%1/%2/v/").arg(track).arg(e.uid);
+        PluginInstance* plugin = a.engine().pluginOf(prefix);
+        check(plugin != nullptr, "an unknown VST3 plugin is loaded");
+        if (plugin) {
+            const auto all = plugin->parameters();
+            const auto it = std::find_if(all.begin(), all.end(), [](const PluginParam& x) { return x.name == QStringLiteral("Gain"); });
+            check(it != all.end() && !plugin->parameterText(it->id, 0.5).isEmpty(), "it tells its settings, and writes their values");
+            const PluginParam gain = it != all.end() ? *it : PluginParam {};
+            const auto heard = [&] { start(); const auto x = listen(20); a.engine().stop(); return x.back(); };
+            const float before = heard();
+            plugin->editLikeWindow(gain.id, 0.0);
+            check(before > 0.05f && heard() < before * 0.2f, "a knob turned in its window is heard");
+            plugin->editLikeWindow(gain.id, gain.info().toNorm(gain.value));
+            PluginSettings settings;
+            settings.setPrefix(prefix);
+            a.engine().pollPlugins();
+            plugin->editLikeWindow(gain.id, gain.info().toNorm(gain.value));
+            a.engine().pollPlugins();
+            check(settings.lastMoved() == gain.name, "the last one that moved is offered");
+            settings.addLastMoved();
+            const QString id = prefix + QString::number(gain.id);
+            check(settings.knobs().size() == 1 && resolveParam(p, id).valid() && settings.lastMoved().isEmpty(), "and gets a knob in the app");
+            a.commit(QStringLiteral("test"));
+            const float rest = p.track(track)->effects[0].exposed[0].value;
+            plugin->editLikeWindow(gain.id, 0.25);
+            a.engine().pollPlugins();
+            check(close(p.track(track)->effects[0].exposed[0].value, 0.25f) && a.isModified(), "the knob follows the window");
+            a.undo();
+            check(close(p.track(track)->effects[0].exposed[0].value, rest) && std::abs(heard() - before) < 0.01f, "undo turns it back, and it is heard");
+            {
+                auto g = p.lock();
+                addLfo(p, id);
+                p.lfos.front().values[LfoP::Shape] = float(LfoShape::Square);
+                p.lfos.front().values[LfoP::Rate] = 5;
+                p.lfos.front().values[LfoP::Depth] = 1.f;
+            }
+            start();
+            const auto x = listen(50);
+            check(x[10000] > x[22000] * 2 && x[10000] > before, "an LFO moves a setting of the plugin");
+            a.engine().pollPlugins();
+            a.engine().stop();
+            check(close(p.track(track)->effects[0].exposed[0].value, rest), "which comes back to rest");
+            Project saved;
+            saved.fromJson(p.toJson());
+            check(saved.toJson() == p.toJson() && resolveParam(saved, id).label.endsWith(gain.name), "the knobs of plugins are saved");
+            { auto g = p.lock(); p.removePluginParam(id); }
+            check(p.lfos.empty() && !resolveParam(p, id).valid(), "a knob that is removed takes its LFO away");
+        }
     }
     // A copy of a track moves like the original
     {
