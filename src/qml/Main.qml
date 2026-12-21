@@ -89,7 +89,7 @@ T.ApplicationWindow {
         function onProjectOpened() { home.visible = false; workspace.forceActiveFocus() }
         function onPaletteRequested() { palette.open() }
         function onDialogRequested(name) {
-            const d = { "export": exportDialog }[name]
+            const d = { "export": exportDialog, "settings": settingsDialog }[name]
             if (d) d.open()
         }
     }
@@ -102,4 +102,5 @@ T.ApplicationWindow {
         onHomeRequested: home.visible = true
     }
     ExportDialog { id: exportDialog }
+    SettingsDialog { id: settingsDialog }
 }
