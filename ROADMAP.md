@@ -109,9 +109,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Shortcuts that can be changed, with the keys of FL Studio, Ableton Live and Logic Pro
 - [x] Keys for stop, record, loop, metronome and tap tempo
 
+## Chapter 6 — Drum pads
+
+- [x] Sixteen sounds on one track: volume, pan, pitch, decay, filter, start, reverse and choke group of each
+- [x] Kits made from the sound packs, in the order of General MIDI (pad controllers, drum files)
+- [x] One row per pad in the Sequencer; the Piano roll names the keys after their sounds
+- [x] Grooves fill the pads of the selected track
+
 ## Later
 
-- [ ] Drum pads: sixteen sounds on one track
 - [ ] Granular instrument
 
 # Mixing tools and sound design — the `feat/mixing-tools` branch
@@ -157,7 +163,16 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Move a knob in the window of a plugin to choose it
 - [x] Knobs turned in the window of a plugin are heard, whatever the plugin
 
-## Chapter 3 — Playing with a keyboard
+## Chapter 3 — Draw the movement
 
-- [ ] Sustain pedal, pitch wheel and modulation wheel
-- [ ] Notes that are recorded keep their exact place, or snap to the grid that is chosen
+- [x] LFO drawn by hand: points, bends and steps, on a grid
+- [x] Ready-made movements: pump, gates, stairs, swell
+- [x] An LFO that only goes up, or only down, from the value of the knob
+
+## Chapter 4 — Go back in time
+
+- [x] History: the list of what was done, to go back to any step
+
+## Later
+
+- [ ] Pitch wheel and modulation wheel (the sustain pedal is in `feat/pro-workflow`)

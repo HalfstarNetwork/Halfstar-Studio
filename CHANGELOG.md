@@ -5,7 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- History (Edit › History, Ctrl+Alt+Z): the list of what was done, to go back to any step and forth again
 - Control tab (F4): eight macros that move several settings at once, each on its own range; LFOs on any knob or fader, in time with the song and the same at each export; knobs of MIDI controllers, learned with a right-click, that take hold without a jump
+- LFOs drawn by hand: points, bends and steps on a grid; ready-made movements (pump, gates, stairs, swell…); around the value of the knob, only above it or only below it
 - A dot on the knobs that something moves
 - VST3 plugins: any of their settings can have a knob in the app, to be automated, or moved by an LFO, a macro or a MIDI controller. Turn it in the window of the plugin, then add it
 - Halfstar Wave: a wavetable synth. Ten tables that change shape while they play, two oscillators with unison, filter and drive, and four movements driven by LFOs, an envelope, the velocity or chance; the waves are drawn, and dragged, above the knobs; sixteen presets
@@ -23,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Audio to Notes plugin: hum a melody or play a bass and get its notes, beatbox and get a kick, a snare and a hi-hat (Sound menu of audio clips)
 - Plugins can add entries to the Sound menu of audio clips
 - Missing sounds: a project looks for the ones that moved when it opens, and says which are nowhere; search for them in a folder (File › Find missing sounds)
+- Drum pads: sixteen sounds on one track, with kits from every sound pack, settings and choke groups per pad; each pad has its row in the Sequencer, its name in the Piano roll, and grooves can fill them
 - Shortcuts can be changed (Settings › Shortcuts), or taken from FL Studio, Ableton Live or Logic Pro; stop, record, loop, metronome and tap tempo can have one; menus and hints show the keys in use
 - Effects: Doubler (copies of a voice, slightly late and out of tune) and Utility (volume, mono, swap, phase, rumble filter)
 - Save a project as a template (File), and start new projects from it, under Yours

@@ -368,6 +368,7 @@ QStringList Project::referencedFiles() const {
     QStringList l;
     for (auto& t : tracks) {
         if (!t.samplePath.isEmpty()) l << t.samplePath;
+        for (auto& f : t.padSamples) if (!f.isEmpty()) l << f;
         if (!t.frozen.isEmpty()) l << t.frozen;
     }
     for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
@@ -378,6 +379,7 @@ QStringList Project::referencedFiles() const {
 void Project::replaceFile(const QString& from, const QString& to) {
     for (auto& t : tracks) {
         if (t.samplePath == from) t.samplePath = to;
+        for (auto& f : t.padSamples) if (f == from) f = to;
         if (t.frozen == from) t.frozen = to;
     }
     for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
@@ -506,6 +508,25 @@ private:
     Project& m_p;   // put back as it was: nobody else sees it, the project is locked
 };
 
+static QJsonArray pointsToJson(const std::vector<AutoPoint>& points) {
+    QJsonArray pts;
+    for (auto& p : points) {
+        QJsonArray a { p.tick, double(p.value) };
+        if (p.curve != 0.f || p.hold) a.append(double(p.curve));
+        if (p.hold) a.append(1);
+        pts.append(a);
+    }
+    return pts;
+}
+static std::vector<AutoPoint> pointsFromJson(const QJsonValue& v) {
+    std::vector<AutoPoint> points;
+    for (auto pv : v.toArray()) {
+        QJsonArray a = pv.toArray();
+        points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
+    }
+    return points;
+}
+
 // Macros, LFOs and MIDI controllers. Left out when there are none
 static void linksToJson(const Project& p, QJsonObject& o) {
     QJsonArray macros, lfos, midi;
@@ -516,7 +537,11 @@ static void linksToJson(const Project& p, QJsonObject& o) {
         macros.append(QJsonObject { { "name", m.name }, { "value", double(m.value) }, { "targets", targets } });
         used |= !m.name.isEmpty() || m.value != 0.f || !m.targets.empty();
     }
-    for (const Lfo& l : p.lfos) lfos.append(QJsonObject { { "id", l.id }, { "param", l.param }, { "on", l.on }, { "values", floatsToJson(l.values) } });
+    for (const Lfo& l : p.lfos) {
+        QJsonObject j { { "id", l.id }, { "param", l.param }, { "on", l.on }, { "values", floatsToJson(l.values) } };
+        if (!l.points.empty()) j["points"] = pointsToJson(l.points);
+        lfos.append(j);
+    }
     for (const MidiLink& l : p.midiLinks) midi.append(QJsonArray { l.channel, l.control, l.param });
     if (used) o["macros"] = macros;
     if (!lfos.isEmpty()) o["lfos"] = lfos;
@@ -543,6 +568,8 @@ static void linksFromJson(Project& p, const QJsonObject& o) {
         l.on = j["on"].toBool(true);
         l.values = floatsFromJson(j["values"], modulation::lfoParams());
         for (size_t i = 0; i < l.values.size(); ++i) l.values[i] = std::clamp(l.values[i], modulation::lfoParams()[i].min, modulation::lfoParams()[i].max);
+        l.points = pointsFromJson(j["points"]);
+        modulation::tidyPoints(l.points);
         p.lfos.push_back(l);
     }
     for (const auto v : o["midi"].toArray()) {
@@ -579,6 +606,9 @@ QJsonObject Project::toJson(const QString& baseDir) const {
             if (isDynamic(t.type)) j["native"] = nativeProvides(t.type);
             j["params"] = floatsToJson(t.params);
             if (!t.samplePath.isEmpty()) j["sample"] = relPath(t.samplePath, baseDir);
+            // One field per pad, so that two people can change two pads in a session
+            for (size_t i = 0; i < t.padSamples.size(); ++i)
+                if (!t.padSamples[i].isEmpty()) j[QStringLiteral("pad%1").arg(i + 1)] = relPath(t.padSamples[i], baseDir);
             if (!t.slicePoints.empty()) j["slices"] = floatsToJson(t.slicePoints);
             if (!t.pluginPath.isEmpty()) {
                 j["plugin"] = t.pluginPath; j["pluginName"] = t.pluginName;
@@ -622,14 +652,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
             break;
         case ClipType::Automation: {
             j["param"] = c.paramId;
-            QJsonArray pts;
-            for (auto& p : c.points) {
-                QJsonArray a { p.tick, double(p.value) };
-                if (p.curve != 0.f || p.hold) a.append(double(p.curve));
-                if (p.hold) a.append(1);
-                pts.append(a);
-            }
-            j["points"] = pts;
+            j["points"] = pointsToJson(c.points);
             break;
         }
         }
@@ -664,9 +687,11 @@ static void readCommon(Project& p, const QJsonObject& o) {
 }
 
 static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDir, const char* typeKey) {
-    t.type = j.contains("native") ? instrumentForFeature(j["native"].toString()) : InstrumentType(std::clamp(j[typeKey].toInt(), 0, 3));
+    t.type = j.contains("native") ? instrumentForFeature(j["native"].toString()) : InstrumentType(std::clamp(j[typeKey].toInt(), 0, 4));
     t.params = floatsFromJson(j["params"], instrumentParams(t.type));
     t.samplePath = absPath(j["sample"].toString(), baseDir);
+    if (t.type == InstrumentType::DrumPads)
+        for (int i = 1; i <= 16; ++i) t.padSamples.push_back(absPath(j[QStringLiteral("pad%1").arg(i)].toString(), baseDir));
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));
     t.pluginPath = j["plugin"].toString(); t.pluginName = j["pluginName"].toString();
     t.pluginState = QByteArray::fromBase64(j["pluginState"].toString().toLatin1());
@@ -689,10 +714,7 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.take = std::clamp(j["take"].toInt(0), 0, c.takes - 1);
     c.takeLength = std::max(0, j["takeLength"].toInt(0));
     c.paramId = j["param"].toString();
-    for (auto pv : j["points"].toArray()) {
-        QJsonArray a = pv.toArray();
-        c.points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
-    }
+    c.points = pointsFromJson(j["points"]);
 }
 
 // Ids stay unique: the next one follows the largest of our range

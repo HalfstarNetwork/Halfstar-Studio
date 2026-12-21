@@ -37,6 +37,7 @@ set(HALFSTAR_SOURCES
     tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/Pads.cpp
     core/Keymap.cpp
     core/Sampling.cpp
     core/Freeze.cpp
@@ -46,6 +47,7 @@ set(HALFSTAR_SOURCES
     audio/SampleAnalysis.cpp
     audio/SampleEdit.cpp
     audio/Instruments.cpp
+    audio/DrumPads.cpp
     audio/AudioEngine.cpp
     audio/Loudness.cpp
     audio/Routing.cpp
@@ -81,6 +83,7 @@ set(HALFSTAR_SOURCES
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/WaveformItem.cpp
+    quick/PadsController.cpp
     quick/Browser.cpp
     quick/PluginBrowser.cpp
     quick/Export.cpp

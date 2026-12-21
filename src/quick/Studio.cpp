@@ -238,6 +238,9 @@ void Studio::capture() {
 }
 
 void Studio::renameTrack() { halfstar::renameTrack(App::get().selectedTrack()); }
+QStringList Studio::history() const { return App::get().history(); }
+int Studio::historyIndex() const { return App::get().historyIndex(); }
+void Studio::goToHistory(int index) { App::get().goTo(index); }
 void Studio::undo() { App::get().undo(); }
 void Studio::redo() { App::get().redo(); }
 

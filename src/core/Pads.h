@@ -1,0 +1,35 @@
+#pragma once
+// Drum pads: sixteen sounds on one track, each with its own settings. Pad 1 is on C3 (MIDI 36), in
+// the order of General MIDI, so that a pad controller or a drum file plays the right sounds.
+#include "Project.h"
+
+namespace halfstar::pads {
+
+constexpr int COUNT = 16;
+constexpr int FIRST_KEY = 36;
+
+inline bool is(const Track& t) { return t.isInstrument() && t.type == InstrumentType::DrumPads; }
+inline int keyOf(int pad) { return FIRST_KEY + pad; }
+inline int padOf(int key) { const int p = key - FIRST_KEY; return p >= 0 && p < COUNT ? p : -1; }
+inline int param(int pad, int which) { return pad * PadP::Count + which; }
+
+QString path(const Track& t, int pad);          // "" when the pad is empty
+QString name(const Track& t, int pad);          // "Kick Hard", or "Pad 3"
+bool empty(const Track& t);
+int firstFree(const Track& t);                  // -1 when they are all taken
+// Another sound on a pad: its settings go back to normal, except what belongs to its place
+// (volume, pan, choke group). An empty path empties the pad
+void setSound(Track& t, int pad, const QString& path);
+// Exchanges two pads, their settings and the notes that play them
+void swap(Project& p, int trackId, int a, int b);
+
+// "kick", "snare", "hat"... from the name of a sound or a track, "" for anything else
+QString role(const QString& name);
+int padFor(const Track& t, const QString& role);    // the pad that plays this role, -1 when none does
+
+// Kits: the sound packs that have what it takes. Their names, in the order of the packs
+struct Kit { QString plugin, name; };
+QList<Kit> kits();
+void loadKit(Track& t, const QString& plugin);
+
+} // namespace halfstar::pads

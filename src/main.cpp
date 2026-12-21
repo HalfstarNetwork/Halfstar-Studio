@@ -51,6 +51,7 @@
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
+#include "quick/PadsController.h"
 #include "quick/WaveShapeItem.h"
 #include "quick/Browser.h"
 #include "quick/Export.h"
@@ -592,6 +593,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
+        qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
         qmlRegisterType<halfstar::PluginBrowser>("Halfstar.Core", 1, 0, "PluginBrowser");

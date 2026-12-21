@@ -117,7 +117,7 @@ T.ApplicationWindow {
         function onDialogRequested(name) {
             if (name === "projectInfo") { projectInfoDialog.edit(""); return }
             const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
-                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds }[name]
+                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds, "history": historyDialog }[name]
             if (d) d.open()
         }
     }
@@ -152,6 +152,7 @@ T.ApplicationWindow {
         }
     }
     VersionsDialog { id: versionsDialog }
+    HistoryDialog { id: historyDialog }
     MissingSoundsDialog { id: missingSounds }
     Connections { target: ProjectFiles; function onMissingFound() { missingSounds.open() } }
     ProjectInfoDialog { id: projectInfoDialog; onSaved: home.reload() }

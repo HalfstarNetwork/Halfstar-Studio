@@ -4,7 +4,8 @@
 
 namespace halfstar {
 
-QString paramHelp(const QString& name, const QString& group) {
+QString paramHelp(const QString& full, const QString& group) {
+    const QString name = full.section(QStringLiteral(" · "), 0, 0);     // "Decay · pad 3"
     static const QHash<QString, QString> help = {
         // mixing
         { "Volume", "How loud it is" },
@@ -19,6 +20,7 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Shape/LFO", "The way the setting moves" },
         { "Rate/LFO", "How long a cycle lasts, in time with the song" },
         { "Depth/LFO", "How far the setting moves around its value. Below zero, it starts downwards" },
+        { "Direction/LFO", "Around the value of the knob, or only above it, or only below it" },
         { "Phase/LFO", "Where in the cycle the song starts" },
         { "Macro", "Moves every setting it is linked to" },
         // envelope
@@ -159,6 +161,7 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Loop", "Keeps the sound going for as long as the note is held: makes a pad or an organ of a short sound" },
         { "Loop start", "Where the sound comes back to when it reaches its end" },
         { "Crossfade", "Melts the end of the loop into its start, so that it is not heard. Needs some sound before the start of the loop" },
+        { "Choke", "Pads of the same group stop each other, as a closed hi-hat stops an open one" },
         { "Slicing", "Cuts the sound into pieces, one per key" },
         // vocals
         { "Retune speed", "Fast for the robotic effect, slow to stay natural" },

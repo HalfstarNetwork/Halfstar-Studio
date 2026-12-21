@@ -15,6 +15,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <algorithm>
 
 namespace halfstar {
 
@@ -225,6 +226,24 @@ void App::redo() {
     if (!canRedo()) return;
     const Edit e = m_history[size_t(++m_undoIndex)];
     step(e.before, e.after);
+}
+
+QStringList App::history() const {
+    QStringList l;
+    for (const Edit& e : m_history) l << e.label;
+    return l;
+}
+
+void App::goTo(int index) {
+    index = std::clamp(index, 0, int(m_history.size()) - 1);
+    if (index == m_undoIndex || m_history.empty()) return;
+    if (m_shared) {     // only our own changes: one after the other, around those of the others
+        while (m_undoIndex > index) undo();
+        while (m_undoIndex < index) redo();
+        return;
+    }
+    m_undoIndex = index;
+    step({}, m_history[size_t(index)].after);
 }
 
 void App::loadShared(const QJsonObject& project) {

@@ -1,0 +1,41 @@
+#pragma once
+// The drum pads of one track, for its instrument tab (PadsPanel.qml)
+#include <QObject>
+#include <QString>
+#include <QVariantList>
+
+namespace halfstar {
+
+class PadsController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY changed)
+    Q_PROPERTY(QVariantList pads READ pads NOTIFY changed)          // [{ name, note, empty }], pad 1 first
+    Q_PROPERTY(int selected READ selected WRITE select NOTIFY selectedChanged)
+    Q_PROPERTY(QStringList kits READ kits CONSTANT)
+    Q_PROPERTY(QVariantList params READ params NOTIFY selectedChanged)   // of the selected pad: [{ id, name, label, kind, choices }]
+public:
+    explicit PadsController(QObject* parent = nullptr);
+    int trackId() const { return m_track; }
+    void setTrackId(int id);
+    QVariantList pads() const;
+    int selected() const;
+    void select(int pad);
+    QStringList kits() const;
+    QVariantList params() const;
+
+    Q_INVOKABLE void play(int pad, bool on);
+    Q_INVOKABLE void loadDialog();                       // a sound for the selected pad
+    Q_INVOKABLE void setSound(int pad, const QString& item);
+    Q_INVOKABLE void clear(int pad);
+    Q_INVOKABLE void swap(int a, int b);                 // the notes that play them follow
+    Q_INVOKABLE void loadKit(int index);
+
+signals:
+    void changed();
+    void selectedChanged();
+
+private:
+    int m_track = 0;
+};
+
+} // namespace halfstar

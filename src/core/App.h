@@ -27,6 +27,9 @@ public:
     // The selected track (sequencer row, mixer strip, arrangement lane), MASTER_ID for the master
     int selectedTrack() const { return m_selectedTrack; }
     void selectTrack(int id);
+    // The pad being edited on tracks of drum pads (0..15): what the Sequencer writes on an empty row
+    int selectedPad() const { return m_selectedPad; }
+    void selectPad(int pad) { if (pad == m_selectedPad || pad < 0) return; m_selectedPad = pad; emit padSelected(pad); }
     // The clip picked in the arrangement (0 = none). The Piano roll and the Sequencer show the
     // selected track on the loop section, whatever is picked here.
     int selectedClip() const { return m_selectedClip; }
@@ -48,6 +51,10 @@ public:
     bool canRedo() const { return m_undoIndex + 1 < int(m_history.size()); }
     void undo();
     void redo();
+    // Every step, from the oldest; the ones after historyIndex() were undone
+    QStringList history() const;
+    int historyIndex() const { return m_undoIndex; }
+    void goTo(int index);
     // Somebody else changed the project (Sessions): takes the new version, without a step in the
     // history. From then on, undo takes back what was done here and leaves the rest alone.
     void loadShared(const QJsonObject& project);
@@ -83,6 +90,7 @@ signals:
     void projectChanged();          // anything may have changed (load, undo...)
     void notesChanged(int patternId);   // notes edited (no engine resync needed)
     void trackSelected(int id);
+    void padSelected(int pad);
     void clipSelected(int id);
     void instrumentRequested(int trackId);
     void pianoRollRequested();
@@ -101,6 +109,7 @@ private:
     Project m_project;
     std::unique_ptr<AudioEngine> m_engine;
     int m_selectedTrack = 0;
+    int m_selectedPad = 0;
     int m_selectedClip = 0;
     std::set<int> m_selectedClips;
     void fixSelection();
