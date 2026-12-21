@@ -97,11 +97,12 @@ HFlickable {
             id: source
             // read again when tracks are added, moved or renamed
             readonly property var tracks: Params.revision >= 0 ? Params.sidechainTracks(p.id) : []
+            readonly property string label: p.name.replace(" (track)", "")
             spacing: 2
-            Text { text: "Sidechain"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
+            Text { text: source.label; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
             HComboBox {
                 implicitWidth: 130
-                tip: "Sidechain\n" + Params.help(p.name, p.group)
+                tip: source.label + "\n" + Params.help(p.name, p.group)
                 model: source.tracks
                 textRole: "name"
                 currentIndex: {
