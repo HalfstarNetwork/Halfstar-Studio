@@ -5,7 +5,10 @@
 #include "CanvasItem.h"
 #include "core/Project.h"
 
+#include <functional>
 #include <vector>
+
+class QMenu;
 
 namespace halfstar {
 
@@ -19,7 +22,8 @@ public:
     QSize contentSize() const override;
 
     static constexpr int HEADER_W = 200;
-    static constexpr int RULER_H = 28;
+    static constexpr int SECTION_H = 18;    // song sections, at the top of the ruler
+    static constexpr int RULER_H = SECTION_H + 28;
     static constexpr int LANE_H = 56;
     static constexpr int AUTO_H = 40;
     double pxPerTick = 0.12;
@@ -46,6 +50,11 @@ public:
     Q_INVOKABLE void dragHover(qreal viewX, qreal viewY, bool active);
     Q_INVOKABLE void dropItems(const QStringList& items, qreal viewX, qreal viewY);
 
+    // Song sections (Intro, Verse, Drop...) and whole-song edits of the loop section
+    Q_INVOKABLE void showSectionMenu();
+    Q_INVOKABLE void addSection(int tick, const QString& name);
+    Q_INVOKABLE void duplicateSection();
+
 signals:
     void toolChanged();
     void snapChanged();
@@ -71,6 +80,10 @@ private:
     QRectF clipRect(const Clip& c) const;
     int sourceLengthTicks(const Clip& c) const;
     void drawClip(QPainter& p, const Clip& c, bool selected);
+    void drawSections(QPainter& p, const QRect& vis);
+    void sectionContextMenu(int tick, const QPoint& globalPos);
+    void fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick);
+    void editTime(const QString& label, const std::function<void(Project&)>& fn);
     void drawHeader(QPainter& p, const Row& row, double x);
     void splitClip(int clipId, int tick);
     void duplicateSelected(bool linked);

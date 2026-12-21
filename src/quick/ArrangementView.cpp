@@ -1,11 +1,13 @@
 #include "ArrangementView.h"
 #include "core/App.h"
+#include "core/Arranging.h"
 #include "ui/BrowserPanel.h"
 #include "ui/Icons.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
 
 #include <QFileInfo>
+#include <QInputDialog>
 #include <QKeyEvent>
 #include <QMenu>
 #include <QPainter>
@@ -366,8 +368,9 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         p.setPen(t.gridMajor);
         p.drawLine(QPointF(x, ry + RULER_H - 7), QPointF(x, ry + RULER_H));
         p.setPen(t.textDim);
-        p.drawText(QPointF(x + 4, ry + 13), QString::number(bar + 1));
+        p.drawText(QPointF(x + 4, ry + SECTION_H + 12), QString::number(bar + 1));
     }
+    drawSections(p, vis);
     // Loop bracket (drag it in the ruler's lower band)
     const QRectF loopR(xOf(pr.loopStart), ry + RULER_H - 9, (pr.loopEnd - pr.loopStart) * pxPerTick, 7);
     p.setRenderHint(QPainter::Antialiasing);
@@ -379,10 +382,11 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     // Playhead
     {
         const double x = xOf(a.engine().positionTicks());
+        const double top = ry + SECTION_H;
         p.setPen(QPen(t.accent, 1.5));
-        p.drawLine(QPointF(x, ry), QPointF(x, ch()));
+        p.drawLine(QPointF(x, top), QPointF(x, ch()));
         QPolygonF tri;
-        tri << QPointF(x - 5, ry) << QPointF(x + 5, ry) << QPointF(x, ry + 7);
+        tri << QPointF(x - 5, top) << QPointF(x + 5, top) << QPointF(x, top + 7);
         p.setBrush(t.accent);
         p.setPen(Qt::NoPen);
         p.drawPolygon(tri);
@@ -423,6 +427,136 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
                    QStringLiteral("No track yet. Click “Add track”, or drag sounds and instruments from the Browser here."));
     }
 }
+
+// ---------------------------------------------------------------------------
+// Song sections
+// ---------------------------------------------------------------------------
+void ArrangementView::drawSections(QPainter& p, const QRect& vis) {
+    const auto& t = Theme::c();
+    const Project& pr = App::get().project();
+    const int ry = scrollY;
+    p.setPen(t.border);
+    p.drawLine(QPointF(vis.left(), ry + SECTION_H - 0.5), QPointF(vis.right(), ry + SECTION_H - 0.5));
+    if (pr.markers.empty()) {
+        p.setPen(t.textDim);
+        p.drawText(QRectF(scrollX + HEADER_W + 8, ry, 400, SECTION_H), Qt::AlignVCenter | Qt::AlignLeft,
+                   QStringLiteral("Click here to name the parts of the song: Intro, Verse, Drop…"));
+        return;
+    }
+    QFont f = Theme::uiFont(7.5, QFont::DemiBold);
+    p.setFont(f);
+    p.setRenderHint(QPainter::Antialiasing);
+    for (const auto& m : pr.markers) {
+        const auto range = arranging::sectionAt(pr, m.tick);
+        const QRectF r(xOf(range.start) + 0.5, ry + 2, (range.end - range.start) * pxPerTick - 1.5, SECTION_H - 4);
+        if (!r.intersects(vis)) continue;
+        const QColor col = arranging::sectionColor(m.name);
+        QColor fill = col;
+        fill.setAlpha(t.dark ? 90 : 120);
+        p.setPen(Qt::NoPen);
+        p.setBrush(fill);
+        p.drawRoundedRect(r, 3, 3);
+        p.fillRect(QRectF(r.left(), r.top(), 3, r.height()), col);
+        p.setPen(t.text);
+        // the name stays readable when the start of a long section is scrolled away
+        const double left = std::max(r.left() + 7, double(scrollX + HEADER_W + 6));
+        if (r.right() - left > 14)
+            p.drawText(QRectF(left, r.top(), r.right() - left - 2, r.height()), Qt::AlignVCenter | Qt::AlignLeft,
+                       p.fontMetrics().elidedText(m.name, Qt::ElideRight, int(r.right() - left - 2)));
+    }
+    p.setRenderHint(QPainter::Antialiasing, false);
+}
+
+void ArrangementView::fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick) {
+    for (const QString& n : arranging::sectionNames()) menu->addAction(n, [pick, n] { pick(n); });
+    menu->addSeparator();
+    menu->addAction(QStringLiteral("Other name…"), [pick] {
+        bool ok = false;
+        const QString n = QInputDialog::getText(nullptr, QStringLiteral("Song section"), QStringLiteral("Name:"), QLineEdit::Normal, {}, &ok);
+        if (ok && !n.trimmed().isEmpty()) pick(n.trimmed());
+    });
+}
+
+void ArrangementView::addSection(int tick, const QString& name) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        std::erase_if(a.project().markers, [tick](const Marker& m) { return m.tick == tick; });
+        a.project().markers.push_back({ tick, name });
+        a.project().sortMarkers();
+    }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Section: %1").arg(name));
+}
+
+void ArrangementView::sectionContextMenu(int tick, const QPoint& globalPos) {
+    auto& a = App::get();
+    arranging::SectionRange r;
+    QString name;
+    {
+        auto g = a.project().lock();
+        r = arranging::sectionAt(a.project(), tick);
+        if (r.index >= 0 && tick >= r.end) r.index = -1;
+        if (r.index >= 0) name = a.project().markers[size_t(r.index)].name;
+    }
+    const int bar = tick / TICKS_PER_BAR * TICKS_PER_BAR;
+    QMenu m;
+    if (r.index < 0) {
+        fillSectionNames(&m, [this, bar](const QString& n) { addSection(bar, n); });
+    } else {
+        if (bar != r.start) fillSectionNames(m.addMenu(QStringLiteral("New section at bar %1").arg(bar / TICKS_PER_BAR + 1)),
+                                             [this, bar](const QString& n) { addSection(bar, n); });
+        fillSectionNames(m.addMenu(QStringLiteral("Rename “%1”").arg(menuText(name))), [this, r](const QString& n) { addSection(r.start, n); });
+        m.addSeparator();
+        m.addAction(QStringLiteral("Duplicate this part of the song"), [this, r] {
+            editTime(QStringLiteral("Duplicate section"), [r](Project& p) { arranging::duplicateTime(p, r.start, r.end); });
+        });
+        m.addAction(QStringLiteral("Delete this part of the song"), [this, r] {
+            editTime(QStringLiteral("Delete section"), [r](Project& p) { arranging::removeTime(p, r.start, r.end); });
+        });
+        m.addAction(QStringLiteral("Remove the name only"), [this, r] {
+            editTime(QStringLiteral("Remove section name"), [r](Project& p) { p.markers.erase(p.markers.begin() + r.index); });
+        });
+    }
+    m.exec(globalPos);
+}
+
+void ArrangementView::editTime(const QString& label, const std::function<void(Project&)>& fn) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); fn(a.project()); }
+    a.notifyChanged(true);
+    a.commit(label);
+}
+
+void ArrangementView::duplicateSection() {
+    editTime(QStringLiteral("Duplicate section"), [](Project& p) {
+        const int length = p.loopEnd - p.loopStart;
+        arranging::duplicateTime(p, p.loopStart, p.loopEnd);
+        // the copy becomes the loop section, ready to be changed (or duplicated again)
+        p.loopStart += length;
+        p.loopEnd += length;
+    });
+}
+
+// "Song" button: edits that apply to every track at once
+void ArrangementView::showSectionMenu() {
+    auto& a = App::get();
+    int start, end;
+    { auto g = a.project().lock(); start = a.project().loopStart; end = a.project().loopEnd; }
+    const QString bars = QStringLiteral("bars %1 – %2").arg(start / TICKS_PER_BAR + 1).arg(end / TICKS_PER_BAR);
+    QMenu m;
+    m.addAction(QStringLiteral("Duplicate %1").arg(bars), this, [this] { duplicateSection(); });
+    m.addAction(QStringLiteral("Insert empty bars before %1").arg(start / TICKS_PER_BAR + 1), this, [this, start, end] {
+        editTime(QStringLiteral("Insert bars"), [start, end](Project& p) { arranging::insertTime(p, start, end - start); });
+    });
+    m.addAction(QStringLiteral("Delete %1").arg(bars), this, [this, start, end] {
+        editTime(QStringLiteral("Delete bars"), [start, end](Project& p) { arranging::removeTime(p, start, end); });
+    });
+    m.addSeparator();
+    fillSectionNames(m.addMenu(QStringLiteral("Name %1").arg(bars)), [this, start](const QString& n) { addSection(start, n); });
+    m.exec(QCursor::pos());
+}
+
 void ArrangementView::splitClip(int clipId, int tick) {
     auto& pr = App::get().project();
     Clip* c = pr.clip(clipId);
@@ -476,6 +610,22 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     m_changed = false;
 
     // Ruler: playhead (top) or loop section (bottom band, or Shift+drag)
+    if (pt.y() < scrollY + SECTION_H && pt.x() > scrollX + HEADER_W) {
+        // Song sections: click loops the section (the Sequencer shows it), empty space adds one
+        const int bar = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+        if (e->button() != Qt::LeftButton) return;
+        arranging::SectionRange r;
+        {
+            auto g = a.project().lock();
+            r = arranging::sectionAt(a.project(), int(tickAt(pt.x())));
+            if (r.index >= 0 && tickAt(pt.x()) >= r.end) r.index = -1; // past the end of the song: a new section
+            if (r.index >= 0) { a.project().loopStart = r.start; a.project().loopEnd = std::max(r.end, r.start + TICKS_PER_BAR); }
+        }
+        if (r.index < 0) { sectionContextMenu(bar, e->globalPosition().toPoint()); return; }
+        if (!a.engine().isPlaying()) a.engine().setPosition(r.start);
+        emit a.projectChanged();
+        return;
+    }
     if (pt.y() < scrollY + RULER_H && pt.x() > scrollX + HEADER_W) {
         if (e->button() != Qt::LeftButton) return;
         const int tick = std::max(0, snap(tickAt(pt.x())));
@@ -777,6 +927,10 @@ void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
 void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) {
     auto& a = App::get();
     const QPointF pt = cpos;
+    if (pt.y() < scrollY + SECTION_H) {
+        if (pt.x() > scrollX + HEADER_W) sectionContextMenu(std::max(0, int(tickAt(pt.x()))), gpos);
+        return;
+    }
     if (pt.y() < scrollY + RULER_H) {
         QMenu m;
         bool looping;

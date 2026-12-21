@@ -50,6 +50,22 @@ Rectangle {
                 T.ToolTip.delay: 600
                 T.ToolTip.text: "Loop the section (drag in the lower part of the ruler to set it)"
             }
+            HButton {
+                text: "Duplicate section"
+                iconName: "copy"
+                onClicked: arr.duplicateSection()
+                T.ToolTip.visible: hovered
+                T.ToolTip.delay: 600
+                T.ToolTip.text: "Copies the loop section on every track right after it (linked copies); the rest of the song moves right"
+            }
+            HButton {
+                text: "Section"
+                flat: true
+                onClicked: arr.showSectionMenu()
+                T.ToolTip.visible: hovered
+                T.ToolTip.delay: 600
+                T.ToolTip.text: "Name, insert or delete bars on every track at once"
+            }
             Item { Layout.fillWidth: true }
             HIconButton { iconName: "zoom-out"; tip: "Zoom out"; onClicked: arr.zoom(1 / 1.4) }
             HIconButton { iconName: "zoom-in"; tip: "Zoom in (Ctrl+wheel)"; onClicked: arr.zoom(1.4) }
