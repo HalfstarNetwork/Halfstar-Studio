@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarPhonkPack",
+    "FriendlyName": "Phonk Pack",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Drift and Memphis phonk: cowbells, crushed drums, overdriven 808s, vocal chops and loops.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds",
+        "presets"
+    ],
+    "Genres": [
+        "Phonk",
+        "Trap",
+        "Hip-hop"
+    ],
+    "SoundCategory": "Genre packs"
+}

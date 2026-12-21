@@ -1,0 +1,22 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Cowbell long",
+    "type": "Lead",
+    "values": {
+        "Osc 1": 1.0,
+        "Osc 2": 1.0,
+        "Osc 2 tune": 7.0,
+        "Osc 2 mix": 1.0,
+        "Detune": 6.0,
+        "Unison": 2.0,
+        "Cutoff": 3000.0,
+        "Resonance": 0.3,
+        "Env amount": 0.15,
+        "F. decay": 0.1,
+        "F. sustain": 0.1,
+        "Decay": 0.9,
+        "Sustain": 0.1,
+        "Release": 0.35
+    }
+}

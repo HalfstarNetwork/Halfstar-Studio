@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Memphis keys",
+    "type": "Keys",
+    "values": {
+        "Model": 8.0,
+        "Tone": 0.3,
+        "Shape": 0.35,
+        "Morph": 0.3,
+        "Env > shape": 0.2,
+        "Env decay": 0.3,
+        "Cutoff": 2600.0,
+        "Decay": 1.0,
+        "Sustain": 0.3,
+        "Release": 0.3
+    }
+}

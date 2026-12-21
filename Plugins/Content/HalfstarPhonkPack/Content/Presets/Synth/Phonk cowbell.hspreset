@@ -1,0 +1,22 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Phonk cowbell",
+    "type": "Lead",
+    "values": {
+        "Osc 1": 1.0,
+        "Osc 2": 1.0,
+        "Osc 2 tune": 7.0,
+        "Osc 2 mix": 1.0,
+        "Detune": 3.0,
+        "Unison": 1.0,
+        "Cutoff": 3800.0,
+        "Resonance": 0.25,
+        "Env amount": 0.2,
+        "F. decay": 0.05,
+        "F. sustain": 0.0,
+        "Decay": 0.28,
+        "Sustain": 0.0,
+        "Release": 0.12
+    }
+}

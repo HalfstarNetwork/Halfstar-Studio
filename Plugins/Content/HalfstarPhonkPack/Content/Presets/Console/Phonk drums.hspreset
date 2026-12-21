@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Console",
+    "name": "Phonk drums",
+    "type": "Effect",
+    "values": {
+        "Drive": 0.55,
+        "Output": 0.6
+    }
+}

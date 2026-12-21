@@ -1,0 +1,1 @@
+halfstar_add_sound_library(HalfstarPhonkPack CATEGORY Content SOURCES Source/Sounds.cpp)

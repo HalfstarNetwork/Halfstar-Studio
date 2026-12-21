@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Drift bass",
+    "type": "Bass",
+    "values": {
+        "Algorithm": 0.0,
+        "Feedback": 0.5,
+        "Level 2": 0.45,
+        "Decay 2": 0.5,
+        "Level 3": 0.2,
+        "Decay 3": 0.3,
+        "Level 4": 0.0,
+        "Drive": 0.9,
+        "Cutoff": 1800.0,
+        "Decay": 2.0,
+        "Sustain": 0.6,
+        "Release": 0.1,
+        "Detune": 0.0,
+        "Mono": 1.0,
+        "Glide": 0.03,
+        "Pitch drop": 5.0,
+        "Drop time": 0.03,
+        "Volume": 0.6
+    }
+}

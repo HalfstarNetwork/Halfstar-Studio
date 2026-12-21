@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Haunted piano",
+    "type": "Keys",
+    "values": {
+        "Instrument": 0.0,
+        "Tone": 1600.0,
+        "Wobble": 0.45,
+        "Wobble rate": 0.6,
+        "Release": 0.8
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Crusher",
+    "name": "Memphis tape",
+    "type": "Effect",
+    "values": {
+        "Rate": 0.45,
+        "Bits": 0.6,
+        "Hard": 0.3,
+        "Mix": 0.8
+    }
+}
