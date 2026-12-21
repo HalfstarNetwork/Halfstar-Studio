@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarPump",
+    "FriendlyName": "Halfstar Pump",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Volume shaper locked to the beat: the pumping of house, EDM and techno without a sidechain track.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Pump.vst3",
+    "Provides": [
+        "effect:Pump"
+    ]
+}

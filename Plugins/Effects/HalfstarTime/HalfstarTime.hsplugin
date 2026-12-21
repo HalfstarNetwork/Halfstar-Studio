@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarTime",
+    "FriendlyName": "Halfstar Time",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Beat-locked time tricks: half-time, stutter, reverse and tape stop. The trap and drill melody classic.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Time.vst3",
+    "Provides": [
+        "effect:Time"
+    ]
+}
