@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation · Halfstar Studio</title>
+<meta name="description" content="How to use Halfstar Studio, the free and open-source music production workstation by Halfstar Network.">
+<meta name="theme-color" content="#f6f6f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0c11" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="images/star.png">
+<link rel="stylesheet" href="assets/docs.css">
+<script>
+  // Theme chosen by the reader (remembered), otherwise the system's
+  try { const t = localStorage.getItem("hs-docs-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<div class="topband"></div>
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <img class="wordmark on-light" src="images/wordmark-on-light.png" alt="Halfstar Studio">
+      <img class="wordmark on-dark" src="images/wordmark-on-dark.png" alt="Halfstar Studio">
+      <span class="brand-sub">Documentation</span>
+    </a>
+    <div class="account">
+      <button class="menu-btn" id="openSide" aria-controls="side" aria-expanded="false"><span class="burger"><i></i><i></i><i></i></span> Contents</button>
+    </div>
+  </div>
+</header>
+
+<aside class="side" id="side" aria-label="Contents">
+  <a class="sidebrand" href="#top">
+    <img class="wordmark on-light" src="images/wordmark-on-light.png" alt="Halfstar Studio">
+    <img class="wordmark on-dark" src="images/wordmark-on-dark.png" alt="Halfstar Studio">
+  </a>
+  <nav>
+    <h2>Start here</h2>
+    <a href="#install"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Install and update</a>
+    <a href="#first-song"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Your first song</a>
+    <a href="#interface"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>The window</a>
+    <a href="#tracks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Tracks</a>
+    <h2>Making music</h2>
+    <a href="#sequencer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Sequencer</a>
+    <a href="#piano-roll"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v10M13 4v10M18 4v10M8 14v6M13 14v6"/></svg>Piano roll</a>
+    <a href="#arrangement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="9" height="5" rx="1.5"/><rect x="8" y="14" width="13" height="5" rx="1.5"/></svg>Arrangement</a>
+    <a href="#instruments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l3-8 4 16 3-8h5"/></svg>Instruments</a>
+    <a href="#browser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Sounds and Browser</a>
+    <a href="#recording"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Recording</a>
+    <h2>Finishing</h2>
+    <a href="#mixer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18M12 3v18M18 3v18"/><rect x="4" y="13" width="4" height="3" rx="1" fill="currentColor"/><rect x="10" y="7" width="4" height="3" rx="1" fill="currentColor"/><rect x="16" y="15" width="4" height="3" rx="1" fill="currentColor"/></svg>Mixer and effects</a>
+    <a href="#export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Export</a>
+    <a href="#projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Projects and versions</a>
+    <h2>Reference</h2>
+    <a href="#settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>Settings</a>
+    <a href="#plugins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg>Plugins</a>
+    <a href="#shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Keyboard shortcuts</a>
+    <a href="#help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg>Troubleshooting</a>
+  </nav>
+  <div class="sidefoot">
+    <div class="themepick" role="group" aria-label="Theme">
+      <button data-t="light">Light</button><button data-t="dark">Dark</button><button data-t="">Auto</button>
+    </div>
+    <a class="mute" href="https://github.com/HalfstarNetwork/Halfstar-Studio">Source code on GitHub</a>
+  </div>
+</aside>
+
+<main id="top">
+  <div class="wrap">
+    <div class="crumbs"><a href="https://halfstar-app.com">Halfstar</a> › Halfstar Studio › Documentation</div>
+
+    <div class="hero">
+      <div class="eyebrow">Documentation · 2026.0.1 <span class="pill beta">Beta</span></div>
+      <h1>Halfstar Studio</h1>
+      <p class="lead">A free, open-source music workstation for every genre. This guide walks you through every part of the app, from the first beat to the exported song.</p>
+      <div class="actions">
+        <a class="btn grad" href="https://github.com/HalfstarNetwork/Halfstar-Studio/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>Download for Windows</a>
+        <a class="btn ghost" href="#first-song">Make your first song</a>
+      </div>
+    </div>
+
+    <nav class="toc" aria-label="On this page">
+      <a href="#install">Install</a><a href="#first-song">First song</a><a href="#interface">The window</a><a href="#tracks">Tracks</a>
+      <a href="#sequencer">Sequencer</a><a href="#piano-roll">Piano roll</a><a href="#arrangement">Arrangement</a><a href="#instruments">Instruments</a>
+      <a href="#browser">Sounds</a><a href="#recording">Recording</a><a href="#mixer">Mixer</a><a href="#export">Export</a>
+      <a href="#projects">Projects</a><a href="#settings">Settings</a><a href="#plugins">Plugins</a><a href="#shortcuts">Shortcuts</a><a href="#help">Troubleshooting</a>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="install">
+      <h2 class="sec"><span class="num">01</span> Install and update</h2>
+      <div class="doc">
+        <p>Halfstar Studio runs on <b>Windows 10 and 11</b> (64-bit). It is free, without account or subscription.</p>
+        <ol class="steps">
+          <li><span>Download <b>HalfstarStudioSetup.exe</b> from the <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/releases/latest">latest release</a>.</span></li>
+          <li><span>Run it. Halfstar Studio is installed for your Windows account — no administrator rights needed — with a Start menu shortcut.</span></li>
+          <li><span>Open <b>Halfstar Studio</b> from the Start menu. The first launch shows the splash screen, then the welcome screen.</span></li>
+        </ol>
+        <p>The Start menu shortcut opens a small launcher that <b>checks GitHub for a new version</b> before starting the app, and installs it for you. Your projects, sounds and settings are never touched by an update.</p>
+        <div class="notice"><b>Prefer a portable copy?</b>Every release also has a <code>HalfstarStudio-windows-x64.zip</code>: unzip it anywhere and run <code>Halfstar Studio.exe</code>. It does not update itself.</div>
+        <p>To uninstall, use <i>Settings › Apps</i> in Windows, like any other application.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="first-song">
+      <h2 class="sec"><span class="num">02</span> Your first song in ten minutes</h2>
+      <div class="doc">
+        <p>The welcome screen lists your projects. Click <b>New project</b>, pick a template on the right (they are sorted by category: Beats, Electronic, Songs, Chill, Start), give it a name and press <b>Create</b>.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/new-project-light.webp" alt="The New project page: categories on the left, starter templates on the right" loading="lazy">
+        <img class="on-dark" src="images/new-project-dark.webp" alt="The New project page: categories on the left, starter templates on the right" loading="lazy">
+        <figcaption>New project: every template comes with tracks, sounds and a tempo for its genre. <i>Basic</i> and <i>Empty</i> start from scratch.</figcaption>
+      </figure>
+      <div class="doc">
+        <ol class="steps">
+          <li><span>Press <kbd>Space</kbd> to listen. The <b>loop section</b> (the coloured band at the top of the Arrangement) plays over and over.</span></li>
+          <li><span>Open the <b>Sequencer</b> (<kbd>F6</kbd>) and click cells to add or remove drum hits. Each row is a track.</span></li>
+          <li><span>Double-click the <b>Keys</b> or <b>808</b> clip in the Arrangement to open it in the <b>Piano roll</b>, and draw notes. With a scale set, every note stays in key.</span></li>
+          <li><span>In the <b>Arrangement</b> (<kbd>F5</kbd>), press <kbd>Ctrl</kbd>+<kbd>D</kbd> on a clip to repeat it. Copies are <i>linked</i>: change one, all of them follow.</span></li>
+          <li><span>Turn the loop off (the loop button in the title bar) to play the whole song, then balance the levels in the <b>Mixer</b> (<kbd>F9</kbd>).</span></li>
+          <li><span>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> to export a WAV or MP3 file.</span></li>
+        </ol>
+      </div>
+      <div class="notice ok"><b>Nothing to lose.</b>Every action can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, the project is saved automatically every two minutes, and older versions are kept (see <a href="#projects">Projects and versions</a>).</div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="interface">
+      <h2 class="sec"><span class="num">03</span> The window</h2>
+      <div class="doc">
+        <p>Everything happens in a single window. Each part of the app is a <b>tab</b> — Arrangement, Sequencer, Piano roll, Mixer, Browser, and one tab per instrument you open. Close the tabs you do not need: they all come back from the <b>Window</b> menu.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/arrangement-light.webp" alt="The main window with the title bar, the Browser on the left and the Arrangement tab" loading="lazy">
+        <img class="on-dark" src="images/arrangement-dark.webp" alt="The main window with the title bar, the Browser on the left and the Arrangement tab" loading="lazy">
+        <figcaption>The title bar holds the menus, the project switcher and the transport. The Browser is on the left, the editors are tabs.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Logo</dt><dd>Opens the welcome screen with all your projects.</dd>
+        <dt>Menus</dt><dd>File, Edit, Window, Tools and Help, right in the title bar.</dd>
+        <dt>Project name</dt><dd>Click it to switch to a recent project, create a new one or edit the project info. A dot (•) means there are unsaved changes.</dd>
+        <dt>Transport</dt><dd>Stop, Play and Record, the position (bar . beat . step), the tempo in BPM, the loop and metronome buttons, and the master level.</dd>
+        <dt>Search</dt><dd>The command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>): type a few letters of any command and press Enter.</dd>
+        <dt>Gear</dt><dd>Settings (<kbd>Ctrl</kbd>+<kbd>,</kbd>).</dd>
+      </dl>
+      <div class="doc">
+        <p>The window can be resized from any edge, snapped to the sides of the screen, and maximized with a double-click on the title bar, like any Windows application. <i>Window › Reset layout</i> brings every tab back to its original place.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="tracks">
+      <h2 class="sec"><span class="num">04</span> Tracks</h2>
+      <div class="doc">
+        <p>A track is the same thing everywhere: <b>one track is one row of the Sequencer, one lane of the Arrangement and one strip of the Mixer</b>. Rename it, colour it or mute it in one place and it changes everywhere.</p>
+        <table>
+          <thead><tr><th>Kind</th><th>What it plays</th><th>Typical use</th></tr></thead>
+          <tbody>
+            <tr><td><b>Instrument</b></td><td>Note clips, through a sampler, a synth, the 808 or a VST3 plugin</td><td>Drums, bass, chords, melodies</td></tr>
+            <tr><td><b>Audio</b></td><td>Audio clips (recordings, loops)</td><td>Vocals, guitar, samples stretched to the tempo</td></tr>
+            <tr><td><b>Bus</b></td><td>The sound other tracks send to it</td><td>A shared reverb, a drum group</td></tr>
+          </tbody>
+        </table>
+        <p>Add a track with <b>+ Track</b> in the Sequencer or the Arrangement, or by dragging a sound from the Browser. Right-click a track name for its options: rename, colour, duplicate, move up or down, delete.</p>
+        <p>The <b>Master</b> is the last strip of the Mixer: everything you hear goes through it.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="sequencer">
+      <h2 class="sec"><span class="num">05</span> Sequencer</h2>
+      <div class="doc">
+        <p>The Sequencer is the fastest way to program drums. It shows every instrument track over the <b>loop section</b>, one cell per step (a sixteenth note).</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/sequencer-light.webp" alt="The Sequencer with a house drum pattern" loading="lazy">
+        <img class="on-dark" src="images/sequencer-dark.webp" alt="The Sequencer with a house drum pattern" loading="lazy">
+        <figcaption>A house beat in the Sequencer. The toolbar moves between sections, sets the length and the swing.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Click</dt><dd>Adds or removes a hit. Drag across cells to paint several at once.</dd>
+        <dt>Mouse wheel</dt><dd>Changes the velocity (how hard the hit is) of the cell under the mouse.</dd>
+        <dt>Right-click</dt><dd>Turns the hit into a <b>roll</b>: x2, x3 (triplet), x4, x6 or x8 — the classic hi-hat rolls of trap and drill.</dd>
+        <dt>Length</dt><dd>1, 2, 4 or 8 bars.</dd>
+        <dt>Swing</dt><dd>Delays every other step for a looser, more human groove.</dd>
+        <dt>◀ ▶</dt><dd>Move to the previous or next section of the song.</dd>
+      </dl>
+      <div class="doc">
+        <p>What you draw here is written into the clip of each track under the loop section. If a track has no clip there yet, one is created for you.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="piano-roll">
+      <h2 class="sec"><span class="num">06</span> Piano roll</h2>
+      <div class="doc">
+        <p>The Piano roll edits the notes of one clip. Double-click a clip in the Arrangement, or select a track and press <kbd>F7</kbd>.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/piano-roll-light.webp" alt="The Piano roll showing lo-fi chords in F major" loading="lazy">
+        <img class="on-dark" src="images/piano-roll-dark.webp" alt="The Piano roll showing lo-fi chords in F major" loading="lazy">
+        <figcaption>Chords of the lo-fi template. Notes of the scale are marked on the keyboard; the velocity lane is at the bottom.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Click</dt><dd>Adds a note, or moves the note under the mouse.</dd>
+        <dt>Right edge</dt><dd>Drag it to change the length.</dd>
+        <dt>Right-click</dt><dd>Deletes a note.</dd>
+        <dt><kbd>Shift</kbd>+drag</dt><dd>Selects several notes.</dd>
+        <dt><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> / <kbd>D</kbd></dt><dd>Copy, paste, duplicate.</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Transpose the selection by a semitone (<kbd>Shift</kbd>: an octave).</dd>
+        <dt>Double-click</dt><dd>Turns a note into a <b>slide</b> — the 808 glides into the next note.</dd>
+      </dl>
+      <h3>Scale, chords and tools</h3>
+      <div class="doc">
+        <p>Pick a <b>Scale</b> (root and mode) to highlight its notes; tick <b>Snap to scale</b> so you can only draw notes that fit. The <b>Chord</b> menu draws a whole chord with each click. The <b>Tools</b> menu holds the arpeggiator, quantize, humanize, legato, and MIDI file import and export.</p>
+        <p>The <b>Snap</b> menu sets the grid: from a beat down to 1/32, triplets, or off. Its default can be changed in <a href="#settings">Settings › Editing</a>.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="arrangement">
+      <h2 class="sec"><span class="num">07</span> Arrangement</h2>
+      <div class="doc">
+        <p>The Arrangement is your song from left to right: each track has a lane, and each lane holds <b>clips</b>. Note clips are drawn with their notes, audio clips with their waveform.</p>
+      </div>
+      <h3>Tools</h3>
+      <dl class="meta">
+        <dt>Pencil</dt><dd>Click an empty place to create a one-bar clip. On an automation lane, draws an automation clip.</dd>
+        <dt>Scissors</dt><dd>Cuts a clip in two where you click.</dd>
+        <dt>Eraser</dt><dd>Deletes the clips you click.</dd>
+        <dt>Snap</dt><dd>Grid used when moving and resizing clips.</dd>
+      </dl>
+      <h3>Linked copies</h3>
+      <div class="doc">
+        <p>A copy made with <kbd>Ctrl</kbd>+<kbd>D</kbd>, or by dragging a clip while holding <kbd>Ctrl</kbd> or <kbd>Alt</kbd>, is <b>linked</b> to the original: they share the same notes. The clip title shows <code>⟳3</code> when three clips are linked. Edit the chorus once and every chorus changes.</p>
+        <p>To change one copy only, right-click it and choose <b>Make unique</b>, or duplicate it with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> to get an independent copy straight away.</p>
+      </div>
+      <h3>The loop section</h3>
+      <div class="doc">
+        <p>The coloured band in the lower part of the ruler is the <b>loop section</b>. Drag there (or <kbd>Shift</kbd>+drag anywhere in the ruler) to set it; double-click the ruler to turn looping on or off. Right-click a clip and choose <b>Loop this clip</b> to loop exactly that clip. When looping is off, the whole song plays from the playhead.</p>
+        <div class="notice"><b>No patterns to manage.</b>Halfstar Studio has no separate “pattern” and “song” modes: you always play the arrangement, and the loop section is how you work on one part.</div>
+      </div>
+      <h3>Automation</h3>
+      <div class="doc">
+        <p>Right-click a track name and choose <b>Add automation lane</b> to draw how a setting changes over time — a filter that opens, a volume fade, a reverb that grows. You can also right-click a knob and choose <b>Create automation clip</b>.</p>
+        <p>Drop an audio file from the Browser or from Windows onto the Arrangement to create an audio track; loops are stretched to the project tempo.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="instruments">
+      <h2 class="sec"><span class="num">08</span> Instruments</h2>
+      <div class="doc">
+        <p>Double-click a track name to open its instrument in its own tab. The header holds the presets (load, save, favourite) and the actions; the settings are grouped in modules below.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/instrument-sampler-light.webp" alt="The Sampler tab of a kick: waveform and parameter modules" loading="lazy">
+        <img class="on-dark" src="images/instrument-sampler-dark.webp" alt="The Sampler tab of a kick: waveform and parameter modules" loading="lazy">
+        <figcaption>The Sampler: waveform, then Sound, Envelope, Playback, Filter and Slicer modules.</figcaption>
+      </figure>
+      <div class="cards">
+        <div class="card"><h3>Sampler</h3><p>Plays any sound. One-shot or sustained, reverse, filter, envelope, “cut itself” for hi-hats, and slicing into 4, 8, 16 parts or by transients — <i>Slices → loop</i> writes the slices into the loop section.</p></div>
+        <div class="card"><h3>Halfstar Synth</h3><p>Two oscillators, sub and noise, up to 7 unison voices, a filter with its own envelope. Pads, plucks, leads and basses.</p></div>
+        <div class="card"><h3>Halfstar 808</h3><p>The sub-bass of hip-hop: punch, glide between notes, drive and click.</p></div>
+        <div class="card"><h3>VST3 plugins</h3><p>Any VST3 instrument installed on your computer. <i>Open editor</i> shows the plugin's own window.</p></div>
+      </div>
+      <div class="doc">
+        <p>Play the selected instrument with your computer keyboard: the bottom letter row is the white keys from C, the row above the black keys, the top letter row one octave higher. It works with QWERTY, AZERTY and QWERTZ keyboards. MIDI keyboards work too (see <a href="#recording">Recording</a>).</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="browser">
+      <h2 class="sec"><span class="num">09</span> Sounds and the Browser</h2>
+      <div class="doc">
+        <p>The Browser (<kbd>F8</kbd>) has two tabs. <b>Sounds</b> lists the sound libraries — Hip-hop, Electronic, Pop &amp; R&amp;B, Lo-fi, Ambient textures — and your own folders. Click a sound to hear it, double-click it to add it as a new track, or drag it onto the Sequencer, the Arrangement or an instrument.</p>
+        <p><b>Plugins</b> lists the VST3 instruments and effects found on your computer. Press <b>Scan VST3 plugins</b> after installing new ones.</p>
+        <div class="notice"><b>Royalty-free.</b>Every sound shipped with Halfstar Studio is synthesized from code: they are 100% original, and you can use them in your releases.</div>
+        <p>Add your own sample folders in <a href="#settings">Settings › Folders</a>.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="recording">
+      <h2 class="sec"><span class="num">10</span> Recording</h2>
+      <h3>Vocals and instruments</h3>
+      <div class="doc">
+        <ol class="steps">
+          <li><span>Choose your microphone in <a href="#settings">Settings › Audio</a>.</span></li>
+          <li><span>Select an audio track (templates have a <i>Vocals</i> track), or none: one is created for you.</span></li>
+          <li><span>Press the <b>Record</b> button in the title bar to arm recording, then <kbd>Space</kbd>. Stop when you are done: the take becomes a clip.</span></li>
+        </ol>
+        <p>The <b>Pitch Correct</b> effect tunes a voice to the scale of the project, from subtle to robotic.</p>
+      </div>
+      <h3>MIDI keyboards</h3>
+      <div class="doc">
+        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Tools</b> menu imports and exports <code>.mid</code> files.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="mixer">
+      <h2 class="sec"><span class="num">11</span> Mixer and effects</h2>
+      <div class="doc">
+        <p>The Mixer (<kbd>F9</kbd>) has one strip per track, then the Master. Click a strip to see its effects and routing on the right.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/mixer-light.webp" alt="The Mixer with one strip per track and the effects panel" loading="lazy">
+        <img class="on-dark" src="images/mixer-dark.webp" alt="The Mixer with one strip per track and the effects panel" loading="lazy">
+        <figcaption>Each strip: pan knob, fader with its dB scale and stereo meter, the level readout, Mute and Solo.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Fader</dt><dd>Drag to set the volume, <kbd>Ctrl</kbd>+drag for fine moves, double-click to reset, or use the mouse wheel.</dd>
+        <dt>Meter</dt><dd>Green is fine, yellow is loud, red means the track clips: lower the fader.</dd>
+        <dt>M / S</dt><dd>Mute silences the track, Solo plays only the soloed tracks.</dd>
+        <dt>Output</dt><dd>Where the track goes: the Master, or a bus.</dd>
+        <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb.</dd>
+      </dl>
+      <h3>Effects</h3>
+      <div class="doc">
+        <p>Press <b>+ Effect</b> to add up to eight effects per track; reorder them with the arrows. All built-in effects are VST3 plugins:</p>
+        <table>
+          <thead><tr><th>Effect</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><b>EQ</b></td><td>Shapes the tone: cut the mud, add air.</td></tr>
+            <tr><td><b>Compressor</b></td><td>Evens out the level. With <b>sidechain</b> (enter the kick's track number), the track ducks on every kick.</td></tr>
+            <tr><td><b>Reverb</b></td><td>Puts the sound in a room, a hall or a huge space.</td></tr>
+            <tr><td><b>Delay</b></td><td>Echoes synced to the tempo, with ping-pong.</td></tr>
+            <tr><td><b>Saturation</b></td><td>Warmth and grit.</td></tr>
+            <tr><td><b>Filter</b></td><td>Low-pass and high-pass sweeps.</td></tr>
+            <tr><td><b>Chorus</b></td><td>Widens and thickens.</td></tr>
+            <tr><td><b>Pitch Correct</b></td><td>Tunes vocals to the project's scale.</td></tr>
+            <tr><td><b>Limiter</b></td><td>Keeps the Master from clipping (on the Master by default).</td></tr>
+          </tbody>
+        </table>
+        <p>Your own VST3 effects appear in the same menu.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="export">
+      <h2 class="sec"><span class="num">12</span> Export</h2>
+      <div class="doc">
+        <p><i>File › Export</i> (<kbd>Ctrl</kbd>+<kbd>E</kbd>) renders the whole arrangement, from bar 1 to the end of the last clip, plus two seconds so reverb tails are not cut. An empty arrangement exports the loop section.</p>
+        <table>
+          <thead><tr><th>Format</th><th>Options</th><th>For</th></tr></thead>
+          <tbody>
+            <tr><td><b>WAV</b></td><td>16-bit, 24-bit, 32-bit float</td><td>Mastering, distribution, archiving</td></tr>
+            <tr><td><b>MP3</b></td><td>192, 256 or 320 kbps</td><td>Sharing</td></tr>
+            <tr><td><b>Stems</b></td><td>One WAV file per track</td><td>Mixing elsewhere, sending to an engineer</td></tr>
+          </tbody>
+        </table>
+        <p>You can tick several formats at once.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="projects">
+      <h2 class="sec"><span class="num">13</span> Projects and versions</h2>
+      <figure class="shot">
+        <img class="on-light" src="images/home-light.webp" alt="The welcome screen with the list of projects" loading="lazy">
+        <img class="on-dark" src="images/home-dark.webp" alt="The welcome screen with the list of projects" loading="lazy">
+        <figcaption>The welcome screen: search, sort, open, or right-click a project to rename, duplicate or delete it.</figcaption>
+      </figure>
+      <div class="doc">
+        <p>Each project is a folder in your projects library (<i>Music › Halfstar Studio › Projects</i> unless you change it). <i>File › Project info</i> (<kbd>Ctrl</kbd>+<kbd>I</kbd>) holds its name, tags, key and notes — all searchable from the welcome screen.</p>
+        <ul>
+          <li><b>Autosave</b> every two minutes by default. If the app closes unexpectedly, you are offered the autosaved work next time.</li>
+          <li><b>Versions</b>: every save keeps a version. <i>File › Versions</i> lists them; open any of them to go back in time. The 30 most recent are kept.</li>
+          <li><b>Save as new project</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) starts a variation without touching the original.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="settings">
+      <h2 class="sec"><span class="num">14</span> Settings</h2>
+      <figure class="shot narrow">
+        <img class="on-light" src="images/settings-light.webp" alt="The Appearance page of the settings" loading="lazy">
+        <img class="on-dark" src="images/settings-dark.webp" alt="The Appearance page of the settings" loading="lazy">
+        <figcaption>Settings › Appearance.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>General</dt><dd>What to show at startup (welcome screen, last project, splash screen), autosave interval, number of versions kept, the guided tour.</dd>
+        <dt>Audio</dt><dd>Output and input devices, buffer size (lower is more responsive, higher is safer on slow computers).</dd>
+        <dt>Appearance</dt><dd>Light, dark or automatic; accent colour; font (Inter or the system font); text size; <b>interface scale</b> from 80 % to 200 % — applied after a restart.</dd>
+        <dt>Editing</dt><dd>Preview sounds in the Browser, play notes while drawing, default Piano roll grid.</dd>
+        <dt>Folders</dt><dd>Projects library and your own sample folders.</dd>
+        <dt>MIDI</dt><dd>MIDI keyboards and controllers.</dd>
+      </dl>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="plugins">
+      <h2 class="sec"><span class="num">15</span> Plugins</h2>
+      <div class="doc">
+        <p>Most of Halfstar Studio is made of plugins, all enabled by default: the instruments and effects (real VST3 plugins you can also use in other music software), the composition tools, MIDI, MP3 export, the sound libraries, the presets and the templates. <i>Tools › Plugins</i> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>) lists them by category and lets you turn each one on or off.</p>
+      </div>
+      <figure class="shot narrow">
+        <img class="on-light" src="images/plugins-light.webp" alt="The Plugins window listing the sound libraries" loading="lazy">
+        <img class="on-dark" src="images/plugins-dark.webp" alt="The Plugins window listing the sound libraries" loading="lazy">
+        <figcaption>Tools › Plugins. <i>Your plugins folder</i> is where third-party Halfstar plugins go.</figcaption>
+      </figure>
+      <div class="doc">
+        <p>Developers can write their own with the Halfstar Plugin Kit: see <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/blob/main/Plugins/README.md">Plugins/README.md</a>.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="shortcuts">
+      <h2 class="sec"><span class="num">16</span> Keyboard shortcuts</h2>
+      <table class="keys">
+        <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>Space</kbd></td><td>Play / stop</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Undo · redo</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>New project</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Projects (welcome screen)</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a file</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>Save · save as new project</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>I</kbd></td><td>Project info</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Export</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Command palette</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Plugins</td></tr>
+          <tr><td><kbd>F5</kbd> <kbd>F6</kbd> <kbd>F7</kbd> <kbd>F9</kbd> <kbd>F8</kbd></td><td>Arrangement, Sequencer, Piano roll, Mixer, Browser</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>Duplicate a clip, linked · independent (Arrangement)</td></tr>
+          <tr><td><kbd>Delete</kbd></td><td>Delete the selected clip or notes</td></tr>
+          <tr><td><kbd>F1</kbd></td><td>Getting started and shortcuts, inside the app</td></tr>
+          <tr><td>Letter rows</td><td>Play the selected instrument (bottom row: white keys from C; row above: black keys; top row: one octave higher)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ===================================================================== -->
+    <section class="block" id="help">
+      <h2 class="sec"><span class="num">17</span> Troubleshooting</h2>
+      <div class="doc">
+        <h3>I hear nothing</h3>
+        <p>Check the output device in <i>Settings › Audio</i>, then that no track is muted or soloed by mistake. The status bar at the bottom of the window shows the audio device in use.</p>
+        <h3>The sound crackles</h3>
+        <p>Raise the buffer size in <i>Settings › Audio</i>, close other audio applications, and freeze heavy VST3 plugins by exporting them as audio.</p>
+        <h3>A VST3 plugin is missing</h3>
+        <p>Install it in <code>C:\Program Files\Common Files\VST3</code>, then press <b>Scan VST3 plugins</b> in the Browser's Plugins tab.</p>
+        <h3>Everything is too small or too big</h3>
+        <p>Change the <b>Interface scale</b> or the <b>Text size</b> in <i>Settings › Appearance</i>.</p>
+        <h3>Something else</h3>
+        <p>Open an issue on <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/issues">GitHub</a> with what you did and what happened. If the app crashed, it saved a report in <i>Music › Halfstar Studio › Crash Reports</i>: please attach it.</p>
+      </div>
+      <div class="notice"><b>Halfstar Studio is free and open source.</b>If it helps you make music, you can support its development on <a href="https://github.com/sponsors/oscar-soirey">GitHub Sponsors</a>.</div>
+    </section>
+  </div>
+
+  <footer class="site">
+    <div class="wrap">
+      <img class="star" src="images/star.png" alt="">
+      <span>Halfstar Studio 2026.0.1 · by Halfstar Network</span>
+      <a href="https://halfstar-app.com">halfstar-app.com</a>
+      <a href="https://github.com/HalfstarNetwork/Halfstar-Studio">GitHub</a>
+      <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/blob/main/LICENSE">Apache 2.0 license</a>
+    </div>
+  </footer>
+</main>
+
+<script>
+(() => {
+  // Contents drawer on phones and tablets
+  const side = document.getElementById("side"), open = document.getElementById("openSide");
+  let overlay = null;
+  const close = () => { side.classList.remove("open"); document.body.classList.remove("side-open"); open.setAttribute("aria-expanded", "false"); overlay?.remove(); overlay = null; };
+  open.addEventListener("click", () => {
+    side.classList.add("open"); document.body.classList.add("side-open"); open.setAttribute("aria-expanded", "true");
+    overlay = document.createElement("div"); overlay.className = "side-overlay"; overlay.addEventListener("click", close); document.body.append(overlay);
+  });
+  side.querySelectorAll("nav a").forEach(a => a.addEventListener("click", () => { if (side.classList.contains("open")) close(); }));
+  addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+
+  // Theme: Light / Dark / Auto (system), remembered
+  const btns = side.querySelectorAll(".themepick button");
+  const mark = () => { const t = document.documentElement.dataset.theme || ""; btns.forEach(b => b.classList.toggle("on", b.dataset.t === t)); };
+  btns.forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.t) document.documentElement.dataset.theme = b.dataset.t; else delete document.documentElement.dataset.theme;
+    try { b.dataset.t ? localStorage.setItem("hs-docs-theme", b.dataset.t) : localStorage.removeItem("hs-docs-theme"); } catch (e) {}
+    mark();
+  }));
+  mark();
+
+  // Highlight the section being read
+  const links = new Map([...side.querySelectorAll("nav a")].map(a => [a.getAttribute("href").slice(1), a]));
+  const seen = new Set();
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => e.isIntersecting ? seen.add(e.target.id) : seen.delete(e.target.id));
+    const first = [...links.keys()].find(id => seen.has(id));
+    if (first) links.forEach((a, id) => a.classList.toggle("on", id === first));
+  }, { rootMargin: "-20% 0px -65% 0px" });
+  links.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>
