@@ -669,7 +669,10 @@ void AudioEngine::renderSub(int n, bool realtime) {
         for (auto& e : m_live) {
             auto it = m_instruments.find(e.track);
             if (it == m_instruments.end()) continue;
-            it->second->events.push_back({ 0, e.on, e.key, e.vel, false, -1000 - e.key });
+            // A key hit and released within a block: the release comes after, or the note would never end
+            auto& ev = it->second->events;
+            const bool same = !e.on && std::any_of(ev.begin(), ev.end(), [&](const NoteEvent& o) { return o.on && o.voiceTag == -1000 - e.key; });
+            ev.push_back({ same ? n - 1 : 0, e.on, e.key, e.vel, false, -1000 - e.key });
         }
         m_live.clear();
     }

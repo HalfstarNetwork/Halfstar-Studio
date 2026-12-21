@@ -87,6 +87,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
         emit instrumentRequested(id, name);
     });
     connect(&Theme::instance(), &Theme::changed, this, &Studio::appearanceChanged);
+    connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, &Studio::releaseKeys);
     // Position and master meter (~30 fps)
     connect(&UiClock::instance(), &UiClock::tick, this, [this] {
         auto& e = App::get().engine();
@@ -592,19 +593,28 @@ bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRe
     if (semi < 0) return false;
     if (autoRepeat) return true;
     auto& a = App::get();
+    if (!pressed) {
+        // the note it started, whatever track is selected now
+        if (const auto held = m_heldKeys.constFind(semi); held != m_heldKeys.constEnd()) {
+            a.engine().liveNote(held->first, held->second, 0.f, false);
+            m_heldKeys.erase(held);
+        }
+        return true;
+    }
+    if (m_heldKeys.contains(semi)) return true;
     const int track = a.selectedTrack();
     int base;
     { auto g = a.project().lock(); base = (defaultKey(track) / 12) * 12; }
     const int note = std::clamp(base + semi, 0, 127);
-    if (pressed) {
-        if (m_heldKeys.contains(note)) return true;
-        m_heldKeys.insert(note);
-        a.engine().liveNote(track, note, 0.85f, true);
-    } else {
-        m_heldKeys.remove(note);
-        a.engine().liveNote(track, note, 0.f, false);
-    }
+    m_heldKeys.insert(semi, { track, note });
+    a.engine().liveNote(track, note, 0.85f, true);
     return true;
+}
+
+// Another window took the keyboard: the keys that are down will never be seen going up
+void Studio::releaseKeys() {
+    for (const auto& [track, note] : std::as_const(m_heldKeys)) App::get().engine().liveNote(track, note, 0.f, false);
+    m_heldKeys.clear();
 }
 
 } // namespace halfstar

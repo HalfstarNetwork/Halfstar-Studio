@@ -286,6 +286,19 @@ int runEngineSelfTest() {
         const int once = takes::place(p, track, { file, 10, 5000, 0, TICKS_PER_BAR, 0 });
         b.check(p.clip(once)->takes == 1 && p.clip(once)->start == 10 && p.clip(once)->length == 5000, "a recording without a loop is one clip");
     }
+    // A key hit and released at once (a click on a step) does not ring for ever
+    {
+        Project& p = b.fresh();
+        const int synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth")).id;
+        p.track(synth)->params = defaultValues(instrumentParams(InstrumentType::Synth));
+        b.app.notifyChanged(true);
+        b.app.engine().prepareOffline(RATE);
+        b.listen(4800);
+        b.app.engine().liveNote(synth, 60, 0.8f, true);
+        b.app.engine().liveNote(synth, 60, 0.f, false);
+        b.listen(3 * RATE);
+        b.check(level(b.listen(4800), 0, 4800) < 1e-3f, "a note released at once is released");
+    }
     // Notes fall on the nearest sample, at any tempo
     {
         Project& p = b.fresh();
