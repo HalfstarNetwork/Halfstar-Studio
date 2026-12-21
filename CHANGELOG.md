@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Browser: loops are heard at the tempo and in the key of the project, on the beats of the song while it plays; filters for loops, single sounds and what goes with the key; “Find similar sounds”; as many folders as you want; volume of what is listened to
 - History (Edit › History, Ctrl+Alt+Z): the list of what was done, to go back to any step and forth again
 - Control tab (F4): eight macros that move several settings at once, each on its own range; LFOs on any knob or fader, in time with the song and the same at each export; knobs of MIDI controllers, learned with a right-click, that take hold without a jump
 - LFOs drawn by hand: points, bends and steps on a grid; ready-made movements (pump, gates, stairs, swell…); around the value of the knob, only above it or only below it
@@ -46,6 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Loops stretched to the tempo of the project, or transposed, played 60 ms late and lost their end
+- Sounds that are no longer used leave the memory
 - VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved
 - VST3 plugins: their window had the wrong size when Windows scales the display, and could be stretched when the plugin does not allow it
 - VST3 plugins: a new latency, or another program chosen in the plugin, is taken into account

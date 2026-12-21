@@ -42,7 +42,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor |
 | **Control** | Eight macros that move several settings at once, LFOs in time with the song on any knob, knobs of MIDI controllers |
 | **Instruments** | Each instrument opens in its own tab |
-| **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
+| **Browser** | Sounds and instruments by style, search, favourites, similar sounds, loops heard at the tempo and in the key of the project, drag and drop, VST3 plugins |
 | **Community** | Packs, plugins and free VST3s from inside the app, open to contributions ([docs/registry](docs/registry/README.md)) |
 | **Sharing** | Exports to SoundCloud and Google Drive, project backups |
 
