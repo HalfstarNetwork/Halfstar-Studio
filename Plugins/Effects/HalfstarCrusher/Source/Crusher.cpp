@@ -30,4 +30,4 @@ static void map(const float* p, float* v) {
 HALFSTAR_PLUGIN_MODULE({ halfstar::kit::PluginDefinition {
     "Halfstar Crusher", "Fx|Distortion", { 0xC9909CF7, 0x6144EEF5, 0x5E02AD31, 0xCBA1E64B }, false, false, "",
     [] () -> const halfstar::kit::ParamTable& { return halfstar::plugins::table(); },
-    [] { return std::unique_ptr<halfstar::kit::Processor>(new halfstar::kit::AirwindowsProcessor<DeRez2, 4>(halfstar::plugins::map)); } } })
+    [] { return std::unique_ptr<halfstar::kit::Processor>(new halfstar::kit::AirwindowsProcessor<DeRez2, 4>(halfstar::plugins::map, true)); } } })
