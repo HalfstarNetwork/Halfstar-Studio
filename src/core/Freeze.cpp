@@ -1,0 +1,152 @@
+#include "Freeze.h"
+#include "App.h"
+#include "audio/Sample.h"
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <algorithm>
+#include <set>
+
+namespace halfstar::freeze {
+
+// The sound itself, wherever its file is: a project that is saved moves its sounds
+static QString soundKey(const QString& path) {
+    const SamplePtr s = SampleCache::instance().get(path);
+    if (!s) return path;
+    const QByteArray peaks(reinterpret_cast<const char*>(s->peaks.data()), qsizetype(s->peaks.size() * sizeof(float)));
+    return QString::number(s->frames()) + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(peaks, QCryptographicHash::Md5).toHex());
+}
+
+static void describe(const Project& p, const QJsonObject& json, int id, std::set<int>& seen, QJsonArray& out) {
+    if (!seen.insert(id).second) return;
+    const Track* t = p.track(id);
+    if (!t || id == MASTER_ID) return;
+    QJsonObject own;
+    for (const auto& v : json["tracks"].toArray()) if (v.toObject()["id"].toInt() == id) own = v.toObject();
+    // What is only shown, and the mix: it is applied after the recording. The mix of the tracks that
+    // drive a sidechain counts
+    const bool root = seen.size() == 1;
+    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends" };
+    if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
+    for (const QString& k : leftOut) own.remove(k);
+    if (!t->samplePath.isEmpty()) own["sample"] = soundKey(t->samplePath);
+    out.append(own);
+
+    std::set<int> patterns;
+    const QString fader = QStringLiteral("tr/%1/").arg(id);
+    for (const auto& v : json["clips"].toArray()) {
+        QJsonObject c = v.toObject();
+        if (c["track"].toInt() != id) continue;
+        const QString param = c["param"].toString();
+        if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) continue;
+        for (const char* k : { "name", "color" }) c.remove(QLatin1String(k));
+        if (c.contains("audio")) c["audio"] = soundKey(c["audio"].toString());
+        if (c.contains("pattern")) patterns.insert(c["pattern"].toInt());
+        out.append(c);
+    }
+    // Macros and LFOs that move its settings: all of them count then, one can move another
+    const auto ours = [&](const QString& param) {
+        if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) return false;
+        return param.startsWith(fader) || param.startsWith(QStringLiteral("fx/%1/").arg(id));
+    };
+    bool moved = std::any_of(p.lfos.begin(), p.lfos.end(), [&](const Lfo& l) { return ours(l.param); });
+    for (const Macro& m : p.macros) moved |= std::any_of(m.targets.begin(), m.targets.end(), [&](const MacroTarget& t) { return ours(t.param); });
+    if (moved) {
+        out.append(json["macros"]);
+        out.append(json["lfos"]);
+        for (const auto& v : json["clips"].toArray())
+            if (const QString param = v.toObject()["param"].toString(); param.startsWith(QLatin1String("macro/")) || param.startsWith(QLatin1String("lfo/"))) out.append(v);
+    }
+    for (const auto& v : json["patterns"].toArray()) if (patterns.count(v.toObject()["id"].toInt())) out.append(v);
+    // What drives its effects from outside is a part of its sound
+    for (const auto& e : t->effects)
+        if (const int i = sidechainParam(e.type); i >= 0 && i < int(e.params.size()))
+            if (const int source = int(e.params[size_t(i)]); source > 0 && source <= int(p.tracks.size())) describe(p, json, p.tracks[size_t(source - 1)].id, seen, out);
+    if (t->kind == TrackKind::Bus)
+        for (const auto& from : p.tracks)
+            if (from.output == id || std::any_of(from.sends.begin(), from.sends.end(), [id](const Send& s) { return s.target == id; })) describe(p, json, from.id, seen, out);
+}
+
+QString fingerprint(const Project& p, int track) {
+    const QJsonObject json = p.toJson();
+    std::set<int> seen;
+    QJsonArray all { json["bpm"] };
+    describe(p, json, track, seen, all);
+    return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(all).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex());
+}
+
+void thawLost(Project& p) {
+    for (Track& t : p.tracks) if (!t.frozen.isEmpty() && !QFileInfo::exists(t.frozen)) { t.frozen.clear(); t.frozenKey.clear(); }
+}
+
+QStringList thawChanged(Project& p) {
+    QStringList names;
+    for (Track& t : p.tracks) {
+        if (t.frozen.isEmpty() || (QFileInfo::exists(t.frozen) && fingerprint(p, t.id) == t.frozenKey)) continue;
+        t.frozen.clear();
+        t.frozenKey.clear();
+        names << t.name;
+        ++p.structureVersion;
+    }
+    return names;
+}
+
+bool track(int id, const std::function<bool(double)>& progress, QString* error) {
+    auto& a = App::get();
+    a.engine().storePluginStates();     // the plugins are about to be unloaded
+    QString name, key;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(id);
+        if (!t || id == MASTER_ID || t->kind == TrackKind::Bus || !t->frozen.isEmpty()) return false;
+        name = t->name;
+        key = fingerprint(a.project(), id);
+    }
+    std::vector<float> L, R;
+    AudioEngine::ExportOptions opt;
+    opt.track = id;
+    opt.trackL = &L;
+    opt.trackR = &R;
+    opt.tailSeconds = 8;
+    if (!a.engine().exportSong(opt, progress, error)) return false;
+    // The tail ends where nothing is heard any more
+    size_t end = L.size();
+    while (end > 0 && std::abs(L[end - 1]) < 1e-5f && std::abs(R[end - 1]) < 1e-5f) --end;
+    L.resize(std::max<size_t>(end, 1));
+    R.resize(L.size());
+    name.replace(QRegularExpression(QStringLiteral("[^\\w\\- ]")), QStringLiteral("_"));
+    const QString path = QDir(a.engine().recordingsDir()).filePath(QStringLiteral("Frozen %1 %2.wav").arg(name, key.left(8)));
+    if (!SampleCache::writeWav(path, L.data(), R.data(), int(L.size()), int(a.engine().sampleRate()), 32, error)) return false;
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(id);
+        if (!t) return false;
+        t->frozen = path;
+        t->frozenKey = key;
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Freeze track"));
+    return true;
+}
+
+void thaw(int id) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(id);
+        if (!t || t->frozen.isEmpty()) return;
+        t->frozen.clear();
+        t->frozenKey.clear();
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Unfreeze track"));
+}
+
+} // namespace halfstar::freeze

@@ -27,6 +27,7 @@ set(HALFSTAR_SOURCES
     core/Extensions.cpp
     core/Arranging.cpp
     core/Automation.cpp
+    core/Chains.cpp
     core/Modulation.cpp
     core/MidiLinks.cpp
     ui/ParamMenu.cpp
@@ -39,13 +40,16 @@ set(HALFSTAR_SOURCES
     core/Pads.cpp
     core/Keymap.cpp
     core/Sampling.cpp
+    core/Freeze.cpp
     core/StepTools.cpp
+    core/Takes.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
     audio/SampleEdit.cpp
     audio/Instruments.cpp
     audio/DrumPads.cpp
     audio/AudioEngine.cpp
+    audio/Loudness.cpp
     audio/Routing.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp

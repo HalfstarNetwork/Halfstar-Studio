@@ -135,11 +135,17 @@ void SamplerInstrument::render(float* L, float* R, int n) {
         if (!v.active) continue;
         const Sample& s = *v.sample;
         const int last = s.frames() - 1;
+        // A curve through the four samples around the position (Hermite): transposed sounds keep
+        // their highs, which a straight line between two samples dulls
         auto read = [&](double pos, float& l, float& r) {
-            const int i0 = std::clamp(int(pos), 0, last), i1 = std::min(i0 + 1, last);
+            const int i0 = std::clamp(int(pos), 0, last), im = std::max(i0 - 1, 0), i1 = std::min(i0 + 1, last), i2 = std::min(i0 + 2, last);
             const float fr = float(pos - i0);
-            l = s.left[size_t(i0)] + (s.left[size_t(i1)] - s.left[size_t(i0)]) * fr;
-            r = s.right[size_t(i0)] + (s.right[size_t(i1)] - s.right[size_t(i0)]) * fr;
+            const auto side = [&](const std::vector<float>& x) {
+                const float a = x[size_t(im)], b = x[size_t(i0)], c = x[size_t(i1)], d = x[size_t(i2)];
+                return ((0.5f * (d - a) + 1.5f * (b - c)) * fr + a - 2.5f * b + 2.f * c - 0.5f * d) * fr * fr + 0.5f * (c - a) * fr + b;
+            };
+            l = side(s.left);
+            r = side(s.right);
         };
         if (useFilter) for (auto& f : v.filt) f.set(m_sr, m_p[Cutoff], m_p[Resonance]);
         for (int i = 0; i < n; ++i) {

@@ -16,6 +16,8 @@ public:
 
     // Audio
     Q_INVOKABLE QStringList audioDevices() const;     // "" first = system default
+    Q_INVOKABLE QStringList inputDevices() const;     // the same, for microphones
+    Q_INVOKABLE void setInput(const QString& device);
     QString audioStatus() const;
     Q_INVOKABLE QString applyAudio(const QString& device, int buffer, int rate);   // error message or ""
 

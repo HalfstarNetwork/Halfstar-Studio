@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Phaser",
+    "name": "Slow pad",
+    "type": "Effect",
+    "values": {
+        "Type": 1.0,
+        "Sync": 2.0,
+        "Depth": 0.7,
+        "Centre": 900.0,
+        "Feedback": 0.45,
+        "Stereo": 0.3,
+        "Mix": 0.5
+    }
+}

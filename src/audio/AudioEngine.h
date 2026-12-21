@@ -1,6 +1,7 @@
 #pragma once
 // Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
+#include "Loudness.h"
 #include "Routing.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
@@ -33,6 +34,8 @@ public:
     bool start(QString* error = nullptr);
     // Output device choice (saved in settings under audio/device and audio/buffer)
     static QStringList outputDevices();
+    static QStringList inputDevices();      // microphone: audio/input
+    void inputChanged();                    // the setting changed: opens the other one if recording is armed
     bool restart(QString* error = nullptr);
     int bufferSize() const { return m_bufferSize; }
     double latencyMs() const { return m_sr > 0 ? 1000.0 * m_bufferSize / m_sr : 0.0; }
@@ -110,8 +113,27 @@ public:
         int bits = 24;
         int mp3Kbps = 320;
         double tailSeconds = 2.0;
+        enum class Part { Song, Section, SeamlessSection };
+        Part part = Part::Song;     // SeamlessSection: ends as it begins, tails included, to be looped
+        // Level of the file (not of the stems): as mixed, the highest peak at -1 dB, or a loudness in LUFS
+        enum class Level { AsMixed, Peak, Loudness };
+        Level level = Level::AsMixed;
+        float lufs = -14.f;
+        // One track only, before its fader, to these buffers (freezing)
+        int track = 0;
+        std::vector<float>* trackL = nullptr;
+        std::vector<float>* trackR = nullptr;
     };
-    bool exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error);
+    struct ExportReport {           // about the exported file
+        float lufs = Loudness::SILENCE, truePeak = Loudness::SILENCE;
+        float gain = 0.f;           // dB, applied to reach the level
+        bool heldByPeaks = false;   // the loudness could not be reached without clipping
+    };
+    bool exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error, ExportReport* report = nullptr);
+
+    // Loudness of the master since the song was started
+    struct LoudnessNow { float shortTerm, integrated, truePeak; };
+    LoudnessNow loudness() const { return { m_loudShort.load(), m_loudSong.load(), m_loudPeak.load() }; }
 
     // Called from the audio callbacks
     void audioCallback(float* out, int frames);
@@ -119,6 +141,7 @@ public:
 
 signals:
     void recordingFinished(int clipId);
+    void recordingFailed(const QString& error);     // the file could not be written
     void transportChanged();
     // A knob was turned in the window of a plugin. known: it has a knob in the app too
     void pluginEdited(const QString& paramId, bool known, bool done);
@@ -185,12 +208,22 @@ private:
     std::atomic<double> m_position { 0.0 };
     std::atomic<bool> m_offline { false };
     bool m_exporting = false;              // song export: no looping
+    bool m_exportingLoop = false;          // ... but for a section exported as a seamless loop
+    Loudness m_loudness;                   // audio thread
+    std::atomic<float> m_loudShort { Loudness::SILENCE }, m_loudSong { Loudness::SILENCE }, m_loudPeak { Loudness::SILENCE };
+    int m_loudWait = 0;
+    float m_loudnessRate = 0;
+    unsigned m_pass = 0;                   // times the song or its loop has started: draws the notes with a chance
     double m_cutAt = -1;                   // loop end while collecting the last events before a wrap
     bool m_metronome = false;
     double m_metroPhase = 0, m_metroEnv = 0, m_metroFreq = 1000;
 
     std::map<int, std::unique_ptr<InstrumentRT>> m_instruments; // track id -> runtime
     std::map<int, std::unique_ptr<EffectRT>> m_effects;
+    // Frozen tracks: the recording, and what keeps a jump (loop, stop) from clicking
+    struct FrozenRT { SamplePtr sample; QString path; long long next = -1; float l = 0, r = 0, restL = 0, restR = 0, fade = 1; };
+    std::map<int, FrozenRT> m_frozen;      // track id
+    void renderFrozen(double t0, int at, int n, double ticksPerSample, bool playing);
     std::map<int, SamplePtr> m_audioClips; // clip id -> ready (stretched) buffer
     unsigned m_syncedVersion = 0;
 
@@ -240,6 +273,8 @@ private:
     int m_recordTrack = 0;
     std::atomic<bool> m_recording { false };
     double m_recordStartTick = 0;
+    int m_recordFrom = 0, m_recordTo = 0;   // loop section when it began
+    std::atomic<int> m_recordWraps { 0 };
     std::mutex m_recMutex;
     std::vector<float> m_recL, m_recR;
     std::atomic<float> m_inputPeak { 0.f };
@@ -247,6 +282,10 @@ private:
 
     // Per-track capture during stem export (slot order)
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
+    // Before the fader, when a track is being frozen
+    int m_captureTrack = 0;
+    std::vector<float>* m_captureL = nullptr;
+    std::vector<float>* m_captureR = nullptr;
 };
 
 } // namespace halfstar

@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Tremolo",
+    "name": "Chopped sixteenths",
+    "type": "Effect",
+    "values": {
+        "Shape": 2.0,
+        "Sync": 9.0,
+        "Depth": 1.0,
+        "Smooth": 0.002
+    }
+}

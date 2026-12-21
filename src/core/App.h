@@ -68,6 +68,8 @@ public:
     // source: file to read (e.g. an autosave); defaults to path
     bool openProject(const QString& path, QString* err, const QString& source = {});
     bool saveProject(const QString& path, QString* err);
+    // A project was renamed on the disk. If it is the one that is open, it goes on from its new place
+    void projectMoved(const QString& from, const QString& to);
 
     // Folders
     static QString userDir();       // Music/Halfstar Studio
@@ -111,6 +113,7 @@ private:
     int m_selectedClip = 0;
     std::set<int> m_selectedClips;
     void fixSelection();
+    void thawChanged();             // frozen tracks that were edited
     QByteArray snapshot() const;
     void step(const QByteArray& from, const QByteArray& to);
     struct Edit { QString label; QByteArray before, after; };

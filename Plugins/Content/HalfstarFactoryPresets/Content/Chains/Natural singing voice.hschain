@@ -1,0 +1,45 @@
+{
+    "format": "halfstar-chain",
+    "name": "Natural singing voice",
+    "type": "Vocals",
+    "effects": [
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 80.0,
+                "Mid": -1.5,
+                "Mid freq": 300.0,
+                "High": 2.0,
+                "High freq": 10000.0
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -20.0,
+                "Ratio": 2.5,
+                "Attack": 12.0,
+                "Release": 140.0,
+                "Makeup": 3.0,
+                "Mix": 1.0
+            }
+        },
+        {
+            "effect": "De-esser",
+            "values": {
+                "Frequency": 6500.0,
+                "Threshold": -30.0,
+                "Range": 6.0
+            }
+        },
+        {
+            "effect": "Reverb",
+            "values": {
+                "Size": 0.55,
+                "Pre-delay": 35.0,
+                "Low cut": 300.0,
+                "Mix": 0.14
+            }
+        }
+    ]
+}

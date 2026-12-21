@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Phaser",
+    "name": "Jet flanger",
+    "type": "Effect",
+    "values": {
+        "Type": 3.0,
+        "Sync": 1.0,
+        "Depth": 0.9,
+        "Centre": 800.0,
+        "Feedback": 0.75,
+        "Stereo": 0.1,
+        "Mix": 0.5
+    }
+}

@@ -13,7 +13,7 @@ struct Reader {
     int pos = 0;
     bool ok = true;
     explicit Reader(const QByteArray& data) : d(data) {}
-    quint8 u8() { if (pos >= d.size()) { ok = false; return 0; } return quint8(d[pos++]); }
+    quint8 u8() { if (pos < 0 || pos >= d.size()) { ok = false; return 0; } return quint8(d[pos++]); }
     quint32 be(int n) { quint32 v = 0; for (int i = 0; i < n; ++i) v = (v << 8) | u8(); return v; }
     quint32 vlq() { quint32 v = 0; for (int i = 0; i < 4; ++i) { quint8 b = u8(); v = (v << 7) | (b & 0x7f); if (!(b & 0x80)) break; } return v; }
 };
@@ -39,7 +39,7 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
     r.be(2); // format
     const int ntracks = int(r.be(2));
     const int division = int(r.be(2));
-    r.pos = 8 + int(hlen);
+    r.pos = 8 + int(std::min<quint32>(hlen, quint32(data.size())));
     if (division & 0x8000) { if (error) *error = QStringLiteral("SMPTE-timed MIDI files are not supported."); return false; }
     const double scale = double(PPQ) / std::max(1, division);
     bool tempoSet = false;
@@ -47,12 +47,14 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
     for (int t = 0; t < ntracks && r.ok && r.pos + 8 <= data.size(); ++t) {
         if (data.mid(r.pos, 4) != "MTrk") break;
         r.pos += 4;
-        const int len = int(r.be(4));
-        const int end = std::min(int(data.size()), r.pos + len);
-        Track track;
+        const quint32 len = r.be(4);
+        const int end = r.pos + int(std::min<quint32>(len, quint32(data.size() - r.pos)));
+        // Songs in one track (format 0) keep their instruments apart by channel
+        QString name;
+        std::map<int, std::vector<Note>> channels;
         quint32 tick = 0;
         quint8 status = 0;
-        std::map<int, std::vector<std::pair<quint32, float>>> open; // key -> (start, velocity)
+        std::map<int, std::vector<std::pair<quint32, float>>> open; // channel and key -> (start, velocity)
         while (r.pos < end && r.ok) {
             tick += r.vlq();
             quint8 b = r.u8();
@@ -60,41 +62,47 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
                 const quint8 type = r.u8();
                 const int mlen = int(r.vlq());
                 const QByteArray payload = data.mid(r.pos, mlen);
-                r.pos += mlen;
+                r.pos += std::min(mlen, int(data.size()) - r.pos);
                 if (type == 0x51 && mlen == 3 && bpm && !tempoSet) {
                     const quint32 us = (quint8(payload[0]) << 16) | (quint8(payload[1]) << 8) | quint8(payload[2]);
                     if (us) { *bpm = 60000000.0 / us; tempoSet = true; }
                 } else if (type == 0x03) {
-                    track.name = QString::fromLatin1(payload);
+                    name = QString::fromLatin1(payload);
                 }
                 continue;
             }
-            if (b == 0xf0 || b == 0xf7) { r.pos += int(r.vlq()); continue; }
+            if (b == 0xf0 || b == 0xf7) { const int skip = int(r.vlq()); r.pos += std::min(skip, int(data.size()) - r.pos); continue; }
             quint8 d1;
             if (b & 0x80) { status = b; d1 = r.u8(); } else { d1 = b; }
             const quint8 kind = status & 0xf0;
             if (kind == 0xc0 || kind == 0xd0) continue; // one data byte
             const quint8 d2 = r.u8();
+            if (d1 > 127 || !(status & 0x80)) continue;     // damaged
+            const int channel = status & 0x0f, id = channel << 8 | d1;
             if (kind == 0x90 && d2 > 0) {
-                open[d1].push_back({ tick, d2 / 127.f });
+                open[id].push_back({ tick, std::min(1.f, d2 / 127.f) });
             } else if (kind == 0x80 || (kind == 0x90 && d2 == 0)) {
-                auto it = open.find(d1);
+                auto it = open.find(id);
                 if (it == open.end() || it->second.empty()) continue;
                 auto [start, vel] = it->second.front();
                 it->second.erase(it->second.begin());
                 Note n;
-                n.start = int(start * scale);
-                n.length = std::max(1, int((tick - start) * scale));
+                constexpr double kLongest = 1 << 28;        // ticks: far more than any song
+                n.start = int(std::min(kLongest, start * scale));
+                n.length = std::max(1, int(std::min(kLongest, (tick - start) * scale)));
                 n.key = d1;
                 n.velocity = vel;
-                track.notes.push_back(n);
+                channels[channel].push_back(n);
             }
         }
         r.pos = end;
-        if (!track.notes.empty()) {
-            std::sort(track.notes.begin(), track.notes.end(), [](auto& a, auto& b) { return a.start < b.start; });
-            if (track.name.isEmpty()) track.name = QStringLiteral("MIDI %1").arg(tracks.size() + 1);
-            tracks.push_back(track);
+        for (auto& [channel, notes] : channels) {
+            Track track;
+            std::sort(notes.begin(), notes.end(), [](auto& a, auto& b) { return a.start < b.start; });
+            track.notes = std::move(notes);
+            if (channels.size() > 1) track.name = channel == 9 ? QStringLiteral("Drums") : QStringLiteral("%1 %2").arg(name.isEmpty() ? QStringLiteral("Channel") : name).arg(channel + 1);
+            else track.name = name.isEmpty() ? QStringLiteral("MIDI %1").arg(tracks.size() + 1) : name;
+            tracks.push_back(std::move(track));
         }
     }
     if (tracks.empty()) { if (error) *error = QStringLiteral("This MIDI file contains no notes."); return false; }

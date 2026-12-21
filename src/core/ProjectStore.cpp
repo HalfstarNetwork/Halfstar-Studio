@@ -186,7 +186,8 @@ bool trashProject(const QString& path, QString* error) {
 }
 
 bool updateInfo(const QString& path, const QString& title, const QStringList& tags, const QString& notes,
-                double bpm, int root, ScaleType scale, QString* error) {
+                double bpm, int root, ScaleType scale, QString* error, QString* newPath) {
+    if (newPath) *newPath = path;
     Project p;
     if (!p.load(path, error)) return false;
     p.tags = tags;
@@ -195,7 +196,7 @@ bool updateInfo(const QString& path, const QString& title, const QStringList& ta
     p.scaleRoot = root;
     p.scale = scale;
     if (!p.save(path, error)) return false;
-    if (title != p.title) return renameProject(path, title, nullptr, error);
+    if (title != p.title) return renameProject(path, title, newPath, error);
     return true;
 }
 

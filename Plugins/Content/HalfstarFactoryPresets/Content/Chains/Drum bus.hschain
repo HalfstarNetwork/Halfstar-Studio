@@ -1,0 +1,44 @@
+{
+    "format": "halfstar-chain",
+    "name": "Drum bus",
+    "type": "Drums",
+    "effects": [
+        {
+            "effect": "EQ",
+            "values": {
+                "Low": 1.5,
+                "Low freq": 70.0,
+                "Mid": -1.5,
+                "Mid freq": 400.0,
+                "High": 1.5,
+                "High freq": 9000.0
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -16.0,
+                "Ratio": 3.0,
+                "Attack": 20.0,
+                "Release": 100.0,
+                "Makeup": 2.5,
+                "Mix": 0.7
+            }
+        },
+        {
+            "effect": "Transient",
+            "values": {
+                "Attack": 0.25,
+                "Sustain": 0.1
+            }
+        },
+        {
+            "effect": "Saturation",
+            "values": {
+                "Drive": 0.15,
+                "Type": 0.0,
+                "Mix": 0.5
+            }
+        }
+    ]
+}

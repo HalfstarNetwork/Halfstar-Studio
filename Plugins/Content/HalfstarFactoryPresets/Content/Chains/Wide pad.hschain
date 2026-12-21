@@ -1,0 +1,39 @@
+{
+    "format": "halfstar-chain",
+    "name": "Wide pad",
+    "type": "Keys and pads",
+    "effects": [
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 180.0,
+                "Mid": -2.0,
+                "Mid freq": 500.0
+            }
+        },
+        {
+            "effect": "Chorus",
+            "values": {
+                "Rate": 0.35,
+                "Depth": 0.5,
+                "Mix": 0.35
+            }
+        },
+        {
+            "effect": "Stereo",
+            "values": {
+                "Width": 1.5,
+                "Mono below": 200.0
+            }
+        },
+        {
+            "effect": "Reverb",
+            "values": {
+                "Size": 0.8,
+                "Pre-delay": 20.0,
+                "Low cut": 300.0,
+                "Mix": 0.3
+            }
+        }
+    ]
+}

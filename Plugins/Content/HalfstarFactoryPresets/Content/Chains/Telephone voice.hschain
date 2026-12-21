@@ -1,0 +1,35 @@
+{
+    "format": "halfstar-chain",
+    "name": "Telephone voice",
+    "type": "Vocals",
+    "effects": [
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 450.0,
+                "Mid": 5.0,
+                "Mid freq": 1500.0,
+                "High cut": 3500.0
+            }
+        },
+        {
+            "effect": "Saturation",
+            "values": {
+                "Drive": 0.45,
+                "Type": 1.0,
+                "Output": -4.0
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -24.0,
+                "Ratio": 6.0,
+                "Attack": 3.0,
+                "Release": 60.0,
+                "Makeup": 3.0,
+                "Mix": 1.0
+            }
+        }
+    ]
+}

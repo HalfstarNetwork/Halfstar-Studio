@@ -33,8 +33,11 @@ private:
     std::unique_ptr<RtMidiIn> m_in;
     QString m_port;
     bool m_record = false;
-    struct Held { int key; double startTick; float vel; };
+    // Notes that sound, on the track they were started on (another one may be selected meanwhile)
+    struct Held { int key; double startTick; float vel; int track; bool recorded; bool down; };
     std::vector<Held> m_held;
+    bool m_pedal = false;       // sustain: notes last until it goes up
+    void release(const Held& h);
 };
 
 } // namespace halfstar

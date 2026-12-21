@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "De-esser",
+    "name": "Sharp hi-hats",
+    "type": "Effect",
+    "values": {
+        "Frequency": 8500.0,
+        "Threshold": -26.0,
+        "Range": 6.0
+    }
+}

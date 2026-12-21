@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Tremolo",
+    "name": "Vintage amp",
+    "type": "Effect",
+    "values": {
+        "Shape": 0.0,
+        "Sync": 0.0,
+        "Rate": 5.5,
+        "Depth": 0.55
+    }
+}

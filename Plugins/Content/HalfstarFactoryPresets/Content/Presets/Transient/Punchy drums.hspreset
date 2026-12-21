@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Transient",
+    "name": "Punchy drums",
+    "type": "Effect",
+    "values": {
+        "Attack": 0.6,
+        "Sustain": -0.15,
+        "Speed": 25.0
+    }
+}

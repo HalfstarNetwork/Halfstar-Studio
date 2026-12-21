@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QMenu>
 #include <QPainter>
+#include <QTimer>
 #include <QSettings>
 #include <QWheelEvent>
 
@@ -20,6 +21,13 @@ static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
 static int localTick(const Clip& c, const Pattern& p, int tick) {
     const int plen = std::max(TICKS_PER_STEP, p.length);
     return ((tick - c.start + c.offset) % plen + plen) % plen;
+}
+
+// The step a note is on: the nearest one. Notes that were humanized or played are rarely exactly
+// on the grid
+static bool onStep(const Note& n, int local, const Pattern& p) {
+    const int plen = std::max(TICKS_PER_STEP, p.length);
+    return n.start < plen && (n.start + TICKS_PER_STEP / 2) / TICKS_PER_STEP * TICKS_PER_STEP % plen == local;
 }
 
 SequencerView::SequencerView(QQuickItem* parent) : CanvasItem(parent) {
@@ -236,7 +244,7 @@ bool SequencerView::readStep(int track, int step, Note* out) const {
     if (!p) return false;
     const int local = localTick(*c, *p, tick);
     const int key = currentKey();
-    for (const Note& n : p->notes) if (n.start == local && (key < 0 || n.key == key)) { *out = n; return true; }
+    for (const Note& n : p->notes) if (onStep(n, local, *p) && (key < 0 || n.key == key)) { *out = n; return true; }
     return false;
 }
 
@@ -250,7 +258,7 @@ bool SequencerView::editStep(int track, int step, const std::function<void(Note&
     const int local = localTick(*c, *p, tick);
     bool any = false;
     const int key = currentKey();
-    for (Note& n : p->notes) if (n.start == local && (key < 0 || n.key == key)) { fn(n); any = true; }
+    for (Note& n : p->notes) if (onStep(n, local, *p) && (key < 0 || n.key == key)) { fn(n); any = true; }
     return any;
 }
 
@@ -277,7 +285,7 @@ bool SequencerView::setStep(int row, int step, bool on) {
     if (tick < c->start || tick >= c->start + c->length) return false;
     const int local = localTick(*c, *p, tick);
     auto& notes = p->notes;
-    auto it = std::find_if(notes.begin(), notes.end(), [&](const Note& n) { return n.start == local && plays(line, n); });
+    auto it = std::find_if(notes.begin(), notes.end(), [&](const Note& n) { return onStep(n, local, *p) && plays(line, n); });
     if (on && it == notes.end()) {
         Note n;
         n.start = local;
@@ -287,7 +295,7 @@ bool SequencerView::setStep(int row, int step, bool on) {
         return true;
     }
     if (!on && it != notes.end()) {
-        notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const Note& n) { return n.start == local && plays(line, n); }), notes.end());
+        notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const Note& n) { return onStep(n, local, *p) && plays(line, n); }), notes.end());
         return true;
     }
     return false;
@@ -321,7 +329,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                 const Note* on = nullptr;
                 if (p) {
                     const int local = localTick(*c, *p, tick);
-                    for (auto& note : p->notes) if (note.start == local && plays(line, note)) { on = &note; break; }
+                    for (auto& note : p->notes) if (onStep(note, local, *p) && plays(line, note)) { on = &note; break; }
                 }
                 pa.setPen(Qt::NoPen);
                 if (on) {
@@ -343,6 +351,12 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                 if (s == playStep) {
                     pa.setBrush(t.dark ? QColor(255, 255, 255, on ? 80 : 30) : QColor(0, 0, 0, on ? 40 : 20));
                     pa.drawRoundedRect(r, 2.5, 2.5);
+                }
+                if (on && on->chance < 1.f) {      // a gauge on top: how often it plays
+                    pa.setBrush(QColor(0, 0, 0, 90));
+                    pa.drawRect(QRectF(r.left() + 2, r.top() + 2, r.width() - 4, 3));
+                    pa.setBrush(QColor(255, 255, 255, 210));
+                    pa.drawRect(QRectF(r.left() + 2, r.top() + 2, std::max(1.5, (r.width() - 4) * on->chance), 3));
                 }
                 if (on && on->roll > 1) {
                     pa.setBrush(QColor(0, 0, 0, 110));
@@ -515,7 +529,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
             if (!p) return;
             const int local = localTick(*c, *p, tick);
             for (auto& n : p->notes)
-                if (n.start == local && plays(line, n)) {
+                if (onStep(n, local, *p) && plays(line, n)) {
                     int idx = 0;
                     for (int i = 0; i < 6; ++i) if (kRolls[i] == n.roll) idx = i;
                     n.roll = kRolls[(idx + 1) % 6];
@@ -535,7 +549,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
         Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;
         if (p) {
             const int local = localTick(*c, *p, tick);
-            isOn = std::any_of(p->notes.begin(), p->notes.end(), [&](const Note& n) { return n.start == local && plays(line, n); });
+            isOn = std::any_of(p->notes.begin(), p->notes.end(), [&](const Note& n) { return onStep(n, local, *p) && plays(line, n); });
         }
     }
     m_paintRow = row;
@@ -545,7 +559,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     if (m_paintState == 1 && !a.engine().isPlaying()) {
         const int key = line.key < 0 ? defaultKey(trackId) : line.key;
         a.engine().liveNote(trackId, key, 0.8f, true);
-        a.engine().liveNote(trackId, key, 0.f, false);
+        QTimer::singleShot(160, &a, [trackId, key] { App::get().engine().liveNote(trackId, key, 0.f, false); });
     }
     update();
 }
@@ -665,7 +679,7 @@ bool SequencerView::canvasWheel(QWheelEvent* e) {
         if (p) {
             const int local = localTick(*c, *p, tick);
             for (auto& n : p->notes)
-                if (n.start == local && plays(m_rows[size_t(row)], n)) {
+                if (onStep(n, local, *p) && plays(m_rows[size_t(row)], n)) {
                     n.velocity = std::clamp(n.velocity + (e->angleDelta().y() > 0 ? 0.05f : -0.05f), 0.05f, 1.f);
                     changed = true;
                 }

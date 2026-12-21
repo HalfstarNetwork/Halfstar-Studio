@@ -42,8 +42,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Recordings are placed where they were sung: the delay of the sound card is taken off, with a correction in Settings › Audio
 - Faders, pan, mute, solo and sends slide to their new value, without clicks
 - Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
+- Recording over a loop keeps every pass as a take; cut the clip and choose a take for each part
+- Choice of the microphone in Settings › Audio
+- Freeze a track (right-click its name): it plays a recording of itself and uses no processor; changing its notes, its effects or the tempo unfreezes it
+- Effect chains: thirteen ready-made ones for voices, drums, basses, pads and the master, your own, and copy and paste of effects between tracks
+- Loudness (LUFS) and true peak: live on the master, and for each exported file
+- Export: only the loop section, or a seamless loop with its tails folded over the beginning; level of the file (as mixed, −14 LUFS, −9 LUFS, −1 dB); dither for 16-bit files
+- Chance per note, drawn again at each repeat: in the graph of the Sequencer, and in the lane under the Piano roll
+- Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Recordings follow the tempo when it changes afterwards
+- The Sampler keeps the highs of transposed sounds
 - Launcher: the installed version opens at once if you want (Open now, Update later), and a slow or missing connection no longer keeps you waiting; the download shows its size
 - New mascot: the icon, the launcher, the installer and the start-up screen, where it is alone on the desktop
 - A duplicated track keeps its LFOs and macros
@@ -63,6 +73,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After a fade-out by automation, the song stayed silent when played again or exported
 - Saving or undoing while the song plays no longer records the position of automated faders
 - Muting an automation clip had no effect
+- Piano roll: pressing a key with notes selected after an undo could crash; the selection is kept after an edit, so ↑ can be pressed several times; pasting twice no longer piles the notes up; quantizing a note at the end of a loop no longer silences it; tools no longer double the length of a clip for nothing
+- A note could ring for ever: a click on a step of a synth row, or a key held while another track is selected or another window comes in front
+- MIDI keyboards: the sustain pedal works; a note held while the loop starts again is recorded whole
+- MIDI files: one track per instrument for songs stored in a single track; damaged files are refused without harm
+- Sequencer: steps that were humanized or played are shown again
+- Renaming, describing or deleting the project that is open could lose its sounds, or cut the project in two folders
+- Deleting the first bars of a song section removed its name
+- An export could miss a few milliseconds when the sound card asked for sound at the same moment
+- Notes could fall one sample early, depending on how the sound card cuts the time
+- The first echo of Delay was out of tune, and Filter started with a very short sweep
+- A recording was not in the history, not marked as unsaved, and not shown until the next edit
+- A microphone plugged in one side of a stereo sound card is no longer heard on one side only
+- Waveforms of long recordings were blurred when zoomed in
 - Sessions: two tracks given the same name at the same moment could be called differently on each computer
 - The build of a release failed when the identifiers of an online service were given as the JSON file they come in
 - Audio clips: some samples were played twice and others skipped, which slightly roughened the sound; clips are now read exactly

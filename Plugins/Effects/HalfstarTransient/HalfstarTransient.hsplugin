@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarTransient",
+    "FriendlyName": "Halfstar Transient",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "More or less attack and body on drums and plucks, whatever their level.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "transient",
+    "Bundle": "Halfstar Transient.vst3",
+    "MenuGroup": "Dynamics",
+    "Provides": [
+        "effect:Transient"
+    ]
+}

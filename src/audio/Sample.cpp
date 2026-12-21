@@ -11,7 +11,9 @@
 
 namespace halfstar {
 
-void Sample::computePeaks(int buckets) {
+void Sample::computePeaks() {
+    // Fine enough to stay sharp when zoomed in, also on a long recording
+    const int buckets = std::clamp(frames() / 256, 2048, 1 << 18);
     peaks.assign(size_t(buckets), 0.f);
     const int n = frames();
     if (n == 0) return;
@@ -149,11 +151,15 @@ bool SampleCache::writeWav(const QString& path, const float* L, const float* R, 
 
     QByteArray chunk;
     chunk.reserve(65536);
+    // 16 bits: a little noise (triangular dither) keeps quiet fades from turning into distortion.
+    // Silence stays silent.
+    uint32_t seed = 0x9e3779b9u;
+    const auto noise = [&seed] { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return float(seed) * (1.f / 4294967296.f); };
     for (int i = 0; i < frames; ++i) {
         for (int c = 0; c < 2; ++c) {
             float v = std::clamp(c == 0 ? L[i] : R[i], -1.f, 1.f);
             if (isFloat) { uint32_t u; std::memcpy(&u, &v, 4); put32(chunk, u); }
-            else if (bits == 16) put16(chunk, uint16_t(int16_t(std::lrint(v * 32767.f))));
+            else if (bits == 16) put16(chunk, uint16_t(int16_t(std::clamp(std::lrint(v * 32767.f + (v != 0.f ? noise() - noise() : 0.f)), -32768l, 32767l))));
             else {
                 int32_t s = int32_t(std::lrint(v * 8388607.f));
                 chunk.append(char(s & 0xff)); chunk.append(char((s >> 8) & 0xff)); chunk.append(char((s >> 16) & 0xff));

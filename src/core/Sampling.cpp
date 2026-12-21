@@ -46,6 +46,7 @@ void setClipTempo(Clip& c, double bpm) {
         auto scaled = [k](int v) { return int(std::lround(v * k)); };
         c.length = std::max(1, scaled(c.length));
         c.offset = scaled(c.offset);
+        c.takeLength = scaled(c.takeLength);
         c.fadeIn = scaled(c.fadeIn);
         c.fadeOut = scaled(c.fadeOut);
     }
@@ -55,6 +56,8 @@ void setClipTempo(Clip& c, double bpm) {
 void reverseClip(Clip& c, const QString& path, double seconds, double projectBpm) {
     c.offset = std::max(0, sourceTicks(c, seconds, projectBpm) - c.offset - c.length);
     c.audioPath = path;
+    c.takes = 1;            // backwards, only the take that was chosen is left
+    c.take = c.takeLength = 0;
     std::swap(c.fadeIn, c.fadeOut);
 }
 

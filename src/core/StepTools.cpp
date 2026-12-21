@@ -49,6 +49,10 @@ void accent(Pattern& p, int every) {
     for (Note& n : p.notes) n.velocity = n.start % (every * TICKS_PER_STEP) == 0 ? 0.95f : 0.6f;
 }
 
+void vary(Pattern& p, int every, float chance) {
+    for (Note& n : p.notes) n.chance = n.start % (every * TICKS_PER_STEP) == 0 ? 1.f : chance;
+}
+
 void ramp(Pattern& p, bool up) {
     for (Note& n : p.notes) {
         const float x = float(n.start) / float(length(p));

@@ -29,6 +29,7 @@ Plugins/
 ├── Effects/                native VST3 effects
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
+│   ├── HalfstarPhaser/  HalfstarTremolo/  HalfstarTransient/  HalfstarDeEsser/
 │   ├── HalfstarPump/  HalfstarGate/  HalfstarTime/  HalfstarMultiband/  HalfstarStereo/
 │   ├── HalfstarDoubler/  HalfstarUtility/  HalfstarParametricEQ/
 │   ├── HalfstarNoiseGate/  HalfstarVocoder/  HalfstarAmp/
@@ -179,6 +180,23 @@ before sending a change.
 `type` sorts instrument presets in the Browser: `Bass`, `Keys`, `Pluck`, `Lead`, `Bell`, `Pad` or
 `Strings`. Parameters left out keep their default value. Presets for *any* plugin can live in any
 pack: the genre packs carry presets for all the instruments.
+
+**Effect chains**: `Content/Chains/<name>.hschain`, in a plugin that provides `presets`, puts several
+effects on a track at once. Each effect is named as in `Provides`, with its settings by name:
+
+```json
+{
+    "format": "halfstar-chain",
+    "name": "Clean bass",
+    "type": "Bass",
+    "effects": [
+        { "effect": "EQ", "values": { "Low cut": 30.0 } },
+        { "effect": "Compressor", "values": { "Threshold": -20.0, "Ratio": 4.0 } }
+    ]
+}
+```
+
+`type` is the menu it is in: `Vocals`, `Drums`, `Bass`, `Keys and pads`, `Master`…
 
 **Files**: put them in `Resources/`, call `halfstar_bundle_resources()` in the `CMakeLists.txt`,
 and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).

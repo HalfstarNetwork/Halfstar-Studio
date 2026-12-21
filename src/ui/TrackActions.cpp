@@ -1,6 +1,9 @@
 #include "TrackActions.h"
+#include "core/Chains.h"
 #include "core/Extensions.h"
+#include "core/Freeze.h"
 
+#include <QApplication>
 #include <QPainter>
 #include "core/App.h"
 #include "core/Modulation.h"
@@ -48,6 +51,7 @@ int defaultKey(int trackId) {
 }
 
 QString trackKindLabel(const Track& t) {
+    if (!t.frozen.isEmpty()) return QStringLiteral("Frozen");
     switch (t.kind) {
     case TrackKind::Audio: return QStringLiteral("Audio");
     case TrackKind::Bus: return QStringLiteral("Bus");
@@ -122,19 +126,7 @@ int addEffectToTrack(int trackId, const QString& item) {
             emit a.statusMessage(QStringLiteral("“%1” already has %2 effects.").arg(t->name).arg(MAX_EFFECTS_PER_TRACK));
             return 0;
         }
-        if (e.type == EffectType::PitchCorrect) {
-            // Start in the project's key
-            e.params[PitchP::Key] = float(a.project().scaleRoot);
-            switch (a.project().scale) {
-            case ScaleType::Major: e.params[PitchP::Scale] = 1; break;
-            case ScaleType::Minor: e.params[PitchP::Scale] = 2; break;
-            case ScaleType::HarmonicMinor: e.params[PitchP::Scale] = 3; break;
-            case ScaleType::MinorPentatonic: e.params[PitchP::Scale] = 5; break;
-            case ScaleType::Dorian: e.params[PitchP::Scale] = 6; break;
-            case ScaleType::Phrygian: e.params[PitchP::Scale] = 7; break;
-            default: e.params[PitchP::Scale] = 0; break;
-            }
-        }
+        chains::tuneToProject(e, a.project());
         e.uid = a.project().newId();
         t->effects.push_back(e);
         ++a.project().structureVersion;
@@ -316,6 +308,21 @@ void renameTrack(int trackId) {
     if (given != wanted) emit a.statusMessage(QStringLiteral("Another track is called “%1”: this one is now “%2”.").arg(wanted, given));
 }
 
+void freezeTrack(int trackId) {
+    auto& a = App::get();
+    QString name, error;
+    { auto g = a.project().lock(); if (const Track* t = a.project().track(trackId)) name = t->name; }
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const bool ok = freeze::track(trackId, [&](double done) {
+        emit a.statusMessage(QStringLiteral("Freezing %1… %2 %").arg(name).arg(int(done * 100)));
+        QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+        return true;
+    }, &error);
+    QApplication::restoreOverrideCursor();
+    emit a.statusMessage(ok ? QStringLiteral("%1 is frozen. Its fader, pan and sends still work; any other change unfreezes it.").arg(name)
+                            : QStringLiteral("%1 could not be frozen. %2").arg(name, error));
+}
+
 void moveTrack(int trackId, int beforeId) {
     auto& a = App::get();
     {
@@ -332,13 +339,15 @@ void moveTrack(int trackId, int beforeId) {
 void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
     QString name;
-    bool instrument = false, master = trackId == MASTER_ID;
+    bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false;
     {
         auto g = a.project().lock();
         const Track* t = a.project().track(trackId);
         if (!t) return;
         name = t->name;
         instrument = t->isInstrument();
+        frozen = !t->frozen.isEmpty();
+        bus = t->kind == TrackKind::Bus;
     }
     QMenu m;
     if (instrument) m.addAction(QStringLiteral("Open instrument"), [trackId] { App::get().openInstrument(trackId); });
@@ -407,6 +416,8 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
 
     if (!master) {
         m.addSeparator();
+        if (frozen) m.addAction(QStringLiteral("Unfreeze"), [trackId] { freeze::thaw(trackId); });
+        else if (!bus) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
         m.addAction(QStringLiteral("Duplicate track"), [trackId] { duplicateTrack(trackId); });
         int above = -1, below = -1; // track to put this one before (0 = at the end, -1 = no room)
         {

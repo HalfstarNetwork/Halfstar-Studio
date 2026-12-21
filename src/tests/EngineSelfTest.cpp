@@ -3,15 +3,22 @@
 #include "EngineSelfTest.h"
 #include "core/App.h"
 #include "core/Automation.h"
+#include "core/ClipEditing.h"
+#include "core/Freeze.h"
+#include "core/Modulation.h"
+#include "core/ProjectFiles.h"
 #include "core/ProjectStore.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
+#include "core/Takes.h"
 
 #include <QFile>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
+#include <string>
 
 namespace halfstar {
 
@@ -284,6 +291,226 @@ int runEngineSelfTest() {
         ok = stems.size() == 3;
         for (const QString& s : stems) ok &= position(QDir(opt.stemsDir).filePath(s)) == 1000;
         b.check(ok, "stems line up with each other");
+    }
+    // Notes with a chance: about as often as asked, not always the same ones, never a stuck note
+    {
+        Project& p = b.fresh();
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hat")).id;
+        p.track(track)->volume = Bench::unity();
+        p.track(track)->samplePath = b.sound(QStringLiteral("hat.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const int clip = p.addNoteClip(track, 0, TICKS_PER_BAR).id;
+        for (int i = 0; i < 16; ++i) { Note n; n.start = i * TICKS_PER_STEP; n.velocity = 1.f; n.chance = i % 4 ? 0.5f : 1.f; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        const auto hits = peaks(b.play(20 * 96000), 0.2f);
+        std::vector<std::string> bars(20);
+        int onBeat = 0;
+        for (const int at : hits) {
+            const int step = int(std::lround((at - 50) / 6000.0));
+            if (step % 4 == 0) ++onBeat;
+            else if (step < 320) bars[size_t(step / 16)] += char('a' + step % 16);
+        }
+        const int others = int(hits.size()) - onBeat;
+        std::set<std::string> different(bars.begin(), bars.end());
+        b.check(onBeat == 80 && others > 90 && others < 150, "notes play as often as their chance");
+        b.check(different.size() > 15, "each repeat of a loop is drawn again");
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.patterns.front().notes[1].chance == 0.5f && back.patterns.front().notes[0].chance == 1.f, "chances are saved");
+    }
+    // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
+    {
+        Project& p = b.fresh();
+        p.loopStart = TICKS_PER_BAR;
+        p.loopEnd = 2 * TICKS_PER_BAR;
+        const int track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+        p.track(track)->volume = Bench::unity();
+        const QString file = b.sound(QStringLiteral("takes.wav"), 48000 + 3 * 96000 + 5000, [](int i) { return i < 48000 ? 0.1f : 0.1f * float(2 + (i - 48000) / 96000); });
+        const double ticks = (48000 + 3 * 96000 + 5000) * (120.0 * PPQ / (60.0 * RATE));
+        const int id = takes::place(p, track, { file, TICKS_PER_BAR + TICKS_PER_BAR / 2, ticks, p.loopStart, p.loopEnd, 4 });
+        const auto clip = [&]() -> Clip& { return *p.clip(id); };
+        b.check(clip().takes == 4 && clip().take == 3 && clip().start == p.loopStart && clip().length == TICKS_PER_BAR, "each pass of a loop is a take");
+        const auto heard = [&](double from, double to) {
+            const Stereo x = b.play(96000);
+            return level(x, size_t(from * 96000), size_t(to * 96000));
+        };
+        const auto play = [&](double from, double to) { p.looping = true; return heard(from, to); };
+        bool ok = true;
+        for (int i = 3; i >= 0; --i) { takes::choose(clip(), i); ok &= std::abs(play(0.6, 0.9) - 0.1f * float(i + 1)) < 1e-3f; }
+        b.check(ok, "choosing a take plays it");
+        b.check(play(0.1, 0.45) < 1e-4f, "nothing before the first pass began");
+        takes::choose(clip(), 1);
+        const int right = clips::split(p, id, p.loopStart + TICKS_PER_BAR / 2);
+        takes::choose(*p.clip(right), 2);
+        b.check(std::abs(play(0.1, 0.45) - 0.2f) < 1e-3f && std::abs(play(0.6, 0.9) - 0.3f) < 1e-3f, "a cut clip takes the best of each pass");
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.clips.back().takes == 4 && back.clips.back().take == 2 && back.clips.back().offset == p.clip(right)->offset, "takes are saved");
+        const int once = takes::place(p, track, { file, 10, 5000, 0, TICKS_PER_BAR, 0 });
+        b.check(p.clip(once)->takes == 1 && p.clip(once)->start == 10 && p.clip(once)->length == 5000, "a recording without a loop is one clip");
+    }
+    // A key hit and released at once (a click on a step) does not ring for ever
+    {
+        Project& p = b.fresh();
+        const int synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth")).id;
+        p.track(synth)->params = defaultValues(instrumentParams(InstrumentType::Synth));
+        b.app.notifyChanged(true);
+        b.app.engine().prepareOffline(RATE);
+        b.listen(4800);
+        b.app.engine().liveNote(synth, 60, 0.8f, true);
+        b.app.engine().liveNote(synth, 60, 0.f, false);
+        b.listen(3 * RATE);
+        b.check(level(b.listen(4800), 0, 4800) < 1e-3f, "a note released at once is released");
+    }
+    // Notes fall on the nearest sample, at any tempo
+    {
+        Project& p = b.fresh();
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hat")).id;
+        p.track(track)->volume = Bench::unity();
+        p.track(track)->samplePath = b.sound(QStringLiteral("hat2.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const int clip = p.addNoteClip(track, 0, 2 * TICKS_PER_BAR).id;
+        for (int i = 0; i < 32; ++i) { Note n; n.start = i * TICKS_PER_STEP; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        p.loopEnd = 2 * TICKS_PER_BAR;
+        bool ok = true;
+        for (const double bpm : { 97.0, 120.0, 143.7 }) {
+            p.bpm = bpm;
+            const double step = 60.0 / bpm / 4 * RATE;
+            const auto at = peaks(b.play(int(step * 70)), 0.1f);
+            ok &= at.size() >= 69;
+            for (size_t i = 0; i < at.size(); ++i) ok &= std::abs(at[i] - 50 - double(i) * step) < (i < 32 ? 0.53 : 3.0);
+        }
+        b.check(ok, "notes are placed to the sample");
+    }
+    // A frozen track sounds the same, with nothing loaded, until something it plays changes
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        const QString hit = b.sound(QStringLiteral("hit.wav"), 9000, [](int i) { return 0.5f * std::sin(float(i) * 0.05f) * std::exp(-float(i) / 2500.f); });
+        const int drum = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Drum")).id;
+        p.track(drum)->samplePath = hit;
+        const int clip = p.addNoteClip(drum, 0, 4 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        for (int i = 0; i < 5; ++i) { Note n; n.start = i * 72; n.key = 58 + i; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Delay;
+        e.params = defaultValues(effectParams(e.type));
+        p.track(drum)->effects.push_back(e);
+        b.addLimiter(p, *p.track(drum));
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        const Stereo live = b.play(3 * 96000);
+        QString err;
+        b.check(freeze::track(drum, nullptr, &err) && !p.track(drum)->frozen.isEmpty(), "freeze a track");
+        b.check(!b.app.engine().effectPlugin(e.uid), "its effects are unloaded");
+        const QString original = p.track(drum)->frozen;
+        const Stereo cold = b.play(3 * 96000);
+        // the limiter no longer looks ahead: the frozen track is heard sooner
+        float worst = 0;
+        const int early = 239;
+        for (size_t i = 0; i + early < live.size(); ++i) worst = std::max(worst, std::abs(live[i + early] - cold[i]));
+        b.check(worst < 1e-3f && level(cold, 0, 96000) > 0.1f, "a frozen track sounds the same");
+        p.track(drum)->volume *= 0.8f;
+        p.track(drum)->name = QStringLiteral("Drums");
+        b.app.commit(QStringLiteral("mix"));
+        b.check(!p.track(drum)->frozen.isEmpty(), "its fader and its name can change");
+        const QString folder = b.dir.filePath(QStringLiteral("frozen project"));
+        ProjectStore::collectSamples(p, folder);
+        b.app.commit(QStringLiteral("saved"));
+        b.check(p.track(drum)->frozen.startsWith(folder), "the recording is kept with the project");
+        const QString saved = folder + QStringLiteral("/Frozen.hstudio");
+        b.check(b.app.saveProject(saved, &err) && b.app.openProject(saved, &err) && !p.track(drum)->frozen.isEmpty(), "it is still frozen when the project is opened again");
+        {
+            QFile::remove(original);
+            QFile::rename(p.track(drum)->frozen, folder + QStringLiteral("/gone.wav"));
+            b.check(b.app.openProject(saved, &err) && p.track(drum)->frozen.isEmpty() && files::missing(p).isEmpty(), "a lost recording thaws it, without looking for a sound");
+            b.check(freeze::track(drum, nullptr, &err), "freeze it again");
+        }
+        const QString volume = QStringLiteral("tr/%1/vol").arg(drum), setting = QStringLiteral("tr/%1/p/0").arg(drum);
+        modulation::addLfo(p, volume);
+        b.app.commit(QStringLiteral("lfo"));
+        b.check(!p.track(drum)->frozen.isEmpty(), "an LFO on its fader leaves it frozen");
+        modulation::addLfo(p, setting);
+        b.app.commit(QStringLiteral("lfo"));
+        b.check(p.track(drum)->frozen.isEmpty(), "an LFO on its instrument thaws it");
+        b.app.undo();
+        b.app.undo();
+        b.check(!p.track(drum)->frozen.isEmpty() && p.lfos.empty(), "undo freezes it again");
+        p.pattern(p.clip(clip)->patternId)->notes[2].key += 3;
+        b.app.commit(QStringLiteral("note"));
+        b.check(p.track(drum)->frozen.isEmpty() && b.app.engine().effectPlugin(e.uid), "a note that changes thaws it");
+        b.app.undo();
+        b.check(!p.track(drum)->frozen.isEmpty(), "undo brings the frozen track back");
+        b.start();
+        b.listen(30000);
+        b.app.engine().stop();
+        const Stereo end = b.listen(4800);
+        b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
+    }
+    // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
+    {
+        const auto sine = [](double hz, double gain, double phase, int frames, int rate) {
+            std::vector<float> x(size_t(frames), 0.f);
+            for (int i = 0; i < frames; ++i) x[size_t(i)] = float(gain * std::sin(2 * M_PI * hz * i / rate + phase));
+            return x;
+        };
+        for (const int rate : { 44100, 48000, 96000 }) {
+            Loudness m;
+            m.prepare(float(rate));
+            const auto x = sine(1000, std::pow(10.0, -23 / 20.0), 0, rate * 20, rate);
+            m.process(x.data(), x.data(), int(x.size()));
+            const auto quiet = sine(1000, std::pow(10.0, -40 / 20.0), 0, rate * 20, rate);     // 17 LU under: left out
+            m.process(quiet.data(), quiet.data(), int(quiet.size()));
+            b.check(std::abs(m.integrated() + 23.f) < 0.1f && std::abs(m.shortTerm() + 40.f) < 0.1f, qPrintable(QStringLiteral("loudness of a reference tone at %1 Hz").arg(rate)));
+        }
+        Loudness m;
+        m.prepare(48000);
+        const auto x = sine(12000, 0.5, M_PI / 4, 48000, 48000);        // samples at 0.354, peaks at 0.5
+        m.process(x.data(), x.data(), int(x.size()));
+        b.check(std::abs(m.truePeak() + 6.02f) < 0.2f, "true peak between the samples");
+    }
+    // Exporting the loop section, seamless loops, target level
+    {
+        Project& p = b.fresh();
+        const QString late = b.sound(QStringLiteral("late.wav"), 96000, [](int i) { return i >= 90000 && i < 94000 ? 0.4f * std::sin(float(i) * 0.1f) : 0.f; });
+        const int one = b.audioTrack(p, QStringLiteral("One"), late);
+        p.clips.back().start = 2 * TICKS_PER_BAR;
+        p.loopStart = 2 * TICKS_PER_BAR;
+        p.loopEnd = 3 * TICKS_PER_BAR;
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Delay;
+        e.params = defaultValues(effectParams(e.type));
+        p.track(one)->effects.push_back(e);
+        b.app.notifyChanged(true);
+        const auto render = [&](AudioEngine::ExportOptions opt, AudioEngine::ExportReport* report = nullptr) {
+            opt.wavPath = b.dir.filePath(QStringLiteral("part %1.wav").arg(p.newId()));
+            opt.bits = 32;
+            QString err;
+            const bool ok = b.app.engine().exportSong(opt, nullptr, &err, report);
+            const SamplePtr s = ok ? SampleCache::decodeFile(opt.wavPath, RATE) : nullptr;
+            return s ? s->left : Stereo();
+        };
+        using Options = AudioEngine::ExportOptions;
+        Options opt;
+        opt.part = Options::Part::Section;
+        const Stereo section = render(opt);
+        b.check(section.size() == 96000 + 2 * RATE && level(section, 0, 89000) < 1e-3f && level(section, 90000, 94000) > 0.2f && level(section, 96000, 150000) > 0.01f, "only the loop section is exported, with its tail");
+        opt.part = Options::Part::SeamlessSection;
+        const Stereo loop = render(opt);
+        bool ok = loop.size() == 96000;
+        for (size_t i = 0; ok && i < 60000; ++i) ok = std::abs(loop[i] - section[i] - section[i + 96000]) < 0.02f;
+        b.check(ok && level(loop, 0, 60000) > 0.01f, "a seamless loop starts with the tail of its end");
+
+        opt = {};
+        opt.level = Options::Level::Loudness;
+        opt.lufs = -30.f;
+        AudioEngine::ExportReport report;
+        render(opt, &report);
+        b.check(std::abs(report.lufs + 30.f) < 0.05f && !report.heldByPeaks, "the file has the loudness that was asked");
+        opt.lufs = -5.f;
+        const Stereo loud = render(opt, &report);
+        Loudness check;
+        check.prepare(RATE);
+        check.process(loud.data(), loud.data(), int(loud.size()));
+        b.check(report.heldByPeaks && std::abs(report.truePeak + 1.f) < 0.05f && std::abs(check.truePeak() + 1.f) < 0.05f, "and never goes over -1 dB");
     }
     // Automation: shapes, and parameters that come back to their resting value
     {

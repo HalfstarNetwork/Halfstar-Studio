@@ -46,8 +46,9 @@ QString createProject(const QString& name, const QString& templateId, QString* e
 bool renameProject(const QString& path, const QString& newName, QString* newPath, QString* error);
 QString duplicateProject(const QString& path, QString* error);
 bool trashProject(const QString& path, QString* error);
+// newPath: where the project is now, another title renames it
 bool updateInfo(const QString& path, const QString& title, const QStringList& tags, const QString& notes,
-                double bpm, int root, ScaleType scale, QString* error);
+                double bpm, int root, ScaleType scale, QString* error, QString* newPath = nullptr);
 
 // Recent projects (most recent first)
 QStringList recent();

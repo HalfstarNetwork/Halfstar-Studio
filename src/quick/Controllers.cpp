@@ -3,6 +3,8 @@
 #include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
+#include "core/Chains.h"
+#include "core/Freeze.h"
 #include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
 #include "core/PluginManager.h"
@@ -209,6 +211,13 @@ MixerController::MixerController(QObject* parent) : QObject(parent) {
 
 int MixerController::trackId() const { return App::get().selectedTrack(); }
 bool MixerController::isMaster() const { return App::get().selectedTrack() == MASTER_ID; }
+bool MixerController::frozen() const {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    const Track* t = p.track(App::get().selectedTrack());
+    return t && !t->frozen.isEmpty();
+}
+void MixerController::unfreeze() { freeze::thaw(App::get().selectedTrack()); }
 QString MixerController::trackName() const {
     auto& p = App::get().project();
     auto g = p.lock();
@@ -286,6 +295,12 @@ void MixerController::rebuild() {
 void MixerController::addEffect(int type) { addEffectItem(nativeProvides(EffectType(type))); }
 void MixerController::addEffectItem(const QString& item) { addEffectToTrack(App::get().selectedTrack(), item); }
 
+QVariantMap MixerController::loudness() const {
+    const auto l = App::get().engine().loudness();
+    const auto text = [](float v) { return v <= -70.f ? QStringLiteral("–") : QString::number(v, 'f', 1).replace(QLatin1Char('-'), QChar(0x2212)); };
+    return { { "now", text(l.shortTerm) }, { "song", text(l.integrated) }, { "peak", text(l.truePeak) }, { "over", l.truePeak > 0.f } };
+}
+
 static QString titleOf(const EffectSlot& e) { return e.type == EffectType::Vst3 ? e.pluginName : effectName(e.type); }
 
 void MixerController::showAddEffectMenu() {
@@ -329,6 +344,83 @@ void MixerController::showAddEffectMenu() {
         const auto& d = fxs[names.indexOf(pick)];
         addEffectItem(QStringLiteral("vst3fx:%1|%2").arg(d.path, d.name));
     });
+    menu.exec(QCursor::pos());
+}
+
+// Effects copied from a track, to be pasted on another
+static QJsonObject s_copiedChain;
+
+static void applyChain(const QString& name, const std::vector<EffectSlot>& effects, const QStringList& missing, bool replace) {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    int added;
+    { auto g = a.project().lock(); added = chains::apply(a.project(), track, effects, replace); }
+    a.notifyChanged(true);
+    a.commit(name);
+    QString said = added < int(effects.size()) ? QStringLiteral("Only %1 effects fit on this track.").arg(added) : QString();
+    if (!missing.isEmpty()) said += QStringLiteral(" Not installed, or turned off: %1.").arg(missing.join(QStringLiteral(", ")));
+    if (!said.isEmpty()) emit a.statusMessage(said.trimmed());
+}
+
+// The settings of an effect as they were made: while the song plays, automation, LFOs and macros
+// move them on top of that. The project is locked by the caller
+static std::vector<float> restingParams(const Project& p, int trackId, const EffectSlot& e) {
+    std::vector<float> out = e.params;
+    const QString prefix = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
+    for (const auto& a : p.automated)
+        if (const int i = a.param.startsWith(prefix) ? a.param.mid(prefix.size()).toInt() : -1; i >= 0 && i < int(out.size()) && out[size_t(i)] == a.last) out[size_t(i)] = a.resting;
+    return out;
+}
+
+void MixerController::showChainMenu() {
+    auto& a = App::get();
+    a.engine().storePluginStates();
+    std::vector<EffectSlot> own;
+    {
+        auto g = a.project().lock();
+        if (const Track* t = a.project().track(a.selectedTrack())) own = t->effects;
+        for (EffectSlot& e : own) e.params = restingParams(a.project(), a.selectedTrack(), e);
+    }
+    QMenu menu;
+    QMap<QString, QMenu*> types;
+    const auto all = chains::list();
+    for (const auto& c : all) {
+        QMenu*& sub = types[c.type];
+        if (!sub) sub = menu.addMenu(menuText(c.type));
+        QMenu* target = own.empty() ? sub : sub->addMenu(menuText(c.name));
+        const auto use = [c](bool replace) {
+            QStringList missing;
+            const auto effects = chains::load(c, &missing);
+            applyChain(QStringLiteral("Chain “%1”").arg(c.name), effects, missing, replace);
+        };
+        if (own.empty()) target->addAction(menuText(c.name), [use] { use(true); });
+        else {
+            target->addAction(QStringLiteral("Replace the effects"), [use] { use(true); });
+            target->addAction(QStringLiteral("Add after them"), [use] { use(false); });
+        }
+        if (!c.factory && !own.empty()) {
+            target->addSeparator();
+            target->addAction(QStringLiteral("Delete this chain"), [c] {
+                if (QMessageBox::question(nullptr, QStringLiteral("Delete the chain"), QStringLiteral("Move “%1” to the recycle bin?").arg(c.name)) == QMessageBox::Yes) chains::remove(c);
+            });
+        }
+    }
+    menu.addSeparator();
+    menu.addAction(QStringLiteral("Save this chain…"), [own] {
+        bool ok = false;
+        const QString name = QInputDialog::getText(nullptr, QStringLiteral("Save the chain"), QStringLiteral("Name:"), QLineEdit::Normal, {}, &ok).trimmed();
+        if (!ok || name.isEmpty()) return;
+        if (chains::exists(name) && QMessageBox::question(nullptr, QStringLiteral("Save the chain"), QStringLiteral("“%1” exists already. Replace it?").arg(name)) != QMessageBox::Yes) return;
+        QString error;
+        if (chains::save(name, own, &error)) emit App::get().statusMessage(QStringLiteral("Chain “%1” saved: find it in this menu, on any track.").arg(name));
+        else QMessageBox::warning(nullptr, QStringLiteral("Save the chain"), error);
+    })->setEnabled(!own.empty());
+    menu.addAction(QStringLiteral("Copy the effects"), [own] { s_copiedChain = chains::toJson(own); })->setEnabled(!own.empty());
+    menu.addAction(QStringLiteral("Paste the effects"), [] {
+        QStringList missing;
+        const auto effects = chains::fromJson(s_copiedChain, &missing);
+        applyChain(QStringLiteral("Paste effects"), effects, missing, false);
+    })->setEnabled(!s_copiedChain.isEmpty());
     menu.exec(QCursor::pos());
 }
 
@@ -398,16 +490,6 @@ void MixerController::showEffectMenu(int uid) {
     if (!vst) m.addAction(QStringLiteral("Reset settings"), [this, uid] { resetEffect(uid); });
     m.addAction(QStringLiteral("Remove"), [this, uid] { removeEffect(uid); });
     m.exec(QCursor::pos());
-}
-
-// The settings of an effect as they were made: while the song plays, automation, LFOs and macros
-// move them on top of that. The project is locked by the caller
-static std::vector<float> restingParams(const Project& p, int trackId, const EffectSlot& e) {
-    std::vector<float> out = e.params;
-    const QString prefix = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
-    for (const auto& a : p.automated)
-        if (const int i = a.param.startsWith(prefix) ? a.param.mid(prefix.size()).toInt() : -1; i >= 0 && i < int(out.size()) && out[size_t(i)] == a.last) out[size_t(i)] = a.resting;
-    return out;
 }
 
 void MixerController::copyEffect(int uid) {
