@@ -196,6 +196,22 @@ int runEditorSelfTest() {
             drag(graph, graph.pointOf(1), QPointF(graph.pointOf(1).x(), graph.pointOf(0).y()));
             check(now()[CompP::Ratio] > 19.f, "flat is the highest ratio");
         }
+        {
+            EffectGraphItem graph(window.contentItem());
+            show(graph, add(QStringLiteral("Filter")));
+            const QPointF at = graph.pointOf(0);
+            drag(graph, at, QPointF(200, at.y() - 30));
+            check(std::abs(graph.pointOf(0).x() - 200) < 1 && std::abs(graph.pointOf(0).y() - at.y() + 30) < 1 && now()[2] > 0.5f, "the filter is dragged: frequency and resonance");
+        }
+        {
+            EffectGraphItem graph(window.contentItem());
+            show(graph, add(QStringLiteral("Multiband")));
+            const auto values = now();
+            drag(graph, graph.pointOf(1), graph.pointOf(1) - QPointF(0, 40));
+            drag(graph, graph.pointOf(3), graph.pointOf(3) + QPointF(25, 0));
+            const auto after = now();
+            check(after[4] > 3.f && after[3] == values[3] && after[6] > values[6] && after[7] == values[7], "bands are made louder, and meet elsewhere");
+        }
     }
     // The chain of effects of a track
     {
