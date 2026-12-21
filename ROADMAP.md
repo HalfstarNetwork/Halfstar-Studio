@@ -129,10 +129,20 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Wavetable synth: tables that move, two oscillators, modulation
 - [x] Its waves are drawn above the knobs: any instrument can draw its own
 
+## Chapter 4 — The launcher
+
+- [x] Open the installed version without waiting, put an update off
+- [x] Damaged downloads are refused; an update that is interrupted keeps the previous version
+- [ ] The launcher updates itself too
+
+## Chapter 5 — Chains of effects
+
+- [x] Effects are dragged to another place in the chain
+- [x] Copy an effect to another track, reset it, compare two settings (A/B)
+
 ## Later
 
 - [ ] Rows of the Sequencer with their own length (polymeter)
-- [ ] Launcher: clearer when there is no internet
 
 # Movement and control — the `feat/modulation` branch
 

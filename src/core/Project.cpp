@@ -418,6 +418,7 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
         f["uid"] = e.uid; f["type"] = int(e.type);
         if (isDynamic(e.type)) f["native"] = nativeProvides(e.type); // run-time type: stored by feature
         f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
+        if (!e.other.empty()) { f["other"] = floatsToJson(e.other); f["onB"] = e.onB; }
         if (!e.pluginPath.isEmpty()) {
             f["plugin"] = e.pluginPath; f["pluginName"] = e.pluginName;
             f["pluginState"] = QString::fromLatin1(e.pluginState.toBase64());
@@ -438,6 +439,7 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
                                       : EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
         e.bypass = f["bypass"].toBool();
         e.params = floatsFromJson(f["params"], effectParams(e.type));
+        if (f.contains("other")) { e.other = floatsFromJson(f["other"], effectParams(e.type)); e.onB = f["onB"].toBool(); }
         e.pluginPath = f["plugin"].toString(); e.pluginName = f["pluginName"].toString();
         e.pluginState = QByteArray::fromBase64(f["pluginState"].toString().toLatin1());
         e.exposed = exposedFromJson(f);

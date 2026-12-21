@@ -106,13 +106,49 @@ Rectangle {
                 moved = true
                 keepY = contentY
             }
+            // Where a dragged effect would go: before the one at this place
+            property int gap: -1
+            Rectangle {
+                parent: chain.contentItem
+                visible: chain.gap >= 0
+                z: 2
+                y: chain.gap * (32 + chain.spacing) - chain.spacing / 2 - 1
+                width: chain.width - 8
+                height: 2
+                color: Theme.accent
+            }
             delegate: Rectangle {
+                id: effectRow
+                opacity: grab.moving ? 0.55 : 1
                 width: chain.width - 8
                 implicitHeight: 32
                 radius: 5
                 color: Mixer.currentEffect === modelData.uid ? Theme.selection : rowHover.hovered ? Theme.hover : "transparent"
                 HoverHandler { id: rowHover }
-                TapHandler { onTapped: Mixer.currentEffect = modelData.uid }
+                MouseArea {
+                    id: grab
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    preventStealing: true
+                    cursorShape: moving ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                    property bool moving: false
+                    property real from: 0
+                    onPressed: (m) => { from = m.y; if (m.button === Qt.LeftButton) Mixer.currentEffect = modelData.uid }
+                    onPositionChanged: (m) => {
+                        if (!(pressedButtons & Qt.LeftButton)) return
+                        if (Math.abs(m.y - from) > 6) moving = true
+                        if (moving) chain.gap = Math.max(0, Math.min(chain.count, Math.round(mapToItem(chain.contentItem, 0, m.y).y / (32 + chain.spacing))))
+                    }
+                    // the list is rebuilt by the edit: let this handler finish first
+                    onReleased: (m) => {
+                        const uid = modelData.uid, to = chain.gap
+                        if (m.button === Qt.RightButton) Qt.callLater(() => Mixer.showEffectMenu(uid))
+                        else if (moving) Qt.callLater(() => Mixer.placeEffect(uid, to))
+                        moving = false
+                        chain.gap = -1
+                    }
+                    onCanceled: { moving = false; chain.gap = -1 }
+                }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 8

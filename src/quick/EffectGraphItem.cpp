@@ -1,6 +1,7 @@
 #include "EffectGraphItem.h"
 #include "Hints.h"
 #include "core/App.h"
+#include "ui/ParamMenu.h"
 #include "ui/Theme.h"
 #include "ui/widgets/Meter.h"
 
@@ -306,9 +307,7 @@ void EffectGraphItem::wheelEvent(QWheelEvent* e) {
 void EffectGraphItem::showMenu(int band) {
     QMenu m;
     auto automate = [&](int param) {
-        if (param < 0) return;
-        const QString id = m_prefix + QString::number(param);
-        m.addAction(QStringLiteral("Automate %1").arg((*m_infos)[size_t(param)].name.toLower()), [id] { App::get().createAutomation(id); });
+        if (param >= 0) addParamActions(*m.addMenu(QStringLiteral("Move %1").arg((*m_infos)[size_t(param)].name.toLower())), m_prefix + QString::number(param));
     };
     if (m_graph->kind == EffectGraph::Kind::Dynamics) {
         automate(band == Threshold ? m_graph->threshold : m_graph->ratio);
@@ -361,7 +360,7 @@ void EffectGraphItem::hoverMoveEvent(QHoverEvent* e) {
     QRectF part = QRectF(0, 0, width(), height());
     if (m_graph->kind == EffectGraph::Kind::Eq) {
         if (at >= 0) hint = m_graph->bands[size_t(at)].q >= 0 ? QStringLiteral("EQ band\nDrag it: left or right for the frequency, up or down for the volume. Wheel: wider or narrower. Double-click: flat. Right-click: more")
-                                                                 : QStringLiteral("EQ band\nDrag it: left or right for the frequency, up or down for the volume. Double-click: flat. Right-click: automate");
+                                                                 : QStringLiteral("EQ band\nDrag it: left or right for the frequency, up or down for the volume. Double-click: flat. Right-click: automation, LFO, macros, MIDI");
         else hint = canAdd() ? QStringLiteral("Equalizer\nLow notes on the left, high ones on the right. Up makes them louder, down quieter. Double-click to add a band")
                              : QStringLiteral("Equalizer\nLow notes on the left, high ones on the right. Drag a point up to make them louder, down to make them quieter");
     } else if (at >= 0) {

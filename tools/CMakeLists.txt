@@ -16,13 +16,13 @@ else()
     target_compile_options(hs_miniz PRIVATE -w)
 endif()
 
-add_library(hs_install STATIC common/Zip.cpp common/WinInstall.cpp)
+add_library(hs_install STATIC common/Zip.cpp common/Release.cpp common/WinInstall.cpp)
 target_link_libraries(hs_install PUBLIC Qt6::Core hs_miniz)
 if(WIN32)
     target_link_libraries(hs_install PUBLIC ole32 shell32 uuid)
 endif()
 
-set(_tool_resources ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png ${CMAKE_SOURCE_DIR}/resources/icons/logo-light.png)
+set(_tool_resources ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png ${CMAKE_SOURCE_DIR}/resources/icons/banner-light.png)
 
 # --- Launcher / updater -----------------------------------------------------
 qt_add_executable(HalfstarLauncher WIN32 launcher/main.cpp $<$<BOOL:${WIN32}>:${HALFSTAR_RC}>)

@@ -195,7 +195,7 @@ dl.meta dt:nth-last-of-type(1), dl.meta dd:last-of-type { border-bottom: 0; }
 footer.site { border-top: 1px solid var(--rule); padding: 26px 0 40px; font-size: 13px; color: var(--mute); }
 footer.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
 footer.site a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-footer.site .star { width: 20px; height: auto; }
+footer.site .mascot { width: 28px; height: auto; }
 
 @media (max-width: 680px) {
   h1, .hero h1 { font-size: 28px; }

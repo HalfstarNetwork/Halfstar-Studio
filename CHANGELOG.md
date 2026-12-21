@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Halfstar Wave: a wavetable synth. Ten tables that change shape while they play, two oscillators with unison, filter and drive, and four movements driven by LFOs, an envelope, the velocity or chance; the waves are drawn, and dragged, above the knobs; sixteen presets
 - Graphs in the effects of the Mixer: the curve of an EQ over the live spectrum, with points to drag; the curve of the Compressor, and how much it and the Limiter turn the sound down
 - Parametric EQ: eight bands (bells, shelves, notches, cuts up to 48 dB per octave), on both sides, the middle or the sides
+- Chain of effects: drag an effect to another place, copy it to another track, duplicate or reset it (right-click); A/B keeps two settings of an effect and goes from one to the other
 - The sidechain of an effect is chosen in the list of tracks, by name
 - Vocoder: a synth takes the words of a voice on another track
 - Noise Gate: silence between the words and the hits, or a sound opened by the rhythm of another track
@@ -40,6 +41,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
 
 ### Changed
+- Launcher: the installed version opens at once if you want (Open now, Update later), and a slow or missing connection no longer keeps you waiting; the download shows its size
+- New mascot: the icon, the launcher, the installer and the start-up screen, now without a window around it
 - A duplicated track keeps its LFOs and macros
 - Settings of effects and instruments take less room: knobs together, lists together
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
@@ -49,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Loops stretched to the tempo of the project, or transposed, played 60 ms late and lost their end
 - Sounds that are no longer used leave the memory
+- Launcher: a damaged download is refused, and a computer that stops during an update keeps the previous version
 - VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved
 - VST3 plugins: their window had the wrong size when Windows scales the display, and could be stretched when the plugin does not allow it
 - VST3 plugins: a new latency, or another program chosen in the plugin, is taken into account
