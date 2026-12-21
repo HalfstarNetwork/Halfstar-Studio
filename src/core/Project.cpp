@@ -227,7 +227,7 @@ void Project::removeTrack(int id) {
 Clip& Project::addNoteClip(int trackId, int start, int length, int patternLength) {
     Pattern p;
     p.id = newId();
-    p.length = patternLength > 0 ? patternLength : length;
+    p.length = std::max(TICKS_PER_STEP, patternLength > 0 ? patternLength : length);   // a pattern is a step at least
     patterns.push_back(p);
     Clip c;
     c.id = newId();
