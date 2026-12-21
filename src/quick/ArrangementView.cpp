@@ -864,6 +864,7 @@ void ArrangementView::canvasRelease(QMouseEvent*) {
 void ArrangementView::canvasDoubleClick(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
+    if (pt.y() < scrollY + SECTION_H) return;
     if (pt.y() < scrollY + RULER_H) {
         // Double-click the ruler: toggle looping
         { auto g = a.project().lock(); a.project().looping = !a.project().looping; }
