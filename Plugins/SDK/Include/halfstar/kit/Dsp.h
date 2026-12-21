@@ -21,6 +21,19 @@ inline void panGains(float pan, float& l, float& r) {
 }
 inline float softClip(float x) { return std::tanh(x); }
 
+// Sine of a phase in turns (1.0 = one cycle), from a table: several times faster than std::sin
+inline float fastSine(float turns) {
+    constexpr int size = 2048;
+    static const std::vector<float> table = [] {
+        std::vector<float> t(size + 1);
+        for (int i = 0; i <= size; ++i) t[size_t(i)] = std::sin(TWO_PI * float(i) / float(size));
+        return t;
+    }();
+    const float x = (turns - std::floor(turns)) * float(size);
+    const int i = std::min(int(x), size - 1);
+    return table[size_t(i)] + (table[size_t(i + 1)] - table[size_t(i)]) * (x - float(i));
+}
+
 // Fast pseudo-random generator (noise)
 struct Rng {
     uint32_t s = 0x12345678u;

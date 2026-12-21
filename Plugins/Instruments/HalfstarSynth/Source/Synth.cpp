@@ -129,9 +129,16 @@ void SynthInstrument::render(float* L, float* R, int n) {
 
     for (auto& v : m_voices) {
         if (!v.active) continue;
+        // Pitches are refreshed every 16 samples: inaudible, and most of the cost of a unison voice
+        double dt1[MAX_UNI] = {}, dt2[MAX_UNI] = {}, dtSub = 0;
         for (int i = 0; i < n; ++i) {
             v.curKey = v.targetKey + (v.curKey - v.targetKey) * glideCoef;
             if ((i & 15) == 0) {
+                for (int u = 0; u < uni; ++u) {
+                    dt1[u] = midiToHz(v.curKey + uniDet[u] / 100.f) / m_sr;
+                    dt2[u] = midiToHz(v.curKey + p[Osc2Semi] + uniDet[u] / 100.f * 0.7f + det / 200.f) / m_sr;
+                }
+                dtSub = midiToHz(v.curKey - 12) / m_sr;
                 float fe = v.fenv.value;
                 float cut = p[Cutoff] * std::pow(2.f, p[FilterEnv] * fe * 6.f) * (0.6f + 0.4f * v.vel);
                 v.filt[0].set(m_sr, cut, p[Resonance]);
@@ -142,16 +149,14 @@ void SynthInstrument::render(float* L, float* R, int n) {
             if (!v.amp.active()) { v.active = false; break; }
             float l = 0, r = 0;
             for (int u = 0; u < uni; ++u) {
-                double dt1 = midiToHz(v.curKey + uniDet[u] / 100.f) / m_sr;
-                double dt2 = midiToHz(v.curKey + p[Osc2Semi] + uniDet[u] / 100.f * 0.7f + det / 200.f) / m_sr;
-                float s = v.osc1[u].next(w1, dt1, v.tri1[u]) * (1.f - mix2 * 0.5f)
-                        + v.osc2[u].next(w2, dt2, v.tri2[u]) * mix2;
+                float s = v.osc1[u].next(w1, dt1[u], v.tri1[u]) * (1.f - mix2 * 0.5f);
+                if (mix2 > 0.f) s += v.osc2[u].next(w2, dt2[u], v.tri2[u]) * mix2;
                 l += s * uniPanL[u];
                 r += s * uniPanR[u];
             }
             l *= uniNorm; r *= uniNorm;
             if (subAmt > 0) {
-                float s = v.sub.next(3, midiToHz(v.curKey - 12) / m_sr, v.subTri) * subAmt;
+                float s = v.sub.next(3, dtSub, v.subTri) * subAmt;
                 l += s; r += s;
             }
             if (noiseAmt > 0) { float s = m_rng.next() * noiseAmt * 0.5f; l += s; r += s; }
