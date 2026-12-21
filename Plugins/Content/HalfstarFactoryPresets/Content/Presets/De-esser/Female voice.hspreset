@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "De-esser",
+    "name": "Female voice",
+    "type": "Effect",
+    "values": {
+        "Frequency": 6500.0,
+        "Threshold": -32.0,
+        "Range": 8.0
+    }
+}

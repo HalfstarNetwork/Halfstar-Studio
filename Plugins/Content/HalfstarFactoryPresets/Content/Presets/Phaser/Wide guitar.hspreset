@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Phaser",
+    "name": "Wide guitar",
+    "type": "Effect",
+    "values": {
+        "Type": 3.0,
+        "Rate": 0.25,
+        "Depth": 0.35,
+        "Centre": 350.0,
+        "Feedback": 0.1,
+        "Stereo": 0.8,
+        "Mix": 0.4
+    }
+}

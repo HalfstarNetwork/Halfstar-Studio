@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Tremolo",
+    "name": "Auto-pan 1-4",
+    "type": "Effect",
+    "values": {
+        "Shape": 0.0,
+        "Sync": 6.0,
+        "Depth": 0.7,
+        "Auto-pan": 1.0
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Transient",
+    "name": "Short and dry",
+    "type": "Effect",
+    "values": {
+        "Attack": 0.2,
+        "Sustain": -0.8,
+        "Speed": 20.0
+    }
+}
