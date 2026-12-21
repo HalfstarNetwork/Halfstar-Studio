@@ -106,10 +106,12 @@ target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Qui
 
 # Qt Quick interface (qml/): module "Halfstar.Ui"
 file(GLOB HALFSTAR_QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml)
+# QML of the plugins: in the same folder as ours once built. Not compiled ahead of time: Qt would put
+# the compiled files under a "../" folder, which Ninja cannot create on Windows.
 get_property(_module_qml GLOBAL PROPERTY HALFSTAR_MODULE_QML)
 foreach(_file IN LISTS _module_qml)
     get_filename_component(_name ${_file} NAME)
-    set_source_files_properties(${_file} PROPERTIES QT_RESOURCE_ALIAS qml/${_name})
+    set_source_files_properties(${_file} PROPERTIES QT_RESOURCE_ALIAS qml/${_name} QT_QML_SKIP_CACHEGEN TRUE QT_QML_SKIP_QMLLINT TRUE)
 endforeach()
 qt_add_qml_module(HalfstarStudio
     URI Halfstar.Ui
