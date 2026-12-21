@@ -1,0 +1,136 @@
+#pragma once
+// Custom-painted controls and models for the Qt Quick interface.
+#include "core/Params.h"
+
+#include <QAbstractListModel>
+#include <QPoint>
+#include <QQuickPaintedItem>
+
+namespace halfstar {
+
+// ---------------------------------------------------------------------------
+// Rotary knob bound to a parameter ("tr/3/pan", "fx/2/7/0"...)
+// ---------------------------------------------------------------------------
+class KnobItem : public QQuickPaintedItem {
+    Q_OBJECT
+    Q_PROPERTY(QString paramId READ paramId WRITE setParamId NOTIFY paramIdChanged)
+    Q_PROPERTY(QString label READ label WRITE setLabel NOTIFY labelChanged)
+    Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
+    Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)
+public:
+    explicit KnobItem(QQuickItem* parent = nullptr);
+    QString paramId() const { return m_paramId; }
+    void setParamId(const QString& id);
+    QString label() const { return m_label; }
+    void setLabel(const QString& l) { m_customLabel = l; m_label = l; update(); emit labelChanged(); }
+    bool compact() const { return m_compact; }
+    void setCompact(bool c);
+    QColor color() const { return m_color; }
+    void setColor(const QColor& c) { m_color = c; update(); emit colorChanged(); }
+    void paint(QPainter* p) override;
+
+signals:
+    void paramIdChanged();
+    void labelChanged();
+    void compactChanged();
+    void colorChanged();
+
+protected:
+    void mousePressEvent(QMouseEvent* e) override;
+    void mouseMoveEvent(QMouseEvent* e) override;
+    void mouseReleaseEvent(QMouseEvent* e) override;
+    void mouseDoubleClickEvent(QMouseEvent* e) override;
+    void wheelEvent(QWheelEvent* e) override;
+
+private:
+    float norm() const { return m_info.toNorm(m_value); }
+    void setNorm(float n);
+    void refresh();
+    void write();
+    void reset();
+    QString m_paramId, m_label, m_customLabel;
+    ParamInfo m_info;
+    float m_value = 0.f;
+    bool m_compact = false;
+    bool m_dragging = false;
+    QPointF m_last;
+    float m_dragNorm = 0.f;
+    QColor m_color;
+};
+
+// ---------------------------------------------------------------------------
+// Console fader of a track, with its dB scale and stereo meter
+// ---------------------------------------------------------------------------
+class FaderItem : public QQuickPaintedItem {
+    Q_OBJECT
+    Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY trackIdChanged)
+    Q_PROPERTY(QString readout READ readout NOTIFY readoutChanged)
+public:
+    explicit FaderItem(QQuickItem* parent = nullptr);
+    int trackId() const { return m_track; }
+    void setTrackId(int id);
+    QString readout() const;
+    void paint(QPainter* p) override;
+
+signals:
+    void trackIdChanged();
+    void readoutChanged();
+
+protected:
+    void mousePressEvent(QMouseEvent* e) override;
+    void mouseMoveEvent(QMouseEvent* e) override;
+    void mouseReleaseEvent(QMouseEvent* e) override;
+    void mouseDoubleClickEvent(QMouseEvent* e) override;
+    void wheelEvent(QWheelEvent* e) override;
+
+private:
+    void setGain(float g, bool write);
+    void readGain();
+    QRectF travel() const;
+    float yForPos(float p) const;
+    float posForY(float y) const;
+    int m_track = -1;
+    float m_gain = 1.f;
+    bool m_drag = false;
+    float m_grabOffset = 0, m_lastY = 0;
+    float m_level[2] = { 0, 0 }, m_hold[2] = { 0, 0 };
+    int m_holdAge[2] = { 0, 0 };
+};
+
+// ---------------------------------------------------------------------------
+// The tracks of the project (sequencer rows, arrangement lanes, mixer strips)
+// ---------------------------------------------------------------------------
+class TrackListModel : public QAbstractListModel {
+    Q_OBJECT
+    Q_PROPERTY(bool includeMaster READ includeMaster WRITE setIncludeMaster NOTIFY includeMasterChanged)
+    Q_PROPERTY(int count READ count NOTIFY countChanged)
+public:
+    enum Role { IdRole = Qt::UserRole + 1, NameRole, ColorRole, KindRole, KindLabelRole, NumberRole, MutedRole, SoloRole,
+                SelectedRole, IsMasterRole, IsInstrumentRole };
+    explicit TrackListModel(QObject* parent = nullptr);
+    int rowCount(const QModelIndex& = {}) const override { return int(m_rows.size()); }
+    QVariant data(const QModelIndex& index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    bool includeMaster() const { return m_master; }
+    void setIncludeMaster(bool on) { if (on == m_master) return; m_master = on; reload(); emit includeMasterChanged(); }
+    int count() const { return int(m_rows.size()); }
+
+    Q_INVOKABLE void select(int trackId);
+    Q_INVOKABLE void setMuted(int trackId, bool on);
+    Q_INVOKABLE void setSolo(int trackId, bool on);
+    Q_INVOKABLE void showMenu(int trackId);          // context menu at the cursor
+    Q_INVOKABLE void showAddMenu();                  // "add track" menu at the cursor
+    Q_INVOKABLE void openInstrument(int trackId);
+
+signals:
+    void includeMasterChanged();
+    void countChanged();
+
+private:
+    struct Row { int id; QString name; QColor color; int kind; QString kindLabel; int number; bool muted, solo, master, instrument; };
+    void reload();
+    std::vector<Row> m_rows;
+    bool m_master = false;
+};
+
+} // namespace halfstar

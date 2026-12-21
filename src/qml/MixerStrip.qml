@@ -1,0 +1,91 @@
+// A console strip: colour band, name, pan, fader + meter, readout, Mute / Solo
+import QtQuick
+import QtQuick.Controls.Basic as T
+import QtQuick.Layouts
+import Halfstar.Core
+
+Rectangle {
+    id: strip
+    signal clicked()
+    signal menuRequested()
+    signal muteToggled(bool on)
+    signal soloToggled(bool on)
+    width: model.isMaster ? 84 : 76
+    color: model.selected ? (Theme.dark ? Qt.lighter(Theme.panel, 1.12) : Qt.darker(Theme.panel, 1.04)) : Theme.panel
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: (m) => { strip.clicked(); if (m.button === Qt.RightButton) strip.menuRequested() }
+        onDoubleClicked: if (model.isInstrument) tracks.openInstrument(model.trackId)
+    }
+
+    Rectangle { width: parent.width; height: 4; color: model.isMaster ? Theme.textDim : model.trackColor }
+    Rectangle { visible: model.selected; anchors.bottom: parent.bottom; width: parent.width; height: 2; color: Theme.accent }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.topMargin: 10
+        anchors.bottomMargin: 6
+        anchors.leftMargin: 4
+        anchors.rightMargin: 4
+        spacing: 5
+
+        Text {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: model.name
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.fontSize
+            font.weight: Font.DemiBold
+            color: Theme.text
+        }
+        Text {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: model.kindLabel
+            elide: Text.ElideRight
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.fontSize - 2
+            color: Theme.textDim
+        }
+        Knob {
+            Layout.alignment: Qt.AlignHCenter
+            compact: true
+            paramId: "tr/" + model.trackId + "/pan"
+            label: "Pan"
+        }
+        Fader {
+            id: fader
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            trackId: model.trackId
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.leftMargin: 6
+            Layout.rightMargin: 6
+            implicitHeight: 18
+            radius: 4
+            color: Theme.field
+            border.width: 1
+            border.color: Theme.border
+            Text { anchors.centerIn: parent; text: fader.readout; font.family: Theme.monoFamily; font.pointSize: Theme.fontSize - 1.5; color: Theme.text }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 3
+            StripToggle { Layout.fillWidth: true; text: "M"; checked: model.muted; onColor: "#ffb340"; onTextColor: "#1d1d1f"; tip: "Mute"; onToggled: strip.muteToggled(checked) }
+            StripToggle { Layout.fillWidth: true; visible: !model.isMaster; text: "S"; checked: model.solo; onColor: Theme.accent; tip: "Solo"; onToggled: strip.soloToggled(checked) }
+        }
+        Text {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            text: model.isMaster ? "Master" : model.number
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.fontSize - 2
+            color: Theme.textDim
+        }
+    }
+}

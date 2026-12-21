@@ -145,6 +145,6 @@ Item {
     Component { id: arrangementPanel; PanelPlaceholder { title: "Arrangement" } }
     Component { id: sequencerPanel; PanelPlaceholder { title: "Sequencer" } }
     Component { id: pianoRollPanel; PanelPlaceholder { title: "Piano roll" } }
-    Component { id: mixerPanel; PanelPlaceholder { title: "Mixer" } }
+    Component { id: mixerPanel; MixerPanel {} }
     Component { id: instrumentPanel; PanelPlaceholder { title: "Instrument" } }
 }

@@ -1,0 +1,422 @@
+#include "Items.h"
+#include "core/App.h"
+#include "ui/Theme.h"
+#include "ui/TrackActions.h"
+#include "ui/widgets/Meter.h"
+
+#include <QCursor>
+#include <QMenu>
+#include <QPainter>
+#include <QToolTip>
+#include <cmath>
+
+namespace halfstar {
+
+// ===========================================================================
+// KnobItem
+// ===========================================================================
+KnobItem::KnobItem(QQuickItem* parent) : QQuickPaintedItem(parent) {
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
+    setAntialiasing(true);
+    setImplicitSize(64, 66);
+    setCursor(Qt::SizeVerCursor);
+    connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
+    connect(&App::get(), &App::projectChanged, this, &KnobItem::refresh);
+    connect(&UiClock::instance(), &UiClock::tick, this, &KnobItem::refresh);   // follows automation
+}
+
+void KnobItem::setParamId(const QString& id) {
+    if (id == m_paramId) return;
+    m_paramId = id;
+    auto& p = App::get().project();
+    {
+        auto g = p.lock();
+        ParamRef r = resolveParam(p, id);
+        if (r.valid()) {
+            m_info = r.info;
+            m_value = *r.value;
+            m_label = m_customLabel.isEmpty() ? r.info.name : m_customLabel;
+        }
+    }
+
+    update();
+    emit paramIdChanged();
+    emit labelChanged();
+}
+
+void KnobItem::setCompact(bool c) {
+    m_compact = c;
+    setImplicitSize(c ? 28 : 64, c ? 28 : 66);
+    update();
+    emit compactChanged();
+}
+
+void KnobItem::refresh() {
+    if (m_paramId.isEmpty() || m_dragging) return;
+    auto& p = App::get().project();
+    auto g = p.lock();
+    ParamRef r = resolveParam(p, m_paramId);
+    if (r.valid() && *r.value != m_value) { m_value = *r.value; update(); }
+}
+
+void KnobItem::write() {
+    if (m_paramId.isEmpty()) return;
+    auto& p = App::get().project();
+    auto g = p.lock();
+    ParamRef r = resolveParam(p, m_paramId);
+    if (r.valid()) *r.value = m_value;
+}
+
+void KnobItem::setNorm(float n) {
+    const float v = m_info.toValue(std::clamp(n, 0.f, 1.f));
+    if (v == m_value) return;
+    m_value = v;
+    write();
+    update();
+}
+
+void KnobItem::reset() {
+    m_value = m_info.def;
+    write();
+    update();
+    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Reset %1").arg(m_label));
+}
+
+void KnobItem::paint(QPainter* p) {
+    const auto& t = Theme::c();
+    p->setRenderHint(QPainter::Antialiasing);
+    const QColor col = m_color.isValid() ? m_color : t.accent;
+    const qreal w = width(), h = height();
+    const qreal d = m_compact ? std::min(w, h) - 2 : std::min(w - 22, 36.0);
+    const QRectF r((w - d) / 2.0, m_compact ? (h - d) / 2.0 : 4.0, d, d);
+    const float startA = 225.f, span = -270.f;
+    const bool bipolar = m_info.min < 0 && m_info.max > 0;
+    const float n = norm();
+    p->setPen(QPen(t.dark ? t.border.lighter(125) : t.border.darker(105), m_compact ? 2.5 : 3, Qt::SolidLine, Qt::RoundCap));
+    p->drawArc(r.adjusted(3, 3, -3, -3), int(startA * 16), int(span * 16));
+    p->setPen(QPen(col, m_compact ? 2.5 : 3, Qt::SolidLine, Qt::RoundCap));
+    const float from = bipolar ? 0.5f : 0.f;
+    p->drawArc(r.adjusted(3, 3, -3, -3), int((startA + span * from) * 16), int(span * (n - from) * 16));
+    const QRectF body = r.adjusted(d * 0.2, d * 0.2, -d * 0.2, -d * 0.2);
+    p->setPen(QPen(t.dark ? QColor(0, 0, 0, 90) : QColor(0, 0, 0, 40), 1));
+    p->setBrush(t.dark ? t.control.lighter(112) : QColor(255, 255, 255));
+    p->drawEllipse(body);
+    const float a = (startA + span * n) * float(M_PI) / 180.f;
+    const QPointF c = body.center();
+    const float rr = float(body.width()) * 0.42f;
+    p->setPen(QPen(t.text, 1.6, Qt::SolidLine, Qt::RoundCap));
+    p->drawLine(c + QPointF(std::cos(a) * rr * 0.35, -std::sin(a) * rr * 0.35), c + QPointF(std::cos(a) * rr, -std::sin(a) * rr));
+    if (!m_compact) {
+        p->setPen(m_dragging ? t.text : t.textDim);
+        QFont f = Theme::uiFont(7.5);
+        p->setFont(f);
+        const QString txt = m_dragging ? m_info.format(m_value) : m_label;
+        p->drawText(QRectF(0, r.bottom() + 2, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
+                    QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
+    }
+}
+
+void KnobItem::mousePressEvent(QMouseEvent* e) {
+    if (e->button() == Qt::RightButton) {
+        QMenu m;
+        m.addAction(QStringLiteral("Reset to default"), [this] { reset(); });
+        if (!m_paramId.isEmpty()) {
+            m.addSeparator();
+            const QString id = m_paramId;
+            m.addAction(QStringLiteral("Create automation clip"), [id] { App::get().createAutomation(id); });
+        }
+        m.exec(QCursor::pos());
+        return;
+    }
+    m_dragging = true;
+    m_last = e->globalPosition();
+    m_dragNorm = norm();
+    update();
+}
+
+void KnobItem::mouseMoveEvent(QMouseEvent* e) {
+    if (!m_dragging) return;
+    const QPointF gp = e->globalPosition();
+    const qreal dy = m_last.y() - gp.y();
+    m_last = gp;
+    const float speed = (e->modifiers() & Qt::ShiftModifier) ? 0.0015f : 0.006f;
+    m_dragNorm = std::clamp(m_dragNorm + float(dy) * speed, 0.f, 1.f);
+    setNorm(m_dragNorm);
+    QToolTip::showText(gp.toPoint() + QPoint(12, 0), m_label + QStringLiteral(" : ") + m_info.format(m_value));
+}
+
+void KnobItem::mouseReleaseEvent(QMouseEvent*) {
+    if (!m_dragging) return;
+    m_dragging = false;
+    update();
+    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Adjust %1").arg(m_label));
+}
+
+void KnobItem::mouseDoubleClickEvent(QMouseEvent*) { reset(); }
+
+void KnobItem::wheelEvent(QWheelEvent* e) {
+    const float step = (e->angleDelta().y() > 0 ? 1.f : -1.f) *
+                       ((m_info.kind == ParamKind::Int) ? 1.f / std::max(1.f, m_info.max - m_info.min) : 0.02f);
+    setNorm(norm() + step);
+    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Adjust %1").arg(m_label));
+    e->accept();
+}
+
+// ===========================================================================
+// FaderItem — fader law: position (0..1) ↔ dB, top of the travel is +3 dB
+// ===========================================================================
+static const float kPos[] = { 0.f, 0.07f, 0.22f, 0.40f, 0.58f, 0.74f, 0.89f, 1.f };
+static const float kDb[] = { -90.f, -60.f, -36.f, -24.f, -12.f, -6.f, 0.f, 3.f };
+static constexpr int kPoints = 8;
+
+static float posToDb(float p) {
+    p = std::clamp(p, 0.f, 1.f);
+    for (int i = 1; i < kPoints; ++i)
+        if (p <= kPos[i]) return kDb[i - 1] + (p - kPos[i - 1]) / (kPos[i] - kPos[i - 1]) * (kDb[i] - kDb[i - 1]);
+    return 3.f;
+}
+static float dbToPos(float db) {
+    db = std::clamp(db, -90.f, 3.f);
+    for (int i = 1; i < kPoints; ++i)
+        if (db <= kDb[i]) return kPos[i - 1] + (db - kDb[i - 1]) / (kDb[i] - kDb[i - 1]) * (kPos[i] - kPos[i - 1]);
+    return 1.f;
+}
+static float gainToPos(float g) { return g <= 1e-5f ? 0.f : dbToPos(20.f * std::log10(g)); }
+static float posToGain(float p) { return p <= 0.001f ? 0.f : std::pow(10.f, posToDb(p) / 20.f); }
+// The engine's gain is volume² × 1.4125 (+3 dB at the top)
+static float volumeToGain(float v) { return v * v * 1.4125f; }
+static float gainToVolume(float g) { return std::sqrt(std::max(0.f, g) / 1.4125f); }
+
+FaderItem::FaderItem(QQuickItem* parent) : QQuickPaintedItem(parent) {
+    setAcceptedMouseButtons(Qt::LeftButton);
+    setAntialiasing(true);
+    setImplicitSize(56, 220);
+    setCursor(Qt::PointingHandCursor);
+
+    connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
+    connect(&App::get(), &App::projectChanged, this, &FaderItem::readGain);
+    connect(&UiClock::instance(), &UiClock::tick, this, [this] {
+        if (m_track < 0 || !isVisible()) return;
+        bool changed = false;
+        for (int c = 0; c < 2; ++c) {
+            const float peak = App::get().engine().trackPeak(m_track, c);
+            const float lv = peak <= 1e-5f ? 0.f : dbToPos(std::min(20.f * std::log10(peak), 3.f));
+            const float nl = lv > m_level[c] ? lv : std::max(lv, m_level[c] - 0.025f);
+            if (std::abs(nl - m_level[c]) > 0.001f) changed = true;
+            m_level[c] = nl;
+            if (nl >= m_hold[c]) { m_hold[c] = nl; m_holdAge[c] = 0; }
+            else if (++m_holdAge[c] > 40) { m_hold[c] = std::max(0.f, m_hold[c] - 0.015f); changed = true; }
+        }
+        if (changed) update();
+    });
+}
+
+void FaderItem::setTrackId(int id) {
+    if (id == m_track) return;
+    m_track = id;
+    readGain();
+    emit trackIdChanged();
+}
+
+void FaderItem::readGain() {
+    if (m_drag || m_track < 0) return;
+    float v = 0.8f;
+    {
+        auto& p = App::get().project();
+        auto g = p.lock();
+        if (const Track* t = p.track(m_track)) v = t->volume;
+    }
+    const float g = volumeToGain(v);
+    if (std::abs(g - m_gain) > 1e-6f) { m_gain = g; update(); emit readoutChanged(); }
+}
+
+void FaderItem::setGain(float g, bool writeIt) {
+    m_gain = std::clamp(g, 0.f, 1.4125f);
+    if (writeIt) {
+        auto& a = App::get();
+        auto lock = a.project().lock();
+        if (Track* t = a.project().track(m_track)) t->volume = gainToVolume(m_gain);
+    }
+    update();
+    emit readoutChanged();
+}
+
+QString FaderItem::readout() const {
+    if (m_gain <= 1e-5f) return QStringLiteral("-inf");
+    return QString::number(20.f * std::log10(m_gain), 'f', 1);
+}
+
+QRectF FaderItem::travel() const { return QRectF(0, 10, width(), height() - 20); }
+float FaderItem::yForPos(float p) const { const QRectF t = travel(); return float(t.bottom() - p * t.height()); }
+float FaderItem::posForY(float y) const { const QRectF t = travel(); return std::clamp(float((t.bottom() - y) / t.height()), 0.f, 1.f); }
+
+void FaderItem::paint(QPainter* p) {
+    const auto& t = Theme::c();
+    const qreal w = width();
+    const qreal slotX = std::round(w * 0.46);
+    const qreal meterX = slotX + 15;
+    const qreal meterW = 4;
+    const QRectF tr = travel();
+    const QColor well = t.dark ? QColor(0x1b, 0x1c, 0x1f) : QColor(0xd4, 0xd6, 0xdc);
+
+    // dB scale
+    QFont f = Theme::uiFont(7);
+    p->setFont(f);
+    for (int db : { 3, 0, -6, -12, -24, -36, -60 }) {
+        const qreal y = yForPos(dbToPos(float(db)));
+        p->setPen(t.textDim);
+        p->drawText(QRectF(0, y - 6, slotX - 15, 12), Qt::AlignRight | Qt::AlignVCenter,
+                    db > 0 ? QStringLiteral("+%1").arg(db) : QString::number(std::abs(db)));
+        p->setPen(t.border);
+        p->drawLine(QPointF(slotX - 13, y), QPointF(slotX - 11, y));
+    }
+    // slot
+    p->setRenderHint(QPainter::Antialiasing, false);
+    p->fillRect(QRectF(slotX - 1, tr.top(), 3, tr.height() + 1), well);
+    // meters
+    const float clip = dbToPos(0.f), amber = dbToPos(-6.f);
+    for (int c = 0; c < 2; ++c) {
+        const QRectF bar(meterX + c * (meterW + 1), tr.top(), meterW, tr.height() + 1);
+        p->fillRect(bar, well);
+        if (m_level[c] > 0.f) {
+            const qreal top = yForPos(m_level[c]);
+            const qreal yAmber = yForPos(amber), yClip = yForPos(clip);
+            p->fillRect(QRectF(bar.left(), std::max(top, yAmber), meterW, bar.bottom() - std::max(top, yAmber)), t.meterLow);
+            if (top < yAmber) p->fillRect(QRectF(bar.left(), std::max(top, yClip), meterW, yAmber - std::max(top, yClip)), t.meterMid);
+            if (top < yClip) p->fillRect(QRectF(bar.left(), top, meterW, yClip - top), t.meterHigh);
+        }
+        if (m_hold[c] > 0.f) p->fillRect(QRectF(bar.left(), yForPos(m_hold[c]), meterW, 1), m_hold[c] >= clip ? t.meterHigh : t.textDim);
+    }
+    // cap
+    p->setRenderHint(QPainter::Antialiasing, true);
+    const qreal cy = yForPos(gainToPos(m_gain));
+    const QRectF cap(slotX - 10.5, cy - 9.5, 22, 19);
+    p->setPen(QPen(t.dark ? QColor(0x15, 0x16, 0x18) : QColor(0xa6, 0xaa, 0xb3), 1));
+    p->setBrush(t.dark ? QColor(0xc9, 0xcb, 0xd0) : QColor(0xfd, 0xfd, 0xfe));
+    p->drawRoundedRect(cap, 3, 3);
+    p->setPen(QPen(t.dark ? QColor(0x2a, 0x2b, 0x2f) : QColor(0x55, 0x58, 0x60), 1));
+    p->drawLine(QPointF(cap.left() + 3, cy), QPointF(cap.right() - 3, cy));
+}
+
+void FaderItem::mousePressEvent(QMouseEvent* e) {
+    const float cy = yForPos(gainToPos(m_gain));
+    const float y = float(e->position().y());
+    m_lastY = y;
+    m_drag = true;
+    if (std::abs(y - cy) <= 10) m_grabOffset = y - cy;
+    else { m_grabOffset = 0; setGain(posToGain(posForY(y)), true); }
+}
+
+void FaderItem::mouseMoveEvent(QMouseEvent* e) {
+    if (!m_drag) return;
+    const float y = float(e->position().y());
+    float pos;
+    if (e->modifiers() & Qt::ControlModifier) pos = gainToPos(m_gain) - (y - m_lastY) * 0.2f / float(std::max(1.0, travel().height()));
+    else pos = posForY(y - m_grabOffset);
+    m_lastY = y;
+    setGain(posToGain(pos), true);
+    QToolTip::showText(e->globalPosition().toPoint(), readout() + QStringLiteral(" dB"));
+}
+
+void FaderItem::mouseReleaseEvent(QMouseEvent*) {
+    if (!m_drag) return;
+    m_drag = false;
+    App::get().commit(QStringLiteral("Volume"));
+}
+
+void FaderItem::mouseDoubleClickEvent(QMouseEvent*) {
+    setGain(volumeToGain(0.8f), true);
+    App::get().commit(QStringLiteral("Volume"));
+}
+
+void FaderItem::wheelEvent(QWheelEvent* e) {
+    const float step = (e->modifiers() & Qt::ControlModifier) ? 0.005f : 0.02f;
+    setGain(posToGain(std::clamp(gainToPos(m_gain) + (e->angleDelta().y() > 0 ? step : -step), 0.f, 1.f)), true);
+    App::get().commit(QStringLiteral("Volume"));
+    e->accept();
+}
+
+// ===========================================================================
+// TrackListModel
+// ===========================================================================
+TrackListModel::TrackListModel(QObject* parent) : QAbstractListModel(parent) {
+    auto& a = App::get();
+    connect(&a, &App::projectChanged, this, &TrackListModel::reload);
+    connect(&a, &App::trackSelected, this, [this] {
+        if (!m_rows.empty()) emit dataChanged(index(0), index(int(m_rows.size()) - 1), { SelectedRole });
+    });
+    reload();
+}
+
+void TrackListModel::reload() {
+    std::vector<Row> rows;
+    {
+        auto& p = App::get().project();
+        auto g = p.lock();
+        int n = 0;
+        for (auto& t : p.tracks)
+            rows.push_back({ t.id, t.name, t.color, int(t.kind), trackKindLabel(t), ++n, t.muted, t.solo, false, t.isInstrument() });
+        if (m_master)
+            rows.push_back({ MASTER_ID, QStringLiteral("Master"), QColor(), int(TrackKind::Bus), QStringLiteral("Master"), 0,
+                             p.master.muted, false, true, false });
+    }
+    // same tracks: update in place, otherwise reset
+    bool same = rows.size() == m_rows.size();
+    for (size_t i = 0; same && i < rows.size(); ++i) same = rows[i].id == m_rows[i].id;
+    if (same) {
+        m_rows = std::move(rows);
+        if (!m_rows.empty()) emit dataChanged(index(0), index(int(m_rows.size()) - 1));
+        return;
+    }
+    beginResetModel();
+    m_rows = std::move(rows);
+    endResetModel();
+    emit countChanged();
+}
+
+QVariant TrackListModel::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.row() >= int(m_rows.size())) return {};
+    const Row& r = m_rows[size_t(index.row())];
+    switch (role) {
+    case IdRole: return r.id;
+    case NameRole: return r.name;
+    case ColorRole: return r.color;
+    case KindRole: return r.kind;
+    case KindLabelRole: return r.kindLabel;
+    case NumberRole: return r.number;
+    case MutedRole: return r.muted;
+    case SoloRole: return r.solo;
+    case SelectedRole: return App::get().selectedTrack() == r.id;
+    case IsMasterRole: return r.master;
+    case IsInstrumentRole: return r.instrument;
+    default: return {};
+    }
+}
+
+QHash<int, QByteArray> TrackListModel::roleNames() const {
+    return { { IdRole, "trackId" }, { NameRole, "name" }, { ColorRole, "trackColor" }, { KindRole, "kind" },
+             { KindLabelRole, "kindLabel" }, { NumberRole, "number" }, { MutedRole, "muted" }, { SoloRole, "solo" },
+             { SelectedRole, "selected" }, { IsMasterRole, "isMaster" }, { IsInstrumentRole, "isInstrument" } };
+}
+
+void TrackListModel::select(int id) { App::get().selectTrack(id); }
+
+void TrackListModel::setMuted(int id, bool on) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); if (Track* t = a.project().track(id)) t->muted = on; }
+    a.commit(QStringLiteral("Mute"));
+}
+void TrackListModel::setSolo(int id, bool on) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); if (Track* t = a.project().track(id)) t->solo = on; }
+    a.commit(QStringLiteral("Solo"));
+}
+void TrackListModel::showMenu(int id) { showTrackMenu(id, QCursor::pos()); }
+void TrackListModel::showAddMenu() {
+    QMenu m;
+    fillAddTrackMenu(&m);
+    m.exec(QCursor::pos());
+}
+void TrackListModel::openInstrument(int id) { App::get().openInstrument(id); }
+
+} // namespace halfstar

@@ -38,6 +38,8 @@ set(HALFSTAR_SOURCES
     ui/widgets/PresetBar.cpp
     ui/widgets/WaveformView.cpp
     quick/Studio.cpp
+    quick/Items.cpp
+    quick/Controllers.cpp
 )
 
 if(WIN32)

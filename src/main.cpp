@@ -14,6 +14,8 @@
 #include "core/ProjectStore.h"
 #include "quick/Studio.h"
 #include "quick/IconProvider.h"
+#include "quick/Items.h"
+#include "quick/Controllers.h"
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QtQml>
@@ -241,6 +243,11 @@ int main(int argc, char* argv[]) {
         auto* palette = new halfstar::Palette(&app);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Studio", studio);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Theme", palette);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Params", new halfstar::ParamBridge(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
+        qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
+        qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
+        qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
         QQmlApplicationEngine engine;
         QWK::registerTypes(&engine);
         engine.addImageProvider(QStringLiteral("icons"), new halfstar::IconProvider);

@@ -1,0 +1,45 @@
+// Preset of an instrument or effect: pick, save, favourite, delete
+import QtQuick
+import QtQuick.Controls.Basic as T
+import QtQuick.Layouts
+import Halfstar.Core
+
+RowLayout {
+    id: picker
+    property string kind
+    property string prefix
+    property var list: kind ? Params.presets(kind) : []
+    property string current: ""
+    spacing: 6
+    Connections { target: Params; function onPresetsChanged() { picker.list = Params.presets(picker.kind) } }
+    onKindChanged: { list = kind ? Params.presets(kind) : []; current = "" }
+
+    Text { text: "Preset"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
+    HComboBox {
+        id: combo
+        Layout.fillWidth: true
+        model: [{ name: "— choose —" }].concat(picker.list.map(p => ({ name: (p.favorite ? "★ " : "") + p.name + (p.factory ? "" : "  (yours)") })))
+        textRole: "name"
+        currentIndex: Math.max(0, picker.list.findIndex(p => p.name === picker.current) + 1)
+        onActivated: (i) => {
+            if (i <= 0) return
+            picker.current = picker.list[i - 1].name
+            Params.applyPreset(picker.prefix, picker.kind, picker.current)
+        }
+    }
+    HIconButton {
+        iconName: "star"
+        checkable: true
+        enabled: picker.current !== ""
+        checked: picker.list.some(p => p.name === picker.current && p.favorite)
+        tip: "Favourite"
+        onClicked: Params.setFavorite(picker.kind, picker.current, checked)
+    }
+    HIconButton { iconName: "save"; tip: "Save as a preset"; onClicked: Params.savePreset(picker.prefix, picker.kind) }
+    HIconButton {
+        iconName: "trash"
+        tip: "Delete this preset (your presets only)"
+        enabled: picker.list.some(p => p.name === picker.current && !p.factory)
+        onClicked: { Params.removePreset(picker.kind, picker.current); picker.current = "" }
+    }
+}

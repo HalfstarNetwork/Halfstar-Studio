@@ -1,0 +1,76 @@
+#pragma once
+// QML controllers: parameters and presets ("Params"), the mixer's effects and
+// routing of the selected track ("Mixer").
+#include <QObject>
+#include <QVariantList>
+
+namespace halfstar {
+
+// Parameters of instruments and effects, and their presets
+class ParamBridge : public QObject {
+    Q_OBJECT
+public:
+    explicit ParamBridge(QObject* parent = nullptr);
+    // [{ id, name, kind ("knob" | "toggle" | "choice"), choices, group }]
+    Q_INVOKABLE QVariantList effectParams(int effectType, const QString& prefix) const;
+    Q_INVOKABLE QVariantList instrumentParams(int instrumentType, const QString& prefix) const;
+    Q_INVOKABLE double value(const QString& id) const;
+    Q_INVOKABLE void setValue(const QString& id, double v, bool commit = true);
+    // Presets: kind is "Reverb", "Synth"... prefix is where the parameters live ("fx/2/7/")
+    Q_INVOKABLE QVariantList presets(const QString& kind) const;   // [{ name, factory, favorite }]
+    Q_INVOKABLE void applyPreset(const QString& prefix, const QString& kind, const QString& name);
+    Q_INVOKABLE void savePreset(const QString& prefix, const QString& kind);
+    Q_INVOKABLE void removePreset(const QString& kind, const QString& name);
+    Q_INVOKABLE void setFavorite(const QString& kind, const QString& name, bool on);
+signals:
+    void presetsChanged();
+};
+
+// Effects and routing of the selected track
+class MixerController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int trackId READ trackId NOTIFY changed)
+    Q_PROPERTY(QString trackName READ trackName NOTIFY changed)
+    Q_PROPERTY(bool isMaster READ isMaster NOTIFY changed)
+    Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst }]
+    Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
+    Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
+    Q_PROPERTY(int outputIndex READ outputIndex NOTIFY changed)
+    Q_PROPERTY(QVariantList sends READ sends NOTIFY changed)            // [{ target, name, level }]
+    Q_PROPERTY(QVariantList sendTargets READ sendTargets NOTIFY changed) // buses without a send yet
+public:
+    explicit MixerController(QObject* parent = nullptr);
+    int trackId() const;
+    QString trackName() const;
+    bool isMaster() const;
+    QVariantList effects() const { return m_effects; }
+    int currentEffect() const { return m_current; }
+    void setCurrentEffect(int uid);
+    QVariantList outputs() const { return m_outputs; }
+    int outputIndex() const { return m_outputIndex; }
+    QVariantList sends() const { return m_sends; }
+    QVariantList sendTargets() const { return m_sendTargets; }
+
+    Q_INVOKABLE void showAddEffectMenu();
+    Q_INVOKABLE void moveEffect(int uid, int delta);
+    Q_INVOKABLE void removeEffect(int uid);
+    Q_INVOKABLE void setEffectEnabled(int uid, bool on);
+    Q_INVOKABLE void openPluginEditor(int uid);
+    Q_INVOKABLE void setOutput(int index);
+    Q_INVOKABLE void addSend(int busId);
+    Q_INVOKABLE void setSendLevel(int busId, double level, bool commit);
+    Q_INVOKABLE void removeSend(int busId);
+
+signals:
+    void changed();
+    void currentChanged();
+
+private:
+    void rebuild();
+    void addEffect(int type);
+    QVariantList m_effects, m_outputs, m_sends, m_sendTargets;
+    int m_outputIndex = 0;
+    int m_current = -1;
+};
+
+} // namespace halfstar

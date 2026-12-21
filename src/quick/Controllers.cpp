@@ -1,0 +1,353 @@
+#include "Controllers.h"
+#include "core/App.h"
+#include "core/PluginManager.h"
+#include "core/Presets.h"
+#include "vst/PluginHost.h"
+
+#include <QCursor>
+#include <QInputDialog>
+#include <QMap>
+#include <QMenu>
+#include <QMessageBox>
+#include <algorithm>
+
+namespace halfstar {
+
+// ===========================================================================
+// Params
+// ===========================================================================
+ParamBridge::ParamBridge(QObject* parent) : QObject(parent) {}
+
+static QVariantList describe(const std::vector<ParamInfo>& infos, const QString& prefix) {
+    QVariantList out;
+    for (size_t i = 0; i < infos.size(); ++i) {
+        const ParamInfo& p = infos[i];
+        const QString kind = p.kind == ParamKind::Bool ? QStringLiteral("toggle")
+                           : p.kind == ParamKind::Choice ? QStringLiteral("choice") : QStringLiteral("knob");
+        out << QVariantMap{ { "id", prefix + QString::number(i) }, { "name", p.name }, { "kind", kind },
+                            { "choices", p.choices }, { "group", p.group.isEmpty() ? QStringLiteral("Settings") : p.group } };
+    }
+    return out;
+}
+
+QVariantList ParamBridge::effectParams(int type, const QString& prefix) const {
+    if (type < 0 || type >= int(EffectType::Count) || EffectType(type) == EffectType::Vst3) return {};
+    return describe(halfstar::effectParams(EffectType(type)), prefix);
+}
+QVariantList ParamBridge::instrumentParams(int type, const QString& prefix) const {
+    if (type < 0 || InstrumentType(type) == InstrumentType::Vst3) return {};
+    return describe(halfstar::instrumentParams(InstrumentType(type)), prefix);
+}
+
+double ParamBridge::value(const QString& id) const {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    ParamRef r = resolveParam(p, id);
+    return r.valid() ? *r.value : 0.0;
+}
+
+void ParamBridge::setValue(const QString& id, double v, bool commit) {
+    QString name;
+    {
+        auto& p = App::get().project();
+        auto g = p.lock();
+        ParamRef r = resolveParam(p, id);
+        if (!r.valid()) return;
+        *r.value = float(v);
+        name = r.info.name;
+    }
+    if (commit) App::get().commit(QStringLiteral("Adjust %1").arg(name));
+}
+
+// The parameter vector behind a prefix: "fx/<track>/<uid>/" or "tr/<track>/p/"
+static std::vector<float>* paramVector(Project& p, const QString& prefix) {
+    const QStringList parts = prefix.split('/', Qt::SkipEmptyParts);
+    if (parts.size() >= 3 && parts[0] == QLatin1String("fx")) {
+        EffectSlot* e = p.effect(parts[1].toInt(), parts[2].toInt());
+        return e ? &e->params : nullptr;
+    }
+    if (parts.size() >= 3 && parts[0] == QLatin1String("tr") && parts[2] == QLatin1String("p")) {
+        Track* t = p.track(parts[1].toInt());
+        return t ? &t->params : nullptr;
+    }
+    return nullptr;
+}
+
+QVariantList ParamBridge::presets(const QString& kind) const {
+    QVariantList out;
+    for (const auto& pr : presets::list(kind))
+        out << QVariantMap{ { "name", pr.name }, { "factory", pr.factory }, { "favorite", pr.favorite } };
+    return out;
+}
+
+void ParamBridge::applyPreset(const QString& prefix, const QString& kind, const QString& name) {
+    auto pr = presets::find(kind, name);
+    if (!pr) return;
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        if (auto* v = paramVector(a.project(), prefix)) presets::apply(*pr, *v);
+    }
+    a.commit(QStringLiteral("Preset %1").arg(name));
+    emit a.projectChanged();
+}
+
+void ParamBridge::savePreset(const QString& prefix, const QString& kind) {
+    bool ok = false;
+    const QString name = QInputDialog::getText(nullptr, QStringLiteral("Save preset"), QStringLiteral("Preset name:"), QLineEdit::Normal,
+                                               QString(), &ok);
+    if (!ok || name.trimmed().isEmpty()) return;
+    std::vector<float> values;
+    {
+        auto& p = App::get().project();
+        auto g = p.lock();
+        if (auto* v = paramVector(p, prefix)) values = *v;
+    }
+    QString err;
+    if (!presets::save(kind, name.trimmed(), values, &err)) QMessageBox::warning(nullptr, QStringLiteral("Save preset"), err);
+    emit presetsChanged();
+}
+
+void ParamBridge::removePreset(const QString& kind, const QString& name) {
+    if (auto pr = presets::find(kind, name); pr && !pr->factory) presets::remove(*pr);
+    emit presetsChanged();
+}
+
+void ParamBridge::setFavorite(const QString& kind, const QString& name, bool on) {
+    if (auto pr = presets::find(kind, name)) presets::setFavorite(*pr, on);
+    emit presetsChanged();
+}
+
+// ===========================================================================
+// Mixer
+// ===========================================================================
+MixerController::MixerController(QObject* parent) : QObject(parent) {
+    auto& a = App::get();
+    connect(&a, &App::projectChanged, this, &MixerController::rebuild);
+    connect(&a, &App::trackSelected, this, [this] { m_current = -1; rebuild(); });
+    rebuild();
+}
+
+int MixerController::trackId() const { return App::get().selectedTrack(); }
+bool MixerController::isMaster() const { return App::get().selectedTrack() == MASTER_ID; }
+QString MixerController::trackName() const {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    const Track* t = p.track(App::get().selectedTrack());
+    return t ? t->name : QString();
+}
+
+void MixerController::setCurrentEffect(int uid) {
+    if (uid == m_current) return;
+    m_current = uid;
+    emit currentChanged();
+}
+
+void MixerController::rebuild() {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    m_effects.clear();
+    m_outputs.clear();
+    m_sends.clear();
+    m_sendTargets.clear();
+    m_outputIndex = 0;
+    bool currentFound = false;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(track);
+        if (t) {
+            for (auto& e : t->effects) {
+                m_effects << QVariantMap{ { "uid", e.uid },
+                                          { "name", e.type == EffectType::Vst3 ? e.pluginName : effectName(e.type) },
+                                          { "enabled", !e.bypass },
+                                          { "type", int(e.type) },
+                                          { "vst", e.type == EffectType::Vst3 },
+                                          { "kind", e.type == EffectType::Vst3 ? QString() : presets::kindFor(e.type) } };
+                if (e.uid == m_current) currentFound = true;
+            }
+            if (track != MASTER_ID) {
+                // Outputs and sends: the master, or bus tracks further down the list
+                const int idx = a.project().trackIndex(track);
+                QMap<int, QString> names;
+                m_outputs << QVariantMap{ { "id", 0 }, { "name", QStringLiteral("Master") } };
+                for (size_t i = 0; i < a.project().tracks.size(); ++i) {
+                    const Track& o = a.project().tracks[i];
+                    names[o.id] = o.name;
+                    if (int(i) > idx && o.kind == TrackKind::Bus) {
+                        const QString label = QStringLiteral("%1 · %2").arg(i + 1).arg(o.name);
+                        if (o.id == t->output) m_outputIndex = int(m_outputs.size());
+                        m_outputs << QVariantMap{ { "id", o.id }, { "name", label } };
+                        if (!std::any_of(t->sends.begin(), t->sends.end(), [&o](const Send& s) { return s.target == o.id; }))
+                            m_sendTargets << QVariantMap{ { "id", o.id }, { "name", label } };
+                    }
+                }
+                for (auto& s : t->sends)
+                    m_sends << QVariantMap{ { "target", s.target }, { "name", names.value(s.target, QString::number(s.target)) },
+                                            { "level", s.level } };
+            }
+        }
+    }
+    if (!currentFound) {
+        m_current = m_effects.isEmpty() ? -1 : m_effects.first().toMap().value("uid").toInt();
+        emit currentChanged();
+    }
+    emit changed();
+}
+
+void MixerController::addEffect(int type) {
+    const EffectType et = EffectType(type);
+    auto& a = App::get();
+    int uid = 0;
+    {
+        auto g = a.project().lock();
+        Track* tr = a.project().track(a.selectedTrack());
+        if (!tr || tr->effects.size() >= MAX_EFFECTS_PER_TRACK) return;
+        EffectSlot e;
+        e.uid = uid = a.project().newId();
+        e.type = et;
+        e.params = defaultValues(effectParams(et));
+        if (et == EffectType::PitchCorrect) {
+            // Start in the project's key
+            e.params[PitchP::Key] = float(a.project().scaleRoot);
+            switch (a.project().scale) {
+            case ScaleType::Major: e.params[PitchP::Scale] = 1; break;
+            case ScaleType::Minor: e.params[PitchP::Scale] = 2; break;
+            case ScaleType::HarmonicMinor: e.params[PitchP::Scale] = 3; break;
+            case ScaleType::MinorPentatonic: e.params[PitchP::Scale] = 5; break;
+            case ScaleType::Dorian: e.params[PitchP::Scale] = 6; break;
+            case ScaleType::Phrygian: e.params[PitchP::Scale] = 7; break;
+            default: e.params[PitchP::Scale] = 0; break;
+            }
+        }
+        tr->effects.push_back(e);
+        ++a.project().structureVersion;
+    }
+    m_current = uid;
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Add %1").arg(effectName(et)));
+}
+
+void MixerController::showAddEffectMenu() {
+    QMenu menu;
+    for (int i = 0; i < int(EffectType::Count); ++i) {
+        const EffectType et = EffectType(i);
+        if (et == EffectType::Vst3) continue;
+        // Only the effects whose plugin is installed and enabled
+        if (PluginManager::instance().nativeBundle(nativeProvides(et)).isEmpty()) continue;
+        menu.addAction(effectName(et), [this, i] { addEffect(i); });
+    }
+    menu.addSeparator();
+    menu.addAction(QStringLiteral("VST3 plugin…"), [this] {
+        auto& a = App::get();
+        QStringList names;
+        QList<PluginDescription> fxs;
+        for (auto& d : PluginHost::scan()) if (!d.instrument) { fxs << d; names << d.name; }
+        if (fxs.isEmpty()) {
+            QMessageBox::information(nullptr, QStringLiteral("VST3 plugins"),
+                                     PluginHost::available() ? QStringLiteral("No VST3 effect found in:\n") + PluginHost::searchPaths().join("\n")
+                                                             : QStringLiteral("VST3 support is not included in this build."));
+            return;
+        }
+        bool ok;
+        const QString pick = QInputDialog::getItem(nullptr, QStringLiteral("VST3 effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
+        if (!ok) return;
+        const auto& d = fxs[names.indexOf(pick)];
+        int uid;
+        {
+            auto g = a.project().lock();
+            Track* tr = a.project().track(a.selectedTrack());
+            if (!tr) return;
+            EffectSlot e;
+            e.uid = uid = a.project().newId();
+            e.type = EffectType::Vst3;
+            e.pluginPath = d.path;
+            e.pluginName = d.name;
+            tr->effects.push_back(e);
+            ++a.project().structureVersion;
+        }
+        m_current = uid;
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("Add %1").arg(d.name));
+    });
+    menu.exec(QCursor::pos());
+}
+
+void MixerController::moveEffect(int uid, int delta) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* tr = a.project().track(a.selectedTrack());
+        if (!tr) return;
+        auto& v = tr->effects;
+        auto it = std::find_if(v.begin(), v.end(), [uid](const EffectSlot& e) { return e.uid == uid; });
+        if (it == v.end()) return;
+        const int i = int(it - v.begin()), j = i + delta;
+        if (j < 0 || j >= int(v.size())) return;
+        std::swap(v[size_t(i)], v[size_t(j)]);
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Move effect"));
+}
+
+void MixerController::removeEffect(int uid) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* tr = a.project().track(a.selectedTrack());
+        if (!tr) return;
+        auto& v = tr->effects;
+        v.erase(std::remove_if(v.begin(), v.end(), [uid](const EffectSlot& e) { return e.uid == uid; }), v.end());
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Remove effect"));
+}
+
+void MixerController::setEffectEnabled(int uid, bool on) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); if (EffectSlot* e = a.project().effect(a.selectedTrack(), uid)) e->bypass = !on; }
+    a.commit(on ? QStringLiteral("Enable effect") : QStringLiteral("Bypass effect"));
+}
+
+void MixerController::openPluginEditor(int uid) {
+    if (auto* p = App::get().engine().effectPlugin(uid)) p->showEditor();
+    else QMessageBox::warning(nullptr, QStringLiteral("Plugin"), QStringLiteral("The plugin could not be loaded."));
+}
+
+void MixerController::setOutput(int index) {
+    const int id = m_outputs.value(index).toMap().value("id").toInt();
+    auto& a = App::get();
+    { auto g = a.project().lock(); if (Track* t = a.project().track(a.selectedTrack())) t->output = id; }
+    a.commit(QStringLiteral("Route track"));
+}
+
+void MixerController::addSend(int busId) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); if (Track* t = a.project().track(a.selectedTrack())) t->sends.push_back({ busId, 0.4f }); }
+    a.commit(QStringLiteral("Add send"));
+}
+
+void MixerController::setSendLevel(int busId, double level, bool commit) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        if (Track* t = a.project().track(a.selectedTrack()))
+            for (auto& s : t->sends) if (s.target == busId) s.level = float(level);
+    }
+    if (commit) a.commit(QStringLiteral("Send level"));
+}
+
+void MixerController::removeSend(int busId) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        if (Track* t = a.project().track(a.selectedTrack())) {
+            auto& v = t->sends;
+            v.erase(std::remove_if(v.begin(), v.end(), [busId](const Send& s) { return s.target == busId; }), v.end());
+        }
+    }
+    a.commit(QStringLiteral("Remove send"));
+}
+
+} // namespace halfstar
