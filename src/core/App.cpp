@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -318,11 +319,11 @@ void App::autosaveTick() {
     m_engine->storePluginStates();
     auto g = m_project.lock();
     // Save relative to the real project folder so collected samples resolve
-    QFile f(target);
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    QSaveFile f(target);   // a crash while writing leaves the previous autosave untouched
+    if (f.open(QIODevice::WriteOnly)) {
         const QString base = m_path.isEmpty() ? QString() : QFileInfo(m_path).absolutePath();
         f.write(QJsonDocument(m_project.toJson(base)).toJson(QJsonDocument::Compact));
-        emit statusMessage(QStringLiteral("Autosaved"));
+        if (f.commit()) emit statusMessage(QStringLiteral("Autosaved"));
     }
 }
 

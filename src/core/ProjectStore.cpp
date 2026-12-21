@@ -247,6 +247,14 @@ QList<VersionInfo> versions(const QString& projectPath) {
     return list;
 }
 
+static bool sameContent(const QString& a, const QString& b) {
+    if (QFileInfo(a).size() != QFileInfo(b).size()) return false;
+    QFile x(a), y(b);
+    if (!x.open(QIODevice::ReadOnly) || !y.open(QIODevice::ReadOnly)) return false;
+    while (!x.atEnd()) if (x.read(1 << 16) != y.read(1 << 16)) return false;
+    return true;
+}
+
 int collectSamples(Project& p, const QString& projectFolder) {
     const QString audioDir = QDir(projectFolder).filePath(QStringLiteral("Audio"));
     QDir().mkpath(audioDir);
@@ -257,7 +265,7 @@ int collectSamples(Project& p, const QString& projectFolder) {
         if (!QFileInfo::exists(file)) continue;
         QString target = QDir(audioDir).filePath(QFileInfo(file).fileName());
         for (int i = 2; QFileInfo::exists(target); ++i) {
-            if (QFileInfo(target).size() == QFileInfo(file).size()) break; // same file already collected
+            if (sameContent(target, file)) break; // already collected
             target = QDir(audioDir).filePath(QStringLiteral("%1 %2.%3").arg(QFileInfo(file).completeBaseName()).arg(i).arg(QFileInfo(file).suffix()));
         }
         if (!QFileInfo::exists(target) && !QFile::copy(file, target)) continue;
