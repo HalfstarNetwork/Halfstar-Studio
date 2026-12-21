@@ -132,8 +132,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 2 — Plugins from elsewhere
 
-- [ ] The settings of VST3 plugins can be automated, moved by an LFO, a macro or a controller
-- [ ] Move a knob in the window of a plugin to choose it
+- [x] The settings of VST3 plugins can be automated, moved by an LFO, a macro or a controller
+- [x] Move a knob in the window of a plugin to choose it
+- [x] Knobs turned in the window of a plugin are heard, whatever the plugin
 
 ## Chapter 3 — Playing with a keyboard
 
