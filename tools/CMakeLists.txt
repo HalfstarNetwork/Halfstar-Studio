@@ -16,7 +16,7 @@ else()
     target_compile_options(hs_miniz PRIVATE -w)
 endif()
 
-add_library(hs_install STATIC common/Zip.cpp common/WinInstall.cpp)
+add_library(hs_install STATIC common/Zip.cpp common/Release.cpp common/WinInstall.cpp)
 target_link_libraries(hs_install PUBLIC Qt6::Core hs_miniz)
 if(WIN32)
     target_link_libraries(hs_install PUBLIC ole32 shell32 uuid)
