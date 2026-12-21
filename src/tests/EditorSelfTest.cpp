@@ -4,9 +4,11 @@
 #include "core/Automation.h"
 #include "quick/ArrangementStyle.h"
 #include "quick/ArrangementView.h"
+#include "quick/Controllers.h"
 #include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
 #include "quick/WaveShapeItem.h"
+#include "ui/TrackActions.h"
 
 #include <QCoreApplication>
 #include <QMouseEvent>
@@ -134,6 +136,52 @@ int runEditorSelfTest() {
             drag(graph, graph.pointOf(1), QPointF(graph.pointOf(1).x(), graph.pointOf(0).y()));
             check(now()[CompP::Ratio] > 19.f, "flat is the highest ratio");
         }
+    }
+    // The chain of effects of a track
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        const int track = p.tracks.front().id;
+        a.selectTrack(track);
+        MixerController mixer;
+        { auto g = p.lock(); p.track(track)->effects.clear(); }
+        std::vector<int> uid;
+        for (const char* name : { "EQ", "Compressor", "Reverb" }) uid.push_back(addEffectToTrack(track, QStringLiteral("effect:") + QLatin1String(name)));
+        const auto order = [&] { std::vector<int> o; for (const auto& e : p.track(track)->effects) o.push_back(e.uid); return o; };
+        mixer.placeEffect(uid[0], 3);
+        const bool last = order() == std::vector<int>({ uid[1], uid[2], uid[0] });
+        mixer.placeEffect(uid[0], 1);
+        const bool middle = order() == std::vector<int>({ uid[1], uid[0], uid[2] });
+        mixer.placeEffect(uid[0], 2);
+        check(last && middle && order()[1] == uid[0], "an effect is put elsewhere in the chain");
+        a.undo();
+        check(order() == std::vector<int>({ uid[1], uid[2], uid[0] }), "and back with undo");
+
+        const auto comp = [&]() -> EffectSlot& { return *p.effect(track, uid[1]); };
+        comp().params[CompP::Threshold] = -30.f;
+        comp().params[CompP::Sidechain] = 2;
+        mixer.compareEffect(uid[1]);
+        comp().params[CompP::Threshold] = -10.f;
+        comp().params[CompP::Sidechain] = 3;
+        a.commit(QStringLiteral("test"));
+        mixer.compareEffect(uid[1]);
+        check(!comp().onB && comp().params[CompP::Threshold] == -30.f && comp().params[CompP::Sidechain] == 3.f, "A and B are two settings of one effect, driven by the same track");
+        mixer.compareEffect(uid[1]);
+        Project back;
+        back.fromJson(p.toJson());
+        check(comp().params[CompP::Threshold] == -10.f && back.effect(track, uid[1])->onB && back.effect(track, uid[1])->other == comp().other, "both are saved");
+        a.undo();
+        check(!comp().onB && comp().params[CompP::Threshold] == -30.f, "undo goes back to the other one");
+
+        mixer.copyEffect(uid[1]);
+        const int other = p.tracks[1].id;
+        const size_t before = p.tracks[1].effects.size();
+        a.selectTrack(other);
+        mixer.pasteEffect();
+        const auto& pasted = p.track(other)->effects;
+        check(pasted.size() == before + 1 && pasted.back().uid != uid[1] && pasted.back().params[CompP::Threshold] == -30.f && mixer.currentEffect() == pasted.back().uid, "an effect is copied to another track");
+        mixer.resetEffect(pasted.back().uid);
+        check(p.track(other)->effects.back().params == defaultValues(effectParams(EffectType::Compressor)), "and reset");
     }
     // The wave of an instrument
     if (const auto type = instrumentForFeature(QStringLiteral("instrument:Wave")); !instrumentParams(type).empty()) {
