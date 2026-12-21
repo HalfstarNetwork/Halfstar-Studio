@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarNoiseGate",
+    "FriendlyName": "Halfstar Noise Gate",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Silence between the words and the hits: removes the hiss, the breath and the room, or lets another track open and close a sound.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "gate",
+    "Bundle": "Halfstar Noise Gate.vst3",
+    "MenuGroup": "Dynamics",
+    "Graph": { "Kind": "reduction" },
+    "Provides": [
+        "effect:Noise Gate"
+    ]
+}

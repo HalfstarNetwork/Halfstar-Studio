@@ -30,7 +30,7 @@ Rectangle {
         HIconButton {
             id: logo
             implicitWidth: 34
-            tip: "Projects  (Ctrl+Shift+O)\nYour projects, and new ones from templates"
+            tip: Shortcuts.withKey("Projects", Shortcuts.keys.projects) + "\nYour projects, and new ones from templates"
             contentItem: Item {
                 Image { anchors.centerIn: parent; source: "qrc:/icons/halfstar.png"; width: 20; height: 20; sourceSize: Qt.size(40, 40) }
             }
@@ -95,15 +95,15 @@ Rectangle {
         // Transport
         RowLayout {
             spacing: 4
-            HIconButton { filled: true; implicitWidth: 36; iconName: "stop"; tip: "Stop\nPress twice to go back to the start of the loop"; onClicked: Studio.stop() }
-            HIconButton { filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: "Play / Pause  (Space)"; onClicked: Studio.togglePlay() }
+            HIconButton { filled: true; implicitWidth: 36; iconName: "stop"; tip: Shortcuts.withKey("Stop", Shortcuts.keys.stop) + "\nPress twice to go back to the start of the loop"; onClicked: Studio.stop() }
+            HIconButton { filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: Shortcuts.withKey("Play / Pause", Shortcuts.keys.play); onClicked: Studio.togglePlay() }
             HIconButton {
                 filled: true; implicitWidth: 36; checkable: true; checked: Studio.recordArmed
-                tip: "Record\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument"
+                tip: Shortcuts.withKey("Record", Shortcuts.keys.record) + "\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument"
                 contentItem: Item { Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
-            HIconButton { filled: true; implicitWidth: 36; iconName: "capture"; tip: "Capture  (Ctrl+Shift+C)\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
+            HIconButton { filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
             Rectangle {
                 Layout.leftMargin: 6
                 implicitWidth: 108
@@ -123,16 +123,16 @@ Rectangle {
                 }
             }
             BpmField { Layout.leftMargin: 2 }
-            HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: "Tap tempo\nClick in time with the music to find its tempo" }
-            HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: "Loop\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
-            HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: "Metronome\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
+            HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
+            HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
+            HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
             LevelMeter { Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
         }
 
         Item { Layout.fillWidth: true }
 
-        HIconButton { iconName: "search"; tip: "Search  (Ctrl+K)\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
-        HIconButton { iconName: "gear"; tip: "Settings  (Ctrl+,)\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
+        HIconButton { iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
+        HIconButton { iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
         Item { width: 6 }
 
         // Window buttons

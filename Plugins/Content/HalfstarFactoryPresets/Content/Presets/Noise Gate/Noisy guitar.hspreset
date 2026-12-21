@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Noise Gate",
+    "name": "Noisy guitar",
+    "values": {
+        "Threshold": -50.0,
+        "Closed": -80.0,
+        "Attack": 1.0,
+        "Hold": 60.0,
+        "Release": 250.0
+    }
+}

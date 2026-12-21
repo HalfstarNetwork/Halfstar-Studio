@@ -500,7 +500,7 @@ void TrackListModel::reload() {
         auto g = p.lock();
         int n = 0;
         for (auto& t : p.tracks)
-            rows.push_back({ t.id, t.name, t.color, int(t.kind), trackKindLabel(t), ++n, t.muted, t.solo, false, t.isInstrument() });
+            rows.push_back({ t.id, t.name, t.color, int(t.kind), t.output == NO_OUTPUT ? QStringLiteral("Not heard") : trackKindLabel(t), ++n, t.muted, t.solo, false, t.isInstrument() });
         if (m_master)
             rows.push_back({ MASTER_ID, QStringLiteral("Master"), QColor(), int(TrackKind::Bus), QStringLiteral("Master"), 0,
                              p.master.muted, false, true, false });

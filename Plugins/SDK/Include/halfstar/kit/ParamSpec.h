@@ -19,7 +19,7 @@ struct ParamSpec {
     std::string name;
     float min = 0.f, max = 1.f, def = 0.f;
     Kind kind = Kind::Linear;
-    std::string unit;                 // "dB", "s", "Hz", "%", "st", "ms"...
+    std::string unit;                 // "dB", "s", "Hz", "%", "st", "ms"... "track": the sidechain source, shown as a list of tracks
     std::string group;                // visual grouping in editors
     std::vector<std::string> choices; // Kind::Choice
 
@@ -57,7 +57,9 @@ struct ParamSpec {
             const int i = int(std::round(v));
             return i >= 0 && i < int(choices.size()) ? choices[size_t(i)] : std::to_string(i);
         }
-        case Kind::Int: return std::to_string(int(std::round(v))) + (unit.empty() ? "" : " " + unit);
+        case Kind::Int:
+            if (unit == "track") return v < 0.5f ? "None" : "Track " + std::to_string(int(std::round(v)));
+            return std::to_string(int(std::round(v))) + (unit.empty() ? "" : " " + unit);
         default: break;
         }
         if (unit == "s") {

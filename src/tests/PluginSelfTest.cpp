@@ -1,5 +1,6 @@
 #include "PluginSelfTest.h"
 #include "core/Chains.h"
+#include "core/EffectGraph.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "vst/PluginHost.h"
@@ -202,6 +203,97 @@ int runPluginSelfTest() {
     }
     for (const auto t : nativeInstruments()) check(nativeProvides(t), presets::kindFor(t), instrumentParams(t), true);
     for (const auto t : nativeEffects()) check(nativeProvides(t), presets::kindFor(t), effectParams(t), false);
+    // What the mixing helpers do to a sine on the left and silence on the right
+    auto through = [&](const QString& effect, const std::vector<std::pair<QString, float>>& settings, double hz) {
+        const auto t = effectForFeature(QStringLiteral("effect:") + effect);
+        const auto& infos = effectParams(t);
+        std::vector<float> values = defaultValues(infos), l(kBlock), r(kBlock);
+        for (const auto& [name, v] : settings) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == name) values[i] = v;
+        std::array<std::vector<float>, 2> out;
+        QString err;
+        auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+        if (!plug) return out;
+        sendParams(*plug, infos, values);
+        for (int b = 0; b < 750; ++b) {
+            for (int i = 0; i < kBlock; ++i) { l[size_t(i)] = float(0.5 * std::sin((b * kBlock + i) * 2 * M_PI * hz / kRate)); r[size_t(i)] = 0; }
+            plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true }, nullptr, nullptr);
+            if (b < 100) continue;      // the settings are in place
+            out[0].insert(out[0].end(), l.begin(), l.end());
+            out[1].insert(out[1].end(), r.begin(), r.end());
+        }
+        return out;
+    };
+    auto level = [](const std::vector<float>& x) { double sum = 0; for (float v : x) sum += double(v) * v; return x.empty() ? 0.0 : std::sqrt(2 * sum / double(x.size())); };
+    auto verdict = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Utility"))) {
+        const auto swapped = through(QStringLiteral("Utility"), { { QStringLiteral("Channels"), 4.f }, { QStringLiteral("Gain"), -6.f } }, 440);
+        const auto mono = through(QStringLiteral("Utility"), { { QStringLiteral("Channels"), 1.f } }, 440);
+        verdict(level(swapped[0]) < 1e-3 && std::abs(level(swapped[1]) - 0.25) < 0.005 && std::abs(level(mono[0]) - 0.25) < 0.005 && mono[0] == mono[1], "Utility swaps the sides, turns down and makes mono");
+    }
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Doubler"))) {
+        const auto copy = through(QStringLiteral("Doubler"), { { QStringLiteral("Voices"), 1.f }, { QStringLiteral("Detune"), 50.f }, { QStringLiteral("Drift"), 0.f }, { QStringLiteral("Mix"), 1.f } }, 1000);
+        int turns = 0;
+        for (size_t i = 1; i < copy[0].size(); ++i) turns += copy[0][i - 1] < 0 && copy[0][i] >= 0;
+        const double hz = turns * double(kRate) / double(std::max<size_t>(1, copy[0].size()));
+        fprintf(stderr, "     1000 Hz, 50 cents higher: %.0f Hz\n", hz);
+        verdict(std::abs(hz - 1029.3) < 8, "Doubler sings as far out of tune as it is told");
+    }
+    // A sawtooth that a voice makes speak: only the frequencies of the voice are left
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Vocoder"))) {
+        const auto t = effectForFeature(QStringLiteral("effect:Vocoder"));
+        const auto& infos = effectParams(t);
+        std::vector<float> values = defaultValues(infos);
+        values[size_t(sidechainParam(t))] = 1;
+        QString err;
+        auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+        double low = 0, high = 0, silent = 0;
+        if (plug) {
+            sendParams(*plug, infos, values);
+            dsp::Biquad below, above;
+            below.set(dsp::Biquad::LowPass, kRate, 600, 0.7f);
+            above.set(dsp::Biquad::HighPass, kRate, 1800, 0.7f);
+            std::vector<float> l(kBlock), r(kBlock), v(kBlock);
+            for (int b = 0; b < 1500; ++b) {
+                for (int i = 0; i < kBlock; ++i) {
+                    const int at = b * kBlock + i;
+                    l[size_t(i)] = r[size_t(i)] = float(0.3 * (2 * std::fmod(at * 110.0 / kRate, 1.0) - 1));
+                    v[size_t(i)] = b < 750 ? float(0.4 * std::sin(at * 2 * M_PI * 330 / kRate)) : 0.f;
+                }
+                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true }, v.data(), v.data());
+                for (const float x : l) {
+                    const float a = below.process(x), c = above.process(x);
+                    if (b > 200 && b < 750) { low += a * a; high += c * c; }
+                    if (b > 1300) silent += x * x;
+                }
+            }
+        }
+        verdict(plug && low > 20 * high && low > 1 && silent < 1e-4 * low, "Vocoder: the sound takes the shape of the voice, and stops with it");
+    }
+    // The curve that is drawn is what the plugin does to the sound
+    for (const auto t : nativeEffects()) {
+        const EffectGraph& graph = EffectGraph::of(t);
+        if (graph.kind != EffectGraph::Kind::Eq) continue;
+        const auto& infos = effectParams(t);
+        std::vector<std::pair<QString, float>> settings;
+        std::vector<float> values = defaultValues(infos);
+        const auto set = [&](int param, float v) { if (param >= 0) { values[size_t(param)] = v; settings.push_back({ infos[size_t(param)].name, v }); } };
+        for (size_t i = 0; i < graph.bands.size(); ++i) {
+            const auto& b = graph.bands[i];
+            if (b.shape >= 0) set(b.shape, float((i + 1) % size_t(infos[size_t(b.shape)].choices.size())));
+            set(b.freq, std::clamp(150.f * std::pow(2.f, float(i)), infos[size_t(b.freq)].min, infos[size_t(b.freq)].max));
+            set(b.gain, i % 2 ? 6.f : -5.f);
+            set(b.q, 1.5f);
+        }
+        double worst = 0;
+        for (const double hz : { 60.0, 300.0, 1000.0, 3500.0, 9000.0 }) {
+            double drawn = 0;
+            for (const auto& b : graph.bands) drawn += graph.filterOf(b, infos, values, kRate).response(hz, kRate);
+            const double heard = 20 * std::log10(level(through(effectName(t), settings, hz)[0]) / 0.5 + 1e-9);
+            if (drawn > -60) worst = std::max(worst, std::abs(drawn - heard));
+        }
+        fprintf(stderr, "     %s: %.2f dB apart at most\n", qPrintable(effectName(t)), worst);
+        verdict(worst < 0.3, "the curve of an equalizer is what it does");
+    }
     fprintf(stderr, failures ? "SELFTEST FAILED (%d)\n" : "SELFTEST OK\n", failures);
     return failures;
 }

@@ -61,7 +61,7 @@ QJsonObject toJson(const std::vector<EffectSlot>& effects, const QString& name) 
             const auto& infos = effectParams(e.type);
             for (size_t i = 0; i < infos.size() && i < e.params.size(); ++i) values[infos[i].name] = double(e.params[i]);
             // the number of a track means nothing in another project
-            if (e.type == EffectType::Compressor && infos.size() > CompP::Sidechain) values.remove(infos[CompP::Sidechain].name);
+            if (const int i = sidechainParam(e.type); i >= 0 && i < int(infos.size())) values.remove(infos[size_t(i)].name);
             o["values"] = values;
         }
         if (e.bypass) o["bypass"] = true;

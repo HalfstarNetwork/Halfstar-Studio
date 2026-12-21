@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Utility",
+    "name": "Quieter, no rumble",
+    "values": {
+        "Gain": -6,
+        "Rumble filter": 1
+    }
+}

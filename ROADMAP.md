@@ -97,8 +97,43 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Find the sounds that a project is missing, wherever they went
 - [x] Save a project as a template
 
+## Chapter 4 — Mixing helpers
+
+- [x] Doubler: a voice sung several times
+- [x] Utility: volume, mono, swap, phase, rumble filter
+
+## Chapter 5 — At home for people who come from another studio
+
+- [x] Shortcuts that can be changed, with the keys of FL Studio, Ableton Live and Logic Pro
+- [x] Keys for stop, record, loop, metronome and tap tempo
+
 ## Later
 
-- [ ] Shortcuts that can be changed
 - [ ] Drum pads: sixteen sounds on one track
 - [ ] Granular instrument
+
+# Mixing tools and sound design — the `feat/mixing-tools` branch
+
+## Chapter 1 — See what you mix
+
+- [x] EQ: its curve over the live spectrum, with points to drag
+- [x] Parametric EQ plugin: eight bands, steep cuts, mid and side
+- [x] Compressor and Limiter: curve, gain reduction as it happens
+- [x] Sidechain chosen by the name of the track, not by its number
+- [x] Any plugin can have a graph: it is described in its `.hsplugin`
+
+## Chapter 2 — One track plays with another
+
+- [x] Sidechain for every plugin that asks for one, not only the Compressor
+- [x] Vocoder, driven by a voice on another track
+- [x] Noise gate, with a sidechain to key it
+- [x] Tracks that are not heard and only drive the others (ghost kick)
+
+## Chapter 3 — Halfstar Wave
+
+- [ ] Wavetable synth: tables that move, two oscillators, modulation
+
+## Later
+
+- [ ] Rows of the Sequencer with their own length (polymeter)
+- [ ] Launcher: clearer when there is no internet

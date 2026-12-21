@@ -37,7 +37,7 @@ Rectangle {
                     textRole: "name"
                     currentIndex: Mixer.outputIndex
                     onActivated: (i) => Mixer.setOutput(i)
-                    tip: "Output\nWhere the track goes: straight to the master, or through a bus to treat several tracks together"
+                    tip: "Output\nWhere the track goes: straight to the master, or through a bus to treat several tracks together. Nowhere: the track is not heard, but still drives the sidechain of the others (put it in solo to listen to it)"
                 }
                 HButton {
                     text: "Send"
@@ -73,7 +73,8 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; Layout.topMargin: 10; implicitHeight: 1; color: Theme.border; visible: !Mixer.isMaster }
 
-        Spectrum { Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
+        // an equalizer shows it behind its curve
+        Spectrum { visible: !Mixer.effects.some(e => e.uid === Mixer.currentEffect && e.graph === "eq"); Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
         LoudnessMeter { visible: Mixer.isMaster; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
         RowLayout {

@@ -8,6 +8,7 @@ set(HALFSTAR_SOURCES
     core/ProjectStore.cpp
     core/ProjectFiles.cpp
     core/Presets.cpp
+    core/EffectGraph.cpp
     core/PluginManager.cpp
     core/PluginOptions.cpp
     net/SecretStore.cpp
@@ -29,6 +30,7 @@ set(HALFSTAR_SOURCES
     core/Chains.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/Keymap.cpp
     core/Sampling.cpp
     core/Freeze.cpp
     core/StepTools.cpp
@@ -61,7 +63,9 @@ set(HALFSTAR_SOURCES
     quick/TrackReorder.cpp
     quick/SequencerView.cpp
     quick/StepGraph.cpp
+    quick/SpectrumAnalyser.cpp
     quick/SpectrumItem.cpp
+    quick/EffectGraphItem.cpp
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp
@@ -74,6 +78,7 @@ set(HALFSTAR_SOURCES
     quick/Export.cpp
     quick/ProjectFilesController.cpp
     quick/Settings.cpp
+    quick/ShortcutController.cpp
     quick/Plugins.cpp
     quick/ShareController.cpp
     quick/CommunityController.cpp

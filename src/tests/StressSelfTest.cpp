@@ -3,8 +3,11 @@
 #include "StressSelfTest.h"
 #include "core/App.h"
 #include "core/Arranging.h"
+#include "core/Chains.h"
 #include "core/ClipEditing.h"
 #include "core/Extensions.h"
+#include "core/Freeze.h"
+#include "core/Takes.h"
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
@@ -68,6 +71,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
     for (const auto& t : Extensions::get().templates) templates << t.id;
     const auto effects = nativeEffects();
     const auto instruments = nativeInstruments();
+    const auto chainList = chains::list();
     clips::Clipboard board;
     QString failure, last;
     long long count = 0;
@@ -90,7 +94,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(36)) {
+        switch (pick(41)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -164,6 +168,24 @@ int runStressSelfTest(int seconds, unsigned seed) {
             g.unlock();
             a.notifyChanged(true);
             a.commit(last);
+            break;
+        }
+        case 36: edit("automation shapes", false, [&](Project& p) {
+            for (Clip& c : p.clips) if (c.type == ClipType::Automation && !pick(3)) {
+                c.points.clear();
+                for (int k = 1 + pick(5), at = 0; k; --k, at += pick(3 * PPQ)) c.points.push_back({ at, float(pick(101)) / 100.f, float(pick(201) - 100) / 100.f, !pick(4) });
+            }
+        }); break;
+        case 37: edit("chances", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) n.chance = pick(2) ? 1.f : float(pick(101)) / 100.f; }); break;
+        case 38: if (!chainList.isEmpty()) { const auto effects = chains::load(chainList[pick(int(chainList.size()))]); edit("effect chain", true, [&](Project& p) { chains::apply(p, track, effects, pick(3) > 0); }); } break;
+        case 39: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
+        case 40: {
+            last = QStringLiteral("freeze");
+            bool frozen;
+            { auto g = a.project().lock(); const Track* t = a.project().track(track); frozen = t && !t->frozen.isEmpty(); if (a.project().songLengthTicks() > 40 * TICKS_PER_BAR || pick(6)) break; }
+            QString error;
+            if (frozen) freeze::thaw(track); else freeze::track(track, nullptr, &error);
+            a.engine().play();
             break;
         }
         case 35: edit("slices", true, [&](Project& p) {

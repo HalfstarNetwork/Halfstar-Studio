@@ -1,0 +1,8 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Utility",
+    "name": "Mono check",
+    "values": {
+        "Channels": 1
+    }
+}

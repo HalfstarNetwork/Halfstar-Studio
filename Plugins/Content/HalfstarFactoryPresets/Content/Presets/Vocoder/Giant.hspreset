@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vocoder",
+    "name": "Giant",
+    "values": {
+        "Bands": 20.0,
+        "Formant": -6.0,
+        "Clarity": 0.6,
+        "Consonants": 0.2
+    }
+}

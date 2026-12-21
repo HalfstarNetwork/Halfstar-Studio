@@ -382,7 +382,7 @@
         <dt>Fader</dt><dd>Drag to set the volume, <kbd>Ctrl</kbd>+drag for fine moves, double-click to reset, or use the mouse wheel.</dd>
         <dt>Meter</dt><dd>Green is fine, yellow is loud, red means the track clips: lower the fader.</dd>
         <dt>M / S</dt><dd>Mute silences the track, Solo plays only the soloed tracks.</dd>
-        <dt>Output</dt><dd>Where the track goes: the Master, or a bus.</dd>
+        <dt>Output</dt><dd>Where the track goes: the Master, or a bus. <b>Nowhere</b>: the track is not heard, but the effects of other tracks can still listen to it. A hidden kick keeps a pad pumping even when the real one stops. Solo lets you hear it.</dd>
         <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb.</dd>
       </dl>
       <h3>Effects</h3>
@@ -391,11 +391,14 @@
         <table>
           <thead><tr><th>Effect</th><th>What it does</th></tr></thead>
           <tbody>
-            <tr><td><b>EQ</b></td><td>Shapes the tone: cut the mud, add air.</td></tr>
-            <tr><td><b>Compressor</b></td><td>Evens out the level. With <b>sidechain</b> (enter the kick's track number), the track ducks on every kick.</td></tr>
+            <tr><td><b>EQ</b></td><td>Shapes the tone: cut the mud, add air. Five simple bands.</td></tr>
+            <tr><td><b>Parametric EQ</b></td><td>Eight bands placed by hand: bells, shelves, notches and steep cuts, on both sides, on the middle only or on the sides only.</td></tr>
+            <tr><td><b>Compressor</b></td><td>Evens out the level. Choose the kick as its <b>Sidechain</b>, and the track ducks on every kick.</td></tr>
             <tr><td><b>Multiband</b></td><td>Loud and detailed: brings quiet sounds up and loud ones down, in three bands. EDM, dubstep, hyperpop.</td></tr>
             <tr><td><b>Transient</b></td><td>More or less punch and body on drums and plucks.</td></tr>
             <tr><td><b>De-esser</b></td><td>Softens the harsh “s” of a voice, and sharp hi-hats. <i>Listen</i> plays only what it works on.</td></tr>
+            <tr><td><b>Noise Gate</b></td><td>Silence between the words and the hits: hiss, breath, room. With a <b>Key</b> track, a rhythm opens and closes a long sound.</td></tr>
+            <tr><td><b>Vocoder</b></td><td>A synth that speaks: put it on the synth and choose the track of the voice. Send the voice nowhere to hear only the synth.</td></tr>
             <tr><td><b>Pump</b></td><td>The volume ducks on every beat, without a sidechain track. House, EDM, techno.</td></tr>
             <tr><td><b>Gate</b></td><td>Cuts the sound in rhythm: trance, garage chops, dembow, afro.</td></tr>
             <tr><td><b>Tremolo</b></td><td>Moves the volume or the pan in time with the song: tremolo, auto-pan, chops.</td></tr>
@@ -403,6 +406,8 @@
             <tr><td><b>Tape</b> · <b>Console</b> · <b>Crusher</b></td><td>Character: warm tape, an overdriven desk, an old sampler.</td></tr>
             <tr><td><b>Space</b></td><td>A huge, moving reverb for atmospheres.</td></tr>
             <tr><td><b>Stereo</b></td><td>Widens a sound and keeps its low end in the middle.</td></tr>
+            <tr><td><b>Doubler</b></td><td>Up to four copies of a voice, slightly late and out of tune, spread left and right.</td></tr>
+            <tr><td><b>Utility</b></td><td>Volume, mono, one side only, left and right swapped, phase, rumble filter.</td></tr>
             <tr><td><b>Reverb</b></td><td>Puts the sound in a room, a hall or a huge space.</td></tr>
             <tr><td><b>Delay</b></td><td>Echoes synced to the tempo, with ping-pong.</td></tr>
             <tr><td><b>Saturation</b></td><td>Warmth and grit.</td></tr>
@@ -415,6 +420,9 @@
         </table>
         <p><b>Chains</b> puts several effects at once: ready-made ones for a rap or a sung voice, drums, an 808, pads or the master, and those you save. The same menu copies the effects of a track to another.</p>
         <p>Too much for your computer? Right-click a track and choose <b>Freeze</b>: it plays a recording of itself and uses no processor. The fader, pan and sends still work; changing its notes, its effects or the tempo unfreezes it.</p>
+        <h4>Graphs</h4>
+        <p>The equalizers show their curve over the sound of the track, as it plays: low notes on the left, high ones on the right. Drag a point left or right for the frequency, up or down for the volume; <kbd>Shift</kbd> keeps the frequency, the wheel makes the band wider or narrower, a double-click makes it flat again. In the Parametric EQ, double-click the graph to add a band, right-click a point to change its shape or remove it.</p>
+        <p>The Compressor shows its curve, with the threshold and the ratio to drag, and how much it turns the sound down. The Limiter shows this too.</p>
         <p>Your own VST3 effects appear in the same menu. Effects that look ahead (Limiter, Pitch Correct, many mastering plugins) add a delay: the other tracks wait for them, so everything stays in time.</p>
       </div>
       <h3>Loudness</h3>
@@ -531,6 +539,7 @@
     <!-- ===================================================================== -->
     <section class="block" id="shortcuts">
       <h2 class="sec"><span class="num">17</span> Keyboard shortcuts</h2>
+      <p>These are the usual keys. Change any of them in <b>Settings › Shortcuts</b>, or take those you know from FL Studio, Ableton Live or Logic Pro. Letters alone always play notes on the selected instrument.</p>
       <table class="keys">
         <thead><tr><th>Keys</th><th>Action</th></tr></thead>
         <tbody>

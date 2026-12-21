@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Graphs in the effects of the Mixer: the curve of an EQ over the live spectrum, with points to drag; the curve of the Compressor, and how much it and the Limiter turn the sound down
+- Parametric EQ: eight bands (bells, shelves, notches, cuts up to 48 dB per octave), on both sides, the middle or the sides
+- The sidechain of an effect is chosen in the list of tracks, by name
+- Vocoder: a synth takes the words of a voice on another track
+- Noise Gate: silence between the words and the hits, or a sound opened by the rhythm of another track
+- Output of a track: Nowhere, for a track that is not heard and only drives the sidechain of others
+- Plugins describe the graph of an effect in their descriptor, and any effect can ask for a sidechain
 - Sampler: End, Loop (forward, back and forth), Loop start and Crossfade; the waveform zooms, has handles for the start, the end and the loop, and slices are moved, added and deleted by hand
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
@@ -12,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Audio to Notes plugin: hum a melody or play a bass and get its notes, beatbox and get a kick, a snare and a hi-hat (Sound menu of audio clips)
 - Plugins can add entries to the Sound menu of audio clips
 - Missing sounds: a project looks for the ones that moved when it opens, and says which are nowhere; search for them in a folder (File › Find missing sounds)
+- Shortcuts can be changed (Settings › Shortcuts), or taken from FL Studio, Ableton Live or Logic Pro; stop, record, loop, metronome and tap tempo can have one; menus and hints show the keys in use
+- Effects: Doubler (copies of a voice, slightly late and out of tune) and Utility (volume, mono, swap, phase, rumble filter)
 - Save a project as a template (File), and start new projects from it, under Yours
 - Sessions plugin (off by default): several people on the same project, live. One computer starts a session, the others join with an invitation; everybody edits, hears and undoes their own changes, sounds are sent to those who miss them, messages, avatars in the status bar and on the tracks. Encrypted with a key made from the invitation
 - Hints: hold the mouse on any button, knob, fader or tab to read what it does, in plain words, with its shortcut (Settings › General to turn them off)
@@ -33,6 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 - Recordings follow the tempo when it changes afterwards
 - The Sampler keeps the highs of transposed sounds
+- Settings of effects and instruments take less room: knobs together, lists together
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 - Slices → loop keeps the rhythm of a loop
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
@@ -56,6 +66,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A full disk or a crash while saving can no longer damage a project
 - Two different sounds with the same name and the same size could become one when the project was saved
 - Switches and lists of instruments and effects did not follow undo and presets
+- Long entries of the menus ran into their shortcut
 - A sound cut before its end no longer clicks
 - Another sound on a sampler starts at its beginning, whatever the start of the previous one
 

@@ -529,6 +529,7 @@ void AudioEngine::syncRuntime() {
             slot->plugin = std::move(r.inst);
             slot->pluginPath = r.path;
             slot->native = r.native;
+            slot->sidechain = r.native ? sidechainParam(slot->type) : -1;
             slot->sent.clear();
         }
     }
@@ -1003,9 +1004,9 @@ void AudioEngine::processMixer(int n) {
             const float* sideR = nullptr;
             if (rt.native) {
                 pushParams(*rt.plugin, rt.sent, e.params, effectParams(e.type));
-                if (e.type == EffectType::Compressor) {
+                if (rt.sidechain >= 0 && size_t(rt.sidechain) < e.params.size()) {
                     // Sidechain source: the track with that number (its output from this or the previous block)
-                    const int src = int(e.params[CompP::Sidechain]);
+                    const int src = int(e.params[size_t(rt.sidechain)]);
                     if (src > 0 && src < slotCount && src != slot) {
                         sideL = m_slotOut[size_t(src)][0].data();
                         sideR = m_slotOut[size_t(src)][1].data();
@@ -1052,8 +1053,8 @@ void AudioEngine::processMixer(int n) {
         }
         SlotGain& was = m_gains[size_t(slot)];
         const int dest = m_routing.output(slot);
-        const bool direct = m_routing.open(slot, dest);
-        bool heard = direct;
+        const bool direct = dest >= 0 && m_routing.open(slot, dest);
+        bool heard = direct || dest < 0;    // nowhere: it still drives the effects that listen to it
         for (const auto& sd : tr.sends) if (const int d = m_routing.sendSlot(m_project, slot, sd); d > 0) heard |= m_routing.open(slot, d);
 
         float g = tr.muted || !heard ? 0.f : faderGain(tr.volume), pl, pr;
@@ -1087,7 +1088,7 @@ void AudioEngine::processMixer(int n) {
         writeScope(tr.id, oL, oR, n);
 
         const float out = direct ? 1.f : 0.f;
-        feed(slot, dest, was.out < 0 ? out : was.out, out);
+        feed(slot, std::max(0, dest), was.out < 0 ? out : was.out, out);
         was.out = out;
         for (size_t i = 0; i < tr.sends.size(); ++i) {
             const Send& sd = tr.sends[i];
@@ -1288,6 +1289,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         QDir().mkpath(opt.stemsDir);
         auto g = m_project.lock();
         for (int s = 1; s < slotCount; ++s) {
+            if (m_routing.output(s) < 0) continue;      // drives sidechains, is not a part of the song
             auto& sl = stems[size_t(s) * 2];
             auto& sr = stems[size_t(s) * 2 + 1];
             float pk = 0;

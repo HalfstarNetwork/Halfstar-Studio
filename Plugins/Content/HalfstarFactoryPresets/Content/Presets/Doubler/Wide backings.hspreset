@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Doubler",
+    "name": "Wide backings",
+    "values": {
+        "Voices": 4,
+        "Detune": 16,
+        "Delay": 26,
+        "Drift": 0.6,
+        "Width": 1,
+        "Low cut": 250,
+        "Mix": 0.6
+    }
+}

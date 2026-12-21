@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Doubler",
+    "name": "Lead vocal",
+    "values": {
+        "Voices": 2,
+        "Detune": 9,
+        "Delay": 20,
+        "Drift": 0.4,
+        "Width": 0.8,
+        "Low cut": 180,
+        "Mix": 0.3
+    }
+}

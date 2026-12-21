@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <algorithm>
 #include <set>
 
 namespace halfstar::freeze {
@@ -27,8 +28,12 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     if (!t || id == MASTER_ID) return;
     QJsonObject own;
     for (const auto& v : json["tracks"].toArray()) if (v.toObject()["id"].toInt() == id) own = v.toObject();
-    // the mix, and what is only shown
-    for (const char* k : { "name", "color", "volume", "pan", "muted", "solo", "output", "sends", "automation", "frozen", "frozenKey" }) own.remove(QLatin1String(k));
+    // What is only shown, and the mix: it is applied after the recording. The mix of the tracks that
+    // drive a sidechain counts
+    const bool root = seen.size() == 1;
+    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends" };
+    if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
+    for (const QString& k : leftOut) own.remove(k);
     if (!t->samplePath.isEmpty()) own["sample"] = soundKey(t->samplePath);
     out.append(own);
 
@@ -38,17 +43,20 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
         QJsonObject c = v.toObject();
         if (c["track"].toInt() != id) continue;
         const QString param = c["param"].toString();
-        if (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan")) continue;
+        if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) continue;
         for (const char* k : { "name", "color" }) c.remove(QLatin1String(k));
         if (c.contains("audio")) c["audio"] = soundKey(c["audio"].toString());
         if (c.contains("pattern")) patterns.insert(c["pattern"].toInt());
         out.append(c);
     }
     for (const auto& v : json["patterns"].toArray()) if (patterns.count(v.toObject()["id"].toInt())) out.append(v);
-    // What makes its compressors duck is a part of its sound
+    // What drives its effects from outside is a part of its sound
     for (const auto& e : t->effects)
-        if (e.type == EffectType::Compressor && e.params.size() > CompP::Sidechain)
-            if (const int source = int(e.params[CompP::Sidechain]); source > 0 && source <= int(p.tracks.size())) describe(p, json, p.tracks[size_t(source - 1)].id, seen, out);
+        if (const int i = sidechainParam(e.type); i >= 0 && i < int(e.params.size()))
+            if (const int source = int(e.params[size_t(i)]); source > 0 && source <= int(p.tracks.size())) describe(p, json, p.tracks[size_t(source - 1)].id, seen, out);
+    if (t->kind == TrackKind::Bus)
+        for (const auto& from : p.tracks)
+            if (from.output == id || std::any_of(from.sends.begin(), from.sends.end(), [id](const Send& s) { return s.target == id; })) describe(p, json, from.id, seen, out);
 }
 
 QString fingerprint(const Project& p, int track) {

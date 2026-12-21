@@ -13,16 +13,16 @@ T.Popup {
     readonly property var entries: [
         { n: "Settings", header: true },
         { n: "General", i: "gear", page: 0 }, { n: "Audio", i: "wave", page: 1 }, { n: "Appearance", i: "star", page: 2 },
-        { n: "Editing", i: "pencil", page: 3 }, { n: "Folders", i: "folder", page: 4 },
+        { n: "Editing", i: "pencil", page: 3 }, { n: "Folders", i: "folder", page: 4 }, { n: "Shortcuts", i: "piano", page: 5 },
         { n: "Plugins", header: true }, { n: "All plugins…", i: "grid", page: -1 } ]
-        .concat(extra.map((p, i) => ({ n: p.name, i: "plugin", page: 5 + i })))
-        .concat(pluginPages.map((p, i) => ({ n: p.title, i: p.icon, page: 5 + extra.length + i, off: !p.enabled })))
+        .concat(extra.map((p, i) => ({ n: p.name, i: "plugin", page: 6 + i })))
+        .concat(pluginPages.map((p, i) => ({ n: p.title, i: p.icon, page: 6 + extra.length + i, off: !p.enabled })))
     onAboutToShow: pluginPages = Plugins.withOptions()
     onPageChanged: if (page < 0) { page = 0; close(); Studio.showPlugins() }
     function showPlugin(name) {
         pluginPages = Plugins.withOptions()
         const i = pluginPages.findIndex(p => p.name === name)
-        if (i >= 0) page = 5 + extra.length + i
+        if (i >= 0) page = 6 + extra.length + i
         open()
     }
     anchors.centerIn: parent
@@ -371,6 +371,13 @@ T.Popup {
                             }
                         }
                     }
+                }
+
+                // ---- Shortcuts ----
+                SettingsPage {
+                    title: "Shortcuts"
+                    subtitle: "The keys of the commands."
+                    ShortcutsForm { Layout.columnSpan: 2; Layout.fillWidth: true }
                 }
 
                 // ---- Pages added by plugins ----

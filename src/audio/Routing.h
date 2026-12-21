@@ -17,7 +17,7 @@ public:
 
     int maxRank() const { return m_maxRank; }
     int rank(int slot) const { return m_rank[size_t(slot)]; }           // buses come after what feeds them
-    int output(int slot) const { return m_output[size_t(slot)]; }       // slot the track goes to
+    int output(int slot) const { return m_output[size_t(slot)]; }       // slot the track goes to, -1: nowhere
     // A send or an output to this slot can be heard (false: silenced by a solo elsewhere)
     bool open(int from, int to) const;
     // A signal from `from` waits this long to arrive in `to` together with the others

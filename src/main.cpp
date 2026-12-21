@@ -33,11 +33,14 @@
 #include "quick/Controllers.h"
 #include "quick/ProjectFilesController.h"
 #include "quick/ShareController.h"
+#include "quick/ShortcutController.h"
 #include "quick/PluginBrowser.h"
 #include "quick/SectionController.h"
+#include "quick/EffectGraphItem.h"
 #include "quick/SpectrumItem.h"
 #include "quick/StepGraph.h"
 #include "core/ClipEditing.h"
+#include "core/Keymap.h"
 #include "core/Section.h"
 #include "quick/SequencerView.h"
 #include "quick/ArrangementView.h"
@@ -58,6 +61,7 @@
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
+#include "ui/TrackActions.h"
 
 #include <QApplication>
 #include <QDir>
@@ -268,6 +272,30 @@ int main(int argc, char* argv[]) {
                 fprintf(stderr, "  pitch in %.1f Hz -> out %.1f Hz\n", inHz, hz);
                 check(std::abs(hz - 440.0) < 2.5, "pitch correction to A4");
             }
+        }
+        // Shortcuts: every preset is usable, and no key ever belongs to two commands
+        {
+            Keymap map;
+            bool ok = true;
+            for (const QString& preset : Keymap::presets()) {
+                map.usePreset(preset);
+                QSet<QString> keys;
+                for (const auto& c : Keymap::commands()) {
+                    const QString k = map.key(c.id);
+                    if (k.isEmpty()) continue;
+                    if (keys.contains(k) || !Keymap::problem(k).isEmpty() || QKeySequence::fromString(k).toString(QKeySequence::PortableText) != k) { ok = false; fprintf(stderr, "  %s: %s %s\n", qPrintable(preset), qPrintable(c.id), qPrintable(k)); }
+                    keys << k;
+                }
+                ok &= map.preset() == preset;
+            }
+            check(ok, "shortcuts of every preset");
+            map.usePreset(QStringLiteral("Ableton Live"));
+            check(map.key("record") == "F9" && map.key("mixer") == "Ctrl+Alt+M" && map.key("save") == "Ctrl+S", "a preset changes some keys and keeps the others");
+            map.usePreset(QStringLiteral("Halfstar Studio"));
+            check(map.set("loop", "Ctrl+S") == "save" && map.key("save").isEmpty() && map.key("loop") == "Ctrl+S" && map.preset().isEmpty(), "a key moves from one command to another");
+            map.reset("save");
+            check(map.key("save") == "Ctrl+S" && map.key("loop").isEmpty(), "a command takes its usual key back");
+            check(!Keymap::problem("M").isEmpty() && !Keymap::problem("Shift+M").isEmpty() && !Keymap::problem("Ctrl+C").isEmpty() && !Keymap::problem("Del").isEmpty() && Keymap::problem("Space").isEmpty() && Keymap::problem("Ctrl+M").isEmpty() && Keymap::problem("F12").isEmpty(), "keys that play notes or edit are refused");
         }
         fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
         return failures ? 1 : 0;
@@ -518,6 +546,7 @@ int main(int argc, char* argv[]) {
         plugins->addDescriptorActions();
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", plugins);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "ProjectFiles", new halfstar::ProjectFilesController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Shortcuts", new halfstar::ShortcutController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Share", new halfstar::ShareController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Community", new halfstar::CommunityController(&app));
         qmlRegisterType<halfstar::StyleSpec>("Halfstar.Style", 1, 0, "Style");
@@ -534,6 +563,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Clips", new halfstar::ClipController(&app));
         qmlRegisterType<halfstar::StepGraph>("Halfstar.Core", 1, 0, "StepGraph");
         qmlRegisterType<halfstar::SpectrumItem>("Halfstar.Core", 1, 0, "Spectrum");
+        qmlRegisterType<halfstar::EffectGraphItem>("Halfstar.Core", 1, 0, "EffectGraph");
         qmlRegisterType<halfstar::ArrangementView>("Halfstar.Core", 1, 0, "ArrangementView");
         qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
@@ -598,6 +628,10 @@ int main(int argc, char* argv[]) {
             if (!id) { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.isInstrument()) { id = t.id; break; } }
             if (id) a.openInstrument(id);
         }
+        // --effect <name>: adds an effect to the selected track; --play: plays while the picture is taken
+        if (const int ei = int(args.indexOf(QStringLiteral("--effect"))); ei > 0 && ei + 1 < args.size())
+            halfstar::addEffectToTrack(halfstar::App::get().selectedTrack(), QStringLiteral("effect:") + args[ei + 1]);
+        if (args.contains(QStringLiteral("--play"))) halfstar::App::get().engine().play();
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
         if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);

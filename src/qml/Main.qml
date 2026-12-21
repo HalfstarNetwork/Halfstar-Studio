@@ -61,8 +61,13 @@ T.ApplicationWindow {
 
     HintLayer {}
 
-    // Space: play / stop (when no text field has the focus)
-    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: Studio.togglePlay() }
+    // Transport (when no text field has the focus). The other shortcuts are in the menus
+    Shortcut { sequence: Shortcuts.keys.play; context: Qt.ApplicationShortcut; onActivated: Studio.togglePlay() }
+    Shortcut { sequence: Shortcuts.keys.stop; context: Qt.ApplicationShortcut; onActivated: Studio.stop() }
+    Shortcut { sequence: Shortcuts.keys.record; context: Qt.ApplicationShortcut; onActivated: Studio.setRecordArmed(!Studio.recordArmed) }
+    Shortcut { sequence: Shortcuts.keys.loop; context: Qt.ApplicationShortcut; onActivated: Studio.setLooping(!Studio.looping) }
+    Shortcut { sequence: Shortcuts.keys.metronome; context: Qt.ApplicationShortcut; onActivated: Studio.setMetronome(!Studio.metronome) }
+    Shortcut { sequence: Shortcuts.keys.tap; context: Qt.ApplicationShortcut; autoRepeat: false; onActivated: Studio.tapTempo() }
 
     ColumnLayout {
         anchors.fill: parent
@@ -158,7 +163,8 @@ T.ApplicationWindow {
             + "3. <b>Piano roll</b>: select a track and press F7 to draw melodies and bass lines on the same bars, or let <b>Write & edit</b> suggest chords, a bassline or a melody.<br><br>"
             + "4. <b>Arrangement</b>: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section, then <b>Duplicate section</b> to build the song.<br><br>"
             + "5. <b>Mixer</b>, then <b>File › Export</b>: WAV, MP3 and stems.<br><br>"
-            + "<b>Shortcuts</b>: Space play/pause · Ctrl+K command palette · Ctrl+F search sounds · Ctrl+Shift+C capture what you just played · F5–F9 panels · Ctrl+S save · Ctrl+Z undo · "
+            + "<b>Shortcuts</b>: " + [["play", "play/pause"], ["palette", "command palette"], ["search", "search sounds"], ["capture", "capture what you just played"], ["arrangement", "Arrangement"], ["sequencer", "Sequencer"], ["pianoroll", "Piano roll"], ["mixer", "Mixer"], ["save", "save"], ["undo", "undo"]]
+                .filter(s => Shortcuts.keys[s[0]]).map(s => Shortcuts.keys[s[0]] + " " + s[1]).join(" · ") + " · change them in Settings › Shortcuts · "
             + "the bottom two letter rows (Z, S, X…) and the top row (Q, W, E…) of your keyboard play notes on the selected instrument."
     }
     InfoDialog {

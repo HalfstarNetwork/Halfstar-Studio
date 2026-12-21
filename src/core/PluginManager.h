@@ -5,6 +5,7 @@
 // enabled by default and can be turned off (takes effect after a restart).
 #include "PluginOptions.h"
 
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -26,6 +27,7 @@ struct PluginDescriptor {
     QString defaultPreset; // Instruments and effects: preset loaded when one is added
     QString icon, color;   // Instruments and effects: how it looks in the Browser ("delay", "#8f66cc")
     QList<PluginOption> options;      // what the user can set
+    QJsonObject graph;     // Effects: what its graph shows (see core/EffectGraph.h)
     QJsonArray actions;    // menu entries and buttons that open a page or a file
     QString soundCategory; // Sound libraries: "Drum kits", "Textures"...
     bool enabledByDefault = true;
