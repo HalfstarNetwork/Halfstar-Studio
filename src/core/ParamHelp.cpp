@@ -16,6 +16,12 @@ QString paramHelp(const QString& full, const QString& group) {
         { "Gain", "Volume, in decibels" },
         { "Width", "From mono to very wide in stereo" },
         { "Mono below", "Keeps the bass in the centre under this frequency, so it hits everywhere" },
+        // LFO and macros
+        { "Shape/LFO", "The way the setting moves" },
+        { "Rate/LFO", "How long a cycle lasts, in time with the song" },
+        { "Depth/LFO", "How far the setting moves around its value. Below zero, it starts downwards" },
+        { "Phase/LFO", "Where in the cycle the song starts" },
+        { "Macro", "Moves every setting it is linked to" },
         // envelope
         { "Attack", "Time to reach full volume: short for a punchy start, long to swell in" },
         { "Decay", "Time to fall after the start of the note" },
@@ -179,6 +185,8 @@ QString paramHelp(const QString& full, const QString& group) {
         };
         return move.value(name.section(QLatin1Char(' '), 0, -2));
     }
+    // "Shape/LFO": the same word means something else in this group
+    if (const auto it = help.find(name + QLatin1Char('/') + group); it != help.end()) return *it;
     if (const auto it = help.find(name); it != help.end()) return *it;
     // "Tune A" in "Oscillator A", "Speed 2" in "LFO 2": what "Tune" and "Speed" do
     const QString last = name.section(QLatin1Char(' '), -1);

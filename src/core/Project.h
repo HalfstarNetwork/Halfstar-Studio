@@ -15,6 +15,8 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include <array>
+#include <functional>
 #include <mutex>
 #include <vector>
 
@@ -127,6 +129,33 @@ struct Clip {
 // Start of a song section (Intro, Verse, Drop...), shown in the arrangement ruler
 struct Marker { int tick = 0; QString name; };
 
+// One knob that moves several settings, each on its own range (see core/Modulation.h)
+constexpr int MACRO_COUNT = 8;
+struct MacroTarget {
+    QString param;
+    float from = 0.f, to = 1.f;     // normalized; the other way round turns the setting backwards
+};
+struct Macro {
+    QString name;                   // empty: "Macro 1"
+    float value = 0.f;
+    std::vector<MacroTarget> targets;
+};
+
+// Moves a setting around its value, in time with the song
+struct Lfo {
+    int id = 0;
+    QString param;
+    bool on = true;
+    std::vector<float> values;      // see modulation::LfoP
+};
+
+// A knob of a MIDI controller that moves a setting
+struct MidiLink {
+    int channel = 0;                // 0..15
+    int control = 0;                // number of the controller (CC)
+    QString param;
+};
+
 enum class ScaleType { None = 0, Minor, Major, HarmonicMinor, Phrygian, Dorian, MinorPentatonic, Count };
 QString scaleName(ScaleType s);
 bool noteInScale(int key, int root, ScaleType s);
@@ -155,6 +184,9 @@ public:
     std::vector<Clip> clips;
     std::vector<Marker> markers;    // sorted by tick
     void sortMarkers();             // and drops doubles
+    std::array<Macro, MACRO_COUNT> macros;
+    std::vector<Lfo> lfos;
+    std::vector<MidiLink> midiLinks;
     int nextId = 1;
 
     // Parameters moved by automation while the song plays, with the value they rest at. Not a
@@ -199,6 +231,11 @@ public:
     void removeUnusedPatterns();
     int songLengthTicks() const;    // end of the last clip, rounded up to a bar
 
+    // Forgets the macros, LFOs and controllers of tracks and effects that are gone
+    void pruneLinks();
+    void dropLinks(const QString& prefix);      // "tr/12/p/": another instrument, other settings
+    QString macroName(int n) const;
+
     void clear();                   // empty project (master with a limiter)
 
     // baseDir: project folder; paths inside it are stored relative ("./Audio/x.wav")
@@ -223,7 +260,7 @@ private:
 
 // --- Generic parameter access by text id (automation, knobs) ---
 // Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
-// (track id 0 = master)
+// (track id 0 = master), "macro/0/<n>", "lfo/0/<id>/<n>"
 struct ParamRef {
     float* value = nullptr;
     ParamInfo info;

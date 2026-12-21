@@ -40,6 +40,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes, loop section, named song sections, duplicate or insert bars on every track |
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor |
+| **Control** | Eight macros that move several settings at once, LFOs in time with the song on any knob, knobs of MIDI controllers |
 | **Instruments** | Each instrument opens in its own tab |
 | **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
 | **Community** | Packs, plugins and free VST3s from inside the app, open to contributions ([docs/registry](docs/registry/README.md)) |
@@ -123,7 +124,7 @@ The usual keys; change them in *Settings › Shortcuts*, or take those of FL Stu
 | `Ctrl+E` | Export |
 | `Ctrl+F` | Search sounds and instruments |
 | `Ctrl+Shift+C` | Capture what you just played |
-| `F5` `F6` `F7` `F9` `F8` | Arrangement, Sequencer, Piano roll, Mixer, Browser |
+| `F5` `F6` `F7` `F9` `F8` `F4` | Arrangement, Sequencer, Piano roll, Mixer, Browser, Control |
 | Bottom letter row | Play the selected instrument (white keys from C, black keys on the row above) |
 | Top letter row | One octave higher |
 

@@ -1,4 +1,5 @@
 #include "Automation.h"
+#include "Modulation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -50,17 +51,24 @@ void split(std::vector<AutoPoint>& left, std::vector<AutoPoint>& right, int tick
 
 void apply(Project& p, double tick) {
     auto& all = p.automated;
+    // Place of a parameter in the list, added with the value it has now; -1 when it is gone
+    const auto entry = [&](const QString& param) {
+        auto it = std::find_if(all.begin(), all.end(), [&](const Project::Automated& a) { return a.param == param; });
+        if (it == all.end()) {
+            const ParamRef ref = resolveParam(p, param);
+            if (!ref.valid()) return -1;
+            all.push_back({ param, *ref.value, *ref.value });
+            it = all.end() - 1;
+        }
+        return int(it - all.begin());
+    };
     for (auto& a : all) { a.clip = -1; a.before = -1; }
     for (int i = 0; i < int(p.clips.size()); ++i) {
         const Clip& c = p.clips[size_t(i)];
         if (c.type != ClipType::Automation || c.muted || c.points.empty()) continue;
-        auto it = std::find_if(all.begin(), all.end(), [&](const Project::Automated& a) { return a.param == c.paramId; });
-        if (it == all.end()) {
-            const ParamRef ref = resolveParam(p, c.paramId);
-            if (!ref.valid()) continue;
-            all.push_back({ c.paramId, *ref.value, *ref.value });
-            it = all.end() - 1;
-        }
+        const int at = entry(c.paramId);
+        if (at < 0) continue;
+        auto* it = &all[size_t(at)];
         const int end = c.start + c.length;
         if (tick >= c.start && tick < end) it->clip = i;
         else if (tick >= end && (it->before < 0 || end >= p.clips[size_t(it->before)].start + p.clips[size_t(it->before)].length)) it->before = i;
@@ -75,8 +83,9 @@ void apply(Project& p, double tick) {
         } else {
             *ref.value = a.resting;
         }
-        a.last = *ref.value;
     }
+    modulation::apply(p, tick, entry);      // on top of the curves
+    for (auto& a : all) if (const ParamRef ref = resolveParam(p, a.param); ref.valid()) a.last = *ref.value;
 }
 
 void release(Project& p) {

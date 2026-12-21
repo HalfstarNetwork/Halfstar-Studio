@@ -1,5 +1,6 @@
 #include "Controllers.h"
 #include "EffectGraphItem.h"
+#include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
 #include "ui/PluginLook.h"
@@ -48,6 +49,8 @@ QVariantList ParamBridge::instrumentParams(int type, const QString& prefix) cons
     return describe(halfstar::instrumentParams(InstrumentType(type)), prefix);
 }
 
+QVariantList ParamBridge::lfoParams(const QString& prefix) const { return describe(modulation::lfoParams(), prefix); }
+
 QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
     const int self = prefix.section('/', 1, 1).toInt();
     QVariantList out { QVariantMap { { "number", 0 }, { "name", QStringLiteral("None") } } };
@@ -84,7 +87,7 @@ void ParamBridge::setValue(const QString& id, double v, bool commit) {
         auto g = p.lock();
         ParamRef r = resolveParam(p, id);
         if (!r.valid()) return;
-        *r.value = float(v);
+        modulation::setValue(p, id, float(v));
         name = r.info.name;
     }
     emit paramEdited(id);
@@ -329,6 +332,7 @@ void MixerController::removeEffect(int uid) {
         if (!tr) return;
         auto& v = tr->effects;
         v.erase(std::remove_if(v.begin(), v.end(), [uid](const EffectSlot& e) { return e.uid == uid; }), v.end());
+        a.project().pruneLinks();
         ++a.project().structureVersion;
     }
     a.notifyChanged(true);
