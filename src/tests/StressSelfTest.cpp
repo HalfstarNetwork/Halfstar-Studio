@@ -5,6 +5,7 @@
 #include "core/Arranging.h"
 #include "core/ClipEditing.h"
 #include "core/Extensions.h"
+#include "core/Pads.h"
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
@@ -90,7 +91,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(36)) {
+        switch (pick(38)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -124,7 +125,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 22: a.engine().togglePlay(); if (!a.engine().isPlaying()) a.engine().play(); break;
         case 23: a.engine().setPosition(pick(20 * TICKS_PER_BAR)); break;
         case 24: a.engine().liveNote(track, 40 + pick(40), 0.8f, pick(2)); break;
-        case 25: case 26: { auto g = a.project().lock(); if (Track* t = a.project().track(track)) { t->volume = float(pick(100)) / 100.f; t->pan = float(pick(200) - 100) / 100.f; t->muted = !pick(5); t->solo = !pick(9); if (!t->params.empty() && (isNative(t->type) || t->type == InstrumentType::Sampler)) { const auto infos = instrumentParams(t->type); const size_t i = size_t(pick(int(infos.size()))); if (i < t->params.size()) t->params[i] = infos[i].toValue(float(pick(101)) / 100.f); } } break; }
+        case 25: case 26: { auto g = a.project().lock(); if (Track* t = a.project().track(track)) { t->volume = float(pick(100)) / 100.f; t->pan = float(pick(200) - 100) / 100.f; t->muted = !pick(5); t->solo = !pick(9); if (!t->params.empty() && (isNative(t->type) || t->type == InstrumentType::Sampler || pads::is(*t))) { const auto infos = instrumentParams(t->type); const size_t i = size_t(pick(int(infos.size()))); if (i < t->params.size()) t->params[i] = infos[i].toValue(float(pick(101)) / 100.f); } } break; }
         case 27: case 28: { auto g = a.project().lock(); if (Track* t = a.project().track(track); t && !t->effects.empty()) { auto& e = t->effects[size_t(pick(int(t->effects.size())))]; const auto infos = effectParams(e.type); if (!infos.empty()) { const size_t i = size_t(pick(int(infos.size()))); if (i < e.params.size()) e.params[i] = infos[i].toValue(float(pick(101)) / 100.f); } e.bypass = !pick(6); } break; }
         case 29: edit("route", true, [&](Project& p) { Track* t = p.track(track); if (!t || p.tracks.empty()) return; const Track& to = p.tracks[size_t(pick(int(p.tracks.size())))]; if (to.id != track) { if (pick(2)) t->output = to.kind == TrackKind::Bus ? to.id : MASTER_ID; else if (t->sends.size() < 4 && to.kind == TrackKind::Bus) t->sends.push_back({ to.id, 0.5f }); } }); break;
         case 30: { last = QStringLiteral("automation"); static const char* names[] = { "vol", "pan" }; if (a.project().clips.size() < 300) a.createAutomation(QStringLiteral("tr/%1/%2").arg(track).arg(QLatin1String(names[pick(2)]))); break; }
@@ -170,6 +171,13 @@ int runStressSelfTest(int seconds, unsigned seed) {
             const Clip* c = p.clip(clip);
             if (c && c->type == ClipType::Audio && p.tracks.size() < 24) sampling::clipToSampler(p, clip, { 0.f, 0.2f + float(pick(30)) / 100.f, 0.7f }, 0.5 + pick(4));
             else if (Track* t = p.track(track); t && t->type == InstrumentType::Sampler && t->isInstrument()) { t->params[SamplerP::Slices] = sampling::BY_HAND; t->slicePoints = { 0.f, float(pick(99)) / 100.f }; }
+        }); break;
+        case 36: if (a.project().tracks.size() < 24) { last = QStringLiteral("add drum pads"); addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Drums")); } break;
+        case 37: edit("pads", true, [&](Project& p) {
+            Track* t = p.track(track);
+            if (!t || !pads::is(*t)) return;
+            if (pick(3)) pads::swap(p, track, pick(pads::COUNT), pick(pads::COUNT));
+            else if (const auto all = pads::kits(); !all.isEmpty()) pads::loadKit(*t, all[pick(int(all.size()))].plugin);
         }); break;
         }
         a.selectClips(some);
