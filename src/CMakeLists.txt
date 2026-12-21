@@ -130,9 +130,21 @@ target_compile_definitions(HalfstarStudio PRIVATE
 # Identifiers of the online services this build is registered with (from the environment of the
 # release build). Without them, users can enter their own in the options of the plugins.
 foreach(_key SOUNDCLOUD_ID SOUNDCLOUD_SECRET GOOGLE_ID GOOGLE_SECRET)
-    if(NOT "$ENV{HALFSTAR_${_key}}" STREQUAL "")
-        target_compile_definitions(HalfstarStudio PRIVATE "HALFSTAR_${_key}=\"$ENV{HALFSTAR_${_key}}\"")
+    string(STRIP "$ENV{HALFSTAR_${_key}}" _value)
+    # The JSON file given by the service, pasted as a whole, works too
+    string(REGEX REPLACE "^.*_" "" _field "${_key}")
+    string(TOLOWER "client_${_field}" _field)
+    if(_value MATCHES "\"${_field}\"[ \t\r\n]*:[ \t\r\n]*\"([^\"]+)\"")
+        set(_value "${CMAKE_MATCH_1}")
     endif()
+    if(_value STREQUAL "")
+        continue()
+    elseif(NOT _value MATCHES "^[A-Za-z0-9._~-]+$")
+        # Never printed: it may be a secret
+        message(WARNING "[Halfstar] HALFSTAR_${_key} is not an identifier: left out, users will enter their own.")
+        continue()
+    endif()
+    target_compile_definitions(HalfstarStudio PRIVATE "HALFSTAR_${_key}=\"${_value}\"")
 endforeach()
 
 target_link_libraries(HalfstarStudio PRIVATE
