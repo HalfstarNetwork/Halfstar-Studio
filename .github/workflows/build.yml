@@ -96,6 +96,13 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Startup exited with code $($p.ExitCode)" }
           if (-not (Test-Path $shot)) { throw "Screenshot missing" }
 
+      - name: Network libraries are shipped (community, sharing)
+        shell: pwsh
+        run: |
+          foreach ($f in @("Qt6Network.dll", "tls/qschannelbackend.dll")) {
+            if (-not (Test-Path "build/msvc/bin/Release/$f")) { throw "$f is missing from the package" }
+          }
+
       - name: Package the installer
         shell: pwsh
         run: ./tools/package-windows.ps1

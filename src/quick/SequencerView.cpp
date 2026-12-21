@@ -285,10 +285,10 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                     if (!c) off.setAlphaF(0.55); // no clip there yet
                     pa.setBrush(off);
                 }
-                pa.drawRoundedRect(r, 4, 4);
+                pa.drawRoundedRect(r, 2.5, 2.5);
                 if (s == playStep) {
                     pa.setBrush(t.dark ? QColor(255, 255, 255, on ? 80 : 30) : QColor(0, 0, 0, on ? 40 : 20));
-                    pa.drawRoundedRect(r, 4, 4);
+                    pa.drawRoundedRect(r, 2.5, 2.5);
                 }
                 if (on && on->roll > 1) {
                     pa.setBrush(QColor(0, 0, 0, 110));
