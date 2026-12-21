@@ -124,7 +124,7 @@ Rectangle {
                 }
 
                 Title { Layout.topMargin: 10; text: "LFOs" }
-                Note { Layout.fillWidth: true; text: "They move a setting up and down, in time with the song, while it plays. Right-click any knob or fader › Move with an LFO." }
+                Note { Layout.fillWidth: true; text: "They move a setting in time with the song, while it plays. Draw the movement by hand, or take one from Shapes. Right-click any knob or fader › Move with an LFO." }
                 Grid {
                     id: lfoGrid
                     Layout.fillWidth: true
@@ -147,12 +147,13 @@ Rectangle {
                                 RowLayout {
                                     HCheckBox { checked: lfo.info.on; tip: "On / off"; onToggled: Control.setLfoOn(lfo.info.id, checked) }
                                     Text { Layout.fillWidth: true; elide: Text.ElideRight; text: lfo.info.label; color: lfo.info.on ? Theme.text : Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
+                                    HButton { flat: true; text: "Shapes"; tip: "Ready-made movements\nPump, gates, stairs, swell… to use as they are, or to change by hand"; onClicked: graph.showShapes() }
                                     HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "trash"; iconSize: 13; tip: "Remove this LFO"; onClicked: Control.removeLfo(lfo.info.id) }
                                 }
                                 RowLayout {
                                     spacing: 10
                                     opacity: lfo.info.on ? 1 : 0.5
-                                    LfoGraph { Layout.fillWidth: true; Layout.minimumWidth: 70; Layout.preferredHeight: 58; lfo: lfo.info.id }
+                                    LfoGraph { id: graph; Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 70; lfo: lfo.info.id }
                                     ColumnLayout {
                                         spacing: 4
                                         Repeater {

@@ -284,7 +284,7 @@
         <p id="control">For a movement that repeats, there is no curve to draw: right-click the knob and choose <b>Move with an LFO</b>. The <b>Control</b> tab (<kbd>F4</kbd>) shows everything that moves your settings:</p>
         <ul>
           <li><b>Macros</b>: one knob that moves several settings, each on its own range. Open the filter, raise the reverb and lower the drums in one gesture, and automate that single knob for a build-up.</li>
-          <li><b>LFOs</b>: a setting that goes up and down in time with the song, while it plays. Seven shapes, from a sine to random steps; an export sounds the same as what you heard.</li>
+          <li><b>LFOs</b>: a setting that goes up and down in time with the song, while it plays. Classic and random shapes, or <b>your own drawing</b>: click to add a point, drag it, double-click to remove it, drag the middle of a line to bend it. <b>Shapes</b> has ready-made movements: with <i>Pump</i>, a quarter note and <i>Down only</i>, a fader ducks on every beat. An export sounds the same as what you heard.</li>
           <li><b>MIDI controllers</b>: right-click any knob or fader, choose <b>Learn from a MIDI controller</b>, then move a knob of your keyboard. It takes hold when it passes the current value, so nothing jumps.</li>
         </ul>
         <p>A small yellow dot marks the knobs that something moves.</p>
@@ -312,7 +312,7 @@
         <div class="card"><h3>Halfstar FM</h3><p>Four operators: electric pianos, house organs, bells, garage basses, amapiano log drums, and dubstep basses that wobble in time.</p></div>
         <div class="card"><h3>Halfstar Wave</h3><p>Waves that change shape while they play. Drag the picture of a wave up or down to move in its table, then let a <i>Movement</i> do it: <i>From</i> an LFO, the second envelope, the velocity or chance, <i>To</i> the wave, the filter, the pitch…</p></div>
         <div class="card"><h3>Halfstar Macro</h3><p>Sixteen sound models behind four knobs: string machine, plucked strings, struck bells, wavetables, voices, chiptune, swarms…</p></div>
-        <div class="card"><h3>VST3 plugins</h3><p>Any VST3 instrument installed on your computer. <i>Open editor</i> shows the plugin's own window.</p></div>
+        <div class="card"><h3>VST3 plugins</h3><p>Any VST3 instrument installed on your computer. <i>Open editor</i> shows the plugin's own window. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
       </div>
       <div class="doc">
         <p>Play the selected instrument with your computer keyboard: the bottom letter row is the white keys from C, the row above the black keys, the top letter row one octave higher. It works with QWERTY, AZERTY and QWERTZ keyboards. MIDI keyboards work too (see <a href="#recording">Recording</a>).</p>
@@ -533,6 +533,7 @@
         <tbody>
           <tr><td><kbd>Space</kbd></td><td>Play / stop</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Undo · redo</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Z</kbd></td><td>History: go back to any step</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>N</kbd></td><td>New project</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></td><td>Projects (welcome screen)</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a file</td></tr>

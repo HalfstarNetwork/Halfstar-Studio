@@ -14,6 +14,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <algorithm>
 
 namespace halfstar {
 
@@ -38,6 +39,13 @@ void App::destroy() {
 
 App::App() {
     m_engine = std::make_unique<AudioEngine>(m_project);
+    connect(m_engine.get(), &AudioEngine::pluginEdited, this, [this](const QString& param, bool known, bool done) {
+        if (!done) return;
+        QString name;
+        if (known) { auto g = m_project.lock(); name = resolveParam(m_project, param).info.name; }
+        if (known) commit(QStringLiteral("Adjust %1").arg(name));
+        markModified();
+    });
     auto* t = new QTimer(this);
     connect(t, &QTimer::timeout, this, &App::autosaveTick);
     t->start(30 * 1000);
@@ -115,6 +123,12 @@ void App::openPianoRoll(int clipId, int tick) {
 void App::notifyChanged(bool structural) {
     if (structural) m_engine->syncRuntime();
     emit projectChanged();
+}
+
+void App::markModified() {
+    if (m_modified) return;
+    m_modified = true;
+    emit titleChanged();
 }
 
 int App::createAutomation(const QString& paramId) {
@@ -196,6 +210,24 @@ void App::redo() {
     if (!canRedo()) return;
     const Edit e = m_history[size_t(++m_undoIndex)];
     step(e.before, e.after);
+}
+
+QStringList App::history() const {
+    QStringList l;
+    for (const Edit& e : m_history) l << e.label;
+    return l;
+}
+
+void App::goTo(int index) {
+    index = std::clamp(index, 0, int(m_history.size()) - 1);
+    if (index == m_undoIndex || m_history.empty()) return;
+    if (m_shared) {     // only our own changes: one after the other, around those of the others
+        while (m_undoIndex > index) undo();
+        while (m_undoIndex < index) redo();
+        return;
+    }
+    m_undoIndex = index;
+    step({}, m_history[size_t(index)].after);
 }
 
 void App::loadShared(const QJsonObject& project) {

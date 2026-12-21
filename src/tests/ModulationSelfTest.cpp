@@ -3,6 +3,8 @@
 #include "core/App.h"
 #include "core/MidiLinks.h"
 #include "core/Modulation.h"
+#include "core/PluginManager.h"
+#include "quick/PluginSettings.h"
 #include "ui/TrackActions.h"
 
 #include <QTemporaryDir>
@@ -42,6 +44,38 @@ int runModulationSelfTest() {
         l.values[LfoP::Phase] = 0;
         check(lfoValue(l, 10) == lfoValue(l, 90) && lfoValue(l, 10) != lfoValue(l, 100), "random steps change at each cycle");
         check(lfoParams()[LfoP::Shape].choices.size() == int(LfoShape::Count), "every shape has a name");
+    }
+
+    // Shapes drawn by hand
+    {
+        Lfo l;
+        l.id = 7;
+        l.values = defaultValues(lfoParams());
+        bool ok = true;
+        for (const LfoShape shape : { LfoShape::Sine, LfoShape::Triangle, LfoShape::RampUp, LfoShape::RampDown, LfoShape::Square }) {
+            Lfo same = l;
+            l.values[LfoP::Shape] = float(shape);
+            same.values[LfoP::Shape] = float(LfoShape::Drawn);
+            same.points = pointsOf(shape);
+            for (int t = 0; t < 768; t += 5) ok &= std::abs(lfoValue(l, t) - lfoValue(same, t)) < 0.06f;
+        }
+        check(ok, "a drawing that starts from a shape is the same shape");
+        l.values[LfoP::Shape] = float(LfoShape::Drawn);
+        for (const auto& s : drawnShapes()) {
+            auto points = s.points;
+            tidyPoints(points);
+            ok &= points.size() == s.points.size() && points.front().tick == 0 && points.back().tick == Lfo::SPAN;
+        }
+        check(ok && drawnShapes().size() > 5, "the ready-made movements are whole");
+        l.points = drawnShapes().front().points;        // pump
+        l.values[LfoP::Depth] = 0.8f;
+        l.values[LfoP::Way] = float(LfoWay::Down);
+        check(close(lfoOffset(l, 0), -0.8f) && close(lfoOffset(l, 380), 0.f), "down only: from the value of the knob, never above");
+        l.values[LfoP::Way] = float(LfoWay::Up);
+        check(close(lfoOffset(l, 0), 0.f) && close(lfoOffset(l, 380), 0.8f), "up only");
+        std::vector<AutoPoint> wild { { 2000, 3.f }, { -5, -1.f }, { 100, 0.5f } };
+        tidyPoints(wild);
+        check(wild.size() == 3 && wild[0].tick == 0 && wild[1].tick == 100 && wild[2].tick == Lfo::SPAN && wild[2].value == 1.f, "points are put back in order");
     }
 
     // One audio track with a constant sound: its level is the setting that moves
@@ -136,6 +170,19 @@ int runModulationSelfTest() {
             p.macros[2].targets[1] = { pan.arg(track), 1.f, 0.f };
             setValue(p, macro, 0.75f);
             check(close(p.track(track)->volume, 0.75f) && close(p.track(track)->pan, -0.5f), "a macro moves its settings, backwards too");
+            bool inside = true;             // whatever the rounding: they are the same once saved
+            for (int i = 0; i <= 100; ++i)
+                for (int k = 0; k <= 100; ++k) {
+                    p.macros[5] = { {}, i / 100.f, { { volume.arg(track) } } };
+                    p.track(track)->pan = k / 50.f - 1;
+                    link(p, 5, pan.arg(track));
+                    const MacroTarget& t = p.macros[5].targets.back();
+                    inside &= t.from >= 0 && t.from <= 1 && t.to >= 0 && t.to <= 1;
+                }
+            p.macros[5] = {};
+            check(inside, "ranges stay between 0 and 1");
+            link(p, 2, pan.arg(track));
+            p.track(track)->pan = -0.5f;
             check(!link(p, 2, macroParam(1)) && link(p, 4, pan.arg(track)) && p.macros[2].targets.size() == 1, "a setting follows one macro, and a macro none");
             unlink(p, 4, pan.arg(track));
             Clip c;                         // the macro opens in the arrangement
@@ -185,6 +232,70 @@ int runModulationSelfTest() {
         check(saved.midiLinks.size() == 1 && MidiLinks::describe(saved, id) == QStringLiteral("CC 21, channel 1"), "controllers are saved");
         midi.forget(id);
         check(p.midiLinks.empty(), "and forgotten");
+    }
+    // A VST3 plugin from elsewhere: one of ours, loaded as if the app did not know it
+    {
+        fresh();
+        EffectSlot e;
+        {
+            auto g = p.lock();
+            e.uid = p.newId();
+            e.type = EffectType::Vst3;
+            e.pluginPath = PluginManager::instance().nativeBundle(QStringLiteral("effect:Utility"));
+            e.pluginName = QStringLiteral("Utility");
+            p.track(track)->effects = { e };
+            ++p.structureVersion;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        const QString prefix = QStringLiteral("fx/%1/%2/v/").arg(track).arg(e.uid);
+        PluginInstance* plugin = a.engine().pluginOf(prefix);
+        check(plugin != nullptr, "an unknown VST3 plugin is loaded");
+        if (plugin) {
+            const auto all = plugin->parameters();
+            const auto it = std::find_if(all.begin(), all.end(), [](const PluginParam& x) { return x.name == QStringLiteral("Gain"); });
+            check(it != all.end() && !plugin->parameterText(it->id, 0.5).isEmpty(), "it tells its settings, and writes their values");
+            const PluginParam gain = it != all.end() ? *it : PluginParam {};
+            const auto heard = [&] { start(); const auto x = listen(20); a.engine().stop(); return x.back(); };
+            const float before = heard();
+            plugin->editLikeWindow(gain.id, 0.0);
+            check(before > 0.05f && heard() < before * 0.2f, "a knob turned in its window is heard");
+            plugin->editLikeWindow(gain.id, gain.info().toNorm(gain.value));
+            PluginSettings settings;
+            settings.setPrefix(prefix);
+            a.engine().pollPlugins();
+            plugin->editLikeWindow(gain.id, gain.info().toNorm(gain.value));
+            a.engine().pollPlugins();
+            check(settings.lastMoved() == gain.name, "the last one that moved is offered");
+            settings.addLastMoved();
+            const QString id = prefix + QString::number(gain.id);
+            check(settings.knobs().size() == 1 && resolveParam(p, id).valid() && settings.lastMoved().isEmpty(), "and gets a knob in the app");
+            a.commit(QStringLiteral("test"));
+            const float rest = p.track(track)->effects[0].exposed[0].value;
+            plugin->editLikeWindow(gain.id, 0.25);
+            a.engine().pollPlugins();
+            check(close(p.track(track)->effects[0].exposed[0].value, 0.25f) && a.isModified(), "the knob follows the window");
+            a.undo();
+            check(close(p.track(track)->effects[0].exposed[0].value, rest) && std::abs(heard() - before) < 0.01f, "undo turns it back, and it is heard");
+            {
+                auto g = p.lock();
+                addLfo(p, id);
+                p.lfos.front().values[LfoP::Shape] = float(LfoShape::Square);
+                p.lfos.front().values[LfoP::Rate] = 5;
+                p.lfos.front().values[LfoP::Depth] = 1.f;
+            }
+            start();
+            const auto x = listen(50);
+            check(x[10000] > x[22000] * 2 && x[10000] > before, "an LFO moves a setting of the plugin");
+            a.engine().pollPlugins();
+            a.engine().stop();
+            check(close(p.track(track)->effects[0].exposed[0].value, rest), "which comes back to rest");
+            Project saved;
+            saved.fromJson(p.toJson());
+            check(saved.toJson() == p.toJson() && resolveParam(saved, id).label.endsWith(gain.name), "the knobs of plugins are saved");
+            { auto g = p.lock(); p.removePluginParam(id); }
+            check(p.lfos.empty() && !resolveParam(p, id).valid(), "a knob that is removed takes its LFO away");
+        }
     }
     // A copy of a track moves like the original
     {

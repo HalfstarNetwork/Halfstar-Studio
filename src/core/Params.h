@@ -53,6 +53,17 @@ struct ParamInfo {
     QString format(float v) const;
 };
 
+// A setting of a VST3 plugin from elsewhere, given a knob in the app: it can then be automated,
+// and moved by an LFO, a macro or a controller. Such plugins only know values from 0 to 1.
+struct PluginParam {
+    unsigned id = 0;        // given by the plugin
+    QString name, unit;
+    int steps = 0;          // 0: continuous, 1: on / off
+    float value = 0.f;      // from 0 to 1, or to the number of steps
+    float def = 0.f;
+    ParamInfo info() const;
+};
+
 // The values below are the types the core knows by name. Every other native plugin gets a
 // value from NATIVE_TYPE_BASE up at run time (see instrumentForFeature): it describes its own
 // parameters, so adding one never touches the core. Projects store such plugins by feature.

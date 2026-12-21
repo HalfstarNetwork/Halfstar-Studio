@@ -138,10 +138,20 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 2 — Plugins from elsewhere
 
-- [ ] The settings of VST3 plugins can be automated, moved by an LFO, a macro or a controller
-- [ ] Move a knob in the window of a plugin to choose it
+- [x] The settings of VST3 plugins can be automated, moved by an LFO, a macro or a controller
+- [x] Move a knob in the window of a plugin to choose it
+- [x] Knobs turned in the window of a plugin are heard, whatever the plugin
 
-## Chapter 3 — Playing with a keyboard
+## Chapter 3 — Draw the movement
 
-- [ ] Sustain pedal, pitch wheel and modulation wheel
-- [ ] Notes that are recorded keep their exact place, or snap to the grid that is chosen
+- [x] LFO drawn by hand: points, bends and steps, on a grid
+- [x] Ready-made movements: pump, gates, stairs, swell
+- [x] An LFO that only goes up, or only down, from the value of the knob
+
+## Chapter 4 — Go back in time
+
+- [x] History: the list of what was done, to go back to any step
+
+## Later
+
+- [ ] Pitch wheel and modulation wheel (the sustain pedal is in `feat/pro-workflow`)

@@ -108,16 +108,11 @@ Rectangle {
                 Layout.fillHeight: true
                 params: inst.exists && inst.type !== "vst3" && inst.type !== "pads" ? Params.instrumentParams(inst.typeIndex, inst.prefix) : []
             }
-            Text {
+            PluginKnobs {
                 visible: inst.type === "vst3"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                verticalAlignment: Text.AlignTop
-                wrapMode: Text.WordWrap
-                text: "This instrument is a VST3 plugin: its controls are in its own window."
-                color: Theme.textDim
-                font.family: Theme.fontFamily
-                font.pointSize: Theme.fontSize
+                prefix: inst.exists && inst.type === "vst3" ? "tr/" + panel.trackId + "/v/" : ""
             }
         }
     }

@@ -53,6 +53,10 @@ void addParamActions(QMenu& menu, const QString& id) {
         emit App::get().controlRequested();
     });
     if (!controller.isEmpty()) menu.addAction(QStringLiteral("Forget %1").arg(controller), [id] { MidiLinks::instance().forget(id); });
+    if (id.contains(QLatin1String("/v/"))) {
+        menu.addSeparator();
+        menu.addAction(QStringLiteral("Remove this knob"), [id] { edit(QStringLiteral("Remove knob"), false, [&](Project& p) { p.removePluginParam(id); }); });
+    }
 }
 
 bool isLinked(const Project& p, const QString& id) {

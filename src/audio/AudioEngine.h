@@ -89,6 +89,10 @@ public:
     // Plugins (main thread)
     PluginInstance* trackPlugin(int trackId);
     PluginInstance* effectPlugin(int uid);
+    // The plugin behind a setting: "tr/<id>/..." or "fx/<track>/<uid>/..."
+    PluginInstance* pluginOf(const QString& paramId);
+    // What was done in the windows of the plugins since the last time (called by a timer)
+    void pollPlugins();
     void storePluginStates(); // copies plugin states into the project (before saving)
     QString lastError() const { return m_lastError; }
 
@@ -116,8 +120,12 @@ public:
 signals:
     void recordingFinished(int clipId);
     void transportChanged();
+    // A knob was turned in the window of a plugin. known: it has a knob in the app too
+    void pluginEdited(const QString& paramId, bool known, bool done);
 
 private:
+    struct SentParam { unsigned id; float value; };
+    static void pushExposed(PluginInstance& plugin, std::vector<SentParam>& sent, const std::vector<PluginParam>& params);
     struct InstrumentRT {
         InstrumentType type = InstrumentType::Sampler;
         std::unique_ptr<Instrument> inst;
@@ -127,6 +135,7 @@ private:
         std::vector<QString> padSamples;
         bool native = false;       // native VST3 plugin driven by the project's parameters
         std::vector<float> sent;   // parameter values already sent to the plugin
+        std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
         std::vector<float> bufL, bufR;
         int latency = 0;           // samples
@@ -137,6 +146,7 @@ private:
         QString pluginPath;
         bool native = false;
         std::vector<float> sent;
+        std::vector<SentParam> sentExposed;
         int sidechain = -1;        // parameter with the number of the track that drives it
         std::atomic<float> reduction { 0.f };
         int latency = 0;

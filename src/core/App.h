@@ -51,6 +51,10 @@ public:
     bool canRedo() const { return m_undoIndex + 1 < int(m_history.size()); }
     void undo();
     void redo();
+    // Every step, from the oldest; the ones after historyIndex() were undone
+    QStringList history() const;
+    int historyIndex() const { return m_undoIndex; }
+    void goTo(int index);
     // Somebody else changed the project (Sessions): takes the new version, without a step in the
     // history. From then on, undo takes back what was done here and leaves the rest alone.
     void loadShared(const QJsonObject& project);
@@ -71,6 +75,9 @@ public:
 
     // Creates an automation clip for this parameter in the arrangement
     int createAutomation(const QString& paramId);
+
+    // Something changed that the history does not keep (the inside of a plugin): it has to be saved
+    void markModified();
 
     // Notifies the UI and resyncs the engine
     void notifyChanged(bool structural = true);

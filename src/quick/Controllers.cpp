@@ -40,6 +40,22 @@ static QVariantList describe(const std::vector<ParamInfo>& infos, const QString&
     return out;
 }
 
+QVariantList ParamBridge::knobsOf(const QString& prefix) {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    const auto* exposed = p.pluginParams(prefix);
+    if (!exposed) return {};
+    std::vector<ParamInfo> infos;
+    for (const auto& e : *exposed) infos.push_back(e.info());
+    QVariantList out = describe(infos, prefix);
+    for (qsizetype i = 0; i < out.size(); ++i) {     // known by the number the plugin gave them
+        QVariantMap m = out[i].toMap();
+        m["id"] = prefix + QString::number((*exposed)[size_t(i)].id);
+        out[i] = m;
+    }
+    return out;
+}
+
 QVariantList ParamBridge::effectParams(int type, const QString& prefix) const {
     if (type < 0 || EffectType(type) == EffectType::Vst3) return {};
     return describe(halfstar::effectParams(EffectType(type)), prefix);
