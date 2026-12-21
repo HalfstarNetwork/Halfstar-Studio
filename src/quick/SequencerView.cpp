@@ -291,6 +291,12 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                     pa.setBrush(t.dark ? QColor(255, 255, 255, on ? 80 : 30) : QColor(0, 0, 0, on ? 40 : 20));
                     pa.drawRoundedRect(r, 2.5, 2.5);
                 }
+                if (on && on->chance < 1.f) {      // a gauge on top: how often it plays
+                    pa.setBrush(QColor(0, 0, 0, 90));
+                    pa.drawRect(QRectF(r.left() + 2, r.top() + 2, r.width() - 4, 3));
+                    pa.setBrush(QColor(255, 255, 255, 210));
+                    pa.drawRect(QRectF(r.left() + 2, r.top() + 2, std::max(1.5, (r.width() - 4) * on->chance), 3));
+                }
                 if (on && on->roll > 1) {
                     pa.setBrush(QColor(0, 0, 0, 110));
                     const qreal w = (r.width() - 4) / on->roll;

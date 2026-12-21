@@ -15,7 +15,7 @@ static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
 StepGraph::StepGraph(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAntialiasing(true);
-    m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 2);
+    m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 3);
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, [this] { update(); emit trackChanged(); });
     connect(&a, &App::notesChanged, this, [this] { update(); });
@@ -55,6 +55,7 @@ double StepGraph::valueOf(const Note& n, int root) const {
         while (i < 5 && kRolls[i] < n.roll) ++i;
         return (i + 1) / 6.0;
     }
+    if (m_mode == 3) return n.chance;
     return n.velocity;
 }
 
@@ -89,7 +90,8 @@ void StepGraph::paint(QPainter* pp) {
         body.setAlpha(110);
         crisp::fill(p, bar, body);
         crisp::fill(p, QRectF(x, y - 1.5, w, 3), tr->color);
-        const QString label = m_mode == 1 ? noteName(n.key) : m_mode == 2 ? (n.roll > 1 ? QStringLiteral("×%1").arg(n.roll) : QString()) : QString();
+        const QString label = m_mode == 1 ? noteName(n.key) : m_mode == 2 ? (n.roll > 1 ? QStringLiteral("×%1").arg(n.roll) : QString())
+                            : m_mode == 3 && n.chance < 1.f && w > 14 ? QString::number(int(std::lround(n.chance * 100))) : QString();
         if (!label.isEmpty()) {
             p.setPen(t.text);
             p.drawText(QRectF(x - 6, y < 18 ? y + 3 : y - 15, w + 12, 12), Qt::AlignCenter, label);
@@ -113,6 +115,9 @@ void StepGraph::edit(const QPointF& pt, bool reset) {
         } else if (m_mode == 2) {
             n.roll = reset ? 1 : kRolls[std::clamp(int(v * 6), 0, 5)];
             text = QStringLiteral("Roll ×%1").arg(n.roll);
+        } else if (m_mode == 3) {
+            n.chance = reset || v > 0.97 ? 1.f : std::max(0.05f, float(std::round(v * 20) / 20));
+            text = n.chance >= 1.f ? QStringLiteral("Always plays") : QStringLiteral("Plays %1 % of the time").arg(int(std::lround(n.chance * 100)));
         } else {
             n.velocity = reset ? 0.8f : std::max(0.05f, float(v));
             text = QStringLiteral("Velocity %1 %").arg(int(n.velocity * 100));
@@ -131,7 +136,7 @@ void StepGraph::mouseReleaseEvent(QMouseEvent*) {
     if (!m_changed) return;
     m_changed = false;
     emit App::get().notesChanged(0);
-    App::get().commit(m_mode == 1 ? QStringLiteral("Step pitch") : m_mode == 2 ? QStringLiteral("Step rolls") : QStringLiteral("Velocity"));
+    App::get().commit(m_mode == 1 ? QStringLiteral("Step pitch") : m_mode == 2 ? QStringLiteral("Step rolls") : m_mode == 3 ? QStringLiteral("Chance") : QStringLiteral("Velocity"));
 }
 
 // Edits of the whole row
@@ -166,6 +171,8 @@ void StepGraph::showToolsMenu() {
     static unsigned seed = 1;
     m.addAction(QStringLiteral("Humanize velocity"), [=] { apply(QStringLiteral("Humanize"), [](Pattern& p) { steps::humanize(p, 0.12f, ++seed); }); });
     m.addAction(QStringLiteral("Accent the beats"), [=] { apply(QStringLiteral("Accent"), [](Pattern& p) { steps::accent(p, 4); }); });
+    m.addAction(QStringLiteral("Vary the off-beats"), [=] { apply(QStringLiteral("Vary"), [](Pattern& p) { steps::vary(p, 4, 0.6f); }); });
+    m.addAction(QStringLiteral("Always play every step"), [=] { apply(QStringLiteral("Chance"), [](Pattern& p) { for (Note& n : p.notes) n.chance = 1.f; }); });
     m.addAction(QStringLiteral("Crescendo"), [=] { apply(QStringLiteral("Crescendo"), [](Pattern& p) { steps::ramp(p, true); }); });
     m.addAction(QStringLiteral("Decrescendo"), [=] { apply(QStringLiteral("Decrescendo"), [](Pattern& p) { steps::ramp(p, false); }); });
     m.addSeparator();

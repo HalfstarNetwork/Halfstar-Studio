@@ -149,6 +149,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent*) override;
 private:
     void edit(QPointF p);
+    QRectF modeRect(int i) const;
+    int m_mode = 0;         // 0 velocity, 1 chance
     PianoRollView* m_roll = nullptr;
     bool m_changed = false;
 };

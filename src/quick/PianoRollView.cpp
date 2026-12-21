@@ -412,6 +412,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             if (!light) c = QColor::fromRgbF(float(col.redF() * (0.45 + 0.55 * n.velocity)), float(col.greenF() * (0.45 + 0.55 * n.velocity)), float(col.blueF() * (0.45 + 0.55 * n.velocity)));
             const double radius = std::min(3.0, keyH() * 0.2);
             p.setPen(QPen(selected ? t.text : light ? colors.band : colors.edge, selected ? 1.6 : 1));
+            if (n.chance < 1.f) c.setAlphaF(0.35f + 0.65f * n.chance);     // see-through: it does not always play
             p.setBrush(c);
             p.drawRoundedRect(r, radius, radius);
             if (light) return;
@@ -428,7 +429,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             if (r.width() > 30 && keyH() >= 12) {
                 p.setPen(ink);
                 p.drawText(r.adjusted(n.slide ? 13 : 4, 0, -2, 0), Qt::AlignVCenter | Qt::AlignLeft,
-                           noteName(n.key) + (n.roll > 1 ? QStringLiteral(" x%1").arg(n.roll) : QString()));
+                           noteName(n.key) + (n.roll > 1 ? QStringLiteral(" x%1").arg(n.roll) : QString()) + (n.chance < 1.f ? QStringLiteral("  %1 %").arg(int(std::lround(n.chance * 100))) : QString()));
             }
         };
         for (const auto& s : places) {
@@ -922,7 +923,12 @@ void VelocityView::paint(QPainter* pp) {
     for (int i = 1; i < 4; ++i) crisp::hline(p, height() * i / 4, PianoRollView::KEYS_W + 1, width(), t.gridMinor);
     p.setPen(t.textDim);
     QFont f = Theme::uiFont(); f.setPointSizeF(7.5); p.setFont(f);
-    p.drawText(QRect(4, 0, PianoRollView::KEYS_W - 6, int(height())), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("Velocity"));
+    for (int i = 0; i < 2; ++i) {      // what the lane shows: a click changes it
+        const QRectF r = modeRect(i);
+        if (i == m_mode) crisp::fill(p, r, t.control);
+        p.setPen(i == m_mode ? t.text : t.textDim);
+        p.drawText(r, Qt::AlignCenter, i == 0 ? QStringLiteral("Velocity") : QStringLiteral("Chance"));
+    }
     auto g = a.project().lock();
     Pattern* pat = currentPattern();
     const Track* ch = a.project().track(currentTrack());
@@ -932,7 +938,7 @@ void VelocityView::paint(QPainter* pp) {
     for (size_t i = 0; i < (*it).size(); ++i) {
         const Note& n = (*it)[i];
         const double x = m_roll->noteX(n) - m_roll->scrollX;
-        int h = int(n.velocity * (int(height()) - 8));
+        int h = int((m_mode == 1 ? n.chance : n.velocity) * (int(height()) - 8));
         QColor c = m_roll->selection.count(int(i)) ? t.text : (ch->color.isValid() ? ch->color : t.accent);
         const double w = std::clamp(n.length * m_roll->pxPerTick - 2, 4.0, 14.0);
         QColor body = c;
@@ -954,14 +960,28 @@ void VelocityView::edit(QPointF pt) {
     for (size_t i = 0; i < list.size(); ++i) {
         const double x = m_roll->noteX(list[i]);
         const bool hit = tickX > x - 3 && tickX < x + std::clamp(list[i].length * m_roll->pxPerTick - 2, 4.0, 14.0) + 2;
-        if (hit && (m_roll->selection.empty() || m_roll->selection.count(int(i)))) { list[i].velocity = v; m_changed = true; }
+        if (hit && (m_roll->selection.empty() || m_roll->selection.count(int(i)))) {
+            if (m_mode == 1) list[i].chance = v > 0.97f ? 1.f : std::round(v * 20) / 20;
+            else list[i].velocity = v;
+            m_changed = true;
+        }
     }
     update();
     m_roll->update();
 }
 
-void VelocityView::mousePressEvent(QMouseEvent* e) { m_changed = false; e->accept(); edit(e->position()); }
-void VelocityView::mouseMoveEvent(QMouseEvent* e) { if (e->buttons() & Qt::LeftButton) edit(e->position()); }
-void VelocityView::mouseReleaseEvent(QMouseEvent*) { if (m_changed) App::get().commit(QStringLiteral("Velocity")); }
+QRectF VelocityView::modeRect(int i) const { return QRectF(3, 6 + i * 21, PianoRollView::KEYS_W - 6, 18); }
+
+void VelocityView::mousePressEvent(QMouseEvent* e) {
+    m_changed = false;
+    e->accept();
+    if (e->position().x() < PianoRollView::KEYS_W) {
+        for (int i = 0; i < 2; ++i) if (modeRect(i).contains(e->position()) && i != m_mode) { m_mode = i; update(); }
+        return;
+    }
+    edit(e->position());
+}
+void VelocityView::mouseMoveEvent(QMouseEvent* e) { if ((e->buttons() & Qt::LeftButton) && e->position().x() >= PianoRollView::KEYS_W) edit(e->position()); }
+void VelocityView::mouseReleaseEvent(QMouseEvent*) { if (m_changed) App::get().commit(m_mode == 1 ? QStringLiteral("Chance") : QStringLiteral("Velocity")); }
 
 } // namespace halfstar
