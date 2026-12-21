@@ -3,6 +3,8 @@
 #include "core/App.h"
 #include "MidiFile.h"
 #include "MusicTools.h"
+#include "Songwriter.h"
+#include "core/Arranging.h"
 #include "core/Extensions.h"
 #include "tests/PluginSelfTest.h"
 #include "core/PluginManager.h"
@@ -123,6 +125,70 @@ int main(int argc, char* argv[]) {
         check(midi::read(mid, in, &bpm, &err), "read MIDI");
         check(in.size() == 2 && in[0].notes.size() == arp.size() && std::abs(bpm - 143) < 0.01, "MIDI round trip");
         if (in.size() == 2 && !in[0].notes.empty()) check(in[0].notes[5].start == arp[5].start && in[0].notes[5].key == arp[5].key, "MIDI note timing");
+        // Songwriter: everything it writes is in key and in time
+        {
+            const songwriter::Key key(9, ScaleType::Minor, true); // A minor
+            auto inKey = [&](const std::vector<Note>& n) {
+                return !n.empty() && std::all_of(n.begin(), n.end(), [&](const Note& x) { return noteInScale(x.key, 9, ScaleType::Minor) && x.start >= 0 && x.length > 0; });
+            };
+            bool ok = true;
+            for (const auto& p : songwriter::progressions()) ok &= inKey(songwriter::writeProgression(p, 9, ScaleType::Minor));
+            check(ok, "chord progressions stay in key");
+            const auto chordNotes = songwriter::writeProgression(songwriter::progressions().front(), 9, ScaleType::Minor); // i VI III VII
+            const auto spans = songwriter::findChords(chordNotes, 4 * TICKS_PER_BAR);
+            check(spans.size() == 4 && spans[0].root == 9 && spans[1].root == 5 && spans[2].root == 0 && spans[3].root == 7, "chords are recognized");
+            ok = true;
+            for (int i = 0; i < int(songwriter::BassStyle::Count); ++i)
+                for (unsigned sd = 1; sd < 6; ++sd) {
+                    const auto bass = songwriter::writeBass(songwriter::BassStyle(i), spans, key, sd);
+                    ok &= !bass.empty() && std::all_of(bass.begin(), bass.end(), [](const Note& n) { return n.key >= 20 && n.key < 60 && n.start + n.length <= 4 * TICKS_PER_BAR; });
+                }
+            check(ok, "basslines stay low and in the clip");
+            ok = true;
+            for (int i = 0; i < int(songwriter::MelodyStyle::Count); ++i)
+                for (unsigned sd = 1; sd < 6; ++sd) ok &= inKey(songwriter::writeMelody(songwriter::MelodyStyle(i), spans, key, 4 * TICKS_PER_BAR, sd));
+            check(ok, "melodies stay in key");
+        }
+        // Grooves: every sound exists and every row fits the bar
+        {
+            bool ok = !Extensions::get().grooves.isEmpty();
+            for (const auto& g : Extensions::get().grooves)
+                for (const auto& r : g.rows) {
+                    const auto* lib = PluginManager::instance().find(r.library);
+                    const bool found = lib && QFileInfo::exists(lib->contentDir(QStringLiteral("Sounds/") + r.file));
+                    const int steps = int(QString(r.steps).remove(QLatin1Char(' ')).size());
+                    if (!found || steps % 16) { ok = false; fprintf(stderr, "  %s: %s (%d steps)\n", qPrintable(g.name), qPrintable(r.file), steps); }
+                }
+            check(ok, "grooves use existing sounds");
+        }
+        // Whole-song edits
+        {
+            Project p;
+            p.clear();
+            const int t = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Kick")).id;
+            p.addNoteClip(t, 0, 8 * TICKS_PER_BAR, TICKS_PER_BAR);
+            p.markers = { { 0, QStringLiteral("Intro") }, { 4 * TICKS_PER_BAR, QStringLiteral("Drop") } };
+            arranging::duplicateTime(p, 4 * TICKS_PER_BAR, 8 * TICKS_PER_BAR);
+            check(p.songLengthTicks() == 12 * TICKS_PER_BAR && p.markers.size() == 3 && p.markers.back().tick == 8 * TICKS_PER_BAR, "duplicate a song section");
+            Project back;
+            check(back.fromJson(p.toJson()) && back.markers.size() == 3 && back.markers[1].name == QStringLiteral("Drop"), "sections are saved");
+            arranging::removeTime(p, 0, 4 * TICKS_PER_BAR);
+            check(p.songLengthTicks() == 8 * TICKS_PER_BAR && p.markers.size() == 2 && p.markers.front().name == QStringLiteral("Drop"), "delete a song section");
+        }
+        // Tracks with instruments the core does not know by name
+        {
+            Project p;
+            p.clear();
+            Track& t = p.addTrack(TrackKind::Instrument, instrumentForFeature(QStringLiteral("instrument:FM")), QStringLiteral("Log drum"));
+            check(!t.params.empty() && presets::applyNamed(QStringLiteral("FM"), QStringLiteral("Log drum"), t.params), "preset of a run-time instrument");
+            const auto saved = t.params;
+            Track& gone = p.addTrack(TrackKind::Instrument, instrumentForFeature(QStringLiteral("instrument:Not installed")), QStringLiteral("Gone"));
+            gone.params = { 0.25f, 3.f };
+            Project back;
+            check(back.fromJson(p.toJson()) && back.tracks[0].params == saved && instrumentName(back.tracks[0].type) == QStringLiteral("FM"), "run-time instrument is saved");
+            check(back.tracks[1].params == std::vector<float>({ 0.25f, 3.f }) && nativeProvides(back.tracks[1].type) == QStringLiteral("instrument:Not installed"),
+                  "settings of a missing plugin are kept");
+        }
         const QString kind = presets::kindFor(EffectType::Reverb);
         check(presets::list(kind).size() >= 3, "factory presets");
         check(presets::save(kind, QStringLiteral("Selftest"), { 0.5f, 0.5f, 1.f, 10.f, 100.f, 0.3f }, &err), "save preset");

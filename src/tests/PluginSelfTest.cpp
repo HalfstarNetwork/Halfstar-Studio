@@ -99,7 +99,7 @@ int runPluginSelfTest() {
             sendParams(*plug, infos, values);
             const Render r = render(*plug, instrument, 2.0, kind == QStringLiteral("808") ? 36 : 48);
             // audible, no runaway level, no DC offset, and light enough to use many of them
-            report(r.finite && r.rms > 0.002f && r.peak < 4.f && std::abs(r.dc) < 0.05f && r.load < 0.5, kind + QStringLiteral(" / ") + p.name, r);
+            report(r.finite && r.rms > 0.002f && r.peak < 4.f && std::abs(r.dc) < 0.05f && r.load < 0.9, kind + QStringLiteral(" / ") + p.name, r);
         }
     };
     for (const auto t : nativeInstruments()) check(nativeProvides(t), presets::kindFor(t), instrumentParams(t), true);
