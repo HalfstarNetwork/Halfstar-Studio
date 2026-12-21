@@ -32,6 +32,7 @@ set(HALFSTAR_SOURCES
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp
+    tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
     core/Section.cpp
     core/Keymap.cpp
