@@ -46,6 +46,38 @@ int runModulationSelfTest() {
         check(lfoParams()[LfoP::Shape].choices.size() == int(LfoShape::Count), "every shape has a name");
     }
 
+    // Shapes drawn by hand
+    {
+        Lfo l;
+        l.id = 7;
+        l.values = defaultValues(lfoParams());
+        bool ok = true;
+        for (const LfoShape shape : { LfoShape::Sine, LfoShape::Triangle, LfoShape::RampUp, LfoShape::RampDown, LfoShape::Square }) {
+            Lfo same = l;
+            l.values[LfoP::Shape] = float(shape);
+            same.values[LfoP::Shape] = float(LfoShape::Drawn);
+            same.points = pointsOf(shape);
+            for (int t = 0; t < 768; t += 5) ok &= std::abs(lfoValue(l, t) - lfoValue(same, t)) < 0.06f;
+        }
+        check(ok, "a drawing that starts from a shape is the same shape");
+        l.values[LfoP::Shape] = float(LfoShape::Drawn);
+        for (const auto& s : drawnShapes()) {
+            auto points = s.points;
+            tidyPoints(points);
+            ok &= points.size() == s.points.size() && points.front().tick == 0 && points.back().tick == Lfo::SPAN;
+        }
+        check(ok && drawnShapes().size() > 5, "the ready-made movements are whole");
+        l.points = drawnShapes().front().points;        // pump
+        l.values[LfoP::Depth] = 0.8f;
+        l.values[LfoP::Way] = float(LfoWay::Down);
+        check(close(lfoOffset(l, 0), -0.8f) && close(lfoOffset(l, 380), 0.f), "down only: from the value of the knob, never above");
+        l.values[LfoP::Way] = float(LfoWay::Up);
+        check(close(lfoOffset(l, 0), 0.f) && close(lfoOffset(l, 380), 0.8f), "up only");
+        std::vector<AutoPoint> wild { { 2000, 3.f }, { -5, -1.f }, { 100, 0.5f } };
+        tidyPoints(wild);
+        check(wild.size() == 3 && wild[0].tick == 0 && wild[1].tick == 100 && wild[2].tick == Lfo::SPAN && wild[2].value == 1.f, "points are put back in order");
+    }
+
     // One audio track with a constant sound: its level is the setting that moves
     QTemporaryDir dir;
     const QString flat = dir.filePath(QStringLiteral("flat.wav"));
