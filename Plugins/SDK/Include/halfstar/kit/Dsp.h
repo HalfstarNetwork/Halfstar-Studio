@@ -23,7 +23,7 @@ inline float softClip(float x) { return std::tanh(x); }
 
 // Sine of a phase in turns (1.0 = one cycle), from a table: several times faster than std::sin
 inline float fastSine(float turns) {
-    constexpr int size = 2048;
+    static constexpr int size = 2048;
     static const std::vector<float> table = [] {
         std::vector<float> t(size + 1);
         for (int i = 0; i <= size; ++i) t[size_t(i)] = std::sin(TWO_PI * float(i) / float(size));
