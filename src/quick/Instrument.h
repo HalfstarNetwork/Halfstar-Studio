@@ -2,7 +2,7 @@
 // Instrument tab (Qt Quick): the controller behind one instrument track's
 // editor, and the sampler's waveform with its slices.
 #include <QColor>
-#include <QQuickPaintedItem>
+#include "CrispItem.h"
 
 namespace halfstar {
 
@@ -51,7 +51,7 @@ private:
     int m_track = 0;
 };
 
-class WaveformItem : public QQuickPaintedItem {
+class WaveformItem : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY trackIdChanged)
 public:

@@ -7,11 +7,11 @@
 
 #include <QFontMetrics>
 #include <QMouseEvent>
-#include <QQuickPaintedItem>
+#include "CrispItem.h"
 
 namespace halfstar {
 
-class CanvasItem : public QQuickPaintedItem {
+class CanvasItem : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(qreal contentWidth READ contentWidth NOTIFY contentSizeChanged)
     Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY contentSizeChanged)

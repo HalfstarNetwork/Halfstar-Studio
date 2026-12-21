@@ -348,8 +348,8 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         QColor c = isBlack(key) ? (t.dark ? t.panel.darker(112) : t.panelAlt) : t.panel;
         if (pr.scale != ScaleType::None && noteInScale(key, pr.scaleRoot, pr.scale))
             c = t.dark ? c.lighter(112) : c.darker(103);
-        p.fillRect(r, c);
-        if (key % 12 == 0) { p.setPen(t.gridMajor); p.drawLine(QPointF(KEYS_W, r.bottom()), QPointF(cw(), r.bottom())); }
+        crisp::fill(p, r, c);
+        if (key % 12 == 0) { p.setPen(t.gridMajor); crisp::line(p, QPointF(KEYS_W, r.bottom()), QPointF(cw(), r.bottom())); }
     }
     // Vertical grid
     const int snap = std::max(1, snapTicks());
@@ -358,19 +358,19 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         if (x < vis.left() - 2 || x > vis.right() + 2) continue;
         QColor c = tick % TICKS_PER_BAR == 0 ? (t.dark ? t.gridMajor.lighter(130) : t.gridMajor.darker(118)) : tick % PPQ == 0 ? t.gridMajor : t.gridMinor;
         p.setPen(c);
-        p.drawLine(QPointF(x, vis.top()), QPointF(x, vis.bottom()));
+        crisp::line(p, QPointF(x, vis.top()), QPointF(x, vis.bottom()));
     }
     // Past the section
-    p.fillRect(QRectF(xOf(sectionLen), vis.top(), cw() - xOf(sectionLen), vis.height()), t.window);
+    crisp::fill(p, QRectF(xOf(sectionLen), vis.top(), cw() - xOf(sectionLen), vis.height()), t.window);
     // Bars with no clip yet are a little darker: writing there creates one
     {
         const QColor shade(0, 0, 0, t.dark ? 46 : 14);
         int at = 0;
         for (const auto& s : places) {
-            if (s.from > at) p.fillRect(QRectF(xOf(at), vis.top(), (s.from - at) * pxPerTick, vis.height()), shade);
+            if (s.from > at) crisp::fill(p, QRectF(xOf(at), vis.top(), (s.from - at) * pxPerTick, vis.height()), shade);
             at = std::max(at, s.to);
         }
-        if (at < sectionLen && !places.empty()) p.fillRect(QRectF(xOf(at), vis.top(), (sectionLen - at) * pxPerTick, vis.height()), shade);
+        if (at < sectionLen && !places.empty()) crisp::fill(p, QRectF(xOf(at), vis.top(), (sectionLen - at) * pxPerTick, vis.height()), shade);
     }
 
     // Ghost notes: what the other tracks play during this clip, to write in harmony with them
@@ -384,7 +384,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         ghost.setAlpha(t.dark ? 34 : 40);
         for (const Note& n : arranging::notesAround(pr, whole, true)) {
             const QRectF r(xOf(n.start) + 0.5, yOf(n.key) + 2, std::max(3.0, n.length * pxPerTick) - 1, KEY_H - 4);
-            if (r.intersects(vis)) p.fillRect(r, ghost);
+            if (r.intersects(vis)) crisp::fill(p, r, ghost);
         }
     }
 
@@ -409,7 +409,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             const QColor ink = Theme::inkOn(col);
             if (n.slide) {
                 p.setPen(QPen(ink, 1.5));
-                p.drawLine(QPointF(r.left() + 3, r.bottom() - 3), QPointF(r.left() + 10, r.top() + 3));
+                crisp::line(p, QPointF(r.left() + 3, r.bottom() - 3), QPointF(r.left() + 10, r.top() + 3));
             }
             if (r.width() > 30) {
                 p.setPen(ink);
@@ -430,7 +430,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             }
             // where the pattern starts again
             p.setPen(QPen(QColor(col.red(), col.green(), col.blue(), 150), 1, Qt::DashLine));
-            for (int v = s.from + s.period; v < s.to; v += s.period) p.drawLine(QPointF(xOf(v), vis.top()), QPointF(xOf(v), vis.bottom()));
+            for (int v = s.from + s.period; v < s.to; v += s.period) crisp::line(p, QPointF(xOf(v), vis.top()), QPointF(xOf(v), vis.bottom()));
         }
         p.setRenderHint(QPainter::Antialiasing, false);
     }
@@ -448,7 +448,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
     if (heard) {
         p.setPen(QPen(t.accent, a.engine().isPlaying() ? 2 : 1));
         const double x = KEYS_W + playhead * pxPerTick;
-        p.drawLine(QPointF(x, vis.top()), QPointF(x, vis.bottom()));
+        crisp::line(p, QPointF(x, vis.top()), QPointF(x, vis.bottom()));
     }
 
     // Keyboard pinned to the left
@@ -462,20 +462,20 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         const QColor ebony = t.dark ? QColor(0x1d, 0x1e, 0x21) : QColor(0x2c, 0x2d, 0x31);
         const QColor seam = t.dark ? QColor(0xa8, 0xaa, 0xb2) : QColor(0xc9, 0xcc, 0xd3);
         // white keys fill the whole width, black keys cover 62% of it
-        p.fillRect(r, ivory);
+        crisp::fill(p, r, ivory);
         if (black) {
             const QRectF bk(kx, r.top(), KEYS_W * 0.62, KEY_H);
-            p.fillRect(bk, ebony);
+            crisp::fill(p, bk, ebony);
             p.setPen(seam);
-            p.drawLine(QPointF(kx + KEYS_W * 0.62, r.center().y()), QPointF(kx + KEYS_W, r.center().y()));
+            crisp::line(p, QPointF(kx + KEYS_W * 0.62, r.center().y()), QPointF(kx + KEYS_W, r.center().y()));
         }
         const int k = key % 12;
         if (k == 0 || k == 5) {   // seams below C and F (between B|C and E|F)
             p.setPen(seam);
-            p.drawLine(QPointF(kx, r.bottom()), QPointF(kx + KEYS_W, r.bottom()));
+            crisp::line(p, QPointF(kx, r.bottom()), QPointF(kx + KEYS_W, r.bottom()));
         }
-        if (inScale) p.fillRect(QRectF(kx + KEYS_W - 3, r.top() + 1, 3, KEY_H - 1), QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 170));
-        if (key == m_previewKey) p.fillRect(black ? QRectF(kx, r.top(), KEYS_W * 0.62, KEY_H) : r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 150));
+        if (inScale) crisp::fill(p, QRectF(kx + KEYS_W - 3, r.top() + 1, 3, KEY_H - 1), QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 170));
+        if (key == m_previewKey) crisp::fill(p, black ? QRectF(kx, r.top(), KEYS_W * 0.62, KEY_H) : r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 150));
         if (k == 0) {
             p.setPen(QColor(0x6c, 0x70, 0x7e));
             QFont f = font(); f.setPointSizeF(7); f.setBold(false); p.setFont(f);
@@ -483,11 +483,11 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         }
     }
     p.setPen(t.border);
-    p.drawLine(QPointF(kx + KEYS_W, vis.top()), QPointF(kx + KEYS_W, vis.bottom()));
+    crisp::line(p, QPointF(kx + KEYS_W, vis.top()), QPointF(kx + KEYS_W, vis.bottom()));
 
     // Ruler pinned to the top: the bars of the song, as in the Sequencer
     const double ry = scrollY;
-    p.fillRect(QRectF(vis.left(), ry, vis.width(), RULER_H), t.panel);
+    crisp::fill(p, QRectF(vis.left(), ry, vis.width(), RULER_H), t.panel);
     p.setFont(Theme::uiFont(8));
     const int beats = pxPerTick * PPQ > 44 ? 1 : 4;
     for (int beat = 0; beat * PPQ < sectionLen; beat += beats) {
@@ -495,7 +495,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         if (x > vis.right() || x + 60 < vis.left()) continue;
         const int bar = pr.loopStart / TICKS_PER_BAR + beat / 4 + 1;
         p.setPen(beat % 4 == 0 ? t.gridMajor : t.gridMinor);
-        p.drawLine(QPointF(x, ry + (beat % 4 == 0 ? 6 : 14)), QPointF(x, ry + RULER_H));
+        crisp::line(p, QPointF(x, ry + (beat % 4 == 0 ? 6 : 14)), QPointF(x, ry + RULER_H));
         p.setPen(beat % 4 == 0 ? t.text : t.textDim);
         p.drawText(QRectF(x + 5, ry, 60, RULER_H), Qt::AlignVCenter | Qt::AlignLeft,
                    beat % 4 == 0 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % 4 + 1));
@@ -509,8 +509,8 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         p.setRenderHint(QPainter::Antialiasing, false);
     }
     p.setPen(t.border);
-    p.drawLine(QPointF(vis.left(), ry + RULER_H - 0.5), QPointF(vis.right(), ry + RULER_H - 0.5));
-    p.fillRect(QRectF(kx, ry, KEYS_W, RULER_H - 1), t.panel);
+    crisp::line(p, QPointF(vis.left(), ry + RULER_H - 0.5), QPointF(vis.right(), ry + RULER_H - 0.5));
+    crisp::fill(p, QRectF(kx, ry, KEYS_W, RULER_H - 1), t.panel);
 
     if (!ch) {
         p.setPen(t.textDim);
@@ -886,7 +886,7 @@ int PianoRollView::snapKey(int key) const {
 // ===========================================================================
 // Velocity lane
 // ===========================================================================
-VelocityView::VelocityView(QQuickItem* parent) : QQuickPaintedItem(parent) {
+VelocityView::VelocityView(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAntialiasing(true);
     auto& a = App::get();
@@ -913,8 +913,8 @@ void VelocityView::paint(QPainter* pp) {
     QPainter& p = *pp;
     const auto& t = Theme::c();
     auto& a = App::get();
-    p.fillRect(QRectF(0, 0, int(width()), int(height())), t.field);
-    p.fillRect(QRect(0, 0, PianoRollView::KEYS_W, int(height())), t.panel);
+    crisp::fill(p, QRectF(0, 0, int(width()), int(height())), t.field);
+    crisp::fill(p, QRect(0, 0, PianoRollView::KEYS_W, int(height())), t.panel);
     p.setPen(t.border);
     p.drawLine(0, 0, int(width()), 0);
     p.drawLine(PianoRollView::KEYS_W, 0, PianoRollView::KEYS_W, int(height()));
@@ -932,7 +932,7 @@ void VelocityView::paint(QPainter* pp) {
         const double x = m_roll->noteX(n) - m_roll->scrollX;
         int h = int(n.velocity * (int(height()) - 8));
         QColor c = m_roll->selection.count(int(i)) ? t.text : (ch->color.isValid() ? ch->color : t.accent);
-        p.fillRect(QRectF(x, int(height()) - h, 3, h), c);
+        crisp::fill(p, QRectF(x, int(height()) - h, 3, h), c);
         p.setBrush(c);
         p.setPen(Qt::NoPen);
         p.drawEllipse(QPointF(x + 1.5, int(height()) - h), 3.5, 3.5);

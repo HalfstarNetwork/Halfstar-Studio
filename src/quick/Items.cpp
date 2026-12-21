@@ -15,7 +15,7 @@ namespace halfstar {
 // ===========================================================================
 // KnobItem
 // ===========================================================================
-KnobItem::KnobItem(QQuickItem* parent) : QQuickPaintedItem(parent) {
+KnobItem::KnobItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAntialiasing(true);
     setImplicitSize(64, 66);
@@ -269,7 +269,7 @@ static float posToGain(float p) { return p <= 0.001f ? 0.f : std::pow(10.f, posT
 static float volumeToGain(float v) { return v * v * 1.4125f; }
 static float gainToVolume(float g) { return std::sqrt(std::max(0.f, g) / 1.4125f); }
 
-FaderItem::FaderItem(QQuickItem* parent) : QQuickPaintedItem(parent) {
+FaderItem::FaderItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAntialiasing(true);
     setImplicitSize(56, 220);

@@ -28,6 +28,7 @@ set(HALFSTAR_SOURCES
     quick/Studio.cpp
     quick/Items.cpp
     quick/Controllers.cpp
+    quick/CrispItem.cpp
     quick/CanvasItem.cpp
     quick/SectionController.cpp
     quick/TrackReorder.cpp

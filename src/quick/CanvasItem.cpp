@@ -7,7 +7,7 @@
 
 namespace halfstar {
 
-CanvasItem::CanvasItem(QQuickItem* parent) : QQuickPaintedItem(parent) {
+CanvasItem::CanvasItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::AllButtons);
     setAcceptHoverEvents(true);
     setAntialiasing(true);
@@ -40,7 +40,7 @@ void CanvasItem::contentChanged() {
 }
 
 void CanvasItem::geometryChange(const QRectF& n, const QRectF& o) {
-    QQuickPaintedItem::geometryChange(n, o);
+    CrispItem::geometryChange(n, o);
     if (n.size() != o.size()) contentChanged();
 }
 
@@ -113,7 +113,7 @@ bool CanvasItem::event(QEvent* e) {
             return true;
         }
     }
-    return QQuickPaintedItem::event(e);
+    return CrispItem::event(e);
 }
 
 } // namespace halfstar

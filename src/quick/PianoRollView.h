@@ -126,7 +126,7 @@ private:
     bool m_changed = false;
 };
 
-class VelocityView : public QQuickPaintedItem {
+class VelocityView : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(halfstar::PianoRollView* roll READ roll WRITE setRoll NOTIFY rollChanged)
 public:

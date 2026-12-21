@@ -4,14 +4,14 @@
 
 #include <QAbstractListModel>
 #include <QPoint>
-#include <QQuickPaintedItem>
+#include "CrispItem.h"
 
 namespace halfstar {
 
 // ---------------------------------------------------------------------------
 // Rotary knob bound to a parameter ("tr/3/pan", "fx/2/7/0"...)
 // ---------------------------------------------------------------------------
-class KnobItem : public QQuickPaintedItem {
+class KnobItem : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(QString paramId READ paramId WRITE setParamId NOTIFY paramIdChanged)
     Q_PROPERTY(QString label READ label WRITE setLabel NOTIFY labelChanged)
@@ -61,7 +61,7 @@ private:
 // ---------------------------------------------------------------------------
 // Console fader of a track, with its dB scale and stereo meter
 // ---------------------------------------------------------------------------
-class FaderItem : public QQuickPaintedItem {
+class FaderItem : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY trackIdChanged)
     Q_PROPERTY(QString readout READ readout NOTIFY readoutChanged)

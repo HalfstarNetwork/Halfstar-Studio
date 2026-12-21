@@ -1,4 +1,5 @@
 #include "ArrangementStyle.h"
+#include "CrispItem.h"
 
 #include <QPainterPath>
 #include <algorithm>
@@ -60,8 +61,8 @@ ArrangementStyle::ClipColors ArrangementStyle::clip(const QColor& track, bool mu
 
 void ClipPainter::frame(const QRectF& r, const ArrangementStyle::ClipColors& c, const QString& title, bool selected, double titleLeft) {
     m_p.setRenderHint(QPainter::Antialiasing, false);
-    m_p.fillRect(r, c.body);
-    m_p.fillRect(QRectF(r.left(), r.top(), r.width(), BAND_H), c.band);
+    crisp::fill(m_p, r, c.body);
+    crisp::fill(m_p, QRectF(r.left(), r.top(), r.width(), BAND_H), c.band);
     m_p.setPen(selected ? (m_style.dark ? QColor(255, 255, 255) : QColor(0x16, 0x18, 0x1d)) : c.edge);
     m_p.setBrush(Qt::NoBrush);
     m_p.drawRect(r.adjusted(0, 0, -1, -1));
@@ -87,8 +88,8 @@ void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     for (int rep = 1; rep * period - clip.offset < clip.length; ++rep) {
         const double x = std::floor(m_xOf(clip.start + rep * period - clip.offset));
         if (rep * period <= clip.offset) continue;
-        m_p.drawLine(QPointF(x, r.top() + BAND_H), QPointF(x, r.top() + BAND_H + 3));
-        m_p.drawLine(QPointF(x, r.bottom() - 5), QPointF(x, r.bottom() - 2));
+        crisp::line(m_p, QPointF(x, r.top() + BAND_H), QPointF(x, r.top() + BAND_H + 3));
+        crisp::line(m_p, QPointF(x, r.bottom() - 5), QPointF(x, r.bottom() - 2));
     }
     if (pattern.notes.empty()) return;
     int lo = 127, hi = 0;
@@ -105,7 +106,7 @@ void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, 
             if (at < 0 || at >= clip.length || n.start >= period) continue;
             const double y = hits ? in.center().y() - h / 2 : in.top() + (hi - n.key + pad) / rows * (in.height() - h);
             const double w = hits ? std::clamp(n.length * m_px - 1, 2.0, 4.0) : std::max(2.0, n.length * m_px - 1);
-            m_p.fillRect(QRectF(m_xOf(clip.start + at), y, w, h), c.content);
+            crisp::fill(m_p, QRectF(m_xOf(clip.start + at), y, w, h), c.content);
         }
     m_p.restore();
 }
@@ -126,7 +127,7 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
         float v = 0;
         for (size_t i = a; i < b && i < peaks.size(); ++i) v = std::max(v, peaks[i]);
         const double y = std::min(h, v * h * clip.gain);
-        m_p.drawLine(QPointF(x, mid - y), QPointF(x, mid + y));
+        crisp::line(m_p, QPointF(x, mid - y), QPointF(x, mid + y));
     }
 }
 

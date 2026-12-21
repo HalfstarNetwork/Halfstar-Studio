@@ -182,7 +182,7 @@ void InstrumentController::auditionSlice(int idx) {
 // ===========================================================================
 // Waveform
 // ===========================================================================
-WaveformItem::WaveformItem(QQuickItem* parent) : QQuickPaintedItem(parent) {
+WaveformItem::WaveformItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAntialiasing(true);
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });

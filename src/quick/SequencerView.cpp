@@ -210,7 +210,7 @@ bool SequencerView::setStep(int row, int step, bool on) {
 void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
     const auto& t = Theme::c();
     auto& a = App::get();
-    pa.fillRect(vis, t.panel);
+    crisp::fill(pa, vis, t.panel);
     pa.setRenderHint(QPainter::Antialiasing);
     {
         auto g = a.project().lock();
@@ -228,7 +228,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
             if (!tr) continue;
             const qreal y = RULER_H + row * ROW_H;
             if (y + ROW_H < vis.top() || y > vis.bottom()) continue;
-            if (tr->id == a.selectedTrack()) pa.fillRect(QRectF(HEADER_W, y, cw(), ROW_H), t.panelAlt);
+            if (tr->id == a.selectedTrack()) crisp::fill(pa, QRectF(HEADER_W, y, cw(), ROW_H), t.panelAlt);
             const QColor col = tr->color.isValid() ? tr->color : t.accent;
             for (int s = 0; s < n; ++s) {
                 const int tick = pr.loopStart + s * TICKS_PER_STEP;
@@ -264,13 +264,13 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                 }
             }
             pa.setPen(QPen(t.border, 1));
-            pa.drawLine(QPointF(HEADER_W, y + ROW_H - 0.5), QPointF(cw(), y + ROW_H - 0.5));
+            crisp::line(pa, QPointF(HEADER_W, y + ROW_H - 0.5), QPointF(cw(), y + ROW_H - 0.5));
         }
 
         // Ruler: bars and beats of the loop section
-        pa.fillRect(QRectF(vis.left(), scrollY, vis.width(), RULER_H), t.panel);
+        crisp::fill(pa, QRectF(vis.left(), scrollY, vis.width(), RULER_H), t.panel);
         pa.setPen(QPen(t.border, 1));
-        pa.drawLine(QPointF(vis.left(), scrollY + RULER_H - 0.5), QPointF(vis.right(), scrollY + RULER_H - 0.5));
+        crisp::line(pa, QPointF(vis.left(), scrollY + RULER_H - 0.5), QPointF(vis.right(), scrollY + RULER_H - 0.5));
         QFont f = Theme::uiFont(8);
         pa.setFont(f);
         for (int s = 0; s < n; s += 4) {
@@ -290,7 +290,7 @@ void SequencerView::paintHeaders(QPainter& p) {
     const auto& t = Theme::c();
     auto& a = App::get();
     const qreal hx = scrollX;
-    p.fillRect(QRectF(hx, scrollY, HEADER_W, height()), t.panel);
+    crisp::fill(p, QRectF(hx, scrollY, HEADER_W, height()), t.panel);
     auto g = a.project().lock();
     p.save();
     p.setClipRect(QRectF(hx, scrollY + RULER_H, HEADER_W, height() - RULER_H));
@@ -299,7 +299,7 @@ void SequencerView::paintHeaders(QPainter& p) {
         if (!tr) continue;
         const QRectF r(hx, RULER_H + row * ROW_H, HEADER_W, ROW_H);
         const bool sel = a.selectedTrack() == tr->id;
-        p.fillRect(r, sel ? t.panelAlt : t.panel);
+        crisp::fill(p, r, sel ? t.panelAlt : t.panel);
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(Qt::NoPen);
         p.setBrush(tr->color);
@@ -336,13 +336,13 @@ void SequencerView::paintHeaders(QPainter& p) {
             p.drawLine(kr.center(), kr.center() + QPointF(std::cos(angle), -std::sin(angle)) * (kr.width() / 2 - 2.5));
         }
         p.setPen(QPen(t.border, 1));
-        p.drawLine(QPointF(r.left(), r.bottom() - 0.5), QPointF(r.right(), r.bottom() - 0.5));
+        crisp::line(p, QPointF(r.left(), r.bottom() - 0.5), QPointF(r.right(), r.bottom() - 0.5));
     }
     // "Add track" row under the last track
     {
         const QRectF r(hx, RULER_H + m_tracks.size() * ROW_H, HEADER_W, ROW_H);
         const bool hot = m_dropRow == -2 || m_hoverAdd;
-        if (hot) p.fillRect(r, t.hover);
+        if (hot) crisp::fill(p, r, t.hover);
         Icons::get(Icons::Id::Plus).paint(&p, QRect(int(r.left()) + 18, int(r.center().y()) - 7, 14, 14));
         p.setFont(Theme::uiFont(9.5));
         p.setPen(hot ? t.text : t.textDim);
@@ -359,10 +359,10 @@ void SequencerView::paintHeaders(QPainter& p) {
         p.setBrush(QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 30));
         p.drawRoundedRect(r, 5, 5);
     }
-    p.fillRect(QRectF(hx, scrollY, HEADER_W, RULER_H), t.panel);
+    crisp::fill(p, QRectF(hx, scrollY, HEADER_W, RULER_H), t.panel);
     p.setPen(QPen(t.border, 1));
-    p.drawLine(QPointF(hx, scrollY + RULER_H - 0.5), QPointF(hx + HEADER_W, scrollY + RULER_H - 0.5));
-    p.drawLine(QPointF(hx + HEADER_W - 0.5, scrollY), QPointF(hx + HEADER_W - 0.5, scrollY + height()));
+    crisp::line(p, QPointF(hx, scrollY + RULER_H - 0.5), QPointF(hx + HEADER_W, scrollY + RULER_H - 0.5));
+    crisp::line(p, QPointF(hx + HEADER_W - 0.5, scrollY), QPointF(hx + HEADER_W - 0.5, scrollY + height()));
 }
 
 void SequencerView::canvasPress(QMouseEvent* e) {

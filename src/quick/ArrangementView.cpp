@@ -206,13 +206,13 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     const QRectF r(hx, row.y, HEADER_W, row.h);
     const bool sel = a.selectedTrack() == tr->id && row.param.isEmpty();
     p.setRenderHint(QPainter::Antialiasing, false);
-    p.fillRect(r, sel ? style.headerSelected : style.header);
-    p.fillRect(QRectF(hx, r.bottom() - 1, HEADER_W, 1), style.headerLine);
+    crisp::fill(p, r, sel ? style.headerSelected : style.header);
+    crisp::fill(p, QRectF(hx, r.bottom() - 1, HEADER_W, 1), style.headerLine);
     const QColor color = tr->muted ? style.clip(tr->color, true).band : tr->color;
     if (!row.param.isEmpty()) {
         // Automation lane header
         const ParamRef ref = resolveParam(a.project(), row.param);
-        p.fillRect(QRectF(hx, r.top(), 4, row.h - 1), color);
+        crisp::fill(p, QRectF(hx, r.top(), 4, row.h - 1), color);
         p.setFont(Theme::uiFont(8));
         p.setPen(t.textDim);
         p.drawText(r.adjusted(34, 0, -26, 0), Qt::AlignVCenter | Qt::AlignLeft,
@@ -222,7 +222,7 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     }
     // Number of the track on its colour, like the scribble strip of a console
     const QRectF tag(hx, r.top(), 26, row.h - 1);
-    p.fillRect(tag, color);
+    crisp::fill(p, tag, color);
     p.setFont(Theme::uiFont(8, QFont::DemiBold));
     p.setPen(Theme::inkOn(color));
     p.drawText(tag, Qt::AlignCenter, QString::number(a.project().trackNumber(tr->id)));
@@ -240,7 +240,7 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     for (int i = 0; i < 2; ++i) {
         const QRectF b = toggleRect(row, i, hx);
         const QColor on = i == 0 ? QColor(0xe9, 0xa8, 0x2c) : QColor(0x46, 0xa8, 0xe6);
-        p.fillRect(b, states[i] ? on : t.control);
+        crisp::fill(p, b, states[i] ? on : t.control);
         p.setPen(states[i] ? QColor(0x15, 0x16, 0x19) : t.textDim);
         p.drawText(b, Qt::AlignCenter, labels[i]);
     }
@@ -256,21 +256,21 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     p.setRenderHint(QPainter::Antialiasing, false);
 
     // Timeline: bars in groups of four, as songs are built
-    p.fillRect(vis, style.lane);
+    crisp::fill(p, vis, style.lane);
     const int group = 4 * TICKS_PER_BAR;
     const double bottom = rowsBottom();
     for (int tick = std::max(0, int(tickAt(vis.left())) / group) * group; xOf(tick) < vis.right(); tick += group)
-        if (tick / group % 2) p.fillRect(QRectF(xOf(tick), vis.top(), group * pxPerTick, vis.height()), style.laneShade);
+        if (tick / group % 2) crisp::fill(p, QRectF(xOf(tick), vis.top(), group * pxPerTick, vis.height()), style.laneShade);
     for (const Row& row : m_rows)
-        if (row.param.isEmpty() && row.track == a.selectedTrack()) p.fillRect(QRectF(HEADER_W, row.y, cw() - HEADER_W, row.h), style.laneSelected);
+        if (row.param.isEmpty() && row.track == a.selectedTrack()) crisp::fill(p, QRectF(HEADER_W, row.y, cw() - HEADER_W, row.h), style.laneSelected);
     const bool beats = pxPerTick * PPQ >= 14, bars = pxPerTick * TICKS_PER_BAR >= 10;
     for (int tick = std::max(0, int(tickAt(vis.left())) / PPQ) * PPQ; xOf(tick) < vis.right() + 1; tick += beats ? PPQ : TICKS_PER_BAR) {
         if (!beats) tick = tick / TICKS_PER_BAR * TICKS_PER_BAR;
         const bool bar = tick % TICKS_PER_BAR == 0, four = tick % group == 0;
         if (bar && !four && !bars) continue;
-        p.fillRect(QRectF(std::round(xOf(tick)), RULER_H, 1, ch()), four ? style.lineGroup : bar ? style.lineBar : style.lineBeat);
+        crisp::fill(p, QRectF(std::round(xOf(tick)), RULER_H, 1, ch()), four ? style.lineGroup : bar ? style.lineBar : style.lineBeat);
     }
-    for (const Row& row : m_rows) p.fillRect(QRectF(HEADER_W, row.y + row.h - 1, cw() - HEADER_W, 1), style.lineLane);
+    for (const Row& row : m_rows) crisp::fill(p, QRectF(HEADER_W, row.y + row.h - 1, cw() - HEADER_W, 1), style.lineLane);
     // Clips
     for (auto& c : pr.clips) {
         const QRectF r = clipRect(c);
@@ -278,31 +278,31 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     }
     // What the loop leaves out steps back a little
     if (pr.looping) {
-        p.fillRect(QRectF(HEADER_W, RULER_H, std::max(0.0, xOf(pr.loopStart) - HEADER_W), ch()), style.outside);
-        p.fillRect(QRectF(xOf(pr.loopEnd), RULER_H, cw(), ch()), style.outside);
+        crisp::fill(p, QRectF(HEADER_W, RULER_H, std::max(0.0, xOf(pr.loopStart) - HEADER_W), ch()), style.outside);
+        crisp::fill(p, QRectF(xOf(pr.loopEnd), RULER_H, cw(), ch()), style.outside);
     }
 
     // Ruler (pinned to the top): the loop section is a tinted range with a handle at each end
     const int ry = scrollY;
     const double barsTop = ry + SECTION_H;
-    p.fillRect(QRectF(vis.left(), ry, vis.width() + 1, RULER_H), style.ruler);
+    crisp::fill(p, QRectF(vis.left(), ry, vis.width() + 1, RULER_H), style.ruler);
     {
         const double x0 = std::round(xOf(pr.loopStart)), x1 = std::round(xOf(pr.loopEnd));
         const QColor edge = pr.looping ? style.loopEdge : style.rulerDim;
         QColor fill = pr.looping ? style.loopFill : style.rulerDim;
         if (!pr.looping) fill.setAlpha(36);
-        p.fillRect(QRectF(x0, barsTop, x1 - x0, RULER_H - SECTION_H), fill);
-        p.fillRect(QRectF(x0, ry + RULER_H - 4, x1 - x0, 3), edge);
-        p.fillRect(QRectF(x0, barsTop, 2, RULER_H - SECTION_H), edge);
-        p.fillRect(QRectF(x1 - 2, barsTop, 2, RULER_H - SECTION_H), edge);
+        crisp::fill(p, QRectF(x0, barsTop, x1 - x0, RULER_H - SECTION_H), fill);
+        crisp::fill(p, QRectF(x0, ry + RULER_H - 4, x1 - x0, 3), edge);
+        crisp::fill(p, QRectF(x0, barsTop, 2, RULER_H - SECTION_H), edge);
+        crisp::fill(p, QRectF(x1 - 2, barsTop, 2, RULER_H - SECTION_H), edge);
     }
-    p.fillRect(QRectF(vis.left(), ry + RULER_H - 1, vis.width() + 1, 1), t.border);
+    crisp::fill(p, QRectF(vis.left(), ry + RULER_H - 1, vis.width() + 1, 1), t.border);
     const double barW = pxPerTick * TICKS_PER_BAR;
     const int barStep = barW < 12 ? 16 : barW < 24 ? 8 : barW < 44 ? 4 : 1;
     for (int bar = std::max(0, int(tickAt(vis.left() - 60)) / TICKS_PER_BAR) / barStep * barStep; xOf(bar * TICKS_PER_BAR) < vis.right(); bar += barStep) {
         const double x = std::round(xOf(bar * TICKS_PER_BAR));
         const bool four = bar % 4 == 0;
-        p.fillRect(QRectF(x, ry + RULER_H - (four ? 14 : 8), 1, four ? 13 : 7), style.lineGroup);
+        crisp::fill(p, QRectF(x, ry + RULER_H - (four ? 14 : 8), 1, four ? 13 : 7), style.lineGroup);
         p.setFont(Theme::uiFont(8, four ? QFont::DemiBold : QFont::Normal));
         p.setPen(four ? style.rulerText : style.rulerDim);
         p.drawText(QPointF(x + 5, barsTop + 15), QString::number(bar + 1));
@@ -313,7 +313,7 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     {
         const double x = std::round(xOf(a.engine().positionTicks()));
         const double top = barsTop;
-        p.fillRect(QRectF(x, top, 1, ch()), t.text);
+        crisp::fill(p, QRectF(x, top, 1, ch()), t.text);
         p.setRenderHint(QPainter::Antialiasing);
         p.setBrush(t.text);
         p.setPen(Qt::NoPen);
@@ -326,11 +326,11 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     for (const Row& row : m_rows)
         if (QRectF(hx, row.y, HEADER_W, row.h).intersects(vis)) drawHeader(p, style, row, hx);
     {
-        p.fillRect(QRectF(hx, bottom, HEADER_W, ch() - bottom), t.panel);
+        crisp::fill(p, QRectF(hx, bottom, HEADER_W, ch() - bottom), t.panel);
         // "Add track" row under the last track
         const QRectF add(hx, bottom, HEADER_W, ADD_H);
         const bool hot = m_dropRow == -2 || m_hoverAdd;
-        if (hot) p.fillRect(add, t.hover);
+        if (hot) crisp::fill(p, add, t.hover);
         Icons::get(Icons::Id::Plus).paint(&p, QRect(int(add.left()) + 12, int(add.center().y()) - 7, 14, 14));
         p.setFont(Theme::uiFont(9.5));
         p.setPen(hot ? t.text : t.textDim);
@@ -346,9 +346,9 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         p.drawRoundedRect(QRectF(hx + 1, row.y + 1, cw() - hx - 2, row.h - 2), 5, 5);
         p.setRenderHint(QPainter::Antialiasing, false);
     }
-    p.fillRect(QRectF(hx, ry, HEADER_W, RULER_H), t.panel);
-    p.fillRect(QRectF(hx, ry + RULER_H - 1, HEADER_W, 1), t.border);
-    p.fillRect(QRectF(hx + HEADER_W - 1, ry, 1, ch()), t.border);
+    crisp::fill(p, QRectF(hx, ry, HEADER_W, RULER_H), t.panel);
+    crisp::fill(p, QRectF(hx, ry + RULER_H - 1, HEADER_W, 1), t.border);
+    crisp::fill(p, QRectF(hx + HEADER_W - 1, ry, 1, ch()), t.border);
     if (m_rows.empty()) {
         p.setPen(t.textDim);
         p.drawText(QRectF(hx + HEADER_W + 20, ry + RULER_H + 20, 520, 60), Qt::AlignLeft | Qt::TextWordWrap,
@@ -364,7 +364,7 @@ void ArrangementView::drawSections(QPainter& p, const QRect& vis) {
     const Project& pr = App::get().project();
     const int ry = scrollY;
     p.setPen(t.border);
-    p.drawLine(QPointF(vis.left(), ry + SECTION_H - 0.5), QPointF(vis.right(), ry + SECTION_H - 0.5));
+    crisp::line(p, QPointF(vis.left(), ry + SECTION_H - 0.5), QPointF(vis.right(), ry + SECTION_H - 0.5));
     if (pr.markers.empty()) {
         p.setPen(t.textDim);
         p.drawText(QRectF(scrollX + HEADER_W + 8, ry, 400, SECTION_H), Qt::AlignVCenter | Qt::AlignLeft,
@@ -379,7 +379,7 @@ void ArrangementView::drawSections(QPainter& p, const QRect& vis) {
         const QRectF r(std::round(xOf(range.start)), ry + 1, std::round((range.end - range.start) * pxPerTick) - 1, SECTION_H - 3);
         if (!r.intersects(vis)) continue;
         const QColor col = arranging::sectionColor(m.name);
-        p.fillRect(r, col);
+        crisp::fill(p, r, col);
         p.setPen(Theme::inkOn(col));
         // the name stays readable when the start of a long section is scrolled away
         const double left = std::max(r.left() + 7, double(scrollX + HEADER_W + 6));
