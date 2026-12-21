@@ -26,6 +26,7 @@ set(HALFSTAR_SOURCES
     quick/Items.cpp
     quick/Controllers.cpp
     quick/CanvasItem.cpp
+    quick/TrackReorder.cpp
     quick/SequencerView.cpp
     quick/ArrangementView.cpp
     quick/PianoRollView.cpp

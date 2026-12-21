@@ -537,6 +537,7 @@ void TrackListModel::setSolo(int id, bool on) {
     { auto g = a.project().lock(); if (Track* t = a.project().track(id)) t->solo = on; }
     a.commit(QStringLiteral("Solo"));
 }
+void TrackListModel::move(int id, int beforeId) { moveTrack(id, beforeId); }
 void TrackListModel::showMenu(int id) { showTrackMenu(id, QCursor::pos()); }
 void TrackListModel::dropOn(int trackId, const QStringList& items) {
     for (const QString& it : items) {

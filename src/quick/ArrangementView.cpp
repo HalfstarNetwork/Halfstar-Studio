@@ -106,6 +106,15 @@ void ArrangementView::rebuildRows() {
     }
 }
 
+std::vector<TrackReorder::Slot> ArrangementView::trackPlaces() const {
+    std::vector<TrackReorder::Slot> out;
+    for (const Row& r : m_rows) {
+        if (r.param.isEmpty()) out.push_back({ r.track, r.y, r.y + r.h });
+        else if (!out.empty()) out.back().bottom = r.y + r.h;   // automation lanes go with their track
+    }
+    return out;
+}
+
 QSize ArrangementView::contentSize() const {
     auto& a = App::get();
     auto g = a.project().lock();
@@ -409,6 +418,7 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         p.drawText(add.adjusted(34, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft,
                    m_dropRow == -2 ? QStringLiteral("Drop here for a new track") : QStringLiteral("Add track"));
     }
+    m_reorder.paint(p, QRectF(hx, vis.top(), HEADER_W, vis.height()), trackPlaces());
     if (m_dropRow >= 0 && m_dropRow < int(m_rows.size())) {
         const Row& row = m_rows[size_t(m_dropRow)];
         p.setRenderHint(QPainter::Antialiasing);
@@ -685,7 +695,9 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
             }
             emit a.projectChanged();
             a.commit(solo ? QStringLiteral("Solo") : QStringLiteral("Mute"));
+            return;
         }
+        m_reorder.press(row.track, pt.y());
         return;
     }
 
@@ -792,6 +804,11 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
 void ArrangementView::canvasMove(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
+    if (m_reorder.track()) {
+        if (m_reorder.move(pt.y(), trackPlaces())) setCursor(Qt::ClosedHandCursor);
+        update();
+        return;
+    }
     if (m_drag == Drag::None) {
         const bool overAdd = pt.x() < scrollX + HEADER_W && pt.y() >= rowsBottom() && pt.y() < rowsBottom() + ADD_H;
         if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
@@ -852,6 +869,12 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
 
 void ArrangementView::canvasRelease(QMouseEvent*) {
     auto& a = App::get();
+    if (m_reorder.track()) {
+        m_reorder.release(trackPlaces());
+        setCursor(Qt::ArrowCursor);
+        update();
+        return;
+    }
     if (m_changed) {
         a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::Loop);
         a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : QStringLiteral("Arrangement"));

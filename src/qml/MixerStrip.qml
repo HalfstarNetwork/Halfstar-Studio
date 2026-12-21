@@ -10,13 +10,27 @@ Rectangle {
     signal menuRequested()
     signal muteToggled(bool on)
     signal soloToggled(bool on)
+    // Dragging the strip sideways moves the track in the list
+    signal reorderMoved(real sceneX)
+    signal reorderDropped()
+    property bool dragging: false
+    opacity: dragging ? 0.55 : 1
     width: model.isMaster ? 84 : 76
     color: model.selected ? (Theme.dark ? Qt.lighter(Theme.panel, 1.12) : Qt.darker(Theme.panel, 1.04)) : Theme.panel
 
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onPressed: (m) => { strip.clicked(); if (m.button === Qt.RightButton) strip.menuRequested() }
+        property real pressX: 0
+        cursorShape: strip.dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+        onPressed: (m) => { pressX = m.x; strip.clicked(); if (m.button === Qt.RightButton) strip.menuRequested() }
+        onPositionChanged: (m) => {
+            if (!(m.buttons & Qt.LeftButton) || model.isMaster) return
+            if (!strip.dragging && Math.abs(m.x - pressX) > 8) strip.dragging = true
+            if (strip.dragging) strip.reorderMoved(mapToItem(null, m.x, 0).x)
+        }
+        onReleased: if (strip.dragging) { strip.dragging = false; strip.reorderDropped() }
+        onCanceled: strip.dragging = false
         onDoubleClicked: if (model.isInstrument) tracks.openInstrument(model.trackId)
     }
 

@@ -3,6 +3,7 @@
 // clips on the timeline, the ruler with the playhead and the loop section.
 // Track headers are pinned on the left, the ruler at the top.
 #include "CanvasItem.h"
+#include "TrackReorder.h"
 #include "core/Project.h"
 
 #include <functional>
@@ -90,6 +91,8 @@ private:
     void deleteSelected();
     void addAutomationLane(int trackId, const QPoint& globalPos);
     std::vector<Row> m_rows;
+    std::vector<TrackReorder::Slot> trackPlaces() const;
+    TrackReorder m_reorder;
     int m_dropRow = -1;         // row index, -2 = new track, -1 = none
     bool m_hoverAdd = false;
     static constexpr int ADD_H = 40;

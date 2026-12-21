@@ -51,6 +51,7 @@ T.MenuBar {
         T.Action { text: "Undo"; shortcut: "Ctrl+Z"; enabled: Studio.canUndo; onTriggered: Studio.undo() }
         T.Action { text: "Redo"; shortcut: "Ctrl+Y"; enabled: Studio.canRedo; onTriggered: Studio.redo() }
         HMenuSeparator {}
+        T.Action { text: "Rename track…"; shortcut: "F2"; onTriggered: Studio.renameTrack() }
         T.Action { text: "Capture what I just played"; shortcut: "Ctrl+Shift+C"; onTriggered: Studio.capture() }
         HMenuSeparator {}
         T.Action { text: "Settings…"; shortcut: "Ctrl+,"; onTriggered: Studio.showSettings() }

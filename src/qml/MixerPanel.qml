@@ -30,7 +30,22 @@ Rectangle {
                     id: stripsRow
                     height: stripsView.height
                     spacing: 1
+                    // Where a dragged strip would go: before strips.itemAt(gap)
+                    property int gap: -1
+                    function showGap(x) {
+                        let g = 0
+                        while (g < strips.count && !strips.itemAt(g).stripMaster && x > strips.itemAt(g).x + strips.itemAt(g).width / 2) ++g
+                        gap = g
+                    }
+                    function drop(trackId) {
+                        const at = gap >= 0 && gap < strips.count ? strips.itemAt(gap) : null
+                        gap = -1
+                        // the model is rebuilt: let the mouse handler finish first
+                        const before = at && !at.stripMaster ? at.stripTrack : 0
+                        Qt.callLater(() => tracks.move(trackId, before))
+                    }
                     Repeater {
+                        id: strips
                         model: tracks
                         delegate: MixerStrip {
                             id: strip
@@ -48,6 +63,10 @@ Rectangle {
                                 }
                             }
                             onMenuRequested: tracks.showMenu(trackId)
+                            readonly property int stripTrack: model.trackId
+                            readonly property bool stripMaster: model.isMaster
+                            onReorderMoved: (sceneX) => stripsRow.showGap(stripsRow.mapFromItem(null, sceneX, 0).x)
+                            onReorderDropped: stripsRow.drop(model.trackId)
                             onClicked: tracks.select(trackId)
                             onMuteToggled: (on) => tracks.setMuted(trackId, on)
                             onSoloToggled: (on) => tracks.setSolo(trackId, on)
@@ -94,6 +113,13 @@ Rectangle {
                             }
                         }
                     }
+                }
+                Rectangle {
+                    visible: stripsRow.gap >= 0
+                    x: { const s = stripsRow.gap >= 0 ? strips.itemAt(stripsRow.gap) : null; return s ? s.x - 2 : 0 }
+                    width: 3
+                    height: stripsView.height
+                    color: Theme.accent
                 }
             }
         }

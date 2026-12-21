@@ -6,6 +6,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <algorithm>
+#include <QRegularExpression>
 #include <map>
 
 namespace halfstar {
@@ -127,7 +128,7 @@ Track& Project::addTrack(TrackKind kind, InstrumentType type, const QString& nam
     t.id = newId();
     t.kind = kind;
     t.type = type;
-    t.name = name;
+    t.name = uniqueTrackName(name);
     t.color = paletteColor(int(tracks.size()));
     if (kind == TrackKind::Instrument) t.params = defaultValues(instrumentParams(type));
     tracks.push_back(t);
@@ -135,8 +136,72 @@ Track& Project::addTrack(TrackKind kind, InstrumentType type, const QString& nam
     return tracks.back();
 }
 
+QString Project::uniqueTrackName(const QString& wanted, int exceptId) const {
+    const QString name = wanted.trimmed().isEmpty() ? QStringLiteral("Track") : wanted.trimmed();
+    auto taken = [&](const QString& n) {
+        return n.compare(QStringLiteral("Master"), Qt::CaseInsensitive) == 0 ||
+               std::any_of(tracks.begin(), tracks.end(), [&](const Track& t) { return t.id != exceptId && t.name.compare(n, Qt::CaseInsensitive) == 0; });
+    };
+    if (!taken(name)) return name;
+    // "Kick 2" already there gives "Kick 3", not "Kick 2 2"
+    static const QRegularExpression number(QStringLiteral("^(.*\\S)\\s+(\\d{1,3})$"));
+    const auto m = number.match(name);
+    const QString base = m.hasMatch() ? m.captured(1) : name;
+    for (int n = m.hasMatch() ? m.captured(2).toInt() + 1 : 2;; ++n) {
+        const QString candidate = QStringLiteral("%1 %2").arg(base).arg(n);
+        if (!taken(candidate)) return candidate;
+    }
+}
+
+template <class F> void Project::editTrackList(F edit) {
+    auto compressors = [this](auto fn) {
+        auto visit = [&](Track& t) {
+            for (auto& e : t.effects)
+                if (e.type == EffectType::Compressor && e.params.size() > size_t(CompP::Sidechain)) fn(e);
+        };
+        for (auto& t : tracks) visit(t);
+        visit(master);
+    };
+    std::map<int, int> source; // effect uid -> track id
+    compressors([&](EffectSlot& e) {
+        const int n = int(e.params[CompP::Sidechain]);
+        if (n > 0 && n <= int(tracks.size())) source[e.uid] = tracks[size_t(n - 1)].id;
+    });
+    edit();
+    compressors([&](EffectSlot& e) {
+        if (const auto it = source.find(e.uid); it != source.end()) e.params[CompP::Sidechain] = float(trackNumber(it->second));
+    });
+    ++structureVersion;
+}
+
+int Project::insertTrack(int index, const Track& t) {
+    index = std::clamp(index, 0, int(tracks.size()));
+    Track added = t;
+    // Its own compressors still hold the numbers from before the insertion
+    std::vector<std::pair<size_t, int>> sources;
+    for (size_t i = 0; i < added.effects.size(); ++i)
+        if (auto& e = added.effects[i]; e.type == EffectType::Compressor && e.params.size() > size_t(CompP::Sidechain))
+            if (const int n = int(e.params[CompP::Sidechain]); n > index) sources.push_back({ i, n + 1 });
+    editTrackList([&] { tracks.insert(tracks.begin() + index, added); });
+    for (const auto& [i, n] : sources) tracks[size_t(index)].effects[i].params[CompP::Sidechain] = float(n);
+    return added.id;
+}
+
+void Project::moveTrack(int id, int beforeId) {
+    const int from = trackIndex(id);
+    if (from < 0 || id == beforeId) return;
+    editTrackList([&] {
+        const Track t = tracks[size_t(from)];
+        tracks.erase(tracks.begin() + from);
+        const int to = beforeId ? trackIndex(beforeId) : -1;
+        tracks.insert(to < 0 ? tracks.end() : tracks.begin() + to, t);
+    });
+}
+
 void Project::removeTrack(int id) {
-    tracks.erase(std::remove_if(tracks.begin(), tracks.end(), [id](const Track& t) { return t.id == id; }), tracks.end());
+    editTrackList([&] {
+        tracks.erase(std::remove_if(tracks.begin(), tracks.end(), [id](const Track& t) { return t.id == id; }), tracks.end());
+    });
     clips.erase(std::remove_if(clips.begin(), clips.end(), [id](const Clip& c) { return c.track == id; }), clips.end());
     for (auto& t : tracks) {
         if (t.output == id) t.output = MASTER_ID;
@@ -484,6 +549,11 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
     master.kind = TrackKind::Bus;
     master.name = QStringLiteral("Master");
     master.output = -1;
+    // Projects made before names had to be unique
+    for (size_t i = 0; i < tracks.size(); ++i) {
+        const auto same = [&](const Track& t) { return t.name.compare(tracks[i].name, Qt::CaseInsensitive) == 0; };
+        if (std::any_of(tracks.begin(), tracks.begin() + i, same)) tracks[i].name = uniqueTrackName(tracks[i].name, tracks[i].id);
+    }
     if (loopEnd <= loopStart) loopEnd = loopStart + TICKS_PER_BAR;
     // Make sure ids stay unique
     int maxId = 0;

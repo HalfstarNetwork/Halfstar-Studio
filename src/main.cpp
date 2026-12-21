@@ -289,6 +289,64 @@ int main(int argc, char* argv[]) {
             const double expected = 120.0 * PPQ / 60.0 * 480 / 48000.0; // ticks per callback
             check(wrapped && maxStep < expected * 1.5, "loop playback runs at the right speed");
         }
+        // Track list: unique names, and an order that never changes the sound
+        {
+            a.newProject(QStringLiteral("halfstar.basic"));
+            Project& p = a.project();
+            auto id = [&](const QString& name) { for (auto& t : p.tracks) if (t.name == name) return t.id; return 0; };
+            check(p.uniqueTrackName(QStringLiteral("New one")) == QStringLiteral("New one"), "a free name is kept");
+            const int first = p.tracks.front().id;
+            const QString name = p.tracks.front().name;
+            check(p.uniqueTrackName(name.toUpper()) == name.toUpper() + QStringLiteral(" 2") && p.uniqueTrackName(name, first) == name, "a taken name gets a number");
+            p.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus A"));
+            p.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus B"));
+            const int synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Tone")).id;
+            check(p.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("bus b")).name == QStringLiteral("bus b 2"), "a new track never takes a used name");
+            const int busA = id(QStringLiteral("Bus A")), busB = id(QStringLiteral("Bus B"));
+            const int clip = p.addNoteClip(synth, 0, TICKS_PER_BAR).id;
+            for (int i = 0; i < 4; ++i) { Note n; n.start = i * PPQ; n.length = PPQ / 2; n.key = 60 + i; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+            const int kickClip = p.addNoteClip(first, 0, TICKS_PER_BAR).id;
+            { Note n; n.length = PPQ; p.pattern(p.clip(kickClip)->patternId)->notes = { n }; }
+            // Tone -> Bus A (ducked by the first track, quieter) -> Bus B -> master
+            p.track(synth)->output = busA;
+            p.track(busA)->output = busB;
+            p.track(busA)->volume = 0.5f;
+            p.track(busB)->volume = 0.6f;
+            EffectSlot e;
+            e.uid = p.newId();
+            e.type = EffectType::Compressor;
+            e.params = defaultValues(effectParams(e.type));
+            e.params[CompP::Threshold] = -40.f;
+            e.params[CompP::Sidechain] = float(p.trackNumber(first));
+            p.track(busA)->effects.push_back(e);
+            auto render = [&] {
+                a.notifyChanged(true);
+                a.engine().prepareOffline();
+                a.engine().setPosition(0);
+                a.engine().play();
+                std::vector<float> out(2 * 48000);
+                for (size_t i = 0; i < 48000; i += 480) a.engine().audioCallback(out.data() + 2 * i, 480);
+                a.engine().stop();
+                return out;
+            };
+            // Loudness, not samples: oscillators do not start at the same phase twice
+            auto loudness = [](const std::vector<float>& x) {
+                double sum = 0;
+                for (float v : x) sum += double(v) * v;
+                return 10 * std::log10(sum / double(x.size()) + 1e-12);
+            };
+            render();
+            const double before = loudness(render());
+            p.moveTrack(busB, first);
+            p.moveTrack(first, 0);
+            p.moveTrack(synth, busA);
+            check(p.trackIndex(busB) == 0 && p.tracks.back().id == first, "tracks move in the list");
+            check(int(p.track(busA)->effects[0].params[CompP::Sidechain]) == p.trackNumber(first), "a sidechain follows its track");
+            render();
+            const double after = loudness(render());
+            fprintf(stderr, "     %.2f dB, reordered %.2f dB\n", before, after);
+            check(before > -40 && std::abs(after - before) < 0.1, "reordering tracks does not change the sound");
+        }
         App::destroy();
         return failures ? 1 : 0;
     }

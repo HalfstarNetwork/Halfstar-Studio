@@ -30,6 +30,12 @@ SequencerView::SequencerView(QQuickItem* parent) : CanvasItem(parent) {
     reload();
 }
 
+std::vector<TrackReorder::Slot> SequencerView::trackPlaces() const {
+    std::vector<TrackReorder::Slot> out;
+    for (size_t i = 0; i < m_tracks.size(); ++i) out.push_back({ m_tracks[i], double(RULER_H + i * ROW_H), double(RULER_H + (i + 1) * ROW_H) });
+    return out;
+}
+
 void SequencerView::reload() {
     std::vector<int> ids;
     {
@@ -380,6 +386,7 @@ void SequencerView::paintHeaders(QPainter& p) {
         p.drawText(r.adjusted(42, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft,
                    m_dropRow == -2 ? QStringLiteral("Drop here for a new track") : QStringLiteral("Add track"));
     }
+    m_reorder.paint(p, QRectF(hx, scrollY, HEADER_W, height()), trackPlaces());
     p.restore();
     // drop target while dragging from the Browser
     if (m_dropRow >= 0) {
@@ -429,7 +436,9 @@ void SequencerView::canvasPress(QMouseEvent* e) {
             { auto g = a.project().lock(); if (Track* tr = a.project().track(trackId)) tr->muted = !tr->muted; }
             emit a.projectChanged();
             a.commit(QStringLiteral("Mute"));
+            return;
         }
+        if (e->button() == Qt::LeftButton) m_reorder.press(trackId, pos.y());
         return;
     }
     const int s = stepAt(pos.x());
@@ -499,6 +508,11 @@ void SequencerView::canvasMove(QMouseEvent* e) {
         update();
         return;
     }
+    if (m_reorder.track()) {
+        if (m_reorder.move(pos.y(), trackPlaces())) setCursor(Qt::ClosedHandCursor);
+        update();
+        return;
+    }
     const double addTop = RULER_H + m_tracks.size() * ROW_H;
     const bool overAdd = pos.y() >= addTop && pos.y() < addTop + ROW_H && pos.x() < scrollX + HEADER_W;
     if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
@@ -515,6 +529,12 @@ void SequencerView::canvasRelease(QMouseEvent*) {
         m_knob = -1;
         emit App::get().projectChanged(); // the mixer follows
         App::get().commit(pan ? QStringLiteral("Pan") : QStringLiteral("Volume"));
+        return;
+    }
+    if (m_reorder.track()) {
+        m_reorder.release(trackPlaces());
+        setCursor(Qt::ArrowCursor);
+        update();
         return;
     }
     if (m_paintState >= 0 && m_changed) {

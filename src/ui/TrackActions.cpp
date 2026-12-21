@@ -170,7 +170,7 @@ int dropOnTrack(int trackId, const QString& item) {
         if (type == InstrumentType::Sampler) t->params[SamplerP::Slices] = 0;
         t->pluginPath = plugin;
         t->pluginName = plugin.isEmpty() ? QString() : name;
-        if (!keepName) t->name = name;
+        if (!keepName) t->name = a.project().uniqueTrackName(name, trackId);
         ++a.project().structureVersion;
     }
     a.notifyChanged(true);
@@ -206,6 +206,37 @@ static void editTrack(int id, const QString& label, const std::function<void(Tra
     a.commit(label);
 }
 
+void renameTrack(int trackId) {
+    auto& a = App::get();
+    QString name;
+    {
+        auto g = a.project().lock();
+        const Track* t = trackId == MASTER_ID ? nullptr : a.project().track(trackId);
+        if (!t) return;
+        name = t->name;
+    }
+    bool ok = false;
+    const QString wanted = QInputDialog::getText(nullptr, QStringLiteral("Rename track"), QStringLiteral("Name:"), QLineEdit::Normal, name, &ok).trimmed();
+    if (!ok || wanted.isEmpty() || wanted == name) return;
+    QString given;
+    { auto g = a.project().lock(); given = a.project().uniqueTrackName(wanted, trackId); }
+    editTrack(trackId, QStringLiteral("Rename track"), [given](Track& t) { t.name = given; });
+    if (given != wanted) emit a.statusMessage(QStringLiteral("Another track is called “%1”: this one is now “%2”.").arg(wanted, given));
+}
+
+void moveTrack(int trackId, int beforeId) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        auto& p = a.project();
+        const int from = p.trackIndex(trackId), to = beforeId ? p.trackIndex(beforeId) : int(p.tracks.size());
+        if (from < 0 || to == from || to == from + 1) return; // already there
+        p.moveTrack(trackId, beforeId);
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Move track"));
+}
+
 void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
     QString name;
@@ -220,11 +251,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
     QMenu m;
     if (instrument) m.addAction(QStringLiteral("Open instrument"), [trackId] { App::get().openInstrument(trackId); });
     if (!master) {
-        m.addAction(QStringLiteral("Rename…"), [trackId, name] {
-            bool ok = false;
-            const QString n = QInputDialog::getText(nullptr, QStringLiteral("Rename track"), QStringLiteral("Name:"), QLineEdit::Normal, name, &ok);
-            if (ok && !n.trimmed().isEmpty()) editTrack(trackId, QStringLiteral("Rename track"), [n](Track& t) { t.name = n.trimmed(); });
-        });
+        m.addAction(QStringLiteral("Rename…\tF2"), [trackId] { renameTrack(trackId); });
         m.addAction(QStringLiteral("Color…"), [trackId] {
             const QColor c = QColorDialog::getColor(Qt::white, nullptr, QStringLiteral("Track color"));
             if (c.isValid()) editTrack(trackId, QStringLiteral("Track color"), [c](Track& t) { t.color = c; });
@@ -295,42 +322,26 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
                 auto g = a.project().lock();
                 Track copy = *a.project().track(trackId);
                 copy.id = a.project().newId();
-                copy.name += QStringLiteral(" 2");
+                copy.name = a.project().uniqueTrackName(copy.name);
                 for (auto& e : copy.effects) e.uid = a.project().newId();
                 copy.automation.clear();
                 const int idx = a.project().trackIndex(trackId);
-                a.project().tracks.insert(a.project().tracks.begin() + idx + 1, copy);
-                ++a.project().structureVersion;
-                id = copy.id;
+                id = a.project().insertTrack(idx + 1, copy);
             }
             a.notifyChanged(true);
             a.selectTrack(id);
             a.commit(QStringLiteral("Duplicate track"));
         });
-        m.addAction(QStringLiteral("Move up"), [trackId] {
-            auto& a = App::get();
-            {
-                auto g = a.project().lock();
-                const int i = a.project().trackIndex(trackId);
-                if (i <= 0) return;
-                std::swap(a.project().tracks[size_t(i)], a.project().tracks[size_t(i - 1)]);
-                ++a.project().structureVersion;
-            }
-            a.notifyChanged(true);
-            a.commit(QStringLiteral("Move track"));
-        });
-        m.addAction(QStringLiteral("Move down"), [trackId] {
-            auto& a = App::get();
-            {
-                auto g = a.project().lock();
-                const int i = a.project().trackIndex(trackId);
-                if (i < 0 || i + 1 >= int(a.project().tracks.size())) return;
-                std::swap(a.project().tracks[size_t(i)], a.project().tracks[size_t(i + 1)]);
-                ++a.project().structureVersion;
-            }
-            a.notifyChanged(true);
-            a.commit(QStringLiteral("Move track"));
-        });
+        int above = -1, below = -1; // track to put this one before (0 = at the end, -1 = no room)
+        {
+            auto g = a.project().lock();
+            const auto& ts = a.project().tracks;
+            const int i = a.project().trackIndex(trackId), n = int(ts.size());
+            if (i > 0) above = ts[size_t(i - 1)].id;
+            if (i + 1 < n) below = i + 2 < n ? ts[size_t(i + 2)].id : 0;
+        }
+        m.addAction(QStringLiteral("Move up"), [trackId, above] { moveTrack(trackId, above); })->setEnabled(above >= 0);
+        m.addAction(QStringLiteral("Move down"), [trackId, below] { moveTrack(trackId, below); })->setEnabled(below >= 0);
         m.addSeparator();
         m.addAction(QStringLiteral("Delete track"), [trackId] {
             auto& a = App::get();

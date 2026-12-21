@@ -119,6 +119,7 @@ public:
     bool countingIn() const;
 
     // --- Edit ---
+    Q_INVOKABLE void renameTrack();   // the selected one (F2)
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
 

@@ -163,6 +163,12 @@ public:
 
     Track& addTrack(TrackKind kind, InstrumentType type, const QString& name);
     void removeTrack(int id);
+    // Puts a track before another one (beforeId 0 = at the end). The sound does not change:
+    // buses are mixed in the order of their routing, and sidechains keep their source.
+    void moveTrack(int id, int beforeId);
+    int insertTrack(int index, const Track& t);  // keeps sidechains; returns the track's id
+    // "Kick", then "Kick 2", "Kick 3"... exceptId: the track being renamed
+    QString uniqueTrackName(const QString& wanted, int exceptId = -1) const;
     // Note clip on a track (new empty pattern of `length` ticks)
     Clip& addNoteClip(int trackId, int start, int length, int patternLength = 0);
     // Linked copy of a clip at another position
@@ -187,6 +193,9 @@ public:
     static QColor paletteColor(int i);
 
 private:
+    // Runs an edit of the track list; compressors designate their sidechain source by track
+    // number, which is updated to follow the same track
+    template <class F> void editTrackList(F edit);
     bool fromJsonV1(const QJsonObject& o, const QString& baseDir); // projects saved before tracks existed
     mutable std::recursive_mutex m_mutex;
 };

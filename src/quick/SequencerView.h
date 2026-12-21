@@ -3,6 +3,7 @@
 // section, track headers pinned on the left. Clicking a step writes into the
 // track's clip under the loop section (a clip is created when there is none).
 #include "CanvasItem.h"
+#include "TrackReorder.h"
 
 #include <vector>
 
@@ -65,6 +66,8 @@ private:
     bool setStep(int row, int step, bool on);
     void paintHeaders(QPainter& p);
     std::vector<int> m_tracks;
+    std::vector<TrackReorder::Slot> trackPlaces() const;
+    TrackReorder m_reorder;
     int dropTarget(qreal contentY) const;   // row, -2 = new track, -1 = none
     int m_dropRow = -1;
     bool m_hoverAdd = false;

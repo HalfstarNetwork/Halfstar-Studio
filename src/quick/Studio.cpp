@@ -230,6 +230,7 @@ void Studio::capture() {
     emit panelRequested(QStringLiteral("pianoroll"));
 }
 
+void Studio::renameTrack() { halfstar::renameTrack(App::get().selectedTrack()); }
 void Studio::undo() { App::get().undo(); }
 void Studio::redo() { App::get().redo(); }
 
