@@ -123,8 +123,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 5 — Chains of effects
 
-- [ ] Effects are dragged to another place in the chain
-- [ ] Copy an effect to another track, reset it, compare two settings (A/B)
+- [x] Effects are dragged to another place in the chain
+- [x] Copy an effect to another track, reset it, compare two settings (A/B)
 
 ## Later
 
