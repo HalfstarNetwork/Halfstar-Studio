@@ -1134,9 +1134,16 @@ void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
         if (t->isInstrument()) {
             auto* inst = m.addMenu(QStringLiteral("Instrument"));
             for (size_t i = 0; i < instrumentParams(t->type).size(); ++i) add(inst, base + QStringLiteral("p/%1").arg(i));
+            for (const auto& p : t->exposed) add(inst, base + QStringLiteral("v/%1").arg(p.id));
+            inst->setEnabled(!inst->isEmpty());
         }
         for (auto& e : t->effects) {
-            if (e.type == EffectType::Vst3) continue;
+            if (e.type == EffectType::Vst3) {
+                if (e.exposed.empty()) continue;    // the ones that have a knob in the Mixer
+                auto* fx = m.addMenu(e.pluginName);
+                for (const auto& p : e.exposed) add(fx, QStringLiteral("fx/%1/%2/v/%3").arg(trackId).arg(e.uid).arg(p.id));
+                continue;
+            }
             auto* fx = m.addMenu(effectName(e.type));
             for (size_t i = 0; i < effectParams(e.type).size(); ++i) add(fx, QStringLiteral("fx/%1/%2/%3").arg(trackId).arg(e.uid).arg(i));
         }
