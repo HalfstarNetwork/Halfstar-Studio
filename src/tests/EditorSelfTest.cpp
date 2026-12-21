@@ -4,6 +4,7 @@
 #include "core/Automation.h"
 #include "quick/ArrangementStyle.h"
 #include "quick/ArrangementView.h"
+#include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
 
 #include <QCoreApplication>
@@ -74,6 +75,64 @@ int runEditorSelfTest() {
         view.setTool(int(ArrangementView::Tool::Eraser));
         click(view, at(2 * TICKS_PER_BAR, points()[1].value));
         check(p.clip(clip) && points().size() == 2, "the eraser takes a point, not the clip");
+    }
+
+    // Graphs of the effects, in the Mixer
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        const int track = p.tracks.front().id;
+        const auto add = [&](const QString& name) {
+            EffectSlot e;
+            {
+                auto g = p.lock();
+                e.uid = p.newId();
+                e.type = effectForFeature(QStringLiteral("effect:") + name);
+                e.params = defaultValues(effectParams(e.type));
+                p.track(track)->effects = { e };
+                ++p.structureVersion;
+            }
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("test"));
+            return e;
+        };
+        const auto now = [&] { return p.track(track)->effects.front().params; };
+        QQuickWindow window;
+        const auto show = [&](EffectGraphItem& graph, const EffectSlot& e) {
+            graph.setSize(QSizeF(376, 210));
+            graph.setPrefix(QStringLiteral("fx/%1/%2/").arg(track).arg(e.uid));
+            graph.setEffectType(int(e.type));
+        };
+        {
+            EffectGraphItem graph(window.contentItem());
+            show(graph, add(QStringLiteral("EQ")));
+            const QPointF mid = graph.pointOf(2);
+            drag(graph, mid, mid + QPointF(60, -40));
+            const QPointF moved = graph.pointOf(2) - mid;
+            check(now()[EqP::MidGain] > 3.f && now()[EqP::MidFreq] > 1500.f && std::abs(moved.x() - 60) < 1 && std::abs(moved.y() + 40) < 1, "a point of the EQ follows the mouse");
+            drag(graph, graph.pointOf(2), graph.pointOf(2) + QPointF(-60, 30), Qt::ShiftModifier);
+            check(now()[EqP::MidFreq] > 1500.f && std::abs((graph.pointOf(2) - mid).y() + 10) < 1, "Shift keeps the frequency");
+            a.undo();
+            a.undo();
+            check(now()[EqP::MidGain] == 0.f && std::abs(now()[EqP::MidFreq] - 1000.f) < 0.5f, "and each move is undone");
+        }
+        if (const auto type = effectForFeature(QStringLiteral("effect:Parametric EQ")); !effectParams(type).empty()) {
+            EffectGraphItem graph(window.contentItem());
+            show(graph, add(QStringLiteral("Parametric EQ")));
+            const QPointF at(250, 40);
+            send(graph, QEvent::MouseButtonDblClick, at, Qt::LeftButton, Qt::NoModifier);
+            check(graph.band() == 4 && (graph.pointOf(4) - at).manhattanLength() < 1 && graph.hiddenGroups().size() == 7, "a double-click adds a band where it is");
+            for (int i = 0; i < 3; ++i) graph.addBand();
+            check(!graph.canAdd(), "eight bands at most");
+        }
+        {
+            EffectGraphItem graph(window.contentItem());
+            show(graph, add(QStringLiteral("Compressor")));
+            drag(graph, graph.pointOf(0), graph.pointOf(0) - QPointF(40, 0));
+            check(now()[CompP::Threshold] < -25.f, "the threshold is dragged on the curve");
+            drag(graph, graph.pointOf(1), QPointF(graph.pointOf(1).x(), graph.pointOf(0).y()));
+            check(now()[CompP::Ratio] > 19.f, "flat is the highest ratio");
+        }
     }
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     a.engine().shutdown();
