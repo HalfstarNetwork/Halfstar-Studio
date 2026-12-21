@@ -32,7 +32,7 @@ Rectangle {
             implicitWidth: 34
             tip: Shortcuts.withKey("Projects", Shortcuts.keys.projects) + "\nYour projects, and new ones from templates"
             contentItem: Item {
-                Image { anchors.centerIn: parent; source: "qrc:/icons/halfstar.png"; width: 20; height: 20; sourceSize: Qt.size(40, 40) }
+                Image { anchors.centerIn: parent; source: "qrc:/icons/halfstar.png"; width: 26; height: 26; sourceSize: Qt.size(78, 78); smooth: true; mipmap: true }
             }
             onClicked: bar.homeClicked()
         }

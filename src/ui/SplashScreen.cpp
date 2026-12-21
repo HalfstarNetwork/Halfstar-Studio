@@ -2,19 +2,38 @@
 #include "Theme.h"
 
 #include <QApplication>
+#include <QFontMetricsF>
 #include <QPainter>
 #include <QPainterPath>
 #include <QScreen>
 
 namespace halfstar {
 
-static constexpr int W = 620, H = 360;
+static constexpr int W = 460, ART = 500, H = ART + 34;     // the picture, and a line of text under it
+
+// Letters with the lines of the mascot: they are read on any desktop, dark or light
+static void drawLabel(QPainter& p, const QRectF& box, Qt::Alignment align, const QFont& font, const QString& text) {
+    const QFontMetricsF fm(font);
+    const QString shown = fm.elidedText(text, Qt::ElideRight, box.width());
+    const qreal width = fm.horizontalAdvance(shown);
+    const qreal x = align & Qt::AlignHCenter ? box.center().x() - width / 2 : box.left();
+    QPainterPath path;
+    path.addText(QPointF(x, box.center().y() + (fm.ascent() - fm.descent()) / 2), font, shown);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.strokePath(path, QPen(QColor(0x7d, 0x00, 0x4a), 5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.fillPath(path, QColor(0xff, 0xf4, 0xfb));
+}
+
+static void drawStatus(QPainter& p, const QString& status) {
+    if (!status.isEmpty()) drawLabel(p, QRectF(12, ART + 4, W - 24, H - ART - 6), Qt::AlignHCenter, Theme::uiFont(9.5, QFont::DemiBold), status);
+}
 
 SplashScreen::SplashScreen() {
+    setWindowFlag(Qt::WindowStaysOnTopHint, true);
+    setWindowFlag(Qt::NoDropShadowWindowHint, true);
+    setAttribute(Qt::WA_TranslucentBackground, true);
     const qreal dpr = QGuiApplication::primaryScreen() ? QGuiApplication::primaryScreen()->devicePixelRatio() : 1.0;
     setPixmap(render(QString(), dpr));
-    setWindowFlag(Qt::WindowStaysOnTopHint, true);
-    setAttribute(Qt::WA_TranslucentBackground, true);
 }
 
 void SplashScreen::setStatus(const QString& text) {
@@ -23,74 +42,23 @@ void SplashScreen::setStatus(const QString& text) {
     QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
 }
 
-void SplashScreen::drawContents(QPainter* p) {
-    // Status line, drawn over the static artwork
-    const QColor dim(243, 239, 232, 140);
-    p->setPen(dim);
-    p->setFont(Theme::uiFont(8.5));
-    p->drawText(QRect(36, H - 62, W - 72, 18), Qt::AlignLeft | Qt::AlignVCenter, m_status);
-}
+void SplashScreen::drawContents(QPainter* p) { drawStatus(*p, m_status); }
 
 QPixmap SplashScreen::render(const QString& status, qreal dpr) {
     QPixmap pm(QSize(W, H) * dpr);
     pm.setDevicePixelRatio(dpr);
     pm.fill(Qt::transparent);
     QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
+    // Reduced once, to the exact pixels of the screen
+    const QImage art = QImage(QStringLiteral(":/icons/splash.png")).scaled(QSize(W, ART) * dpr, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    p.drawImage(QRectF(0, 0, W, ART), art);
 
-    // Soft rounded card in the warm dark palette
-    QPainterPath card;
-    card.addRoundedRect(QRectF(0.5, 0.5, W - 1, H - 1), 18, 18);
-    p.fillPath(card, QColor(0x26, 0x27, 0x2b));
-    p.setPen(QPen(QColor(255, 255, 255, 22), 1));
-    p.drawPath(card);
-
-    // Logo (wordmark with "studio")
-    QPixmap logo(QStringLiteral(":/icons/logo-light.png"));
-    if (!logo.isNull()) {
-        const QSize sz = logo.size().scaled(QSize(260, 90), Qt::KeepAspectRatio);
-        p.drawPixmap(QRect(QPoint(36, 48), sz), logo);
-    }
-
-    // Version and channel pill
-    p.setFont(Theme::uiFont(10.5, QFont::DemiBold));
-    p.setPen(QColor(0xf3, 0xef, 0xe8));
-    const QString version = QStringLiteral("Version %1").arg(QStringLiteral(HALFSTAR_VERSION));
-    p.drawText(QPointF(38, 178), version);
-    const QString channel = QStringLiteral(HALFSTAR_CHANNEL);
-    if (!channel.isEmpty()) {
-        const int x = 38 + QFontMetrics(p.font()).horizontalAdvance(version) + 10;
-        p.setFont(Theme::uiFont(7.5, QFont::Bold));
-        const int w = QFontMetrics(p.font()).horizontalAdvance(channel.toUpper()) + 16;
-        QRectF pill(x, 165, w, 18);
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0xf2, 0x58, 0x8a));
-        p.drawRoundedRect(pill, 9, 9);
-        p.setPen(Qt::white);
-        p.drawText(pill, Qt::AlignCenter, channel.toUpper());
-    }
-
-    p.setFont(Theme::uiFont(9.5));
-    p.setPen(QColor(243, 239, 232, 175));
-    p.drawText(QRectF(38, 196, W - 76, 40), Qt::TextWordWrap,
-               QStringLiteral("A free and open source music workstation for every genre."));
-
-    // Footer: credits
-    p.setPen(QPen(QColor(255, 255, 255, 18), 1));
-    p.drawLine(QPointF(36, H - 44), QPointF(W - 36, H - 44));
-    p.setFont(Theme::uiFont(8));
-    p.setPen(QColor(243, 239, 232, 120));
-    p.drawText(QRectF(36, H - 40, W - 72, 26), Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("Open source · Apache License 2.0"));
-    p.drawText(QRectF(36, H - 40, W - 72, 26), Qt::AlignRight | Qt::AlignVCenter,
-               QStringLiteral("Brought to you by Halfstar Network · halfstar-app.com"));
-
-    if (!status.isEmpty()) {
-        p.setFont(Theme::uiFont(8.5));
-        p.setPen(QColor(243, 239, 232, 140));
-        p.drawText(QRect(36, H - 62, W - 72, 18), Qt::AlignLeft | Qt::AlignVCenter, status);
-    }
+    // On the line of "studio", at the left
+    QString version = QStringLiteral(HALFSTAR_VERSION);
+    if (const QString channel = QStringLiteral(HALFSTAR_CHANNEL); !channel.isEmpty()) version += QStringLiteral(" · ") + channel;
+    drawLabel(p, QRectF(56, 465, 220, 30), Qt::AlignLeft, Theme::uiFont(11, QFont::Bold), version);
+    drawStatus(p, status);
     return pm;
 }
 

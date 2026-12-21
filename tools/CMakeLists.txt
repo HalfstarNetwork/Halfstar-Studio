@@ -22,7 +22,7 @@ if(WIN32)
     target_link_libraries(hs_install PUBLIC ole32 shell32 uuid)
 endif()
 
-set(_tool_resources ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png ${CMAKE_SOURCE_DIR}/resources/icons/logo-light.png)
+set(_tool_resources ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png ${CMAKE_SOURCE_DIR}/resources/icons/banner-light.png)
 
 # --- Launcher / updater -----------------------------------------------------
 qt_add_executable(HalfstarLauncher WIN32 launcher/main.cpp $<$<BOOL:${WIN32}>:${HALFSTAR_RC}>)

@@ -111,8 +111,7 @@ qt_add_resources(HalfstarStudio "resources"
     BASE ${CMAKE_SOURCE_DIR}/resources
     FILES
         ${CMAKE_SOURCE_DIR}/resources/icons/halfstar.png
-        ${CMAKE_SOURCE_DIR}/resources/icons/logo-light.png
-        ${CMAKE_SOURCE_DIR}/resources/icons/logo-dark.png
+        ${CMAKE_SOURCE_DIR}/resources/icons/splash.png
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-light.png
         ${CMAKE_SOURCE_DIR}/resources/icons/chevron-dark.png
         ${CMAKE_SOURCE_DIR}/resources/icons/check.png

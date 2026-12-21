@@ -1,6 +1,6 @@
 #pragma once
-// Startup splash: Halfstar logo, version and channel, loading status, and the
-// open source / Halfstar Network credits.
+// Startup splash: the mascot and the wordmark alone on the desktop, without a window around them,
+// with the version and what is being loaded. The picture is made by tools/branding/make_art.py
 #include <QSplashScreen>
 
 namespace halfstar {
