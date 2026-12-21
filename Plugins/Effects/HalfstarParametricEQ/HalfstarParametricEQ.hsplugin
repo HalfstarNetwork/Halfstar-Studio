@@ -1,0 +1,32 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarParametricEQ",
+    "FriendlyName": "Halfstar Parametric EQ",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Eight bands to place by hand on the spectrum: bells, shelves, notches and steep cuts, on both sides, the middle or the sides.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "eq",
+    "Bundle": "Halfstar Parametric EQ.vst3",
+    "MenuGroup": "Tone",
+    "Graph": {
+        "Kind": "eq",
+        "Bands": [
+            { "Shape": "Type 1", "Freq": "Freq 1", "Gain": "Gain 1", "Q": "Q 1" },
+            { "Shape": "Type 2", "Freq": "Freq 2", "Gain": "Gain 2", "Q": "Q 2" },
+            { "Shape": "Type 3", "Freq": "Freq 3", "Gain": "Gain 3", "Q": "Q 3" },
+            { "Shape": "Type 4", "Freq": "Freq 4", "Gain": "Gain 4", "Q": "Q 4" },
+            { "Shape": "Type 5", "Freq": "Freq 5", "Gain": "Gain 5", "Q": "Q 5" },
+            { "Shape": "Type 6", "Freq": "Freq 6", "Gain": "Gain 6", "Q": "Q 6" },
+            { "Shape": "Type 7", "Freq": "Freq 7", "Gain": "Gain 7", "Q": "Q 7" },
+            { "Shape": "Type 8", "Freq": "Freq 8", "Gain": "Gain 8", "Q": "Q 8" }
+        ]
+    },
+    "Provides": [
+        "effect:Parametric EQ"
+    ]
+}
