@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Trap brass",
+    "type": "Lead",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": -12.0,
+        "Osc 2 mix": 0.8,
+        "Detune": 14.0,
+        "Unison": 3.0,
+        "Cutoff": 1200.0,
+        "Resonance": 0.1,
+        "Env amount": 0.35,
+        "F. attack": 0.03,
+        "F. decay": 0.4,
+        "F. sustain": 0.3,
+        "Attack": 0.01,
+        "Decay": 0.7,
+        "Sustain": 0.6,
+        "Release": 0.15
+    }
+}

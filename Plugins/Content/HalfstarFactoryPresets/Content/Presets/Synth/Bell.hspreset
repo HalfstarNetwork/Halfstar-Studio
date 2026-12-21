@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "Synth",
     "name": "Bell",
+    "type": "Bell",
     "values": {
         "Osc 1": 3.0,
         "Osc 2": 2.0,

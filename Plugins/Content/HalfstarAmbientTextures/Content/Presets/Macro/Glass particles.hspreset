@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Glass particles",
+    "type": "Pad",
+    "values": {
+        "Model": 13.0,
+        "Tone": 0.6,
+        "Shape": 0.7,
+        "Morph": 0.8,
+        "Attack": 0.6,
+        "Decay": 4.0,
+        "Sustain": 0.8,
+        "Release": 3.0,
+        "Cutoff": 6000.0,
+        "Width": 1.0
+    }
+}

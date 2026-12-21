@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Glass pluck",
+    "type": "Pluck",
+    "values": {
+        "Model": 14.0,
+        "Tone": 0.3,
+        "Shape": 0.6,
+        "Morph": 0.45,
+        "Release": 0.8
+    }
+}

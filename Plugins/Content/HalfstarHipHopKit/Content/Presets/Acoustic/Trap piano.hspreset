@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Trap piano",
+    "type": "Keys",
+    "values": {
+        "Instrument": 0.0,
+        "Tone": 4200.0,
+        "Dynamics": 0.35,
+        "Release": 0.6
+    }
+}

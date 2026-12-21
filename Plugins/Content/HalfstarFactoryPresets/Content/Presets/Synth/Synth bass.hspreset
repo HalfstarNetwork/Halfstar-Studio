@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "Synth",
     "name": "Synth bass",
+    "type": "Bass",
     "values": {
         "Osc 1": 1.0,
         "Osc 2": 0.0,

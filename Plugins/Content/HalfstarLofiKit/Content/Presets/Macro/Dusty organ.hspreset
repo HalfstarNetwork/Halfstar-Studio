@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Dusty organ",
+    "type": "Keys",
+    "values": {
+        "Model": 5.0,
+        "Tone": 0.4,
+        "Shape": 0.25,
+        "Morph": 0.4,
+        "Cutoff": 1500.0,
+        "Decay": 2.0,
+        "Sustain": 0.7,
+        "Release": 0.3,
+        "LFO > shape": 0.1,
+        "LFO rate": 5.0
+    }
+}

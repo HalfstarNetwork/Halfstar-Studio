@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Tape piano",
+    "type": "Keys",
+    "values": {
+        "Instrument": 0.0,
+        "Tone": 1800.0,
+        "Wobble": 0.55,
+        "Wobble rate": 0.55,
+        "Dynamics": 0.4,
+        "Release": 0.5
+    }
+}

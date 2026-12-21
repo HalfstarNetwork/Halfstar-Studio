@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Trap flute",
+    "type": "Lead",
+    "values": {
+        "Instrument": 5.0,
+        "Tone": 7000.0,
+        "Release": 0.25,
+        "Octave layer": 0.12
+    }
+}

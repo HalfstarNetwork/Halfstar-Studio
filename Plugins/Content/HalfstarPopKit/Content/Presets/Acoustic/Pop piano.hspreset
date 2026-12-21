@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Pop piano",
+    "type": "Keys",
+    "values": {
+        "Instrument": 0.0,
+        "Dynamics": 0.5,
+        "Release": 0.35
+    }
+}

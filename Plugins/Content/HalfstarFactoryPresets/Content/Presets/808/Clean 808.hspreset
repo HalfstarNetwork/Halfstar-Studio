@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "808",
     "name": "Clean 808",
+    "type": "Bass",
     "values": {
         "Decay": 1.8,
         "Sustain": 0.0,

@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Tape",
+    "name": "Lo-fi cassette",
+    "type": "Effect",
+    "values": {
+        "Drive": 2.0,
+        "Soften": 0.85,
+        "Head bump": 0.6,
+        "Flutter": 0.75,
+        "Output": -2.0
+    }
+}

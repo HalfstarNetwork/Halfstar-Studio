@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Distant cello",
+    "type": "Strings",
+    "values": {
+        "Instrument": 4.0,
+        "Tone": 1800.0,
+        "Attack": 0.8,
+        "Release": 2.5,
+        "Width": 0.8
+    }
+}

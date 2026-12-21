@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Shimmer pad",
+    "type": "Pad",
+    "values": {
+        "Model": 12.0,
+        "Tone": 0.35,
+        "Shape": 0.2,
+        "Morph": 0.9,
+        "Attack": 1.2,
+        "Decay": 4.0,
+        "Sustain": 0.9,
+        "Release": 3.5,
+        "Cutoff": 3500.0,
+        "Width": 1.0
+    }
+}

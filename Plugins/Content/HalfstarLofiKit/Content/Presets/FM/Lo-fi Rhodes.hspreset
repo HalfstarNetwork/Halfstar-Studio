@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Lo-fi Rhodes",
+    "type": "Keys",
+    "values": {
+        "Algorithm": 1.0,
+        "Level 1": 1.0,
+        "Ratio 2": 1.0,
+        "Level 2": 0.28,
+        "Decay 2": 1.8,
+        "Level 3": 0.3,
+        "Decay 3": 2.0,
+        "Ratio 4": 14.0,
+        "Level 4": 0.08,
+        "Decay 4": 0.1,
+        "Decay": 2.6,
+        "Sustain": 0.1,
+        "Release": 0.6,
+        "Cutoff": 2200.0,
+        "Drive": 0.15,
+        "Detune": 14.0
+    }
+}

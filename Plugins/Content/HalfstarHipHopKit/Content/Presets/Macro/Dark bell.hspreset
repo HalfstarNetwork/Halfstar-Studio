@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Dark bell",
+    "type": "Bell",
+    "values": {
+        "Model": 15.0,
+        "Tone": 0.55,
+        "Shape": 0.4,
+        "Morph": 0.6,
+        "Octave": 0.0,
+        "Release": 1.6,
+        "Cutoff": 5000.0
+    }
+}

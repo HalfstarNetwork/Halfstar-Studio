@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Trap harp",
+    "type": "Pluck",
+    "values": {
+        "Instrument": 7.0,
+        "Tone": 7000.0,
+        "Release": 0.6
+    }
+}

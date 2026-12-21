@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Ballad strings",
+    "type": "Strings",
+    "values": {
+        "Instrument": 3.0,
+        "Attack": 0.12,
+        "Release": 0.7,
+        "Octave layer": 0.15
+    }
+}

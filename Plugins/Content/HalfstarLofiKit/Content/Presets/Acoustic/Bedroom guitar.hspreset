@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Bedroom guitar",
+    "type": "Pluck",
+    "values": {
+        "Instrument": 1.0,
+        "Tone": 2600.0,
+        "Wobble": 0.35,
+        "Wobble rate": 0.8
+    }
+}

@@ -1,0 +1,23 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "R&B keys",
+    "type": "Keys",
+    "values": {
+        "Algorithm": 1.0,
+        "Level 1": 1.0,
+        "Ratio 2": 1.0,
+        "Level 2": 0.34,
+        "Decay 2": 1.6,
+        "Level 3": 0.45,
+        "Decay 3": 2.4,
+        "Ratio 4": 14.0,
+        "Level 4": 0.2,
+        "Decay 4": 0.25,
+        "Decay": 3.0,
+        "Sustain": 0.1,
+        "Release": 0.5,
+        "Detune": 10.0,
+        "Cutoff": 9000.0
+    }
+}

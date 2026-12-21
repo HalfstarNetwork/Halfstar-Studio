@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "808",
     "name": "Distorted 808",
+    "type": "Bass",
     "values": {
         "Decay": 1.5,
         "Sustain": 0.1,

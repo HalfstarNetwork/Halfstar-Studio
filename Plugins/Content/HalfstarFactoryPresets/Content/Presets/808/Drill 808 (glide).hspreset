@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "808",
     "name": "Drill 808 (glide)",
+    "type": "Bass",
     "values": {
         "Decay": 2.5,
         "Sustain": 0.2,

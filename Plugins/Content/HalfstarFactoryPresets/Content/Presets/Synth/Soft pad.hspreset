@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "Synth",
     "name": "Soft pad",
+    "type": "Pad",
     "values": {
         "Osc 1": 0.0,
         "Osc 2": 2.0,

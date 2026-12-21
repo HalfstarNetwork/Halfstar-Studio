@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "808",
     "name": "Deep sub",
+    "type": "Bass",
     "values": {
         "Decay": 3.0,
         "Sustain": 0.6,

@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Sleepy harp",
+    "type": "Pluck",
+    "values": {
+        "Instrument": 7.0,
+        "Tone": 2400.0,
+        "Wobble": 0.4,
+        "Wobble rate": 0.5
+    }
+}

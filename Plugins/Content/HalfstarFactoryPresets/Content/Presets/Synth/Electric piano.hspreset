@@ -2,6 +2,7 @@
     "format": "halfstar-preset",
     "kind": "Synth",
     "name": "Electric piano",
+    "type": "Keys",
     "values": {
         "Osc 1": 2.0,
         "Osc 2": 3.0,

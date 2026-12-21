@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Slow strings",
+    "type": "Pad",
+    "values": {
+        "Model": 10.0,
+        "Tone": 0.5,
+        "Shape": 0.4,
+        "Morph": 0.8,
+        "Attack": 1.5,
+        "Decay": 4.0,
+        "Sustain": 0.9,
+        "Release": 3.0,
+        "LFO > shape": 0.2,
+        "LFO rate": 0.1,
+        "Cutoff": 4000.0,
+        "Width": 1.0
+    }
+}

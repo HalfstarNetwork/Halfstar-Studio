@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Space",
+    "name": "Endless",
+    "type": "Effect",
+    "values": {
+        "Size": 1.0,
+        "Freeze": 0.85,
+        "Brightness": 0.4,
+        "Detune": 0.4,
+        "Mix": 0.5
+    }
+}
