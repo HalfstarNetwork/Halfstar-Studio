@@ -79,6 +79,8 @@ class Studio : public QObject {
     Q_PROPERTY(bool countingIn READ countingIn NOTIFY tick)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
+    Q_PROPERTY(QStringList history READ history NOTIFY historyChanged)      // oldest first
+    Q_PROPERTY(int historyIndex READ historyIndex NOTIFY historyChanged)    // the step the project is at
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString currentPanel READ currentPanel WRITE setCurrentPanel NOTIFY currentPanelChanged)   // "Mixer"
     Q_PROPERTY(QString appearance READ appearance NOTIFY appearanceChanged)
@@ -101,6 +103,8 @@ public:
     double levelRight() const { return m_level[1]; }
     bool canUndo() const;
     bool canRedo() const;
+    QStringList history() const;
+    int historyIndex() const;
     QString status() const { return m_status; }
     QString currentPanel() const { return m_panel; }
     void setCurrentPanel(const QString& p) { if (p != m_panel) { m_panel = p; emit currentPanelChanged(); } }
@@ -125,6 +129,7 @@ public:
     Q_INVOKABLE void renameTrack();   // the selected one (F2)
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
+    Q_INVOKABLE void goToHistory(int index);
 
     // --- Projects ---
     Q_INVOKABLE QVariantList projects() const;          // home screen list
