@@ -9,6 +9,7 @@ Rectangle {
     signal closeRequested()
     color: Theme.panel
     property int page: 0
+    onPageChanged: if (page === 1) Qt.callLater(browser.ensureScanned)
 
     BrowserModel { id: browser }
 
@@ -174,7 +175,13 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 6
-            HButton { Layout.fillWidth: true; Layout.leftMargin: 10; Layout.rightMargin: 10; text: "Scan VST3 plugins"; onClicked: browser.scanPlugins() }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                HButton { Layout.fillWidth: true; text: browser.scanned ? "Scan again" : "Scan VST3 plugins"; onClicked: browser.scanPlugins() }
+                HButton { iconName: "folder"; text: "Add a folder…"; onClicked: browser.addFolder() }
+            }
             ListView {
                 id: plugList
                 Layout.fillWidth: true
@@ -182,6 +189,17 @@ Rectangle {
                 clip: true
                 model: browser.plugins
                 T.ScrollBar.vertical: T.ScrollBar {}
+                section.property: "group"
+                section.delegate: Text {
+                    required property string section
+                    width: plugList.width
+                    leftPadding: 12; topPadding: 10; bottomPadding: 4
+                    text: section.toUpperCase()
+                    color: Theme.textDim
+                    font.family: Theme.fontFamily
+                    font.pointSize: Theme.fontSize - 1.5
+                    font.weight: Font.DemiBold
+                }
                 delegate: Rectangle {
                     width: plugList.width
                     height: 40
@@ -196,15 +214,17 @@ Rectangle {
                     MouseArea { anchors.fill: parent; onDoubleClicked: browser.addPlugin(index) }
                     T.ToolTip.visible: ph.hovered
                     T.ToolTip.delay: 700
-                    T.ToolTip.text: modelData.instrument ? "Double-click to add a track with this instrument" : "Effects are added from the Mixer"
+                    T.ToolTip.text: modelData.instrument ? "Double-click to add a track with this instrument" : "Effects are added from the Mixer (+ Effect)"
                 }
                 Text {
-                    anchors.centerIn: parent
                     width: parent.width - 30
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    visible: plugList.count === 0
-                    text: browser.scanned ? "No VST3 plugin found." : "Scan to list the VST3 plugins installed on this computer."
+                    visible: browser.scanned && !browser.plugins.some(p => p.group !== "Included with Halfstar Studio")
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 20
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "No other VST3 plugin found on this computer. If yours are elsewhere, use “Add a folder…”."
                     color: Theme.textDim
                     font.family: Theme.fontFamily
                     font.pointSize: Theme.fontSize

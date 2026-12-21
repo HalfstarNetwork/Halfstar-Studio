@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QSettings>
 #include <QStandardPaths>
 
 #ifdef HALFSTAR_HAS_VST3
@@ -41,6 +42,9 @@ QStringList PluginHost::searchPaths() {
 #else
     paths << "/usr/lib/vst3" << "/usr/local/lib/vst3" << QDir::homePath() + "/.vst3";
 #endif
+    // folders the user added (Browser › Plugins › Add a folder)
+    for (const QString& f : QSettings().value("vst3/folders").toStringList())
+        if (!f.isEmpty() && !paths.contains(f)) paths << f;
     return paths;
 }
 

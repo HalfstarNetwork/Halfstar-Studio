@@ -11,7 +11,7 @@ class BrowserModel : public QAbstractListModel {
     Q_PROPERTY(QVariantList places READ places NOTIFY placesChanged)   // [{name, path, header}]
     Q_PROPERTY(int placeIndex READ placeIndex NOTIFY placeChanged)
     Q_PROPERTY(QVariantList plugins READ plugins NOTIFY pluginsChanged) // [{name, vendor, path, instrument}]
-    Q_PROPERTY(QString pluginInfo READ pluginInfo CONSTANT)
+    Q_PROPERTY(QString pluginInfo READ pluginInfo NOTIFY pluginsChanged)
     Q_PROPERTY(bool scanned READ scanned NOTIFY pluginsChanged)
 public:
     enum Roles { PathRole = Qt::UserRole + 1, NameRole, DepthRole, IsDirRole, ExpandedRole, UrlRole };
@@ -33,6 +33,8 @@ public:
     Q_INVOKABLE void addToProject(int row); // double-click: new sampler track
     Q_INVOKABLE void scanPlugins();
     Q_INVOKABLE void addPlugin(int index);
+    Q_INVOKABLE void addFolder();          // another folder to search for VST3 plugins
+    Q_INVOKABLE void ensureScanned();      // scans once, the first time the list is shown
 
 signals:
     void placesChanged();
@@ -42,6 +44,7 @@ signals:
 private:
     struct Row { QString path; QString name; int depth; bool dir; bool expanded; };
     void buildPlaces();
+    void buildPlugins(const QVariantList& scanned);
     void setRoot(const QString& path);
     QList<Row> listDir(const QString& path, int depth) const;
     QVariantList m_places;
