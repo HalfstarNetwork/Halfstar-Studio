@@ -4,8 +4,10 @@
 #include "vst/PluginHost.h"
 
 #include <QElapsedTimer>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 
 namespace halfstar {
 
@@ -83,6 +85,49 @@ int runPluginSelfTest() {
         for (int i = 0; i < 4000; ++i) { d.push(1.f); const float v = d.read(384.00003f); ok &= v == 0.f || std::abs(v - 1.f) < 1e-3f; }
         fprintf(stderr, "%s delay line stays inside its buffer\n", ok ? "PASS" : "FAIL");
         failures += !ok;
+    }
+    // What the effects are for, measured
+    {
+        const auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+        using Values = std::vector<std::pair<QString, float>>;
+        // Runs `seconds` of x through an effect; returns the left and right sides
+        const auto run = [&](const QString& name, const Values& set, double seconds, const std::function<float(int)>& x) {
+            const QString feature = QStringLiteral("effect:") + name;
+            const auto infos = effectParams(effectForFeature(feature));
+            QString err;
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(feature), false, kRate, kBlock, &err);
+            std::array<std::vector<float>, 2> out;
+            if (!plug || infos.empty()) return out;
+            auto values = defaultValues(infos);
+            for (const auto& [param, v] : set) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == param) values[i] = v;
+            sendParams(*plug, infos, values);
+            std::vector<float> l(kBlock), r(kBlock);
+            for (int b = 0; b < int(seconds * kRate / kBlock); ++b) {
+                for (int i = 0; i < kBlock; ++i) l[size_t(i)] = r[size_t(i)] = x(b * kBlock + i);
+                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, b * kBlock / double(kRate) * 2, true });
+                out[0].insert(out[0].end(), l.begin(), l.end());
+                out[1].insert(out[1].end(), r.begin(), r.end());
+            }
+            return out;
+        };
+        const auto peak = [](const std::vector<float>& x, double from, double to) { float m = 0; for (size_t i = size_t(from * kRate); i < size_t(to * kRate) && i < x.size(); ++i) m = std::max(m, std::abs(x[i])); return m; };
+        const auto tone = [](double hz, float level) { return [=](int i) { return level * float(std::sin(2 * M_PI * hz * i / kRate)); }; };
+        const Values ess { { QStringLiteral("Threshold"), -30.f }, { QStringLiteral("Range"), 12.f } };
+        const float s = peak(run(QStringLiteral("De-esser"), ess, 1, tone(9000, 0.5f))[0], 0.5, 1), voice = peak(run(QStringLiteral("De-esser"), ess, 1, tone(400, 0.5f))[0], 0.5, 1);
+        fprintf(stderr, "     “s” %.3f, voice %.3f\n", double(s), double(voice));
+        check(s < 0.2f && s > 0.08f && std::abs(voice - 0.5f) < 0.02f, "De-esser: turns down the “s”, not the voice");
+        const auto hit = [&](float level) { return [=](int i) { const double t = std::fmod(i / double(kRate), 0.5); return level * float(std::sin(2 * M_PI * 200 * t) * std::exp(-t * 8)); }; };
+        const auto dry = [&](float a, float b) { return run(QStringLiteral("Transient"), { { QStringLiteral("Attack"), a }, { QStringLiteral("Sustain"), b } }, 2, hit(0.2f))[0]; };
+        const auto plain = dry(0, 0), punchy = dry(1, 0), tight = dry(0, -1);
+        fprintf(stderr, "     attack %.3f -> %.3f, tail %.3f -> %.3f\n", double(peak(plain, 1, 1.01)), double(peak(punchy, 1, 1.01)), double(peak(plain, 1.3, 1.5)), double(peak(punchy, 1.3, 1.5)));
+        check(peak(plain, 1, 1.01) * 1.5f < peak(punchy, 1, 1.01) && std::abs(peak(punchy, 1.3, 1.5) / peak(plain, 1.3, 1.5) - 1) < 0.1f, "Transient: more attack, the same tail");
+        check(peak(tight, 1.3, 1.5) < peak(plain, 1.3, 1.5) * 0.5f && std::abs(peak(tight, 1, 1.005) / peak(plain, 1, 1.005) - 1) < 0.15f, "Transient: a shorter tail, the same attack");
+        const Values pan { { QStringLiteral("Sync"), 6.f }, { QStringLiteral("Depth"), 1.f }, { QStringLiteral("Auto-pan"), 1.f } };
+        const auto sides = run(QStringLiteral("Tremolo"), pan, 2, tone(1000, 0.5f));
+        check(peak(sides[0], 1.0, 1.01) > 0.45f && peak(sides[1], 1.0, 1.01) < 0.05f && peak(sides[0], 1.25, 1.26) < 0.05f && peak(sides[1], 1.25, 1.26) > 0.45f, "Tremolo: auto-pan on the beat");
+        const Values notch { { QStringLiteral("Type"), 0.f }, { QStringLiteral("Depth"), 0.f }, { QStringLiteral("Feedback"), 0.f }, { QStringLiteral("Centre"), 1000.f } };
+        // four stages turn the phase by 180 degrees at tan(22.5) of the centre: the dry sound is cancelled there
+        check(peak(run(QStringLiteral("Phaser"), notch, 1, tone(1000 * std::tan(M_PI / 8), 0.5f))[0], 0.5, 1) < 0.03f && peak(run(QStringLiteral("Phaser"), notch, 1, tone(1000, 0.5f))[0], 0.5, 1) > 0.45f, "Phaser: notches where they should be");
     }
     auto report = [&](bool ok, const QString& what, const Render& r) {
         fprintf(stderr, "%s %-44s peak %.2f  rms %.3f  cpu %.1f %%\n", ok ? "PASS" : "FAIL", qPrintable(what), double(r.peak), double(r.rms), r.load * 100);

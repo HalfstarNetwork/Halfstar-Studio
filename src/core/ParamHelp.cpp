@@ -108,6 +108,14 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Pattern", "The rhythm it follows" },
         { "Slice", "Length of the piece that repeats" },
         { "Fade", "Softens the start and end of each piece" },
+        { "Sync", "Follows the tempo of the song. Free: the speed is the one of Rate" },
+        { "Centre", "Where the sweep happens: low is deep, high is airy" },
+        { "Stereo", "How differently the left and the right move" },
+        { "Auto-pan", "Moves the sound from left to right instead of up and down" },
+        { "Range", "The most it can turn down" },
+        { "Listen", "Hear only the part it works on, to find the right frequency" },
+        { "Frequency", "Where it starts to act" },
+        { "Speed", "How long an attack lasts: short for drums, longer for keys and guitars" },
         // grit
         { "Drive", "Pushes the sound until it distorts: warm, then dirty" },
         { "Bits", "Fewer bits, more grain: the sound of an old sampler" },
@@ -124,6 +132,10 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Key", "The key of the song" },
         { "Scale", "The notes the voice can land on" },
     };
+    if (group == QStringLiteral("Transient")) {
+        if (name == QStringLiteral("Attack")) return QStringLiteral("More or less punch at the start of each hit");
+        if (name == QStringLiteral("Sustain")) return QStringLiteral("More or less body and room after each hit");
+    }
     if (name.startsWith(QStringLiteral("Ratio ")) && name.size() == 7) return QStringLiteral("Pitch of this operator against the note: whole numbers are musical, others are metallic");
     if (name.startsWith(QStringLiteral("Level ")) && name.size() == 7) return QStringLiteral("How loud this operator is, or how much it colours the next one");
     if (name.startsWith(QStringLiteral("Decay ")) && name.size() == 7) return QStringLiteral("How fast this operator dies away");
