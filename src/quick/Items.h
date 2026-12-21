@@ -120,6 +120,7 @@ public:
     Q_INVOKABLE void setSolo(int trackId, bool on);
     Q_INVOKABLE void showMenu(int trackId);          // context menu at the cursor
     Q_INVOKABLE void showAddMenu();                  // "add track" menu at the cursor
+    Q_INVOKABLE void dropOn(int trackId, const QStringList& items);   // Browser drop (0 = new track)
     Q_INVOKABLE void openInstrument(int trackId);
 
 signals:

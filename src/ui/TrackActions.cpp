@@ -10,6 +10,7 @@
 #include <QLineEdit>
 #include <QMap>
 #include <QMenu>
+#include <QUrl>
 
 namespace halfstar {
 
@@ -47,6 +48,68 @@ int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QSt
     a.selectTrack(id);
     a.commit(QStringLiteral("Add %1").arg(name));
     return id;
+}
+
+static QString localPath(const QString& item) {
+    return item.startsWith(QStringLiteral("file:")) ? QUrl(item).toLocalFile() : item;
+}
+
+bool isSoundItem(const QString& item) {
+    static const QStringList ext = { "wav", "mp3", "flac", "ogg", "aif", "aiff" };
+    return ext.contains(QFileInfo(localPath(item)).suffix().toLower());
+}
+
+bool isInstrumentItem(const QString& item) {
+    return item.startsWith(QStringLiteral("native:")) || item.startsWith(QStringLiteral("vst3:"));
+}
+
+int dropOnTrack(int trackId, const QString& item) {
+    auto& a = App::get();
+    InstrumentType type = InstrumentType::Sampler;
+    QString name, sample, plugin;
+    if (isSoundItem(item)) {
+        sample = localPath(item);
+        name = QFileInfo(sample).completeBaseName().left(24);
+    } else if (item == QStringLiteral("native:Synth")) {
+        type = InstrumentType::Synth; name = QStringLiteral("Synth");
+    } else if (item == QStringLiteral("native:808")) {
+        type = InstrumentType::Bass808; name = QStringLiteral("808");
+    } else if (item.startsWith(QStringLiteral("vst3:"))) {
+        type = InstrumentType::Vst3;
+        const QStringList parts = item.mid(5).split(QLatin1Char('|'));
+        plugin = parts.value(0);
+        name = parts.value(1, QFileInfo(plugin).completeBaseName());
+    } else {
+        return 0;
+    }
+    if (!trackId) return addTrack(TrackKind::Instrument, type, name, sample, plugin);
+
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(trackId);
+        if (!t || !t->isInstrument()) return 0;
+        const bool keepName = !(t->name == QStringLiteral("Sampler") || t->name == QStringLiteral("Synth") ||
+                                t->name == QStringLiteral("808") || t->name == t->pluginName ||
+                                QFileInfo(t->samplePath).completeBaseName().left(24) == t->name);
+        if (t->type != type) {
+            // another instrument: fresh settings for it, the clips stay
+            t->type = type;
+            t->params = defaultValues(instrumentParams(type));
+            if (type == InstrumentType::Synth) presets::applyNamed(QStringLiteral("Synth"), QStringLiteral("Pluck"), t->params);
+            t->pluginState.clear();
+        }
+        t->samplePath = sample;
+        t->slicePoints.clear();
+        if (type == InstrumentType::Sampler) t->params[SamplerP::Slices] = 0;
+        t->pluginPath = plugin;
+        t->pluginName = plugin.isEmpty() ? QString() : name;
+        if (!keepName) t->name = name;
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.selectTrack(trackId);
+    a.commit(QStringLiteral("Replace instrument with %1").arg(name));
+    return trackId;
 }
 
 void fillAddTrackMenu(QMenu* menu) {

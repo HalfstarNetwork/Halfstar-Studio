@@ -41,6 +41,10 @@ public:
 
     Q_INVOKABLE void zoom(double factor);
     Q_INVOKABLE void dropFiles(const QStringList& urls, qreal viewX, qreal viewY);
+    // Browser drag and drop: sounds become clips on audio tracks (or a new audio track),
+    // replace the sound of an instrument track; instruments replace / create an instrument track
+    Q_INVOKABLE void dragHover(qreal viewX, qreal viewY, bool active);
+    Q_INVOKABLE void dropItems(const QStringList& items, qreal viewX, qreal viewY);
 
 signals:
     void toolChanged();
@@ -53,6 +57,7 @@ protected:
     void canvasMove(QMouseEvent*) override;
     void canvasRelease(QMouseEvent*) override;
     void canvasDoubleClick(QMouseEvent*) override;
+    void canvasHoverLeave() override { if (m_hoverAdd) { m_hoverAdd = false; update(); } }
     void canvasContextMenu(const QPoint& contentPos, const QPoint& globalPos) override;
     void zoomAround(double factor, qreal viewX) override;
     void keyPressEvent(QKeyEvent*) override;
@@ -72,6 +77,10 @@ private:
     void deleteSelected();
     void addAutomationLane(int trackId, const QPoint& globalPos);
     std::vector<Row> m_rows;
+    int m_dropRow = -1;         // row index, -2 = new track, -1 = none
+    bool m_hoverAdd = false;
+    static constexpr int ADD_H = 40;
+    double rowsBottom() const { return m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h; }
     Tool m_tool = Tool::Pencil;
     int m_snap = TICKS_PER_BAR;
     bool m_looping = false;

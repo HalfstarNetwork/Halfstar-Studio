@@ -45,8 +45,6 @@ Rectangle {
                 onPressedChanged: if (!pressed) seq.setSwing(value, true)
             }
             ToolLabel { text: Math.round(seq.swing * 100) + " %"; Layout.preferredWidth: 40 }
-            Item { Layout.fillWidth: true }
-            HButton { text: "Track"; iconName: "plus"; onClicked: tracks.showAddMenu() }
         }
 
         Item {
@@ -64,15 +62,23 @@ Rectangle {
                 x: 14; y: 40
                 width: 180
                 wrapMode: Text.WordWrap
-                text: "No instrument yet.\nUse “+ Track”, or drop a sound here."
+                text: "No instrument yet.\nClick “Add track”, or drop a sound or an instrument here."
                 color: Theme.textDim
                 font.family: Theme.fontFamily
                 font.pointSize: Theme.fontSize
             }
             DropArea {
                 anchors.fill: parent
-                keys: ["text/uri-list"]
-                onDropped: (drop) => { seq.addSampleTracks(drop.urls.map(u => u.toString())); drop.accept() }
+                keys: ["text/uri-list", "application/x-halfstar-instrument"]
+                function itemsOf(drop) {
+                    const l = drop.urls.map(u => u.toString())
+                    if (drop.formats.indexOf("application/x-halfstar-instrument") >= 0) l.push(drop.getDataAsString("application/x-halfstar-instrument"))
+                    return l
+                }
+                onEntered: (drag) => seq.dragHover(drag.x, drag.y, true)
+                onPositionChanged: (drag) => seq.dragHover(drag.x, drag.y, true)
+                onExited: seq.dragHover(0, 0, false)
+                onDropped: (drop) => { seq.dropItems(itemsOf(drop), drop.x, drop.y); drop.accept(Qt.CopyAction) }
             }
         }
     }

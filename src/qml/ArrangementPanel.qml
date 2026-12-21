@@ -16,8 +16,6 @@ Rectangle {
 
         Toolbar {
             Layout.fillWidth: true
-            HButton { text: "Track"; iconName: "plus"; onClicked: tracks.showAddMenu() }
-            Item { implicitWidth: 10 }
             Repeater {
                 model: [
                     { icon: "pencil", tip: "Pencil: create, move and resize clips (Ctrl+drag: linked copy)" },
@@ -65,8 +63,16 @@ Rectangle {
             CanvasScrollBar { id: hbar; canvas: arr; orientation: Qt.Horizontal; anchors.left: parent.left; anchors.leftMargin: 200; anchors.right: parent.right; anchors.rightMargin: vbar.visible ? vbar.width : 0; anchors.bottom: parent.bottom }
             DropArea {
                 anchors.fill: parent
-                keys: ["text/uri-list"]
-                onDropped: (drop) => { arr.dropFiles(drop.urls.map(u => u.toString()), drop.x, drop.y); drop.accept() }
+                keys: ["text/uri-list", "application/x-halfstar-instrument"]
+                function itemsOf(drop) {
+                    const l = drop.urls.map(u => u.toString())
+                    if (drop.formats.indexOf("application/x-halfstar-instrument") >= 0) l.push(drop.getDataAsString("application/x-halfstar-instrument"))
+                    return l
+                }
+                onEntered: (drag) => arr.dragHover(drag.x, drag.y, true)
+                onPositionChanged: (drag) => arr.dragHover(drag.x, drag.y, true)
+                onExited: arr.dragHover(0, 0, false)
+                onDropped: (drop) => { arr.dropItems(itemsOf(drop), drop.x, drop.y); drop.accept(Qt.CopyAction) }
             }
         }
     }

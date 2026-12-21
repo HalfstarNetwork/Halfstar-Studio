@@ -34,6 +34,9 @@ public:
     Q_INVOKABLE void setLengthBars(int bars);
     Q_INVOKABLE void setSwing(double v, bool commit);
     Q_INVOKABLE void addSampleTracks(const QStringList& files);
+    // Drag and drop from the Browser (sounds, instruments): a row = replace, below = new track
+    Q_INVOKABLE void dragHover(qreal viewX, qreal viewY, bool active);
+    Q_INVOKABLE void dropItems(const QStringList& items, qreal viewX, qreal viewY);
 
 signals:
     void sectionChanged();
@@ -43,6 +46,7 @@ protected:
     void canvasPress(QMouseEvent*) override;
     void canvasMove(QMouseEvent*) override;
     void canvasRelease(QMouseEvent*) override;
+    void canvasHoverLeave() override { if (m_hoverAdd) { m_hoverAdd = false; update(); } }
     void canvasDoubleClick(QMouseEvent*) override;
     bool canvasWheel(QWheelEvent*) override;
 
@@ -54,6 +58,9 @@ private:
     bool setStep(int row, int step, bool on);
     void paintHeaders(QPainter& p);
     std::vector<int> m_tracks;
+    int dropTarget(qreal contentY) const;   // row, -2 = new track, -1 = none
+    int m_dropRow = -1;
+    bool m_hoverAdd = false;
     int m_paintRow = -1;
     int m_paintState = -1;   // -1 not dragging, 0/1 state being painted
     bool m_changed = false;

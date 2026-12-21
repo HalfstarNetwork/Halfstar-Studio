@@ -42,6 +42,40 @@ void ArrangementView::setTool(int t) { if (int(m_tool) != t) { m_tool = Tool(t);
 void ArrangementView::setSnapTicks(int s) { s = std::max(1, s); if (s != m_snap) { m_snap = s; emit snapChanged(); } }
 int ArrangementView::snap(double tick) const { return int(std::floor(tick / m_snap)) * m_snap; }
 
+void ArrangementView::dragHover(qreal, qreal vy, bool active) {
+    int t = -1;
+    if (active) {
+        const double y = vy + scrollY;
+        if (y >= RULER_H) {
+            const int r = rowAt(y);
+            t = r >= 0 && m_rows[size_t(r)].param.isEmpty() ? r : (r >= 0 ? -1 : -2);
+        }
+    }
+    if (t != m_dropRow) { m_dropRow = t; update(); }
+}
+
+void ArrangementView::dropItems(const QStringList& items, qreal vx, qreal vy) {
+    const double y = vy + scrollY;
+    m_dropRow = -1;
+    update();
+    if (y < RULER_H) return;
+    const int r = rowAt(y);
+    int trackId = 0;
+    TrackKind kind = TrackKind::Audio;
+    if (r >= 0) {
+        if (!m_rows[size_t(r)].param.isEmpty()) return;
+        auto g = App::get().project().lock();
+        if (const Track* t = App::get().project().track(m_rows[size_t(r)].track)) { trackId = t->id; kind = t->kind; }
+    }
+    QStringList sounds;
+    for (const QString& it : items) {
+        if (isSoundItem(it) && (!trackId || kind == TrackKind::Audio)) sounds << it;   // audio clips
+        else if (trackId && kind == TrackKind::Instrument) { dropOnTrack(trackId, it); trackId = 0; kind = TrackKind::Audio; }
+        else if (isInstrumentItem(it) && !trackId) dropOnTrack(0, it);
+    }
+    if (!sounds.isEmpty()) dropFiles(sounds, vx, vy);
+}
+
 void ArrangementView::zoom(double f) {
     pxPerTick = std::clamp(pxPerTick * f, 0.02, 1.5);
     contentChanged();
@@ -359,8 +393,25 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     for (const Row& row : m_rows)
         if (QRectF(hx, row.y, HEADER_W, row.h).intersects(vis)) drawHeader(p, row, hx);
     {
-        const double bottom = m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h;
+        const double bottom = rowsBottom();
         p.fillRect(QRectF(hx, bottom, HEADER_W, ch() - bottom), t.panel);
+        // "Add track" row under the last track
+        const QRectF add(hx, bottom, HEADER_W, ADD_H);
+        const bool hot = m_dropRow == -2 || m_hoverAdd;
+        if (hot) p.fillRect(add, t.hover);
+        Icons::get(Icons::Id::Plus).paint(&p, QRect(int(add.left()) + 12, int(add.center().y()) - 7, 14, 14));
+        p.setFont(Theme::uiFont(9.5));
+        p.setPen(hot ? t.text : t.textDim);
+        p.drawText(add.adjusted(34, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                   m_dropRow == -2 ? QStringLiteral("Drop here for a new track") : QStringLiteral("Add track"));
+    }
+    if (m_dropRow >= 0 && m_dropRow < int(m_rows.size())) {
+        const Row& row = m_rows[size_t(m_dropRow)];
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(t.accent, 2));
+        p.setBrush(QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 30));
+        p.drawRoundedRect(QRectF(hx + 1, row.y + 1, cw() - hx - 2, row.h - 2), 5, 5);
+        p.setRenderHint(QPainter::Antialiasing, false);
     }
     p.fillRect(QRectF(hx, ry, HEADER_W, RULER_H), t.panel);
     p.setPen(t.border);
@@ -369,7 +420,7 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     if (m_rows.empty()) {
         p.setPen(t.textDim);
         p.drawText(QRectF(hx + HEADER_W + 20, ry + RULER_H + 20, 520, 60), Qt::AlignLeft | Qt::TextWordWrap,
-                   QStringLiteral("No track yet. Use “+ Track” above, or drop sounds from the Browser here."));
+                   QStringLiteral("No track yet. Click “Add track”, or drag sounds and instruments from the Browser here."));
     }
 }
 void ArrangementView::splitClip(int clipId, int tick) {
@@ -448,7 +499,14 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     const int rowIdx = rowAt(pt.y());
     // Track headers
     if (pt.x() < scrollX + HEADER_W) {
-        if (rowIdx < 0) return;
+        if (rowIdx < 0) {
+            if (e->button() == Qt::LeftButton && pt.y() >= rowsBottom() && pt.y() < rowsBottom() + ADD_H) {
+                QMenu m;
+                fillAddTrackMenu(&m);
+                m.exec(e->globalPosition().toPoint());
+            }
+            return;
+        }
         const Row row = m_rows[size_t(rowIdx)];
         a.selectTrack(row.track);
         if (e->button() != Qt::LeftButton) return;
@@ -585,6 +643,9 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
     if (m_drag == Drag::None) {
+        const bool overAdd = pt.x() < scrollX + HEADER_W && pt.y() >= rowsBottom() && pt.y() < rowsBottom() + ADD_H;
+        if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
+        if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
         auto g = a.project().lock();
         bool nr = false;
         const int id = clipAt(pt, &nr);

@@ -20,6 +20,14 @@ int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QSt
 void fillAddTrackMenu(QMenu* menu);
 // Context menu of a track (rename, color, duplicate, delete, generators...)
 void showTrackMenu(int trackId, const QPoint& globalPos);
+// Drag and drop from the Browser. "item" is either a sound file (path or file:// URL) or an
+// instrument: "native:Synth", "native:808" or "vst3:<path>|<name>".
+// trackId 0 = a new track; otherwise the sound/instrument replaces the track's instrument
+// (a sound dropped on a sampler just changes its sample). Returns the track id, or 0.
+int dropOnTrack(int trackId, const QString& item);
+// Is it a sound file / an instrument spec?
+bool isSoundItem(const QString& item);
+bool isInstrumentItem(const QString& item);
 // Small square color swatch + name, for headers
 QString trackKindLabel(const Track& t);
 

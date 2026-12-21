@@ -538,6 +538,12 @@ void TrackListModel::setSolo(int id, bool on) {
     a.commit(QStringLiteral("Solo"));
 }
 void TrackListModel::showMenu(int id) { showTrackMenu(id, QCursor::pos()); }
+void TrackListModel::dropOn(int trackId, const QStringList& items) {
+    for (const QString& it : items) {
+        if (dropOnTrack(trackId, it)) trackId = 0;   // several items: the first replaces, the others add tracks
+    }
+}
+
 void TrackListModel::showAddMenu() {
     QMenu m;
     fillAddTrackMenu(&m);

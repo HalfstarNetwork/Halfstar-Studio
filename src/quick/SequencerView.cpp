@@ -5,6 +5,7 @@
 #include "ui/widgets/Meter.h"
 
 #include <QFileInfo>
+#include <QMenu>
 #include <QPainter>
 #include <QWheelEvent>
 
@@ -46,7 +47,7 @@ int SequencerView::steps() const {
 
 QSize SequencerView::contentSize() const {
     auto g = App::get().project().lock();
-    return { int(stepX(steps())) + 12, RULER_H + int(m_tracks.size()) * ROW_H + 8 };
+    return { int(stepX(steps())) + 12, RULER_H + int(m_tracks.size() + 1) * ROW_H + 8 };   // + the "Add track" row
 }
 
 QString SequencerView::sectionText() const {
@@ -97,6 +98,30 @@ void SequencerView::setSwing(double v, bool commit) {
     }
     if (commit) a.commit(QStringLiteral("Swing"));
     emit sectionChanged();
+}
+
+int SequencerView::dropTarget(qreal y) const {
+    if (y < RULER_H) return -1;
+    const int r = rowAt(y);
+    return r >= 0 ? r : -2;
+}
+
+void SequencerView::dragHover(qreal, qreal vy, bool active) {
+    const int t = active ? dropTarget(vy + scrollY) : -1;
+    if (t != m_dropRow) { m_dropRow = t; update(); }
+}
+
+void SequencerView::dropItems(const QStringList& items, qreal, qreal vy) {
+    const int target = dropTarget(vy + scrollY);
+    m_dropRow = -1;
+    update();
+    if (target == -1) return;
+    int trackId = target >= 0 ? m_tracks[size_t(target)] : 0;
+    for (const QString& it : items) {
+        // several sounds on one row: the first replaces, the others make new tracks
+        const int id = dropOnTrack(trackId, it);
+        if (id) trackId = 0;
+    }
 }
 
 void SequencerView::addSampleTracks(const QStringList& files) {
@@ -272,7 +297,26 @@ void SequencerView::paintHeaders(QPainter& p) {
         p.setPen(QPen(t.border, 1));
         p.drawLine(QPointF(r.left(), r.bottom() - 0.5), QPointF(r.right(), r.bottom() - 0.5));
     }
+    // "Add track" row under the last track
+    {
+        const QRectF r(hx, RULER_H + m_tracks.size() * ROW_H, HEADER_W, ROW_H);
+        const bool hot = m_dropRow == -2 || m_hoverAdd;
+        if (hot) p.fillRect(r, t.hover);
+        Icons::get(Icons::Id::Plus).paint(&p, QRect(int(r.left()) + 18, int(r.center().y()) - 7, 14, 14));
+        p.setFont(Theme::uiFont(9.5));
+        p.setPen(hot ? t.text : t.textDim);
+        p.drawText(r.adjusted(42, 0, -6, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                   m_dropRow == -2 ? QStringLiteral("Drop here for a new track") : QStringLiteral("Add track"));
+    }
     p.restore();
+    // drop target while dragging from the Browser
+    if (m_dropRow >= 0) {
+        const QRectF r(hx + 1, RULER_H + m_dropRow * ROW_H + 1, cw() - hx - 2, ROW_H - 2);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(t.accent, 2));
+        p.setBrush(QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 30));
+        p.drawRoundedRect(r, 5, 5);
+    }
     p.fillRect(QRectF(hx, scrollY, HEADER_W, RULER_H), t.panel);
     p.setPen(QPen(t.border, 1));
     p.drawLine(QPointF(hx, scrollY + RULER_H - 0.5), QPointF(hx + HEADER_W, scrollY + RULER_H - 0.5));
@@ -282,7 +326,15 @@ void SequencerView::paintHeaders(QPainter& p) {
 void SequencerView::canvasPress(QMouseEvent* e) {
     const QPointF pos = e->position();
     const int row = rowAt(pos.y());
-    if (row < 0) return;
+    if (row < 0) {
+        const double addTop = RULER_H + m_tracks.size() * ROW_H;
+        if (pos.y() >= addTop && pos.y() < addTop + ROW_H && pos.x() < scrollX + HEADER_W) {
+            QMenu m;
+            fillAddTrackMenu(&m);
+            m.exec(e->globalPosition().toPoint());
+        }
+        return;
+    }
     auto& a = App::get();
     const int trackId = m_tracks[size_t(row)];
     a.selectTrack(trackId);
@@ -345,6 +397,10 @@ void SequencerView::canvasPress(QMouseEvent* e) {
 
 void SequencerView::canvasMove(QMouseEvent* e) {
     const QPointF pos = e->position();
+    const double addTop = RULER_H + m_tracks.size() * ROW_H;
+    const bool overAdd = pos.y() >= addTop && pos.y() < addTop + ROW_H && pos.x() < scrollX + HEADER_W;
+    if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
+    if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
     setCursor(pos.x() < scrollX + HEADER_W || rowAt(pos.y()) < 0 ? Qt::ArrowCursor : Qt::PointingHandCursor);
     if (m_paintState < 0) return;
     m_changed |= setStep(m_paintRow, stepAt(pos.x()), m_paintState == 1);
