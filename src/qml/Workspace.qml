@@ -146,5 +146,14 @@ Item {
     Component { id: sequencerPanel; SequencerPanel {} }
     Component { id: pianoRollPanel; PianoRollPanel {} }
     Component { id: mixerPanel; MixerPanel {} }
-    Component { id: instrumentPanel; PanelPlaceholder { title: "Instrument" } }
+    Component {
+        id: instrumentPanel
+        InstrumentPanel {
+            id: ip
+            trackId: parent ? parent.trackId : 0
+            readonly property string key: "instrument-" + trackId
+            onRemoved: Qt.callLater(() => { const i = ws.indexOf(ip.key); if (i >= 0) ws.closeTab(i) })
+            onTitleChanged: { const i = ws.indexOf(key); if (i >= 0 && title !== "") tabs.setProperty(i, "title", title) }
+        }
+    }
 }

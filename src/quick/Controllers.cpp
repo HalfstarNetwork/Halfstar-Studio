@@ -56,6 +56,7 @@ void ParamBridge::setValue(const QString& id, double v, bool commit) {
         *r.value = float(v);
         name = r.info.name;
     }
+    emit paramEdited(id);
     if (commit) App::get().commit(QStringLiteral("Adjust %1").arg(name));
 }
 

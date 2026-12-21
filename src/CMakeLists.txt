@@ -44,6 +44,7 @@ set(HALFSTAR_SOURCES
     quick/SequencerView.cpp
     quick/ArrangementView.cpp
     quick/PianoRollView.cpp
+    quick/Instrument.cpp
 )
 
 if(WIN32)

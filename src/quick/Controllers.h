@@ -24,6 +24,7 @@ public:
     Q_INVOKABLE void setFavorite(const QString& kind, const QString& name, bool on);
 signals:
     void presetsChanged();
+    void paramEdited(const QString& id);
 };
 
 // Effects and routing of the selected track
