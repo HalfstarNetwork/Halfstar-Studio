@@ -552,6 +552,7 @@ int main(int argc, char* argv[]) {
             auto& a = halfstar::App::get();
             { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.name == args[si + 1]) { selected = t.id; break; } }
             if (selected) a.selectTrack(selected);
+            else if (args[si + 1] == QStringLiteral("Master")) a.selectTrack(halfstar::MASTER_ID);
         }
         if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) emit studio->panelRequested(args[pi + 1]);
         // --browser <0|1|2>: page of the Browser (screenshots)

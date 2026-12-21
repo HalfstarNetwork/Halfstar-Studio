@@ -231,6 +231,12 @@ void MixerController::rebuild() {
 void MixerController::addEffect(int type) { addEffectItem(nativeProvides(EffectType(type))); }
 void MixerController::addEffectItem(const QString& item) { addEffectToTrack(App::get().selectedTrack(), item); }
 
+QVariantMap MixerController::loudness() const {
+    const auto l = App::get().engine().loudness();
+    const auto text = [](float v) { return v <= -70.f ? QStringLiteral("–") : QString::number(v, 'f', 1).replace(QLatin1Char('-'), QChar(0x2212)); };
+    return { { "now", text(l.shortTerm) }, { "song", text(l.integrated) }, { "peak", text(l.truePeak) }, { "over", l.truePeak > 0.f } };
+}
+
 void MixerController::showAddEffectMenu() {
     QMenu menu;
     // Every native effect, from the enabled plugins
