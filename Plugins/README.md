@@ -78,10 +78,48 @@ DAW.
 | `DefaultPreset` | Instruments and effects: preset loaded when one is added |
 | `Icon`, `Color` | Instruments and effects: icon (`delay`, `eq`, `bell`… see `src/ui/PluginIcons.cpp`) and colour (`#8f66cc`) of the tile in the Browser; the family gives them when left out |
 | `MenuGroup` | Effects: heading in the “add effect” menu (`Tone`, `Dynamics`, `Drive and character`, `Space`, `Rhythm`) |
+| `Options` | Settings the user can change (see below) |
+| `Actions` | Menu entries and buttons that open a page or a file (see below) |
 | `EnabledByDefault` | Whether the plugin is on for new installations |
 
 Sound libraries and preset banks can also be installed by users: drop a plugin
 folder (with its `.hsplugin`) into `Music/Halfstar Studio/Plugins/`.
+
+## Options, menus and buttons
+
+All of this is optional. A plugin with nothing here adds nothing to the interface.
+
+**Options** are declared in the descriptor. Halfstar Studio draws the window (Plugins › Options…, and the Plugins menu), stores the values, and encrypts the secrets:
+
+```json
+"Options": [
+    { "Id": "private", "Label": "New tracks are private", "Kind": "check", "Default": true },
+    { "Id": "quality", "Label": "Usual quality", "Kind": "choice", "Choices": ["320 kbps", "192 kbps"], "Default": "320 kbps" },
+    { "Id": "amount", "Label": "Amount", "Kind": "number", "Min": 0, "Max": 100, "Step": 1, "Suffix": " %", "Default": 50 },
+    { "Id": "folder", "Label": "Folder", "Kind": "text", "Hint": "Shown under the field" },
+    { "Id": "token", "Label": "Access key", "Kind": "secret" }
+]
+```
+
+A module reads them with `pluginOption("MyPlugin", "quality")`.
+
+**Actions** appear in the Plugins menu and the command palette, and as a button in the toolbar of an editor when they name a `Place` (`arrangement`, `sequencer`, `pianoroll`). Files-only plugins declare them in the descriptor, to open a web page or a document of theirs:
+
+```json
+"Actions": [ { "Text": "How to use this pack", "Icon": "folder", "Open": "Content/Guide.pdf" } ]
+```
+
+Modules register theirs, with code:
+
+```cpp
+Extensions::get().actions.push_back({ "MyPlugin", "Do it…", "dice", "pianoroll", "Tooltip", [] { doIt(); } });
+```
+
+**Sharing destinations** (SoundCloud, Google Drive…) implement `ShareTarget` and are added to `Extensions::get().shareTargets`. `OAuthAccount` handles the sign-in. See `Plugins/Tools/HalfstarSoundCloud`.
+
+Release builds carry the identifiers of the services they are registered with, given by the environment when CMake runs: `HALFSTAR_SOUNDCLOUD_ID`, `HALFSTAR_SOUNDCLOUD_SECRET`, `HALFSTAR_GOOGLE_ID`, `HALFSTAR_GOOGLE_SECRET`.
+
+To publish a plugin or a pack for everyone, see the [community registry](../docs/registry/README.md).
 
 ## Writing a native VST3 plugin
 

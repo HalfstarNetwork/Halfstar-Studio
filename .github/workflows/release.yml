@@ -26,6 +26,11 @@ jobs:
 
       - name: Configure
         shell: pwsh
+        env:   # the applications registered with these services; empty: users enter their own
+          HALFSTAR_SOUNDCLOUD_ID: ${{ secrets.HALFSTAR_SOUNDCLOUD_ID }}
+          HALFSTAR_SOUNDCLOUD_SECRET: ${{ secrets.HALFSTAR_SOUNDCLOUD_SECRET }}
+          HALFSTAR_GOOGLE_ID: ${{ secrets.HALFSTAR_GOOGLE_ID }}
+          HALFSTAR_GOOGLE_SECRET: ${{ secrets.HALFSTAR_GOOGLE_SECRET }}
         run: |
           $version = "${{ github.ref_name }}".TrimStart("v")
           cmake --preset windows-msvc -DHALFSTAR_VERSION_STRING="$version"

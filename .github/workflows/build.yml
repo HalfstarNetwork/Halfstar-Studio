@@ -62,6 +62,16 @@ jobs:
           Get-Content "$env:RUNNER_TEMP/plugins.txt"
           if ($p.ExitCode -ne 0) { throw "Plugins self-test failed ($($p.ExitCode))" }
 
+      - name: Online features and stress self-tests
+        shell: pwsh
+        run: |
+          foreach ($test in @("--selftest-online", "--selftest-stress 30 ${{ github.run_number }}")) {
+            $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList $test `
+                               -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
+            Get-Content "$env:RUNNER_TEMP/more.txt"
+            if ($p.ExitCode -ne 0) { throw "$test failed ($($p.ExitCode))" }
+          }
+
       - name: Composition tools self-test
         shell: pwsh
         run: |
@@ -134,3 +144,9 @@ jobs:
 
       - name: Composition tools self-test
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-tools
+
+      - name: Online features self-test (no internet needed)
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-online
+
+      - name: Stress test (random edits while the song plays)
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-stress 40 ${{ github.run_number }}

@@ -39,9 +39,11 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, one-click grooves by style, volume and pan on every row |
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes, loop section, named song sections, duplicate or insert bars on every track |
-| **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track |
+| **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum |
 | **Instruments** | Each instrument opens in its own tab |
 | **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
+| **Community** | Packs, plugins and free VST3s from inside the app, open to contributions ([docs/registry](docs/registry/README.md)) |
+| **Sharing** | Exports to SoundCloud and Google Drive, project backups |
 
 Every panel is a tab of the same window, can be closed and brought back from the **Window** menu, and the title bar holds the menus and the transport.
 

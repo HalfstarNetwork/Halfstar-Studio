@@ -5,7 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- Browser: the Plugins page has filters (instruments, effects and their families, favourites, installed) and coloured tiles; effects can be dragged onto any track, mixer strip or effect chain, or double-clicked
+- Community: packs, plugins and free VST3s listed in the app (Tools › Community); one click to install a pack, checked against its fingerprint; anyone can add to the list with a pull request (docs/registry)
+- SoundCloud and Google Drive plugins: send an export, or back up a whole project with its sounds, without leaving the app
+- Zoom in height in the Arrangement, the Piano roll and the Sequencer (Alt+wheel or the sliders), Fit, and a view that follows the playhead
+- Arrangement: select several clips (box, Shift+click, Ctrl+A), move them together across tracks, copy, cut and paste, trim from the left, split at the playhead
+- Clip settings under the Arrangement: name, colour, mute, transpose, gain, pitch, fades, tempo; fade handles on audio clips
+- Arrangement: overview of the whole song, fader and level in each track header
+- Sequencer: graph of the selected row (velocity, pitch, rolls) and row tools (fill, shift, reverse, humanize, accents, copy)
+- Mixer: live spectrum of the selected track
+- Import a MIDI song as tracks
+- Plugins can declare options, menu entries and toolbar buttons
+- Browser: the Plugins page has filters (instruments, effects and their families, favourites, installed), instruments as tiles and effects as a list with their colours; effects can be dragged onto any track, mixer strip or effect chain, or double-clicked
 - Tracks can be dragged to another place in the Sequencer, the Arrangement and the Mixer; the sound does not change
 - F2 renames the selected track; two tracks never share a name
 - Piano roll: a ruler with the bars of the song, and Write repeats, to change each bar of a repeated pattern
@@ -13,12 +23,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - The Piano roll edits the selected track on the section shown by the Sequencer, with the same section controls; drawing in empty bars creates the clip
+- Piano roll: new look, with louder notes brighter and the root of the scale marked
 - Arrangement: new look, darker timeline with bars in groups of four, clearer clips and headers, new track colours (older projects get them too)
 - Buses can be anywhere in the track list
 - Lists scroll with the wheel, the trackpad and the scroll bar, never by dragging their content
 - Ctrl+Q no longer quits: it quantizes in the Piano roll
 
 ### Fixed
+- The editors were blurred, with uneven lines, when Windows scales the display (125 %, 150 %)
+- Stop left high notes ringing; deleting, moving or muting a clip while it plays no longer leaves a note on
+- Playing uses much less of the processor: the editors are no longer redrawn on every frame
 - The options of the first effect of a track did not show until another one was added
 - Double-clicking a clip in the Arrangement opens the Piano roll again
 - Crusher no longer makes noise when nothing plays
