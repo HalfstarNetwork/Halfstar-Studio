@@ -1,0 +1,111 @@
+#include "PluginSelfTest.h"
+#include "core/PluginManager.h"
+#include "core/Presets.h"
+#include "vst/PluginHost.h"
+
+#include <QElapsedTimer>
+#include <cmath>
+#include <cstdio>
+
+namespace halfstar {
+
+namespace {
+
+constexpr float kRate = 48000.f;
+constexpr int kBlock = 128;
+
+struct Render { float peak = 0, rms = 0, dc = 0; double load = 0; bool finite = true; std::vector<float> l; };
+
+void sendParams(PluginInstance& plug, const std::vector<ParamInfo>& infos, const std::vector<float>& values) {
+    for (size_t i = 0; i < infos.size() && i < values.size(); ++i) plug.setParameter(int(i), infos[i].toNorm(values[i]));
+}
+
+// Instruments play a four-note chord for a second; effects get a drum-like test signal
+Render render(PluginInstance& plug, bool instrument, double seconds, int key) {
+    Render r;
+    std::vector<float> l(kBlock), rr(kBlock);
+    double sum = 0, mean = 0, pos = 0;
+    long long count = 0;
+    QElapsedTimer clock;
+    clock.start();
+    const int blocks = int(seconds * kRate / kBlock);
+    double ph = 0;
+    unsigned seed = 1;
+    for (int b = 0; b < blocks; ++b) {
+        std::vector<NoteEvent> ev;
+        if (instrument) {
+            const int off = int(kRate / kBlock);
+            for (int k = 0; k < 4; ++k) {
+                static const int chord[] = { 0, 3, 7, 12 };
+                if (b == 0) ev.push_back({ 0, true, key + chord[k], 0.8f, false, 100 + k });
+                if (b == off) ev.push_back({ 0, false, key + chord[k], 0.f, false, 100 + k });
+            }
+        }
+        for (int i = 0; i < kBlock; ++i) {
+            float x = 0;
+            if (!instrument) {
+                const double t = std::fmod((b * kBlock + i) / double(kRate), 0.5);
+                ph += (50 + 120 * std::exp(-t * 30)) / kRate;
+                seed = seed * 1664525u + 1013904223u;
+                x = float(0.5 * std::sin(ph * 2 * M_PI) * std::exp(-t * 6) + 0.1 * (int(seed) / 2147483648.0) * std::exp(-t * 20));
+            }
+            l[size_t(i)] = rr[size_t(i)] = x;
+        }
+        TransportInfo ti { 120.0, pos, true };
+        plug.process(l.data(), rr.data(), kBlock, ev, ti, nullptr, nullptr);
+        pos += kBlock / double(kRate) * 2.0;
+        for (int i = 0; i < kBlock; ++i) {
+            for (float v : { l[size_t(i)], rr[size_t(i)] }) {
+                if (!std::isfinite(v)) { r.finite = false; continue; }
+                r.peak = std::max(r.peak, std::abs(v));
+                sum += double(v) * v;
+                mean += v;
+                ++count;
+            }
+        }
+        r.l.insert(r.l.end(), l.begin(), l.end());
+    }
+    r.load = clock.nsecsElapsed() / 1e9 / seconds;
+    r.rms = float(std::sqrt(sum / std::max(1LL, count)));
+    r.dc = float(mean / std::max(1LL, count));
+    return r;
+}
+
+} // namespace
+
+int runPluginSelfTest() {
+    int failures = 0;
+    auto report = [&](bool ok, const QString& what, const Render& r) {
+        fprintf(stderr, "%s %-44s peak %.2f  rms %.3f  cpu %.1f %%\n", ok ? "PASS" : "FAIL", qPrintable(what), double(r.peak), double(r.rms), r.load * 100);
+        failures += !ok;
+    };
+    auto check = [&](const QString& feature, const QString& kind, const std::vector<ParamInfo>& infos, bool instrument) {
+        QString err;
+        const QString bundle = PluginManager::instance().nativeBundle(feature);
+        QList<presets::Preset> all = presets::list(kind);
+        presets::Preset defaults;
+        defaults.name = QStringLiteral("(defaults)");
+        all.prepend(defaults);
+        for (const auto& p : all) {
+            if (!p.name.startsWith('(') && !p.factory) continue;
+            auto plug = PluginHost::load(bundle, instrument, kRate, kBlock, &err);
+            if (!plug || infos.empty()) {
+                fprintf(stderr, "FAIL %s: %s\n", qPrintable(feature), infos.empty() ? "no parameters" : qPrintable(err));
+                ++failures;
+                return;
+            }
+            std::vector<float> values = defaultValues(infos);
+            presets::apply(p, values);
+            sendParams(*plug, infos, values);
+            const Render r = render(*plug, instrument, 2.0, kind == QStringLiteral("808") ? 36 : 48);
+            // audible, no runaway level, no DC offset, and light enough to use many of them
+            report(r.finite && r.rms > 0.002f && r.peak < 4.f && std::abs(r.dc) < 0.05f && r.load < 0.5, kind + QStringLiteral(" / ") + p.name, r);
+        }
+    };
+    for (const auto t : nativeInstruments()) check(nativeProvides(t), presets::kindFor(t), instrumentParams(t), true);
+    for (const auto t : nativeEffects()) check(nativeProvides(t), presets::kindFor(t), effectParams(t), false);
+    fprintf(stderr, failures ? "SELFTEST FAILED (%d)\n" : "SELFTEST OK\n", failures);
+    return failures;
+}
+
+} // namespace halfstar

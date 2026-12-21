@@ -8,6 +8,7 @@ set(HALFSTAR_SOURCES
     core/Presets.cpp
     core/PluginManager.cpp
     core/NativePlugins.cpp
+    tests/PluginSelfTest.cpp
     core/Extensions.cpp
     audio/Sample.cpp
     audio/Instruments.cpp

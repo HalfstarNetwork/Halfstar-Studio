@@ -4,6 +4,7 @@
 #include "MidiFile.h"
 #include "MusicTools.h"
 #include "core/Extensions.h"
+#include "tests/PluginSelfTest.h"
 #include "core/PluginManager.h"
 #include "vst/PluginHost.h"
 #include <cmath>
@@ -158,6 +159,8 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
         return failures ? 1 : 0;
     }
+    //   --selftest-plugins          plays every native instrument, effect and factory preset
+    if (args.contains(QStringLiteral("--selftest-plugins"))) return halfstar::runPluginSelfTest() ? 1 : 0;
     //   --selftest-projects         exercises the project library (create, save, rename, duplicate, versions)
     if (args.contains(QStringLiteral("--selftest-projects"))) {
         using namespace halfstar;
