@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Multiband",
+    "name": "Drop loudness",
+    "type": "Effect",
+    "values": {
+        "Depth": 0.65,
+        "Time": 0.7,
+        "Upward": 0.9,
+        "High": 1.5
+    }
+}

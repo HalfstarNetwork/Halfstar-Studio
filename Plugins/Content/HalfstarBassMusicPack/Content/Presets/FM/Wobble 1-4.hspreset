@@ -1,0 +1,28 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Wobble 1/4",
+    "type": "Bass",
+    "values": {
+        "Algorithm": 0.0,
+        "Feedback": 0.45,
+        "Ratio 2": 1.0,
+        "Level 2": 0.6,
+        "Decay 2": 8.0,
+        "Ratio 3": 2.0,
+        "Level 3": 0.4,
+        "Decay 3": 8.0,
+        "Level 4": 0.0,
+        "Wobble": 2.0,
+        "Wobble depth": 0.95,
+        "Drive": 0.7,
+        "Cutoff": 5500.0,
+        "Decay": 8.0,
+        "Sustain": 1.0,
+        "Release": 0.08,
+        "Mono": 1.0,
+        "Detune": 4.0,
+        "Glide": 0.02,
+        "Volume": 0.6
+    }
+}

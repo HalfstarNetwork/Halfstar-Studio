@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Time",
+    "name": "Stutter fill",
+    "type": "Effect",
+    "values": {
+        "Mode": 1.0,
+        "Length": 0.0,
+        "Slice": 2.0
+    }
+}

@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Reese",
+    "type": "Bass",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": 0.0,
+        "Osc 2 mix": 1.0,
+        "Detune": 28.0,
+        "Unison": 3.0,
+        "Width": 0.6,
+        "Sub": 0.5,
+        "Cutoff": 650.0,
+        "Resonance": 0.2,
+        "Env amount": 0.0,
+        "Decay": 1.0,
+        "Sustain": 1.0,
+        "Release": 0.1,
+        "Mono": 1.0,
+        "Glide": 0.05
+    }
+}

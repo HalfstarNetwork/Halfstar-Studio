@@ -1,0 +1,24 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarBassMusicPack",
+    "FriendlyName": "Bass Music Pack",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Dubstep, drum & bass and jungle: growls, reeses, snappy snares, breaks and drops.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds",
+        "presets"
+    ],
+    "Genres": [
+        "Dubstep",
+        "Drum & bass",
+        "Jungle",
+        "EDM"
+    ],
+    "SoundCategory": "Genre packs"
+}

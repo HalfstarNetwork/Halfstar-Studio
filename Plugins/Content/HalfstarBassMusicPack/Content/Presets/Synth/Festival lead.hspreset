@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Festival lead",
+    "type": "Lead",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": 12.0,
+        "Osc 2 mix": 0.5,
+        "Detune": 18.0,
+        "Unison": 7.0,
+        "Width": 1.0,
+        "Cutoff": 11000.0,
+        "Env amount": 0.1,
+        "Decay": 1.0,
+        "Sustain": 0.8,
+        "Release": 0.3
+    }
+}

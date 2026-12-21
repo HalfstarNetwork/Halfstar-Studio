@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Liquid pad",
+    "type": "Pad",
+    "values": {
+        "Model": 6.0,
+        "Tone": 0.3,
+        "Shape": 0.4,
+        "Morph": 0.5,
+        "Attack": 0.5,
+        "Decay": 3.0,
+        "Sustain": 0.8,
+        "Release": 1.5,
+        "LFO > shape": 0.3,
+        "LFO rate": 0.2,
+        "Cutoff": 4500.0,
+        "Width": 0.9
+    }
+}
