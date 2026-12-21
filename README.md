@@ -117,6 +117,27 @@ cmake --preset linux && cmake --build --preset linux
 | Bottom letter row | Play the selected instrument (white keys from C, black keys on the row above) |
 | Top letter row | One octave higher |
 
+## Styles
+
+Settings › Appearance › Style switches between **Modern** (flat controls) and **Analog** (metal knobs and console faders, like real studio gear); buttons and menus stay modern in both.
+
+You can make your own style: a small `.qml` file that sets how knobs, faders and sliders look and, optionally, the interface colours. **New style…** writes one to `Music/Halfstar Studio/Styles` and opens it; **Import a style…** copies a file there. Example: [`examples/styles/Night console.qml`](examples/styles/Night%20console.qml).
+
+```qml
+import Halfstar.Style 1.0
+
+Style {
+    name: "Night console"
+    knob: "analog"; fader: "analog"; slider: "analog"   // or "flat"
+    knobCap: "#1e2a3a"; faderCap: "#6d7f99"
+    accent: "#ff9f1a"        // also: window, panel, panelAlt, field, border, text, textDim, control, menu
+}
+```
+
+## Trackpad
+
+In the Arrangement, Piano roll and Sequencer: scroll with two fingers in any direction, pinch (or Ctrl + wheel) to zoom around your fingers, double-tap with two fingers to reset the zoom (macOS). A three-finger swipe changes tab where the system passes it to apps; `Ctrl+Tab` / `Ctrl+Shift+Tab` do the same from the keyboard.
+
 ## Architecture
 
 ```
