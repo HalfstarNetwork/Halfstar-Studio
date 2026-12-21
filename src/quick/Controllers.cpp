@@ -231,6 +231,8 @@ void MixerController::rebuild() {
                             m_sendTargets << QVariantMap{ { "id", o.id }, { "name", label } };
                     }
                 }
+                if (t->output == NO_OUTPUT) m_outputIndex = int(m_outputs.size());
+                m_outputs << QVariantMap{ { "id", NO_OUTPUT }, { "name", QStringLiteral("Nowhere (sidechain only)") } };
                 for (auto& s : t->sends)
                     m_sends << QVariantMap{ { "target", s.target }, { "name", names.value(s.target, QString::number(s.target)) },
                                             { "level", s.level } };

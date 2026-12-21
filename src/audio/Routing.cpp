@@ -52,12 +52,14 @@ void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& l
     }
     for (int s = 1; s < count; ++s) {
         const Track& t = tracks[size_t(s - 1)];
+        // Not heard, but in solo it is: that is how one listens to it
+        if (t.output == NO_OUTPUT && !t.solo) { m_output[size_t(s)] = -1; continue; }
         const int d = t.output == MASTER_ID ? 0 : project.trackIndex(t.output) + 1;
         if (d > 0 && d < count && tracks[size_t(d - 1)].kind == TrackKind::Bus && m_rank[size_t(d)] > m_rank[size_t(s)]) m_output[size_t(s)] = d;
     }
 
     const auto eachEdge = [&](int s, auto&& fn) {
-        fn(m_output[size_t(s)]);
+        if (m_output[size_t(s)] >= 0) fn(m_output[size_t(s)]);
         for (const auto& send : tracks[size_t(s - 1)].sends)
             if (const int d = sendSlot(project, s, send); d > 0) fn(d);
     };
