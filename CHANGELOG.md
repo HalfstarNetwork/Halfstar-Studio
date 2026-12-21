@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
 - Recording over a loop keeps every pass as a take; cut the clip and choose a take for each part
 - Choice of the microphone in Settings › Audio
+- Freeze a track (right-click its name): it plays a recording of itself and uses no processor; changing its notes, its effects or the tempo unfreezes it
+- Effect chains: thirteen ready-made ones for voices, drums, basses, pads and the master, your own, and copy and paste of effects between tracks
 - Loudness (LUFS) and true peak: live on the master, and for each exported file
 - Export: only the loop section, or a seamless loop with its tails folded over the beginning; level of the file (as mixed, −14 LUFS, −9 LUFS, −1 dB); dither for 16-bit files
 - Chance per note, drawn again at each repeat: in the graph of the Sequencer, and in the lane under the Piano roll
@@ -40,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After a fade-out by automation, the song stayed silent when played again or exported
 - Saving or undoing while the song plays no longer records the position of automated faders
 - Muting an automation clip had no effect
+- Notes could fall one sample early, depending on how the sound card cuts the time
+- The first echo of Delay was out of tune, and Filter started with a very short sweep
 - A recording was not in the history, not marked as unsaved, and not shown until the next edit
 - A microphone plugged in one side of a stereo sound card is no longer heard on one side only
 - Waveforms of long recordings were blurred when zoomed in

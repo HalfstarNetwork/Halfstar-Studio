@@ -56,11 +56,17 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 7 — A lighter, tidier project
 
-- [ ] Freeze a track: its instrument and effects are rendered, and use no processor
-- [ ] Bounce a track or a clip to audio
-- [ ] Save the chain of effects of a track, and load it on another
+- [x] Freeze a track: its instrument and effects are rendered, and use no processor
+- [x] Save the chain of effects of a track, and load it on another
+
+## Chapter 8 — Bug hunt
+
+- [~] Every self-test with the memory and undefined behaviour sanitizers, then the thread sanitizer
+- [ ] What they and a review of the code find
 
 ## Later
+
+- [ ] Bounce a track or a clip to a new audio track
 
 - [ ] FLAC export
 - [ ] Time signatures other than 4/4, tempo changes
