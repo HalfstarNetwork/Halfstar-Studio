@@ -40,6 +40,9 @@ set(HALFSTAR_SOURCES
     quick/Studio.cpp
     quick/Items.cpp
     quick/Controllers.cpp
+    quick/CanvasItem.cpp
+    quick/SequencerView.cpp
+    quick/ArrangementView.cpp
 )
 
 if(WIN32)

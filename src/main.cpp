@@ -16,6 +16,8 @@
 #include "quick/IconProvider.h"
 #include "quick/Items.h"
 #include "quick/Controllers.h"
+#include "quick/SequencerView.h"
+#include "quick/ArrangementView.h"
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QtQml>
@@ -248,6 +250,8 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
         qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
         qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
+        qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");
+        qmlRegisterType<halfstar::ArrangementView>("Halfstar.Core", 1, 0, "ArrangementView");
         QQmlApplicationEngine engine;
         QWK::registerTypes(&engine);
         engine.addImageProvider(QStringLiteral("icons"), new halfstar::IconProvider);

@@ -1,0 +1,87 @@
+#pragma once
+// Arrangement (Qt Quick): one lane per track with its automation lanes below,
+// clips on the timeline, the ruler with the playhead and the loop section.
+// Track headers are pinned on the left, the ruler at the top.
+#include "CanvasItem.h"
+#include "core/Project.h"
+
+#include <vector>
+
+namespace halfstar {
+
+class ArrangementView : public CanvasItem {
+    Q_OBJECT
+    Q_PROPERTY(int tool READ toolIndex WRITE setTool NOTIFY toolChanged)
+    Q_PROPERTY(int snapTicks READ snapTicks WRITE setSnapTicks NOTIFY snapChanged)
+    Q_PROPERTY(bool looping READ looping WRITE setLooping NOTIFY loopingChanged)
+public:
+    explicit ArrangementView(QQuickItem* parent = nullptr);
+    QSize contentSize() const override;
+
+    static constexpr int HEADER_W = 200;
+    static constexpr int RULER_H = 28;
+    static constexpr int LANE_H = 56;
+    static constexpr int AUTO_H = 40;
+    double pxPerTick = 0.12;
+
+    double xOf(double tick) const { return HEADER_W + tick * pxPerTick; }
+    double tickAt(double x) const { return (x - HEADER_W) / pxPerTick; }
+
+    struct Row { int track; QString param; double y; int h; };
+    void rebuildRows();
+
+    enum class Tool { Pencil, Scissors, Eraser };
+    int toolIndex() const { return int(m_tool); }
+    void setTool(int t);
+    int snapTicks() const { return m_snap; }
+    void setSnapTicks(int s);
+    int snap(double tick) const;
+    bool looping() const { return m_looping; }
+    void setLooping(bool on);
+
+    Q_INVOKABLE void zoom(double factor);
+    Q_INVOKABLE void dropFiles(const QStringList& urls, qreal viewX, qreal viewY);
+
+signals:
+    void toolChanged();
+    void snapChanged();
+    void loopingChanged();
+
+protected:
+    void paintCanvas(QPainter& p, const QRect& vis) override;
+    void canvasPress(QMouseEvent*) override;
+    void canvasMove(QMouseEvent*) override;
+    void canvasRelease(QMouseEvent*) override;
+    void canvasDoubleClick(QMouseEvent*) override;
+    void canvasContextMenu(const QPoint& contentPos, const QPoint& globalPos) override;
+    bool canvasWheel(QWheelEvent*) override;
+    void keyPressEvent(QKeyEvent*) override;
+
+private:
+    enum class Drag { None, Move, Resize, Seek, Loop, AutoPoint };
+    void syncLooping();
+    int rowAt(double y) const;
+    int rowOfClip(const Clip& c) const;
+    int clipAt(const QPointF& p, bool* nearRight = nullptr) const;
+    QRectF clipRect(const Clip& c) const;
+    int sourceLengthTicks(const Clip& c) const;
+    void drawClip(QPainter& p, const Clip& c, bool selected);
+    void drawHeader(QPainter& p, const Row& row, double x);
+    void splitClip(int clipId, int tick);
+    void duplicateSelected(bool linked);
+    void deleteSelected();
+    void addAutomationLane(int trackId, const QPoint& globalPos);
+    std::vector<Row> m_rows;
+    Tool m_tool = Tool::Pencil;
+    int m_snap = TICKS_PER_BAR;
+    bool m_looping = false;
+    Drag m_drag = Drag::None;
+    int m_dragClip = -1;
+    int m_dragPoint = -1;
+    QPointF m_pressPos;
+    Clip m_orig;
+    int m_loopAnchor = 0;
+    bool m_changed = false;
+};
+
+} // namespace halfstar
