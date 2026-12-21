@@ -1,0 +1,23 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Dembow bass",
+    "type": "Bass",
+    "values": {
+        "Algorithm": 0.0,
+        "Level 2": 0.3,
+        "Decay 2": 0.3,
+        "Level 3": 0.0,
+        "Level 4": 0.0,
+        "Pitch drop": 7.0,
+        "Drop time": 0.03,
+        "Drive": 0.35,
+        "Cutoff": 1600.0,
+        "Decay": 0.7,
+        "Sustain": 0.4,
+        "Release": 0.08,
+        "Mono": 1.0,
+        "Detune": 0.0,
+        "Volume": 0.8
+    }
+}

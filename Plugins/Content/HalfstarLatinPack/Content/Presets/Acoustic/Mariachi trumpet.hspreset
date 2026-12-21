@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Mariachi trumpet",
+    "type": "Lead",
+    "values": {
+        "Instrument": 6.0,
+        "Dynamics": 0.4,
+        "Release": 0.12
+    }
+}

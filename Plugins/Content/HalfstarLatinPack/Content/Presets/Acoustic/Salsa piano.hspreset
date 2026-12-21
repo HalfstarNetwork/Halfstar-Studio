@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Salsa piano",
+    "type": "Keys",
+    "values": {
+        "Instrument": 0.0,
+        "Dynamics": 0.4,
+        "Octave layer": 0.5,
+        "Length": 1.2,
+        "Release": 0.12
+    }
+}

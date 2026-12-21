@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Latin guitar",
+    "type": "Pluck",
+    "values": {
+        "Instrument": 1.0,
+        "Dynamics": 0.7,
+        "Release": 0.3
+    }
+}
