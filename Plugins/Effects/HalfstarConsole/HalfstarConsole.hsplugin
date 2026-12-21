@@ -1,0 +1,18 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarConsole",
+    "FriendlyName": "Halfstar Console",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Overdriven mixing-desk input. For phonk, techno and hard drums.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0, MIT",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Console.vst3",
+    "Credits": "Mackity by Airwindows (Chris Johnson), MIT license",
+    "Provides": [
+        "effect:Console"
+    ]
+}

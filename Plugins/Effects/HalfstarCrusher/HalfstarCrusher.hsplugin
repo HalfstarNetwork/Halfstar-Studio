@@ -1,0 +1,18 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarCrusher",
+    "FriendlyName": "Halfstar Crusher",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Old-sampler crunch: lower sample rate and bit depth. For phonk, boom bap and lo-fi drums.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0, MIT",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Crusher.vst3",
+    "Credits": "DeRez2 by Airwindows (Chris Johnson), MIT license",
+    "Provides": [
+        "effect:Crusher"
+    ]
+}

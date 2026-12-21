@@ -1,0 +1,18 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSpace",
+    "FriendlyName": "Halfstar Space",
+    "Version": "2026.0.1",
+    "Category": "Effects",
+    "Description": "Huge, slowly moving reverb for ambient, cinematic intros, techno and drill pads.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0, MIT",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Space.vst3",
+    "Credits": "Galactic by Airwindows (Chris Johnson), MIT license",
+    "Provides": [
+        "effect:Space"
+    ]
+}
