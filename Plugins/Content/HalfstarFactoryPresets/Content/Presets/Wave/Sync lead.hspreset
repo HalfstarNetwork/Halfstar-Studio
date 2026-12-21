@@ -1,0 +1,28 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Sync lead",
+    "type": "Lead",
+    "values": {
+        "Table A": 2.0,
+        "Position A": 0.15,
+        "Unison": 3.0,
+        "Detune": 14.0,
+        "Cutoff": 11000.0,
+        "Sustain": 0.9,
+        "Release": 0.2,
+        "Decay 2": 0.7,
+        "Mono": 1.0,
+        "Glide": 0.05,
+        "Shape 2": 0.0,
+        "Rate 2": 0.0,
+        "Speed 2": 5.5,
+        "Restart 2": 0.0,
+        "From 1": 3.0,
+        "To 1": 1.0,
+        "Amount 1": 0.7,
+        "From 2": 2.0,
+        "To 2": 5.0,
+        "Amount 2": 0.08
+    }
+}

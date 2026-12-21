@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Halfstar Wave: a wavetable synth. Ten tables that change shape while they play, two oscillators with unison, filter and drive, and four movements driven by LFOs, an envelope, the velocity or chance; the waves are drawn, and dragged, above the knobs; sixteen presets
 - Graphs in the effects of the Mixer: the curve of an EQ over the live spectrum, with points to drag; the curve of the Compressor, and how much it and the Limiter turn the sound down
 - Parametric EQ: eight bands (bells, shelves, notches, cuts up to 48 dB per octave), on both sides, the middle or the sides
 - The sidechain of an effect is chosen in the list of tracks, by name

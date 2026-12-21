@@ -10,6 +10,8 @@ int typeFor(const QString& feature);            // type value of a feature (NATI
 QString feature(int type);                      // "instrument:Keys"
 QString name(int type);                         // "Keys"
 const std::vector<ParamInfo>& params(int type); // empty when the plugin is missing or disabled
+// One cycle of a wave of the plugin with these parameters (see PluginDefinition::picture). Main thread
+bool picture(const QString& feature, int which, const std::vector<float>& params, std::vector<float>& out);
 QStringList features(const QString& prefix);    // of the enabled plugins ("instrument:", "effect:")
 
 } // namespace halfstar::native

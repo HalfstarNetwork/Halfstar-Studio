@@ -22,6 +22,8 @@ public:
     Q_INVOKABLE QVariantList instrumentParams(int instrumentType, const QString& prefix) const;
     // [{ number, name }]: the tracks that can drive an effect
     Q_INVOKABLE QVariantList sidechainTracks(const QString& prefix) const;
+    // [{ name, position }]: the waves that an instrument can draw ("Graph" of its descriptor)
+    Q_INVOKABLE QVariantList waves(int instrumentType) const;
     Q_INVOKABLE double value(const QString& id) const;
     Q_INVOKABLE void setValue(const QString& id, double v, bool commit = true);
     // Presets: kind is "Reverb", "Synth"... prefix is where the parameters live ("fx/2/7/")

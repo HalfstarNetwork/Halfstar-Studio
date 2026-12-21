@@ -25,7 +25,7 @@ Plugins/
 │   └── ThirdParty/         open-source DSP used by some plugins (Airwindows, Plaits)
 ├── Instruments/            native VST3 instruments
 │   ├── HalfstarSynth/  Halfstar808/  HalfstarFM/
-│   └── HalfstarAcoustic/  HalfstarMacro/
+│   └── HalfstarAcoustic/  HalfstarMacro/  HalfstarWave/
 ├── Effects/                native VST3 effects
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
@@ -197,6 +197,8 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 `Shape` is a shape (`Bell`, `Low shelf`, `High shelf`, `Low cut 12`, `High cut 48`, `Notch`…) or the name of a list parameter whose choices are such names, with `Off` for a band that is not used. Filter the sound with `dsp::EqBand` (`halfstar/kit/EqBand.h`): the curve is drawn with the same code. `--selftest-plugins` checks that both agree.
 
 `{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+
+**Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves. See `HalfstarWave`.
 
 **Sidechain**: set `sidechain` in the `PluginDefinition` and add an `Int` parameter whose unit is `track`: it becomes a list of the tracks, and the one that is chosen arrives in `ctx.sideL` and `ctx.sideR`.
 

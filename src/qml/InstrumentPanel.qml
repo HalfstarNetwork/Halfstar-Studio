@@ -75,6 +75,26 @@ Rectangle {
                 font.family: Theme.fontFamily
                 font.pointSize: Theme.fontSize - 0.5
             }
+            RowLayout {
+                visible: waves.count > 0
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    id: waves
+                    model: inst.exists && inst.type !== "vst3" && inst.type !== "pads" ? Params.waves(inst.typeIndex) : []
+                    WaveShape {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        Layout.preferredHeight: Math.min(150, panel.height * 0.28)
+                        instrument: inst.typeIndex
+                        prefix: inst.prefix
+                        which: index
+                        position: modelData.position
+                        name: modelData.name
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
             Loader {
                 active: inst.type === "pads"
                 visible: active

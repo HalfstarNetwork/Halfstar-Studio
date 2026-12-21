@@ -118,7 +118,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 3 — Halfstar Wave
 
-- [ ] Wavetable synth: tables that move, two oscillators, modulation
+- [x] Wavetable synth: tables that move, two oscillators, modulation
+- [x] Its waves are drawn above the knobs: any instrument can draw its own
 
 ## Later
 
