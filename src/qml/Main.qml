@@ -90,7 +90,7 @@ T.ApplicationWindow {
         function onPaletteRequested() { palette.open() }
         function onDialogRequested(name) {
             const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
-                        "gettingStarted": gettingStarted, "about": aboutDialog }[name]
+                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog }[name]
             if (d) d.open()
         }
     }
@@ -105,6 +105,7 @@ T.ApplicationWindow {
     ExportDialog { id: exportDialog }
     SettingsDialog { id: settingsDialog }
     SponsorDialog { id: sponsorDialog }
+    PluginsDialog { id: pluginsDialog }
     InfoDialog {
         id: gettingStarted
         title: "Make a track in 5 steps"

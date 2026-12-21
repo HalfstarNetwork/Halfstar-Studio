@@ -48,6 +48,7 @@ set(HALFSTAR_SOURCES
     quick/Browser.cpp
     quick/Export.cpp
     quick/Settings.cpp
+    quick/Plugins.cpp
 )
 
 if(WIN32)

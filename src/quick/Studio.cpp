@@ -2,7 +2,6 @@
 #include "core/App.h"
 #include "core/Extensions.h"
 #include "core/ProjectStore.h"
-#include "ui/PluginsDialog.h"
 #include "ui/ProjectBrowser.h"
 #include "ui/SponsorDialog.h"
 #include "ui/Theme.h"
@@ -363,11 +362,7 @@ void Studio::showProjectsFolder() { QDesktopServices::openUrl(QUrl::fromLocalFil
 // --- Dialogs (Qt Widgets for now) ---
 void Studio::showExport() { emit dialogRequested(QStringLiteral("export")); }
 void Studio::showSettings() { emit dialogRequested(QStringLiteral("settings")); }
-void Studio::showPlugins() {
-    PluginsDialog d;
-    Theme::styleWindow(&d);
-    d.exec();
-}
+void Studio::showPlugins() { emit dialogRequested(QStringLiteral("plugins")); }
 void Studio::showGettingStarted() { emit dialogRequested(QStringLiteral("gettingStarted")); }
 void Studio::showAbout() { emit dialogRequested(QStringLiteral("about")); }
 void Studio::openUrl(const QString& url) { QDesktopServices::openUrl(QUrl(url)); }
