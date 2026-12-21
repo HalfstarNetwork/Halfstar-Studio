@@ -159,6 +159,7 @@ signals:
     void appearanceChanged();
     void tick();
     void homeRequested();
+    void paletteRequested();
     void newProjectRequested();
     void panelRequested(const QString& name);
     void instrumentRequested(int trackId, const QString& name);

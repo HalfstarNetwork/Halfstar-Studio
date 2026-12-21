@@ -295,6 +295,7 @@ int main(int argc, char* argv[]) {
             if (id) a.openInstrument(id);
         }
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
+        if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
         if (args.contains(QStringLiteral("--new-project"))) emit studio->newProjectRequested();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];

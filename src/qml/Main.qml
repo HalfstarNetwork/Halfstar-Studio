@@ -55,7 +55,7 @@ T.ApplicationWindow {
             window: win
             workspace: workspace
             onHomeClicked: home.visible = true
-            onSearchClicked: Studio.showGettingStarted()
+            onSearchClicked: palette.open()
         }
 
         Item {
@@ -87,5 +87,14 @@ T.ApplicationWindow {
         function onHomeRequested() { home.reload(); home.page = 0; home.visible = true }
         function onNewProjectRequested() { home.page = 1; home.visible = true }
         function onProjectOpened() { home.visible = false; workspace.forceActiveFocus() }
+        function onPaletteRequested() { palette.open() }
+    }
+
+    CommandPalette {
+        id: palette
+        workspace: workspace
+        x: (win.width - width) / 2
+        y: 90
+        onHomeRequested: home.visible = true
     }
 }
