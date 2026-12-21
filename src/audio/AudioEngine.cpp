@@ -29,6 +29,7 @@ static void maCaptureCallback(ma_device* dev, void*, const void* in, ma_uint32 f
 }
 
 AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m_project(project) {
+    m_sounding.reserve(1024);   // never grows on the audio thread
     m_bus.resize(MAX_TRACKS);
     m_slotOut.resize(MAX_TRACKS);
     for (auto& t : m_bus) for (auto& b : t) b.assign(SUB_BLOCK, 0.f);
@@ -703,11 +704,17 @@ void AudioEngine::renderSub(int n, bool realtime) {
 void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
     if (n <= 0 || t1 <= t0) return;
     for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Notes) continue;
+        if (c.type != ClipType::Notes || c.muted) continue;
         if (c.start >= t1 || c.start + c.length <= t0) continue;
         const Pattern* p = m_project.pattern(c.patternId);
         if (p) addClipEvents(c, *p, t0, t1, n, tps);
     }
+    // Notes whose end was missed (their clip was deleted, muted or moved meanwhile) stop on time
+    std::erase_if(m_sounding, [&](const SoundingNote& s) {
+        if (s.off >= t0 - 0.001) return false;
+        if (auto it = m_instruments.find(s.track); it != m_instruments.end()) it->second->events.push_back({ 0, false, s.key, 0.f, false, s.tag });
+        return true;
+    });
 }
 
 void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, double t1, int n, double tps) {
@@ -740,12 +747,17 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                 off = std::min(off, double(clipEnd));
                 const int tag = int((uint32_t(c.id) * 2654435761u) ^ (uint32_t(rep) * 40503u) ^ (uint32_t(ni) << 8) ^ uint32_t(r)) & 0x7fffffff;
                 const float vel = note.velocity * (rolls > 1 ? (0.75f + 0.25f * float(r + 1) / rolls) : 1.f);
-                if (on >= t0 && on < t1)
-                    ev.push_back({ std::clamp(int((on - t0) / tps), 0, std::max(0, n - 1)), true, note.key, vel, note.slide, tag });
-                if (off >= t0 && off < t1)
-                    ev.push_back({ std::clamp(int((off - t0) / tps), 0, std::max(0, n - 1)), false, note.key, 0.f, false, tag });
-                else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt)
-                    ev.push_back({ std::max(0, n - 1), false, note.key, 0.f, false, tag });
+                const int key = std::clamp(note.key + c.transpose, 0, 127);
+                auto stop = [&](int offset) {
+                    ev.push_back({ offset, false, key, 0.f, false, tag });
+                    std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
+                };
+                if (on >= t0 && on < t1) {
+                    ev.push_back({ std::clamp(int((on - t0) / tps), 0, std::max(0, n - 1)), true, key, vel, note.slide, tag });
+                    if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
+                }
+                if (off >= t0 && off < t1) stop(std::clamp(int((off - t0) / tps), 0, std::max(0, n - 1)));
+                else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt) stop(std::max(0, n - 1));
             }
         }
     }
@@ -778,7 +790,7 @@ void AudioEngine::renderAudioClips(double t0, int n, double tps) {
     const int fade = int(m_sr * 0.003f);
     const double t1 = t0 + n * tps;
     for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Audio) continue;
+        if (c.type != ClipType::Audio || c.muted) continue;
         if (c.start >= t1 || c.start + c.length <= t0) continue;
         const int slot = slotOf(c.track);
         if (slot <= 0) continue;
@@ -798,6 +810,9 @@ void AudioEngine::renderAudioClips(double t0, int n, double tps) {
             if (rel < fade) g *= float(rel / fade);
             const double remain = clipLenSamples - rel;
             if (remain < fade) g *= float(std::max(0.0, remain / fade));
+            // equal-power curves: overlapping fades keep the level
+            if (c.fadeIn > 0 && tick - c.start < c.fadeIn) g *= float(std::sin((tick - c.start) / c.fadeIn * TWO_PI / 4));
+            if (const double left = c.start + c.length - tick; c.fadeOut > 0 && left < c.fadeOut) g *= float(std::sin(left / c.fadeOut * TWO_PI / 4));
             dl[i] += s.left[size_t(idx)] * g;
             dr[i] += s.right[size_t(idx)] * g;
         }

@@ -19,9 +19,10 @@ Rectangle {
             Layout.fillWidth: true
             Repeater {
                 model: [
-                    { icon: "pencil", tip: "Pencil: create, move and resize clips (Ctrl+drag: linked copy)" },
-                    { icon: "scissors", tip: "Scissors: split a clip in two" },
-                    { icon: "eraser", tip: "Eraser: delete clips" }
+                    { icon: "select", tip: "Select: draw a box around clips (1)" },
+                    { icon: "pencil", tip: "Pencil: create, move and resize clips (2) · Ctrl+drag: linked copy, Shift+click: select several" },
+                    { icon: "scissors", tip: "Scissors: split a clip in two (3)" },
+                    { icon: "eraser", tip: "Eraser: delete clips (4)" }
                 ]
                 delegate: HIconButton {
                     iconName: modelData.icon
@@ -71,10 +72,12 @@ Rectangle {
             HIconButton { iconName: "follow"; checkable: true; checked: arr.follow; tip: "Follow the playhead"; onClicked: arr.follow = checked }
         }
 
+        SongOverview { Layout.fillWidth: true; Layout.preferredHeight: 30; view: arr }
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             ArrangementView { id: arr; anchors.fill: parent }
+            TrackLevels { view: arr; anchors.left: parent.left; width: arr.leftMargin; anchors.top: parent.top; anchors.topMargin: arr.topMargin; anchors.bottom: parent.bottom }
             CanvasScrollBar { id: vbar; canvas: arr; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: arr.topMargin }
             Playhead { canvas: arr; from: arr.topMargin - 11 }
             StudioDropArea {
@@ -85,6 +88,7 @@ Rectangle {
                 onItemsDropped: (items, x, y) => arr.dropItems(items, x, y)
             }
         }
+        ClipBar { Layout.fillWidth: true; canvas: arr }
         CanvasFooter { Layout.fillWidth: true; canvas: arr }
     }
 }

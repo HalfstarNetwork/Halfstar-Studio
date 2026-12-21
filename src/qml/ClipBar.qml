@@ -1,0 +1,87 @@
+// Settings of the picked clips, under the arrangement
+import QtQuick
+import QtQuick.Controls.Basic as T
+import QtQuick.Layouts
+import Halfstar.Core
+
+Rectangle {
+    id: bar
+    property var canvas
+    implicitHeight: 52
+    color: Theme.panel
+    Rectangle { width: parent.width; height: 1; color: Theme.border }
+
+    Text {
+        anchors.verticalCenter: parent.verticalCenter
+        x: 14
+        width: parent.width - 28
+        visible: Clips.count === 0
+        elide: Text.ElideRight
+        text: "Click a clip to see its settings  ·  Shift+click or the arrow tool: several  ·  Ctrl+drag: copy  ·  Ctrl+C / Ctrl+V  ·  M: mute  ·  S: split at the playhead"
+        color: Theme.textDim
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.fontSize - 0.5
+    }
+    RowLayout {
+        visible: Clips.count > 0
+        anchors.fill: parent
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        spacing: 10
+        // colour
+        Rectangle {
+            implicitWidth: 26; implicitHeight: 26; radius: 4
+            color: Clips.color
+            border.width: 1
+            border.color: Qt.rgba(0, 0, 0, 0.3)
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: swatches.open() }
+            T.Popup {
+                id: swatches
+                y: -height - 6
+                padding: 8
+                background: MenuSurface {}
+                contentItem: Column {
+                    spacing: 6
+                    Grid {
+                        columns: 6; spacing: 4
+                        Repeater {
+                            model: Clips.palette
+                            Rectangle {
+                                width: 24; height: 24; radius: 4; color: modelData
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Clips.setColor(modelData); swatches.close() } }
+                            }
+                        }
+                    }
+                    HButton { text: "Same as the track"; flat: true; onClicked: { Clips.setColor(""); swatches.close() } }
+                }
+            }
+        }
+        ColumnLayout {
+            spacing: 1
+            HTextField {
+                visible: Clips.count === 1 && Clips.type !== "automation"
+                implicitWidth: 150; implicitHeight: 24
+                text: Clips.name
+                onEditingFinished: { Clips.name = text; bar.canvas.forceActiveFocus() }
+            }
+            Text { visible: Clips.count > 1; text: Clips.count + " clips"; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
+            Text { visible: Clips.count === 1; text: Clips.place; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 2 }
+        }
+        Rectangle { implicitWidth: 1; Layout.fillHeight: true; Layout.topMargin: 10; Layout.bottomMargin: 10; color: Theme.border }
+
+        ValueBox { visible: Clips.type === "notes"; label: "Transpose"; value: Clips.transpose; from: -48; to: 48; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("transpose", v, done) }
+        ValueBox { visible: Clips.type === "audio"; label: "Gain"; value: Clips.gain; from: -60; to: 12; step: 0.5; decimals: 1; signed: true; suffix: " dB"; onEdited: (v, done) => Clips.set("gain", v, done) }
+        ValueBox { visible: Clips.type === "audio"; label: "Pitch"; value: Clips.pitch; from: -24; to: 24; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("pitch", v, done) }
+        ValueBox { visible: Clips.type === "audio"; label: "Fade in"; value: Clips.fadeIn; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeIn", v, done) }
+        ValueBox { visible: Clips.type === "audio"; label: "Fade out"; value: Clips.fadeOut; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeOut", v, done) }
+        HCheckBox { visible: Clips.type === "audio"; text: "Follow tempo"; checked: Clips.tempoSync; onToggled: Clips.tempoSync = checked }
+
+        HButton { visible: Clips.type === "notes" && Clips.count === 1; iconName: "piano"; text: "Edit notes"; onClicked: Clips.open() }
+        HButton { visible: Clips.linked; iconName: "link"; text: "Make unique"; onClicked: Clips.makeUnique() }
+        Item { Layout.fillWidth: true }
+        HIconButton { iconName: "mute"; checkable: true; checked: Clips.muted; tip: "Mute (M)"; onClicked: Clips.muted = checked }
+        HIconButton { iconName: "scissors"; tip: "Split at the playhead (S)"; onClicked: bar.canvas.splitAtPlayhead() }
+        HIconButton { iconName: "copy"; tip: "Duplicate (Ctrl+D)"; onClicked: bar.canvas.duplicateSelected(true) }
+        HIconButton { iconName: "trash"; tip: "Delete (Del)"; onClicked: bar.canvas.deleteSelected() }
+    }
+}

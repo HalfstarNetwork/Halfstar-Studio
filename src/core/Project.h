@@ -100,14 +100,18 @@ struct Clip {
     int length = TICKS_PER_BAR;
     int offset = 0;         // ticks skipped at the start of the source
     QString name;           // optional label
+    QColor color;           // invalid: the colour of the track
+    bool muted = false;
     // Notes
     int patternId = -1;
+    int transpose = 0;      // semitones, on top of the (possibly shared) pattern
     // Audio
     QString audioPath;
     bool tempoSync = true;  // stretch to the project tempo
     double sourceBpm = 0;   // original tempo of the loop
     float gain = 1.f;
     float pitch = 0.f;      // semitones
+    int fadeIn = 0, fadeOut = 0; // ticks
     // Automation
     QString paramId;
     std::vector<AutoPoint> points;

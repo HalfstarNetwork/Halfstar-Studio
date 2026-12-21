@@ -448,6 +448,11 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         j["id"] = c.id; j["type"] = int(c.type); j["track"] = c.track; j["start"] = c.start;
         j["length"] = c.length; j["offset"] = c.offset;
         if (!c.name.isEmpty()) j["name"] = c.name;
+        if (c.color.isValid()) j["color"] = c.color.name();
+        if (c.muted) j["muted"] = true;
+        if (c.transpose) j["transpose"] = c.transpose;
+        if (c.fadeIn) j["fadeIn"] = c.fadeIn;
+        if (c.fadeOut) j["fadeOut"] = c.fadeOut;
         switch (c.type) {
         case ClipType::Notes: j["pattern"] = c.patternId; break;
         case ClipType::Audio:
@@ -504,6 +509,11 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.start = j["start"].toInt(); c.length = std::max(1, j["length"].toInt());
     c.offset = j["offset"].toInt();
     c.name = j["name"].toString();
+    if (j.contains("color")) c.color = QColor(j["color"].toString());
+    c.muted = j["muted"].toBool();
+    c.transpose = std::clamp(j["transpose"].toInt(), -48, 48);
+    c.fadeIn = std::max(0, j["fadeIn"].toInt());
+    c.fadeOut = std::max(0, j["fadeOut"].toInt());
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
     c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
     c.paramId = j["param"].toString();

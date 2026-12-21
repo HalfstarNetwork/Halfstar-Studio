@@ -131,6 +131,9 @@ private:
         std::vector<float> sent;
         std::atomic<float> reduction { 0.f };
     };
+    // Notes of clips being heard, with the tick where they end
+    struct SoundingNote { int track, key, tag; double off; };
+    std::vector<SoundingNote> m_sounding;
     struct LiveEvent { int track; int key; float vel; bool on; };
 
     void renderBlock(float* outL, float* outR, int n, bool realtime);

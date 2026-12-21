@@ -1,4 +1,5 @@
 #include "Arranging.h"
+#include "ClipEditing.h"
 #include "App.h"
 #include "PluginManager.h"
 
@@ -37,25 +38,9 @@ SectionRange sectionAt(const Project& p, int tick) {
 // Time ranges
 // ---------------------------------------------------------------------------
 void splitAt(Project& p, int tick) {
-    const size_t count = p.clips.size();
-    for (size_t i = 0; i < count; ++i) {
-        if (tick <= p.clips[i].start || tick >= p.clips[i].start + p.clips[i].length) continue;
-        Clip right = p.clips[i];
-        Clip& left = p.clips[i];
-        const int cut = tick - left.start;
-        right.id = p.newId();
-        right.start = tick;
-        right.length = left.length - cut;
-        right.offset = left.offset + cut;
-        if (left.type == ClipType::Automation) {
-            // each side keeps its own points
-            std::vector<AutoPoint> l, r;
-            for (const auto& pt : left.points) (pt.tick < left.offset + cut ? l : r).push_back(pt);
-            left.points = l;
-            right.points = r;
-        }
-        p.clips.push_back(right);
-    }
+    std::vector<int> ids;
+    for (const auto& c : p.clips) ids.push_back(c.id);
+    for (const int id : ids) clips::split(p, id, tick);
 }
 
 static void shiftFrom(Project& p, int tick, int delta) {

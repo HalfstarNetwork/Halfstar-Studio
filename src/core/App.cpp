@@ -60,16 +60,23 @@ void App::selectTrack(int id) {
 }
 
 void App::selectClip(int id) {
-    if (m_selectedClip == id) return;
-    m_selectedClip = id;
-    emit clipSelected(id);
+    selectClips(id ? std::set<int> { id } : std::set<int> {}, id);
+}
+
+void App::selectClips(const std::set<int>& ids, int current) {
+    if (!ids.count(current)) current = ids.empty() ? 0 : *ids.begin();
+    if (m_selectedClip == current && m_selectedClips == ids) return;
+    m_selectedClip = current;
+    m_selectedClips = ids;
+    emit clipSelected(current);
 }
 
 void App::fixSelection() {
     auto g = m_project.lock();
     if (!m_project.track(m_selectedTrack))
         m_selectedTrack = m_project.tracks.empty() ? MASTER_ID : m_project.tracks.front().id;
-    if (m_selectedClip && !m_project.clip(m_selectedClip)) m_selectedClip = 0;
+    std::erase_if(m_selectedClips, [this](int id) { return !m_project.clip(id); });
+    if (m_selectedClip && !m_project.clip(m_selectedClip)) m_selectedClip = m_selectedClips.empty() ? 0 : *m_selectedClips.begin();
 }
 
 int App::clipForSection(int trackId, bool create) {
@@ -193,6 +200,7 @@ void App::newProject(const QString& templateId) {
     m_engine->setRecordingsDir(QString());
     m_selectedTrack = -1;
     m_selectedClip = 0;
+    m_selectedClips.clear();
     fixSelection();
     m_engine->setPosition(m_project.loopStart);
     notifyChanged(true);
@@ -217,6 +225,7 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
     ProjectStore::addRecent(path);
     m_selectedTrack = -1;
     m_selectedClip = 0;
+    m_selectedClips.clear();
     fixSelection();
     m_engine->setPosition(m_project.loopStart);
     notifyChanged(true);

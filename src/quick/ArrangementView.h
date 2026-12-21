@@ -4,6 +4,7 @@
 // Track headers are pinned on the left, the ruler at the top.
 #include "CanvasItem.h"
 #include "TrackReorder.h"
+#include "core/ClipEditing.h"
 #include "core/Project.h"
 
 #include <functional>
@@ -30,6 +31,7 @@ public:
     static constexpr int RULER_H = SECTION_H + 28;
     // Heights follow the vertical zoom
     double laneScale = 1.0;
+    static constexpr int FADER_MIN_H = 48;  // tracks at least this high show their fader
     int laneH() const { return int(std::round(52 * laneScale)); }
     int autoH() const { return int(std::round(46 * laneScale)); }
     double pxPerTick = 0.12;
@@ -40,7 +42,7 @@ public:
     struct Row { int track; QString param; double y; int h; };
     void rebuildRows();
 
-    enum class Tool { Pencil, Scissors, Eraser };
+    enum class Tool { Select, Pencil, Scissors, Eraser };
     int toolIndex() const { return int(m_tool); }
     void setTool(int t);
     int snapTicks() const { return m_snap; }
@@ -65,6 +67,17 @@ public:
     Q_INVOKABLE void addSection(int tick, const QString& name);
     Q_INVOKABLE void duplicateSection();
 
+    // Edits of the picked clips (toolbar, menus, keys)
+    Q_INVOKABLE void duplicateSelected(bool linked);
+    Q_INVOKABLE void deleteSelected();
+    Q_INVOKABLE void copySelected(bool cut);
+    Q_INVOKABLE void paste();
+    Q_INVOKABLE void splitAtPlayhead();
+    Q_INVOKABLE void toggleMute();
+    Q_INVOKABLE void selectAll();
+    void nudge(int ticks);
+    const std::vector<Row>& rows() const { return m_rows; }
+
 signals:
     void toolChanged();
     void snapChanged();
@@ -87,25 +100,24 @@ protected:
     void keyPressEvent(QKeyEvent*) override;
 
 private:
-    enum class Drag { None, Move, Resize, Seek, Loop, AutoPoint };
+    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint };
     void syncLooping();
     void followPlayhead();
     bool m_follow = true;
     int rowAt(double y) const;
     int rowOfClip(const Clip& c) const;
-    int clipAt(const QPointF& p, bool* nearRight = nullptr) const;
+    int clipAt(const QPointF& p, bool* nearRight = nullptr, bool* nearLeft = nullptr) const;
+    int fadeHandleAt(const Clip& c, const QPointF& pt) const;
     QRectF clipRect(const Clip& c) const;
     int sourceLengthTicks(const Clip& c) const;
     void drawClip(QPainter& p, const ArrangementStyle& style, const Clip& c, bool selected, const QRect& vis);
-    QRectF toggleRect(const Row& row, int which, double x) const { return QRectF(x + HEADER_W - 49 + which * 21, row.y + (row.h - 18) / 2.0, 19, 17); } // 0 = mute, 1 = solo
+    QRectF toggleRect(const Row& row, int which, double x) const { return QRectF(x + HEADER_W - 49 + which * 21, row.y + (row.h >= FADER_MIN_H ? 7.0 : (row.h - 18) / 2.0), 19, 17); } // 0 = mute, 1 = solo
     void drawSections(QPainter& p, const QRect& vis);
     void sectionContextMenu(int tick, const QPoint& globalPos);
     void fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick);
     void editTime(const QString& label, const std::function<void(Project&)>& fn);
     void drawHeader(QPainter& p, const ArrangementStyle& style, const Row& row, double x);
-    void splitClip(int clipId, int tick);
-    void duplicateSelected(bool linked);
-    void deleteSelected();
+    void editSelection(const QString& label, const std::function<clips::Ids(Project&, const clips::Ids&)>& fn);
     void addAutomationLane(int trackId, const QPoint& globalPos);
     std::vector<Row> m_rows;
     std::vector<TrackReorder::Slot> trackPlaces() const;
@@ -122,6 +134,11 @@ private:
     int m_dragPoint = -1;
     QPointF m_pressPos;
     Clip m_orig;
+    std::vector<Clip> m_origs;       // every clip being dragged, as it was
+    std::set<int> m_bandStart;
+    QPointF m_bandPos;
+    int m_hoverClip = -1;
+    clips::Clipboard m_clipboard;
     int m_loopAnchor = 0;
     bool m_changed = false;
 };

@@ -11,6 +11,7 @@ set(HALFSTAR_SOURCES
     tests/PluginSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
+    core/ClipEditing.cpp
     core/Section.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
@@ -35,6 +36,8 @@ set(HALFSTAR_SOURCES
     quick/SequencerView.cpp
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
+    quick/ArrangementExtras.cpp
+    quick/ClipController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/Browser.cpp

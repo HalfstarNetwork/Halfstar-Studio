@@ -150,6 +150,15 @@ int ArrangementView::rowAt(double y) const {
     return -1;
 }
 
+// 1 = fade in, 2 = fade out, 0 = none
+int ArrangementView::fadeHandleAt(const Clip& c, const QPointF& pt) const {
+    const QRectF r = clipRect(c);
+    if (!r.isValid() || r.width() < 24 || std::abs(pt.y() - (r.top() + ClipPainter::BAND_H + 4)) > 7) return 0;
+    if (std::abs(pt.x() - (r.left() + std::max(c.fadeIn * pxPerTick, 4.0))) < 7) return 1;
+    if (std::abs(pt.x() - (r.right() - std::max(c.fadeOut * pxPerTick, 4.0))) < 7) return 2;
+    return 0;
+}
+
 int ArrangementView::rowOfClip(const Clip& c) const {
     for (size_t i = 0; i < m_rows.size(); ++i) {
         const Row& r = m_rows[i];
@@ -173,11 +182,12 @@ int ArrangementView::sourceLengthTicks(const Clip& c) const {
     return int(s->seconds() * bpm / 60.0 * PPQ);
 }
 
-int ArrangementView::clipAt(const QPointF& pt, bool* nearRight) const {
+int ArrangementView::clipAt(const QPointF& pt, bool* nearRight, bool* nearLeft) const {
     auto& p = App::get().project();
     for (int i = int(p.clips.size()) - 1; i >= 0; --i) {
         const QRectF r = clipRect(p.clips[size_t(i)]);
         if (r.isValid() && r.contains(pt)) {
+            if (nearLeft) *nearLeft = pt.x() < r.left() + std::min(6.0, r.width() / 4);
             if (nearRight) *nearRight = pt.x() > r.right() - std::min(8.0, r.width() / 3);
             return p.clips[size_t(i)].id;
         }
@@ -191,27 +201,30 @@ void ArrangementView::drawClip(QPainter& p, const ArrangementStyle& style, const
     if (!exact.isValid()) return;
     const QRectF r(std::round(exact.left()), exact.top(), std::max(3.0, std::round(exact.right()) - std::round(exact.left())), exact.height());
     const Track* tr = pr.track(c.track);
-    const auto colors = style.clip(tr && tr->color.isValid() ? tr->color : Theme::c().accent, tr && tr->muted);
+    const auto colors = style.clip(c.color.isValid() ? c.color : tr && tr->color.isValid() ? tr->color : Theme::c().accent, c.muted || (tr && tr->muted));
     ClipPainter painter(p, style, pxPerTick, [this](double tick) { return xOf(tick); });
     QString title;
     switch (c.type) {
     case ClipType::Notes: {
         title = c.name.isEmpty() ? (tr ? tr->name : QString()) : c.name;
         if (const int links = pr.linkedCount(c.patternId); links > 1) title += QStringLiteral("  ⟳%1").arg(links);
+        if (c.transpose) title += QStringLiteral("  %1%2 st").arg(c.transpose > 0 ? QStringLiteral("+") : QString()).arg(c.transpose);
         break;
     }
-    case ClipType::Audio: title = QFileInfo(c.audioPath).completeBaseName(); break;
+    case ClipType::Audio: title = c.name.isEmpty() ? QFileInfo(c.audioPath).completeBaseName() : c.name; break;
     case ClipType::Automation: {
         const ParamRef ref = resolveParam(pr, c.paramId);
         title = ref.valid() ? ref.info.name : c.paramId;
         break;
     }
     }
+    if (c.muted) title.prepend(QStringLiteral("(muted) "));
     painter.frame(r, colors, title, selected, scrollX + HEADER_W + 5.0);
     if (c.type == ClipType::Notes) {
         if (const Pattern* pat = pr.pattern(c.patternId)) painter.notes(r, colors, c, *pat);
     } else if (c.type == ClipType::Audio) {
         if (const SamplePtr sample = SampleCache::instance().get(c.audioPath)) painter.audio(r, colors, c, sample->peaks, sourceLengthTicks(c), vis);
+        painter.fades(r, colors, c, selected || c.id == m_hoverClip);
     } else {
         painter.automation(r, colors, c);
     }
@@ -248,10 +261,12 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     const double left = hx + 35, room = HEADER_W - 35 - 56;
     p.setFont(Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Medium));
     p.setPen(tr->muted ? t.textDim : t.text);
-    p.drawText(QRectF(left, r.top() + 6, room, 17), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(tr->name, Qt::ElideRight, int(room)));
+    const bool fader = row.h >= FADER_MIN_H, kind = !fader ? row.h >= 38 : row.h >= 68;   // what fits (the fader is drawn by TrackLevels)
+    const double nameY = kind || fader ? r.top() + (fader ? 7 : 5) : r.top() + (row.h - 18) / 2.0;
+    p.drawText(QRectF(left, nameY, room, 17), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(tr->name, Qt::ElideRight, int(room)));
     p.setFont(Theme::uiFont(7.5));
     p.setPen(t.textDim);
-    p.drawText(QRectF(left, r.top() + 23, room, 15), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(trackKindLabel(*tr), Qt::ElideRight, int(room)));
+    if (kind) p.drawText(QRectF(left, nameY + 17, room, 15), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(trackKindLabel(*tr), Qt::ElideRight, int(room)));
     // M and S buttons
     const QString labels[] = { QStringLiteral("M"), QStringLiteral("S") };
     const bool states[] = { tr->muted, tr->solo };
@@ -293,12 +308,20 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     // Clips
     for (auto& c : pr.clips) {
         const QRectF r = clipRect(c);
-        if (r.isValid() && r.intersects(vis)) drawClip(p, style, c, c.id == a.selectedClip(), vis);
+        if (r.isValid() && r.intersects(vis)) drawClip(p, style, c, a.selectedClips().count(c.id) > 0, vis);
     }
     // What the loop leaves out steps back a little
     if (pr.looping) {
         crisp::fill(p, QRectF(HEADER_W, RULER_H, std::max(0.0, xOf(pr.loopStart) - HEADER_W), ch()), style.outside);
         crisp::fill(p, QRectF(xOf(pr.loopEnd), RULER_H, cw(), ch()), style.outside);
+    }
+
+    if (m_drag == Drag::Band) {
+        const QRectF box = QRectF(m_pressPos, m_bandPos).normalized();
+        crisp::fill(p, box, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 38));
+        p.setPen(QPen(t.accent, 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(box);
     }
 
     // Ruler (pinned to the top): the loop section is a tinted range with a handle at each end
@@ -487,50 +510,80 @@ void ArrangementView::showSectionMenu() {
     m.exec(QCursor::pos());
 }
 
-void ArrangementView::splitClip(int clipId, int tick) {
-    auto& pr = App::get().project();
-    Clip* c = pr.clip(clipId);
-    if (!c || tick <= c->start || tick >= c->start + c->length) return;
-    Clip right = *c;
-    right.id = pr.newId();
-    const int cut = tick - c->start;
-    right.start = tick;
-    right.length = c->length - cut;
-    right.offset = c->offset + cut;
-    if (c->type == ClipType::Automation) {
-        right.points.clear();
-        std::vector<AutoPoint> left;
-        for (auto& p : c->points) (p.tick < c->offset + cut ? left : right.points).push_back(p);
-        c->points = left;
-    }
-    c->length = cut;
-    pr.clips.push_back(right);
+// Runs an edit on the picked clips; it may return others to pick
+void ArrangementView::editSelection(const QString& label, const std::function<clips::Ids(Project&, const clips::Ids&)>& fn) {
+    auto& a = App::get();
+    const clips::Ids ids = a.selectedClips();
+    if (ids.empty()) return;
+    clips::Ids now;
+    { auto g = a.project().lock(); now = fn(a.project(), ids); }
+    a.selectClips(now);
+    a.notifyChanged(true);
+    a.commit(label);
 }
 
 void ArrangementView::duplicateSelected(bool linked) {
-    auto& a = App::get();
-    int id;
-    {
-        auto g = a.project().lock();
-        Clip* c = a.project().clip(a.selectedClip());
-        if (!c) return;
-        id = a.project().duplicateClip(c->id, c->start + c->length, linked).id;
-    }
-    a.selectClip(id);
-    a.notifyChanged(true);
-    a.commit(linked ? QStringLiteral("Duplicate clip (linked)") : QStringLiteral("Duplicate clip"));
+    editSelection(linked ? QStringLiteral("Duplicate clips (linked)") : QStringLiteral("Duplicate clips"), [linked](Project& p, const clips::Ids& ids) {
+        const auto [from, to] = clips::range(p, ids);
+        return clips::duplicate(p, ids, to - from, linked);
+    });
 }
 
 void ArrangementView::deleteSelected() {
+    editSelection(QStringLiteral("Delete clips"), [](Project& p, const clips::Ids& ids) { clips::remove(p, ids); return clips::Ids {}; });
+}
+
+void ArrangementView::copySelected(bool cut) {
     auto& a = App::get();
-    {
-        auto g = a.project().lock();
-        if (!a.project().clip(a.selectedClip())) return;
-        a.project().removeClip(a.selectedClip());
-    }
-    a.selectClip(0);
+    if (a.selectedClips().empty()) return;
+    { auto g = a.project().lock(); m_clipboard = clips::copy(a.project(), a.selectedClips()); }
+    emit a.statusMessage(QStringLiteral("%1 %2. Ctrl+V pastes at the playhead.").arg(m_clipboard.clips.size()).arg(m_clipboard.clips.size() > 1 ? "clips copied" : "clip copied"));
+    if (cut) deleteSelected();
+}
+
+void ArrangementView::paste() {
+    auto& a = App::get();
+    if (m_clipboard.clips.empty()) return;
+    const int at = std::max(0, snap(a.engine().positionTicks() + 1));
+    clips::Ids ids;
+    { auto g = a.project().lock(); ids = clips::paste(a.project(), m_clipboard, at); }
+    if (ids.empty()) return;
+    a.selectClips(ids);
     a.notifyChanged(true);
-    a.commit(QStringLiteral("Delete clip"));
+    a.commit(QStringLiteral("Paste clips"));
+}
+
+void ArrangementView::splitAtPlayhead() {
+    const int at = int(App::get().engine().positionTicks());
+    editSelection(QStringLiteral("Split clips"), [at](Project& p, const clips::Ids& ids) {
+        clips::Ids out = ids;
+        for (const int id : ids) if (const int right = clips::split(p, id, at)) out.insert(right);
+        return out;
+    });
+}
+
+void ArrangementView::nudge(int ticks) {
+    editSelection(QStringLiteral("Move clips"), [ticks](Project& p, const clips::Ids& ids) {
+        std::vector<Clip> from;
+        for (const int id : ids) if (const Clip* c = p.clip(id)) from.push_back(*c);
+        clips::move(p, from, ticks, 0);
+        return ids;
+    });
+}
+
+void ArrangementView::toggleMute() {
+    editSelection(QStringLiteral("Mute clips"), [](Project& p, const clips::Ids& ids) {
+        const bool on = std::any_of(ids.begin(), ids.end(), [&](int id) { const Clip* c = p.clip(id); return c && !c->muted; });
+        for (const int id : ids) if (Clip* c = p.clip(id)) c->muted = on;
+        return ids;
+    });
+}
+
+void ArrangementView::selectAll() {
+    auto& a = App::get();
+    clips::Ids ids;
+    { auto g = a.project().lock(); for (const auto& c : a.project().clips) ids.insert(c.id); }
+    a.selectClips(ids);
 }
 
 void ArrangementView::canvasPress(QMouseEvent* e) {
@@ -622,8 +675,8 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
 
     auto g = a.project().lock();
     Project& pr = a.project();
-    bool nearRight = false;
-    int id = clipAt(pt, &nearRight);
+    bool nearRight = false, nearLeft = false;
+    int id = clipAt(pt, &nearRight, &nearLeft);
     const auto tool = m_tool;
     if (e->button() != Qt::LeftButton) return;
 
@@ -637,7 +690,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     }
     if (tool == Tool::Scissors) {
         if (id >= 0) {
-            splitClip(id, snap(tickAt(pt.x())));
+            clips::split(pr, id, snap(tickAt(pt.x())));
             g.unlock();
             a.notifyChanged(true);
             a.commit(QStringLiteral("Split clip"));
@@ -645,8 +698,27 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         return;
     }
 
+    // Empty space: the Select tool, or Ctrl / Shift with the pencil, draws a selection box
+    const bool more = e->modifiers() & Qt::ShiftModifier;
+    if (id < 0 && (tool == Tool::Select || rowIdx < 0 || (e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)))) {
+        g.unlock();
+        m_drag = Drag::Band;
+        m_bandStart = more ? a.selectedClips() : std::set<int> {};
+        m_bandPos = pt;
+        a.selectClips(m_bandStart);
+        update();
+        return;
+    }
+    if (id >= 0 && more && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+        // Shift+click: adds a clip to the selection, or takes it out
+        g.unlock();
+        std::set<int> ids = a.selectedClips();
+        if (!ids.erase(id)) ids.insert(id);
+        a.selectClips(ids, id);
+        return;
+    }
+
     if (id < 0) {
-        if (rowIdx < 0) return;
         const Row row = m_rows[size_t(rowIdx)];
         const Track* tr = pr.track(row.track);
         if (!tr) return;
@@ -678,12 +750,21 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     }
     Clip* c = pr.clip(id);
     if (!c) return;
-    // Ctrl/Alt + drag: drag a linked copy
+    // A clip of the selection takes the others along
+    std::set<int> picked = !m_changed && a.selectedClips().count(id) ? a.selectedClips() : std::set<int> { id };
+    // Ctrl/Alt + drag: drag linked copies
     if (!m_changed && (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
-        c = &pr.duplicateClip(id, c->start, !(e->modifiers() & Qt::ShiftModifier));
-        id = c->id;
+        const bool linked = !(e->modifiers() & Qt::ShiftModifier);
+        const int track = c->track, start = c->start, pattern = c->patternId;
+        picked = clips::duplicate(pr, picked, 0, linked);
+        for (const int copy : picked) if (const Clip* k = pr.clip(copy); k && k->track == track && k->start == start && (!linked || k->patternId == pattern)) id = copy;
+        if (!picked.count(id)) id = *picked.begin();
+        c = pr.clip(id);
         m_changed = true;
+        nearLeft = nearRight = false;
     }
+    m_origs.clear();
+    for (const int k : picked) if (const Clip* other = pr.clip(k)) m_origs.push_back(*other);
     m_dragClip = id;
     m_orig = *c;
 
@@ -712,11 +793,12 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         update();
         return;
     }
-    m_drag = nearRight ? Drag::Resize : Drag::Move;
+    m_drag = nearRight ? Drag::Resize : nearLeft ? Drag::Trim : Drag::Move;
+    if (c->type == ClipType::Audio && !m_changed) if (const int f = fadeHandleAt(*c, pt)) m_drag = f == 1 ? Drag::FadeIn : Drag::FadeOut;
     const int track = c->track;
     g.unlock();
     a.selectTrack(track);
-    a.selectClip(id);
+    a.selectClips(picked, id);
     update();
 }
 
@@ -733,15 +815,26 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
         if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
         auto g = a.project().lock();
-        bool nr = false;
-        const int id = clipAt(pt, &nr);
+        bool nr = false, nl = false;
+        const int id = clipAt(pt, &nr, &nl);
+        if (id != m_hoverClip) { m_hoverClip = id; update(); }
+        if (const Clip* c = id >= 0 ? a.project().clip(id) : nullptr; c && c->type == ClipType::Audio && fadeHandleAt(*c, pt)) { setCursor(Qt::PointingHandCursor); return; }
         if (pt.y() < scrollY + RULER_H) setCursor(Qt::PointingHandCursor);
-        else setCursor(id >= 0 ? (nr ? Qt::SizeHorCursor : (m_tool == Tool::Scissors ? Qt::IBeamCursor : Qt::OpenHandCursor))
+        else setCursor(id >= 0 ? (nr || (nl && m_tool != Tool::Scissors) ? Qt::SizeHorCursor : (m_tool == Tool::Scissors ? Qt::IBeamCursor : Qt::OpenHandCursor))
                                : Qt::ArrowCursor);
         return;
     }
     if (m_drag == Drag::Seek) {
         a.engine().setPosition(std::max(0, snap(tickAt(pt.x()))));
+        update();
+        return;
+    }
+    if (m_drag == Drag::Band) {
+        m_bandPos = pt;
+        const QRectF box = QRectF(m_pressPos, m_bandPos).normalized();
+        std::set<int> ids = m_bandStart;
+        { auto g = a.project().lock(); for (const auto& c : a.project().clips) if (const QRectF r = clipRect(c); r.isValid() && r.intersects(box)) ids.insert(c.id); }
+        a.selectClips(ids);
         update();
         return;
     }
@@ -761,19 +854,32 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
     if (!c) return;
     const int dt = int(tickAt(pt.x()) - tickAt(m_pressPos.x()));
     if (m_drag == Drag::Move) {
-        c->start = std::max(0, snap(m_orig.start + dt + snapTicks() / 2));
-        // Note and audio clips can move to another track of the same kind
+        // All the picked clips move together, onto other tracks of the same kind too
+        const int by = std::max(0, snap(m_orig.start + dt + snapTicks() / 2)) - m_orig.start;
         const int row = rowAt(pt.y());
-        if (row >= 0 && c->type != ClipType::Automation) {
-            const Row& target = m_rows[size_t(row)];
-            const Track* tt = a.project().track(target.track);
-            if (target.param.isEmpty() && tt &&
-                ((c->type == ClipType::Notes && tt->isInstrument()) || (c->type == ClipType::Audio && tt->kind == TrackKind::Audio)))
-                c->track = target.track;
-        }
+        const int rows = row >= 0 ? a.project().trackIndex(m_rows[size_t(row)].track) - a.project().trackIndex(m_orig.track) : 0;
+        clips::move(a.project(), m_origs, std::abs(dt) * pxPerTick < 4 ? 0 : by, rows);
     } else if (m_drag == Drag::Resize) {
-        const int end = snap(m_orig.start + m_orig.length + dt + snapTicks() / 2);
-        c->length = std::max(snapTicks(), end - c->start);
+        const int by = snap(m_orig.start + m_orig.length + dt + snapTicks() / 2) - m_orig.start - m_orig.length;
+        for (const Clip& o : m_origs) if (Clip* k = a.project().clip(o.id)) k->length = std::max(std::min(o.length, snapTicks()), o.length + by);
+    } else if (m_drag == Drag::Trim) {
+        // The left edge moves, what is heard stays where it is
+        const int by = snap(m_orig.start + dt + snapTicks() / 2) - m_orig.start;
+        for (const Clip& o : m_origs) {
+            Clip* k = a.project().clip(o.id);
+            if (!k) continue;
+            int d = std::clamp(by, -o.start, std::max(0, o.length - TICKS_PER_STEP));
+            const Pattern* pat = o.type == ClipType::Notes ? a.project().pattern(o.patternId) : nullptr;
+            const int period = pat ? std::max(TICKS_PER_STEP, pat->length) : 0;
+            if (!period) d = std::max(d, -o.offset);     // nothing before the beginning of a sound
+            k->start = o.start + d;
+            k->length = o.length - d;
+            k->offset = period ? ((o.offset + d) % period + period) % period : o.offset + d;
+        }
+    } else if (m_drag == Drag::FadeIn || m_drag == Drag::FadeOut) {
+        const int at = std::clamp(int(tickAt(pt.x())) - c->start, 0, c->length);
+        if (m_drag == Drag::FadeIn) c->fadeIn = std::min(at, c->length - c->fadeOut);
+        else c->fadeOut = std::min(c->length - at, c->length - c->fadeIn);
     } else if (m_drag == Drag::AutoPoint && m_dragPoint >= 0 && m_dragPoint < int(c->points.size())) {
         const QRectF r = clipRect(*c);
         auto& ap = c->points[size_t(m_dragPoint)];
@@ -794,6 +900,7 @@ void ArrangementView::canvasRelease(QMouseEvent*) {
         update();
         return;
     }
+    if (m_drag == Drag::Band) update();
     if (m_changed) {
         a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::Loop);
         a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : QStringLiteral("Arrangement"));
@@ -912,8 +1019,14 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         id = clipAt(pt);
         if (Clip* c = a.project().clip(id)) { type = c->type; links = c->type == ClipType::Notes ? a.project().linkedCount(c->patternId) : 1; }
     }
-    if (id < 0) return;
-    a.selectClip(id);
+    if (id < 0) {
+        QMenu m;
+        m.addAction(QStringLiteral("Paste at the playhead\tCtrl+V"), this, [this] { paste(); })->setEnabled(!m_clipboard.clips.empty());
+        m.addAction(QStringLiteral("Select all\tCtrl+A"), this, [this] { selectAll(); });
+        m.exec(gpos);
+        return;
+    }
+    if (!a.selectedClips().count(id)) a.selectClip(id);
     QMenu m;
     if (type == ClipType::Notes) {
         m.addAction(Icons::get(Icons::Id::Piano), QStringLiteral("Open in piano roll"), this, [id] { App::get().openPianoRoll(id); });
@@ -944,6 +1057,12 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         emit a.projectChanged();
         a.commit(QStringLiteral("Loop section"));
     });
+    m.addAction(QStringLiteral("Mute / unmute\tM"), this, [this] { toggleMute(); });
+    m.addAction(QStringLiteral("Split at the playhead\tS"), this, [this] { splitAtPlayhead(); });
+    m.addSeparator();
+    m.addAction(QStringLiteral("Cut\tCtrl+X"), this, [this] { copySelected(true); });
+    m.addAction(QStringLiteral("Copy\tCtrl+C"), this, [this] { copySelected(false); });
+    m.addAction(QStringLiteral("Paste at the playhead\tCtrl+V"), this, [this] { paste(); })->setEnabled(!m_clipboard.clips.empty());
     m.addSeparator();
     m.addAction(Icons::get(Icons::Id::Trash), QStringLiteral("Delete\tDel"), this, [this] { deleteSelected(); });
     m.exec(gpos);
@@ -998,9 +1117,25 @@ void ArrangementView::dropFiles(const QStringList& urls, qreal vx, qreal vy) {
 
 void ArrangementView::keyPressEvent(QKeyEvent* e) {
     if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) { deleteSelected(); return; }
-    if ((e->modifiers() & Qt::ControlModifier) && e->key() == Qt::Key_D) {
-        duplicateSelected(!(e->modifiers() & Qt::ShiftModifier));
-        return;
+    if (e->modifiers() & Qt::ControlModifier) {
+        switch (e->key()) {
+        case Qt::Key_D: duplicateSelected(!(e->modifiers() & Qt::ShiftModifier)); return;
+        case Qt::Key_A: selectAll(); return;
+        case Qt::Key_C: copySelected(false); return;
+        case Qt::Key_X: copySelected(true); return;
+        case Qt::Key_V: paste(); return;
+        default: break;
+        }
+    } else if (!(e->modifiers() & Qt::AltModifier)) {
+        switch (e->key()) {
+        case Qt::Key_Left: nudge(-m_snap); return;
+        case Qt::Key_Right: nudge(m_snap); return;
+        case Qt::Key_M: toggleMute(); return;
+        case Qt::Key_S: splitAtPlayhead(); return;
+        case Qt::Key_Escape: App::get().selectClip(0); return;
+        case Qt::Key_1: case Qt::Key_2: case Qt::Key_3: case Qt::Key_4: setTool(e->key() - Qt::Key_1); return;
+        default: break;
+        }
     }
     CanvasItem::keyPressEvent(e);
 }

@@ -8,6 +8,7 @@
 #include <QObject>
 #include <QString>
 #include <memory>
+#include <set>
 #include <vector>
 
 namespace halfstar {
@@ -30,6 +31,9 @@ public:
     // selected track on the loop section, whatever is picked here.
     int selectedClip() const { return m_selectedClip; }
     void selectClip(int id);
+    // Several clips can be picked; selectedClip() is the last one clicked
+    const std::set<int>& selectedClips() const { return m_selectedClips; }
+    void selectClips(const std::set<int>& ids, int current = 0);
     // Asks the main window to show a track's instrument / the piano roll, moved over a clip
     void openInstrument(int trackId) { selectTrack(trackId); emit instrumentRequested(trackId); }
     void openPianoRoll(int clipId, int tick = -1);
@@ -88,6 +92,7 @@ private:
     std::unique_ptr<AudioEngine> m_engine;
     int m_selectedTrack = 0;
     int m_selectedClip = 0;
+    std::set<int> m_selectedClips;
     void fixSelection();
     std::vector<std::pair<QString, QByteArray>> m_history;
     int m_undoIndex = -1;

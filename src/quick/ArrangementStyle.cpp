@@ -131,6 +131,33 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     }
 }
 
+void ClipPainter::fades(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles) {
+    const double top = r.top() + BAND_H, bottom = r.bottom() - 1;
+    const double in = std::min(clip.fadeIn * m_px, r.width()), out = std::min(clip.fadeOut * m_px, r.width());
+    m_p.save();
+    m_p.setRenderHint(QPainter::Antialiasing);
+    auto shade = [&](double edge, double inner) {      // what the fade takes away
+        if (std::abs(inner - edge) < 1) return;
+        QPainterPath path(QPointF(edge, bottom));
+        for (int i = 1; i <= 16; ++i) path.lineTo(edge + (inner - edge) * i / 16.0, bottom - std::sin(i / 16.0 * M_PI / 2) * (bottom - top));
+        const QPainterPath curve = path;
+        path.lineTo(edge, top);
+        path.closeSubpath();
+        m_p.fillPath(path, QColor(0, 0, 0, m_style.dark ? 105 : 60));
+        m_p.setPen(QPen(c.content, 1.2));
+        m_p.setBrush(Qt::NoBrush);
+        m_p.drawPath(curve);
+    };
+    shade(r.left(), r.left() + in);
+    shade(r.right(), r.right() - out);
+    if (handles) {
+        m_p.setPen(QPen(c.edge, 1));
+        m_p.setBrush(c.content);
+        for (const double x : { r.left() + std::max(in, 4.0), r.right() - std::max(out, 4.0) }) m_p.drawEllipse(QPointF(x, top + 4), 3.5, 3.5);
+    }
+    m_p.restore();
+}
+
 void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip) {
     const QRectF in(r.left() + 2, r.top() + BAND_H + 3, r.width() - 4, r.height() - BAND_H - 5);   // as in ArrangementView's editing
     if (clip.points.empty()) return;

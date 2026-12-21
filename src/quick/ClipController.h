@@ -1,0 +1,62 @@
+#pragma once
+// QML singleton "Clips": the settings of the picked clips, shown under the arrangement
+#include <QColor>
+#include <QObject>
+#include <QStringList>
+#include <functional>
+
+namespace halfstar {
+
+struct Clip;
+
+class ClipController : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int count READ count NOTIFY changed)
+    Q_PROPERTY(QString type READ type NOTIFY changed)            // "notes", "audio", "automation", "" when mixed
+    Q_PROPERTY(QString name READ name WRITE setName NOTIFY changed)
+    Q_PROPERTY(QString place READ place NOTIFY changed)          // "Bars 5 – 8"
+    Q_PROPERTY(QColor color READ color NOTIFY changed)
+    Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY changed)
+    Q_PROPERTY(int transpose READ transpose NOTIFY changed)
+    Q_PROPERTY(qreal gain READ gain NOTIFY changed)              // dB
+    Q_PROPERTY(qreal pitch READ pitch NOTIFY changed)
+    Q_PROPERTY(qreal fadeIn READ fadeIn NOTIFY changed)          // beats
+    Q_PROPERTY(qreal fadeOut READ fadeOut NOTIFY changed)
+    Q_PROPERTY(bool tempoSync READ tempoSync WRITE setTempoSync NOTIFY changed)
+    Q_PROPERTY(bool linked READ linked NOTIFY changed)
+    Q_PROPERTY(QStringList palette READ palette CONSTANT)
+public:
+    explicit ClipController(QObject* parent = nullptr);
+    int count() const;
+    QString type() const;
+    QString name() const;
+    void setName(const QString& n);
+    QString place() const;
+    QColor color() const;
+    bool muted() const;
+    void setMuted(bool on);
+    int transpose() const;
+    qreal gain() const;
+    qreal pitch() const;
+    qreal fadeIn() const;
+    qreal fadeOut() const;
+    bool tempoSync() const;
+    void setTempoSync(bool on);
+    bool linked() const;
+    QStringList palette() const;
+
+    // key: transpose, gain, pitch, fadeIn, fadeOut. commit: the user let go of the control
+    Q_INVOKABLE void set(const QString& key, qreal value, bool commit);
+    Q_INVOKABLE void setColor(const QString& color);   // "" = the colour of the track
+    Q_INVOKABLE void makeUnique();
+    Q_INVOKABLE void open();                           // in the piano roll
+
+signals:
+    void changed();
+
+private:
+    void edit(const QString& label, bool commit, bool structural, const std::function<void(Clip&)>& fn);
+    template <class T> T read(T none, const std::function<T(const Clip&)>& fn) const;
+};
+
+} // namespace halfstar

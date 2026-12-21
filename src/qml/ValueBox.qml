@@ -1,0 +1,54 @@
+// Small number to drag up or down, or change with the wheel; double-click goes back to the default
+import QtQuick
+import QtQuick.Controls.Basic as T
+import Halfstar.Core
+
+Item {
+    id: box
+    property string label
+    property real value: 0
+    property real from: 0
+    property real to: 100
+    property real step: 1
+    property real defaultValue: 0
+    property int decimals: 0
+    property string suffix: ""
+    property bool signed: false
+    signal edited(real v, bool done)
+    implicitWidth: 66
+    implicitHeight: 36
+    Text { text: box.label; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 2 }
+    Rectangle {
+        y: 14
+        width: parent.width; height: 21; radius: 4
+        color: area.pressed || area.containsMouse ? Theme.controlHover : Theme.control
+        Text {
+            anchors.centerIn: parent
+            text: (box.signed && box.value > 0 ? "+" : "") + box.value.toFixed(box.decimals) + box.suffix
+            color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: Qt.SizeVerCursor
+            property real startY
+            property real startV
+            property real last
+            function clamped(v) { return Math.max(box.from, Math.min(box.to, Math.round(v / box.step) * box.step)) }
+            onPressed: (m) => { startY = m.y; startV = box.value; last = startV }
+            onPositionChanged: (m) => {
+                if (!pressed) return
+                const v = clamped(startV + (startY - m.y) / 5 * box.step * (m.modifiers & Qt.ShiftModifier ? 0.2 : 1))
+                if (v !== last) { last = v; box.edited(v, false) }
+            }
+            onReleased: if (last !== startV) box.edited(last, true)
+            onDoubleClicked: { last = startV = box.defaultValue; box.edited(box.defaultValue, true) }
+            onWheel: (w) => box.edited(clamped(box.value + (w.angleDelta.y > 0 ? 1 : -1) * box.step), true)
+        }
+    }
+    T.ToolTip.visible: area.containsMouse && !area.pressed
+    T.ToolTip.delay: 800
+    T.ToolTip.text: "Drag up or down, or use the wheel. Double-click: default"
+}
