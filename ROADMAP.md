@@ -1,0 +1,52 @@
+# Roadmap
+
+What is being worked on in the `feat/pro-workflow` branch, chapter by chapter. A chapter is merged
+into `main` when its self-tests pass. Ideas and priorities are open to discussion in the
+[issues](https://github.com/HalfstarNetwork/Halfstar-Studio/issues).
+
+Legend: `[x]` done, `[~]` in progress, `[ ]` planned.
+
+## Already in the project (not to be done again)
+
+Universal tracks, linked clips, sequencer with rolls and grooves, piano roll with chords, scales and
+Songwriter, clip editing (fades, transpose, gain), song sections, buses and sends, 18 effects and
+5 native instruments, presets, community registry, sharing, live Sessions, styles, hints.
+
+## Chapter 1 — An engine you can trust
+
+- [x] Audio clips are exact, to the sample, when the loop section wraps, and read sample by sample
+- [x] Solo on a bus plays the tracks that go through it (it was silent)
+- [x] Faders, pan, mute and sends move without clicks
+- [x] Plugin delay compensation: tracks stay in time whatever their effects
+- [x] Exports and stems start on time, without the delay of the plugins
+- [x] Recordings are placed where they were sung, with a manual correction
+- [x] Saving can never damage the project file, even with a full disk or a power cut
+- [x] Sounds with the same name and size are not mixed up when a project is saved
+- [x] `--selftest-engine`, run by CI
+
+## Chapter 2 — Automation
+
+- [ ] Curves between points, steps, point removal, exact values
+- [ ] Read the value while dragging
+
+## Chapter 3 — Finishing a song
+
+- [ ] Loudness (LUFS) and true peak, measured on export and live
+- [ ] Export the loop section only, target loudness, dither, FLAC
+
+## Chapter 4 — Rhythm and variation
+
+- [ ] Chance per note, so that loops do not repeat exactly
+- [ ] Better sound of the sampler when notes are transposed
+
+## Chapter 5 — More effects
+
+- [ ] De-esser, transient shaper, phaser / flanger, tremolo / auto-pan
+
+## Later
+
+- [ ] Freeze and bounce a track
+- [ ] Takes when recording over a loop
+- [ ] Time signatures other than 4/4, tempo changes
+- [ ] MIDI learn for knobs
+- [ ] Track groups that fold, saved channel strips
