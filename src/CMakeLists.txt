@@ -6,6 +6,7 @@ set(HALFSTAR_SOURCES
     core/App.cpp
     core/CrashHandler.cpp
     core/ProjectStore.cpp
+    core/ProjectFiles.cpp
     core/Presets.cpp
     core/PluginManager.cpp
     core/PluginOptions.cpp
@@ -19,6 +20,7 @@ set(HALFSTAR_SOURCES
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
+    tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
@@ -66,6 +68,7 @@ set(HALFSTAR_SOURCES
     quick/Browser.cpp
     quick/PluginBrowser.cpp
     quick/Export.cpp
+    quick/ProjectFilesController.cpp
     quick/Settings.cpp
     quick/Plugins.cpp
     quick/ShareController.cpp
