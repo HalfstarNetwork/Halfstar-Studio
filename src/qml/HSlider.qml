@@ -6,6 +6,7 @@ import Halfstar.Core
 
 T.Slider {
     id: control
+    property string tip
     readonly property bool analog: Looks.slider === "analog"
     implicitHeight: analog ? 26 : 22
     implicitWidth: 160
@@ -78,4 +79,5 @@ T.Slider {
             Rectangle { anchors.centerIn: parent; width: 2; height: parent.height - 4; color: "#f6f6f4" }
         }
     }
+    Tip { text: control.tip; on: control.hovered && !control.pressed }
 }

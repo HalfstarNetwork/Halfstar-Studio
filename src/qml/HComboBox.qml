@@ -5,6 +5,7 @@ import Halfstar.Core
 
 T.ComboBox {
     id: control
+    property string tip
     implicitHeight: 28
     implicitWidth: 160
     font.family: Theme.fontFamily
@@ -78,4 +79,5 @@ T.ComboBox {
         background: MenuSurface {}
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
     }
+    Tip { text: control.tip; on: control.hovered && !control.popup.visible }
 }

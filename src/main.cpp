@@ -17,6 +17,7 @@
 #include <QJsonDocument>
 #include "core/CrashHandler.h"
 #include "core/ProjectStore.h"
+#include "quick/Hints.h"
 #include "quick/Studio.h"
 #include "quick/IconProvider.h"
 #include "quick/Items.h"
@@ -465,6 +466,7 @@ int main(int argc, char* argv[]) {
         auto* palette = new halfstar::Palette(&app);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Studio", studio);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Theme", palette);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Hints", new halfstar::Hints(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Params", new halfstar::ParamBridge(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));

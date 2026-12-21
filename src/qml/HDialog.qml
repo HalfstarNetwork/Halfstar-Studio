@@ -19,6 +19,7 @@ T.Popup {
     background: MenuSurface {}
 
     contentItem: ColumnLayout {
+        MiddleClose { onClosed: if (dlg.closePolicy !== T.Popup.NoAutoClose) dlg.close() }
         spacing: 0
         Text {
             visible: dlg.title !== ""

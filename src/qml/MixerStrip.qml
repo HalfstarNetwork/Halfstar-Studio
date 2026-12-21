@@ -90,8 +90,8 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 3
-            StripToggle { Layout.fillWidth: true; text: "M"; checked: model.muted; onColor: "#ffb340"; onTextColor: "#1d1d1f"; tip: "Mute"; onToggled: strip.muteToggled(checked) }
-            StripToggle { Layout.fillWidth: true; visible: !model.isMaster; text: "S"; checked: model.solo; onColor: Theme.accent; tip: "Solo"; onToggled: strip.soloToggled(checked) }
+            StripToggle { Layout.fillWidth: true; text: "M"; checked: model.muted; onColor: "#ffb340"; onTextColor: "#1d1d1f"; tip: "Mute\nSilences this track"; onToggled: strip.muteToggled(checked) }
+            StripToggle { Layout.fillWidth: true; visible: !model.isMaster; text: "S"; checked: model.solo; onColor: Theme.accent; tip: "Solo\nOnly the tracks in solo are heard"; onToggled: strip.soloToggled(checked) }
         }
         Text {
             Layout.fillWidth: true

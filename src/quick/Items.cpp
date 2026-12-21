@@ -1,4 +1,6 @@
 #include "Items.h"
+#include "Hints.h"
+#include "core/ParamHelp.h"
 #include "core/App.h"
 #include "ui/Theme.h"
 #include "ui/TrackActions.h"
@@ -20,6 +22,7 @@ KnobItem::KnobItem(QQuickItem* parent) : CrispItem(parent) {
     setAntialiasing(true);
     setImplicitSize(64, 66);
     setCursor(Qt::SizeVerCursor);
+    setAcceptHoverEvents(true);
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &KnobItem::refresh);
     connect(&UiClock::instance(), &UiClock::tick, this, &KnobItem::refresh);   // follows automation
@@ -198,7 +201,16 @@ void KnobItem::paint(QPainter* p) {
     }
 }
 
+void KnobItem::hoverEnterEvent(QHoverEvent*) {
+    if (m_dragging) return;
+    const QString what = paramHelp(m_info.name, m_info.group);
+    Hints::instance()->enter(this, QStringLiteral("%1 : %2\n%3Drag up or down, or turn the wheel. Double-click: back to normal. Right-click: automate")
+                                       .arg(m_label, m_info.format(m_value), what.isEmpty() ? QString() : what + QLatin1Char('\n')));
+}
+void KnobItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
+
 void KnobItem::mousePressEvent(QMouseEvent* e) {
+    Hints::instance()->leave(this);
     if (e->button() == Qt::RightButton) {
         QMenu m;
         m.addAction(QStringLiteral("Reset to default"), [this] { reset(); });
@@ -274,6 +286,7 @@ FaderItem::FaderItem(QQuickItem* parent) : CrispItem(parent) {
     setAntialiasing(true);
     setImplicitSize(56, 220);
     setCursor(Qt::PointingHandCursor);
+    setAcceptHoverEvents(true);
 
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &FaderItem::readGain);
@@ -424,7 +437,13 @@ void FaderItem::paint(QPainter* p) {
     p->drawLine(QPointF(cap.left() + 3, cy), QPointF(cap.right() - 3, cy));
 }
 
+void FaderItem::hoverEnterEvent(QHoverEvent*) {
+    if (!m_drag) Hints::instance()->enter(this, QStringLiteral("Volume : %1 dB\nDrag the fader, Ctrl for fine changes. Double-click: back to normal. Keep the meter out of the red").arg(readout()));
+}
+void FaderItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
+
 void FaderItem::mousePressEvent(QMouseEvent* e) {
+    Hints::instance()->leave(this);
     const float cy = yForPos(gainToPos(m_gain));
     const float y = float(e->position().y());
     m_lastY = y;

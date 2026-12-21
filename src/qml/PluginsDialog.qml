@@ -22,6 +22,7 @@ T.Popup {
     onCategoryChanged: reload()
 
     contentItem: ColumnLayout {
+        MiddleClose { onClosed: dlg.close() }
         spacing: 0
         // Restart banner
         Rectangle {
@@ -120,9 +121,9 @@ T.Popup {
                             }
                             ColumnLayout {
                                 Layout.alignment: Qt.AlignTop
-                                HCheckBox { text: "Enabled"; checked: modelData.enabled; onToggled: Plugins.setEnabled(modelData.name, checked) }
+                                HCheckBox { text: "Enabled"; tip: "Used from the next start of Halfstar Studio"; checked: modelData.enabled; onToggled: Plugins.setEnabled(modelData.name, checked) }
                                 HButton { visible: modelData.hasOptions; text: "Options…"; onClicked: Plugins.optionsRequested(modelData.name) }
-                                HButton { flat: true; text: "Show files"; onClicked: Plugins.openFolder(modelData.dir) }
+                                HButton { flat: true; text: "Show files"; tip: "Opens the folder of this plugin"; onClicked: Plugins.openFolder(modelData.dir) }
                             }
                         }
                     }

@@ -35,6 +35,8 @@ Rectangle {
         font.pointSize: Theme.fontSize - 1
         color: Theme.textDim
     }
+    HoverHandler { id: over }
+    Tip { text: "Tempo\nDrag up or down, turn the wheel, or click to type it"; on: over.hovered && !input.activeFocus }
     MouseArea {
         // drag the value; click to type
         anchors.fill: parent

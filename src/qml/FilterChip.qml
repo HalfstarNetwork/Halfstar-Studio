@@ -5,6 +5,7 @@ import Halfstar.Core
 
 T.AbstractButton {
     id: chip
+    property string tip
     property color tint: Theme.accent
     property string iconName: ""
     property int count: -1
@@ -42,4 +43,5 @@ T.AbstractButton {
         radius: 4
         color: chip.checked ? chip.tint : chip.down ? Theme.controlHover : chip.hovered ? Theme.controlHover : Theme.control
     }
+    Tip { text: chip.tip; on: chip.hovered && !chip.down }
 }

@@ -22,7 +22,5 @@ T.AbstractButton {
         color: b.checked ? b.onTextColor : b.hovered ? Theme.text : Theme.textDim
     }
     background: Rectangle { radius: 4; color: b.checked ? b.onColor : b.hovered ? Theme.controlHover : Theme.control }
-    T.ToolTip.visible: tip !== "" && hovered
-    T.ToolTip.delay: 600
-    T.ToolTip.text: tip
+    Tip { text: b.tip; on: b.hovered && !b.down }
 }

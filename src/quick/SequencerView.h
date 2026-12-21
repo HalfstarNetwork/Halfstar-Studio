@@ -64,6 +64,7 @@ protected:
     void paintCanvas(QPainter& p, const QRect& vis) override;
     void canvasPress(QMouseEvent*) override;
     void canvasMove(QMouseEvent*) override;
+    QString canvasHint(const QPointF& pos, QRectF* part) const override;
     void canvasRelease(QMouseEvent*) override;
     void canvasHoverLeave() override { if (m_hoverAdd) { m_hoverAdd = false; update(); } }
     void canvasDoubleClick(QMouseEvent*) override;

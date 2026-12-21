@@ -84,12 +84,8 @@ Rectangle {
             contentItem: Item { Icon { anchors.centerIn: parent; name: "plus"; size: 12; color: addButton.hovered ? "#ffffff" : Theme.text } }
             background: Rectangle { radius: 4; color: addButton.hovered ? row.plugin.color : "transparent" }
             onClicked: row.activated()
-            T.ToolTip.visible: hovered
-            T.ToolTip.delay: 400
-            T.ToolTip.text: row.plugin.instrument ? "New track with this instrument" : "Add to “" + Mixer.trackName + "”"
+            Tip { text: row.plugin.instrument ? "New track with this instrument" : "Add to “" + Mixer.trackName + "”"; on: addButton.hovered }
         }
     }
-    T.ToolTip.visible: hover.hovered && !area.pressed && !addButton.hovered && row.plugin.description !== ""
-    T.ToolTip.delay: 900
-    T.ToolTip.text: row.plugin.description
+    Tip { text: row.plugin.name + "\n" + row.plugin.description; on: hover.hovered && !area.pressed && !addButton.hovered && row.plugin.description !== "" }
 }

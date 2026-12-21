@@ -4,6 +4,7 @@ import Halfstar.Core
 
 T.TextField {
     id: control
+    property string tip
     implicitHeight: 28
     implicitWidth: 200
     leftPadding: 10
@@ -22,4 +23,5 @@ T.TextField {
         border.color: control.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.7)
                                           : (Theme.dark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.14))
     }
+    Tip { text: control.tip; on: control.hovered && !control.activeFocus }
 }

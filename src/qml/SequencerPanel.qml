@@ -23,6 +23,7 @@ Rectangle {
             ToolLabel { text: "Swing" }
             HSlider {
                 implicitWidth: 110
+                tip: "Swing\nDelays every other step, so the rhythm bounces instead of being straight"
                 from: 0; to: 1
                 value: seq.swing
                 onMoved: seq.setSwing(value, false)
@@ -36,22 +37,18 @@ Rectangle {
                 iconName: "dice"
                 visible: seq.hasGrooves
                 onClicked: seq.showGrooveMenu()
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Fills the whole kit with a drum groove, by style"
+                tip: "Groove\nFills the whole kit with a drum pattern of a style, and adds the sounds that are missing"
             }
             HIconButton {
                 iconName: "bands"; checkable: true; checked: panel.graph
-                tip: "Velocity, pitch and rolls of the selected row"
+                tip: "Graph\nShows how loud, how high and how fast each step of the selected row is"
                 onClicked: { panel.graph = checked; Prefs.setValue("sequencer/showGraph", checked) }
             }
             HButton {
                 text: "Clear"
                 flat: true
                 onClicked: seq.clearSection()
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Empties every row of this section (Ctrl+Z to undo)"
+                tip: "Clear\nEmpties every row of this section. Ctrl+Z brings it back"
             }
         }
 
@@ -99,10 +96,10 @@ Rectangle {
                     spacing: 4
                     Repeater {
                         model: ["Velocity", "Pitch", "Roll"]
-                        FilterChip { text: modelData; checked: graph.mode === index; onClicked: graph.mode = index }
+                        FilterChip { text: modelData; tip: ["Velocity\nHow loud each step is", "Pitch\nThe note of each step", "Roll\nRepeats a step quickly: hi-hat rolls and triplets"][index]; checked: graph.mode === index; onClicked: graph.mode = index }
                     }
                 }
-                HButton { text: "Row tools"; iconName: "gear"; implicitHeight: 24; onClicked: graph.showToolsMenu() }
+                HButton { text: "Row tools"; iconName: "gear"; tip: "Row tools\nFill, shift, reverse, humanize, accents, copy to another row"; implicitHeight: 24; onClicked: graph.showToolsMenu() }
             }
         }
         CanvasFooter { Layout.fillWidth: true; canvas: seq }

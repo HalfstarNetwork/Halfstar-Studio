@@ -4,6 +4,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Hints: hold the mouse on any button, knob, fader or tab to read what it does, in plain words, with its shortcut (Settings › General to turn them off)
+- Settings: the options of every plugin have their page, and a plugin can be turned on or off there
+- A click of the wheel closes tabs, windows and the Browser
+
+### Fixed
+- Closing a tab could leave an empty page
+
 ## [2026.0.3] — Beta — 2026-12-21
 
 ### Added

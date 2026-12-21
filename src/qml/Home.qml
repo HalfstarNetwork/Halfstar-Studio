@@ -77,8 +77,8 @@ Rectangle {
                     HComboBox { id: sort; implicitWidth: 140; model: ["Last modified", "Name", "Tempo"] }
                     Item { width: 8 }
                     HButton { text: "New project"; primary: true; onClicked: home.page = 1 }
-                    HButton { text: "Open…"; onClicked: Studio.openFileDialog() }
-                    HButton { text: "Show folder"; onClicked: Studio.showProjectsFolder() }
+                    HButton { text: "Open…"; tip: "Open a project file from another folder"; onClicked: Studio.openFileDialog() }
+                    HButton { text: "Show folder"; tip: "Opens the folder of your projects"; onClicked: Studio.showProjectsFolder() }
                 }
                 Rectangle {
                     Layout.fillWidth: true

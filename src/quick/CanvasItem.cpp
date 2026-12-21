@@ -1,4 +1,5 @@
 #include "CanvasItem.h"
+#include "Hints.h"
 #include "ui/widgets/Meter.h"
 
 #include <QPainter>
@@ -103,6 +104,7 @@ QMouseEvent CanvasItem::translated(QMouseEvent* e) const {
 
 void CanvasItem::mousePressEvent(QMouseEvent* e) {
     forceActiveFocus(Qt::MouseFocusReason);
+    Hints::instance()->leave(this);
     QMouseEvent t = translated(e);
     canvasPress(&t);
     // the right button also opens the editor's context menu, if it has one
@@ -117,8 +119,14 @@ void CanvasItem::hoverMoveEvent(QHoverEvent* e) {
     const QPointF pos = e->position() + QPointF(scrollX, scrollY);
     QMouseEvent t(QEvent::MouseMove, pos, pos, mapToGlobal(e->position()), Qt::NoButton, Qt::NoButton, e->modifiers());
     canvasMove(&t);
+    QRectF part;
+    const QString hint = canvasHint(pos, &part);
+    Hints::instance()->hover(this, hint, part.translated(-scrollX, -scrollY));
 }
-void CanvasItem::hoverLeaveEvent(QHoverEvent*) { canvasHoverLeave(); }
+void CanvasItem::hoverLeaveEvent(QHoverEvent*) {
+    Hints::instance()->leave(this);
+    canvasHoverLeave();
+}
 
 void CanvasItem::wheelEvent(QWheelEvent* e) {
     if (canvasWheel(e)) { e->accept(); return; }

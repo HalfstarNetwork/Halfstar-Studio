@@ -52,8 +52,12 @@ Item {
         current = i
     }
     function closeTab(i) {
+        if (i < 0 || i >= tabs.count) return
+        // stay on the tab that was shown; its neighbour takes over when it is the one that closes
+        const next = i < current ? current - 1 : Math.min(current, tabs.count - 2)
         tabs.remove(i)
-        if (current >= tabs.count) current = tabs.count - 1
+        current = -1        // the pages below have moved: show the right one again
+        current = next
         syncKeys()
     }
     function closeInstrumentTabs() {
@@ -148,13 +152,37 @@ Item {
                         title: model.title
                         iconName: model.icon
                         active: index === ws.current
-                        onClicked: ws.current = index
+                        tip: ({ "arrangement": "Arrangement  (F5)\nThe song: clips of every track on the timeline",
+                                "sequencer": "Sequencer  (F6)\nDrums and patterns: one row per track, one cell per step",
+                                "pianoroll": "Piano roll  (F7)\nMelodies, chords and basslines of the selected track",
+                                "mixer": "Mixer  (F9)\nVolumes, effects and routing" })[model.key] || "Instrument\nSounds and controls of this track"
+                        onClicked: if (index >= 0) ws.current = index      // -1: just closed
                         onCloseClicked: ws.closeTab(index)
                     }
                 }
             }
 
+            // Every tab is closed
+            Item {
+                visible: tabs.count === 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 14
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing is open"; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize + 1 }
+                    Row {
+                        spacing: 8
+                        Repeater {
+                            model: ["arrangement", "sequencer", "pianoroll", "mixer"]
+                            HButton { text: ws.panelInfo[modelData].title; iconName: ws.panelInfo[modelData].icon; onClicked: ws.showPanel(modelData) }
+                        }
+                    }
+                }
+            }
+
             StackLayout {
+                visible: tabs.count > 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 currentIndex: ws.current

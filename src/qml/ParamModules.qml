@@ -68,6 +68,7 @@ HFlickable {
         HCheckBox {
             width: 96
             text: p.name
+            tip: p.name + "\n" + Params.help(p.name)
             checked: Params.value(p.id) >= 0.5
             onToggled: Params.setValue(p.id, checked ? 1 : 0)
         }
@@ -79,6 +80,7 @@ HFlickable {
             Text { text: p.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
             HComboBox {
                 implicitWidth: 130
+                tip: p.name + "\n" + Params.help(p.name)
                 model: p.choices
                 currentIndex: Math.round(Params.value(p.id))
                 onActivated: (i) => Params.setValue(p.id, i)

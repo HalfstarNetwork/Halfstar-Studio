@@ -13,6 +13,7 @@ class ParamBridge : public QObject {
 public:
     explicit ParamBridge(QObject* parent = nullptr);
     // [{ id, name, kind ("knob" | "toggle" | "choice"), choices, group }]
+    Q_INVOKABLE QString help(const QString& name) const;   // what a knob does
     Q_INVOKABLE QVariantList effectParams(int effectType, const QString& prefix) const;
     Q_INVOKABLE QVariantList instrumentParams(int instrumentType, const QString& prefix) const;
     Q_INVOKABLE double value(const QString& id) const;

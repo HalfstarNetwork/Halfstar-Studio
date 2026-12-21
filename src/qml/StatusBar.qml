@@ -24,8 +24,6 @@ Rectangle {
         font.pointSize: Theme.fontSize - 0.5
         color: Studio.cpu >= 80 ? "#ff453a" : Studio.cpu >= 55 ? "#ffb340" : Theme.textDim
         HoverHandler { id: cpuHover }
-        T.ToolTip.visible: cpuHover.hovered
-        T.ToolTip.delay: 500
-        T.ToolTip.text: "Audio engine load. If it gets high, use a larger buffer in Settings › Audio."
+        Tip { on: cpuHover.hovered; text: "Processor\nHow hard the audio engine works. If it gets high, use a larger buffer in Settings › Audio." }
     }
 }

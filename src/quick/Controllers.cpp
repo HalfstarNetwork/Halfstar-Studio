@@ -1,4 +1,5 @@
 #include "Controllers.h"
+#include "core/ParamHelp.h"
 #include "core/App.h"
 #include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
@@ -19,6 +20,7 @@ namespace halfstar {
 // ===========================================================================
 // Params
 // ===========================================================================
+QString ParamBridge::help(const QString& name) const { return paramHelp(name); }
 ParamBridge::ParamBridge(QObject* parent) : QObject(parent) {}
 
 static QVariantList describe(const std::vector<ParamInfo>& infos, const QString& prefix) {

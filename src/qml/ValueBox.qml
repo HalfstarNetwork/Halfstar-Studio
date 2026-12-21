@@ -5,6 +5,7 @@ import Halfstar.Core
 
 Item {
     id: box
+    property string tip
     property string label
     property real value: 0
     property real from: 0
@@ -48,7 +49,5 @@ Item {
             onWheel: (w) => box.edited(clamped(box.value + (w.angleDelta.y > 0 ? 1 : -1) * box.step), true)
         }
     }
-    T.ToolTip.visible: area.containsMouse && !area.pressed
-    T.ToolTip.delay: 800
-    T.ToolTip.text: "Drag up or down, or use the wheel. Double-click: default"
+    Tip { text: box.label + "\n" + (box.tip ? box.tip + "\n" : "") + "Drag up or down, or turn the wheel. Double-click: back to normal"; on: area.containsMouse && !area.pressed }
 }

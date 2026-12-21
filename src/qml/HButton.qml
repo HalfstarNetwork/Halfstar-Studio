@@ -5,6 +5,7 @@ import Halfstar.Core
 
 T.Button {
     id: control
+    property string tip
     property bool primary: false
     property string iconName: ""
     implicitHeight: 28
@@ -48,4 +49,5 @@ T.Button {
         border.width: !control.primary && !control.flat && !Theme.dark ? 1 : 0
         border.color: Qt.rgba(0, 0, 0, 0.06)
     }
+    Tip { text: control.tip; on: control.hovered && !control.down }
 }

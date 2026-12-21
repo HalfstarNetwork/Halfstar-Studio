@@ -4,6 +4,7 @@ import Halfstar.Core
 
 T.CheckBox {
     id: control
+    property string tip
     font.family: Theme.fontFamily
     font.pointSize: Theme.fontSize
     spacing: 8
@@ -33,4 +34,5 @@ T.CheckBox {
         verticalAlignment: Text.AlignVCenter
         wrapMode: Text.WordWrap
     }
+    Tip { text: control.tip; on: control.hovered && !control.down }
 }

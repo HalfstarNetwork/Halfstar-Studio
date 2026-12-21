@@ -72,6 +72,7 @@ Rectangle {
                         height: stripsRow.height
                         color: addHover.hovered || addDrop.containsDrag ? Theme.hover : "transparent"
                         HoverHandler { id: addHover }
+                        Tip { text: "Add track\nAn instrument, a sound, an audio track or a bus. You can also drop a sound here"; on: addHover.hovered && !addDrop.containsDrag }
                         Column {
                             anchors.centerIn: parent
                             spacing: 6

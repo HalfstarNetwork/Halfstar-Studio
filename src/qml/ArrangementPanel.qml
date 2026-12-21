@@ -19,10 +19,10 @@ Rectangle {
             Layout.fillWidth: true
             Repeater {
                 model: [
-                    { icon: "select", tip: "Select: draw a box around clips (Alt+1)" },
-                    { icon: "pencil", tip: "Pencil: create, move and resize clips (Alt+2) · Ctrl+drag: linked copy, Shift+click: select several" },
-                    { icon: "scissors", tip: "Scissors: split a clip in two (Alt+3)" },
-                    { icon: "eraser", tip: "Eraser: delete clips (Alt+4)" }
+                    { icon: "select", tip: "Select  (Alt+1)\nDraw a box around clips to pick several" },
+                    { icon: "pencil", tip: "Pencil  (Alt+2)\nClick to create a clip, drag to move it, drag its edges to resize it. Ctrl+drag: linked copy. Shift+click: select several" },
+                    { icon: "scissors", tip: "Scissors  (Alt+3)\nClick a clip to cut it in two" },
+                    { icon: "eraser", tip: "Eraser  (Alt+4)\nClick clips to delete them" }
                 ]
                 delegate: HIconButton {
                     iconName: modelData.icon
@@ -40,6 +40,7 @@ Rectangle {
                 model: ["Bar", "Beat", "1/16", "Off"]
                 currentIndex: ticks.indexOf(arr.snapTicks)
                 onActivated: (i) => arr.snapTicks = ticks[i]
+                tip: "Grid\nClips stick to these divisions when you move them"
             }
             Item { implicitWidth: 10 }
             HButton {
@@ -48,29 +49,23 @@ Rectangle {
                 checkable: true
                 checked: arr.looping
                 onClicked: arr.looping = checked
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Loop the section (drag in the lower part of the ruler to set it)"
+                tip: "Loop\nRepeats the blue section of the ruler. Drag in the lower part of the ruler to choose it"
             }
             HButton {
                 text: "Duplicate section"
                 iconName: "copy"
                 onClicked: arr.duplicateSection()
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Copies the loop section on every track right after it (linked copies); the rest of the song moves right"
+                tip: "Duplicate section\nCopies the looped bars of every track right after them; the rest of the song moves right"
             }
             HButton {
                 text: "Section"
                 flat: true
                 onClicked: arr.showSectionMenu()
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Name, insert or delete bars on every track at once"
+                tip: "Section\nName, insert or delete bars on every track at once"
             }
             PluginButtons { place: "arrangement" }
             Item { Layout.fillWidth: true }
-            HIconButton { iconName: "follow"; checkable: true; checked: arr.follow; tip: "Follow the playhead"; onClicked: arr.follow = checked }
+            HIconButton { iconName: "follow"; checkable: true; checked: arr.follow; tip: "Follow\nThe view moves along with the music"; onClicked: arr.follow = checked }
         }
 
         SongOverview { Layout.fillWidth: true; Layout.preferredHeight: 30; view: arr }

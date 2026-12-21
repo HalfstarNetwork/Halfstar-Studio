@@ -29,7 +29,5 @@ T.AbstractButton {
              : control.hovered ? (control.filled ? Theme.controlHover : Theme.hover)
              : control.filled ? Theme.control : "transparent"
     }
-    T.ToolTip.visible: tip !== "" && hovered
-    T.ToolTip.delay: 600
-    T.ToolTip.text: tip
+    Tip { text: control.tip; on: control.hovered && !control.down }
 }

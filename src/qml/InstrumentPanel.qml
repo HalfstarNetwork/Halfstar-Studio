@@ -31,14 +31,12 @@ Rectangle {
                 kind: inst.presetKind
                 prefix: inst.prefix
             }
-            HButton { visible: inst.type === "sampler"; text: "Load sample…"; onClicked: inst.loadSampleDialog() }
+            HButton { visible: inst.type === "sampler"; text: "Load sample…"; tip: "Load sample\nReplaces the sound of this sampler by a file"; onClicked: inst.loadSampleDialog() }
             HButton {
                 visible: inst.type === "sampler"
                 text: "Slices → loop"
                 onClicked: inst.slicesToLoop()
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Writes the slices into the clip on the loop section, one per step"
+                tip: "Slices to loop\nWrites the slices into the clip on the loop section, one per step"
             }
             HButton { visible: inst.type === "vst3"; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
         }

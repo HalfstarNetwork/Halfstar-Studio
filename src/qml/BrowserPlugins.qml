@@ -128,10 +128,10 @@ ColumnLayout {
             font.family: Theme.fontFamily
             font.pointSize: Theme.fontSize - 1
         }
-        HIconButton { iconName: "community"; tip: "More packs and plugins, from the community"; onClicked: Studio.communityRequested() }
+        HIconButton { iconName: "community"; tip: "Community\nMore packs and plugins, made by other people"; onClicked: Studio.communityRequested() }
         HIconButton {
             iconName: "folder"
-            tip: "Your VST3 plugins"
+            tip: "Your VST3 plugins\nScan again, or add a folder"
             onClicked: folderMenu.popup()
             HMenu {
                 id: folderMenu

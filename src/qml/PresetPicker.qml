@@ -21,6 +21,7 @@ RowLayout {
     Text { text: "Preset"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
     HComboBox {
         id: combo
+        tip: "Preset\nReady-made settings, to start from"
         Layout.fillWidth: true
         model: [{ name: "— choose —" }].concat(picker.list.map(p => ({ name: (p.favorite ? "★ " : "") + p.name + (!p.factory ? "  (yours)" : p.library && p.library !== "Factory Presets" ? "  ·  " + p.library : "") })))
         textRole: "name"
@@ -36,10 +37,10 @@ RowLayout {
         checkable: true
         enabled: picker.current !== ""
         checked: picker.list.some(p => p.name === picker.current && p.favorite)
-        tip: "Favourite"
+        tip: "Favourite\nFind it in ★ Favourites, in the Browser"
         onClicked: Params.setFavorite(picker.kind, picker.current, checked)
     }
-    HIconButton { iconName: "save"; tip: "Save as a preset"; onClicked: Params.savePreset(picker.prefix, picker.kind) }
+    HIconButton { iconName: "save"; tip: "Save as a preset\nKeeps these settings for your other projects"; onClicked: Params.savePreset(picker.prefix, picker.kind) }
     HIconButton {
         iconName: "trash"
         tip: "Delete this preset (your presets only)"

@@ -802,6 +802,32 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     update();
 }
 
+QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
+    if (m_drag != Drag::None || m_reorder.track()) return {};
+    if (pt.x() < scrollX + HEADER_W) {
+        const int i = pt.y() < scrollY + RULER_H ? -1 : rowAt(pt.y());
+        if (i < 0) return {};
+        const Row& row = m_rows[size_t(i)];
+        if (!row.param.isEmpty()) {
+            if (pt.x() <= scrollX + HEADER_W - 24) return {};
+            *part = QRectF(scrollX + HEADER_W - 24, row.y, 22, row.h);
+            return QStringLiteral("Remove this automation");
+        }
+        for (int k = 0; k < 2; ++k)
+            if (const QRectF r = toggleRect(row, k, scrollX); r.adjusted(-1, -4, 1, 4).contains(pt)) {
+                *part = r;
+                return k == 0 ? QStringLiteral("Mute\nSilences this track") : QStringLiteral("Solo\nOnly the tracks in solo are heard");
+            }
+        return {};
+    }
+    if (pt.y() >= scrollY + RULER_H) return {};
+    const double x = pt.x() - 1;
+    if (pt.y() < scrollY + SECTION_H) { *part = QRectF(x, scrollY, 2, SECTION_H); return QStringLiteral("Parts of the song\nClick a part to loop it, or an empty place to name one: Intro, Verse, Drop…"); }
+    if (pt.y() > scrollY + RULER_H - 11) { *part = QRectF(x, scrollY + RULER_H - 11, 2, 11); return QStringLiteral("Loop section\nDrag here to choose the bars that repeat"); }
+    *part = QRectF(x, scrollY + SECTION_H, 2, RULER_H - SECTION_H - 11);
+    return QStringLiteral("Playhead\nClick to play from here");
+}
+
 void ArrangementView::canvasMove(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();

@@ -486,6 +486,25 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     update();
 }
 
+QString SequencerView::canvasHint(const QPointF& pos, QRectF* part) const {
+    if (m_knob >= 0 || m_reorder.track() || pos.x() >= scrollX + HEADER_W) return {};
+    const int row = rowAt(pos.y());
+    if (row < 0) return {};
+    const double y = RULER_H + row * rowH();
+    int knobRow = -1;
+    if (const int k = knobAt(pos, &knobRow); k >= 0) {
+        *part = knobRect(row, k);
+        return k == 0 ? QStringLiteral("Pan\nLeft or right. Drag up or down") : QStringLiteral("Volume\nDrag up or down");
+    }
+    const double x = pos.x() - scrollX;
+    *part = QRectF(scrollX + (x < 38 ? 16 : 38), y + rowH() / 2.0 - 11, 22, 22);
+    if (x >= 16 && x < 38) return QStringLiteral("Mute\nSilences this track");
+    if (x >= 38 && x < 60) return QStringLiteral("Solo\nOnly the tracks in solo are heard");
+    if (x < 60) return {};
+    *part = QRectF(scrollX + 60, y, HEADER_W - 120, rowH());
+    return QStringLiteral("Track\nDouble-click: its instrument. Right-click: more actions. Drag to reorder. F2: rename");
+}
+
 void SequencerView::canvasMove(QMouseEvent* e) {
     const QPointF pos = e->position();
     if (m_knob >= 0) {

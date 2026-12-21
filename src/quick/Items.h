@@ -41,6 +41,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent* e) override;
     void mouseDoubleClickEvent(QMouseEvent* e) override;
     void wheelEvent(QWheelEvent* e) override;
+    void hoverEnterEvent(QHoverEvent* e) override;
+    void hoverLeaveEvent(QHoverEvent* e) override;
 
 private:
     float norm() const { return m_info.toNorm(m_value); }
@@ -82,6 +84,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent* e) override;
     void mouseDoubleClickEvent(QMouseEvent* e) override;
     void wheelEvent(QWheelEvent* e) override;
+    void hoverEnterEvent(QHoverEvent* e) override;
+    void hoverLeaveEvent(QHoverEvent* e) override;
 
 private:
     void setGain(float g, bool write);

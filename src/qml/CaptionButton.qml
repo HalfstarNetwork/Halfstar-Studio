@@ -4,6 +4,7 @@ import Halfstar.Core
 
 T.AbstractButton {
     id: control
+    property string tip
     property string iconName
     property bool danger: false
     implicitWidth: 46
@@ -16,4 +17,5 @@ T.AbstractButton {
     background: Rectangle {
         color: control.danger && control.hovered ? "#c42b1c" : control.down ? Theme.controlHover : control.hovered ? Theme.hover : "transparent"
     }
+    Tip { text: control.tip; on: control.hovered && !control.down }
 }

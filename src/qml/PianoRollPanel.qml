@@ -31,18 +31,14 @@ Rectangle {
                 text: "Write repeats"
                 iconName: "loop"
                 onClicked: roll.writeRepeats()
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "This clip repeats a shorter pattern (lighter notes). Writes them out, to change each bar on its own."
+                tip: "Write repeats\nThis clip repeats a shorter pattern (lighter notes). Writes them out, to change each bar on its own."
             }
             HButton {
                 text: "Write & edit"
                 iconName: "chord"
                 visible: roll.hasTools
                 onClicked: roll.showToolsMenu()
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "Chords, basslines and melodies by style, arpeggiator, strum, chop, MIDI…"
+                tip: "Write & edit\nChords, basslines and melodies by style, arpeggiator, strum, chop, MIDI…"
             }
             Item { implicitWidth: 4 }
             ToolLabel { text: "Snap"; visible: panel.roomy }
@@ -51,6 +47,7 @@ Rectangle {
                 model: roll.snapNames
                 currentIndex: roll.snapIndex
                 onActivated: (i) => roll.snapIndex = i
+                tip: "Grid\nNotes stick to these divisions when you draw or move them"
             }
             ToolLabel { text: "Scale"; visible: panel.roomy }
             HComboBox {
@@ -58,20 +55,20 @@ Rectangle {
                 model: roll.rootNames
                 currentIndex: roll.scaleRoot
                 onActivated: (i) => roll.setScale(i, roll.scaleIndex)
+                tip: "Root note\nThe note the song feels at home on"
             }
             HComboBox {
                 implicitWidth: 126
                 model: roll.scaleNames
                 currentIndex: roll.scaleIndex
                 onActivated: (i) => roll.setScale(roll.scaleRoot, i)
+                tip: "Scale\nShades the notes that fit together. Minor for dark, major for bright"
             }
             HCheckBox {
                 text: "Slide"
                 checked: roll.slideMode
                 onToggled: roll.slideMode = checked
-                T.ToolTip.visible: hovered
-                T.ToolTip.delay: 600
-                T.ToolTip.text: "New notes glide from the previous one (808). Double-click a note to toggle."
+                tip: "Slide\nNew notes glide from the previous one (808). Double-click a note to toggle."
             }
             Item { implicitWidth: 8; visible: roll.chordNames.length > 0 }
             ToolLabel { text: "Chord"; visible: panel.roomy && roll.chordNames.length > 0 }
@@ -81,10 +78,11 @@ Rectangle {
                 model: ["Chord: off"].concat(roll.chordNames)
                 currentIndex: roll.chordMode + 1
                 onActivated: (i) => roll.chordMode = i - 1
+                tip: "Chord\nOne click writes the whole chord, in the scale"
             }
             HIconButton {
                 iconName: "gear"
-                tip: "Piano roll options"
+                tip: "Options\nStay in the scale, show the notes of the other tracks"
                 onClicked: options.popup()
                 HMenu {
                     id: options

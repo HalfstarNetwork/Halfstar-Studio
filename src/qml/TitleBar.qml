@@ -30,7 +30,7 @@ Rectangle {
         HIconButton {
             id: logo
             implicitWidth: 34
-            tip: "Projects (Ctrl+Shift+O)"
+            tip: "Projects  (Ctrl+Shift+O)\nYour projects, and new ones from templates"
             contentItem: Item {
                 Image { anchors.centerIn: parent; source: "qrc:/icons/halfstar.png"; width: 20; height: 20; sourceSize: Qt.size(40, 40) }
             }
@@ -68,6 +68,7 @@ Rectangle {
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: "down"; size: 11; color: Theme.textDim }
             }
             background: Rectangle { radius: 7; color: projectButton.down || recentMenu.visible ? Theme.controlHover : projectButton.hovered ? Theme.hover : "transparent" }
+            Tip { text: "Project\nRecent projects, a new one, or the information of this one"; on: projectButton.hovered && !recentMenu.visible }
             onClicked: { recentMenu.refresh(); recentMenu.popup(projectButton, 0, projectButton.height + 4) }
             HMenu {
                 id: recentMenu
@@ -94,15 +95,15 @@ Rectangle {
         // Transport
         RowLayout {
             spacing: 4
-            HIconButton { filled: true; implicitWidth: 36; iconName: "stop"; tip: "Stop — press twice to go back to the start"; onClicked: Studio.stop() }
-            HIconButton { filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: "Play / Pause (Space)"; onClicked: Studio.togglePlay() }
+            HIconButton { filled: true; implicitWidth: 36; iconName: "stop"; tip: "Stop\nPress twice to go back to the start of the loop"; onClicked: Studio.stop() }
+            HIconButton { filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: "Play / Pause  (Space)"; onClicked: Studio.togglePlay() }
             HIconButton {
                 filled: true; implicitWidth: 36; checkable: true; checked: Studio.recordArmed
-                tip: "Arm recording on the selected audio track"
+                tip: "Record\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument"
                 contentItem: Item { Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
-            HIconButton { filled: true; implicitWidth: 36; iconName: "capture"; tip: "Capture: turns what you just played on the selected instrument into a clip (Ctrl+Shift+C)"; onClicked: Studio.capture() }
+            HIconButton { filled: true; implicitWidth: 36; iconName: "capture"; tip: "Capture  (Ctrl+Shift+C)\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
             Rectangle {
                 Layout.leftMargin: 6
                 implicitWidth: 108
@@ -111,6 +112,8 @@ Rectangle {
                 color: Theme.field
                 border.width: 1
                 border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12)
+                HoverHandler { id: posHover }
+                Tip { text: "Position\nBar : beat : step"; on: posHover.hovered }
                 Text {
                     anchors.centerIn: parent
                     text: Studio.countingIn ? "count-in" : Studio.position
@@ -120,25 +123,26 @@ Rectangle {
                 }
             }
             BpmField { Layout.leftMargin: 2 }
-            HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); T.ToolTip.visible: hovered; T.ToolTip.delay: 600; T.ToolTip.text: "Click in time to set the tempo" }
-            HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: "Loop the section"; onClicked: Studio.setLooping(!Studio.looping) }
-            HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: "Metronome"; onClicked: Studio.setMetronome(!Studio.metronome) }
+            HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: "Tap tempo\nClick in time with the music to find its tempo" }
+            HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: "Loop\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
+            HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: "Metronome\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
             LevelMeter { Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
         }
 
         Item { Layout.fillWidth: true }
 
-        HIconButton { iconName: "search"; tip: "Search commands (Ctrl+K)"; onClicked: bar.searchClicked() }
-        HIconButton { iconName: "gear"; tip: "Settings (Ctrl+,)"; onClicked: Studio.showSettings() }
+        HIconButton { iconName: "search"; tip: "Search  (Ctrl+K)\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
+        HIconButton { iconName: "gear"; tip: "Settings  (Ctrl+,)\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
         Item { width: 6 }
 
         // Window buttons
-        CaptionButton { id: minBtn; iconName: "win-minimize"; onClicked: Studio.minimizeWindow(bar.window) }
+        CaptionButton { id: minBtn; iconName: "win-minimize"; tip: "Minimize"; onClicked: Studio.minimizeWindow(bar.window) }
         CaptionButton {
             id: maxBtn
+            tip: bar.window && bar.window.visibility === 4 ? "Restore" : "Maximize"
             iconName: bar.window && bar.window.visibility === 4 /* Maximized */ ? "win-restore" : "win-maximize"
             onClicked: Studio.toggleMaximized(bar.window)
         }
-        CaptionButton { id: closeBtn; iconName: "win-close"; danger: true; onClicked: bar.window.close() }
+        CaptionButton { id: closeBtn; iconName: "win-close"; danger: true; tip: "Close"; onClicked: bar.window.close() }
     }
 }

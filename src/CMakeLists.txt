@@ -35,6 +35,8 @@ set(HALFSTAR_SOURCES
     ui/SplashScreen.cpp
     ui/widgets/Meter.cpp
     quick/Studio.cpp
+    quick/Hints.cpp
+    core/ParamHelp.cpp
     quick/Items.cpp
     quick/Controllers.cpp
     quick/CrispItem.cpp

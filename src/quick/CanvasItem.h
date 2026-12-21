@@ -79,6 +79,8 @@ protected:
     // Return true when handled; the default scrolls
     virtual bool canvasWheel(QWheelEvent*) { return false; }
     virtual void canvasHoverLeave() {}
+    // Hint for what is under the mouse, and the part it is about (content coordinates)
+    virtual QString canvasHint(const QPointF&, QRectF*) const { return {}; }
     // Size of one unit (tick, key, track...), changed by the zoom; nullptr = no zoom that way
     virtual double* zoomValue(Qt::Orientation) { return nullptr; }
     virtual std::pair<double, double> zoomRange(Qt::Orientation) const { return { 1, 1 }; }

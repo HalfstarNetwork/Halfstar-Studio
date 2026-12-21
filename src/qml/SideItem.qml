@@ -5,6 +5,7 @@ import Halfstar.Core
 
 T.AbstractButton {
     id: item
+    property string tip
     property string iconName
     property bool active
     Layout.fillWidth: true
@@ -17,4 +18,5 @@ T.AbstractButton {
         Text { anchors.verticalCenter: parent.verticalCenter; text: item.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: item.active ? Font.Medium : Font.Normal; color: Theme.text }
     }
     background: Rectangle { radius: 7; color: item.active ? Theme.selection : item.hovered ? Theme.hover : "transparent" }
+    Tip { text: item.tip; on: item.hovered && !item.down }
 }

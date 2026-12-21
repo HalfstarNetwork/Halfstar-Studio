@@ -33,9 +33,7 @@ Rectangle {
                 width: 8; height: 14; radius: 2
                 color: slider.pressed ? Theme.accent : slider.hovered ? Theme.text : Theme.textDim
             }
-            T.ToolTip.visible: hovered && !pressed
-            T.ToolTip.delay: 600
-            T.ToolTip.text: zoom.tip
+            Tip { text: zoom.tip; on: slider.hovered && !slider.pressed }
             WheelHandler { onWheel: (e) => zoom.moved(slider.value + e.angleDelta.y / 120 * 0.05) }
         }
     }
@@ -48,15 +46,15 @@ Rectangle {
         CanvasScrollBar { Layout.fillWidth: true; Layout.preferredHeight: 12; canvas: footer.canvas; orientation: Qt.Horizontal; opacity: size < 1 ? 1 : 0; visible: true }
         Zoom {
             visible: footer.canvas && footer.canvas.zoomX >= 0
-            iconName: "zoom-x"; tip: "Width (Ctrl+wheel)"
+            iconName: "zoom-x"; tip: "Zoom in width  (Ctrl+wheel)"
             value: footer.canvas ? footer.canvas.zoomX : 0
             onMoved: (v) => footer.canvas.zoomX = v
         }
         Zoom {
-            iconName: "zoom-y"; tip: "Height (Alt+wheel)"
+            iconName: "zoom-y"; tip: "Zoom in height  (Alt+wheel)"
             value: footer.canvas ? footer.canvas.zoomY : 0
             onMoved: (v) => footer.canvas.zoomY = v
         }
-        HIconButton { visible: footer.canvas && footer.canvas.zoomX >= 0; implicitWidth: 22; implicitHeight: 20; iconName: "fit"; iconSize: 13; tip: "Fit everything in the view"; onClicked: footer.canvas.zoomToFit() }
+        HIconButton { visible: footer.canvas && footer.canvas.zoomX >= 0; implicitWidth: 22; implicitHeight: 20; iconName: "fit"; iconSize: 13; tip: "Fit\nZooms to show everything"; onClicked: footer.canvas.zoomToFit() }
     }
 }

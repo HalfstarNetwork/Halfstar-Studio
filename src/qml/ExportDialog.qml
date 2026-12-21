@@ -40,7 +40,7 @@ HDialog {
 
         FormLabel { text: "Formats" }
         RowLayout {
-            HCheckBox { id: wav; text: "WAV (studio quality)"; checked: true }
+            HCheckBox { id: wav; text: "WAV (studio quality)"; tip: "WAV\nThe full quality, for distribution and mastering"; checked: true }
             HComboBox { id: bits; enabled: wav.checked; implicitWidth: 140; model: ["24-bit", "16-bit", "32-bit float"] }
         }
         Item { implicitWidth: 1 }
@@ -49,13 +49,12 @@ HDialog {
                 id: mp3
                 text: "MP3 (to share)"
                 enabled: exp.mp3Available
-                T.ToolTip.visible: hovered && !exp.mp3Available
-                T.ToolTip.text: "Turn on the “MP3 Export” plugin in Tools › Plugins to export MP3 files."
+                tip: exp.mp3Available ? "MP3\nSmaller files, to send or post" : "Turn on the “MP3 Export” plugin in Tools › Plugins to export MP3 files."
             }
             HComboBox { id: kbps; enabled: mp3.checked; implicitWidth: 140; model: ["320 kbps", "256 kbps", "192 kbps"]; currentIndex: exp.defaultMp3() }
         }
         Item { implicitWidth: 1 }
-        HCheckBox { id: stems; text: "Stems — one WAV file per track" }
+        HCheckBox { id: stems; text: "Stems — one WAV file per track"; tip: "Stems\nTo mix elsewhere, or to send to someone who will" }
     }
     Text {
         id: scope

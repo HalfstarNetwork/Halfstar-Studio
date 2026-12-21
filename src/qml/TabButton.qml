@@ -5,6 +5,7 @@ import Halfstar.Core
 
 T.AbstractButton {
     id: tab
+    property string tip
     property string title
     property string iconName
     property bool active
@@ -44,4 +45,6 @@ T.AbstractButton {
         Rectangle { anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: 4; radius: 7; color: tab.active ? Theme.panel : tab.hovered ? Theme.hover : "transparent" }
         Rectangle { visible: tab.active; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width - 16; height: 2; radius: 1; color: Theme.accent }
     }
+    MiddleClose { onClosed: tab.closeClicked() }
+    Tip { text: tab.tip; on: tab.hovered && !tab.down }
 }

@@ -37,9 +37,11 @@ Rectangle {
                     textRole: "name"
                     currentIndex: Mixer.outputIndex
                     onActivated: (i) => Mixer.setOutput(i)
+                    tip: "Output\nWhere the track goes: straight to the master, or through a bus to treat several tracks together"
                 }
                 HButton {
                     text: "Send"
+                    tip: "Send\nAlso sends a part of the track to a bus, for example one reverb shared by several tracks"
                     iconName: "plus"
                     enabled: Mixer.sendTargets.length > 0
                     onClicked: sendMenu.popup()
@@ -78,7 +80,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.margins: 8
             spacing: 2
-            HButton { text: "Effect"; iconName: "plus"; flat: true; onClicked: Mixer.showAddEffectMenu() }
+            HButton { text: "Effect"; iconName: "plus"; tip: "Add an effect\nEffects are applied from top to bottom"; flat: true; onClicked: Mixer.showAddEffectMenu() }
             Item { Layout.fillWidth: true }
             Text { text: Mixer.effects.length + " / " + Mixer.maxEffects; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim; Layout.rightMargin: 6 }
         }
@@ -115,7 +117,7 @@ Rectangle {
                     anchors.leftMargin: 8
                     anchors.rightMargin: 4
                     spacing: 6
-                    HCheckBox { checked: modelData.enabled; onToggled: Mixer.setEffectEnabled(modelData.uid, checked); T.ToolTip.text: "On / bypass"; T.ToolTip.visible: hovered; T.ToolTip.delay: 600 }
+                    HCheckBox { checked: modelData.enabled; onToggled: Mixer.setEffectEnabled(modelData.uid, checked); tip: "On / bypass\nOff: the sound goes through without this effect" }
                     Rectangle {
                         implicitWidth: 20; implicitHeight: 20; radius: 4
                         color: modelData.color
@@ -123,9 +125,9 @@ Rectangle {
                         Icon { anchors.centerIn: parent; name: modelData.icon; size: 14; color: "#ffffff" }
                     }
                     Text { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: modelData.enabled ? Theme.text : Theme.textDim }
-                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "up"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, -1) }
-                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "down"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, 1) }
-                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "trash"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.removeEffect(modelData.uid) }
+                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "up"; iconSize: 13; tip: "Move up\nEffects are applied from top to bottom"; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, -1) }
+                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "down"; iconSize: 13; tip: "Move down\nEffects are applied from top to bottom"; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, 1) }
+                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "trash"; iconSize: 13; tip: "Remove this effect"; visible: rowHover.hovered; onClicked: Mixer.removeEffect(modelData.uid) }
                 }
             }
         }

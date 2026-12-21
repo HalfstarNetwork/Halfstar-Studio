@@ -24,6 +24,7 @@ Rectangle {
         visible: on || rowHovered
         contentItem: Item { Icon { anchors.centerIn: parent; name: "star"; size: 13; color: star.on ? Theme.accent : Theme.textDim; opacity: star.on || star.hovered ? 1 : 0.6 } }
         background: Item {}
+        Tip { text: star.on ? "Remove from the favourites" : "Add to the favourites"; on: star.hovered }
     }
     component StyleDelegate: T.ItemDelegate {
         id: sd
@@ -55,6 +56,7 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             implicitHeight: 44
+            MiddleClose { onClosed: panel.closeRequested() }
             Rectangle {
                 id: seg
                 anchors.left: parent.left
@@ -78,7 +80,8 @@ Rectangle {
                                 font.pointSize: Theme.fontSize
                                 font.weight: panel.page === index ? Font.DemiBold : Font.Normal
                             }
-                            MouseArea { anchors.fill: parent; onClicked: panel.page = index }
+                            MouseArea { id: pageArea; anchors.fill: parent; hoverEnabled: true; onClicked: panel.page = index }
+                            Tip { on: pageArea.containsMouse; text: ["Sounds\nDrums, loops and samples, by style", "Instruments\nPresets of every instrument: bass, keys, pads, leads…", "Plugins\nInstruments and effects, Halfstar’s and yours"][index] }
                         }
                     }
                 }
@@ -87,7 +90,7 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter
-                iconName: "win-close"; iconSize: 12; tip: "Hide the Browser (Window › Browser)"
+                iconName: "win-close"; iconSize: 12; tip: "Hide the Browser\nBack with Window › Browser"
                 onClicked: panel.closeRequested()
             }
         }

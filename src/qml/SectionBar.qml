@@ -6,7 +6,7 @@ import Halfstar.Core
 
 RowLayout {
     spacing: 2
-    HIconButton { implicitWidth: 26; iconName: "left"; iconSize: 14; tip: "Previous bars"; onClicked: Section.step(-1) }
+    HIconButton { implicitWidth: 26; iconName: "left"; iconSize: 14; tip: "Previous bars\nMoves the section to the left"; onClicked: Section.step(-1) }
     Text {
         Layout.preferredWidth: 84
         horizontalAlignment: Text.AlignHCenter
@@ -16,7 +16,7 @@ RowLayout {
         font.pointSize: Theme.fontSize
         font.weight: Font.DemiBold
     }
-    HIconButton { implicitWidth: 26; iconName: "right"; iconSize: 14; tip: "Next bars"; onClicked: Section.step(1) }
+    HIconButton { implicitWidth: 26; iconName: "right"; iconSize: 14; tip: "Next bars\nMoves the section to the right"; onClicked: Section.step(1) }
     HComboBox {
         implicitWidth: 92
         readonly property var choices: [1, 2, 4, 8, 16]
@@ -24,8 +24,6 @@ RowLayout {
         currentIndex: choices.indexOf(Section.bars)
         displayText: currentIndex >= 0 ? currentText : Section.bars + " bars"
         onActivated: (i) => Section.setBars(choices[i])
-        T.ToolTip.visible: hovered && !popup.visible
-        T.ToolTip.delay: 600
-        T.ToolTip.text: "Length of the section, shared by the Sequencer and the Piano roll"
+        tip: "Length of the section\nHow many bars you see and loop in the Sequencer and the Piano roll"
     }
 }

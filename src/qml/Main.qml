@@ -59,20 +59,7 @@ T.ApplicationWindow {
         if (close.accepted) Studio.saveWindowGeometry(win, normalGeometry)
     }
 
-    // Tooltips in the colours of the theme
-    Item {
-        id: tipStyle
-        function style() {
-            const tip = T.ToolTip.toolTip
-            tip.palette.toolTipBase = Theme.menu
-            tip.palette.toolTipText = Theme.text
-            tip.palette.dark = Theme.borderStrong
-            tip.font.family = Theme.fontFamily
-            tip.font.pointSize = Theme.fontSize - 0.5
-        }
-        Component.onCompleted: style()
-        Connections { target: Theme; function onChanged() { tipStyle.style() } }
-    }
+    HintLayer {}
 
     // Space: play / stop (when no text field has the focus)
     Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: Studio.togglePlay() }
