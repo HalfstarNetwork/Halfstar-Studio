@@ -59,6 +59,10 @@ QString fingerprint(const Project& p, int track) {
     return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(all).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex());
 }
 
+void thawLost(Project& p) {
+    for (Track& t : p.tracks) if (!t.frozen.isEmpty() && !QFileInfo::exists(t.frozen)) { t.frozen.clear(); t.frozenKey.clear(); }
+}
+
 QStringList thawChanged(Project& p) {
     QStringList names;
     for (Track& t : p.tracks) {

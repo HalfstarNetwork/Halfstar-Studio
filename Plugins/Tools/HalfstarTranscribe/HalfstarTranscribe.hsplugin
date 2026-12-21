@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarTranscribe",
+    "FriendlyName": "Audio to Notes",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Writes the notes of what you recorded: hum a melody or a bassline and play it with any instrument, beatbox a rhythm and get drums.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Provides": [
+        "tool:transcribe"
+    ],
+    "Options": [
+        { "Id": "quantize", "Label": "Line the notes up with", "Kind": "choice", "Choices": ["Nothing", "1/8", "1/16", "1/32"], "Default": "1/16", "Hint": "Nothing keeps the timing of what was played" },
+        { "Id": "key", "Label": "Melodies stay in the key of the project", "Kind": "check", "Default": true }
+    ]
+}

@@ -23,6 +23,7 @@ ColumnLayout {
         if (t) nameField.text = t.id === "" ? "New project" : t.name + " idea"
     }
     Component.onCompleted: updateName()
+    Connections { target: ProjectFiles; function onTemplatesChanged() { page.categories = Studio.templateCategories(); page.templates = Studio.templates() } }
 
     spacing: 12
     Item { Layout.preferredHeight: 6 }
@@ -77,6 +78,16 @@ ColumnLayout {
                     onClicked: { page.selected = index; page.updateName() }
                     onDoubleClicked: { page.selected = index; page.create() }
                     background: Rectangle { radius: 7; color: index === page.selected ? Theme.selection : parent.hovered ? Theme.hover : "transparent" }
+                    HIconButton {
+                        visible: parent.hovered && ProjectFiles.isUserTemplate(modelData.id)
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        z: 1
+                        iconName: "trash"
+                        tip: "Delete this template"
+                        onClicked: ProjectFiles.removeTemplate(modelData.id)
+                    }
                     contentItem: Column {
                         leftPadding: 12
                         topPadding: 8

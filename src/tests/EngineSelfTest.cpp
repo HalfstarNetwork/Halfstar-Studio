@@ -5,6 +5,7 @@
 #include "core/Automation.h"
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
+#include "core/ProjectFiles.h"
 #include "core/ProjectStore.h"
 #include "core/Takes.h"
 
@@ -325,6 +326,7 @@ int runEngineSelfTest() {
         QString err;
         b.check(freeze::track(drum, nullptr, &err) && !p.track(drum)->frozen.isEmpty(), "freeze a track");
         b.check(!b.app.engine().effectPlugin(e.uid), "its effects are unloaded");
+        const QString original = p.track(drum)->frozen;
         const Stereo cold = b.play(3 * 96000);
         // the limiter no longer looks ahead: the frozen track is heard sooner
         float worst = 0;
@@ -339,6 +341,14 @@ int runEngineSelfTest() {
         ProjectStore::collectSamples(p, folder);
         b.app.commit(QStringLiteral("saved"));
         b.check(p.track(drum)->frozen.startsWith(folder), "the recording is kept with the project");
+        const QString saved = folder + QStringLiteral("/Frozen.hstudio");
+        b.check(b.app.saveProject(saved, &err) && b.app.openProject(saved, &err) && !p.track(drum)->frozen.isEmpty(), "it is still frozen when the project is opened again");
+        {
+            QFile::remove(original);
+            QFile::rename(p.track(drum)->frozen, folder + QStringLiteral("/gone.wav"));
+            b.check(b.app.openProject(saved, &err) && p.track(drum)->frozen.isEmpty() && files::missing(p).isEmpty(), "a lost recording thaws it, without looking for a sound");
+            b.check(freeze::track(drum, nullptr, &err), "freeze it again");
+        }
         p.pattern(p.clip(clip)->patternId)->notes[2].key += 3;
         b.app.commit(QStringLiteral("note"));
         b.check(p.track(drum)->frozen.isEmpty() && b.app.engine().effectPlugin(e.uid), "a note that changes thaws it");

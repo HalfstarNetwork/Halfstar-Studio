@@ -12,6 +12,8 @@ namespace halfstar::freeze {
 QString fingerprint(const Project& p, int track);
 // Thaws the tracks that changed since they were frozen, or whose recording is gone. Returns their names.
 QStringList thawChanged(Project& p);
+// A recording that is lost is no sound to look for: the track plays its instrument again
+void thawLost(Project& p);
 
 // Records and freezes a track. progress returns false to give up. False: see error
 bool track(int id, const std::function<bool(double)>& progress, QString* error);

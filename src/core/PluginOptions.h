@@ -28,7 +28,8 @@ struct PluginAction {
     QString plugin;            // folder name of the plugin
     QString text;
     QString icon;              // see Icons.h
-    // "" = menus only; "pianoroll", "sequencer", "arrangement", "mixer", "browser": a button there too
+    // "" = menus only; "pianoroll", "sequencer", "arrangement", "mixer", "browser": a button there too;
+    // "audioclip": in the Sound menu of audio clips (App::selectedClip() is the clip)
     QString place;
     QString tip;
     std::function<void()> run;

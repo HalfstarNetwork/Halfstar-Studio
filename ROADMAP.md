@@ -82,12 +82,17 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 2 — From audio to notes
 
-- [ ] Plugin: writes the notes of a voice, a bass or a melody that was recorded
+- [x] Plugin: writes the notes of a voice, a bass or a melody that was recorded
+- [x] Beatbox and drum loops become a kick, a snare and a hi-hat
+- [x] Plugins can add entries to the Sound menu of audio clips
+
+## Chapter 3 — Projects you can count on
+
+- [x] Find the sounds that a project is missing, wherever they went
+- [x] Save a project as a template
 
 ## Later
 
 - [ ] Shortcuts that can be changed
-- [ ] Save a project as a template
-- [ ] Find the sounds that a project is missing
 - [ ] Drum pads: sixteen sounds on one track
 - [ ] Granular instrument

@@ -3,6 +3,7 @@
 #include "Section.h"
 #include "Extensions.h"
 #include "Freeze.h"
+#include "ProjectFiles.h"
 #include "ProjectStore.h"
 
 #include <QDateTime>
@@ -26,6 +27,7 @@ void App::create() {
     // Plugin modules register their tools, formats and templates, then the
     // first project is built from the default template.
     modules::startupAll();
+    files::loadUserTemplates();
     s_app->newProject();
 }
 
@@ -266,6 +268,9 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
     if (!tmp.load(from, err)) return false;
     // Autosaves are written relative to the real project folder
     if (from != path) { QFile f(from); f.open(QIODevice::ReadOnly); tmp.fromJson(QJsonDocument::fromJson(f.readAll()).object(), QFileInfo(path).absolutePath()); }
+    // Sounds that moved with the project, or whose pack is somewhere else since an update
+    if (!files::missing(tmp).isEmpty()) files::relink(tmp, files::usualPlaces(path));
+    freeze::thawLost(tmp);
     {
         auto g = m_project.lock();
         m_project.fromJson(tmp.toJson());

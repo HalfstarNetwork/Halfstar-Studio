@@ -44,6 +44,8 @@ T.Popup {
         add("Save", "Project", "Ctrl+S", () => Studio.save())
         add("Save as new project…", "Project", "Ctrl+Shift+S", () => Studio.saveAs())
         add("Project info…", "Project", "Ctrl+I", () => Studio.editProjectInfo(""))
+        add("Save as a template…", "Project", "", () => ProjectFiles.saveAsTemplate())
+        add("Find missing sounds…", "Project", "", () => Studio.dialogRequested("missingSounds"))
         add("Versions…", "Project", "", () => Studio.showVersions())
         add("Export (WAV / MP3 / stems)…", "Project", "Ctrl+E", () => Studio.showExport())
         add("Undo", "Edit", "Ctrl+Z", () => Studio.undo())

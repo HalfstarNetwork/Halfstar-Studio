@@ -38,8 +38,10 @@ T.MenuBar {
         HMenuSeparator {}
         T.Action { text: "Save"; shortcut: "Ctrl+S"; onTriggered: Studio.save() }
         T.Action { text: "Save as new project…"; shortcut: "Ctrl+Shift+S"; onTriggered: Studio.saveAs() }
+        T.Action { text: "Save as a template…"; onTriggered: ProjectFiles.saveAsTemplate() }
         T.Action { text: "Project info…"; shortcut: "Ctrl+I"; onTriggered: Studio.editProjectInfo("") }
         T.Action { text: "Versions…"; onTriggered: Studio.showVersions() }
+        T.Action { text: "Find missing sounds…"; onTriggered: Studio.dialogRequested("missingSounds") }
         T.Action { text: "Show project folder"; onTriggered: Studio.showProjectFolder("") }
         HMenuSeparator {}
         T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: "Ctrl+E"; onTriggered: Studio.showExport() }

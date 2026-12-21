@@ -1,4 +1,5 @@
 #include "ProjectStore.h"
+#include "ProjectFiles.h"
 #include "Extensions.h"
 #include "App.h"
 
@@ -104,6 +105,7 @@ QString createProject(const QString& name, const QString& templateId, QString* e
     }
     Project p;
     buildFromTemplate(p, templateId);
+    if (files::isUserTemplate(templateId)) collectSamples(p, folder);   // the template may change or go
     p.title = QFileInfo(folder).fileName();
     p.createdAt = QDateTime::currentDateTime();
     const QString path = QDir(folder).filePath(p.title + QStringLiteral(".hstudio"));
