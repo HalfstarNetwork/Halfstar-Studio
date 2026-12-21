@@ -212,11 +212,12 @@ int dropOnTrack(int trackId, const QString& item) {
                    n == QFileInfo(t->samplePath).completeBaseName().left(24);
         };
         const bool keepName = !automatic(t->name) && !automatic(QString(t->name).remove(number));
-        if (t->type != type) {
+        if (t->type != type || t->pluginPath != plugin) {
             // another instrument: fresh settings for it, the clips stay
             t->type = type;
             t->params = initialParams(type);
-            t->pluginState.clear();
+            t->pluginState.clear();     // it means nothing to another plugin
+            while (!t->exposed.empty()) a.project().removePluginParam(QStringLiteral("tr/%1/v/%2").arg(trackId).arg(t->exposed.back().id));
             a.project().dropLinks(QStringLiteral("tr/%1/p/").arg(trackId));
         }
         if (preset) {

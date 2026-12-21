@@ -259,6 +259,31 @@ void Project::dropLinks(const QString& prefix) {
     pruneLinks();       // what moved the LFOs that are gone
 }
 
+std::vector<PluginParam>* Project::pluginParams(const QString& prefix) {
+    const QStringList at = prefix.split(QLatin1Char('/'));
+    if (at.size() >= 3 && at[0] == QLatin1String("tr") && at[2] == QLatin1String("v")) {
+        Track* t = track(at[1].toInt());
+        return t && t->isInstrument() ? &t->exposed : nullptr;
+    }
+    if (at.size() >= 4 && at[0] == QLatin1String("fx") && at[3] == QLatin1String("v")) {
+        EffectSlot* e = effect(at[1].toInt(), at[2].toInt());
+        return e ? &e->exposed : nullptr;
+    }
+    return nullptr;
+}
+
+void Project::removePluginParam(const QString& param) {
+    auto* list = pluginParams(param);
+    if (!list) return;
+    const unsigned id = param.section(QLatin1Char('/'), -1).toUInt();
+    std::erase_if(*list, [id](const PluginParam& p) { return p.id == id; });
+    std::erase_if(clips, [&](const Clip& c) { return c.type == ClipType::Automation && c.paramId == param; });
+    for (auto& t : tracks) t.automation.removeAll(param);
+    master.automation.removeAll(param);
+    eraseLinks(*this, [&](const QString& p) { return p == param; });
+    pruneLinks();
+}
+
 QString Project::macroName(int n) const {
     const QString& name = macros[size_t(std::clamp(n, 0, MACRO_COUNT - 1))].name;
     return name.isEmpty() ? QStringLiteral("Macro %1").arg(n + 1) : name;
@@ -366,6 +391,24 @@ static std::vector<float> floatsFromJson(const QJsonValue& val, const std::vecto
     return v;
 }
 
+static void exposedToJson(QJsonObject& o, const std::vector<PluginParam>& params) {
+    if (params.empty()) return;
+    QJsonArray a;
+    for (const auto& p : params) a.append(QJsonArray { double(p.id), p.name, p.unit, p.steps, double(p.value), double(p.def) });
+    o["exposed"] = a;
+}
+static std::vector<PluginParam> exposedFromJson(const QJsonObject& o) {
+    std::vector<PluginParam> out;
+    for (const auto v : o["exposed"].toArray()) {
+        const QJsonArray a = v.toArray();
+        PluginParam p { unsigned(a[0].toDouble()), a[1].toString(), a[2].toString(), std::max(0, a[3].toInt()), 0.f, 0.f };
+        p.value = std::clamp(float(a[4].toDouble()), 0.f, p.info().max);
+        p.def = std::clamp(float(a[5].toDouble()), 0.f, p.info().max);
+        out.push_back(p);
+    }
+    return out;
+}
+
 static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
     QJsonArray fx;
     for (auto& e : effects) {
@@ -376,6 +419,7 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
         if (!e.pluginPath.isEmpty()) {
             f["plugin"] = e.pluginPath; f["pluginName"] = e.pluginName;
             f["pluginState"] = QString::fromLatin1(e.pluginState.toBase64());
+            exposedToJson(f, e.exposed);
         }
         fx.append(f);
     }
@@ -394,6 +438,7 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
         e.params = floatsFromJson(f["params"], effectParams(e.type));
         e.pluginPath = f["plugin"].toString(); e.pluginName = f["pluginName"].toString();
         e.pluginState = QByteArray::fromBase64(f["pluginState"].toString().toLatin1());
+        e.exposed = exposedFromJson(f);
         out.push_back(e);
     }
     return out;
@@ -527,6 +572,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
             if (!t.pluginPath.isEmpty()) {
                 j["plugin"] = t.pluginPath; j["pluginName"] = t.pluginName;
                 j["pluginState"] = QString::fromLatin1(t.pluginState.toBase64());
+                exposedToJson(j, t.exposed);
             }
         }
         if (!t.automation.isEmpty()) j["automation"] = QJsonArray::fromStringList(t.automation);
@@ -610,6 +656,7 @@ static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDi
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));
     t.pluginPath = j["plugin"].toString(); t.pluginName = j["pluginName"].toString();
     t.pluginState = QByteArray::fromBase64(j["pluginState"].toString().toLatin1());
+    t.exposed = exposedFromJson(j);
 }
 
 static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir) {
@@ -888,6 +935,17 @@ ParamRef resolveParam(Project& p, const QString& id) {
     ParamRef r;
     const QStringList parts = id.split('/');
     if (parts.size() < 3) return r;
+    if (auto* exposed = p.pluginParams(id)) {
+        const unsigned n = parts.back().toUInt();
+        for (auto& e : *exposed) {
+            if (e.id != n) continue;
+            const Track* t = p.track(parts[1].toInt());
+            r.value = &e.value;
+            r.info = e.info();
+            r.label = t->name + " · " + (parts[0] == "fx" ? p.effect(t->id, parts[2].toInt())->pluginName + " · " : QString()) + e.name;
+        }
+        return r;
+    }
     if (parts[0] == "tr") {
         Track* t = p.track(parts[1].toInt());
         if (!t) return r;
