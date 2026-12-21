@@ -17,12 +17,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Recordings are placed where they were sung: the delay of the sound card is taken off, with a correction in Settings › Audio
 - Faders, pan, mute, solo and sends slide to their new value, without clicks
 - Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
+- Recording over a loop keeps every pass as a take; cut the clip and choose a take for each part
+- Choice of the microphone in Settings › Audio
 - Loudness (LUFS) and true peak: live on the master, and for each exported file
 - Export: only the loop section, or a seamless loop with its tails folded over the beginning; level of the file (as mixed, −14 LUFS, −9 LUFS, −1 dB); dither for 16-bit files
 - Chance per note, drawn again at each repeat: in the graph of the Sequencer, and in the lane under the Piano roll
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Recordings follow the tempo when it changes afterwards
 - The Sampler keeps the highs of transposed sounds
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 - Slices → loop keeps the rhythm of a loop
@@ -33,6 +36,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After a fade-out by automation, the song stayed silent when played again or exported
 - Saving or undoing while the song plays no longer records the position of automated faders
 - Muting an automation clip had no effect
+- A recording was not in the history, not marked as unsaved, and not shown until the next edit
+- A microphone plugged in one side of a stereo sound card is no longer heard on one side only
+- Waveforms of long recordings were blurred when zoomed in
 - Sessions: two tracks given the same name at the same moment could be called differently on each computer
 - The build of a release failed when the identifiers of an online service were given as the JSON file they come in
 - Audio clips: some samples were played twice and others skipped, which slightly roughened the sound; clips are now read exactly

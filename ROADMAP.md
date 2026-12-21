@@ -49,18 +49,23 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 6 — Recording
 
-- [ ] Choice of the microphone (the documentation promises it)
-- [ ] Recording over a loop keeps every pass as a take, to pick the best one
-- [ ] Mono microphones on both sides, whatever the sound card
-- [ ] Waveforms of long recordings stay detailed when zoomed in
+- [x] Choice of the microphone
+- [x] Recording over a loop keeps every pass as a take, to pick the best one
+- [x] Mono microphones on both sides, whatever the sound card
+- [x] Waveforms of long recordings stay detailed when zoomed in
+
+## Chapter 7 — A lighter, tidier project
+
+- [ ] Freeze a track: its instrument and effects are rendered, and use no processor
+- [ ] Bounce a track or a clip to audio
+- [ ] Save the chain of effects of a track, and load it on another
 
 ## Later
 
-- [ ] Freeze and bounce a track
 - [ ] FLAC export
 - [ ] Time signatures other than 4/4, tempo changes
 - [ ] MIDI learn for knobs
-- [ ] Track groups that fold, saved channel strips
+- [ ] Track groups that fold
 
 # Sampling and beatmaking — the `feat/sampling` branch
 
