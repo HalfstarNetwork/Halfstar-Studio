@@ -78,7 +78,7 @@ jobs:
       - name: Online features and stress self-tests
         shell: pwsh
         run: |
-          foreach ($test in @("--selftest-online", "--selftest-stress 30 ${{ github.run_number }}")) {
+          foreach ($test in @("--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
             $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList $test `
                                -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
             Get-Content "$env:RUNNER_TEMP/more.txt"
@@ -195,6 +195,9 @@ jobs:
 
       - name: Online features self-test (no internet needed)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-online
+
+      - name: Sessions self-test (three people on one project)
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-sessions
 
       - name: Stress test (random edits while the song plays)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-stress 40 ${{ github.run_number }}
