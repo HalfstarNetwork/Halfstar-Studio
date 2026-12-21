@@ -16,7 +16,6 @@ from scipy import ndimage
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ICONS, DOCS, MASCOT = ROOT / "resources/icons", ROOT / "docs/images", ROOT / "resources/brand/mascot.png"
-PINK, PLUM = (249, 170, 216), (125, 0, 74)      # colours of the mascot: skin and lines
 
 
 def clean(image):
@@ -43,33 +42,6 @@ def square(image, size, margin=0.0):
     return out
 
 
-def pink_wordmark(width, line):
-    """The wordmark in the colour of the mascot, with its lines, readable on any desktop."""
-    word = resized(Image.open(ICONS / "logo-light.png").convert("RGBA"), width - 2 * line - 4)
-    canvas = Image.new("RGBA", (width, word.height + 2 * line + 4))
-    canvas.alpha_composite(word, (line + 2, line + 2))
-    pixels = np.array(canvas).astype(float)
-    colour, alpha = pixels[..., :3], pixels[..., 3:] / 255
-    # The letters are white, the star and the sparks are not
-    white = np.clip(1 - (colour.max(-1) - colour.min(-1)) / 90, 0, 1)[..., None]
-    colour = colour * (1 - white) + np.array(PINK) * white
-    distance = ndimage.distance_transform_edt(alpha[..., 0] < 0.5)
-    outline = np.clip(line + 0.5 - distance, 0, 1)[..., None]
-    both = alpha + outline * (1 - alpha)
-    mixed = (colour * alpha + np.array(PLUM) * outline * (1 - alpha)) / np.maximum(both, 1e-6)
-    return Image.fromarray(np.dstack([mixed, both * 255]).round().astype(np.uint8))
-
-
-def splash(mascot):
-    """What floats on the desktop while the app starts, at twice its size (see SplashScreen.cpp)."""
-    out = Image.new("RGBA", (920, 1000))
-    dragon = resized(mascot, height=840)
-    out.alpha_composite(dragon, ((out.width - dragon.width) // 2, 0))
-    word = pink_wordmark(860, 7)
-    out.alpha_composite(word, ((out.width - word.width) // 2, out.height - word.height))
-    return out
-
-
 def beside(mascot, logo, height):
     """Mascot and wordmark on one line."""
     dragon, word = resized(mascot, height=height), resized(Image.open(ICONS / logo).convert("RGBA"), height=round(height * 0.62))
@@ -86,7 +58,7 @@ def main():
     sizes = [256, 128, 64, 48, 40, 32, 24, 20, 16]
     icons = [square(mascot, s) for s in sizes]
     icons[0].save(ICONS / "halfstar.ico", sizes=[(s, s) for s in sizes], append_images=icons[1:])
-    splash(mascot).save(ICONS / "splash.png")
+    resized(mascot, height=880).save(ICONS / "splash.png")      # alone on the desktop, at twice its size
     beside(mascot, "logo-light.png", 240).save(ICONS / "banner-light.png")      # for dark backgrounds
     beside(mascot, "logo-dark.png", 240).save(ICONS / "banner-dark.png")
     square(mascot, 128).save(DOCS / "mascot.png")
