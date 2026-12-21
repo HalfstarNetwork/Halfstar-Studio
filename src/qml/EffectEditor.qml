@@ -40,7 +40,7 @@ Item {
             id: graph
             visible: kind !== ""
             Layout.fillWidth: true
-            Layout.preferredHeight: kind === "eq" ? Math.min(210, editor.height * 0.45) : kind === "dynamics" ? Math.min(170, editor.height * 0.4) : 90
+            Layout.preferredHeight: kind === "eq" || kind === "filter" || kind === "bands" ? Math.min(210, editor.height * 0.45) : kind === "dynamics" ? Math.min(170, editor.height * 0.4) : 90
             effectType: editor.effect && !editor.effect.vst ? editor.effect.type : -1
             prefix: editor.prefix
         }

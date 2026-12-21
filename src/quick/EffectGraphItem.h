@@ -13,7 +13,7 @@ class EffectGraphItem : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(int effectType READ effectType WRITE setEffectType NOTIFY effectChanged)
     Q_PROPERTY(QString prefix READ prefix WRITE setPrefix NOTIFY effectChanged)     // "fx/<track>/<uid>/"
-    Q_PROPERTY(QString kind READ kind NOTIFY effectChanged)                         // "", "eq", "dynamics" or "reduction"
+    Q_PROPERTY(QString kind READ kind NOTIFY effectChanged)                         // "", "eq", "dynamics", "reduction", "filter" or "bands"
     Q_PROPERTY(int band READ band WRITE setBand NOTIFY bandChanged)                 // the selected one, -1: none
     // Parameters shown under the graph: the group of the selected band, when each band has its own
     Q_PROPERTY(QStringList hiddenGroups READ hiddenGroups NOTIFY bandChanged)
@@ -56,6 +56,12 @@ private:
     enum { Threshold = 0, Ratio = 1 };
     void load();
     void tick();
+    bool overSpectrum() const;
+    int pointCount() const;
+    std::array<int, 2> paramsOf(int band) const;    // moved by going sideways, and up or down (-1: nothing)
+    void paintSpectrum(QPainter& p);
+    void paintFilter(QPainter& p);
+    void paintBands(QPainter& p);
     void paintEq(QPainter& p);
     void paintCurve(QPainter& p, const QRectF& r);
     void paintReduction(QPainter& p, const QRectF& r);

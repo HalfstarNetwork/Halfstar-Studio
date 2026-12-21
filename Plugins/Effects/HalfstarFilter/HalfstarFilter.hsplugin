@@ -13,6 +13,7 @@
     "Icon": "filter",
     "Bundle": "Halfstar Filter.vst3",
     "MenuGroup": "Tone",
+    "Graph": { "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" },
     "Provides": [
         "effect:Filter"
     ]
