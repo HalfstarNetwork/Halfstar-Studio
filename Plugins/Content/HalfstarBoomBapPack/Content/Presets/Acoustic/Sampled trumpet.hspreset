@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Sampled trumpet",
+    "type": "Lead",
+    "values": {
+        "Instrument": 6.0,
+        "Tone": 2800.0,
+        "Wobble": 0.25,
+        "Wobble rate": 0.7,
+        "Release": 0.15
+    }
+}

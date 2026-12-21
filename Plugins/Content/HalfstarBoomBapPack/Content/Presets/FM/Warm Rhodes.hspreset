@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Warm Rhodes",
+    "type": "Keys",
+    "values": {
+        "Algorithm": 1.0,
+        "Level 1": 1.0,
+        "Ratio 2": 1.0,
+        "Level 2": 0.38,
+        "Decay 2": 1.4,
+        "Level 3": 0.35,
+        "Decay 3": 2.0,
+        "Ratio 4": 14.0,
+        "Level 4": 0.12,
+        "Decay 4": 0.15,
+        "Decay": 2.4,
+        "Sustain": 0.1,
+        "Release": 0.4,
+        "Cutoff": 3800.0,
+        "Drive": 0.12,
+        "Detune": 6.0
+    }
+}

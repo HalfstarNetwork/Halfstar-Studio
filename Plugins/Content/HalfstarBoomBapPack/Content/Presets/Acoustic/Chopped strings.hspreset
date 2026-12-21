@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Chopped strings",
+    "type": "Strings",
+    "values": {
+        "Instrument": 3.0,
+        "Tone": 2400.0,
+        "Wobble": 0.3,
+        "Length": 0.9,
+        "Release": 0.12
+    }
+}

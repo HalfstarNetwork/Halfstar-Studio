@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Crusher",
+    "name": "Old sampler",
+    "type": "Effect",
+    "values": {
+        "Rate": 0.55,
+        "Bits": 0.75,
+        "Hard": 0.4
+    }
+}

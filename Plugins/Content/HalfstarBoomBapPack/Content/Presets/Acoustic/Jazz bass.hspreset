@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "Jazz bass",
+    "type": "Bass",
+    "values": {
+        "Instrument": 2.0,
+        "Tone": 2600.0,
+        "Release": 0.1,
+        "Volume": 0.85
+    }
+}
