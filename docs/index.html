@@ -50,6 +50,7 @@
     <h2>Finishing</h2>
     <a href="#mixer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18M12 3v18M18 3v18"/><rect x="4" y="13" width="4" height="3" rx="1" fill="currentColor"/><rect x="10" y="7" width="4" height="3" rx="1" fill="currentColor"/><rect x="16" y="15" width="4" height="3" rx="1" fill="currentColor"/></svg>Mixer and effects</a>
     <a href="#export"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Export</a>
+    <a href="#sessions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/></svg>Working together</a>
     <a href="#projects"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>Projects and versions</a>
     <h2>Reference</h2>
     <a href="#settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>Settings</a>
@@ -423,8 +424,26 @@
     </section>
 
     <!-- ===================================================================== -->
+    <section class="block" id="sessions">
+      <h2 class="sec"><span class="num">13</span> Working together</h2>
+      <div class="doc">
+        <p>With the <b>Sessions</b> plugin, several people work on the same project at the same time, each on their own computer. Turn it on in <i>Settings › Sessions</i> (or <i>Tools › Plugins</i>), restart, then open <i>Plugins › Session: work together</i>.</p>
+        <ul>
+          <li><b>Start a session</b> on the computer that has the project. Copy the <b>invitation</b> and send it to the others.</li>
+          <li><b>Join</b>: paste the invitation. The project of the session opens in place of yours (you are asked to save yours first).</li>
+          <li>Everybody edits, plays and mixes at once. Changes to different notes, clips, tracks or knobs never get in each other's way; on the same knob, the last one wins. <kbd>Ctrl</kbd>+<kbd>Z</kbd> only takes back <i>your</i> changes.</li>
+          <li>Sounds that somebody does not have are sent to them automatically. The packs of Halfstar Studio are not sent: everybody already has them.</li>
+          <li>Coloured dots next to a track show who is on it; the people are in the status bar, at the bottom right. The window also has messages.</li>
+          <li>When the connection drops, work goes on and the changes are sent when it comes back. Leaving, or closing the session, leaves everybody with a copy of the project.</li>
+        </ul>
+        <p><b>Network.</b> On the same Wi-Fi or office network it works at once. Through the internet, either use a VPN such as Tailscale (nothing to set up), or forward the port shown in the window (TCP, 28470 by default) to the computer that starts the session, and write your public address in the options of the plugin. Everybody needs the same version of Halfstar Studio.</p>
+        <p><b>Security.</b> The code of the invitation is never sent: the computers prove to each other that they know it, and everything they exchange is encrypted and signed with keys made from it. A new code is made for every session. Only work with people you trust: a project names the VST3 plugins it uses, and they load on every computer that has them.</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
     <section class="block" id="projects">
-      <h2 class="sec"><span class="num">13</span> Projects and versions</h2>
+      <h2 class="sec"><span class="num">14</span> Projects and versions</h2>
       <figure class="shot">
         <img class="on-light" src="images/home-light.webp" alt="The welcome screen with the list of projects" loading="lazy">
         <img class="on-dark" src="images/home-dark.webp" alt="The welcome screen with the list of projects" loading="lazy">
@@ -442,7 +461,7 @@
 
     <!-- ===================================================================== -->
     <section class="block" id="settings">
-      <h2 class="sec"><span class="num">14</span> Settings</h2>
+      <h2 class="sec"><span class="num">15</span> Settings</h2>
       <figure class="shot narrow">
         <img class="on-light" src="images/settings-light.webp" alt="The Appearance page of the settings" loading="lazy">
         <img class="on-dark" src="images/settings-dark.webp" alt="The Appearance page of the settings" loading="lazy">
@@ -454,13 +473,14 @@
         <dt>Appearance</dt><dd>Light, dark or automatic; accent colour; font (Inter or the system font); text size; <b>interface scale</b> from 80 % to 200 % — applied after a restart.</dd>
         <dt>Editing</dt><dd>Preview sounds in the Browser, play notes while drawing, default Piano roll grid.</dd>
         <dt>Folders</dt><dd>Projects library and your own sample folders.</dd>
-        <dt>MIDI</dt><dd>MIDI keyboards and controllers.</dd>
+        <dt>Plugins</dt><dd>Every plugin with options has its page under <i>Plugins</i>: MIDI, MP3 Export, SoundCloud, Google Drive, Sessions… Each page can also turn its plugin on or off.</dd>
+        <dt>Hints</dt><dd>Leave the mouse on a button, a knob or a fader: a hint says what it does. <i>General › Explain buttons and knobs</i> turns them off.</dd>
       </dl>
     </section>
 
     <!-- ===================================================================== -->
     <section class="block" id="plugins">
-      <h2 class="sec"><span class="num">15</span> Plugins</h2>
+      <h2 class="sec"><span class="num">16</span> Plugins</h2>
       <div class="doc">
         <p>Most of Halfstar Studio is made of plugins, all enabled by default: the instruments and effects (real VST3 plugins you can also use in other music software), the composition tools, MIDI, MP3 export, the sound libraries, the presets and the templates. <i>Tools › Plugins</i> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>) lists them by category and lets you turn each one on or off.</p>
       </div>
@@ -485,7 +505,7 @@
 
     <!-- ===================================================================== -->
     <section class="block" id="shortcuts">
-      <h2 class="sec"><span class="num">16</span> Keyboard shortcuts</h2>
+      <h2 class="sec"><span class="num">17</span> Keyboard shortcuts</h2>
       <table class="keys">
         <thead><tr><th>Keys</th><th>Action</th></tr></thead>
         <tbody>
@@ -519,7 +539,7 @@
 
     <!-- ===================================================================== -->
     <section class="block" id="help">
-      <h2 class="sec"><span class="num">17</span> Troubleshooting</h2>
+      <h2 class="sec"><span class="num">18</span> Troubleshooting</h2>
       <div class="doc">
         <h3>I hear nothing</h3>
         <p>Check the output device in <i>Settings › Audio</i>, then that no track is muted or soloed by mistake. The status bar at the bottom of the window shows the audio device in use.</p>
