@@ -93,15 +93,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 1 — See what you mix
 
-- [ ] EQ: its curve over the live spectrum, with points to drag
-- [ ] Parametric EQ plugin: eight bands, steep cuts, mid and side
-- [ ] Compressor and Limiter: curve, gain reduction as it happens
-- [ ] Sidechain chosen by the name of the track, not by its number
-- [ ] Any plugin can have a graph: it is described in its `.hsplugin`
+- [x] EQ: its curve over the live spectrum, with points to drag
+- [x] Parametric EQ plugin: eight bands, steep cuts, mid and side
+- [x] Compressor and Limiter: curve, gain reduction as it happens
+- [x] Sidechain chosen by the name of the track, not by its number
+- [x] Any plugin can have a graph: it is described in its `.hsplugin`
 
 ## Chapter 2 — One track plays with another
 
-- [ ] Sidechain for every plugin that asks for one, not only the Compressor
+- [x] Sidechain for every plugin that asks for one, not only the Compressor
 - [ ] Vocoder, driven by a voice on another track
 - [ ] Noise gate, with a sidechain to key it
 
