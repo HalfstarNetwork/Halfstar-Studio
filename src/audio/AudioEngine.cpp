@@ -265,14 +265,56 @@ void AudioEngine::allLiveNotesOff() {
 
 void AudioEngine::previewSample(const QString& path) {
     SamplePtr s = SampleCache::instance().get(path);
+    std::unique_ptr<InstrumentPreview> old;
     auto g = m_project.lock();
+    old = std::move(m_instrumentPreview);
     m_preview = s;
     m_previewPos = 0;
+    g.unlock();
 }
 
 void AudioEngine::stopPreview() {
+    std::unique_ptr<InstrumentPreview> old; // destroyed after the lock is released
     auto g = m_project.lock();
     m_preview.reset();
+    old = std::move(m_instrumentPreview);
+    g.unlock();
+}
+
+void AudioEngine::previewInstrument(InstrumentType type, const std::vector<float>& params, int key) {
+    auto next = std::make_unique<InstrumentPreview>();
+    QString err;
+    next->plugin = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(type)), true, m_sr, MAX_BLOCK, &err);
+    if (!next->plugin) { m_lastError = err; return; }
+    next->key = key;
+    warmUp(*next->plugin, params, instrumentParams(type));
+    auto g = m_project.lock();
+    m_preview.reset();
+    std::swap(m_instrumentPreview, next);
+    g.unlock(); // the previous one is destroyed here, outside the lock
+}
+
+// A first silent block with the right settings, on the main thread: plugins that load files
+// (recordings) do it now and are ready for the first note or an export
+void AudioEngine::warmUp(PluginInstance& plugin, const std::vector<float>& params, const std::vector<ParamInfo>& infos) {
+    std::vector<float> sent, l(SUB_BLOCK, 0.f), r(SUB_BLOCK, 0.f);
+    pushParams(plugin, sent, params, infos);
+    plugin.process(l.data(), r.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false });
+}
+
+void AudioEngine::renderInstrumentPreview(int n) {
+    if (!m_instrumentPreview) return;
+    auto& p = *m_instrumentPreview;
+    const int hold = int(m_sr * 0.9f), end = int(m_sr * 4.f);
+    std::vector<NoteEvent> ev;
+    if (!p.started) { ev.push_back({ 0, true, p.key, 0.8f, false, 1 }); p.started = true; }
+    else if (p.samples < hold && p.samples + n >= hold) ev.push_back({ 0, false, p.key, 0.f, false, 1 });
+    if (p.samples >= end) return; // rang out; freed with the next preview
+    float l[SUB_BLOCK] = {}, r[SUB_BLOCK] = {};
+    // the transport counts as running, so beat-synced movement is heard
+    p.plugin->process(l, r, n, ev, TransportInfo { m_project.bpm, p.samples / double(m_sr) * m_project.bpm / 60.0, true });
+    for (int i = 0; i < n; ++i) { m_bus[0][0][size_t(i)] += l[i] * 0.8f; m_bus[0][1][size_t(i)] += r[i] * 0.8f; }
+    p.samples += n;
 }
 
 // Sends the parameters that changed since the last block to a native plugin
@@ -350,13 +392,7 @@ void AudioEngine::syncRuntime() {
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
         if (r.inst && !r.state.isEmpty()) r.inst->loadState(r.state);
         if (!r.inst) m_lastError = err;
-        if (r.inst && r.native && r.infos) {
-            // A first silent block with the track's settings: plugins that load files (recordings)
-            // do it now, on this thread, and are ready for the first note or an export
-            std::vector<float> sent, l(SUB_BLOCK, 0.f), rr(SUB_BLOCK, 0.f);
-            pushParams(*r.inst, sent, r.params, *r.infos);
-            r.inst->process(l.data(), rr.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false });
-        }
+        if (r.inst && r.native && r.infos) warmUp(*r.inst, r.params, *r.infos);
     }
 
     // 2) Swap under the lock
@@ -609,6 +645,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
             m_previewPos += 1;
         }
     }
+
+    if (!m_exporting) renderInstrumentPreview(n);
 
     processMixer(n);
 }

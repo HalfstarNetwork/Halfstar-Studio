@@ -66,12 +66,15 @@ public:
     void allLiveNotesOff();
     void previewSample(const QString& path);
     void stopPreview();
+    // Plays a note with an instrument that is on no track (Browser presets)
+    void previewInstrument(InstrumentType type, const std::vector<float>& params, int key);
 
     // Call (main thread) after any project change:
     // loads samples, prepares audio clips, creates/destroys plugins.
     void syncRuntime();
     static void pushParams(PluginInstance& plugin, std::vector<float>& sent, const std::vector<float>& values,
                            const std::vector<ParamInfo>& infos);
+    static void warmUp(PluginInstance& plugin, const std::vector<float>& params, const std::vector<ParamInfo>& infos);
     static constexpr int kMeterParamId = 9000; // kit::kMeterParamId
     // Plugins (main thread)
     PluginInstance* trackPlugin(int trackId);
@@ -160,6 +163,9 @@ private:
     std::vector<LiveEvent> m_live;
     SamplePtr m_preview;
     double m_previewPos = 0;
+    struct InstrumentPreview { std::unique_ptr<PluginInstance> plugin; int key = 60; int samples = 0; bool started = false; };
+    std::unique_ptr<InstrumentPreview> m_instrumentPreview;
+    void renderInstrumentPreview(int n);
 
     // Mixer slots (0 = master, i + 1 = tracks[i])
     std::vector<std::array<std::vector<float>, 2>> m_bus;      // input of each slot
