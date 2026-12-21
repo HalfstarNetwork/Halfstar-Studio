@@ -111,6 +111,8 @@ cmake --preset linux && cmake --build --preset linux
 4. **Arrangement**: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section; turn looping off to play the whole song.
 5. **Mixer**: effects, buses and sends. **File › Export**: WAV, MP3 and stems.
 
+The usual keys; change them in *Settings › Shortcuts*, or take those of FL Studio, Ableton Live or Logic Pro:
+
 | Shortcut | Action |
 |---|---|
 | `Space` | Play / stop |

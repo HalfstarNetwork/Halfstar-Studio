@@ -29,6 +29,7 @@ set(HALFSTAR_SOURCES
     core/Automation.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/Keymap.cpp
     core/Sampling.cpp
     core/StepTools.cpp
     audio/Sample.cpp
@@ -73,6 +74,7 @@ set(HALFSTAR_SOURCES
     quick/Export.cpp
     quick/ProjectFilesController.cpp
     quick/Settings.cpp
+    quick/ShortcutController.cpp
     quick/Plugins.cpp
     quick/ShareController.cpp
     quick/CommunityController.cpp

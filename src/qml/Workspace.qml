@@ -152,10 +152,10 @@ Item {
                         title: model.title
                         iconName: model.icon
                         active: index === ws.current
-                        tip: ({ "arrangement": "Arrangement  (F5)\nThe song: clips of every track on the timeline",
-                                "sequencer": "Sequencer  (F6)\nDrums and patterns: one row per track, one cell per step",
-                                "pianoroll": "Piano roll  (F7)\nMelodies, chords and basslines of the selected track",
-                                "mixer": "Mixer  (F9)\nVolumes, effects and routing" })[model.key] || "Instrument\nSounds and controls of this track"
+                        tip: ({ "arrangement": Shortcuts.withKey("Arrangement", Shortcuts.keys.arrangement) + "\nThe song: clips of every track on the timeline",
+                                "sequencer": Shortcuts.withKey("Sequencer", Shortcuts.keys.sequencer) + "\nDrums and patterns: one row per track, one cell per step",
+                                "pianoroll": Shortcuts.withKey("Piano roll", Shortcuts.keys.pianoroll) + "\nMelodies, chords and basslines of the selected track",
+                                "mixer": Shortcuts.withKey("Mixer", Shortcuts.keys.mixer) + "\nVolumes, effects and routing" })[model.key] || "Instrument\nSounds and controls of this track"
                         onClicked: if (index >= 0) ws.current = index      // -1: just closed
                         onCloseClicked: ws.closeTab(index)
                     }
