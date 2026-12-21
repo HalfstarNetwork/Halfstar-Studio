@@ -183,6 +183,7 @@ void AudioEngine::play() {
     }
     m_loudness.reset();
     m_loudShort = m_loudSong = m_loudPeak = Loudness::SILENCE;
+    ++m_pass;
     m_playing = true;
     emit transportChanged();
 }
@@ -666,6 +667,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             m_cutAt = -1;
             std::map<int, std::vector<NoteEvent>> first;
             for (auto& [id, rt] : m_instruments) { first[id] = std::move(rt->events); rt->events.clear(); }
+            ++m_pass;
             const double t1b = start + (n - split) * tps;
             collectEvents(start, t1b, n - split, tps);
             for (auto& [id, rt] : m_instruments) {
@@ -790,6 +792,14 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
             const double nEnd = repBase + std::min(note.start + note.length, plen);
             if (nEnd <= t0 - 1 && nStart < t0) continue;
             if (nStart >= t1) continue;
+            // Drawn once for each repeat, from what identifies it: the same answer in every block
+            if (note.chance < 1.f) {
+                uint32_t h = uint32_t(c.id) * 2654435761u ^ uint32_t(rep) * 2246822519u ^ uint32_t(ni) * 3266489917u ^ m_pass * 668265263u;
+                h = (h ^ (h >> 15)) * 2246822519u;
+                h = (h ^ (h >> 13)) * 3266489917u;
+                h ^= h >> 16;
+                if (float(h) * (1.f / 4294967296.f) >= note.chance) continue;
+            }
             const int rolls = std::max(1, note.roll);
             const double sub = double(note.length) / rolls;
             for (int r = 0; r < rolls; ++r) {
@@ -1105,6 +1115,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         m_gains.fill({});
         m_exporting = true;
         m_exportingLoop = seamless;
+        m_pass = 0;     // the same draw for every export of a song
         m_position = startTick;
         m_playing = true;
     }

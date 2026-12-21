@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
+#include <string>
 
 namespace halfstar {
 
@@ -224,6 +226,30 @@ int runEngineSelfTest() {
         ok = stems.size() == 3;
         for (const QString& s : stems) ok &= position(QDir(opt.stemsDir).filePath(s)) == 1000;
         b.check(ok, "stems line up with each other");
+    }
+    // Notes with a chance: about as often as asked, not always the same ones, never a stuck note
+    {
+        Project& p = b.fresh();
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hat")).id;
+        p.track(track)->volume = Bench::unity();
+        p.track(track)->samplePath = b.sound(QStringLiteral("hat.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const int clip = p.addNoteClip(track, 0, TICKS_PER_BAR).id;
+        for (int i = 0; i < 16; ++i) { Note n; n.start = i * TICKS_PER_STEP; n.velocity = 1.f; n.chance = i % 4 ? 0.5f : 1.f; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        const auto hits = peaks(b.play(20 * 96000), 0.2f);
+        std::vector<std::string> bars(20);
+        int onBeat = 0;
+        for (const int at : hits) {
+            const int step = int(std::lround((at - 50) / 6000.0));
+            if (step % 4 == 0) ++onBeat;
+            else if (step < 320) bars[size_t(step / 16)] += char('a' + step % 16);
+        }
+        const int others = int(hits.size()) - onBeat;
+        std::set<std::string> different(bars.begin(), bars.end());
+        b.check(onBeat == 80 && others > 90 && others < 150, "notes play as often as their chance");
+        b.check(different.size() > 15, "each repeat of a loop is drawn again");
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.patterns.front().notes[1].chance == 0.5f && back.patterns.front().notes[0].chance == 1.f, "chances are saved");
     }
     // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
     {

@@ -113,9 +113,14 @@ void SamplerInstrument::render(float* L, float* R, int n) {
             if (v.reverse ? v.pos < v.startPos : v.pos >= v.end - 1) { v.active = false; break; }
             int i0 = int(v.pos);
             float fr = float(v.pos - i0);
-            int i1 = std::min(i0 + 1, int(s.left.size()) - 1);
-            float l = sl[i0] + (sl[i1] - sl[i0]) * fr;
-            float r = sr[i0] + (sr[i1] - sr[i0]) * fr;
+            // A curve through the four samples around the position (Hermite): transposed sounds
+            // keep their highs, which a straight line between two samples dulls
+            const int last = s.frames() - 1, im = std::max(i0 - 1, 0), i1 = std::min(i0 + 1, last), i2 = std::min(i0 + 2, last);
+            const auto read = [&](const float* x) {
+                const float c1 = 0.5f * (x[i1] - x[im]), c2 = x[im] - 2.5f * x[i0] + 2.f * x[i1] - 0.5f * x[i2], c3 = 0.5f * (x[i2] - x[im]) + 1.5f * (x[i0] - x[i1]);
+                return ((c3 * fr + c2) * fr + c1) * fr + x[i0];
+            };
+            float l = read(sl), r = read(sr);
             float env = v.env.next();
             if (!v.env.active()) { v.active = false; break; }
             if (v.fadingOut) {
