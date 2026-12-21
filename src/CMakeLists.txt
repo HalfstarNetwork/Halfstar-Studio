@@ -2,6 +2,7 @@ set(HALFSTAR_SOURCES
     main.cpp
     core/Params.cpp
     core/Project.cpp
+    core/ProjectDoc.cpp
     core/App.cpp
     core/CrashHandler.cpp
     core/ProjectStore.cpp
