@@ -8,7 +8,7 @@
     "CreatedBy": "Halfstar Network",
     "CreatedByURL": "https://halfstar-app.com",
     "License": "Apache-2.0",
-    "EnabledByDefault": true,
+    "EnabledByDefault": false,
     "Type": "Module",
     "Provides": [
         "tool:progressions",
