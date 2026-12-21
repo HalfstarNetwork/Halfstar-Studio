@@ -73,7 +73,12 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a, &App::historyChanged, this, &Studio::historyChanged);
     connect(&a, &App::statusMessage, this, [this](const QString& m) { setStatus(m, 8000); });
     connect(&a.engine(), &AudioEngine::transportChanged, this, &Studio::transportChanged);
-    connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] { setStatus(QStringLiteral("Recording added to the audio track.")); });
+    connect(&a.engine(), &AudioEngine::recordingFinished, this, [this](int clip) {
+        int takes = 1;
+        { auto g = App::get().project().lock(); if (const Clip* c = App::get().project().clip(clip)) takes = c->takes; }
+        setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: choose the best one under the Arrangement.").arg(takes) : QStringLiteral("Recording added to the audio track."));
+    });
+    connect(&a.engine(), &AudioEngine::recordingFailed, this, [this](const QString& why) { setStatus(QStringLiteral("The recording could not be written: %1").arg(why), 0); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
     connect(&a, &App::instrumentRequested, this, [this](int id) {
         auto& p = App::get().project();

@@ -24,6 +24,16 @@ QStringList SettingsController::audioDevices() const {
     return l;
 }
 
+QStringList SettingsController::inputDevices() const {
+    QStringList l { QString() };
+    l << AudioEngine::inputDevices();
+    return l;
+}
+void SettingsController::setInput(const QString& device) {
+    QSettings().setValue("audio/input", device);
+    App::get().engine().inputChanged();
+}
+
 QString SettingsController::audioStatus() const {
     auto& eng = App::get().engine();
     return eng.isRunning() ? QStringLiteral("Running on %1 · %2 Hz · %3 ms latency")

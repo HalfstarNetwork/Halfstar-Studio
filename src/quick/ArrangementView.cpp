@@ -3,6 +3,7 @@
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/Automation.h"
+#include "core/Takes.h"
 #include "ui/BrowserPanel.h"
 #include "ui/Icons.h"
 #include "ui/TrackActions.h"
@@ -321,6 +322,7 @@ void ArrangementView::drawClip(QPainter& p, const ArrangementStyle& style, const
         break;
     }
     }
+    if (c.takes > 1) title += QStringLiteral("  · take %1/%2").arg(c.take + 1).arg(c.takes);
     if (c.muted) title.prepend(QStringLiteral("(muted) "));
     painter.frame(r, colors, title, selected, scrollX + HEADER_W + 5.0);
     if (c.type == ClipType::Notes) {
@@ -1216,6 +1218,21 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         unique->setEnabled(links > 1);
     } else {
         m.addAction(QStringLiteral("Duplicate\tCtrl+D"), this, [this] { duplicateSelected(false); });
+        int takeCount = 1, now = 0;
+        { auto g = a.project().lock(); if (const Clip* c = a.project().clip(id)) { takeCount = c->takes; now = c->take; } }
+        if (type == ClipType::Audio && takeCount > 1) {
+            auto* menu = m.addMenu(QStringLiteral("Take"));
+            for (int i = 0; i < takeCount; ++i) {
+                QAction* act = menu->addAction(QStringLiteral("Take %1").arg(i + 1), this, [this, i] {
+                    editSelection(QStringLiteral("Take %1").arg(i + 1), [i](Project& p, const clips::Ids& ids) {
+                        for (const int k : ids) if (Clip* c = p.clip(k); c && c->takes > 1) takes::choose(*c, i);
+                        return ids;
+                    });
+                });
+                act->setCheckable(true);
+                act->setChecked(i == now);
+            }
+        }
     }
     m.addAction(QStringLiteral("Loop this clip"), this, [id] {
         auto& a = App::get();

@@ -23,6 +23,8 @@ class ClipController : public QObject {
     Q_PROPERTY(qreal fadeIn READ fadeIn NOTIFY changed)          // beats
     Q_PROPERTY(qreal fadeOut READ fadeOut NOTIFY changed)
     Q_PROPERTY(bool tempoSync READ tempoSync WRITE setTempoSync NOTIFY changed)
+    Q_PROPERTY(int takes READ takes NOTIFY changed)              // recorded over a loop: how many
+    Q_PROPERTY(int take READ take WRITE setTake NOTIFY changed)  // 0 = the first
     Q_PROPERTY(bool linked READ linked NOTIFY changed)
     Q_PROPERTY(QStringList palette READ palette CONSTANT)
 public:
@@ -42,6 +44,9 @@ public:
     qreal fadeOut() const;
     bool tempoSync() const;
     void setTempoSync(bool on);
+    int takes() const;
+    int take() const;
+    void setTake(int take);
     bool linked() const;
     QStringList palette() const;
 

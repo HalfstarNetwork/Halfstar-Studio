@@ -188,6 +188,14 @@ T.Popup {
                     }
                     Item { implicitWidth: 1 }
                     Hint { text: "Lower buffer = less delay when playing live, but more risk of crackles. 256 is a good start." }
+                    FieldLabel { text: "Microphone" }
+                    HComboBox {
+                        readonly property var values: Prefs.inputDevices()
+                        Layout.fillWidth: true
+                        model: values.map(d => d === "" ? "System default" : d)
+                        currentIndex: Math.max(0, values.indexOf(String(Prefs.value("audio/input", ""))))
+                        onActivated: (i) => Prefs.setInput(values[i])
+                    }
                     FieldLabel { text: "Recording correction" }
                     HComboBox {
                         readonly property var values: [-40, -30, -20, -15, -10, -5, 0, 5, 10, 15, 20, 30, 40, 60, 80, 100]

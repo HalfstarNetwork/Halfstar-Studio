@@ -1,5 +1,6 @@
 #include "ClipController.h"
 #include "core/App.h"
+#include "core/Takes.h"
 
 #include <QFileInfo>
 #include <cmath>
@@ -77,6 +78,11 @@ qreal ClipController::fadeIn() const { return read<qreal>(0, [](const Clip& c) {
 qreal ClipController::fadeOut() const { return read<qreal>(0, [](const Clip& c) { return qreal(c.fadeOut) / PPQ; }); }
 bool ClipController::tempoSync() const { return read<bool>(false, [](const Clip& c) { return c.tempoSync; }); }
 void ClipController::setTempoSync(bool on) { edit(QStringLiteral("Follow the tempo"), true, true, [on](Clip& c) { if (c.type == ClipType::Audio) c.tempoSync = on; }); }
+int ClipController::takes() const { return read<int>(1, [](const Clip& c) { return c.type == ClipType::Audio ? c.takes : 1; }); }
+int ClipController::take() const { return read<int>(0, [](const Clip& c) { return c.take; }); }
+void ClipController::setTake(int take) {
+    if (take != this->take()) edit(QStringLiteral("Take %1").arg(take + 1), true, false, [take](Clip& c) { if (c.takes > 1) takes::choose(c, take); });
+}
 bool ClipController::linked() const {
     return read<bool>(false, [](const Clip& c) { return c.type == ClipType::Notes && App::get().project().linkedCount(c.patternId) > 1; });
 }

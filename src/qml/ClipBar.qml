@@ -71,6 +71,14 @@ Rectangle {
         Rectangle { implicitWidth: 1; Layout.fillHeight: true; Layout.topMargin: 10; Layout.bottomMargin: 10; color: Theme.border }
 
         ValueBox { visible: Clips.type === "notes"; label: "Transpose"; tip: "Moves every note, in semitones. 12 = one octave"; value: Clips.transpose; from: -48; to: 48; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("transpose", v, done) }
+        HComboBox {
+            visible: Clips.takes > 1
+            implicitWidth: 124
+            model: Array.from({ length: Clips.takes }, (_, i) => "Take " + (i + 1) + " / " + Clips.takes)
+            currentIndex: Clips.take
+            onActivated: (i) => { Clips.take = i; bar.canvas.forceActiveFocus() }
+            tip: "Take\nEach pass of the loop while you recorded. Cut the clip (Shift+S) and choose another take for each part to keep the best of all"
+        }
         ValueBox { visible: Clips.type === "audio"; label: "Gain"; tip: "Volume of this clip only"; value: Clips.gain; from: -60; to: 12; step: 0.5; decimals: 1; signed: true; suffix: " dB"; onEdited: (v, done) => Clips.set("gain", v, done) }
         ValueBox { visible: Clips.type === "audio"; label: "Pitch"; tip: "Changes the pitch without changing the length"; value: Clips.pitch; from: -24; to: 24; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("pitch", v, done) }
         ValueBox { visible: Clips.type === "audio"; label: "Fade in"; tip: "The sound comes in little by little"; value: Clips.fadeIn; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeIn", v, done) }
