@@ -2,6 +2,7 @@
 // song: every edit, undo, redo, save and load. Looks for crashes, wrong sound and broken projects.
 #include "StressSelfTest.h"
 #include "core/App.h"
+#include "core/StepTools.h"
 #include "core/Arranging.h"
 #include "core/ClipEditing.h"
 #include "core/Extensions.h"
@@ -104,7 +105,8 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 8: edit("split", true, [&](Project& p) { if (const Clip* c = p.clip(clip); c && p.clips.size() < 300) clips::split(p, clip, c->start + pick(c->length)); }); break;
         case 9: { auto g = a.project().lock(); board = clips::copy(a.project(), some); break; }
         case 10: edit("paste", true, [&](Project& p) { if (p.clips.size() < 300) clips::paste(p, board, pick(32) * TICKS_PER_BAR); }); break;
-        case 11: edit("clip settings", false, [&](Project& p) { if (Clip* c = p.clip(clip)) { c->muted = pick(3) == 0; c->transpose = pick(25) - 12; c->fadeIn = pick(96); c->length = std::max(TICKS_PER_STEP, c->length + (pick(5) - 2) * PPQ); } }); break;
+        case 11: if (pick(3) == 0) { edit("length of a row", false, [&](Project& p) { if (Clip* c = p.clip(clip)) if (Pattern* pat = p.pattern(c->patternId)) steps::setLength(*pat, 1 + int(pick(40))); }); break; }
+                 edit("clip settings", false, [&](Project& p) { if (Clip* c = p.clip(clip)) { c->muted = pick(3) == 0; c->transpose = pick(25) - 12; c->fadeIn = pick(96); c->length = std::max(TICKS_PER_STEP, c->length + (pick(5) - 2) * PPQ); } }); break;
         case 12: edit("section", false, [&](Project& p) { p.loopStart = pick(12) * TICKS_PER_BAR; p.loopEnd = p.loopStart + (1 + pick(8)) * TICKS_PER_BAR; p.looping = pick(4); }); break;
         case 13: edit("duplicate section", true, [&](Project& p) { if (p.songLengthTicks() < 100 * TICKS_PER_BAR && p.clips.size() < 300) arranging::duplicateTime(p, p.loopStart, p.loopEnd); }); break;
         case 14: edit("remove bars", true, [&](Project& p) { if (p.songLengthTicks() > 24 * TICKS_PER_BAR) arranging::removeTime(p, p.loopStart, p.loopEnd); }); break;

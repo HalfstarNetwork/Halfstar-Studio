@@ -9,6 +9,7 @@
 #include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
 #include "quick/LfoItem.h"
+#include "quick/StepGraph.h"
 #include "quick/WaveShapeItem.h"
 #include "ui/TrackActions.h"
 
@@ -230,6 +231,21 @@ int runEditorSelfTest() {
             const auto after = now();
             check(after[4] > 3.f && after[3] == values[3] && after[6] > values[6] && after[7] == values[7], "bands are made louder, and meet elsewhere");
         }
+    }
+    // Length of a row of the Sequencer
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        a.selectTrack(p.tracks.front().id);
+        StepGraph graph;
+        const int before = graph.length();
+        graph.setLength(12);
+        const bool shorter = graph.length() == 12;
+        graph.extendSection(3);
+        const bool extended = p.loopEnd - p.loopStart == 3 * TICKS_PER_BAR;
+        a.undo();
+        a.undo();
+        check(before > 0 && shorter && extended && graph.length() == before, "a row gets its own length, and undo gives it back");
     }
     // The chain of effects of a track
     {
