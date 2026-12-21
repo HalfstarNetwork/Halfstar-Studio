@@ -144,10 +144,12 @@ struct Macro {
 
 // Moves a setting around its value, in time with the song
 struct Lfo {
+    static constexpr int SPAN = 960;    // "ticks" of a cycle that is drawn, whatever its length
     int id = 0;
     QString param;
     bool on = true;
     std::vector<float> values;      // see modulation::LfoP
+    std::vector<AutoPoint> points;  // the shape drawn by hand, from 0 to SPAN; empty: never drawn
 };
 
 // A knob of a MIDI controller that moves a setting

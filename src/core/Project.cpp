@@ -495,6 +495,25 @@ private:
     Project& m_p;   // put back as it was: nobody else sees it, the project is locked
 };
 
+static QJsonArray pointsToJson(const std::vector<AutoPoint>& points) {
+    QJsonArray pts;
+    for (auto& p : points) {
+        QJsonArray a { p.tick, double(p.value) };
+        if (p.curve != 0.f || p.hold) a.append(double(p.curve));
+        if (p.hold) a.append(1);
+        pts.append(a);
+    }
+    return pts;
+}
+static std::vector<AutoPoint> pointsFromJson(const QJsonValue& v) {
+    std::vector<AutoPoint> points;
+    for (auto pv : v.toArray()) {
+        QJsonArray a = pv.toArray();
+        points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
+    }
+    return points;
+}
+
 // Macros, LFOs and MIDI controllers. Left out when there are none
 static void linksToJson(const Project& p, QJsonObject& o) {
     QJsonArray macros, lfos, midi;
@@ -505,7 +524,11 @@ static void linksToJson(const Project& p, QJsonObject& o) {
         macros.append(QJsonObject { { "name", m.name }, { "value", double(m.value) }, { "targets", targets } });
         used |= !m.name.isEmpty() || m.value != 0.f || !m.targets.empty();
     }
-    for (const Lfo& l : p.lfos) lfos.append(QJsonObject { { "id", l.id }, { "param", l.param }, { "on", l.on }, { "values", floatsToJson(l.values) } });
+    for (const Lfo& l : p.lfos) {
+        QJsonObject j { { "id", l.id }, { "param", l.param }, { "on", l.on }, { "values", floatsToJson(l.values) } };
+        if (!l.points.empty()) j["points"] = pointsToJson(l.points);
+        lfos.append(j);
+    }
     for (const MidiLink& l : p.midiLinks) midi.append(QJsonArray { l.channel, l.control, l.param });
     if (used) o["macros"] = macros;
     if (!lfos.isEmpty()) o["lfos"] = lfos;
@@ -532,6 +555,8 @@ static void linksFromJson(Project& p, const QJsonObject& o) {
         l.on = j["on"].toBool(true);
         l.values = floatsFromJson(j["values"], modulation::lfoParams());
         for (size_t i = 0; i < l.values.size(); ++i) l.values[i] = std::clamp(l.values[i], modulation::lfoParams()[i].min, modulation::lfoParams()[i].max);
+        l.points = pointsFromJson(j["points"]);
+        modulation::tidyPoints(l.points);
         p.lfos.push_back(l);
     }
     for (const auto v : o["midi"].toArray()) {
@@ -608,14 +633,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
             j["gain"] = c.gain; j["pitch"] = c.pitch; break;
         case ClipType::Automation: {
             j["param"] = c.paramId;
-            QJsonArray pts;
-            for (auto& p : c.points) {
-                QJsonArray a { p.tick, double(p.value) };
-                if (p.curve != 0.f || p.hold) a.append(double(p.curve));
-                if (p.hold) a.append(1);
-                pts.append(a);
-            }
-            j["points"] = pts;
+            j["points"] = pointsToJson(c.points);
             break;
         }
         }
@@ -672,10 +690,7 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
     c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
     c.paramId = j["param"].toString();
-    for (auto pv : j["points"].toArray()) {
-        QJsonArray a = pv.toArray();
-        c.points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
-    }
+    c.points = pointsFromJson(j["points"]);
 }
 
 // Ids stay unique: the next one follows the largest of our range
