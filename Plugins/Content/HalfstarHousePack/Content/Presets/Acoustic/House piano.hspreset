@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Acoustic",
+    "name": "House piano",
+    "type": "Keys",
+    "values": {
+        "Instrument": 0.0,
+        "Dynamics": 0.25,
+        "Octave layer": 0.35,
+        "Release": 0.15,
+        "Length": 2.0
+    }
+}

@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "House organ",
+    "type": "Keys",
+    "values": {
+        "Algorithm": 4.0,
+        "Level 1": 1.0,
+        "Ratio 2": 2.0,
+        "Level 2": 0.6,
+        "Ratio 3": 3.0,
+        "Level 3": 0.45,
+        "Ratio 4": 6.0,
+        "Level 4": 0.5,
+        "Decay 4": 0.06,
+        "Decay": 0.7,
+        "Sustain": 0.4,
+        "Release": 0.1,
+        "Detune": 2.0
+    }
+}

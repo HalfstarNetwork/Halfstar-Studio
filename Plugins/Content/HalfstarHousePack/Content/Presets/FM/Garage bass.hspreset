@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Garage bass",
+    "type": "Bass",
+    "values": {
+        "Algorithm": 1.0,
+        "Feedback": 0.3,
+        "Ratio 2": 1.0,
+        "Level 2": 0.55,
+        "Decay 2": 0.18,
+        "Level 3": 0.4,
+        "Decay 3": 0.2,
+        "Ratio 4": 2.0,
+        "Level 4": 0.3,
+        "Decay 4": 0.1,
+        "Decay": 0.4,
+        "Sustain": 0.3,
+        "Release": 0.08,
+        "Mono": 1.0,
+        "Drive": 0.3,
+        "Cutoff": 4000.0
+    }
+}

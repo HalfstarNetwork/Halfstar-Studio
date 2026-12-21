@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Gate",
+    "name": "Garage chops",
+    "type": "Effect",
+    "values": {
+        "Pattern": 4.0,
+        "Rate": 1.0,
+        "Length": 0.6
+    }
+}

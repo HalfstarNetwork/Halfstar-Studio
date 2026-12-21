@@ -1,0 +1,23 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Deep chord",
+    "type": "Keys",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": 0.0,
+        "Osc 2 mix": 0.6,
+        "Detune": 10.0,
+        "Unison": 3.0,
+        "Width": 0.8,
+        "Cutoff": 700.0,
+        "Resonance": 0.2,
+        "Env amount": 0.4,
+        "F. decay": 0.3,
+        "F. sustain": 0.0,
+        "Decay": 0.7,
+        "Sustain": 0.0,
+        "Release": 0.5
+    }
+}

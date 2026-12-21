@@ -1,0 +1,24 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarHousePack",
+    "FriendlyName": "House Pack",
+    "Version": "2026.0.1",
+    "Category": "Content",
+    "Description": "Classic, deep and tech house: solid kicks, organ and piano stabs, claps, rides and grooves.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Content",
+    "Provides": [
+        "sounds",
+        "presets"
+    ],
+    "Genres": [
+        "House",
+        "Tech house",
+        "Deep house",
+        "Garage"
+    ],
+    "SoundCategory": "Genre packs"
+}

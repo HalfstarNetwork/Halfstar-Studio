@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Pump",
+    "name": "House pump",
+    "type": "Effect",
+    "values": {
+        "Amount": 0.75,
+        "Rate": 1.0,
+        "Release": 0.7,
+        "Curve": 0.4
+    }
+}

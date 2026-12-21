@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Disco strings",
+    "type": "Strings",
+    "values": {
+        "Model": 10.0,
+        "Tone": 0.4,
+        "Shape": 0.6,
+        "Morph": 0.5,
+        "Attack": 0.08,
+        "Decay": 2.0,
+        "Sustain": 0.9,
+        "Release": 0.5,
+        "Width": 0.8,
+        "Cutoff": 9000.0
+    }
+}
