@@ -7,6 +7,8 @@
 #include <QString>
 #include <QVariantList>
 
+class QWindow;
+
 namespace halfstar {
 
 // Colours and fonts of the current theme, for QML ("Palette" singleton)
@@ -148,7 +150,15 @@ public:
     Q_INVOKABLE void showSponsorIfNeeded();
     Q_INVOKABLE void setAppearance(const QString& mode);
     Q_INVOKABLE QStringList appearances() const;
-    Q_INVOKABLE bool requestQuit();   // false when the user cancelled
+    Q_INVOKABLE bool requestQuit();
+    // Window state helpers: minimizing keeps the maximized state (restores exactly as it was),
+    // and the window comes back where it was at the last launch
+    Q_PROPERTY(bool automation READ automation CONSTANT)   // screenshots / tests
+    bool automation() const;
+    Q_INVOKABLE void minimizeWindow(QWindow* w);
+    Q_INVOKABLE void toggleMaximized(QWindow* w);
+    Q_INVOKABLE void restoreWindowGeometry(QWindow* w);
+    Q_INVOKABLE void saveWindowGeometry(QWindow* w, const QRect& normalGeometry);   // false when the user cancelled
 
     // Instrument tracks (Window › Instruments)
     Q_INVOKABLE QVariantList instrumentTracks() const;

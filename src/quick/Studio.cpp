@@ -8,6 +8,9 @@
 #include "ui/widgets/Meter.h"
 
 #include <QApplication>
+#include <QWindow>
+#include <QScreen>
+#include <QGuiApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
@@ -423,6 +426,48 @@ void Studio::showSponsorIfNeeded() {
 }
 void Studio::setAppearance(const QString& mode) { Theme::instance().apply(mode); }
 QStringList Studio::appearances() const { return Theme::instance().modes(); }
+
+bool Studio::automation() const { return qApp->property("automation").toBool(); }
+
+void Studio::minimizeWindow(QWindow* w) {
+    if (!w) return;
+    // keep Maximized in the state so restoring from the taskbar gives the same size and place
+    w->setWindowStates((w->windowStates() & Qt::WindowMaximized) | Qt::WindowMinimized);
+}
+
+void Studio::toggleMaximized(QWindow* w) {
+    if (!w) return;
+    if (w->windowStates() & Qt::WindowMaximized) w->showNormal();
+    else w->showMaximized();
+}
+
+void Studio::restoreWindowGeometry(QWindow* w) {
+    if (!w || qApp->property("automation").toBool()) return;   // screenshots keep the default size
+    QSettings s;
+    const QRect r = s.value("window/geometry").toRect();
+    if (r.isValid()) {
+        // only if it is still visible on one of the screens (a screen may have been unplugged)
+        for (QScreen* sc : QGuiApplication::screens()) {
+            const QRect avail = sc->availableGeometry();
+            if (avail.intersected(r).width() >= 200 && avail.intersected(r).height() >= 150) {
+                w->setGeometry(r.intersected(sc->availableGeometry().adjusted(-2000, 0, 2000, 2000)));
+                break;
+            }
+        }
+    } else if (QScreen* sc = w->screen()) {
+        // first launch: centred, 85 % of the screen
+        const QRect a = sc->availableGeometry();
+        const QSize sz(std::min(1500, int(a.width() * 0.85)), std::min(920, int(a.height() * 0.85)));
+        w->setGeometry(QRect(a.center() - QPoint(sz.width() / 2, sz.height() / 2), sz));
+    }
+}
+
+void Studio::saveWindowGeometry(QWindow* w, const QRect& normal) {
+    if (!w || qApp->property("automation").toBool()) return;
+    QSettings s;
+    if (normal.isValid()) s.setValue("window/geometry", normal);
+    s.setValue("window/maximized", bool(w->windowStates() & Qt::WindowMaximized));
+}
 
 bool Studio::requestQuit() {
     if (!maybeSave()) return false;

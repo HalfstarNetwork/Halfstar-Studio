@@ -1,5 +1,6 @@
 // Halfstar Studio — main window (Qt Quick)
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
 import QWindowKit 1.0
@@ -28,8 +29,21 @@ T.ApplicationWindow {
         agent.setSystemButton(WindowAgent.Maximize, titleBar.maximizeButton)
         agent.setSystemButton(WindowAgent.Close, titleBar.closeButton)
         markInteractive(titleBar)
-        win.visible = true
+        // back where it was at the last launch
+        Studio.restoreWindowGeometry(win)
+        normalGeometry = Qt.rect(win.x, win.y, win.width, win.height)
+        if (!Studio.automation && (Prefs.value("window/maximized", false) === true || Prefs.value("window/maximized", false) === "true")) win.showMaximized()
+        else win.visible = true
     }
+    // size and place of the window when it is neither maximized nor minimized (saved at exit)
+    property rect normalGeometry
+    function trackGeometry() {
+        if (win.visibility === Window.Windowed) normalGeometry = Qt.rect(win.x, win.y, win.width, win.height)
+    }
+    onXChanged: trackGeometry()
+    onYChanged: trackGeometry()
+    onWidthChanged: trackGeometry()
+    onHeightChanged: trackGeometry()
     // Everything clickable in the title bar takes the clicks; the rest drags the window
     function markInteractive(item) {
         for (let i = 0; i < item.children.length; ++i) {
@@ -40,7 +54,10 @@ T.ApplicationWindow {
         }
     }
 
-    onClosing: (close) => { close.accepted = Studio.requestQuit() }
+    onClosing: (close) => {
+        close.accepted = Studio.requestQuit()
+        if (close.accepted) Studio.saveWindowGeometry(win, normalGeometry)
+    }
 
     // Space: play / stop (when no text field has the focus)
     Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: Studio.togglePlay() }

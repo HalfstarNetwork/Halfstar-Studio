@@ -131,11 +131,11 @@ Rectangle {
         Item { width: 6 }
 
         // Window buttons
-        CaptionButton { id: minBtn; iconName: "win-minimize"; onClicked: bar.window.showMinimized() }
+        CaptionButton { id: minBtn; iconName: "win-minimize"; onClicked: Studio.minimizeWindow(bar.window) }
         CaptionButton {
             id: maxBtn
             iconName: bar.window && bar.window.visibility === 4 /* Maximized */ ? "win-restore" : "win-maximize"
-            onClicked: bar.window.visibility === 4 ? bar.window.showNormal() : bar.window.showMaximized()
+            onClicked: Studio.toggleMaximized(bar.window)
         }
         CaptionButton { id: closeBtn; iconName: "win-close"; danger: true; onClicked: bar.window.close() }
     }
