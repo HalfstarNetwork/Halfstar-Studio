@@ -13,9 +13,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Plugin delay compensation: tracks stay together whatever the look-ahead of their effects, on every path of the mixer
 - Recordings are placed where they were sung: the delay of the sound card is taken off, with a correction in Settings › Audio
 - Faders, pan, mute, solo and sends slide to their new value, without clicks
+- Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
+
+### Changed
+- Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 
 ### Fixed
 - Closing a tab could leave an empty page
+- After a fade-out by automation, the song stayed silent when played again or exported
+- Saving or undoing while the song plays no longer records the position of automated faders
+- Muting an automation clip had no effect
+- Sessions: two tracks given the same name at the same moment could be called differently on each computer
+- The build of a release failed when the identifiers of an online service were given as the JSON file they come in
 - Audio clips: some samples were played twice and others skipped, which slightly roughened the sound; clips are now read exactly
 - Audio clips were cut for an instant, or went past the end, when the loop section started again
 - Solo on a bus silenced everything; it now plays the tracks that go through it

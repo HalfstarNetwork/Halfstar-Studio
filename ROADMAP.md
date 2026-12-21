@@ -26,8 +26,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 2 — Automation
 
-- [ ] Curves between points, steps, point removal, exact values
-- [ ] Read the value while dragging
+- [x] Curves between points, steps, point removal, exact values, points on the grid
+- [x] Read the value while dragging
+- [x] Settings come back to rest when the song stops (a fade-out left the song silent)
+- [x] Lanes for the master
+- [x] `--selftest-editors`: mouse gestures, run by CI
 
 ## Chapter 3 — Finishing a song
 
