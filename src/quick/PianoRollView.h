@@ -1,0 +1,132 @@
+#pragma once
+// Piano roll (Qt Quick): the notes of the selected clip, with the keyboard
+// pinned to the left; VelocityView is the velocity lane below it.
+#include "CanvasItem.h"
+#include "core/Project.h"
+
+#include <functional>
+#include <set>
+
+namespace halfstar {
+
+class PianoRollView : public CanvasItem {
+    Q_OBJECT
+    Q_PROPERTY(int snapIndex READ snapIndex WRITE setSnapIndex NOTIFY optionsChanged)
+    Q_PROPERTY(bool slideMode READ slideMode WRITE setSlideMode NOTIFY optionsChanged)
+    Q_PROPERTY(bool snapToScale READ snapToScale WRITE setSnapToScale NOTIFY optionsChanged)
+    Q_PROPERTY(int chordMode READ chordMode WRITE setChordMode NOTIFY optionsChanged)
+    Q_PROPERTY(QStringList snapNames READ snapNames CONSTANT)
+    Q_PROPERTY(QStringList rootNames READ rootNames CONSTANT)
+    Q_PROPERTY(QStringList scaleNames READ scaleNames CONSTANT)
+    Q_PROPERTY(QStringList chordNames READ chordNames CONSTANT)
+    Q_PROPERTY(bool hasTools READ hasTools CONSTANT)
+    Q_PROPERTY(int scaleRoot READ scaleRoot NOTIFY headerChanged)
+    Q_PROPERTY(int scaleIndex READ scaleIndex NOTIFY headerChanged)
+    Q_PROPERTY(QString headerText READ headerText NOTIFY headerChanged)
+    Q_PROPERTY(bool hasClip READ hasClip NOTIFY headerChanged)
+    Q_PROPERTY(int keysWidth READ keysWidth CONSTANT)
+public:
+    explicit PianoRollView(QQuickItem* parent = nullptr);
+    QSize contentSize() const override;
+
+    static constexpr int KEY_H = 15;
+    static constexpr int KEYS_W = 60;
+    double pxPerTick = 0.5;
+    std::set<int> selection;    // indices into the clip's note list
+    int lastLength = TICKS_PER_STEP * 2;
+
+    int tickAt(double x) const { return int((x - KEYS_W) / pxPerTick); }
+    int keyAt(double y) const { return 127 - int(y / KEY_H); }
+    double xOf(int tick) const { return KEYS_W + tick * pxPerTick; }
+    double yOf(int key) const { return (127 - key) * KEY_H; }
+    int keysWidth() const { return KEYS_W; }
+
+    int snapIndex() const { return m_snapIndex; }
+    void setSnapIndex(int i);
+    int snapTicks() const;
+    int snap(int tick) const;
+    int snapKey(int key) const;
+    bool slideMode() const { return m_slideMode; }
+    void setSlideMode(bool on);
+    bool snapToScale() const { return m_snapToScale; }
+    void setSnapToScale(bool on);
+    int chordMode() const { return m_chordMode; }
+    void setChordMode(int c);
+    QStringList snapNames() const;
+    QStringList rootNames() const;
+    QStringList scaleNames() const;
+    QStringList chordNames() const;
+    bool hasTools() const;
+    int scaleRoot() const;
+    int scaleIndex() const;
+    QString headerText() const;
+    bool hasClip() const;
+
+    Q_INVOKABLE void setScale(int root, int scale);
+    Q_INVOKABLE void zoom(double factor);
+    Q_INVOKABLE void createClip();
+    Q_INVOKABLE void showToolsMenu();
+    Q_INVOKABLE void ensureVisibleKey(int key);
+
+    // Runs fn on the selected notes (or all notes when nothing is selected)
+    void editNotes(const QString& label, const std::function<void(std::vector<Note>&)>& fn);
+    void importNotes(int formatIndex);
+    void exportNotes(int formatIndex);
+
+signals:
+    void optionsChanged();
+    void headerChanged();
+    void selectionChanged();
+
+protected:
+    void paintCanvas(QPainter& p, const QRect& vis) override;
+    void canvasPress(QMouseEvent*) override;
+    void canvasMove(QMouseEvent*) override;
+    void canvasRelease(QMouseEvent*) override;
+    void canvasDoubleClick(QMouseEvent*) override;
+    void keyPressEvent(QKeyEvent*) override;
+    void hoverEnterEvent(QHoverEvent*) override;
+    void zoomAround(double factor, qreal viewX) override;
+    void componentComplete() override;
+    void geometryChange(const QRectF& n, const QRectF& o) override;
+
+private:
+    enum class Drag { None, Move, Resize, Select, Erase, Keyboard };
+    void refresh() { update(); emit selectionChanged(); }
+    int noteAt(const QPointF& p, bool* nearRightEdge = nullptr) const;
+    std::vector<Note>* notes();
+    void preview(int key, bool on);
+    int m_snapIndex = 2;
+    bool m_slideMode = false;
+    bool m_snapToScale = false;
+    int m_chordMode = -1;
+    bool m_centerPending = false;
+    Drag m_drag = Drag::None;
+    QPointF m_pressPos, m_curPos;
+    int m_pressTick = 0, m_pressKey = 0;
+    std::vector<Note> m_origNotes;
+    int m_previewKey = -1;
+    bool m_changed = false;
+};
+
+class VelocityView : public QQuickPaintedItem {
+    Q_OBJECT
+    Q_PROPERTY(halfstar::PianoRollView* roll READ roll WRITE setRoll NOTIFY rollChanged)
+public:
+    explicit VelocityView(QQuickItem* parent = nullptr);
+    PianoRollView* roll() const { return m_roll; }
+    void setRoll(PianoRollView* r);
+    void paint(QPainter* p) override;
+signals:
+    void rollChanged();
+protected:
+    void mousePressEvent(QMouseEvent*) override;
+    void mouseMoveEvent(QMouseEvent*) override;
+    void mouseReleaseEvent(QMouseEvent*) override;
+private:
+    void edit(QPointF p);
+    PianoRollView* m_roll = nullptr;
+    bool m_changed = false;
+};
+
+} // namespace halfstar

@@ -1,0 +1,500 @@
+#include "Studio.h"
+#include "core/App.h"
+#include "core/Extensions.h"
+#include "core/ProjectStore.h"
+#include "ui/SponsorDialog.h"
+#include "ui/Theme.h"
+#include "ui/TrackActions.h"
+#include "ui/widgets/Meter.h"
+
+#include <QApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFontDatabase>
+#include <QInputDialog>
+#include <QLocale>
+#include <QMessageBox>
+#include <QSettings>
+#include <QTimer>
+#include <QUrl>
+#include <algorithm>
+#include <cmath>
+
+namespace halfstar {
+
+// ---------------------------------------------------------------------------
+// Palette
+// ---------------------------------------------------------------------------
+Palette::Palette(QObject* parent) : QObject(parent) {
+    connect(&Theme::instance(), &Theme::changed, this, &Palette::changed);
+}
+static const ThemeColors& tc() { return Theme::c(); }
+bool Palette::dark() const { return tc().dark; }
+QColor Palette::window() const { return tc().window; }
+QColor Palette::panel() const { return tc().panel; }
+QColor Palette::panelAlt() const { return tc().panelAlt; }
+QColor Palette::raised() const { return tc().raised; }
+QColor Palette::hover() const { return tc().hover; }
+QColor Palette::field() const { return tc().field; }
+QColor Palette::border() const { return tc().border; }
+QColor Palette::borderStrong() const { return tc().dark ? tc().border.lighter(140) : tc().border.darker(112); }
+QColor Palette::text() const { return tc().text; }
+QColor Palette::textDim() const { return tc().textDim; }
+QColor Palette::accent() const { return tc().accent; }
+QColor Palette::accentSoft() const { QColor c = tc().accent; c.setAlpha(tc().dark ? 48 : 34); return c; }
+QColor Palette::control() const { return tc().control; }
+QColor Palette::controlHover() const { return tc().controlHover; }
+QColor Palette::menu() const { return tc().menu; }
+QColor Palette::selection() const { return tc().selection; }
+QString Palette::fontFamily() const { return Theme::uiFont().family(); }
+QString Palette::monoFamily() const { return Theme::monoFont().family(); }
+qreal Palette::fontSize() const { return Theme::uiFont().pointSizeF(); }
+QColor Palette::trackColor(int index) const { return Project::paletteColor(index); }
+
+// ---------------------------------------------------------------------------
+// Studio
+// ---------------------------------------------------------------------------
+static Studio* s_instance = nullptr;
+Studio* Studio::instance() { return s_instance; }
+
+static QWidget* dialogParent() { return nullptr; }
+
+Studio::Studio(QObject* parent) : QObject(parent) {
+    s_instance = this;
+    auto& a = App::get();
+    connect(&a, &App::titleChanged, this, &Studio::titleChanged);
+    connect(&a, &App::projectChanged, this, &Studio::transportChanged);
+    connect(&a, &App::projectChanged, this, &Studio::titleChanged);
+    connect(&a, &App::historyChanged, this, &Studio::historyChanged);
+    connect(&a, &App::statusMessage, this, [this](const QString& m) { setStatus(m, 8000); });
+    connect(&a.engine(), &AudioEngine::transportChanged, this, &Studio::transportChanged);
+    connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] { setStatus(QStringLiteral("Recording added to the audio track.")); });
+    connect(&a, &App::instrumentRequested, this, [this](int id) {
+        auto& p = App::get().project();
+        QString name;
+        { auto g = p.lock(); if (const Track* t = p.track(id)) name = t->name; }
+        emit instrumentRequested(id, name);
+    });
+    connect(&Theme::instance(), &Theme::changed, this, &Studio::appearanceChanged);
+    // Position and master meter (~30 fps)
+    connect(&UiClock::instance(), &UiClock::tick, this, [this] {
+        auto& e = App::get().engine();
+        for (int c = 0; c < 2; ++c) {
+            const double v = e.trackPeak(MASTER_ID, c);
+            m_level[c] = v > m_level[c] ? v : std::max(v, m_level[c] * 0.86);
+        }
+        emit tick();
+    });
+    setStatus(a.engine().isRunning()
+        ? QStringLiteral("Ready · Audio output: %1 · %2 Hz").arg(a.engine().deviceName()).arg(int(a.engine().sampleRate()))
+        : QStringLiteral("No audio output found: playback is disabled, export still works."), 0);
+}
+
+void Studio::setStatus(const QString& s, int ms) {
+    m_status = s;
+    emit statusChanged();
+    if (ms > 0) {
+        const QString shown = s;
+        QTimer::singleShot(ms, this, [this, shown] { if (m_status == shown) { m_status.clear(); emit statusChanged(); } });
+    }
+}
+
+QString Studio::version() const { return QStringLiteral(HALFSTAR_VERSION); }
+QString Studio::channel() const { return QStringLiteral(HALFSTAR_CHANNEL); }
+QString Studio::projectTitle() const {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    return p.title;
+}
+bool Studio::modified() const { return App::get().isModified(); }
+bool Studio::playing() const { return App::get().engine().isPlaying(); }
+bool Studio::looping() const { auto& p = App::get().project(); auto g = p.lock(); return p.looping; }
+bool Studio::metronome() const { return App::get().engine().metronome(); }
+bool Studio::recordArmed() const { return App::get().engine().recordArmed(); }
+double Studio::bpm() const { auto& p = App::get().project(); auto g = p.lock(); return p.bpm; }
+QString Studio::position() const {
+    const double tick = App::get().engine().positionTicks();
+    const int bar = int(tick) / TICKS_PER_BAR + 1;
+    const int beat = int(tick) % TICKS_PER_BAR / PPQ + 1;
+    const int step = int(tick) % PPQ / TICKS_PER_STEP + 1;
+    return QStringLiteral("%1 . %2 . %3").arg(bar, 3, 10, QChar('0')).arg(beat).arg(step);
+}
+bool Studio::canUndo() const { return App::get().canUndo(); }
+bool Studio::canRedo() const { return App::get().canRedo(); }
+QString Studio::appearance() const { return Theme::instance().mode(); }
+QString Studio::accent() const { return Theme::instance().accent(); }
+
+// --- Transport ---
+void Studio::togglePlay() { App::get().engine().togglePlay(); emit transportChanged(); }
+void Studio::stop() {
+    auto& a = App::get();
+    auto& e = a.engine();
+    if (!e.isPlaying()) {
+        int start;
+        { auto g = a.project().lock(); start = a.project().looping ? a.project().loopStart : 0; }
+        e.setPosition(e.positionTicks() > start ? start : 0);
+    }
+    e.stop();
+    emit transportChanged();
+}
+void Studio::setRecordArmed(bool on) {
+    auto& a = App::get();
+    int track = 0;
+    if (on) {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(a.selectedTrack());
+        if (t && t->kind == TrackKind::Audio) track = t->id;
+        else for (auto& o : a.project().tracks) if (o.kind == TrackKind::Audio) { track = o.id; break; }
+    }
+    a.engine().setRecordArmed(on, track);
+    if (on) setStatus(a.engine().hasInput() ? QStringLiteral("Recording armed: press Play to record on the audio track.")
+                                            : QStringLiteral("No microphone found."));
+    emit transportChanged();
+}
+void Studio::setLooping(bool on) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); if (a.project().looping == on) return; a.project().looping = on; }
+    emit a.projectChanged();
+}
+void Studio::setMetronome(bool on) { App::get().engine().setMetronome(on); emit transportChanged(); }
+void Studio::setBpm(double v) {
+    auto& a = App::get();
+    v = std::clamp(v, 40.0, 300.0);
+    { auto g = a.project().lock(); if (std::abs(a.project().bpm - v) < 1e-6) return; a.project().bpm = v; }
+    a.engine().syncRuntime();
+    emit transportChanged();
+}
+void Studio::commitBpm() { App::get().commit(QStringLiteral("Tempo")); }
+
+void Studio::undo() { App::get().undo(); }
+void Studio::redo() { App::get().redo(); }
+
+// --- Projects ---
+static QString relativeTime(const QDateTime& t) {
+    const qint64 s = t.secsTo(QDateTime::currentDateTime());
+    if (s < 60) return QStringLiteral("just now");
+    if (s < 3600) return QStringLiteral("%1 min ago").arg(s / 60);
+    if (s < 86400) return QStringLiteral("%1 h ago").arg(s / 3600);
+    if (s < 7 * 86400) return QStringLiteral("%1 d ago").arg(s / 86400);
+    return QLocale().toString(t.date(), QLocale::ShortFormat);
+}
+
+static QVariantMap projectEntry(const ProjectInfo& info) {
+    QString meta = QStringLiteral("%1 BPM").arg(info.bpm, 0, 'f', info.bpm == int(info.bpm) ? 0 : 1);
+    if (!info.keyLabel().isEmpty()) meta += QStringLiteral(" · ") + info.keyLabel();
+    QString initials;
+    for (const QString& w : info.title.split(' ', Qt::SkipEmptyParts)) { initials += w.at(0).toUpper(); if (initials.size() == 2) break; }
+    return { { "path", info.path },
+             { "title", info.title },
+             { "meta", meta },
+             { "folder", QDir::toNativeSeparators(QFileInfo(info.path).absolutePath()) },
+             { "when", relativeTime(info.modified) },
+             { "modified", info.modified },
+             { "tags", info.tags },
+             { "notes", info.notes },
+             { "bpm", info.bpm },
+             { "autosave", info.hasAutosave },
+             { "initials", initials.isEmpty() ? QStringLiteral("?") : initials },
+             { "color", Project::paletteColor(int(qHash(info.path) % 12)) } };
+}
+
+QVariantList Studio::projects() const {
+    QVariantList out;
+    for (const auto& info : ProjectStore::listProjects()) out << projectEntry(info);
+    return out;
+}
+
+QVariantList Studio::recentProjects(int count) const {
+    QVariantList out;
+    for (const auto& info : ProjectStore::listProjects()) {
+        if (out.size() >= count) break;
+        out << projectEntry(info);
+    }
+    return out;
+}
+
+QVariantList Studio::templates() const {
+    QVariantList out;
+    for (const auto& t : Extensions::get().templates)
+        out << QVariantMap{ { "id", t.id }, { "name", t.name }, { "genre", t.genre }, { "category", t.category },
+                            { "description", t.description }, { "bpm", t.bpm } };
+    out << QVariantMap{ { "id", QString() }, { "name", QStringLiteral("Empty") }, { "genre", QString() },
+                        { "category", QStringLiteral("Start") }, { "description", QStringLiteral("Just the mixer, no tracks") },
+                        { "bpm", 120 } };
+    return out;
+}
+
+QStringList Studio::templateCategories() const {
+    QStringList c = { QStringLiteral("All") };
+    for (const auto& t : Extensions::get().templates) if (!c.contains(t.category)) c << t.category;
+    if (!c.contains(QStringLiteral("Start"))) c << QStringLiteral("Start");
+    return c;
+}
+
+bool Studio::createProject(const QString& name, const QString& templateId) {
+    if (!maybeSave()) return false;
+    QString err;
+    const QString path = ProjectStore::createProject(name.trimmed().isEmpty() ? QStringLiteral("New project") : name.trimmed(),
+                                                     templateId, &err);
+    if (path.isEmpty()) { QMessageBox::warning(dialogParent(), QStringLiteral("New project"), err); return false; }
+    return openFile(path);
+}
+
+bool Studio::openProject(const QString& path) {
+    if (path == App::get().projectPath()) { emit projectOpened(); return true; }
+    if (!maybeSave()) return false;
+    return openFile(path);
+}
+
+bool Studio::openFile(const QString& path) {
+    QString err;
+    QString source = path;
+    const QFileInfo autosave(ProjectStore::autosavePath(path));
+    if (autosave.exists() && autosave.lastModified() > QFileInfo(path).lastModified()) {
+        auto r = QMessageBox::question(dialogParent(), QStringLiteral("Recover unsaved changes?"),
+            QStringLiteral("An autosave from %1 is newer than the last save of this project.\n\nOpen the autosaved version?")
+                .arg(QLocale().toString(autosave.lastModified(), QLocale::ShortFormat)),
+            QMessageBox::Yes | QMessageBox::No);
+        if (r == QMessageBox::Yes) source = autosave.absoluteFilePath();
+    }
+    if (!App::get().openProject(path, &err, source)) {
+        QMessageBox::warning(dialogParent(), QStringLiteral("Open"), QStringLiteral("Could not open the project:\n%1").arg(err));
+        return false;
+    }
+    QSettings().setValue("project/last", path);
+    setStatus(QStringLiteral("Opened %1").arg(QFileInfo(path).fileName()));
+    emit projectOpened();
+    return true;
+}
+
+void Studio::openFileDialog() {
+    const QString f = QFileDialog::getOpenFileName(dialogParent(), QStringLiteral("Open project"), App::projectsDir(),
+                                                   QStringLiteral("Halfstar Studio projects (*.hstudio)"));
+    if (!f.isEmpty()) openProject(f);
+}
+
+bool Studio::save() {
+    auto& a = App::get();
+    if (a.projectPath().isEmpty()) return saveAs();
+    QString err;
+    if (!a.saveProject(a.projectPath(), &err)) { QMessageBox::warning(dialogParent(), QStringLiteral("Save"), err); return false; }
+    setStatus(QStringLiteral("Saved to %1").arg(QDir::toNativeSeparators(QFileInfo(a.projectPath()).absolutePath())));
+    return true;
+}
+
+bool Studio::saveAs() {
+    auto& a = App::get();
+    const bool untitled = a.projectPath().isEmpty();
+    QString title;
+    { auto g = a.project().lock(); title = a.project().title; }
+    bool ok = false;
+    const QString name = QInputDialog::getText(dialogParent(), untitled ? QStringLiteral("Save project") : QStringLiteral("Save as new project"),
+                                               QStringLiteral("Project name:"), QLineEdit::Normal,
+                                               untitled ? title : title + QStringLiteral(" copy"), &ok);
+    if (!ok || name.trimmed().isEmpty()) return false;
+    QString err;
+    if (!a.saveAsNew(name, &err)) { QMessageBox::warning(dialogParent(), QStringLiteral("Save"), err); return false; }
+    setStatus(QStringLiteral("Saved to %1").arg(QDir::toNativeSeparators(QFileInfo(a.projectPath()).absolutePath())));
+    return true;
+}
+
+bool Studio::maybeSave() {
+    if (!App::get().isModified()) return true;
+    auto r = QMessageBox::question(dialogParent(), QStringLiteral("Halfstar Studio"),
+                                   QStringLiteral("The project has unsaved changes. Save before continuing?"),
+                                   QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
+    if (r == QMessageBox::Cancel) return false;
+    if (r == QMessageBox::Save) return save();
+    return true;
+}
+
+void Studio::renameProject(const QString& path) {
+    ProjectInfo info;
+    ProjectStore::readInfo(path, info);
+    bool ok = false;
+    const QString name = QInputDialog::getText(dialogParent(), QStringLiteral("Rename"), QStringLiteral("New name:"),
+                                               QLineEdit::Normal, info.title, &ok);
+    if (!ok || name.trimmed().isEmpty()) return;
+    QString err, newPath;
+    if (!ProjectStore::renameProject(path, name.trimmed(), &newPath, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Rename"), err);
+    emit homeRequested();
+}
+void Studio::duplicateProject(const QString& path) {
+    QString err;
+    if (ProjectStore::duplicateProject(path, &err).isEmpty()) QMessageBox::warning(dialogParent(), QStringLiteral("Duplicate"), err);
+    emit homeRequested();
+}
+void Studio::trashProject(const QString& path) {
+    ProjectInfo info;
+    ProjectStore::readInfo(path, info);
+    if (QMessageBox::question(dialogParent(), QStringLiteral("Move to Recycle Bin"),
+                              QStringLiteral("Move “%1” to the Recycle Bin?").arg(info.title)) != QMessageBox::Yes) return;
+    QString err;
+    if (!ProjectStore::trashProject(path, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Move to Recycle Bin"), err);
+    emit homeRequested();
+}
+void Studio::editProjectInfo(const QString& path) { emit projectInfoRequested(path); }
+
+QVariantMap Studio::projectInfo(const QString& path) const {
+    auto& a = App::get();
+    QVariantMap m;
+    if (path.isEmpty()) {
+        auto g = a.project().lock();
+        const auto& p = a.project();
+        m = { { "title", p.title }, { "notes", p.notes }, { "tags", p.tags.join(QStringLiteral(", ")) },
+              { "bpm", p.bpm }, { "root", p.scaleRoot }, { "scale", int(p.scale) } };
+    } else {
+        ProjectInfo info;
+        ProjectStore::readInfo(path, info);
+        m = { { "title", info.title }, { "notes", info.notes }, { "tags", info.tags.join(QStringLiteral(", ")) },
+              { "bpm", info.bpm }, { "root", info.scaleRoot }, { "scale", int(info.scale) } };
+    }
+    QStringList roots, scales;
+    for (int k = 0; k < 12; ++k) roots << noteName(k).chopped(1);
+    for (int sc = 0; sc < int(ScaleType::Count); ++sc) scales << scaleName(ScaleType(sc));
+    m.insert("rootNames", roots);
+    m.insert("scaleNames", scales);
+    return m;
+}
+
+QString Studio::saveProjectInfo(const QString& path, const QString& title, const QString& tagsText, const QString& notes,
+                                double bpm, int root, int scale) {
+    QStringList tags;
+    for (const QString& t : tagsText.split(',', Qt::SkipEmptyParts)) tags << t.trimmed();
+    bpm = std::clamp(bpm, 40.0, 300.0);
+    auto& a = App::get();
+    if (path.isEmpty()) {
+        {
+            auto g = a.project().lock();
+            if (!title.trimmed().isEmpty()) a.project().title = title.trimmed();
+            a.project().tags = tags;
+            a.project().notes = notes;
+            a.project().bpm = bpm;
+            a.project().scaleRoot = root;
+            a.project().scale = ScaleType(scale);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("Project info"));
+        emit a.titleChanged();
+    } else {
+        QString err;
+        if (!ProjectStore::updateInfo(path, title, tags, notes, bpm, root, ScaleType(scale), &err)) return err;
+    }
+    emit titleChanged();
+    return {};
+}
+
+void Studio::showVersions() { emit dialogRequested(QStringLiteral("versions")); }
+
+QVariantList Studio::versions() const {
+    QVariantList out;
+    const QString path = App::get().projectPath();
+    if (path.isEmpty()) return out;
+    for (const VersionInfo& v : ProjectStore::versions(path))
+        out << QVariantMap { { "label", QLocale().toString(v.when, QStringLiteral("dddd d MMMM yyyy · HH:mm")) }, { "path", v.path } };
+    return out;
+}
+
+bool Studio::hasProjectFile() const { return !App::get().projectPath().isEmpty(); }
+
+void Studio::restoreVersion(const QString& version) {
+    QString err;
+    const QString path = App::get().projectPath();
+    if (!App::get().openProject(path, &err, version)) QMessageBox::warning(dialogParent(), QStringLiteral("Versions"), err);
+    else setStatus(QStringLiteral("Version restored. Save to keep it."));
+}
+void Studio::showProjectFolder(const QString& path) {
+    const QString p = path.isEmpty() ? App::get().projectPath() : path;
+    QDesktopServices::openUrl(QUrl::fromLocalFile(p.isEmpty() ? App::projectsDir() : QFileInfo(p).absolutePath()));
+}
+void Studio::showProjectsFolder() { QDesktopServices::openUrl(QUrl::fromLocalFile(App::projectsDir())); }
+
+// --- Dialogs (Qt Widgets for now) ---
+void Studio::showExport() { emit dialogRequested(QStringLiteral("export")); }
+void Studio::showSettings() { emit dialogRequested(QStringLiteral("settings")); }
+void Studio::showPlugins() { emit dialogRequested(QStringLiteral("plugins")); }
+void Studio::showGettingStarted() { emit dialogRequested(QStringLiteral("gettingStarted")); }
+void Studio::showAbout() { emit dialogRequested(QStringLiteral("about")); }
+void Studio::openUrl(const QString& url) { QDesktopServices::openUrl(QUrl(url)); }
+void Studio::showSponsorIfNeeded() {
+    if (SponsorDialog::shouldShow()) emit dialogRequested(QStringLiteral("sponsor"));
+}
+void Studio::setAppearance(const QString& mode) { Theme::instance().apply(mode); }
+QStringList Studio::appearances() const { return Theme::instance().modes(); }
+
+bool Studio::requestQuit() {
+    if (!maybeSave()) return false;
+    App::get().engine().stop();
+    return true;
+}
+
+QVariantList Studio::instrumentTracks() const {
+    QVariantList out;
+    auto& p = App::get().project();
+    auto g = p.lock();
+    for (auto& t : p.tracks)
+        if (t.isInstrument()) out << QVariantMap{ { "id", t.id }, { "name", t.name } };
+    return out;
+}
+void Studio::openInstrument(int trackId) { App::get().openInstrument(trackId); }
+
+// ---------------------------------------------------------------------------
+// Computer-keyboard piano. On Windows the physical key position (scan code) is
+// used, so it works the same on QWERTY, AZERTY and QWERTZ layouts:
+//   bottom row  Z X C V B N M ,   white keys from C   (S D G H J = black keys)
+//   top row     Q W E R T Y U I O P   one octave higher
+// ---------------------------------------------------------------------------
+static int scanCodeToSemitone(quint32 sc) {
+    switch (sc) {
+    case 0x2C: return 0;  case 0x1F: return 1;  case 0x2D: return 2;  case 0x20: return 3;
+    case 0x2E: return 4;  case 0x2F: return 5;  case 0x22: return 6;  case 0x30: return 7;
+    case 0x23: return 8;  case 0x31: return 9;  case 0x24: return 10; case 0x32: return 11;
+    case 0x33: return 12;
+    case 0x10: return 12; case 0x03: return 13; case 0x11: return 14; case 0x04: return 15;
+    case 0x12: return 16; case 0x13: return 17; case 0x06: return 18; case 0x14: return 19;
+    case 0x07: return 20; case 0x15: return 21; case 0x08: return 22; case 0x16: return 23;
+    case 0x17: return 24; case 0x18: return 26; case 0x19: return 28;
+    default: return -1;
+    }
+}
+static int keyToSemitone(int key) {
+    switch (key) {
+    case Qt::Key_Z: return 0;  case Qt::Key_S: return 1;  case Qt::Key_X: return 2;  case Qt::Key_D: return 3;
+    case Qt::Key_C: return 4;  case Qt::Key_V: return 5;  case Qt::Key_G: return 6;  case Qt::Key_B: return 7;
+    case Qt::Key_H: return 8;  case Qt::Key_N: return 9;  case Qt::Key_J: return 10; case Qt::Key_M: return 11;
+    case Qt::Key_Q: return 12; case Qt::Key_W: return 14; case Qt::Key_E: return 16; case Qt::Key_R: return 17;
+    case Qt::Key_T: return 19; case Qt::Key_Y: return 21; case Qt::Key_U: return 23; case Qt::Key_I: return 24;
+    case Qt::Key_O: return 26; case Qt::Key_P: return 28;
+    default: return -1;
+    }
+}
+
+bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRepeat) {
+#ifdef _WIN32
+    const int semi = scanCodeToSemitone(nativeScanCode);
+    Q_UNUSED(key);
+#else
+    Q_UNUSED(nativeScanCode);
+    const int semi = keyToSemitone(key);
+#endif
+    if (semi < 0) return false;
+    if (autoRepeat) return true;
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    int base;
+    { auto g = a.project().lock(); base = (defaultKey(track) / 12) * 12; }
+    const int note = std::clamp(base + semi, 0, 127);
+    if (pressed) {
+        if (m_heldKeys.contains(note)) return true;
+        m_heldKeys.insert(note);
+        a.engine().liveNote(track, note, 0.85f, true);
+    } else {
+        m_heldKeys.remove(note);
+        a.engine().liveNote(track, note, 0.f, false);
+    }
+    return true;
+}
+
+} // namespace halfstar

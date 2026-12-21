@@ -1,0 +1,127 @@
+// Effects and routing of the selected track (right side of the mixer)
+import QtQuick
+import QtQuick.Controls.Basic as T
+import QtQuick.Layouts
+import Halfstar.Core
+
+Rectangle {
+    color: Theme.panel
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Text {
+            Layout.margins: 12
+            Layout.bottomMargin: 6
+            text: "Effects · " + Mixer.trackName
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.fontSize + 0.5
+            font.weight: Font.DemiBold
+            color: Theme.text
+        }
+
+        // Routing
+        ColumnLayout {
+            visible: !Mixer.isMaster
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 6
+            RowLayout {
+                spacing: 8
+                Text { text: "Output"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
+                HComboBox {
+                    Layout.fillWidth: true
+                    model: Mixer.outputs
+                    textRole: "name"
+                    currentIndex: Mixer.outputIndex
+                    onActivated: (i) => Mixer.setOutput(i)
+                }
+                HButton {
+                    text: "Send"
+                    iconName: "plus"
+                    enabled: Mixer.sendTargets.length > 0
+                    onClicked: sendMenu.popup()
+                    HMenu {
+                        id: sendMenu
+                        Instantiator {
+                            model: Mixer.sendTargets
+                            delegate: HMenuItem { text: modelData.name; onTriggered: Mixer.addSend(modelData.id) }
+                            onObjectAdded: (i, o) => sendMenu.insertItem(i, o)
+                            onObjectRemoved: (i, o) => sendMenu.removeItem(o)
+                        }
+                    }
+                }
+            }
+            Repeater {
+                model: Mixer.sends
+                RowLayout {
+                    spacing: 8
+                    Text { text: "→ " + modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim; Layout.preferredWidth: 110; elide: Text.ElideRight }
+                    HSlider {
+                        Layout.fillWidth: true
+                        value: modelData.level
+                        onMoved: Mixer.setSendLevel(modelData.target, value, false)
+                        onPressedChanged: if (!pressed) Mixer.setSendLevel(modelData.target, value, true)
+                    }
+                    HIconButton { iconName: "trash"; tip: "Remove this send"; onClicked: Mixer.removeSend(modelData.target) }
+                }
+            }
+        }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: 10; implicitHeight: 1; color: Theme.border; visible: !Mixer.isMaster }
+
+        // Effect chain
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.margins: 8
+            spacing: 2
+            HButton { text: "Effect"; iconName: "plus"; flat: true; onClicked: Mixer.showAddEffectMenu() }
+            Item { Layout.fillWidth: true }
+            Text { text: Mixer.effects.length + " / 8"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim; Layout.rightMargin: 6 }
+        }
+        Repeater {
+            model: Mixer.effects
+            delegate: Rectangle {
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                implicitHeight: 32
+                radius: 7
+                color: Mixer.currentEffect === modelData.uid ? Theme.selection : rowHover.hovered ? Theme.hover : "transparent"
+                HoverHandler { id: rowHover }
+                TapHandler { onTapped: Mixer.currentEffect = modelData.uid }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 4
+                    spacing: 6
+                    HCheckBox { checked: modelData.enabled; onToggled: Mixer.setEffectEnabled(modelData.uid, checked); T.ToolTip.text: "On / bypass"; T.ToolTip.visible: hovered; T.ToolTip.delay: 600 }
+                    Text { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: modelData.enabled ? Theme.text : Theme.textDim }
+                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "up"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, -1) }
+                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "down"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, 1) }
+                    HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "trash"; iconSize: 13; visible: rowHover.hovered; onClicked: Mixer.removeEffect(modelData.uid) }
+                }
+            }
+        }
+        Text {
+            visible: Mixer.effects.length === 0
+            Layout.fillWidth: true
+            Layout.margins: 12
+            wrapMode: Text.WordWrap
+            text: "No effect on this track. Click “Effect” to add one (EQ, compressor, reverb…)."
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.fontSize
+            color: Theme.textDim
+        }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: 8; implicitHeight: 1; color: Theme.border; visible: Mixer.effects.length > 0 }
+
+        // Parameters of the selected effect
+        Loader {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            active: Mixer.currentEffect >= 0
+            sourceComponent: EffectEditor {}
+        }
+        Item { Layout.fillHeight: true; visible: Mixer.currentEffect < 0 }
+    }
+}

@@ -258,4 +258,24 @@ private:
 
 QIcon get(Id id) { return QIcon(new Engine(id)); }
 
+QImage render(Id id, const QColor& color, int px) {
+    QImage img(px, px, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    p.scale(px / 16.0, px / 16.0);
+    draw(p, id, color);
+    return img;
+}
+
+bool fromName(const QString& name, Id* id) {
+    static const char* names[] = { "play", "stop", "record", "metronome", "pencil", "scissors", "eraser", "plus", "minus", "loop",
+                                   "zoom-in", "zoom-out", "up", "down", "trash", "copy", "folder", "plugin", "pattern", "song", "mute",
+                                   "solo", "wave", "gear", "search", "home", "star", "dice", "chord", "midi", "save", "clock",
+                                   "left", "right", "win-minimize", "win-maximize", "win-restore", "win-close", "link", "piano",
+                                   "mixer", "grid" };
+    for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
+        if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
+    return false;
+}
+
 } // namespace halfstar::Icons

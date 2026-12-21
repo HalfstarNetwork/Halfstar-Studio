@@ -12,14 +12,28 @@
 #include <QJsonDocument>
 #include "core/CrashHandler.h"
 #include "core/ProjectStore.h"
-#include "ui/MainWindow.h"
+#include "quick/Studio.h"
+#include "quick/IconProvider.h"
+#include "quick/Items.h"
+#include "quick/Controllers.h"
+#include "quick/SequencerView.h"
+#include "quick/ArrangementView.h"
+#include "quick/PianoRollView.h"
+#include "quick/Instrument.h"
+#include "quick/Browser.h"
+#include "quick/Export.h"
+#include "quick/Settings.h"
+#include "quick/Plugins.h"
+#include "quick/Looks.h"
+#include <QQmlApplicationEngine>
+#include <QQuickWindow>
+#include <QtQml>
+#include <QWKQuick/qwkquickglobal.h>
 #include "ui/SplashScreen.h"
-#include "ui/PluginsDialog.h"
 #include <QElapsedTimer>
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
-#include "ui/SettingsDialog.h"
 
 #include <QApplication>
 #include <QDir>
@@ -29,11 +43,16 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QMouseEvent>
+#include <QNativeGestureEvent>
+#include <QCursor>
 
 int main(int argc, char* argv[]) {
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     halfstar::Theme::applyScaleSetting();
-    QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);   // required by QWindowKit   // interface scale from the settings (needs a restart to change)
+    QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);   // required by QWindowKit
+    // Qt Quick: Basic style, customised in qml/ (no platform style)
+    qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QApplication app(argc, argv);
     {
         QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
@@ -229,20 +248,67 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--screenshot"))) app.setProperty("automation", true);
     int code;
     {
-        halfstar::MainWindow w;
+        // Qt Quick interface
+        auto* studio = new halfstar::Studio(&app);
+        auto* palette = new halfstar::Palette(&app);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Studio", studio);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Theme", palette);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Params", new halfstar::ParamBridge(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", new halfstar::PluginsController(studio));
+        qmlRegisterType<halfstar::StyleSpec>("Halfstar.Style", 1, 0, "Style");
+        auto* looks = new halfstar::LookManager(studio);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Looks", looks);
+        // --look <name>: start with a style (screenshots; Qt itself uses --style)
+        if (const int si = int(args.indexOf(QStringLiteral("--look"))); si > 0 && si + 1 < args.size()) looks->setStyle(args[si + 1]);
+        qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
+        qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
+        qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
+        qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");
+        qmlRegisterType<halfstar::ArrangementView>("Halfstar.Core", 1, 0, "ArrangementView");
+        qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
+        qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
+        qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
+        qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
+        qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");
+        qmlRegisterType<halfstar::ExportController>("Halfstar.Core", 1, 0, "ExportController");
+        QQmlApplicationEngine engine;
+        QWK::registerTypes(&engine);
+        engine.addImageProvider(QStringLiteral("icons"), new halfstar::IconProvider);
+        engine.addImportPath(QStringLiteral("qrc:/"));
+        engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
+        if (engine.rootObjects().isEmpty()) return 1;
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        // Three-finger swipe (where the system passes it on): next / previous tab
+        struct SwipeFilter : QObject {
+            halfstar::Studio* studio;
+            explicit SwipeFilter(halfstar::Studio* s, QObject* parent) : QObject(parent), studio(s) {}
+            bool eventFilter(QObject* o, QEvent* e) override {
+                if (e->type() == QEvent::NativeGesture) {
+                    auto* g = static_cast<QNativeGestureEvent*>(e);
+                    if (g->gestureType() == Qt::SwipeNativeGesture) {
+                        // value: angle of the swipe in degrees (0 = towards the right, 180 = towards the left)
+                        const double a = g->value();
+                        if (std::abs(a) < 45) emit studio->tabSwipe(-1);
+                        else if (std::abs(a - 180) < 45) emit studio->tabSwipe(1);
+                        return true;
+                    }
+                }
+                return QObject::eventFilter(o, e);
+            }
+        };
+        if (window) window->installEventFilter(new SwipeFilter(studio, window));
         if (splash) {
             // Keep the splash readable for a moment, even on fast machines
             while (splashClock.elapsed() < 1400) QApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 30);
+            splash->close();
+            splash.reset();
         }
-        w.show();
-        if (splash) { splash->finish(&w); splash.reset(); }
         if (!audioOk)
-            QMessageBox::warning(&w, QStringLiteral("Audio"),
-                                 QStringLiteral("%1\nYou can still compose and export.").arg(err));
-        if (args.size() > 1 && QFileInfo::exists(args[1])) w.openFile(args[1]);
+            QMessageBox::warning(nullptr, QStringLiteral("Audio"), QStringLiteral("%1\nYou can still compose and export.").arg(err));
+        if (args.size() > 1 && QFileInfo::exists(args[1])) studio->openProject(args[1]);
         const int shotIdx = int(args.indexOf(QStringLiteral("--screenshot")));
-        if (shotIdx > 0) app.setProperty("automation", true);
-        if (args.contains(QStringLiteral("--home"))) w.showHome();
         // --template <id>: start from a template; --tab <panel>: show a panel; --instrument: open the first instrument
         if (const int ti = int(args.indexOf(QStringLiteral("--template"))); ti > 0 && ti + 1 < args.size())
             halfstar::App::get().newProject(args[ti + 1]);
@@ -253,36 +319,38 @@ int main(int argc, char* argv[]) {
             { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.name == args[si + 1]) { selected = t.id; break; } }
             if (selected) a.selectTrack(selected);
         }
-        if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) w.showPanel(args[pi + 1]);
+        if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) emit studio->panelRequested(args[pi + 1]);
         if (args.contains(QStringLiteral("--instrument"))) {
             auto& a = halfstar::App::get();
             int id = selected;
             if (!id) { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.isInstrument()) { id = t.id; break; } }
             if (id) a.openInstrument(id);
         }
-        if (args.contains(QStringLiteral("--new-project"))) w.showNewProject();
+        if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
+        if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
+        if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);
+        if (args.contains(QStringLiteral("--new-project"))) emit studio->newProjectRequested();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
-            const bool pluginsDialog = args.contains(QStringLiteral("--plugins-dialog"));
-            // --settings-page <n>: grab the settings dialog on that page
-            const int sp = int(args.indexOf(QStringLiteral("--settings-page")));
-            const int settingsPage = sp > 0 && sp + 1 < args.size() ? args[sp + 1].toInt() : -1;
-            QTimer::singleShot(1500, &w, [&w, out, pluginsDialog, settingsPage] {
-                if (pluginsDialog) {
-                    halfstar::PluginsDialog d(&w);
-                    d.show();
-                    QApplication::processEvents();
-                    d.grab().save(out);
-                } else if (settingsPage >= 0) {
-                    halfstar::SettingsDialog d(&w);
-                    d.showPage(settingsPage);
-                    d.show();
-                    QApplication::processEvents();
-                    d.grab().save(out);
-                } else {
-                    w.grab().save(out);
-                }
+            // keep the (virtual) pointer off the window so no tooltip or hover shows in the picture
+            if (window) {
+                QCursor::setPos(window->screen(), QPoint(-500, -500));
+                QMouseEvent leave(QEvent::MouseMove, QPointF(-500, -500), QPointF(-500, -500), QPointF(-500, -500),
+                                  Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &leave);
+            }
+            QTimer::singleShot(1500, &app, [window, out] {
+                if (window) window->grabWindow().save(out);
                 QApplication::quit();
+            });
+        } else if (!headless) {
+            QTimer::singleShot(600, studio, [studio] {
+                const QString last = QSettings().value("project/last").toString();
+                if (halfstar::App::get().projectPath().isEmpty() && QSettings().value("ui/reopenLast", false).toBool() && QFileInfo::exists(last))
+                    studio->openProject(last);
+                else if (QSettings().value("ui/showHome", true).toBool() && halfstar::App::get().projectPath().isEmpty())
+                    emit studio->homeRequested();
+                studio->showSponsorIfNeeded();
             });
         }
         code = app.exec();

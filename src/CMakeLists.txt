@@ -14,29 +14,24 @@ set(HALFSTAR_SOURCES
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp
-    ui/MainWindow.cpp
-    ui/TitleBar.cpp
     ui/TrackActions.cpp
     ui/BrowserPanel.cpp
-    ui/SequencerPanel.cpp
-    ui/PianoRollPanel.cpp
-    ui/ArrangementPanel.cpp
-    ui/MixerPanel.cpp
-    ui/InstrumentEditor.cpp
-    ui/ExportDialog.cpp
     ui/SponsorDialog.cpp
-    ui/CommandPalette.cpp
-    ui/SettingsDialog.cpp
-    ui/ProjectBrowser.cpp
     ui/SplashScreen.cpp
-    ui/PluginsDialog.cpp
-    ui/widgets/Knob.cpp
     ui/widgets/Meter.cpp
-    ui/widgets/Fader.cpp
-    ui/widgets/FlowLayout.cpp
-    ui/widgets/ParamPanel.cpp
-    ui/widgets/PresetBar.cpp
-    ui/widgets/WaveformView.cpp
+    quick/Studio.cpp
+    quick/Items.cpp
+    quick/Controllers.cpp
+    quick/CanvasItem.cpp
+    quick/SequencerView.cpp
+    quick/ArrangementView.cpp
+    quick/PianoRollView.cpp
+    quick/Instrument.cpp
+    quick/Browser.cpp
+    quick/Export.cpp
+    quick/Settings.cpp
+    quick/Plugins.cpp
+    quick/Looks.cpp
 )
 
 if(WIN32)
@@ -77,7 +72,15 @@ set_target_properties(HalfstarStudio PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/Plugins)
-target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Widgets)
+target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Quick)
+
+# Qt Quick interface (qml/): module "Halfstar.Ui"
+file(GLOB HALFSTAR_QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml)
+qt_add_qml_module(HalfstarStudio
+    URI Halfstar.Ui
+    VERSION 1.0
+    QML_FILES ${HALFSTAR_QML_FILES}
+    NO_RESOURCE_TARGET_PATH)
 if(HALFSTAR_PLUGIN_TARGETS)
     add_dependencies(HalfstarStudio ${HALFSTAR_PLUGIN_TARGETS})
 endif()
@@ -86,8 +89,7 @@ target_compile_definitions(HalfstarStudio PRIVATE
     HALFSTAR_CHANNEL="${HALFSTAR_CHANNEL}")
 
 target_link_libraries(HalfstarStudio PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets
-    qtadvanceddocking-qt6
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     miniaudio_impl
     signalsmith-stretch)
 
@@ -111,7 +113,8 @@ endif()
 if(WIN32 AND DEFINED HALFSTAR_QT_BIN_DIR AND EXISTS "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe")
     add_custom_command(TARGET HalfstarStudio POST_BUILD
         COMMAND "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe" --no-translations --no-system-d3d-compiler
-                --no-opengl-sw --no-compiler-runtime "$<TARGET_FILE:HalfstarStudio>"
+                --no-opengl-sw --no-compiler-runtime --qmldir "${CMAKE_CURRENT_SOURCE_DIR}/qml"
+                "$<TARGET_FILE:HalfstarStudio>"
         COMMENT "Deploying Qt libraries next to the executable")
 endif()
 

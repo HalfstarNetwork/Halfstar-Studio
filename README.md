@@ -25,7 +25,7 @@
 
 ## Why Halfstar Studio?
 
-- **Easy to learn**: one window, docked panels organized in tabs (no floating windows to lose), tooltips everywhere and starter projects ready to play.
+- **Easy to learn**: one window, editors organized in closable tabs (no floating windows to lose), tooltips everywhere and starter projects ready to play.
 - **Made for every genre**: starter projects and sound libraries for hip-hop, house, techno, pop, R&B, lo-fi and ambient, scale snapping so you never hit a wrong note, sidechain, and stem export.
 - **Free and open**: Apache 2.0 licensed, no subscription, no account.
 - **Built from plugins**: instruments and effects are real **VST3** plugins (use them in other DAWs too), and tools, file formats, sound libraries, presets and templates are plugins you can turn on and off — like engine plugins in Unreal. Your own VST3 plugins load right next to them.
@@ -117,6 +117,27 @@ cmake --preset linux && cmake --build --preset linux
 | Bottom letter row | Play the selected instrument (white keys from C, black keys on the row above) |
 | Top letter row | One octave higher |
 
+## Styles
+
+Settings › Appearance › Style switches between **Modern** (flat controls) and **Analog** (metal knobs and console faders, like real studio gear); buttons and menus stay modern in both.
+
+You can make your own style: a small `.qml` file that sets how knobs, faders and sliders look and, optionally, the interface colours. **New style…** writes one to `Music/Halfstar Studio/Styles` and opens it; **Import a style…** copies a file there. Example: [`examples/styles/Night console.qml`](examples/styles/Night%20console.qml).
+
+```qml
+import Halfstar.Style 1.0
+
+Style {
+    name: "Night console"
+    knob: "analog"; fader: "analog"; slider: "analog"   // or "flat"
+    knobCap: "#1e2a3a"; faderCap: "#6d7f99"
+    accent: "#ff9f1a"        // also: window, panel, panelAlt, field, border, text, textDim, control, menu
+}
+```
+
+## Trackpad
+
+In the Arrangement, Piano roll and Sequencer: scroll with two fingers in any direction, pinch (or Ctrl + wheel) to zoom around your fingers, double-tap with two fingers to reset the zoom (macOS). A three-finger swipe changes tab where the system passes it to apps; `Ctrl+Tab` / `Ctrl+Shift+Tab` do the same from the keyboard.
+
 ## Architecture
 
 ```
@@ -124,7 +145,9 @@ src/                 the core
 ├── core/            project model, parameters, project library, plugin manager, extension points
 ├── audio/           real-time engine (sequencer, mixer, recording, export), sampler
 ├── vst/             VST3 host
-└── ui/              Qt interface: docked panels, custom-painted widgets, themes
+├── quick/           Qt Quick back end: controllers and painted editors (arrangement, sequencer, piano roll, mixer)
+├── qml/             the interface in QML: window, title bar, panels, dialogs
+└── ui/              theme, icons, track actions and the splash screen
 Plugins/             everything else, as plugins (see Plugins/README.md)
 ├── SDK/             Halfstar Plugin Kit: VST3 wrapper, parameter tables, DSP, sound generator
 ├── Instruments/     native VST3 instruments
@@ -133,14 +156,13 @@ Plugins/             everything else, as plugins (see Plugins/README.md)
 └── Content/         sound libraries, presets, templates
 ```
 
-The audio engine runs on its own thread (miniaudio / WASAPI). Native instruments and effects are loaded through the same VST3 host as third-party plugins. Panels edit the project under a lock, and every completed action is recorded in the undo history. The `--export <file> [--template <id>]` and `--screenshot <file>` command-line options render a starter project or capture the window without user interaction; CI uses them as smoke tests.
+The audio engine runs on its own thread (miniaudio / WASAPI). Native instruments and effects are loaded through the same VST3 host as third-party plugins. The interface is written in Qt Quick (QML); the editors with many notes and clips are painted in C++ items. Panels edit the project under a lock, and every completed action is recorded in the undo history. The `--export <file> [--template <id>]` and `--screenshot <file>` command-line options render a starter project or capture the window without user interaction; CI uses them as smoke tests.
 
 ## Third-party libraries
 
 | Library | Purpose | License |
 |---|---|---|
-| [Qt 6](https://www.qt.io) | User interface | LGPL v3 |
-| [Qt Advanced Docking System](https://github.com/githubuser0xFFFF/Qt-Advanced-Docking-System) | Docked panels and tabs | LGPL v2.1 |
+| [Qt 6](https://www.qt.io) | User interface (Qt Quick / QML) and file dialogs | LGPL v3 |
 | [miniaudio](https://github.com/mackron/miniaudio) | Audio I/O, WAV/MP3/FLAC decoding | MIT-0 / public domain |
 | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) | Time-stretching and pitch-shifting | MIT |
 | [LAME](https://lame.sourceforge.io) | MP3 encoding | LGPL v2 |

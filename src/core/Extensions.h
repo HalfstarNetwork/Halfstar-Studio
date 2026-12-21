@@ -1,4 +1,5 @@
 #pragma once
+#include <QVariant>
 // Extension points filled by plugin modules (Plugins/Tools, Plugins/Content).
 //
 // A module is compiled with the application, like an Unreal engine plugin in a
@@ -78,6 +79,15 @@ struct ProjectTemplate {
     std::function<void(Project& p)> build;
 };
 
+// A page in Settings, described as data so any interface can draw it.
+// fields() returns a list of maps: { id, kind: "choice" | "check" | "hint", label, options (choice), value }
+struct SettingsPageSpec {
+    QString name;        // "MIDI"
+    QString subtitle;    // one line under the title
+    std::function<QVariantList()> fields;
+    std::function<void(const QString& id, const QVariant& value)> set;
+};
+
 class Extensions {
 public:
     static Extensions& get();
@@ -88,6 +98,7 @@ public:
     QList<NoteFileFormat> noteFormats;
     QList<AudioEncoder> encoders;
     QList<ProjectTemplate> templates;
+    QList<SettingsPageSpec> settingsPages;
 
     const AudioEncoder* encoder(const QString& id) const;
     const ProjectTemplate* projectTemplate(const QString& id) const;

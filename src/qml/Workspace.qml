@@ -1,0 +1,163 @@
+// The studio: Browser on the left, every editor as a closable tab
+import QtQuick
+import QtQuick.Controls.Basic as T
+import QtQuick.Layouts
+import Halfstar.Core
+
+Item {
+    id: ws
+    property var window
+    property bool browserVisible: true
+    property var openKeys: []           // keys of the open tabs, for the Window menu
+    property int current: 0
+
+    readonly property var panelInfo: ({
+        "arrangement": { title: "Arrangement", icon: "song" },
+        "sequencer": { title: "Sequencer", icon: "grid" },
+        "pianoroll": { title: "Piano roll", icon: "piano" },
+        "mixer": { title: "Mixer", icon: "mixer" }
+    })
+
+    ListModel { id: tabs }
+
+    function syncKeys() {
+        const k = []
+        for (let i = 0; i < tabs.count; ++i) k.push(tabs.get(i).key)
+        openKeys = k
+    }
+    function indexOf(key) {
+        for (let i = 0; i < tabs.count; ++i) if (tabs.get(i).key === key) return i
+        return -1
+    }
+    function isOpen(key) { return indexOf(key) >= 0 }
+    function showPanel(key) {
+        let i = indexOf(key)
+        if (i < 0) {
+            const info = panelInfo[key]
+            if (!info) return
+            tabs.append({ key: key, title: info.title, icon: info.icon, trackId: 0 })
+            i = tabs.count - 1
+            syncKeys()
+        }
+        current = i
+    }
+    function openInstrument(trackId, name) {
+        const key = "instrument-" + trackId
+        let i = indexOf(key)
+        if (i < 0) {
+            tabs.append({ key: key, title: name, icon: "wave", trackId: trackId })
+            i = tabs.count - 1
+            syncKeys()
+        }
+        current = i
+    }
+    function closeTab(i) {
+        tabs.remove(i)
+        if (current >= tabs.count) current = tabs.count - 1
+        syncKeys()
+    }
+    function closeInstrumentTabs() {
+        for (let i = tabs.count - 1; i >= 0; --i) if (tabs.get(i).key.startsWith("instrument-")) tabs.remove(i)
+        current = Math.min(current, tabs.count - 1)
+        syncKeys()
+    }
+    function nextTab(dir) {
+        if (tabs.count > 0) current = (current + dir + tabs.count) % tabs.count
+    }
+    function toggleBrowser() { browserVisible = !browserVisible }
+    function resetLayout() {
+        tabs.clear()
+        for (const k of ["arrangement", "sequencer", "pianoroll", "mixer"]) tabs.append({ key: k, title: panelInfo[k].title, icon: panelInfo[k].icon, trackId: 0 })
+        current = 1
+        browserVisible = true
+        syncKeys()
+    }
+    Component.onCompleted: resetLayout()
+
+    Connections {
+        target: Studio
+        function onPanelRequested(name) { ws.showPanel(name) }
+        function onInstrumentRequested(trackId, name) { ws.openInstrument(trackId, name) }
+        function onTabSwipe(dir) { ws.nextTab(dir) }
+    }
+
+    T.SplitView {
+        anchors.fill: parent
+        orientation: Qt.Horizontal
+        handle: Rectangle {
+            implicitWidth: 1
+            color: Theme.border
+            containmentMask: Item { x: -3; width: 7; height: parent ? parent.height : 0 }
+        }
+
+        BrowserPanel {
+            visible: ws.browserVisible
+            T.SplitView.preferredWidth: 260
+            T.SplitView.minimumWidth: 180
+            onCloseRequested: ws.browserVisible = false
+        }
+
+        ColumnLayout {
+            T.SplitView.fillWidth: true
+            spacing: 0
+
+            // Tab strip
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 38
+                color: Theme.window
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
+                ListView {
+                    id: strip
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    orientation: ListView.Horizontal
+                    model: tabs
+                    spacing: 2
+                    interactive: false
+                    delegate: TabButton {
+                        title: model.title
+                        iconName: model.icon
+                        active: index === ws.current
+                        onClicked: ws.current = index
+                        onCloseClicked: ws.closeTab(index)
+                    }
+                }
+            }
+
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: ws.current
+                Repeater {
+                    model: tabs
+                    delegate: Loader {
+                        // one editor per tab, created when first shown
+                        active: true
+                        sourceComponent: model.key.startsWith("instrument-") ? instrumentPanel
+                                       : model.key === "mixer" ? mixerPanel
+                                       : model.key === "sequencer" ? sequencerPanel
+                                       : model.key === "pianoroll" ? pianoRollPanel
+                                       : arrangementPanel
+                        property int trackId: model.trackId
+                    }
+                }
+            }
+        }
+    }
+
+    Component { id: arrangementPanel; ArrangementPanel {} }
+    Component { id: sequencerPanel; SequencerPanel {} }
+    Component { id: pianoRollPanel; PianoRollPanel {} }
+    Component { id: mixerPanel; MixerPanel {} }
+    Component {
+        id: instrumentPanel
+        InstrumentPanel {
+            id: ip
+            trackId: parent ? parent.trackId : 0
+            readonly property string key: "instrument-" + trackId
+            onRemoved: Qt.callLater(() => { const i = ws.indexOf(ip.key); if (i >= 0) ws.closeTab(i) })
+            onTitleChanged: { const i = ws.indexOf(key); if (i >= 0 && title !== "") tabs.setProperty(i, "title", title) }
+        }
+    }
+}

@@ -1,0 +1,131 @@
+// Halfstar Studio — main window (Qt Quick)
+import QtQuick
+import QtQuick.Controls.Basic as T
+import QtQuick.Layouts
+import QWindowKit 1.0
+import Halfstar.Core
+
+T.ApplicationWindow {
+    id: win
+    width: 1500
+    height: 920
+    minimumWidth: 900
+    minimumHeight: 560
+    visible: false
+    title: (Studio.projectTitle || "Untitled") + (Studio.modified ? " •" : "") + " — Halfstar Studio"
+    color: Theme.window
+    font.family: Theme.fontFamily
+    font.pointSize: Theme.fontSize
+
+    WindowAgent { id: agent }
+
+    Component.onCompleted: {
+        // Frameless window with native resizing, snapping, shadow and rounded corners (QWindowKit)
+        agent.setup(win)
+        agent.setTitleBar(titleBar)
+        agent.setSystemButton(WindowAgent.WindowIcon, titleBar.logoButton)
+        agent.setSystemButton(WindowAgent.Minimize, titleBar.minimizeButton)
+        agent.setSystemButton(WindowAgent.Maximize, titleBar.maximizeButton)
+        agent.setSystemButton(WindowAgent.Close, titleBar.closeButton)
+        markInteractive(titleBar)
+        win.visible = true
+    }
+    // Everything clickable in the title bar takes the clicks; the rest drags the window
+    function markInteractive(item) {
+        for (let i = 0; i < item.children.length; ++i) {
+            const c = item.children[i]
+            if (c === titleBar.minimizeButton || c === titleBar.maximizeButton || c === titleBar.closeButton) continue
+            if (c instanceof T.AbstractButton || c instanceof T.MenuBar || c.objectName === "interactive") agent.setHitTestVisible(c, true)
+            else markInteractive(c)
+        }
+    }
+
+    onClosing: (close) => { close.accepted = Studio.requestQuit() }
+
+    // Space: play / stop (when no text field has the focus)
+    Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; onActivated: Studio.togglePlay() }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        TitleBar {
+            id: titleBar
+            Layout.fillWidth: true
+            window: win
+            workspace: workspace
+            onHomeClicked: home.visible = true
+            onSearchClicked: palette.open()
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            Workspace {
+                id: workspace
+                anchors.fill: parent
+                window: win
+                focus: true
+                // computer-keyboard piano: keys that no control took
+                Keys.onPressed: (e) => { if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && Studio.pianoKey(e.key, e.nativeScanCode, true, e.isAutoRepeat)) e.accepted = true }
+                Keys.onReleased: (e) => { if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && Studio.pianoKey(e.key, e.nativeScanCode, false, e.isAutoRepeat)) e.accepted = true }
+            }
+            Home {
+                id: home
+                anchors.fill: parent
+                visible: false
+                onCloseRequested: { visible = false; workspace.forceActiveFocus() }
+            }
+        }
+
+        StatusBar { Layout.fillWidth: true }
+    }
+
+    Connections {
+        target: Studio
+        function onHomeRequested() { home.reload(); home.page = 0; home.visible = true }
+        function onNewProjectRequested() { home.page = 1; home.visible = true }
+        function onProjectOpened() { home.visible = false; workspace.forceActiveFocus() }
+        function onPaletteRequested() { palette.open() }
+        function onProjectInfoRequested(path) { projectInfoDialog.edit(path) }
+        function onDialogRequested(name) {
+            if (name === "projectInfo") { projectInfoDialog.edit(""); return }
+            const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
+                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog }[name]
+            if (d) d.open()
+        }
+    }
+
+    CommandPalette {
+        id: palette
+        workspace: workspace
+        x: (win.width - width) / 2
+        y: 90
+        onHomeRequested: home.visible = true
+    }
+    ExportDialog { id: exportDialog }
+    SettingsDialog { id: settingsDialog }
+    SponsorDialog { id: sponsorDialog }
+    PluginsDialog { id: pluginsDialog }
+    VersionsDialog { id: versionsDialog }
+    ProjectInfoDialog { id: projectInfoDialog; onSaved: home.reload() }
+    InfoDialog {
+        id: gettingStarted
+        title: "Make a track in 5 steps"
+        body: "1. <b>Tracks</b>: every track is a row in the Sequencer, a lane in the Arrangement and a strip in the Mixer.<br><br>"
+            + "2. <b>Sequencer</b>: click the cells to place kicks, claps and hi-hats on the loop section. Right-click a step for a <i>roll</i>.<br><br>"
+            + "3. <b>Piano roll</b>: double-click a clip in the Arrangement to draw melodies and bass lines.<br><br>"
+            + "4. <b>Arrangement</b>: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section.<br><br>"
+            + "5. <b>Mixer</b>, then <b>File › Export</b>: WAV, MP3 and stems.<br><br>"
+            + "<b>Shortcuts</b>: Space play/pause · Ctrl+K command palette · F5–F9 panels · Ctrl+S save · Ctrl+Z undo · "
+            + "the bottom two letter rows (Z, S, X…) and the top row (Q, W, E…) of your keyboard play notes on the selected instrument."
+    }
+    InfoDialog {
+        id: aboutDialog
+        title: "Halfstar Studio " + Studio.version
+        body: Studio.channel + " · A free, open-source music workstation by Halfstar Network.<br><br>"
+            + "Apache License 2.0 · <a href=\"https://github.com/HalfstarNetwork/Halfstar-Studio\">GitHub</a> · "
+            + "<a href=\"https://halfstarnetwork.github.io/Halfstar-Studio/\">Documentation</a>"
+    }
+}
