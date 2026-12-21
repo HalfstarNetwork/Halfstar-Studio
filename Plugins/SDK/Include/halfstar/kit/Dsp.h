@@ -73,7 +73,7 @@ struct Smoothed {
 
 // Biquad (formulas from R. Bristow-Johnson's "Audio EQ Cookbook")
 struct Biquad {
-    enum Type { LowPass, HighPass, BandPass, Peak, LowShelf, HighShelf };
+    enum Type { LowPass, HighPass, BandPass, Peak, LowShelf, HighShelf, Notch };
     float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
     float z1[2] = { 0, 0 }, z2[2] = { 0, 0 };
     void set(Type t, float sr, float freq, float q, float gainDb = 0.f) {
@@ -87,6 +87,7 @@ struct Biquad {
         case LowPass: b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha; break;
         case HighPass: b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = (1 + cw) / 2; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha; break;
         case BandPass: b0 = alpha; b1 = 0; b2 = -alpha; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha; break;
+        case Notch: b0 = 1; b1 = -2 * cw; b2 = 1; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha; break;
         case Peak: b0 = 1 + alpha * A; b1 = -2 * cw; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cw; a2 = 1 - alpha / A; break;
         case LowShelf: {
             float s = 2 * std::sqrt(A) * alpha;
@@ -108,6 +109,12 @@ struct Biquad {
         return y;
     }
     void reset() { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
+    // Gain at a frequency, in decibels
+    double response(double freq, double sampleRate) const {
+        const double w = 2.0 * 3.14159265358979323846 * freq / sampleRate, c1 = std::cos(w), s1 = std::sin(w), c2 = std::cos(2 * w), s2 = std::sin(2 * w);
+        const double nr = b0 + b1 * c1 + b2 * c2, ni = b1 * s1 + b2 * s2, dr = 1 + a1 * c1 + a2 * c2, di = a1 * s1 + a2 * s2;
+        return 10.0 * std::log10(std::max(1e-12, (nr * nr + ni * ni) / std::max(1e-18, dr * dr + di * di)));
+    }
 };
 
 // State-variable filter (TPT, Zavalishin): stable even under fast modulation
