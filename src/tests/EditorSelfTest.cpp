@@ -6,6 +6,7 @@
 #include "quick/ArrangementView.h"
 #include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
+#include "quick/WaveShapeItem.h"
 
 #include <QCoreApplication>
 #include <QMouseEvent>
@@ -133,6 +134,25 @@ int runEditorSelfTest() {
             drag(graph, graph.pointOf(1), QPointF(graph.pointOf(1).x(), graph.pointOf(0).y()));
             check(now()[CompP::Ratio] > 19.f, "flat is the highest ratio");
         }
+    }
+    // The wave of an instrument
+    if (const auto type = instrumentForFeature(QStringLiteral("instrument:Wave")); !instrumentParams(type).empty()) {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int track;
+        { auto g = p.lock(); track = p.addTrack(TrackKind::Instrument, type, QStringLiteral("Wave")).id; }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        QQuickWindow window;
+        WaveShapeItem wave(window.contentItem());
+        wave.setSize(QSizeF(300, 150));
+        wave.setProperty("instrument", int(type));
+        wave.setProperty("prefix", QStringLiteral("tr/%1/p/").arg(track));
+        wave.setProperty("position", 1);
+        drag(wave, QPointF(150, 100), QPointF(150, 70));
+        check(std::abs(p.track(track)->params[1] - 0.7f) < 0.01f, "the wave is dragged through its table");
+        a.undo();
+        check(std::abs(p.track(track)->params[1] - 0.5f) < 1e-6f, "and comes back with undo");
     }
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     a.engine().shutdown();
