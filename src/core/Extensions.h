@@ -112,6 +112,15 @@ struct SettingsPageSpec {
     std::function<void(const QString& id, const QVariant& value)> set;
 };
 
+// Something drawn by the plugin itself, in Qt Quick. The file is part of the plugin (QML in
+// halfstar_add_module) and gets the controller in its "controller" property.
+struct PluginView {
+    QString plugin;
+    QString place;       // "window": a dialog, made at startup; "status": in the status bar
+    QString file;        // "SessionsWindow.qml"
+    QObject* controller = nullptr;
+};
+
 class Extensions {
 public:
     static Extensions& get();
@@ -125,6 +134,9 @@ public:
     QList<ProjectTemplate> templates;
     QList<SettingsPageSpec> settingsPages;
     QList<PluginAction> actions;
+    QList<PluginView> views;
+    // Colours shown next to the name of a track (who is working on it)
+    std::function<QList<QColor>(int track)> trackMarks;
     std::vector<std::unique_ptr<ShareTarget>> shareTargets;
 
     const AudioEncoder* encoder(const QString& id) const;

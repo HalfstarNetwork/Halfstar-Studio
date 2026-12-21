@@ -85,7 +85,10 @@ endfunction()
 # halfstar_add_module(<Folder> CATEGORY <Category> SOURCES ... [LIBRARIES ...])
 # An editor module, compiled into the application and started when enabled
 function(halfstar_add_module folder)
-    cmake_parse_arguments(A "" "CATEGORY" "SOURCES;LIBRARIES" ${ARGN})
+    cmake_parse_arguments(A "" "CATEGORY" "SOURCES;LIBRARIES;QML" ${ARGN})
+    foreach(_q IN LISTS A_QML)      # drawn by the plugin: see PluginView in core/Extensions.h
+        set_property(GLOBAL APPEND PROPERTY HALFSTAR_MODULE_QML ${CMAKE_CURRENT_SOURCE_DIR}/${_q})
+    endforeach()
     set(_abs "")
     foreach(_s IN LISTS A_SOURCES)
         list(APPEND _abs ${CMAKE_CURRENT_SOURCE_DIR}/${_s})

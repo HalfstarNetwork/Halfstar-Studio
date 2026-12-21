@@ -136,6 +136,16 @@ T.ApplicationWindow {
         function onShareRequested(file, title) { if (file === "") shareDialog.shareProject(); else shareDialog.shareFile(file, title) }
         function onCommunityRequested() { pluginsDialog.showCommunity() }
     }
+    // Windows drawn by plugins
+    Item {
+        Component.onCompleted: {
+            for (const v of Plugins.views("window")) {
+                const c = Qt.createComponent(v.file)
+                if (c.status === Component.Ready) c.createObject(home.parent, { controller: v.controller })
+                else console.warn(c.errorString())
+            }
+        }
+    }
     VersionsDialog { id: versionsDialog }
     ProjectInfoDialog { id: projectInfoDialog; onSaved: home.reload() }
     InfoDialog {

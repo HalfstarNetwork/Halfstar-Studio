@@ -148,6 +148,13 @@ QVariantList PluginsController::actions(const QString& place) const {
     return out;
 }
 
+QVariantList PluginsController::views(const QString& place) const {
+    QVariantList out;
+    for (const auto& v : Extensions::get().views)
+        if (v.place == place) out << QVariantMap { { "file", QStringLiteral("qrc:/qml/") + v.file }, { "controller", QVariant::fromValue(v.controller) } };
+    return out;
+}
+
 void PluginsController::run(int index) {
     const auto& list = Extensions::get().actions;
     if (index >= 0 && index < list.size() && list[index].run) list[index].run();

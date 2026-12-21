@@ -105,10 +105,15 @@ target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Qui
 
 # Qt Quick interface (qml/): module "Halfstar.Ui"
 file(GLOB HALFSTAR_QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml)
+get_property(_module_qml GLOBAL PROPERTY HALFSTAR_MODULE_QML)
+foreach(_file IN LISTS _module_qml)
+    get_filename_component(_name ${_file} NAME)
+    set_source_files_properties(${_file} PROPERTIES QT_RESOURCE_ALIAS qml/${_name})
+endforeach()
 qt_add_qml_module(HalfstarStudio
     URI Halfstar.Ui
     VERSION 1.0
-    QML_FILES ${HALFSTAR_QML_FILES}
+    QML_FILES ${HALFSTAR_QML_FILES} ${_module_qml}
     NO_RESOURCE_TARGET_PATH)
 if(HALFSTAR_PLUGIN_TARGETS)
     add_dependencies(HalfstarStudio ${HALFSTAR_PLUGIN_TARGETS})
