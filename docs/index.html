@@ -107,7 +107,7 @@
     <section class="block" id="first-song">
       <h2 class="sec"><span class="num">02</span> Your first song in ten minutes</h2>
       <div class="doc">
-        <p>The welcome screen lists your projects. Click <b>New project</b>, pick a template on the right (they are sorted by category: Beats, Electronic, Songs, Chill, Start), give it a name and press <b>Create</b>.</p>
+        <p>The welcome screen lists your projects. Click <b>New project</b>, pick a template on the right (they are sorted by category: Beats, Songs, Electronic, Chill, Start — from Trap, Phonk and Amapiano to UK garage, Drum &amp; bass and Synthwave), give it a name and press <b>Create</b>.</p>
       </div>
       <figure class="shot">
         <img class="on-light" src="images/new-project-light.webp" alt="The New project page: categories on the left, starter templates on the right" loading="lazy">
@@ -178,7 +178,7 @@
       <figure class="shot">
         <img class="on-light" src="images/sequencer-light.webp" alt="The Sequencer with a house drum pattern" loading="lazy">
         <img class="on-dark" src="images/sequencer-dark.webp" alt="The Sequencer with a house drum pattern" loading="lazy">
-        <figcaption>A house beat in the Sequencer. The toolbar moves between sections, sets the length and the swing.</figcaption>
+        <figcaption>A house beat in the Sequencer. The toolbar moves between sections, sets the length and the swing, and holds the Groove menu.</figcaption>
       </figure>
       <dl class="meta">
         <dt>Click</dt><dd>Adds or removes a hit. Drag across cells to paint several at once.</dd>
@@ -187,7 +187,12 @@
         <dt>Length</dt><dd>1, 2, 4 or 8 bars.</dd>
         <dt>Swing</dt><dd>Delays every other step for a looser, more human groove.</dd>
         <dt>◀ ▶</dt><dd>Move to the previous or next section of the song.</dd>
+        <dt>Row knobs</dt><dd>Pan and volume of the track: drag up or down, <kbd>Shift</kbd> for fine moves, double-click to reset. The speaker mutes, <b>S</b> plays the track alone.</dd>
       </dl>
+      <h3>Grooves</h3>
+      <div class="doc">
+        <p>The <b>Groove</b> button fills the whole kit with a drum groove, by style: Trap, Drill, Phonk, Boom bap, Afrobeats, Amapiano, House, UK garage, Techno, Drum &amp; bass, Dubstep, Reggaeton, Jersey club and more. Your tracks are matched by name (Kick, Snare, Hi-hat…) and keep their sounds; the ones that are missing are added with a sound of the style. Two options in the menu also change the tempo, or swap in all the sounds of the style.</p>
+      </div>
       <div class="doc">
         <p>What you draw here is written into the clip of each track under the loop section. If a track has no clip there yet, one is created for you.</p>
       </div>
@@ -213,11 +218,24 @@
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Transpose the selection by a semitone (<kbd>Shift</kbd>: an octave).</dd>
         <dt>Double-click</dt><dd>Turns a note into a <b>slide</b> — the 808 glides into the next note.</dd>
       </dl>
-      <h3>Scale, chords and tools</h3>
+      <h3>Scale and chords</h3>
       <div class="doc">
-        <p>Pick a <b>Scale</b> (root and mode) to highlight its notes; tick <b>Snap to scale</b> so you can only draw notes that fit. The <b>Chord</b> menu draws a whole chord with each click. The <b>Tools</b> menu holds the arpeggiator, quantize, humanize, legato, and MIDI file import and export.</p>
-        <p>The <b>Snap</b> menu sets the grid: from a beat down to 1/32, triplets, or off. Its default can be changed in <a href="#settings">Settings › Editing</a>.</p>
+        <p>Choose a <b>scale</b> to highlight its notes; with <b>In key</b> on, new notes always land on it. With a <b>chord</b> selected, one click places the whole chord. <b>Slide</b> makes new notes glide from the previous one (808 and mono instruments).</p>
+        <p><b>Ghosts</b> shows, in grey behind your notes, what the other melodic tracks play at the same time: write a bassline or a melody over the chords without guessing.</p>
       </div>
+      <h3>Write &amp; edit</h3>
+      <div class="doc">
+        <p>This menu writes music for you, always in the project's scale, and transforms what is there. It works on the selected notes, or on the whole clip.</p>
+      </div>
+      <dl class="meta">
+        <dt>Write chords</dt><dd>Progressions by style, with the rhythm of the style.</dd>
+        <dt>Write a bassline</dt><dd>Follows the chords of the other tracks: trap and drill 808s, house off-beat, rolling techno, amapiano log drum, reggaeton, drum &amp; bass, walking bass…</dd>
+        <dt>Write a melody</dt><dd>A short motif, repeated and varied. Choose it again for another idea.</dd>
+        <dt>Arpeggiate · Strum · Chop</dt><dd>Plays a chord note by note, spreads it like a guitar, or cuts notes into the grid.</dd>
+        <dt>Transform · Velocity</dt><dd>Octaves, upside down, backwards, twice as fast or slow, fit to the scale, fades.</dd>
+        <dt>Humanize · Quantize · Legato</dt><dd>Loosens or tightens the timing (<kbd>Ctrl</kbd>+<kbd>Q</kbd> for a quick quantize), or joins notes together.</dd>
+        <dt>MIDI</dt><dd>Imports and exports <code>.mid</code> files.</dd>
+      </dl>
     </section>
 
     <!-- ===================================================================== -->
@@ -243,6 +261,11 @@
         <p>The coloured band in the lower part of the ruler is the <b>loop section</b>. Drag there (or <kbd>Shift</kbd>+drag anywhere in the ruler) to set it; double-click the ruler to turn looping on or off. Right-click a clip and choose <b>Loop this clip</b> to loop exactly that clip. When looping is off, the whole song plays from the playhead.</p>
         <div class="notice"><b>No patterns to manage.</b>Halfstar Studio has no separate “pattern” and “song” modes: you always play the arrangement, and the loop section is how you work on one part.</div>
       </div>
+      <h3>Song sections</h3>
+      <div class="doc">
+        <p>Click the strip at the top of the ruler to name the parts of your song: Intro, Verse, Chorus, Drop… Click a name to loop that part — the Sequencer shows it too — and right-click it to rename, duplicate or delete that part of the song.</p>
+        <p><b>Duplicate section</b> copies the loop section, on every track, right after itself: what follows moves to the right. It is the fastest way to turn a loop into a song. The <b>Section</b> menu inserts or deletes bars on every track at once.</p>
+      </div>
       <h3>Automation</h3>
       <div class="doc">
         <p>Right-click a track name and choose <b>Add automation lane</b> to draw how a setting changes over time — a filter that opens, a volume fade, a reverb that grows. You can also right-click a knob and choose <b>Create automation clip</b>.</p>
@@ -265,6 +288,9 @@
         <div class="card"><h3>Sampler</h3><p>Plays any sound. One-shot or sustained, reverse, filter, envelope, “cut itself” for hi-hats, and slicing into 4, 8, 16 parts or by transients — <i>Slices → loop</i> writes the slices into the loop section.</p></div>
         <div class="card"><h3>Halfstar Synth</h3><p>Two oscillators, sub and noise, up to 7 unison voices, a filter with its own envelope. Pads, plucks, leads and basses.</p></div>
         <div class="card"><h3>Halfstar 808</h3><p>The sub-bass of hip-hop: punch, glide between notes, drive and click.</p></div>
+        <div class="card"><h3>Halfstar Acoustic</h3><p>Ten recorded instruments: piano, nylon guitar, upright bass, violins, cellos, flute, trumpet, harp, marimba and glockenspiel. <i>Wobble</i> gives them a worn-tape sound.</p></div>
+        <div class="card"><h3>Halfstar FM</h3><p>Four operators: electric pianos, house organs, bells, garage basses, amapiano log drums, and dubstep basses that wobble in time.</p></div>
+        <div class="card"><h3>Halfstar Macro</h3><p>Sixteen sound models behind four knobs: string machine, plucked strings, struck bells, wavetables, voices, chiptune, swarms…</p></div>
         <div class="card"><h3>VST3 plugins</h3><p>Any VST3 instrument installed on your computer. <i>Open editor</i> shows the plugin's own window.</p></div>
       </div>
       <div class="doc">
@@ -276,9 +302,17 @@
     <section class="block" id="browser">
       <h2 class="sec"><span class="num">09</span> Sounds and the Browser</h2>
       <div class="doc">
-        <p>The Browser (<kbd>F8</kbd>) has two tabs. <b>Sounds</b> lists the sound libraries — Hip-hop, Electronic, Pop &amp; R&amp;B, Lo-fi, Ambient textures — and your own folders. Click a sound to hear it, double-click it to add it as a new track, or drag it onto the Sequencer, the Arrangement or an instrument.</p>
+        <p>The Browser (<kbd>F8</kbd>) has three tabs and one search field (<kbd>Ctrl</kbd>+<kbd>F</kbd>). <b>Sounds</b> lists fifteen sound packs and your own folders. Pick a <b>style</b> in the list to see only what fits it, sorted by role: loops, kicks, snares, hats, bass… Click a sound, or move with the arrow keys, to hear it; double-click it to add it as a new track, or drag it onto the Sequencer, the Arrangement or an instrument. The star keeps your favourites together.</p>
+        <p><b>Instruments</b> lists the presets of every built-in instrument, by style and by role (bass, keys, lead, pad…). Click to hear one, double-click for a new track, or drag it onto a track to replace its instrument: the notes stay.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/browser-light.webp" alt="The Instruments page of the Browser, sorted by role" loading="lazy">
+        <img class="on-dark" src="images/browser-dark.webp" alt="The Instruments page of the Browser, sorted by role" loading="lazy">
+        <figcaption>Instruments: every preset, by style and by role.</figcaption>
+      </figure>
+      <div class="doc">
         <p><b>Plugins</b> lists the VST3 instruments and effects found on your computer. Press <b>Scan VST3 plugins</b> after installing new ones.</p>
-        <div class="notice"><b>Royalty-free.</b>Every sound shipped with Halfstar Studio is synthesized from code: they are 100% original, and you can use them in your releases.</div>
+        <div class="notice"><b>Royalty-free.</b>You can use every sound shipped with Halfstar Studio in your releases. The packs are synthesized from code, 100% original; the recordings of Halfstar Acoustic are in the public domain (CC0).</div>
         <p>Add your own sample folders in <a href="#settings">Settings › Folders</a>.</p>
       </div>
     </section>
@@ -291,13 +325,17 @@
         <ol class="steps">
           <li><span>Choose your microphone in <a href="#settings">Settings › Audio</a>.</span></li>
           <li><span>Select an audio track (templates have a <i>Vocals</i> track), or none: one is created for you.</span></li>
-          <li><span>Press the <b>Record</b> button in the title bar to arm recording, then <kbd>Space</kbd>. Stop when you are done: the take becomes a clip.</span></li>
+          <li><span>Press the <b>Record</b> button in the title bar to arm recording, then <kbd>Space</kbd>. You hear one bar of clicks first (<i>Settings › Editing</i> turns it off). Stop when you are done: the take becomes a clip.</span></li>
         </ol>
         <p>The <b>Pitch Correct</b> effect tunes a voice to the scale of the project, from subtle to robotic.</p>
       </div>
       <h3>MIDI keyboards</h3>
       <div class="doc">
-        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Tools</b> menu imports and exports <code>.mid</code> files.</p>
+        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Write &amp; edit</b> menu imports and exports <code>.mid</code> files.</p>
+      </div>
+      <h3>Capture</h3>
+      <div class="doc">
+        <p>Played something good without recording? Press <b>Capture</b> in the title bar (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>): what you just played on the selected instrument, with a MIDI or computer keyboard, becomes a clip.</p>
       </div>
     </section>
 
@@ -327,6 +365,13 @@
           <tbody>
             <tr><td><b>EQ</b></td><td>Shapes the tone: cut the mud, add air.</td></tr>
             <tr><td><b>Compressor</b></td><td>Evens out the level. With <b>sidechain</b> (enter the kick's track number), the track ducks on every kick.</td></tr>
+            <tr><td><b>Multiband</b></td><td>Loud and detailed: brings quiet sounds up and loud ones down, in three bands. EDM, dubstep, hyperpop.</td></tr>
+            <tr><td><b>Pump</b></td><td>The volume ducks on every beat, without a sidechain track. House, EDM, techno.</td></tr>
+            <tr><td><b>Gate</b></td><td>Cuts the sound in rhythm: trance, garage chops, dembow, afro.</td></tr>
+            <tr><td><b>Time</b></td><td>Half-time, stutter, reverse and tape stop, on the beat.</td></tr>
+            <tr><td><b>Tape</b> · <b>Console</b> · <b>Crusher</b></td><td>Character: warm tape, an overdriven desk, an old sampler.</td></tr>
+            <tr><td><b>Space</b></td><td>A huge, moving reverb for atmospheres.</td></tr>
+            <tr><td><b>Stereo</b></td><td>Widens a sound and keeps its low end in the middle.</td></tr>
             <tr><td><b>Reverb</b></td><td>Puts the sound in a room, a hall or a huge space.</td></tr>
             <tr><td><b>Delay</b></td><td>Echoes synced to the tempo, with ping-pong.</td></tr>
             <tr><td><b>Saturation</b></td><td>Warmth and grit.</td></tr>
@@ -428,6 +473,9 @@
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Plugins</td></tr>
           <tr><td><kbd>F5</kbd> <kbd>F6</kbd> <kbd>F7</kbd> <kbd>F9</kbd> <kbd>F8</kbd></td><td>Arrangement, Sequencer, Piano roll, Mixer, Browser</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>Duplicate a clip, linked · independent (Arrangement)</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search sounds and instruments</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Capture what was just played</td></tr>
+          <tr><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>Quantize (Piano roll)</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>Delete the selected clip or notes</td></tr>
           <tr><td><kbd>F1</kbd></td><td>Getting started and shortcuts, inside the app</td></tr>
           <tr><td>Letter rows</td><td>Play the selected instrument (bottom row: white keys from C; row above: black keys; top row: one octave higher)</td></tr>

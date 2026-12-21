@@ -2,6 +2,25 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the year: `<year>.<major>.<patch>`.
 
+## [Unreleased]
+
+### Added
+- Browser: sounds sorted by style and role, search (Ctrl+F), favourites, arrow-key preview, and an Instruments page where every preset can be heard, dragged onto a track or added as a new one
+- Ten genre packs with drums, loops and presets: Drill, Phonk, Boom Bap, Afro & Amapiano, House, Techno, Bass Music, Reggaeton & Latin, Synthwave, Jersey & Club — about 180 new sounds
+- Instruments: Halfstar Acoustic (ten recorded instruments, CC0), Halfstar FM and Halfstar Macro (based on Plaits, MIT), and over 80 instrument presets by style
+- Effects: Multiband, Pump, Gate, Time, Stereo, and Tape, Space, Console and Crusher (based on Airwindows, MIT); the effects menu is grouped by use
+- Sequencer: drum grooves by style, solo, pan and volume on every row, steps that use the full width
+- Piano roll: chords, basslines and melodies written in key by style, strum, chop and transform tools, ghost notes, Ctrl+X and Ctrl+Q
+- Arrangement: named song sections, Duplicate section, insert and delete bars on every track
+- Transport: Capture, tap tempo, one-bar count-in before recording, CPU meter
+- Ten project templates by genre, with song sections
+- Plugins: native plugins describe their own parameters, so a new instrument or effect needs no change in the app; plugins can carry presets and bundled files; each sound library has its own source
+- `--selftest-plugins` plays every instrument, effect and preset; run by CI
+
+### Changed
+- Unison patches of Halfstar Synth use about ten times less CPU; instruments no longer slow down while their sound dies away
+- Tooltips follow the theme
+
 ## [2026.0.1] — Beta — 2026-12-21
 
 ### Added

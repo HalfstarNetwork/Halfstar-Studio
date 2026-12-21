@@ -1,6 +1,6 @@
 # Third-party components
 
-Halfstar Studio uses the following components. They are downloaded at build time and are not stored in this repository.
+Halfstar Studio uses the following components. Those in this table are downloaded at build time and are not stored in this repository; the ones stored here are listed under “Included in this repository”.
 
 | Component | Version | License | Link |
 |---|---|---|---|
@@ -12,6 +12,18 @@ Halfstar Studio uses the following components. They are downloaded at build time
 | miniz | 3.0.2 | MIT | https://github.com/richgel999/miniz |
 | LAME | 3.100 | LGPL v2 | https://lame.sourceforge.io |
 | VST3 SDK | 3.8.0 | MIT | https://github.com/steinbergmedia/vst3sdk |
+
+## Included in this repository
+
+| Component | Used by | License | Source |
+|---|---|---|---|
+| Airwindows (ToTape6, Galactic, DeRez2, Mackity), © Chris Johnson | Halfstar Tape, Space, Crusher, Console | MIT — `Plugins/SDK/ThirdParty/airwindows/LICENSE` | https://github.com/airwindows/airwindows |
+| Plaits and stmlib, © Emilie Gillet | Halfstar Macro | MIT — `Plugins/SDK/ThirdParty/mutable/LICENSE` | https://github.com/pichenettes/eurorack |
+| Upright Piano KW, Spanish classical guitar (FreePats) | Halfstar Acoustic | CC0 1.0 (public domain) | https://github.com/freepats |
+| VSCO 2: Community Edition (Versilian Studios) | Halfstar Acoustic | CC0 1.0 (public domain) | https://github.com/sgossner/VSCO-2-CE |
+
+Halfstar Studio is not affiliated with these authors. “Mutable Instruments” and “Plaits” are names of the original author's products.
+stb_vorbis (public domain, Sean Barrett), used by Halfstar Acoustic, is downloaded with miniaudio.
 
 ## LGPL libraries
 

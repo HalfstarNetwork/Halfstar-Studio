@@ -26,7 +26,7 @@
 ## Why Halfstar Studio?
 
 - **Easy to learn**: one window, editors organized in closable tabs (no floating windows to lose), tooltips everywhere and starter projects ready to play.
-- **Made for every genre**: starter projects and sound libraries for hip-hop, house, techno, pop, R&B, lo-fi and ambient, scale snapping so you never hit a wrong note, sidechain, and stem export.
+- **Made for every genre**: starter projects, sound packs, instrument presets and grooves for trap, drill, phonk, boom bap, afrobeats, amapiano, reggaeton, jersey club, house, UK garage, techno, drum & bass, dubstep, synthwave, pop, R&B, lo-fi and ambient; scale snapping so you never hit a wrong note, sidechain, and stem export.
 - **Free and open**: Apache 2.0 licensed, no subscription, no account.
 - **Built from plugins**: instruments and effects are real **VST3** plugins (use them in other DAWs too), and tools, file formats, sound libraries, presets and templates are plugins you can turn on and off — like engine plugins in Unreal. Your own VST3 plugins load right next to them.
 
@@ -36,12 +36,12 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 
 | Tab | What you can do |
 |---|---|
-| **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing |
-| **Piano roll** | Draw melodies and bass lines in a clip, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator |
-| **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes, loop section |
+| **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, one-click grooves by style, volume and pan on every row |
+| **Piano roll** | Draw melodies and bass lines in a clip, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
+| **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes, loop section, named song sections, duplicate or insert bars on every track |
 | **Mixer** | One strip per track plus the master, buses and sends, up to 8 effects per track |
 | **Instruments** | Each instrument opens in its own tab |
-| **Browser** | Sound libraries, preview, drag and drop, VST3 plugins |
+| **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
 
 Every panel is a tab of the same window, can be closed and brought back from the **Window** menu, and the title bar holds the menus and the transport.
 
@@ -51,14 +51,14 @@ Every panel is a tab of the same window, can be closed and brought back from the
 
 | Category | Plugins |
 |---|---|
-| **Instruments** (VST3) | **Halfstar Synth** — 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope · **Halfstar 808** — punch, glide, drive, click |
-| **Effects** (VST3) | EQ, Compressor (with sidechain), Reverb, Delay (tempo-synced, ping-pong), Saturation, Filter, Limiter, Chorus |
-| **Tools** | **Compose Tools** — chord mode, arpeggiator, humanize, quantize, legato, hi-hat and kick generators · **MIDI** — MIDI keyboards, `.mid` import/export · **MP3 Export** |
-| **Content** | Sound libraries (Hip-hop, Electronic, Pop & R&B, Lo-fi, Ambient textures — every sound synthesized from code, 100% original) · Factory presets · Starter templates |
+| **Instruments** (VST3) | **Halfstar Synth** — 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope · **Halfstar 808** — punch, glide, drive, click · **Halfstar Acoustic** — ten recorded instruments (CC0): piano, guitar, strings, flute, trumpet, harp… · **Halfstar FM** — organs, electric pianos, log drums, wobble basses · **Halfstar Macro** — sixteen models based on the open-source Plaits engines |
+| **Effects** (VST3) | EQ, Compressor (with sidechain), Reverb, Delay (tempo-synced, ping-pong), Saturation, Filter, Limiter, Chorus, Pitch Correct, Multiband, Pump, Gate, Time (half-time, stutter, reverse, tape stop), Stereo, and Tape, Space, Console and Crusher (based on Airwindows) |
+| **Tools** | **Compose Tools** — chord mode, arpeggiator, humanize, quantize, legato, hi-hat and kick generators · **Songwriter** — chord progressions, basslines and melodies by style, strum, chop, transform · **Grooves** — drum grooves by style · **MIDI** — MIDI keyboards, `.mid` import/export · **MP3 Export** |
+| **Content** | Fifteen sound packs, most made for one style, with drums, loops and instrument presets (every sound synthesized from code, 100% original) · Factory presets · Starter and genre templates |
 
-**Starter templates** by category: *Beats* (Trap, Drill, Boom bap, Afrobeats), *Electronic* (House, Techno, EDM), *Songs* (Pop, R&B), *Chill* (Lo-fi, Ambient), *Start* (Basic, Empty).
+**Starter templates** by category: *Beats* (Trap, Drill, Phonk, Rage, Boom bap, Afrobeats, Amapiano, Jersey club), *Electronic* (House, Techno, Hard techno, EDM, UK garage, Drum & bass, Dubstep), *Songs* (Pop, R&B, Reggaeton, Synthwave), *Chill* (Lo-fi, Ambient), *Start* (Basic, Empty).
 
-**Also included**: project library with autosave and versions, vocal recording, metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **MP3** (up to 320 kbps) and **stem** export, command palette (`Ctrl+K`), dark and light themes, and a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ.
+**Also included**: project library with autosave and versions, vocal recording with count-in, Capture (keeps what you just played, even without recording), tap tempo, metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **MP3** (up to 320 kbps) and **stem** export, command palette (`Ctrl+K`), dark and light themes, and a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ.
 
 ## Download
 
@@ -113,6 +113,8 @@ cmake --preset linux && cmake --build --preset linux
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
 | `Ctrl+S` | Save |
 | `Ctrl+E` | Export |
+| `Ctrl+F` | Search sounds and instruments |
+| `Ctrl+Shift+C` | Capture what you just played |
 | `F5` `F6` `F7` `F9` `F8` | Arrangement, Sequencer, Piano roll, Mixer, Browser |
 | Bottom letter row | Play the selected instrument (white keys from C, black keys on the row above) |
 | Top letter row | One octave higher |
@@ -168,6 +170,9 @@ The audio engine runs on its own thread (miniaudio / WASAPI). Native instruments
 | [LAME](https://lame.sourceforge.io) | MP3 encoding | LGPL v2 |
 | [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | VST3 plugin hosting | MIT |
 | [QWindowKit](https://github.com/stdware/qwindowkit) | Custom title bar with native window behaviour | Apache 2.0 |
+| [Airwindows](https://github.com/airwindows/airwindows) | Tape, Space, Console and Crusher effects | MIT |
+| [Plaits](https://github.com/pichenettes/eurorack) (Emilie Gillet) | Synthesis engines of Halfstar Macro | MIT |
+| [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [FreePats](https://freepats.zenvoid.org) | Recordings of Halfstar Acoustic | CC0 |
 | [Inter](https://github.com/rsms/inter) | Interface font | SIL OFL 1.1 |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.

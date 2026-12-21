@@ -19,13 +19,17 @@ Plugins/
 │   │   ├── ParamSpec.h     parameter tables (one table drives the VST3 parameters and the editor)
 │   │   ├── Processor.h     the DSP interface a plugin implements
 │   │   └── Vst3Plugin.h    PluginDefinition + HALFSTAR_PLUGIN_MODULE
-│   └── Source/Vst3Plugin.cpp   generic VST3 wrapper
+│   ├── Include/halfstar/soundgen/  voices, processing and loops for sound libraries
+│   ├── Source/Vst3Plugin.cpp   generic VST3 wrapper
+│   └── ThirdParty/         open-source DSP used by some plugins (Airwindows, Plaits)
 ├── Instruments/            native VST3 instruments
-│   ├── HalfstarSynth/
-│   └── Halfstar808/
+│   ├── HalfstarSynth/  Halfstar808/  HalfstarFM/
+│   └── HalfstarAcoustic/  HalfstarMacro/
 ├── Effects/                native VST3 effects
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
-│   └── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
+│   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
+│   ├── HalfstarPump/  HalfstarGate/  HalfstarTime/  HalfstarMultiband/  HalfstarStereo/
+│   └── HalfstarTape/  HalfstarSpace/  HalfstarConsole/  HalfstarCrusher/
 ├── Tools/                  editor modules (composition tools, file formats)
 └── Content/                sound libraries, preset banks and project templates
 ```
@@ -71,6 +75,8 @@ DAW.
 | `Type` | `VST3` (native audio plugin), `Module` (editor feature compiled with the app) or `Content` (files only) |
 | `Provides` | Features the plugin brings, e.g. `effect:Reverb`, `instrument:Synth`, `tool:chords`, `format:midi`, `templates`, `sounds`, `presets` |
 | `Genres` | Content plugins: genres the content is made for (used to sort templates and sounds) |
+| `DefaultPreset` | Instruments and effects: preset loaded when one is added |
+| `MenuGroup` | Effects: heading in the “add effect” menu (`Tone`, `Dynamics`, `Drive and character`, `Space`, `Rhythm`) |
 | `EnabledByDefault` | Whether the plugin is on for new installations |
 
 Sound libraries and preset banks can also be installed by users: drop a plugin
@@ -106,3 +112,65 @@ folder (with its `.hsplugin`) into `Music/Halfstar Studio/Plugins/`.
 The kit handles parameters (automation, text display), state saving, buses,
 note events (instruments) and the optional sidechain input. Notes on MIDI
 channel 2 are slides (used by the 808).
+
+That is all: the app reads the parameter table from the plugin itself (the kit exports it), so
+the knobs, automation, presets, menus and saved projects work without any change in `src/`. The
+name after `instrument:` or `effect:` in `Provides` is the name shown to the user; projects store
+it, so never change it. A project that uses a plugin which is missing keeps its settings.
+
+`--selftest-plugins` loads every plugin and plays it with each of its factory presets: run it
+before sending a change.
+
+**Presets**: add `"presets"` to `Provides` and put them in `Content/Presets/<name>/`:
+
+```json
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Log drum",
+    "type": "Bass",
+    "values": { "Ratio 2": 2.0, "Pitch drop": 14.0 }
+}
+```
+
+`type` sorts instrument presets in the Browser: `Bass`, `Keys`, `Pluck`, `Lead`, `Bell`, `Pad` or
+`Strings`. Parameters left out keep their default value. Presets for *any* plugin can live in any
+pack: the genre packs carry presets for all the instruments.
+
+**Files**: put them in `Resources/`, call `halfstar_bundle_resources()` in the `CMakeLists.txt`,
+and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
+
+**Airwindows effects** take about twenty lines with `halfstar/kit/Airwindows.h` (see `HalfstarTape`).
+
+## Writing a sound pack
+
+1. Create `Plugins/Content/MyPack/` with a descriptor (`Type: Content`, `Provides: ["sounds"]`,
+   and the styles it is made for in `Genres`) and:
+
+   ```cmake
+   halfstar_add_sound_library(MyPack CATEGORY Content SOURCES Source/Sounds.cpp)
+   ```
+
+2. List the sounds in `Source/Sounds.cpp`. They are rendered during the build:
+
+   ```cpp
+   #include "halfstar/soundgen/Genres.h"
+
+   std::vector<halfstar::soundgen::Sound> halfstar::soundgen::sounds() {
+       return {
+           { "Kicks/Kick Hard.wav", [] { return clip(kick({ 50, 220, 35, 7.f, 0.8f, 3.f, 0.5 }), 1.6f); } },
+           { "Loops/My Loop 140 BPM.wav", [] { return loop(140, { { kick({}), "X...X...X...X..." } }); } },
+       };
+   }
+   ```
+
+   Folders become categories in the Browser. A tempo in the file name (`140 BPM`) lets loops follow
+   the project. A pack of recorded files needs no code: put them in `Content/Sounds/` and use
+   `halfstar_add_content_plugin()`.
+
+## Writing an editor module
+
+A module registers what it adds in `Extensions` (`src/core/Extensions.h`): note tools, chord
+shapes, drum grooves, pattern generators, file formats, templates, settings pages. The smallest
+examples are `Tools/HalfstarGrooves` (data only) and `Tools/HalfstarSongwriter` (note tools that
+follow the chords of the other tracks).
