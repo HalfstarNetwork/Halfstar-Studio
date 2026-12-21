@@ -13,6 +13,8 @@ class QMenu;
 
 namespace halfstar {
 
+struct ArrangementStyle;
+
 class ArrangementView : public CanvasItem {
     Q_OBJECT
     Q_PROPERTY(int tool READ toolIndex WRITE setTool NOTIFY toolChanged)
@@ -22,11 +24,11 @@ public:
     explicit ArrangementView(QQuickItem* parent = nullptr);
     QSize contentSize() const override;
 
-    static constexpr int HEADER_W = 200;
+    static constexpr int HEADER_W = 210;
     static constexpr int SECTION_H = 18;    // song sections, at the top of the ruler
     static constexpr int RULER_H = SECTION_H + 28;
-    static constexpr int LANE_H = 56;
-    static constexpr int AUTO_H = 40;
+    static constexpr int LANE_H = 46;
+    static constexpr int AUTO_H = 42;
     double pxPerTick = 0.12;
 
     double xOf(double tick) const { return HEADER_W + tick * pxPerTick; }
@@ -80,12 +82,13 @@ private:
     int clipAt(const QPointF& p, bool* nearRight = nullptr) const;
     QRectF clipRect(const Clip& c) const;
     int sourceLengthTicks(const Clip& c) const;
-    void drawClip(QPainter& p, const Clip& c, bool selected);
+    void drawClip(QPainter& p, const ArrangementStyle& style, const Clip& c, bool selected, const QRect& vis);
+    QRectF toggleRect(const Row& row, int which, double x) const { return QRectF(x + HEADER_W - 49 + which * 21, row.y + (row.h - 18) / 2.0, 19, 17); } // 0 = mute, 1 = solo
     void drawSections(QPainter& p, const QRect& vis);
     void sectionContextMenu(int tick, const QPoint& globalPos);
     void fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick);
     void editTime(const QString& label, const std::function<void(Project&)>& fn);
-    void drawHeader(QPainter& p, const Row& row, double x);
+    void drawHeader(QPainter& p, const ArrangementStyle& style, const Row& row, double x);
     void splitClip(int clipId, int tick);
     void duplicateSelected(bool linked);
     void deleteSelected();
@@ -95,7 +98,7 @@ private:
     TrackReorder m_reorder;
     int m_dropRow = -1;         // row index, -2 = new track, -1 = none
     bool m_hoverAdd = false;
-    static constexpr int ADD_H = 40;
+    static constexpr int ADD_H = 36;
     double rowsBottom() const { return m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h; }
     Tool m_tool = Tool::Pencil;
     int m_snap = TICKS_PER_BAR;

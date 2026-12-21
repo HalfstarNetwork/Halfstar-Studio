@@ -30,6 +30,7 @@ set(HALFSTAR_SOURCES
     quick/SectionController.cpp
     quick/TrackReorder.cpp
     quick/SequencerView.cpp
+    quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp

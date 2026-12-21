@@ -1,0 +1,160 @@
+#include "ArrangementStyle.h"
+
+#include <QPainterPath>
+#include <algorithm>
+#include <cmath>
+
+namespace halfstar {
+
+static QColor mix(const QColor& a, const QColor& b, double amountOfB) {
+    const double k = 1 - amountOfB;
+    return QColor(int(a.red() * k + b.red() * amountOfB), int(a.green() * k + b.green() * amountOfB), int(a.blue() * k + b.blue() * amountOfB));
+}
+
+ArrangementStyle ArrangementStyle::current() {
+    const auto& t = Theme::c();
+    ArrangementStyle s;
+    s.dark = t.dark;
+    if (t.dark) {
+        s.lane = t.field;
+        s.laneShade = mix(t.field, Qt::white, 0.028);
+        s.laneSelected = QColor(255, 255, 255, 9);
+        s.lineGroup = mix(t.field, Qt::white, 0.17);
+        s.lineBar = mix(t.field, Qt::white, 0.095);
+        s.lineBeat = mix(t.field, Qt::white, 0.05);
+        s.lineLane = mix(t.field, Qt::black, 0.42);
+        s.outside = QColor(0, 0, 0, 34);
+    } else {
+        // the panel itself, a step darker: white would leave the clips floating on paper
+        s.lane = mix(t.panel, QColor(0x5a, 0x62, 0x72), 0.13);
+        s.laneShade = mix(t.panel, QColor(0x5a, 0x62, 0x72), 0.165);
+        s.laneSelected = QColor(255, 255, 255, 70);
+        s.lineGroup = mix(s.lane, Qt::black, 0.2);
+        s.lineBar = mix(s.lane, Qt::black, 0.095);
+        s.lineBeat = mix(s.lane, Qt::black, 0.045);
+        s.lineLane = mix(s.lane, Qt::white, 0.55);
+        s.outside = QColor(60, 66, 80, 16);
+    }
+    s.ruler = t.panel;
+    s.rulerText = t.text;
+    s.rulerDim = t.textDim;
+    s.loopFill = QColor(t.accent.red(), t.accent.green(), t.accent.blue(), t.dark ? 40 : 28);
+    s.loopEdge = t.accent;
+    s.header = t.panel;
+    s.headerSelected = t.dark ? mix(t.panel, Qt::white, 0.075) : mix(t.panel, Qt::black, 0.06);
+    s.headerLine = t.border;
+    return s;
+}
+
+ArrangementStyle::ClipColors ArrangementStyle::clip(const QColor& track, bool muted) const {
+    QColor c = track;
+    if (muted) c = mix(c, dark ? QColor(0x55, 0x57, 0x5e) : QColor(0xa9, 0xad, 0xb6), 0.8);
+    ClipColors out;
+    out.band = dark ? mix(c, Qt::black, 0.12) : c;
+    out.bandInk = Theme::inkOn(out.band);
+    out.body = dark ? mix(c, QColor(0x18, 0x19, 0x1c), 0.62) : mix(c, Qt::white, 0.5);
+    out.content = dark ? mix(c, Qt::white, 0.5) : mix(c, QColor(0x10, 0x12, 0x18), 0.55);
+    out.edge = dark ? mix(c, Qt::black, 0.7) : mix(c, Qt::black, 0.32);
+    return out;
+}
+
+void ClipPainter::frame(const QRectF& r, const ArrangementStyle::ClipColors& c, const QString& title, bool selected, double titleLeft) {
+    m_p.setRenderHint(QPainter::Antialiasing, false);
+    m_p.fillRect(r, c.body);
+    m_p.fillRect(QRectF(r.left(), r.top(), r.width(), BAND_H), c.band);
+    m_p.setPen(selected ? (m_style.dark ? QColor(255, 255, 255) : QColor(0x16, 0x18, 0x1d)) : c.edge);
+    m_p.setBrush(Qt::NoBrush);
+    m_p.drawRect(r.adjusted(0, 0, -1, -1));
+    if (selected && r.width() > 8) {
+        m_p.setPen(QPen(m_style.dark ? QColor(255, 255, 255) : QColor(0x16, 0x18, 0x1d), 2));
+        m_p.drawRect(r.adjusted(1, 1, -1, -1));
+    }
+    // the name stays readable when the start of a long clip is scrolled away
+    const double left = std::max(r.left() + 5, titleLeft);
+    const double room = r.right() - left - 4;
+    if (room < 12) return;
+    m_p.setFont(Theme::uiFont(7.5, QFont::DemiBold));
+    m_p.setPen(c.bandInk);
+    m_p.drawText(QRectF(left, r.top(), room, BAND_H), Qt::AlignVCenter | Qt::AlignLeft,
+                 m_p.fontMetrics().elidedText(title, Qt::ElideRight, int(room)));
+}
+
+void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern) {
+    const QRectF in = inner(r);
+    const int period = std::max(TICKS_PER_STEP, pattern.length);
+    // where the pattern starts again
+    m_p.setPen(c.edge);
+    for (int rep = 1; rep * period - clip.offset < clip.length; ++rep) {
+        const double x = std::floor(m_xOf(clip.start + rep * period - clip.offset));
+        if (rep * period <= clip.offset) continue;
+        m_p.drawLine(QPointF(x, r.top() + BAND_H), QPointF(x, r.top() + BAND_H + 3));
+        m_p.drawLine(QPointF(x, r.bottom() - 5), QPointF(x, r.bottom() - 2));
+    }
+    if (pattern.notes.empty()) return;
+    int lo = 127, hi = 0;
+    for (const Note& n : pattern.notes) { lo = std::min(lo, n.key); hi = std::max(hi, n.key); }
+    const bool hits = lo == hi;                       // a drum row: one line of hits
+    const double rows = std::max(8, hi - lo + 1);
+    const double h = hits ? std::min(12.0, in.height() * 0.5) : std::clamp(in.height() / rows, 2.0, 4.0);
+    const double pad = (rows - (hi - lo + 1)) / 2;    // small ranges sit in the middle
+    m_p.save();
+    m_p.setClipRect(r.adjusted(1, BAND_H, -1, -1), Qt::IntersectClip);
+    for (int rep = 0; rep * period < clip.length + clip.offset; ++rep)
+        for (const Note& n : pattern.notes) {
+            const int at = rep * period + n.start - clip.offset;
+            if (at < 0 || at >= clip.length || n.start >= period) continue;
+            const double y = hits ? in.center().y() - h / 2 : in.top() + (hi - n.key + pad) / rows * (in.height() - h);
+            const double w = hits ? std::clamp(n.length * m_px - 1, 2.0, 4.0) : std::max(2.0, n.length * m_px - 1);
+            m_p.fillRect(QRectF(m_xOf(clip.start + at), y, w, h), c.content);
+        }
+    m_p.restore();
+}
+
+void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const std::vector<float>& peaks, double sourceTicks, const QRectF& visible) {
+    const QRectF in = inner(r);
+    if (peaks.empty() || sourceTicks <= 0) return;
+    const double mid = in.center().y(), h = in.height() / 2;
+    const double x0 = m_xOf(clip.start);
+    m_p.setPen(c.content);
+    const int from = int(std::max(in.left(), visible.left())), to = int(std::min(in.right(), visible.right() + 1));
+    for (int x = from; x < to; ++x) {
+        const double tick = (x - x0) / m_px + clip.offset, next = tick + 1 / m_px;
+        if (tick < 0 || tick >= sourceTicks) continue;
+        // the loudest peak under this pixel: zoomed out, no transient disappears
+        const size_t a = std::min(size_t(tick / sourceTicks * peaks.size()), peaks.size() - 1);
+        const size_t b = std::clamp(size_t(next / sourceTicks * peaks.size()), a + 1, std::max(peaks.size(), a + 1));
+        float v = 0;
+        for (size_t i = a; i < b && i < peaks.size(); ++i) v = std::max(v, peaks[i]);
+        const double y = std::min(h, v * h * clip.gain);
+        m_p.drawLine(QPointF(x, mid - y), QPointF(x, mid + y));
+    }
+}
+
+void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip) {
+    const QRectF in(r.left() + 2, r.top() + BAND_H + 3, r.width() - 4, r.height() - BAND_H - 5);   // as in ArrangementView's editing
+    if (clip.points.empty()) return;
+    auto at = [&](const AutoPoint& a) { return QPointF(m_xOf(clip.start + a.tick - clip.offset), in.bottom() - a.value * in.height()); };
+    QPainterPath line, area;
+    for (size_t i = 0; i < clip.points.size(); ++i) {
+        const QPointF pt = at(clip.points[i]);
+        if (i == 0) { line.moveTo(pt); area.moveTo(pt.x(), r.bottom()); area.lineTo(pt); }
+        else { line.lineTo(pt); area.lineTo(pt); }
+    }
+    area.lineTo(at(clip.points.back()).x(), r.bottom());
+    area.closeSubpath();
+    m_p.save();
+    m_p.setClipRect(r.adjusted(1, BAND_H, -1, -1), Qt::IntersectClip);
+    m_p.setRenderHint(QPainter::Antialiasing);
+    QColor fill = c.content;
+    fill.setAlpha(50);
+    m_p.fillPath(area, fill);
+    m_p.setBrush(Qt::NoBrush);
+    m_p.setPen(QPen(c.content, 1.5));
+    m_p.drawPath(line);
+    m_p.setPen(QPen(c.edge, 1));
+    m_p.setBrush(c.content);
+    for (const auto& a : clip.points) m_p.drawEllipse(at(a), 3.2, 3.2);
+    m_p.restore();
+}
+
+} // namespace halfstar

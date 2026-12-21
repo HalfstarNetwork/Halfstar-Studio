@@ -48,13 +48,25 @@ bool noteInScale(int key, int root, ScaleType s) {
 }
 
 QColor Project::paletteColor(int i) {
-    // Deliberately desaturated colors: readable without being loud
+    // Hues at an even distance and of similar weight, told apart at a glance on dark and light
     static const QColor c[] = {
+        QColor("#d9534f"), QColor("#e2873a"), QColor("#d9b13b"), QColor("#7fb04a"),
+        QColor("#3fa67a"), QColor("#35a3ad"), QColor("#4a90d0"), QColor("#6776d6"),
+        QColor("#8f66cc"), QColor("#bb5fb8"), QColor("#d65c8b"), QColor("#8d96a5"),
+    };
+    return c[((i % 12) + 12) % 12];
+}
+
+// Projects made with the first palette (greyish) get the colours that replaced it
+static QColor modernColor(const QColor& c) {
+    static const QColor old[] = {
         QColor("#d0697a"), QColor("#cf8a5c"), QColor("#c9b25e"), QColor("#73b07f"),
         QColor("#5aa8a0"), QColor("#5f93c9"), QColor("#7f86cf"), QColor("#a07fc9"),
         QColor("#c77fa8"), QColor("#93ad62"), QColor("#5aa3b8"), QColor("#b88a7a"),
     };
-    return c[((i % 12) + 12) % 12];
+    static const int now[] = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 3, 5, 11 };
+    for (int i = 0; i < 12; ++i) if (c == old[i]) return Project::paletteColor(now[i]);
+    return c;
 }
 
 Project::Project() { clear(); }
@@ -518,7 +530,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         for (auto v : o["tracks"].toArray()) {
             QJsonObject j = v.toObject();
             Track t;
-            t.id = j["id"].toInt(); t.name = j["name"].toString(); t.color = QColor(j["color"].toString());
+            t.id = j["id"].toInt(); t.name = j["name"].toString(); t.color = modernColor(QColor(j["color"].toString()));
             t.kind = TrackKind(std::clamp(j["kind"].toInt(), 0, 2));
             if (t.kind == TrackKind::Instrument) readInstrument(t, j, baseDir, "instrument");
             mixerFromJson(t, j);

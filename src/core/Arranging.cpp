@@ -20,7 +20,7 @@ QStringList sectionNames() {
 QColor sectionColor(const QString& name) {
     const int i = int(sectionNames().indexOf(name.section(QLatin1Char(' '), 0, 0)));
     const int hue = i >= 0 ? (i * 47 + 205) % 360 : int(qHash(name) % 360);
-    return QColor::fromHsv(hue, 120, 200);
+    return QColor::fromHsv(hue, 105, 190);
 }
 
 SectionRange sectionAt(const Project& p, int tick) {
