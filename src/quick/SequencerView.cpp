@@ -366,6 +366,8 @@ void SequencerView::canvasDoubleClick(QMouseEvent* e) {
 }
 
 bool SequencerView::canvasWheel(QWheelEvent* e) {
+    // trackpads scroll; the mouse wheel over a step changes its velocity
+    if (!e->pixelDelta().isNull() || e->phase() != Qt::NoScrollPhase || (e->modifiers() & Qt::ControlModifier)) return false;
     const QPointF pos = e->position() + QPointF(scrollX, scrollY);
     const int row = rowAt(pos.y());
     const int s = pos.x() < scrollX + HEADER_W ? -1 : stepAt(pos.x());

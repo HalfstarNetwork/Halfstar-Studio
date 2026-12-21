@@ -61,6 +61,9 @@ Item {
         current = Math.min(current, tabs.count - 1)
         syncKeys()
     }
+    function nextTab(dir) {
+        if (tabs.count > 0) current = (current + dir + tabs.count) % tabs.count
+    }
     function toggleBrowser() { browserVisible = !browserVisible }
     function resetLayout() {
         tabs.clear()
@@ -75,6 +78,7 @@ Item {
         target: Studio
         function onPanelRequested(name) { ws.showPanel(name) }
         function onInstrumentRequested(trackId, name) { ws.openInstrument(trackId, name) }
+        function onTabSwipe(dir) { ws.nextTab(dir) }
     }
 
     T.SplitView {

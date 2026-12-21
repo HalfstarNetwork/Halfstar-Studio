@@ -58,6 +58,9 @@ protected:
     // Return true when handled; the default scrolls
     virtual bool canvasWheel(QWheelEvent*) { return false; }
     virtual void canvasHoverLeave() {}
+    // Pinch or Ctrl+wheel: zoom by factor around a point of the view (x in item coordinates)
+    virtual void zoomAround(double factor, qreal viewX) { Q_UNUSED(factor); Q_UNUSED(viewX); }
+    bool event(QEvent* e) override;
 
     void mousePressEvent(QMouseEvent* e) override;
     void mouseMoveEvent(QMouseEvent* e) override;

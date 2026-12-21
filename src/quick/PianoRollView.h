@@ -86,6 +86,7 @@ protected:
     void canvasDoubleClick(QMouseEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
     void hoverEnterEvent(QHoverEvent*) override;
+    void zoomAround(double factor, qreal viewX) override;
     void componentComplete() override;
     void geometryChange(const QRectF& n, const QRectF& o) override;
 

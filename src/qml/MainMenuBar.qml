@@ -73,6 +73,8 @@ T.MenuBar {
                 onObjectRemoved: (index, object) => instrumentsMenu.removeItem(object)
             }
         }
+        T.Action { text: "Next tab"; shortcut: "Ctrl+Tab"; onTriggered: menuBar.workspace.nextTab(1) }
+        T.Action { text: "Previous tab"; shortcut: "Ctrl+Shift+Tab"; onTriggered: menuBar.workspace.nextTab(-1) }
         T.Action { text: "Close instrument tabs"; onTriggered: menuBar.workspace.closeInstrumentTabs() }
         HMenuSeparator {}
         T.Action { text: "Command palette…"; shortcut: "Ctrl+K"; onTriggered: menuBar.searchRequested() }

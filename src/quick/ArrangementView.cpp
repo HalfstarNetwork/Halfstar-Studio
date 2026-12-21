@@ -47,14 +47,12 @@ void ArrangementView::zoom(double f) {
     contentChanged();
 }
 
-bool ArrangementView::canvasWheel(QWheelEvent* e) {
-    if (!(e->modifiers() & Qt::ControlModifier)) return false;
-    // Ctrl+wheel: zoom around the mouse
-    const double vx = e->position().x();
+void ArrangementView::zoomAround(double factor, qreal vx) {
+    // keep the tick under the fingers / pointer in place
     const double tick = tickAt(vx + scrollX);
-    zoom(e->angleDelta().y() > 0 ? 1.15 : 1 / 1.15);
+    if (factor <= 0) pxPerTick = 0.12; else pxPerTick = std::clamp(pxPerTick * factor, 0.02, 1.5);
+    contentChanged();
     setScrollX(xOf(tick) - vx);
-    return true;
 }
 
 void ArrangementView::rebuildRows() {

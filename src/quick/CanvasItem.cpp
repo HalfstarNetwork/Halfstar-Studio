@@ -1,7 +1,9 @@
 #include "CanvasItem.h"
 
 #include <QPainter>
+#include <QNativeGestureEvent>
 #include <QWheelEvent>
+#include <cmath>
 
 namespace halfstar {
 
@@ -76,11 +78,42 @@ void CanvasItem::hoverLeaveEvent(QHoverEvent*) { canvasHoverLeave(); }
 
 void CanvasItem::wheelEvent(QWheelEvent* e) {
     if (canvasWheel(e)) { e->accept(); return; }
-    // Default: scroll (Shift or a horizontal wheel: sideways)
-    const QPoint d = e->pixelDelta().isNull() ? e->angleDelta() / 2 : e->pixelDelta();
-    if ((e->modifiers() & Qt::ShiftModifier) || d.x() != 0) setScrollX(scrollX - (d.x() != 0 ? d.x() : d.y()));
-    else setScrollY(scrollY - d.y());
+    // Ctrl + wheel, and the pinch of Windows precision touchpads (sent as Ctrl + wheel): zoom
+    if (e->modifiers() & Qt::ControlModifier) {
+        const double steps = e->angleDelta().y() / 120.0;
+        zoomAround(std::pow(1.15, steps), e->position().x());
+        e->accept();
+        return;
+    }
+    if (!e->pixelDelta().isNull() || e->phase() != Qt::NoScrollPhase) {
+        // Trackpad: two-finger scroll moves freely in both directions
+        const QPoint d = e->pixelDelta().isNull() ? e->angleDelta() / 4 : e->pixelDelta();
+        setScrollX(scrollX - d.x());
+        setScrollY(scrollY - d.y());
+    } else {
+        // Mouse wheel: vertical, Shift for sideways
+        const QPoint d = e->angleDelta() / 2;
+        if ((e->modifiers() & Qt::ShiftModifier) || d.x() != 0) setScrollX(scrollX - (d.x() != 0 ? d.x() : d.y()));
+        else setScrollY(scrollY - d.y());
+    }
     e->accept();
+}
+
+bool CanvasItem::event(QEvent* e) {
+    if (e->type() == QEvent::NativeGesture) {
+        auto* g = static_cast<QNativeGestureEvent*>(e);
+        if (g->gestureType() == Qt::ZoomNativeGesture) {           // pinch (macOS, Linux touchpads)
+            zoomAround(1.0 + g->value(), g->position().x());
+            e->accept();
+            return true;
+        }
+        if (g->gestureType() == Qt::SmartZoomNativeGesture) {      // two-finger double tap: back to a normal zoom
+            zoomAround(0, g->position().x());
+            e->accept();
+            return true;
+        }
+    }
+    return QQuickPaintedItem::event(e);
 }
 
 } // namespace halfstar

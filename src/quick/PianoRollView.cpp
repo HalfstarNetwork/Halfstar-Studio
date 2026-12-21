@@ -142,6 +142,14 @@ void PianoRollView::createClip() {
     else emit a.statusMessage(QStringLiteral("Select an instrument track first."));
 }
 
+void PianoRollView::zoomAround(double factor, qreal vx) {
+    const double tick = tickAt(vx + scrollX);
+    if (factor <= 0) pxPerTick = 0.5; else pxPerTick = std::clamp(pxPerTick * factor, 0.08, 4.0);
+    contentChanged();
+    setScrollX(xOf(int(tick)) - vx);
+    emit scrollChanged();
+}
+
 void PianoRollView::zoom(double f) {
     pxPerTick = std::clamp(pxPerTick * f, 0.08, 4.0);
     contentChanged();

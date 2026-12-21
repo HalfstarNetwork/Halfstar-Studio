@@ -54,7 +54,7 @@ protected:
     void canvasRelease(QMouseEvent*) override;
     void canvasDoubleClick(QMouseEvent*) override;
     void canvasContextMenu(const QPoint& contentPos, const QPoint& globalPos) override;
-    bool canvasWheel(QWheelEvent*) override;
+    void zoomAround(double factor, qreal viewX) override;
     void keyPressEvent(QKeyEvent*) override;
 
 private:
