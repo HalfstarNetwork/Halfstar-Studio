@@ -16,20 +16,26 @@ T.Button {
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
 
-    contentItem: Row {
-        spacing: 6
-        Icon {
-            visible: control.iconName !== ""
-            name: control.iconName
-            color: control.primary ? "#ffffff" : (control.enabled ? Theme.text : Theme.textDim)
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        Text {
-            visible: control.text !== ""
-            text: control.text
-            font: control.font
-            color: control.primary ? "#ffffff" : (control.enabled ? Theme.text : Theme.textDim)
-            anchors.verticalCenter: parent.verticalCenter
+    contentItem: Item {
+        implicitWidth: row.implicitWidth
+        implicitHeight: row.implicitHeight
+        Row {
+            id: row
+            anchors.centerIn: parent
+            spacing: 6
+            Icon {
+                visible: control.iconName !== ""
+                name: control.iconName
+                color: control.primary ? "#ffffff" : (control.enabled ? Theme.text : Theme.textDim)
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Text {
+                visible: control.text !== ""
+                text: control.text
+                font: control.font
+                color: control.primary ? "#ffffff" : (control.enabled ? Theme.text : Theme.textDim)
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
     }
     background: Rectangle {

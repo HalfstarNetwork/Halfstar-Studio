@@ -368,27 +368,12 @@ void Studio::showPlugins() {
     Theme::styleWindow(&d);
     d.exec();
 }
-void Studio::showGettingStarted() {
-    QMessageBox box;
-    box.setWindowTitle(QStringLiteral("Getting started"));
-    box.setTextFormat(Qt::RichText);
-    box.setText(QStringLiteral(
-        "<h3>Make a track in 5 steps</h3><ol>"
-        "<li><b>Tracks</b>: every track is a row in the Sequencer, a lane in the Arrangement and a strip in the Mixer.</li>"
-        "<li><b>Sequencer</b>: click the cells to place kicks, claps and hi-hats on the loop section. Right-click a step for a <i>roll</i>.</li>"
-        "<li><b>Piano roll</b>: double-click a clip in the Arrangement to draw melodies and bass lines.</li>"
-        "<li><b>Arrangement</b>: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section.</li>"
-        "<li><b>Mixer</b>, then <b>File › Export</b>: WAV, MP3 and stems.</li></ol>"));
-    box.exec();
-}
-void Studio::showAbout() {
-    QMessageBox::about(dialogParent(), QStringLiteral("Halfstar Studio"),
-        QStringLiteral("<h2>Halfstar Studio %1</h2><p>%2 · A free, open-source music workstation by Halfstar Network.</p>"
-                       "<p>Apache License 2.0 · <a href=\"https://github.com/HalfstarNetwork/Halfstar-Studio\">GitHub</a></p>")
-            .arg(version(), channel()));
-}
+void Studio::showGettingStarted() { emit dialogRequested(QStringLiteral("gettingStarted")); }
+void Studio::showAbout() { emit dialogRequested(QStringLiteral("about")); }
 void Studio::openUrl(const QString& url) { QDesktopServices::openUrl(QUrl(url)); }
-void Studio::showSponsorIfNeeded() { SponsorDialog::showIfNeeded(nullptr); }
+void Studio::showSponsorIfNeeded() {
+    if (SponsorDialog::shouldShow()) emit dialogRequested(QStringLiteral("sponsor"));
+}
 void Studio::setAppearance(const QString& mode) { Theme::instance().apply(mode); }
 QStringList Studio::appearances() const { return Theme::instance().modes(); }
 

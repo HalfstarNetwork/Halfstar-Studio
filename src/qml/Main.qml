@@ -89,7 +89,8 @@ T.ApplicationWindow {
         function onProjectOpened() { home.visible = false; workspace.forceActiveFocus() }
         function onPaletteRequested() { palette.open() }
         function onDialogRequested(name) {
-            const d = { "export": exportDialog, "settings": settingsDialog }[name]
+            const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
+                        "gettingStarted": gettingStarted, "about": aboutDialog }[name]
             if (d) d.open()
         }
     }
@@ -103,4 +104,23 @@ T.ApplicationWindow {
     }
     ExportDialog { id: exportDialog }
     SettingsDialog { id: settingsDialog }
+    SponsorDialog { id: sponsorDialog }
+    InfoDialog {
+        id: gettingStarted
+        title: "Make a track in 5 steps"
+        body: "1. <b>Tracks</b>: every track is a row in the Sequencer, a lane in the Arrangement and a strip in the Mixer.<br><br>"
+            + "2. <b>Sequencer</b>: click the cells to place kicks, claps and hi-hats on the loop section. Right-click a step for a <i>roll</i>.<br><br>"
+            + "3. <b>Piano roll</b>: double-click a clip in the Arrangement to draw melodies and bass lines.<br><br>"
+            + "4. <b>Arrangement</b>: Ctrl+D duplicates a clip as a linked copy. Drag the lower part of the ruler to set the loop section.<br><br>"
+            + "5. <b>Mixer</b>, then <b>File › Export</b>: WAV, MP3 and stems.<br><br>"
+            + "<b>Shortcuts</b>: Space play/pause · Ctrl+K command palette · F5–F9 panels · Ctrl+S save · Ctrl+Z undo · "
+            + "the bottom two letter rows (Z, S, X…) and the top row (Q, W, E…) of your keyboard play notes on the selected instrument."
+    }
+    InfoDialog {
+        id: aboutDialog
+        title: "Halfstar Studio " + Studio.version
+        body: Studio.channel + " · A free, open-source music workstation by Halfstar Network.<br><br>"
+            + "Apache License 2.0 · <a href=\"https://github.com/HalfstarNetwork/Halfstar-Studio\">GitHub</a> · "
+            + "<a href=\"https://halfstarnetwork.github.io/Halfstar-Studio/\">Documentation</a>"
+    }
 }

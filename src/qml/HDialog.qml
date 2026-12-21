@@ -21,6 +21,7 @@ T.Popup {
     contentItem: ColumnLayout {
         spacing: 0
         Text {
+            visible: dlg.title !== ""
             Layout.fillWidth: true
             Layout.margins: 20
             Layout.bottomMargin: 6
