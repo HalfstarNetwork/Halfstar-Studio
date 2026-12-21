@@ -113,6 +113,9 @@ struct Clip {
     std::vector<AutoPoint> points;
 };
 
+// Start of a song section (Intro, Verse, Drop...), shown in the arrangement ruler
+struct Marker { int tick = 0; QString name; };
+
 enum class ScaleType { None = 0, Minor, Major, HarmonicMinor, Phrygian, Dorian, MinorPentatonic, Count };
 QString scaleName(ScaleType s);
 bool noteInScale(int key, int root, ScaleType s);
@@ -139,6 +142,8 @@ public:
     Track master;
     std::vector<Pattern> patterns;
     std::vector<Clip> clips;
+    std::vector<Marker> markers;    // sorted by tick
+    void sortMarkers();             // and drops doubles
     int nextId = 1;
 
     // Bumped on every structural change (tracks, effects, samples...) so the engine can resync

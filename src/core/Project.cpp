@@ -59,6 +59,7 @@ QColor Project::paletteColor(int i) {
 Project::Project() { clear(); }
 
 void Project::clear() {
+    markers.clear();
     title = QStringLiteral("Untitled");
     bpm = 120.0;
     scaleRoot = 0;
@@ -386,7 +387,17 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         cls.append(j);
     }
     o["clips"] = cls;
+    if (!markers.empty()) {
+        QJsonArray ms;
+        for (auto& m : markers) ms.append(QJsonArray { m.tick, m.name });
+        o["markers"] = ms;
+    }
     return o;
+}
+
+void Project::sortMarkers() {
+    std::stable_sort(markers.begin(), markers.end(), [](const Marker& a, const Marker& b) { return a.tick < b.tick; });
+    markers.erase(std::unique(markers.begin(), markers.end(), [](const Marker& a, const Marker& b) { return a.tick == b.tick; }), markers.end());
 }
 
 static void readCommon(Project& p, const QJsonObject& o) {
@@ -437,6 +448,8 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         loopStart = o["loopStart"].toInt(0);
         loopEnd = o["loopEnd"].toInt(TICKS_PER_BAR);
         looping = o["looping"].toBool(true);
+        for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray()[0].toInt()), v.toArray()[1].toString() });
+        sortMarkers();
         for (auto v : o["tracks"].toArray()) {
             QJsonObject j = v.toObject();
             Track t;

@@ -10,6 +10,7 @@ set(HALFSTAR_SOURCES
     core/NativePlugins.cpp
     tests/PluginSelfTest.cpp
     core/Extensions.cpp
+    core/Arranging.cpp
     audio/Sample.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp

@@ -22,6 +22,10 @@ struct NoteToolContext {
     int scaleRoot = 0;
     ScaleType scale = ScaleType::None;
     unsigned seed = 1;
+    int lengthTicks = TICKS_PER_BAR;    // length of the edited clip's pattern
+    // What the other melodic tracks play at the same time, in the clip's own ticks: lets a
+    // tool write a bassline or a melody that follows the chords
+    std::vector<Note> harmony;
 };
 
 // Piano roll "Tools" menu entry (and the sequencer menu when inSequencer is set)
@@ -42,6 +46,25 @@ struct ChordShape {
 struct PatternGenerator {
     QString menuPath;   // "Hi-hats/Trap"
     std::function<std::vector<Note>(int lengthSteps, unsigned seed)> generate;
+};
+
+// Drum groove for the sequencer: fills one row per role, on the loop section
+struct GrooveRow {
+    QString role;       // "kick", "snare", "clap", "hat", "openhat", "rim", "shaker", "perc", "bass"...
+    QString track;      // name of the track added when the project has none for this role
+    QString library, file;  // its sound: content plugin and file in Sounds/
+    // One character per step: X accent, x hit, o soft, 2-8 roll, anything else is silent.
+    // Shorter rows repeat.
+    QString steps;
+    float volume = 0.75f;
+    bool cutItself = false;
+};
+struct Groove {
+    QString name;       // "Bounce"
+    QString style;      // "Trap"
+    int bpm = 120;      // tempo it is made for
+    float swing = 0.f;
+    std::vector<GrooveRow> rows;
 };
 
 struct NoteTrack {
@@ -95,6 +118,7 @@ public:
     QList<NoteTool> noteTools;
     QList<ChordShape> chordShapes;
     QList<PatternGenerator> generators;
+    QList<Groove> grooves;
     QList<NoteFileFormat> noteFormats;
     QList<AudioEncoder> encoders;
     QList<ProjectTemplate> templates;
