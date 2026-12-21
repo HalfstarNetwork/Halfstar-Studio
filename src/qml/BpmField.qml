@@ -7,7 +7,7 @@ Rectangle {
     id: field
     implicitWidth: 96
     implicitHeight: 30
-    radius: 7
+    radius: Looks.glass ? height / 2 : 7
     color: Theme.field
     border.width: input.activeFocus ? 2 : 1
     border.color: input.activeFocus ? Theme.accent : (Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12))

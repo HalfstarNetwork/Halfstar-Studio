@@ -183,6 +183,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] History: the list of what was done, to go back to any step
 
+## Chapter 5 — A face for Halfstar Studio
+
+- [x] The mascot: icon, start-up screen, launcher, installer, documentation
+- [x] Glass style, in the spirit of macOS 26
+
 ## Later
 
 - [ ] Pitch wheel and modulation wheel (the sustain pedal is in `feat/pro-workflow`)

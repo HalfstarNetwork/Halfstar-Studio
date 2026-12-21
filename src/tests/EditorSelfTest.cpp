@@ -16,6 +16,8 @@
 
 #include <QCoreApplication>
 #include <QKeyEvent>
+#include <QImage>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QQuickWindow>
 #include <cmath>
@@ -156,6 +158,22 @@ int runEditorSelfTest() {
         check(view.readStep(track, 4, &n) && !view.readStep(track, 5, &n), "a note a little late is shown on its step");
         click(view, QPointF(view.stepX(4) + 4, SequencerView::RULER_H + 10));
         check(p.pattern(p.clips.front().patternId)->notes.empty(), "a click takes it away");
+    }
+
+    // Menus have round corners, with nothing behind them
+    {
+        QMenu menu;
+        QMenu* more = menu.addMenu(QStringLiteral("More"));
+        more->addAction(QStringLiteral("One"));
+        menu.addAction(QStringLiteral("Two"));
+        bool ok = true;
+        for (QMenu* m : { &menu, more }) {
+            m->popup(QPoint(20, 20));
+            const QImage shot = m->grab().toImage();
+            ok &= m->isVisible() && shot.pixelColor(0, 0).alpha() == 0 && shot.pixelColor(shot.width() - 1, shot.height() - 1).alpha() == 0 && shot.pixelColor(shot.width() / 2, 3).alpha() == 255;
+            m->close();
+        }
+        check(ok, "the corners of menus are transparent");
     }
 
     // The history: any step, back and forth

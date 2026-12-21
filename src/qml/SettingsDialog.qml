@@ -63,8 +63,8 @@ T.Popup {
             Layout.fillHeight: true
             Layout.preferredWidth: 200
             color: Theme.window
-            radius: 10
-            Rectangle { anchors.right: parent.right; width: 10; height: parent.height; color: Theme.window }
+            radius: Looks.glass ? 16 : 10
+            Rectangle { anchors.right: parent.right; width: parent.radius; height: parent.height; color: Theme.window }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
             HListView {
                 id: nav

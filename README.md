@@ -133,7 +133,7 @@ The usual keys; change them in *Settings › Shortcuts*, or take those of FL Stu
 
 ## Styles
 
-Settings › Appearance › Style switches between **Modern** (flat controls) and **Analog** (metal knobs and console faders, like real studio gear); buttons and menus stay modern in both.
+Settings › Appearance › Style switches between **Modern** (flat controls), **Analog** (metal knobs and console faders, like real studio gear; buttons and menus stay modern) and **Glass** (rounder controls, translucent menus and windows, in the spirit of macOS 26).
 
 You can make your own style: a small `.qml` file that sets how knobs, faders and sliders look and, optionally, the interface colours. **New style…** writes one to `Music/Halfstar Studio/Styles` and opens it; **Import a style…** copies a file there. Example: [`examples/styles/Night console.qml`](examples/styles/Night%20console.qml).
 
@@ -143,6 +143,7 @@ import Halfstar.Style 1.0
 Style {
     name: "Night console"
     knob: "analog"; fader: "analog"; slider: "analog"   // or "flat"
+    glass: false                                        // true: rounder controls, translucent menus
     knobCap: "#1e2a3a"; faderCap: "#6d7f99"
     accent: "#ff9f1a"        // also: window, panel, panelAlt, field, border, text, textDim, control, menu
 }

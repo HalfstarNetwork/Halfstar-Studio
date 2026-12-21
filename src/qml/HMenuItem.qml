@@ -46,7 +46,7 @@ T.MenuItem {
         color: item.highlighted ? "#ffffff" : Theme.textDim
     }
     background: Rectangle {
-        radius: 5
+        radius: Looks.glass ? 8 : 5
         color: item.highlighted && item.enabled ? Theme.accent : "transparent"
     }
 }

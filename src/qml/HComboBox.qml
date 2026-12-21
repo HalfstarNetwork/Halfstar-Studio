@@ -26,7 +26,7 @@ T.ComboBox {
         anchors.verticalCenter: parent.verticalCenter
         width: 18
         height: 18
-        radius: 5
+        radius: Looks.glass ? 9 : 5
         color: Theme.accent
         Canvas {
             anchors.fill: parent
@@ -43,7 +43,8 @@ T.ComboBox {
         }
     }
     background: Rectangle {
-        radius: 7
+        radius: Looks.glass ? height / 2 : 7
+        GlassSheen {}
         color: Theme.dark ? (control.hovered ? Qt.lighter(Theme.control, 1.08) : Theme.control) : "#ffffff"
         border.width: 1
         border.color: control.visualFocus || control.popup.visible ? Theme.accent : (Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12))
@@ -61,7 +62,7 @@ T.ComboBox {
             elide: Text.ElideRight
         }
         background: Rectangle {
-            radius: 5
+            radius: Looks.glass ? 8 : 5
             color: highlighted ? Theme.accent : "transparent"
         }
     }
