@@ -1,0 +1,54 @@
+{
+    "format": "halfstar-chain",
+    "name": "Rap vocal",
+    "type": "Vocals",
+    "effects": [
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 90.0,
+                "Mid": -2.5,
+                "Mid freq": 350.0,
+                "Mid Q": 1.2,
+                "High": 3.0,
+                "High freq": 9000.0
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -22.0,
+                "Ratio": 4.0,
+                "Attack": 5.0,
+                "Release": 80.0,
+                "Makeup": 5.0,
+                "Mix": 1.0
+            }
+        },
+        {
+            "effect": "De-esser",
+            "values": {
+                "Frequency": 6000.0,
+                "Threshold": -30.0,
+                "Range": 8.0
+            }
+        },
+        {
+            "effect": "Saturation",
+            "values": {
+                "Drive": 0.15,
+                "Type": 2.0,
+                "Mix": 0.4
+            }
+        },
+        {
+            "effect": "Delay",
+            "values": {
+                "Time": 1.0,
+                "Feedback": 0.2,
+                "Tone": 3500.0,
+                "Mix": 0.08
+            }
+        }
+    ]
+}

@@ -1,0 +1,44 @@
+{
+    "format": "halfstar-chain",
+    "name": "808 that cuts through",
+    "type": "Bass",
+    "effects": [
+        {
+            "effect": "Saturation",
+            "values": {
+                "Drive": 0.4,
+                "Type": 2.0,
+                "Output": -3.0,
+                "Mix": 0.6
+            }
+        },
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 25.0,
+                "Low": 1.5,
+                "Low freq": 60.0,
+                "Mid": 2.0,
+                "Mid freq": 700.0
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -16.0,
+                "Ratio": 3.0,
+                "Attack": 15.0,
+                "Release": 120.0,
+                "Makeup": 2.0,
+                "Mix": 1.0
+            }
+        },
+        {
+            "effect": "Stereo",
+            "values": {
+                "Width": 1.0,
+                "Mono below": 150.0
+            }
+        }
+    ]
+}

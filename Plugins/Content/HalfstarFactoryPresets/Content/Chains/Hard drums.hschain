@@ -1,0 +1,41 @@
+{
+    "format": "halfstar-chain",
+    "name": "Hard drums",
+    "type": "Drums",
+    "effects": [
+        {
+            "effect": "Transient",
+            "values": {
+                "Attack": 0.5,
+                "Sustain": -0.2
+            }
+        },
+        {
+            "effect": "Saturation",
+            "values": {
+                "Drive": 0.35,
+                "Type": 1.0,
+                "Output": -3.0,
+                "Mix": 0.6
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -20.0,
+                "Ratio": 6.0,
+                "Attack": 10.0,
+                "Release": 60.0,
+                "Makeup": 3.0,
+                "Mix": 0.6
+            }
+        },
+        {
+            "effect": "Limiter",
+            "values": {
+                "Gain": 2.0,
+                "Ceiling": -1.0
+            }
+        }
+    ]
+}

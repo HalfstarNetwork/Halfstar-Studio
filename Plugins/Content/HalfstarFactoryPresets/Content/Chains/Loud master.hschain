@@ -1,0 +1,40 @@
+{
+    "format": "halfstar-chain",
+    "name": "Loud master",
+    "type": "Master",
+    "effects": [
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 28.0,
+                "Mid": -1.0,
+                "Mid freq": 300.0,
+                "High": 1.5,
+                "High freq": 10000.0
+            }
+        },
+        {
+            "effect": "Multiband",
+            "values": {
+                "Depth": 0.2,
+                "Upward": 0.5
+            }
+        },
+        {
+            "effect": "Saturation",
+            "values": {
+                "Drive": 0.1,
+                "Type": 0.0,
+                "Mix": 0.5
+            }
+        },
+        {
+            "effect": "Limiter",
+            "values": {
+                "Gain": 6.0,
+                "Ceiling": -1.0,
+                "Release": 50.0
+            }
+        }
+    ]
+}
