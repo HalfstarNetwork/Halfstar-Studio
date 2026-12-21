@@ -2,11 +2,13 @@
 #include "EditorSelfTest.h"
 #include "core/App.h"
 #include "core/Automation.h"
+#include "core/Modulation.h"
 #include "quick/ArrangementStyle.h"
 #include "quick/ArrangementView.h"
 #include "quick/Controllers.h"
 #include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
+#include "quick/LfoItem.h"
 #include "quick/WaveShapeItem.h"
 #include "ui/TrackActions.h"
 
@@ -78,6 +80,64 @@ int runEditorSelfTest() {
         view.setTool(int(ArrangementView::Tool::Eraser));
         click(view, at(2 * TICKS_PER_BAR, points()[1].value));
         check(p.clip(clip) && points().size() == 2, "the eraser takes a point, not the clip");
+    }
+
+    // The history: any step, back and forth
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        const int first = a.historyIndex();
+        for (int i = 1; i <= 5; ++i) {
+            { auto g = p.lock(); p.bpm = 100 + i; }
+            a.commit(QStringLiteral("Step %1").arg(i));
+        }
+        a.goTo(first + 2);
+        check(p.bpm == 102 && a.historyIndex() == first + 2 && a.history().size() == first + 6 && a.canRedo(), "going back several steps at once");
+        a.goTo(first + 4);
+        a.undo();
+        check(p.bpm == 103, "forth again, and undo goes on from there");
+        a.goTo(-3);
+        a.goTo(99);
+        check(p.bpm == 105 && !a.canRedo(), "never out of the list");
+        a.goTo(first + 1);
+        { auto g = p.lock(); p.bpm = 140; }
+        a.commit(QStringLiteral("Other way"));
+        check(a.history().size() == first + 3 && a.history().last() == QStringLiteral("Other way"), "a new edit replaces what was undone");
+    }
+
+    // An LFO drawn by hand
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int id;
+        {
+            auto g = p.lock();
+            id = modulation::addLfo(p, QStringLiteral("tr/%1/vol").arg(p.tracks.front().id));
+        }
+        a.commit(QStringLiteral("test"));
+        QQuickWindow window;
+        LfoItem graph(window.contentItem());
+        graph.setSize(QSizeF(334, 114));        // 320 x 100 inside: 20 pixels for a step
+        graph.setLfo(id);
+        const auto points = [&] { return p.lfos.front().points; };
+        drag(graph, QPointF(60, 30), QPointF(90, 60));
+        check(points().empty(), "a shape that is not drawn by hand does not change");
+        graph.useShape({ { 0, 0.f }, { Lfo::SPAN, 1.f } });
+        check(graph.drawn() && points().size() == 2, "a ready-made movement can be changed");
+        drag(graph, QPointF(7 + 82, 7 + 21), QPointF(7 + 118, 7 + 41));
+        check(points().size() == 3 && points()[1].tick == 360 && std::abs(points()[1].value - 0.59f) < 0.011f, "a click adds a point that is dragged, on the grid");
+        drag(graph, graph.pointOf(points()[1]), QPointF(-100, 7 + 100));
+        check(points()[1].tick == 0 && points()[1].value == 0.f, "a point stays between its neighbours");
+        a.undo();
+        graph.setLfo(0);
+        graph.setLfo(id);
+        AutoPoint middle { 180, automation::valueAt(points(), 180) };
+        drag(graph, graph.pointOf(middle), graph.pointOf(middle) + QPointF(0, 15));
+        check(points()[0].curve > 0.05f, "a line is bent by its middle");
+        send(graph, QEvent::MouseButtonDblClick, graph.pointOf(points()[1]), Qt::LeftButton, Qt::NoModifier);
+        check(points().size() == 2, "a double-click removes a point");
+        send(graph, QEvent::MouseButtonDblClick, graph.pointOf(points()[0]), Qt::LeftButton, Qt::NoModifier);
+        check(points().size() == 2, "but never the ends");
     }
 
     // Graphs of the effects, in the Mixer

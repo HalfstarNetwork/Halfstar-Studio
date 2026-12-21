@@ -19,6 +19,7 @@ QString paramHelp(const QString& name, const QString& group) {
         { "Shape/LFO", "The way the setting moves" },
         { "Rate/LFO", "How long a cycle lasts, in time with the song" },
         { "Depth/LFO", "How far the setting moves around its value. Below zero, it starts downwards" },
+        { "Direction/LFO", "Around the value of the knob, or only above it, or only below it" },
         { "Phase/LFO", "Where in the cycle the song starts" },
         { "Macro", "Moves every setting it is linked to" },
         // envelope

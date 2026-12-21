@@ -53,6 +53,7 @@ T.MenuBar {
         title: "&Edit"
         T.Action { text: "Undo"; shortcut: Shortcuts.keys.undo; enabled: Studio.canUndo; onTriggered: Studio.undo() }
         T.Action { text: "Redo"; shortcut: Shortcuts.keys.redo; enabled: Studio.canRedo; onTriggered: Studio.redo() }
+        T.Action { text: "History…"; shortcut: Shortcuts.keys.history; onTriggered: Studio.dialogRequested("history") }
         HMenuSeparator {}
         T.Action { text: "Rename track…"; shortcut: Shortcuts.keys.renameTrack; onTriggered: Studio.renameTrack() }
         T.Action { text: "Capture what I just played"; shortcut: Shortcuts.keys.capture; onTriggered: Studio.capture() }

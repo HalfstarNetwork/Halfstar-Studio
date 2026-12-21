@@ -50,6 +50,7 @@ T.Popup {
         add("Export (WAV / MP3 / stems)…", "Project", Shortcuts.keys.export, () => Studio.showExport())
         add("Undo", "Edit", Shortcuts.keys.undo, () => Studio.undo())
         add("Redo", "Edit", Shortcuts.keys.redo, () => Studio.redo())
+        add("History…", "Edit", Shortcuts.keys.history, () => Studio.dialogRequested("history"))
         add("Settings…", "Edit", Shortcuts.keys.settings, () => Studio.showSettings())
         add("Play / pause", "Transport", Shortcuts.keys.play, () => Studio.togglePlay())
         add("Stop", "Transport", Shortcuts.keys.stop, () => Studio.stop())

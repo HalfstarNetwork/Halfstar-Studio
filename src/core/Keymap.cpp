@@ -18,6 +18,7 @@ const QList<Keymap::Command>& Keymap::commands() {
         { "capture", "Transport", "Capture what was just played", "Ctrl+Shift+C" },
         { "undo", "Edit", "Undo", "Ctrl+Z" },
         { "redo", "Edit", "Redo", "Ctrl+Y" },
+        { "history", "Edit", "History", "Ctrl+Alt+Z" },
         { "renameTrack", "Edit", "Rename the track", "F2" },
         { "settings", "Edit", "Settings", "Ctrl+," },
         { "newProject", "Project", "New project", "Ctrl+N" },

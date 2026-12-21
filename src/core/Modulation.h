@@ -13,13 +13,23 @@ QString macroParam(int macro);                  // "macro/0/<n>": its lane is wi
 QString lfoParam(int lfoId, int index);         // "lfo/0/<id>/<index>"
 int macroOf(const QString& paramId);            // -1 when it is not a macro
 
-namespace LfoP { enum { Shape, Rate, Depth, Phase, Count }; }
-enum class LfoShape { Sine, Triangle, RampUp, RampDown, Square, Random, Drift, Count };
+namespace LfoP { enum { Shape, Rate, Depth, Phase, Way, Count }; }
+enum class LfoShape { Sine, Triangle, RampUp, RampDown, Square, Random, Drift, Drawn, Count };
+enum class LfoWay { Both, Up, Down, Count };
 const std::vector<ParamInfo>& lfoParams();
 const std::vector<ParamInfo>& macroParams();
 double cycleTicks(int rate);                    // length of a cycle, for a value of LfoP::Rate
 // -1..1 at a tick of the song. Random shapes give the same movement each time the song plays
 float lfoValue(const Lfo& lfo, double tick);
+// What is added to the setting, as a part of its range
+float lfoOffset(const Lfo& lfo, double tick);
+
+// --- Shapes drawn by hand ---
+std::vector<AutoPoint> pointsOf(LfoShape shape);        // the same shape, ready to be changed
+struct DrawnShape { QString name; std::vector<AutoPoint> points; };
+const std::vector<DrawnShape>& drawnShapes();           // pump, gates, stairs...
+// In order, inside the cycle, with a point at each end. An empty list stays empty
+void tidyPoints(std::vector<AutoPoint>& points);
 
 // --- Edits ---
 // Sets a parameter by hand; a macro takes along what it is linked to
