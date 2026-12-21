@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, qml-ui ]
   pull_request:
   workflow_dispatch:
 
@@ -100,10 +100,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Qt and ALSA
+      - name: Install Qt (with Qt Quick) and ALSA
         run: |
           sudo apt-get update
-          sudo apt-get install -y qt6-base-dev qt6-base-private-dev libxkbcommon-dev libgl-dev libasound2-dev libx11-dev
+          sudo apt-get install -y qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev \
+            qt6-declarative-dev-tools qt6-shadertools-dev libqt6svg6-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+            qml6-module-qtquick-window qml6-module-qtqml-workerscript qml6-module-qtquick-dialogs qml6-module-qt-labs-platform \
+            libxkbcommon-dev libgl-dev libasound2-dev libx11-dev
 
       - name: Configure
         run: cmake --preset linux

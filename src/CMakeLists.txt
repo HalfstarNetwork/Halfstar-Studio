@@ -128,7 +128,8 @@ endif()
 if(WIN32 AND DEFINED HALFSTAR_QT_BIN_DIR AND EXISTS "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe")
     add_custom_command(TARGET HalfstarStudio POST_BUILD
         COMMAND "${HALFSTAR_QT_BIN_DIR}/windeployqt.exe" --no-translations --no-system-d3d-compiler
-                --no-opengl-sw --no-compiler-runtime "$<TARGET_FILE:HalfstarStudio>"
+                --no-opengl-sw --no-compiler-runtime --qmldir "${CMAKE_CURRENT_SOURCE_DIR}/qml"
+                "$<TARGET_FILE:HalfstarStudio>"
         COMMENT "Deploying Qt libraries next to the executable")
 endif()
 
