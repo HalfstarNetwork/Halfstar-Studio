@@ -327,7 +327,39 @@ int runPluginSelfTest() {
         }
         verdict(plug && low > 20 * high && low > 1 && silent < 1e-4 * low, "Vocoder: the sound takes the shape of the voice, and stops with it");
     }
+    // The tubes of an amplifier add harmonics of the note, and nothing else that can be heard
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Amp"))) {
+        double worst = -200;
+        for (const float model : { 0.f, 1.f, 2.f, 3.f }) {
+            const double hz = 2500.25;
+            const auto x = through(QStringLiteral("Amp"), { { QStringLiteral("Amp"), model }, { QStringLiteral("Gain"), 0.8f }, { QStringLiteral("Speaker"), 4.f } }, hz)[0];
+            constexpr int size = 65536;
+            std::vector<std::complex<float>> a(size);
+            for (int i = 0; i < size && i < int(x.size()); ++i) a[size_t(i)] = x[size_t(i)] * float(0.5 - 0.5 * std::cos(2 * M_PI * i / size));
+            fft(a);
+            double on = 0, off = 0;
+            for (int i = 60; i < size / 2; ++i) {
+                const double f = i * double(kRate) / size, away = std::abs(f / hz - std::round(f / hz)) * hz;
+                (away < 5 ? on : off) += std::norm(a[size_t(i)]);
+            }
+            worst = std::max(worst, 10 * std::log10(off / std::max(on, 1e-12) + 1e-12));
+        }
+        const auto quiet = through(QStringLiteral("Amp"), { { QStringLiteral("Amp"), 2.f }, { QStringLiteral("Gain"), 1.f } }, 0)[0];
+        fprintf(stderr, "     what is not a harmonic: %.0f dB\n", worst);
+        verdict(worst < -45 && level(quiet) < 1e-4, "Amp is clean between the harmonics, and silent when nothing plays");
+    }
     // The curve that is drawn is what the plugin does to the sound
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Filter"))) {
+        double worst = 0;
+        for (const int type : { 0, 1, 2 }) for (const double hz : { 200.0, 900.0, 4000.0 }) {
+            dsp::Svf filter;
+            filter.set(kRate, 900, 0.7f);
+            const double heard = 20 * std::log10(level(through(QStringLiteral("Filter"), { { QStringLiteral("Type"), float(type) }, { QStringLiteral("Frequency"), 900.f }, { QStringLiteral("Resonance"), 0.7f }, { QStringLiteral("Mix"), 0.8f } }, hz)[0]) / 0.5 + 1e-9);
+            worst = std::max(worst, std::abs(heard - filter.response(hz, kRate, type, 0.8)));
+        }
+        fprintf(stderr, "     Filter: %.2f dB apart at most\n", worst);
+        verdict(worst < 0.3, "the curve of the filter is what it does");
+    }
     for (const auto t : nativeEffects()) {
         const EffectGraph& graph = EffectGraph::of(t);
         if (graph.kind != EffectGraph::Kind::Eq) continue;

@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Amp",
+    "name": "Dusty drums",
+    "values": {
+        "Amp": 1.0,
+        "Gain": 0.4,
+        "Bass": 2.0,
+        "Middle": 1.0,
+        "Treble": -3.0,
+        "Presence": 0.0,
+        "Speaker": 0.0,
+        "Microphone": 0.7,
+        "Output": 0.0
+    }
+}

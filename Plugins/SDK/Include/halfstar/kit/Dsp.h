@@ -2,6 +2,7 @@
 // Basic DSP building blocks: filters, envelopes, oscillators, helpers.
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <vector>
 #if defined(__SSE2__) || defined(_M_X64)
@@ -138,6 +139,15 @@ struct Svf {
         return v2;
     }
     void reset() { ic1 = ic2 = 0; }
+    // Gain at a frequency, in decibels, with a part of the sound that goes past the filter (mix below 1)
+    double response(double freq, double sampleRate, int mode, double mix = 1) const {
+        const std::complex<double> s(0, std::tan(3.14159265358979323846 * std::min(freq / sampleRate, 0.4999)) / double(g));
+        const std::complex<double> wet = (mode == 1 ? s * s : mode == 2 ? s : std::complex<double>(1)) / (s * s + double(k) * s + 1.0);
+        return 20.0 * std::log10(std::max(1e-6, std::abs(1.0 - mix + mix * wet)));
+    }
+    // Gain at the cutoff itself, and the resonance that gives it
+    static double peakDb(double res01) { return -20.0 * std::log10(2.0 - 1.96 * res01); }
+    static double resonanceFor(double db) { return (2.0 - std::pow(10.0, -db / 20.0)) / 1.96; }
 };
 
 // Exponential ADSR envelope

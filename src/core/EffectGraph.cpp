@@ -40,6 +40,20 @@ static EffectGraph read(EffectType type) {
         g.makeup = param(plugin->graph, "Makeup");
         g.knee = float(plugin->graph.value("Knee").toDouble());
         if (g.threshold >= 0 && g.ratio >= 0) g.kind = EffectGraph::Kind::Dynamics;
+    } else if (kind == QStringLiteral("filter")) {
+        g.type = param(plugin->graph, "Type");
+        g.frequency = param(plugin->graph, "Freq");
+        g.resonance = param(plugin->graph, "Resonance");
+        g.mix = param(plugin->graph, "Mix");
+        if (g.type >= 0 && g.frequency >= 0 && g.resonance >= 0) g.kind = EffectGraph::Kind::Filter;
+    } else if (kind == QStringLiteral("bands")) {
+        const auto read = [&](const char* key, std::vector<int>& list) {
+            for (const QJsonValue v : plugin->graph.value(QLatin1String(key)).toArray())
+                if (const int i = param(QJsonObject { { "Name", v } }, "Name"); i >= 0) list.push_back(i);
+        };
+        read("Splits", g.splits);
+        read("Gains", g.gains);
+        if (!g.splits.empty() && g.gains.size() == g.splits.size() + 1) g.kind = EffectGraph::Kind::Bands;
     } else if (kind == QStringLiteral("reduction")) {
         g.kind = EffectGraph::Kind::Reduction;
     }

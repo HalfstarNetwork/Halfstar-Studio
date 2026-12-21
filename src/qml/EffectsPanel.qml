@@ -73,8 +73,8 @@ Rectangle {
         }
         Rectangle { Layout.fillWidth: true; Layout.topMargin: 10; implicitHeight: 1; color: Theme.border; visible: !Mixer.isMaster }
 
-        // an equalizer shows it behind its curve
-        Spectrum { visible: !Mixer.effects.some(e => e.uid === Mixer.currentEffect && e.graph === "eq"); Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
+        // equalizers and filters show it behind their curve
+        Spectrum { visible: !Mixer.effects.some(e => e.uid === Mixer.currentEffect && ["eq", "filter", "bands"].indexOf(e.graph) >= 0); Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
         LoudnessMeter { visible: Mixer.isMaster; Layout.fillWidth: true }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
         RowLayout {

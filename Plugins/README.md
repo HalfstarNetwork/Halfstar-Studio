@@ -32,7 +32,7 @@ Plugins/
 │   ├── HalfstarPhaser/  HalfstarTremolo/  HalfstarTransient/  HalfstarDeEsser/
 │   ├── HalfstarPump/  HalfstarGate/  HalfstarTime/  HalfstarMultiband/  HalfstarStereo/
 │   ├── HalfstarDoubler/  HalfstarUtility/  HalfstarParametricEQ/
-│   ├── HalfstarNoiseGate/  HalfstarVocoder/
+│   ├── HalfstarNoiseGate/  HalfstarVocoder/  HalfstarAmp/
 │   └── HalfstarTape/  HalfstarSpace/  HalfstarConsole/  HalfstarCrusher/
 ├── Tools/                  editor modules (composition tools, file formats)
 └── Content/                sound libraries, preset banks and project templates
@@ -214,7 +214,7 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 `Shape` is a shape (`Bell`, `Low shelf`, `High shelf`, `Low cut 12`, `High cut 48`, `Notch`…) or the name of a list parameter whose choices are such names, with `Off` for a band that is not used. Filter the sound with `dsp::EqBand` (`halfstar/kit/EqBand.h`): the curve is drawn with the same code. `--selftest-plugins` checks that both agree.
 
-`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
 
 **Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves. See `HalfstarWave`.
 

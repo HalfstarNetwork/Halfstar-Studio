@@ -153,6 +153,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Effects are dragged to another place in the chain
 - [x] Copy an effect to another track, reset it, compare two settings (A/B)
 
+## Chapter 6 — Guitars and filters
+
+- [x] Amp: guitar and bass amplifiers with their loudspeakers
+- [x] Graphs of the Filter and the Multiband
+
 ## Later
 
 - [ ] Rows of the Sequencer with their own length (polymeter)

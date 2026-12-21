@@ -34,6 +34,8 @@ QString EffectGraphItem::kindOf(int type) {
     case EffectGraph::Kind::Eq: return QStringLiteral("eq");
     case EffectGraph::Kind::Dynamics: return QStringLiteral("dynamics");
     case EffectGraph::Kind::Reduction: return QStringLiteral("reduction");
+    case EffectGraph::Kind::Filter: return QStringLiteral("filter");
+    case EffectGraph::Kind::Bands: return QStringLiteral("bands");
     default: return {};
     }
 }
@@ -58,6 +60,8 @@ void EffectGraphItem::load() {
     m_band = m_hover = m_drag = -1;
     m_range = 12;
     if (m_graph) for (const auto& b : m_graph->bands) if (b.gain >= 0) m_range = std::max(m_range, double((*m_infos)[size_t(b.gain)].max));
+    if (m_graph) for (const int gain : m_graph->gains) m_range = std::max(m_range, double((*m_infos)[size_t(gain)].max));
+    if (m_graph && m_graph->kind == EffectGraph::Kind::Filter) m_range = 30;
     refresh();
     // knobs to turn at once
     if (m_graph && m_graph->ownGroups())
@@ -94,7 +98,7 @@ void EffectGraphItem::refresh() {
 void EffectGraphItem::tick() {
     if (!isVisible() || !m_graph || m_graph->kind == EffectGraph::Kind::None) return;
     refresh();      // automation, knobs
-    if (m_graph->kind == EffectGraph::Kind::Eq) {
+    if (overSpectrum()) {
         if (++m_frame & 1) return;
         if (m_spectrum.update(ids()[0])) update();
         return;
@@ -134,6 +138,35 @@ double EffectGraphItem::hzAt(double x) const { return kLow * std::pow(kHigh / kL
 double EffectGraphItem::yOf(double db) const { const QRectF r = curveArea(); return r.center().y() - db / (m_range * 1.12) * r.height() / 2; }
 double EffectGraphItem::dbAt(double y) const { const QRectF r = curveArea(); return (r.center().y() - y) * 2 / r.height() * m_range * 1.12; }
 
+bool EffectGraphItem::overSpectrum() const {
+    return m_graph && (m_graph->kind == EffectGraph::Kind::Eq || m_graph->kind == EffectGraph::Kind::Filter || m_graph->kind == EffectGraph::Kind::Bands);
+}
+
+int EffectGraphItem::pointCount() const {
+    if (!m_graph) return 0;
+    switch (m_graph->kind) {
+    case EffectGraph::Kind::Dynamics: return 2;
+    case EffectGraph::Kind::Filter: return 1;
+    case EffectGraph::Kind::Bands: return int(m_graph->gains.size() + m_graph->splits.size());     // the gains, then the splits
+    default: return int(m_graph->bands.size());
+    }
+}
+
+std::array<int, 2> EffectGraphItem::paramsOf(int band) const {
+    switch (m_graph->kind) {
+    case EffectGraph::Kind::Dynamics:
+        if (band == Threshold) return { m_graph->threshold, -1 };
+        return { -1, m_graph->ratio };
+    case EffectGraph::Kind::Filter: return { m_graph->frequency, m_graph->resonance };
+    case EffectGraph::Kind::Bands: {
+        const int gains = int(m_graph->gains.size());
+        if (band < gains) return { -1, m_graph->gains[size_t(band)] };
+        return { m_graph->splits[size_t(band - gains)], -1 };
+    }
+    default: return { m_graph->bands[size_t(band)].freq, m_graph->bands[size_t(band)].gain };
+    }
+}
+
 QPointF EffectGraphItem::pointOf(int band) const {
     if (!m_graph || !m_infos || m_values.empty() || band < 0) return {};
     const QRectF r = curveArea();
@@ -146,6 +179,16 @@ QPointF EffectGraphItem::pointOf(int band) const {
         const double out = std::clamp(straight.outputLevel(in, m_values), kFloor, 0.0);
         return QPointF(r.left() + (in - kFloor) / -kFloor * r.width(), r.bottom() - (out - kFloor) / -kFloor * r.height());
     }
+    if (band >= pointCount()) return {};
+    if (m_graph->kind == EffectGraph::Kind::Filter)
+        return QPointF(xOf(m_values[size_t(m_graph->frequency)]), yOf(dsp::Svf::peakDb(m_values[size_t(m_graph->resonance)])));
+    if (m_graph->kind == EffectGraph::Kind::Bands) {
+        const auto [split, gain] = paramsOf(band);
+        if (gain < 0) return QPointF(xOf(m_values[size_t(split)]), r.bottom() - 12);
+        const double left = band ? xOf(m_values[size_t(m_graph->splits[size_t(band - 1)])]) : 0;
+        const double right = band < int(m_graph->splits.size()) ? xOf(m_values[size_t(m_graph->splits[size_t(band)])]) : width();
+        return QPointF((left + right) / 2, yOf(m_values[size_t(gain)]));
+    }
     if (m_graph->kind != EffectGraph::Kind::Eq || band >= int(m_graph->bands.size())) return {};
     const auto& b = m_graph->bands[size_t(band)];
     const auto shape = m_graph->shapeOf(b, *m_infos, m_values);
@@ -154,7 +197,7 @@ QPointF EffectGraphItem::pointOf(int band) const {
 }
 
 int EffectGraphItem::pointAt(const QPointF& pos) const {
-    const int count = !m_graph ? 0 : m_graph->kind == EffectGraph::Kind::Dynamics ? 2 : int(m_graph->bands.size());
+    const int count = pointCount();
     int best = -1;
     double nearest = kNear * kNear;
     for (int i = 0; i < count; ++i) {
@@ -235,6 +278,14 @@ void EffectGraphItem::drag(const QPointF& mouse, Qt::KeyboardModifiers mods) {
         }
         return;
     }
+    if (m_graph->kind != EffectGraph::Kind::Eq) {
+        const auto [across, up] = paramsOf(m_drag);
+        const double db = dbAt(pos.y());
+        if (across >= 0 && !(mods & Qt::ShiftModifier)) set(across, float(hzAt(pos.x())));
+        if (m_graph->kind == EffectGraph::Kind::Filter) set(up, float(dsp::Svf::resonanceFor(db)));
+        else if (up >= 0) set(up, std::abs(db) < m_range * 0.03 ? 0.f : float(db));
+        return;
+    }
     const auto& b = m_graph->bands[size_t(m_drag)];
     if (!(mods & Qt::ShiftModifier)) set(b.freq, float(hzAt(pos.x())));
     if (b.gain >= 0 && EqBand::hasGain(m_graph->shapeOf(b, *m_infos, m_values))) {
@@ -267,8 +318,9 @@ void EffectGraphItem::mouseMoveEvent(QMouseEvent* e) {
 
 void EffectGraphItem::mouseReleaseEvent(QMouseEvent*) {
     if (m_drag < 0) return;
-    const bool dynamics = m_graph->kind == EffectGraph::Kind::Dynamics;
-    const QString what = dynamics ? (m_drag == Threshold ? QStringLiteral("Adjust Threshold") : QStringLiteral("Adjust Ratio")) : QStringLiteral("Move EQ band");
+    const auto [across, up] = paramsOf(m_drag);
+    const QString what = m_graph->kind == EffectGraph::Kind::Eq ? QStringLiteral("Move EQ band")
+                                                                : QStringLiteral("Adjust %1").arg((*m_infos)[size_t(across >= 0 ? across : up)].name);
     m_drag = -1;
     if (m_moved) App::get().commit(what);
     m_moved = false;
@@ -279,11 +331,11 @@ void EffectGraphItem::mouseDoubleClickEvent(QMouseEvent* e) {
     if (!m_graph || e->button() != Qt::LeftButton) return;
     m_drag = -1;
     const int at = pointAt(e->position());
-    if (m_graph->kind == EffectGraph::Kind::Dynamics) {
+    if (m_graph->kind != EffectGraph::Kind::Eq) {
         if (at < 0) return;
-        const int param = at == Threshold ? m_graph->threshold : m_graph->ratio;
-        set(param, (*m_infos)[size_t(param)].def);
-        App::get().commit(QStringLiteral("Reset %1").arg((*m_infos)[size_t(param)].name));
+        const auto [across, up] = paramsOf(at);
+        for (const int param : { across, up }) if (param >= 0) set(param, (*m_infos)[size_t(param)].def);
+        App::get().commit(QStringLiteral("Reset %1").arg((*m_infos)[size_t(across >= 0 ? across : up)].name));
     } else if (at >= 0) {
         const auto& b = m_graph->bands[size_t(at)];
         // back to flat: no gain, and a cut goes back to its end
@@ -309,8 +361,8 @@ void EffectGraphItem::showMenu(int band) {
     auto automate = [&](int param) {
         if (param >= 0) addParamActions(*m.addMenu(QStringLiteral("Move %1").arg((*m_infos)[size_t(param)].name.toLower())), m_prefix + QString::number(param));
     };
-    if (m_graph->kind == EffectGraph::Kind::Dynamics) {
-        automate(band == Threshold ? m_graph->threshold : m_graph->ratio);
+    if (m_graph->kind != EffectGraph::Kind::Eq) {
+        for (const int param : paramsOf(band)) automate(param);
         m.exec(QCursor::pos());
         return;
     }
@@ -342,8 +394,11 @@ void EffectGraphItem::showMenu(int band) {
 
 QString EffectGraphItem::describe(int band) const {
     const auto text = [&](int param) { return (*m_infos)[size_t(param)].format(m_values[size_t(param)]); };
-    if (m_graph->kind == EffectGraph::Kind::Dynamics)
-        return band == Threshold ? QStringLiteral("Threshold : %1").arg(text(m_graph->threshold)) : QStringLiteral("Ratio : %1").arg(text(m_graph->ratio));
+    if (m_graph->kind != EffectGraph::Kind::Eq) {
+        QStringList parts;
+        for (const int param : paramsOf(band)) if (param >= 0) parts << QStringLiteral("%1 : %2").arg((*m_infos)[size_t(param)].name, text(param));
+        return parts.join(QStringLiteral("   "));
+    }
     const auto& b = m_graph->bands[size_t(band)];
     const auto shape = m_graph->shapeOf(b, *m_infos, m_values);
     if (shape == EqBand::Off) return QStringLiteral("Off");
@@ -355,7 +410,9 @@ void EffectGraphItem::hoverMoveEvent(QHoverEvent* e) {
     const QPointF pos = e->position();
     const int at = pointAt(pos);
     if (at != m_hover) { m_hover = at; update(); }
-    setCursor(at >= 0 ? (m_graph->kind != EffectGraph::Kind::Dynamics ? Qt::SizeAllCursor : at == Threshold ? Qt::SizeHorCursor : Qt::SizeVerCursor) : Qt::ArrowCursor);
+    if (at < 0) setCursor(Qt::ArrowCursor);
+    else if (const auto [across, up] = paramsOf(at); across >= 0 && up >= 0) setCursor(Qt::SizeAllCursor);
+    else setCursor(across >= 0 ? Qt::SizeHorCursor : Qt::SizeVerCursor);
     QString hint;
     QRectF part = QRectF(0, 0, width(), height());
     if (m_graph->kind == EffectGraph::Kind::Eq) {
@@ -363,6 +420,12 @@ void EffectGraphItem::hoverMoveEvent(QHoverEvent* e) {
                                                                  : QStringLiteral("EQ band\nDrag it: left or right for the frequency, up or down for the volume. Double-click: flat. Right-click: automation, LFO, macros, MIDI");
         else hint = canAdd() ? QStringLiteral("Equalizer\nLow notes on the left, high ones on the right. Up makes them louder, down quieter. Double-click to add a band")
                              : QStringLiteral("Equalizer\nLow notes on the left, high ones on the right. Drag a point up to make them louder, down to make them quieter");
+    } else if (m_graph->kind == EffectGraph::Kind::Filter) {
+        hint = QStringLiteral("Filter\nDrag the point: left or right for the frequency, up for more resonance. Double-click: back to normal. Right-click: automation, LFO, macros, MIDI");
+    } else if (m_graph->kind == EffectGraph::Kind::Bands) {
+        hint = at < 0 ? QStringLiteral("Bands\nThe bass, the middle and the treble are treated apart. Drag the numbers for their volume, the lines for where they meet")
+             : paramsOf(at)[0] >= 0 ? QStringLiteral("Split\nDrag it left or right: where one band ends and the next one begins")
+                                    : QStringLiteral("Band\nDrag it up or down: louder or quieter. Double-click: back to normal");
     } else if (at >= 0) {
         hint = at == Threshold ? QStringLiteral("Threshold\nDrag it left: quieter sounds are held back too") : QStringLiteral("Ratio\nDrag it down: loud sounds are held back harder");
     } else {
@@ -390,6 +453,8 @@ void EffectGraphItem::paint(QPainter* pp) {
     if (!m_graph || m_values.empty()) return;
     switch (m_graph->kind) {
     case EffectGraph::Kind::Eq: paintEq(p); break;
+    case EffectGraph::Kind::Filter: paintFilter(p); break;
+    case EffectGraph::Kind::Bands: paintBands(p); break;
     case EffectGraph::Kind::Dynamics: {
         const QRectF r = curveArea();
         paintReduction(p, QRectF(r.right(), 0, width() - r.right(), height()));
@@ -401,7 +466,8 @@ void EffectGraphItem::paint(QPainter* pp) {
     }
 }
 
-void EffectGraphItem::paintEq(QPainter& p) {
+// The scales, and what is heard behind the curve
+void EffectGraphItem::paintSpectrum(QPainter& p) {
     const auto& t = Theme::c();
     const double w = width();
     const QRectF r = curveArea();
@@ -422,14 +488,61 @@ void EffectGraphItem::paintEq(QPainter& p) {
 
     p.save();
     p.setClipRect(r);
-    // What is heard
     QPainterPath sound(QPointF(xOf(SpectrumAnalyser::frequency(0)), r.bottom()));
     const auto& level = m_spectrum.level();
     for (int b = 0; b < SpectrumAnalyser::BANDS; ++b) sound.lineTo(xOf(SpectrumAnalyser::frequency(b + 0.5)), r.bottom() - level[size_t(b)] * (r.height() - 4));
     sound.lineTo(w, r.bottom());
     sound.closeSubpath();
     p.fillPath(sound, withAlpha(t.textDim, 60));
+    p.restore();
+}
 
+void EffectGraphItem::paintFilter(QPainter& p) {
+    paintSpectrum(p);
+    const QColor color = m_on ? Theme::c().accent : Theme::c().textDim;
+    const float sr = App::get().engine().sampleRate();
+    dsp::Svf filter;
+    filter.set(sr, m_values[size_t(m_graph->frequency)], m_values[size_t(m_graph->resonance)]);
+    const double mix = m_graph->mix >= 0 ? double(m_values[size_t(m_graph->mix)]) : 1.0;
+    QPainterPath curve;
+    for (int x = 0; x <= int(width()) + 1; x += 2) {
+        const QPointF at(x, yOf(std::max(filter.response(hzAt(x), sr, int(m_values[size_t(m_graph->type)]), mix), -3 * m_range)));
+        if (x) curve.lineTo(at); else curve.moveTo(at);
+    }
+    p.save();
+    p.setClipRect(curveArea());
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(color, 2));
+    p.drawPath(curve);
+    paintPoint(p, 0, color);
+    p.restore();
+}
+
+void EffectGraphItem::paintBands(QPainter& p) {
+    paintSpectrum(p);
+    const auto& t = Theme::c();
+    const QColor color = m_on ? t.accent : t.textDim;
+    const QRectF r = curveArea();
+    const int gains = int(m_graph->gains.size());
+    p.save();
+    p.setClipRect(r);
+    for (int i = 0; i < gains; ++i) {
+        const int split = gains + i - 1;    // on the left of this band
+        const double left = i ? pointOf(split).x() : 0, right = i + 1 < gains ? pointOf(split + 1).x() : width(), y = pointOf(i).y();
+        crisp::fill(p, QRectF(QPointF(left, std::min(y, yOf(0))), QPointF(right, std::max(y, yOf(0)))), withAlpha(color, 45));
+        crisp::hline(p, y - 1, left, right, color, 2);
+        if (i) crisp::vline(p, left, 0, r.bottom(), split == m_hover || split == m_drag ? color : t.textDim);
+    }
+    for (int i = pointCount() - 1; i >= 0; --i) paintPoint(p, i, color);
+    p.restore();
+}
+
+void EffectGraphItem::paintEq(QPainter& p) {
+    paintSpectrum(p);
+    const auto& t = Theme::c();
+    const double w = width();
+    p.save();
+    p.setClipRect(curveArea());
     // Each band, then all of them together
     const float sr = App::get().engine().sampleRate();
     const int points = std::max(2, int(w / 2));
@@ -469,7 +582,7 @@ void EffectGraphItem::paintPoint(QPainter& p, int band, const QColor& color) {
     p.setPen(QPen(idle ? t.textDim : color, 1.6));
     p.setBrush(band == m_band && !idle ? color : t.panel);
     p.drawEllipse(at, size, size);
-    if (m_graph->kind == EffectGraph::Kind::Eq) {
+    if (m_graph->kind == EffectGraph::Kind::Eq || (m_graph->kind == EffectGraph::Kind::Bands && band < int(m_graph->gains.size()))) {
         p.setFont(Theme::uiFont(7, QFont::DemiBold));
         p.setPen(band == m_band && !idle ? Theme::inkOn(color) : t.text);
         p.drawText(QRectF(at.x() - 8, at.y() - 8, 16, 16), Qt::AlignCenter, QString::number(band + 1));

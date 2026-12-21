@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Amp",
+    "name": "Round bass",
+    "values": {
+        "Amp": 3.0,
+        "Gain": 0.3,
+        "Bass": 3.0,
+        "Middle": 1.0,
+        "Treble": -2.0,
+        "Presence": 0.0,
+        "Speaker": 3.0,
+        "Microphone": 0.5,
+        "Output": 0.0
+    }
+}

@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarAmp",
+    "FriendlyName": "Halfstar Amp",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Guitar and bass amplifier with its loudspeaker: from clean to heavy, for a recorded guitar, a synth, an 808 or drums.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "drive",
+    "Bundle": "Halfstar Amp.vst3",
+    "MenuGroup": "Drive and character",
+    "Provides": [
+        "effect:Amp"
+    ]
+}
