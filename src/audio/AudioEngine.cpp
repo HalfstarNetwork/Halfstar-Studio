@@ -296,7 +296,11 @@ void AudioEngine::syncRuntime() {
     std::vector<Load> loads;
     struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; };
     std::vector<ClipPrep> clipPreps;
-    struct PlugReq { bool instrument; int id; QString path; QByteArray state; bool native; std::unique_ptr<PluginInstance> inst; };
+    struct PlugReq {
+        bool instrument; int id; QString path; QByteArray state; bool native; std::unique_ptr<PluginInstance> inst;
+        std::vector<float> params;                    // native plugins
+        const std::vector<ParamInfo>* infos = nullptr;
+    };
     std::vector<PlugReq> plugReqs;
     auto& plugins = PluginManager::instance();
     auto needsEffect = [&](const EffectSlot& e) {
@@ -308,7 +312,8 @@ void AudioEngine::syncRuntime() {
         }
         auto it = m_effects.find(e.uid);
         if (it == m_effects.end() || it->second->type != e.type || it->second->pluginPath != path || !it->second->plugin)
-            plugReqs.push_back({ false, e.uid, path, e.type == EffectType::Vst3 ? e.pluginState : QByteArray(), e.type != EffectType::Vst3, nullptr });
+            plugReqs.push_back({ false, e.uid, path, e.type == EffectType::Vst3 ? e.pluginState : QByteArray(), e.type != EffectType::Vst3, nullptr,
+                                 e.params, &effectParams(e.type) });
     };
     {
         auto g = m_project.lock();
@@ -327,7 +332,7 @@ void AudioEngine::syncRuntime() {
                 if (path.isEmpty())
                     m_lastError = QStringLiteral("The %1 plugin is missing or disabled (Tools › Plugins).").arg(instrumentName(t.type));
                 else if (fresh || it->second->pluginPath != path || !it->second->plugin)
-                    plugReqs.push_back({ true, t.id, path, {}, true, nullptr });
+                    plugReqs.push_back({ true, t.id, path, {}, true, nullptr, t.params, &instrumentParams(t.type) });
             }
         }
         for (auto& e : m_project.master.effects) needsEffect(e);
@@ -345,6 +350,13 @@ void AudioEngine::syncRuntime() {
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
         if (r.inst && !r.state.isEmpty()) r.inst->loadState(r.state);
         if (!r.inst) m_lastError = err;
+        if (r.inst && r.native && r.infos) {
+            // A first silent block with the track's settings: plugins that load files (recordings)
+            // do it now, on this thread, and are ready for the first note or an export
+            std::vector<float> sent, l(SUB_BLOCK, 0.f), rr(SUB_BLOCK, 0.f);
+            pushParams(*r.inst, sent, r.params, *r.infos);
+            r.inst->process(l.data(), rr.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false });
+        }
     }
 
     // 2) Swap under the lock

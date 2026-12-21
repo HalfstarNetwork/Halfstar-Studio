@@ -200,6 +200,16 @@ if(TARGET vst3host)
         _halfstar_stage_plugin(${target} ${A_CATEGORY} ${folder})
         set(HALFSTAR_PLUGIN_TARGETS ${HALFSTAR_PLUGIN_TARGETS} ${target} CACHE INTERNAL "")
     endfunction()
+
+    # halfstar_bundle_resources(<Folder> CATEGORY <Category> BUNDLE "<Bundle name>")
+    # Ships the plugin's Resources/ folder inside its VST3 bundle (see halfstar/kit/Resources.h)
+    function(halfstar_bundle_resources folder)
+        cmake_parse_arguments(A "" "CATEGORY;BUNDLE" "" ${ARGN})
+        add_custom_command(TARGET HsVst3_${folder} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/Resources"
+                    "${HALFSTAR_PLUGINS_STAGE}/${A_CATEGORY}/${folder}/Binaries/${A_BUNDLE}.vst3/Contents/Resources"
+            VERBATIM)
+    endfunction()
 endif()
 
 # ---------------------------------------------------------------------------

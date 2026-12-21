@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarAcoustic",
+    "FriendlyName": "Halfstar Acoustic",
+    "Version": "2026.0.1",
+    "Category": "Instruments",
+    "Description": "Real recorded instruments: piano, nylon guitar, upright bass, strings, flute, trumpet, harp, marimba and glockenspiel.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0, CC0-1.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Acoustic.vst3",
+    "Credits": "Recordings: FreePats and VSCO 2 Community Edition, public domain (CC0)",
+    "Provides": [
+        "instrument:Acoustic",
+        "presets"
+    ]
+}
