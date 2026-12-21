@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Amp",
+    "name": "Sparkling clean",
+    "values": {
+        "Amp": 0.0,
+        "Gain": 0.35,
+        "Bass": 0.0,
+        "Middle": -2.0,
+        "Treble": 3.0,
+        "Presence": 2.0,
+        "Speaker": 1.0,
+        "Microphone": 0.2,
+        "Output": 2.0
+    }
+}

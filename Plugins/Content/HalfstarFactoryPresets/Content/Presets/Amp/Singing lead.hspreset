@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Amp",
+    "name": "Singing lead",
+    "values": {
+        "Amp": 2.0,
+        "Gain": 0.6,
+        "Bass": 0.0,
+        "Middle": 4.0,
+        "Treble": 0.0,
+        "Presence": 1.0,
+        "Speaker": 2.0,
+        "Microphone": 0.45,
+        "Output": 0.0
+    }
+}

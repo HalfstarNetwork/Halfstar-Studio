@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Amp",
+    "name": "Blues club",
+    "values": {
+        "Amp": 1.0,
+        "Gain": 0.35,
+        "Bass": 1.0,
+        "Middle": 2.0,
+        "Treble": 0.0,
+        "Presence": 0.0,
+        "Speaker": 0.0,
+        "Microphone": 0.4,
+        "Output": 0.0
+    }
+}
