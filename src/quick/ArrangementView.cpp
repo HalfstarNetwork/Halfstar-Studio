@@ -13,6 +13,7 @@
 #include <QMenu>
 #include <QPainter>
 #include <QPainterPath>
+#include <QSettings>
 #include <QUrl>
 #include <QWheelEvent>
 
@@ -24,7 +25,9 @@ ArrangementView::ArrangementView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::notesChanged, this, [this] { update(); });
     connect(&a, &App::trackSelected, this, [this] { update(); });
     connect(&a, &App::clipSelected, this, [this] { update(); });
-    connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (App::get().engine().isPlaying()) update(); });
+    connect(&UiClock::instance(), &UiClock::tick, this, &ArrangementView::followPlayhead);
+    laneScale = std::clamp(QSettings().value("arrangement/height", 1.0).toDouble(), 0.5, 4.0);
+    m_follow = QSettings().value("arrangement/follow", true).toBool();
     rebuildRows();
     syncLooping();
 }
@@ -80,17 +83,33 @@ void ArrangementView::dropItems(const QStringList& items, qreal vx, qreal vy) {
     if (!sounds.isEmpty()) dropFiles(sounds, vx, vy);
 }
 
-void ArrangementView::zoom(double f) {
-    pxPerTick = std::clamp(pxPerTick * f, 0.02, 1.5);
-    contentChanged();
+void ArrangementView::zoomed(Qt::Orientation o) {
+    if (o != Qt::Vertical) return;
+    rebuildRows();
+    QSettings().setValue("arrangement/height", laneScale);
 }
 
-void ArrangementView::zoomAround(double factor, qreal vx) {
-    // keep the tick under the fingers / pointer in place
-    const double tick = tickAt(vx + scrollX);
-    if (factor <= 0) pxPerTick = 0.12; else pxPerTick = std::clamp(pxPerTick * factor, 0.02, 1.5);
-    contentChanged();
-    setScrollX(xOf(tick) - vx);
+// The whole song in the width of the view
+void ArrangementView::zoomToFit() {
+    double end;
+    { auto& p = App::get().project(); auto g = p.lock(); end = std::max(p.songLengthTicks(), 8 * TICKS_PER_BAR); }
+    zoomBy(Qt::Horizontal, (width() - HEADER_W - 30) / end / pxPerTick, HEADER_W);
+    setScrollX(0);
+}
+
+double ArrangementView::playheadContentX() const { return xOf(App::get().engine().positionTicks()); }
+
+// Playing: the view turns the page when the playhead reaches the end of it
+void ArrangementView::followPlayhead() {
+    if (!m_follow || !App::get().engine().isPlaying() || m_drag != Drag::None) return;
+    const double x = playheadContentX() - scrollX;
+    if (x > width() - 20 || x < HEADER_W) setScrollX(playheadContentX() - HEADER_W - 40);
+}
+void ArrangementView::setFollow(bool on) {
+    if (on == m_follow) return;
+    m_follow = on;
+    QSettings().setValue("arrangement/follow", on);
+    emit followChanged();
 }
 
 void ArrangementView::rebuildRows() {
@@ -99,11 +118,11 @@ void ArrangementView::rebuildRows() {
     auto g = a.project().lock();
     double y = RULER_H;
     for (auto& t : a.project().tracks) {
-        m_rows.push_back({ t.id, QString(), y, LANE_H });
-        y += LANE_H;
+        m_rows.push_back({ t.id, QString(), y, laneH() });
+        y += laneH();
         for (const QString& param : t.automation) {
-            m_rows.push_back({ t.id, param, y, AUTO_H });
-            y += AUTO_H;
+            m_rows.push_back({ t.id, param, y, autoH() });
+            y += autoH();
         }
     }
 }
@@ -122,7 +141,7 @@ QSize ArrangementView::contentSize() const {
     auto g = a.project().lock();
     const int len = std::max(a.project().songLengthTicks() + 16 * TICKS_PER_BAR, 64 * TICKS_PER_BAR);
     const double bottom = m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h;
-    return { int(xOf(len)), int(bottom) + LANE_H };
+    return { int(xOf(len)), int(bottom) + laneH() };
 }
 
 int ArrangementView::rowAt(double y) const {
@@ -308,18 +327,6 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         p.drawText(QPointF(x + 5, barsTop + 15), QString::number(bar + 1));
     }
     drawSections(p, vis);
-
-    // Playhead
-    {
-        const double x = std::round(xOf(a.engine().positionTicks()));
-        const double top = barsTop;
-        crisp::fill(p, QRectF(x, top, 1, ch()), t.text);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setBrush(t.text);
-        p.setPen(Qt::NoPen);
-        p.drawPolygon(QPolygonF({ { x - 5, top }, { x + 6, top }, { x + 6, top + 5 }, { x + 0.5, top + 11 }, { x - 5, top + 5 } }));
-        p.setRenderHint(QPainter::Antialiasing, false);
-    }
 
     // Track headers (pinned to the left)
     const int hx = scrollX;

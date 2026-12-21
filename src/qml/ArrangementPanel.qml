@@ -68,16 +68,15 @@ Rectangle {
                 T.ToolTip.text: "Name, insert or delete bars on every track at once"
             }
             Item { Layout.fillWidth: true }
-            HIconButton { iconName: "zoom-out"; tip: "Zoom out"; onClicked: arr.zoom(1 / 1.4) }
-            HIconButton { iconName: "zoom-in"; tip: "Zoom in (Ctrl+wheel)"; onClicked: arr.zoom(1.4) }
+            HIconButton { iconName: "follow"; checkable: true; checked: arr.follow; tip: "Follow the playhead"; onClicked: arr.follow = checked }
         }
 
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             ArrangementView { id: arr; anchors.fill: parent }
-            CanvasScrollBar { id: vbar; canvas: arr; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.bottomMargin: hbar.visible ? hbar.height : 0 }
-            CanvasScrollBar { id: hbar; canvas: arr; orientation: Qt.Horizontal; anchors.left: parent.left; anchors.leftMargin: 210; anchors.right: parent.right; anchors.rightMargin: vbar.visible ? vbar.width : 0; anchors.bottom: parent.bottom }
+            CanvasScrollBar { id: vbar; canvas: arr; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: arr.topMargin }
+            Playhead { canvas: arr; from: arr.topMargin - 11 }
             StudioDropArea {
                 anchors.fill: parent
                 onEntered: (drag) => arr.dragHover(drag.x, drag.y, true)
@@ -86,5 +85,6 @@ Rectangle {
                 onItemsDropped: (items, x, y) => arr.dropItems(items, x, y)
             }
         }
+        CanvasFooter { Layout.fillWidth: true; canvas: arr }
     }
 }

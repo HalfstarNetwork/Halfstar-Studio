@@ -17,6 +17,13 @@ class CanvasItem : public CrispItem {
     Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY contentSizeChanged)
     Q_PROPERTY(qreal scrollX READ scrollXF WRITE setScrollX NOTIFY scrollChanged)
     Q_PROPERTY(qreal scrollY READ scrollYF WRITE setScrollY NOTIFY scrollChanged)
+    // Zoom sliders: 0..1 between the smallest and the largest size (-1: no zoom that way)
+    Q_PROPERTY(qreal zoomX READ zoomX WRITE setZoomX NOTIFY zoomChanged)
+    Q_PROPERTY(qreal zoomY READ zoomY WRITE setZoomY NOTIFY zoomChanged)
+    // Playhead in the view, drawn over the editor by Playhead.qml: playing does not repaint it all
+    Q_PROPERTY(qreal playheadX READ playheadX NOTIFY playheadMoved)
+    Q_PROPERTY(int leftMargin READ leftMargin CONSTANT)
+    Q_PROPERTY(int topMargin READ topMargin CONSTANT)
 public:
     explicit CanvasItem(QQuickItem* parent = nullptr);
 
@@ -38,6 +45,18 @@ public:
     QRect visibleRect() const { return QRect(scrollX, scrollY, int(width()) + 1, int(height()) + 1); }
     void contentChanged();   // call when contentSize() changed
 
+    qreal zoomX() const { return zoomPosition(Qt::Horizontal); }
+    qreal zoomY() const { return zoomPosition(Qt::Vertical); }
+    void setZoomX(qreal v) { setZoomPosition(Qt::Horizontal, v); }
+    void setZoomY(qreal v) { setZoomPosition(Qt::Vertical, v); }
+    // Zooms by a factor, keeping what is at viewPos (in the view) in place
+    void zoomBy(Qt::Orientation o, double factor, qreal viewPos);
+    Q_INVOKABLE virtual void zoomToFit() {}
+    qreal playheadX() const { return m_playheadX; }
+    // Headers pinned to the left and to the top
+    virtual int leftMargin() const { return 0; }
+    virtual int topMargin() const { return 0; }
+
     static QFont font() { return Theme::uiFont(); }
     static QFontMetrics fontMetrics() { return QFontMetrics(font()); }
 
@@ -46,6 +65,8 @@ public:
 signals:
     void contentSizeChanged();
     void scrollChanged();
+    void zoomChanged();
+    void playheadMoved();
 
 protected:
     // Implemented by the editors (content coordinates)
@@ -58,8 +79,14 @@ protected:
     // Return true when handled; the default scrolls
     virtual bool canvasWheel(QWheelEvent*) { return false; }
     virtual void canvasHoverLeave() {}
-    // Pinch or Ctrl+wheel: zoom by factor around a point of the view (x in item coordinates)
-    virtual void zoomAround(double factor, qreal viewX) { Q_UNUSED(factor); Q_UNUSED(viewX); }
+    // Size of one unit (tick, key, track...), changed by the zoom; nullptr = no zoom that way
+    virtual double* zoomValue(Qt::Orientation) { return nullptr; }
+    virtual std::pair<double, double> zoomRange(Qt::Orientation) const { return { 1, 1 }; }
+    virtual double zoomDefault(Qt::Orientation) const { return 1; }
+    virtual void zoomed(Qt::Orientation) {}      // sizes changed: rebuild what depends on them
+    // Content x of the playhead, negative when it is not shown
+    virtual double playheadContentX() const { return -1; }
+    void updatePlayhead();
     bool event(QEvent* e) override;
 
     void mousePressEvent(QMouseEvent* e) override;
@@ -72,6 +99,9 @@ protected:
     void geometryChange(const QRectF& n, const QRectF& o) override;
 
 private:
+    qreal zoomPosition(Qt::Orientation o) const;
+    void setZoomPosition(Qt::Orientation o, qreal v);
+    qreal m_playheadX = -1;
     QMouseEvent translated(QMouseEvent* e) const;
 };
 

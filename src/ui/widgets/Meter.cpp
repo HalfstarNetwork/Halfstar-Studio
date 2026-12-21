@@ -16,7 +16,7 @@ UiClock::UiClock() {
     auto* t = new QTimer(this);
     t->setTimerType(Qt::PreciseTimer);
     connect(t, &QTimer::timeout, this, &UiClock::tick);
-    t->start(33);
+    t->start(16);
 }
 
 Meter::Meter(QWidget* parent, Qt::Orientation o) : QWidget(parent), m_orient(o) {

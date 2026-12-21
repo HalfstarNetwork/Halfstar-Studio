@@ -33,7 +33,8 @@ public:
     explicit PianoRollView(QQuickItem* parent = nullptr);
     QSize contentSize() const override;
 
-    static constexpr int KEY_H = 15;
+    double keyHeight = 17;                  // follows the vertical zoom
+    int keyH() const { return int(std::round(keyHeight)); }
     static constexpr int KEYS_W = 60;
     static constexpr int RULER_H = 24;
     double pxPerTick = 0.5;
@@ -41,10 +42,10 @@ public:
     int lastLength = TICKS_PER_STEP * 2;
 
     int tickAt(double x) const { return int((x - KEYS_W) / pxPerTick); }
-    int keyAt(double y) const { return 127 - int((y - RULER_H) / KEY_H); }
+    int keyAt(double y) const { return 127 - int((y - RULER_H) / keyH()); }
     double xOf(int tick) const { return KEYS_W + tick * pxPerTick; }
     double noteX(const Note& n) const;     // left edge of a note, far away when it is not in the section
-    double yOf(int key) const { return RULER_H + (127 - key) * KEY_H; }
+    double yOf(int key) const { return RULER_H + (127 - key) * keyH(); }
     int keysWidth() const { return KEYS_W; }
 
     int snapIndex() const { return m_snapIndex; }
@@ -73,7 +74,9 @@ public:
     bool repeats() const;
 
     Q_INVOKABLE void setScale(int root, int scale);
-    Q_INVOKABLE void zoom(double factor);
+    int leftMargin() const override { return KEYS_W; }
+    int topMargin() const override { return RULER_H; }
+    Q_INVOKABLE void zoomToFit() override;
     Q_INVOKABLE void writeRepeats();
     Q_INVOKABLE void showToolsMenu();
     Q_INVOKABLE void ensureVisibleKey(int key);
@@ -97,7 +100,11 @@ protected:
     void canvasDoubleClick(QMouseEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
     void hoverEnterEvent(QHoverEvent*) override;
-    void zoomAround(double factor, qreal viewX) override;
+    double* zoomValue(Qt::Orientation o) override { return o == Qt::Horizontal ? &pxPerTick : &keyHeight; }
+    std::pair<double, double> zoomRange(Qt::Orientation o) const override { return o == Qt::Horizontal ? std::pair(0.08, 4.0) : std::pair(7.0, 44.0); }
+    double zoomDefault(Qt::Orientation o) const override { return o == Qt::Horizontal ? 0.5 : 17.0; }
+    void zoomed(Qt::Orientation) override;
+    double playheadContentX() const override;
     void componentComplete() override;
     void geometryChange(const QRectF& n, const QRectF& o) override;
 

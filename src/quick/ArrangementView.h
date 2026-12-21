@@ -19,6 +19,7 @@ class ArrangementView : public CanvasItem {
     Q_OBJECT
     Q_PROPERTY(int tool READ toolIndex WRITE setTool NOTIFY toolChanged)
     Q_PROPERTY(int snapTicks READ snapTicks WRITE setSnapTicks NOTIFY snapChanged)
+    Q_PROPERTY(bool follow READ follow WRITE setFollow NOTIFY followChanged)   // scrolls with the playhead
     Q_PROPERTY(bool looping READ looping WRITE setLooping NOTIFY loopingChanged)
 public:
     explicit ArrangementView(QQuickItem* parent = nullptr);
@@ -27,8 +28,10 @@ public:
     static constexpr int HEADER_W = 210;
     static constexpr int SECTION_H = 18;    // song sections, at the top of the ruler
     static constexpr int RULER_H = SECTION_H + 28;
-    static constexpr int LANE_H = 46;
-    static constexpr int AUTO_H = 42;
+    // Heights follow the vertical zoom
+    double laneScale = 1.0;
+    int laneH() const { return int(std::round(52 * laneScale)); }
+    int autoH() const { return int(std::round(46 * laneScale)); }
     double pxPerTick = 0.12;
 
     double xOf(double tick) const { return HEADER_W + tick * pxPerTick; }
@@ -45,8 +48,12 @@ public:
     int snap(double tick) const;
     bool looping() const { return m_looping; }
     void setLooping(bool on);
+    bool follow() const { return m_follow; }
+    void setFollow(bool on);
 
-    Q_INVOKABLE void zoom(double factor);
+    int leftMargin() const override { return HEADER_W; }
+    int topMargin() const override { return RULER_H; }
+    Q_INVOKABLE void zoomToFit() override;
     Q_INVOKABLE void dropFiles(const QStringList& urls, qreal viewX, qreal viewY);
     // Browser drag and drop: sounds become clips on audio tracks (or a new audio track),
     // replace the sound of an instrument track; instruments replace / create an instrument track
@@ -62,6 +69,7 @@ signals:
     void toolChanged();
     void snapChanged();
     void loopingChanged();
+    void followChanged();
 
 protected:
     void paintCanvas(QPainter& p, const QRect& vis) override;
@@ -71,12 +79,18 @@ protected:
     void canvasDoubleClick(QMouseEvent*) override;
     void canvasHoverLeave() override { if (m_hoverAdd) { m_hoverAdd = false; update(); } }
     void canvasContextMenu(const QPoint& contentPos, const QPoint& globalPos) override;
-    void zoomAround(double factor, qreal viewX) override;
+    double* zoomValue(Qt::Orientation o) override { return o == Qt::Horizontal ? &pxPerTick : &laneScale; }
+    std::pair<double, double> zoomRange(Qt::Orientation o) const override { return o == Qt::Horizontal ? std::pair(0.02, 1.5) : std::pair(0.5, 4.0); }
+    double zoomDefault(Qt::Orientation o) const override { return o == Qt::Horizontal ? 0.12 : 1.0; }
+    void zoomed(Qt::Orientation) override;
+    double playheadContentX() const override;
     void keyPressEvent(QKeyEvent*) override;
 
 private:
     enum class Drag { None, Move, Resize, Seek, Loop, AutoPoint };
     void syncLooping();
+    void followPlayhead();
+    bool m_follow = true;
     int rowAt(double y) const;
     int rowOfClip(const Clip& c) const;
     int clipAt(const QPointF& p, bool* nearRight = nullptr) const;

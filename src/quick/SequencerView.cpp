@@ -26,14 +26,28 @@ SequencerView::SequencerView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::projectChanged, this, &SequencerView::reload);
     connect(&a, &App::notesChanged, this, [this] { update(); });
     connect(&a, &App::trackSelected, this, [this] { update(); emit sectionChanged(); });
-    connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (App::get().engine().isPlaying()) update(); });
+    connect(&UiClock::instance(), &UiClock::tick, this, [this] {
+        const int step = playStep();   // repaints once per step, not on every frame
+        if (step != m_playStep) { m_playStep = step; update(); }
+    });
+    rowHeight = std::clamp(QSettings().value("sequencer/rowHeight", 34.0).toDouble(), 26.0, 80.0);
     reload();
 }
 
 std::vector<TrackReorder::Slot> SequencerView::trackPlaces() const {
     std::vector<TrackReorder::Slot> out;
-    for (size_t i = 0; i < m_tracks.size(); ++i) out.push_back({ m_tracks[i], double(RULER_H + i * ROW_H), double(RULER_H + (i + 1) * ROW_H) });
+    for (size_t i = 0; i < m_tracks.size(); ++i) out.push_back({ m_tracks[i], double(RULER_H + i * rowH()), double(RULER_H + (i + 1) * rowH()) });
     return out;
+}
+
+void SequencerView::zoomed(Qt::Orientation) { QSettings().setValue("sequencer/rowHeight", rowHeight); }
+
+int SequencerView::playStep() const {
+    auto& a = App::get();
+    if (!a.engine().isPlaying()) return -1;
+    auto g = a.project().lock();
+    const int pos = int(a.engine().positionTicks()) - a.project().loopStart;
+    return pos >= 0 && pos < steps() * TICKS_PER_STEP ? pos / TICKS_PER_STEP : -1;
 }
 
 void SequencerView::reload() {
@@ -61,7 +75,7 @@ int SequencerView::steps() const {
 
 QSize SequencerView::contentSize() const {
     auto g = App::get().project().lock();
-    return { int(stepX(steps())) + 12, RULER_H + int(m_tracks.size() + 1) * ROW_H + 8 };   // + the "Add track" row
+    return { int(stepX(steps())) + 12, RULER_H + int(m_tracks.size() + 1) * rowH() + 8 };   // + the "Add track" row
 }
 
 double SequencerView::swing() const {
@@ -142,8 +156,8 @@ void SequencerView::clearSection() {
 }
 
 QRectF SequencerView::knobRect(int row, int which) const {
-    const double y = RULER_H + row * ROW_H;
-    return QRectF(scrollX + HEADER_W - 54 + which * 24, y + (ROW_H - 20) / 2.0, 20, 20);
+    const double y = RULER_H + row * rowH();
+    return QRectF(scrollX + HEADER_W - 54 + which * 24, y + (rowH() - 20) / 2.0, 20, 20);
 }
 
 int SequencerView::knobAt(const QPointF& pos, int* row) const {
@@ -171,7 +185,7 @@ int SequencerView::stepAt(double x) const {
 
 int SequencerView::rowAt(double y) const {
     if (y < RULER_H) return -1;
-    const int r = int((y - RULER_H) / ROW_H);
+    const int r = int((y - RULER_H) / rowH());
     return r < int(m_tracks.size()) ? r : -1;
 }
 
@@ -217,22 +231,17 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
         Project& pr = a.project();
         const int n = steps();
 
-        int playStep = -1;
-        if (a.engine().isPlaying()) {
-            const int pos = int(a.engine().positionTicks()) - pr.loopStart;
-            if (pos >= 0 && pos < n * TICKS_PER_STEP) playStep = pos / TICKS_PER_STEP;
-        }
-
+        const int playStep = this->playStep();
         for (size_t row = 0; row < m_tracks.size(); ++row) {
             const Track* tr = pr.track(m_tracks[row]);
             if (!tr) continue;
-            const qreal y = RULER_H + row * ROW_H;
-            if (y + ROW_H < vis.top() || y > vis.bottom()) continue;
-            if (tr->id == a.selectedTrack()) crisp::fill(pa, QRectF(HEADER_W, y, cw(), ROW_H), t.panelAlt);
+            const qreal y = RULER_H + row * rowH();
+            if (y + rowH() < vis.top() || y > vis.bottom()) continue;
+            if (tr->id == a.selectedTrack()) crisp::fill(pa, QRectF(HEADER_W, y, cw(), rowH()), t.panelAlt);
             const QColor col = tr->color.isValid() ? tr->color : t.accent;
             for (int s = 0; s < n; ++s) {
                 const int tick = pr.loopStart + s * TICKS_PER_STEP;
-                const QRectF r(stepX(s), y + 4, stepW() - 3, ROW_H - 8);
+                const QRectF r(stepX(s), y + 4, stepW() - 3, rowH() - 8);
                 if (r.right() < vis.left() || r.left() > vis.right()) continue;
                 const Clip* c = pr.noteClipAt(tr->id, tick);
                 const Pattern* p = c ? pr.pattern(c->patternId) : nullptr;
@@ -264,7 +273,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                 }
             }
             pa.setPen(QPen(t.border, 1));
-            crisp::line(pa, QPointF(HEADER_W, y + ROW_H - 0.5), QPointF(cw(), y + ROW_H - 0.5));
+            crisp::line(pa, QPointF(HEADER_W, y + rowH() - 0.5), QPointF(cw(), y + rowH() - 0.5));
         }
 
         // Ruler: bars and beats of the loop section
@@ -297,7 +306,7 @@ void SequencerView::paintHeaders(QPainter& p) {
     for (size_t row = 0; row < m_tracks.size(); ++row) {
         const Track* tr = a.project().track(m_tracks[row]);
         if (!tr) continue;
-        const QRectF r(hx, RULER_H + row * ROW_H, HEADER_W, ROW_H);
+        const QRectF r(hx, RULER_H + row * rowH(), HEADER_W, rowH());
         const bool sel = a.selectedTrack() == tr->id;
         crisp::fill(p, r, sel ? t.panelAlt : t.panel);
         p.setRenderHint(QPainter::Antialiasing);
@@ -340,7 +349,7 @@ void SequencerView::paintHeaders(QPainter& p) {
     }
     // "Add track" row under the last track
     {
-        const QRectF r(hx, RULER_H + m_tracks.size() * ROW_H, HEADER_W, ROW_H);
+        const QRectF r(hx, RULER_H + m_tracks.size() * rowH(), HEADER_W, rowH());
         const bool hot = m_dropRow == -2 || m_hoverAdd;
         if (hot) crisp::fill(p, r, t.hover);
         Icons::get(Icons::Id::Plus).paint(&p, QRect(int(r.left()) + 18, int(r.center().y()) - 7, 14, 14));
@@ -353,7 +362,7 @@ void SequencerView::paintHeaders(QPainter& p) {
     p.restore();
     // drop target while dragging from the Browser
     if (m_dropRow >= 0) {
-        const QRectF r(hx + 1, RULER_H + m_dropRow * ROW_H + 1, cw() - hx - 2, ROW_H - 2);
+        const QRectF r(hx + 1, RULER_H + m_dropRow * rowH() + 1, cw() - hx - 2, rowH() - 2);
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(QPen(t.accent, 2));
         p.setBrush(QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 30));
@@ -369,8 +378,8 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     const QPointF pos = e->position();
     const int row = rowAt(pos.y());
     if (row < 0) {
-        const double addTop = RULER_H + m_tracks.size() * ROW_H;
-        if (pos.y() >= addTop && pos.y() < addTop + ROW_H && pos.x() < scrollX + HEADER_W) {
+        const double addTop = RULER_H + m_tracks.size() * rowH();
+        if (pos.y() >= addTop && pos.y() < addTop + rowH() && pos.x() < scrollX + HEADER_W) {
             QMenu m;
             fillAddTrackMenu(&m);
             m.exec(e->globalPosition().toPoint());
@@ -476,8 +485,8 @@ void SequencerView::canvasMove(QMouseEvent* e) {
         update();
         return;
     }
-    const double addTop = RULER_H + m_tracks.size() * ROW_H;
-    const bool overAdd = pos.y() >= addTop && pos.y() < addTop + ROW_H && pos.x() < scrollX + HEADER_W;
+    const double addTop = RULER_H + m_tracks.size() * rowH();
+    const bool overAdd = pos.y() >= addTop && pos.y() < addTop + rowH() && pos.x() < scrollX + HEADER_W;
     if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
     if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
     setCursor(pos.x() < scrollX + HEADER_W || rowAt(pos.y()) < 0 ? Qt::ArrowCursor : Qt::PointingHandCursor);

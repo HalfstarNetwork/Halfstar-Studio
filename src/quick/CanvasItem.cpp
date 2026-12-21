@@ -1,4 +1,5 @@
 #include "CanvasItem.h"
+#include "ui/widgets/Meter.h"
 
 #include <QPainter>
 #include <QNativeGestureEvent>
@@ -14,6 +15,9 @@ CanvasItem::CanvasItem(QQuickItem* parent) : CrispItem(parent) {
     setFlag(ItemIsFocusScope, false);
     setActiveFocusOnTab(true);
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
+    connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) updatePlayhead(); });
+    connect(this, &CanvasItem::scrollChanged, this, &CanvasItem::updatePlayhead);
+    connect(this, &CanvasItem::zoomChanged, this, &CanvasItem::updatePlayhead);
 }
 
 void CanvasItem::setScrollX(qreal v) {
@@ -30,6 +34,46 @@ void CanvasItem::setScrollY(qreal v) {
     scrollY = nv;
     update();
     emit scrollChanged();
+}
+
+qreal CanvasItem::zoomPosition(Qt::Orientation o) const {
+    const double* v = const_cast<CanvasItem*>(this)->zoomValue(o);
+    if (!v) return -1;
+    const auto [lo, hi] = zoomRange(o);
+    return std::clamp(std::log(*v / lo) / std::log(hi / lo), 0.0, 1.0);
+}
+
+void CanvasItem::setZoomPosition(Qt::Orientation o, qreal v) {
+    const double* now = zoomValue(o);
+    if (!now) return;
+    const auto [lo, hi] = zoomRange(o);
+    const bool h = o == Qt::Horizontal;
+    zoomBy(o, lo * std::pow(hi / lo, std::clamp(v, 0.0, 1.0)) / *now, h ? leftMargin() + (width() - leftMargin()) / 2 : topMargin() + (height() - topMargin()) / 2);
+}
+
+void CanvasItem::zoomBy(Qt::Orientation o, double factor, qreal viewPos) {
+    double* v = zoomValue(o);
+    if (!v) return;
+    const auto [lo, hi] = zoomRange(o);
+    const double before = *v, after = std::clamp(factor > 0 ? before * factor : zoomDefault(o), lo, hi);
+    if (after == before) return;
+    const bool h = o == Qt::Horizontal;
+    const double margin = h ? leftMargin() : topMargin();
+    const double unit = std::max(0.0, (h ? scrollX : scrollY) + viewPos - margin) / before;
+    *v = after;
+    zoomed(o);
+    contentChanged();
+    if (h) setScrollX(unit * after + margin - viewPos); else setScrollY(unit * after + margin - viewPos);
+    emit zoomChanged();
+}
+
+void CanvasItem::updatePlayhead() {
+    const double x = playheadContentX();
+    qreal at = x < 0 ? -1 : x - scrollX;
+    if (at < leftMargin() - 0.5 || at > width()) at = -1;
+    if (at == m_playheadX) return;
+    m_playheadX = at;
+    emit playheadMoved();
 }
 
 void CanvasItem::contentChanged() {
@@ -81,7 +125,14 @@ void CanvasItem::wheelEvent(QWheelEvent* e) {
     // Ctrl + wheel, and the pinch of Windows precision touchpads (sent as Ctrl + wheel): zoom
     if (e->modifiers() & Qt::ControlModifier) {
         const double steps = e->angleDelta().y() / 120.0;
-        zoomAround(std::pow(1.15, steps), e->position().x());
+        zoomBy(e->modifiers() & Qt::ShiftModifier ? Qt::Vertical : Qt::Horizontal, std::pow(1.15, steps), e->modifiers() & Qt::ShiftModifier ? e->position().y() : e->position().x());
+        e->accept();
+        return;
+    }
+    // Alt + wheel: height (some systems turn the wheel sideways when Alt is held)
+    if (e->modifiers() & Qt::AltModifier) {
+        const int d = e->angleDelta().y() ? e->angleDelta().y() : e->angleDelta().x();
+        zoomBy(Qt::Vertical, std::pow(1.15, d / 120.0), e->position().y());
         e->accept();
         return;
     }
@@ -103,12 +154,12 @@ bool CanvasItem::event(QEvent* e) {
     if (e->type() == QEvent::NativeGesture) {
         auto* g = static_cast<QNativeGestureEvent*>(e);
         if (g->gestureType() == Qt::ZoomNativeGesture) {           // pinch (macOS, Linux touchpads)
-            zoomAround(1.0 + g->value(), g->position().x());
+            zoomBy(Qt::Horizontal, 1.0 + g->value(), g->position().x());
             e->accept();
             return true;
         }
         if (g->gestureType() == Qt::SmartZoomNativeGesture) {      // two-finger double tap: back to a normal zoom
-            zoomAround(0, g->position().x());
+            zoomBy(Qt::Horizontal, 0, g->position().x());
             e->accept();
             return true;
         }

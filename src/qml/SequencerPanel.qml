@@ -55,8 +55,7 @@ Rectangle {
                 id: seq
                 anchors.fill: parent
             }
-            CanvasScrollBar { id: vbar; canvas: seq; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.bottomMargin: hbar.visible ? hbar.height : 0 }
-            CanvasScrollBar { id: hbar; canvas: seq; orientation: Qt.Horizontal; anchors.left: parent.left; anchors.right: parent.right; anchors.rightMargin: vbar.visible ? vbar.width : 0; anchors.bottom: parent.bottom }
+            CanvasScrollBar { id: vbar; canvas: seq; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: seq.topMargin }
 
             Text {
                 visible: seq.empty
@@ -76,5 +75,6 @@ Rectangle {
                 onItemsDropped: (items, x, y) => seq.dropItems(items, x, y)
             }
         }
+        CanvasFooter { Layout.fillWidth: true; canvas: seq }
     }
 }

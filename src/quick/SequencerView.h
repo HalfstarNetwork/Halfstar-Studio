@@ -17,7 +17,8 @@ class SequencerView : public CanvasItem {
 public:
     explicit SequencerView(QQuickItem* parent = nullptr);
     static constexpr int HEADER_W = 236;
-    static constexpr int ROW_H = 32;
+    double rowHeight = 34;                  // follows the vertical zoom
+    int rowH() const { return int(std::round(rowHeight)); }
     static constexpr int RULER_H = 24;
     static constexpr int GROUP_GAP = 5;   // extra space every beat
     static constexpr int BAR_GAP = 10;    // extra space every bar
@@ -26,6 +27,8 @@ public:
     int stepW() const;
     double stepX(int s) const { return HEADER_W + 10 + s * stepW() + (s / 4) * GROUP_GAP + (s / 16) * BAR_GAP; }
 
+    int leftMargin() const override { return HEADER_W; }
+    int topMargin() const override { return RULER_H; }
     QSize contentSize() const override;
     double swing() const;
     bool hasGrooves() const;
@@ -43,6 +46,10 @@ signals:
     void sectionChanged();
 
 protected:
+    double* zoomValue(Qt::Orientation o) override { return o == Qt::Vertical ? &rowHeight : nullptr; }
+    std::pair<double, double> zoomRange(Qt::Orientation) const override { return { 26, 80 }; }
+    double zoomDefault(Qt::Orientation) const override { return 34; }
+    void zoomed(Qt::Orientation) override;
     void geometryChange(const QRectF& n, const QRectF& o) override { CanvasItem::geometryChange(n, o); contentChanged(); }
     void paintCanvas(QPainter& p, const QRect& vis) override;
     void canvasPress(QMouseEvent*) override;
@@ -54,6 +61,8 @@ protected:
 
 private:
     void reload();
+    int m_playStep = -1;
+    int playStep() const;
     int steps() const;
     int stepAt(double x) const;
     int rowAt(double y) const;

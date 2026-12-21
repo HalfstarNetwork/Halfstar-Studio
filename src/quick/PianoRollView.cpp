@@ -51,7 +51,7 @@ PianoRollView::PianoRollView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::notesChanged, this, [this] { selection.clear(); follow(); emit selectionChanged(); });
     connect(&a, &App::clipSelected, this, &PianoRollView::follow);
     connect(&a, &App::trackSelected, this, [this] { follow(); centerOnNotes(); });
-    connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (App::get().engine().isPlaying()) refresh(); });
+    keyHeight = std::clamp(QSettings().value("pianoroll/keyHeight", 17.0).toDouble(), 7.0, 44.0);
 }
 
 // The section, the track or the clip may have changed
@@ -184,18 +184,21 @@ void PianoRollView::writeRepeats() {
     a.commit(QStringLiteral("Write the repeats"));
 }
 
-void PianoRollView::zoomAround(double factor, qreal vx) {
-    const double tick = tickAt(vx + scrollX);
-    if (factor <= 0) pxPerTick = 0.5; else pxPerTick = std::clamp(pxPerTick * factor, 0.08, 4.0);
-    contentChanged();
-    setScrollX(xOf(int(tick)) - vx);
-    emit scrollChanged();
+void PianoRollView::zoomed(Qt::Orientation o) {
+    if (o == Qt::Vertical) QSettings().setValue("pianoroll/keyHeight", keyHeight);
+    emit scrollChanged();   // the velocity lane follows
 }
-
-void PianoRollView::zoom(double f) {
-    pxPerTick = std::clamp(pxPerTick * f, 0.08, 4.0);
+void PianoRollView::zoomToFit() {
+    fitSection();
     contentChanged();
-    emit scrollChanged();
+    centerOnNotes();
+    emit zoomChanged();
+}
+double PianoRollView::playheadContentX() const {
+    const auto& p = App::get().project();
+    auto g = p.lock();
+    const double at = App::get().engine().positionTicks() - p.loopStart;
+    return at < 0 || at >= section::length(p) ? -1 : KEYS_W + at * pxPerTick;
 }
 
 bool PianoRollView::hasTools() const {
@@ -260,7 +263,7 @@ void PianoRollView::showToolsMenu() {
 QSize PianoRollView::contentSize() const {
     auto& a = App::get();
     auto g = a.project().lock();
-    return { int(KEYS_W + section::length(a.project()) * pxPerTick) + 14, RULER_H + 128 * KEY_H };
+    return { int(KEYS_W + section::length(a.project()) * pxPerTick) + 14, RULER_H + 128 * keyH() };
 }
 
 void PianoRollView::hoverEnterEvent(QHoverEvent* e) {
@@ -286,7 +289,7 @@ int PianoRollView::noteAt(const QPointF& pt, bool* nearRight) const {
         const Note& n = (*list)[size_t(i)];
         if (!s.shows(n)) continue;
         for (int v = s.viewOf(n.start); v < s.to; v += s.period) {   // a repeat is the same note
-            const QRectF r(xOf(v), yOf(n.key), std::max(4.0, n.length * pxPerTick), KEY_H);
+            const QRectF r(xOf(v), yOf(n.key), std::max(4.0, n.length * pxPerTick), keyH());
             if (!r.contains(pt)) continue;
             if (nearRight) *nearRight = pt.x() > r.right() - std::min(8.0, r.width() / 3);
             return i;
@@ -343,7 +346,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
 
     // Background: key rows (scale highlighted)
     for (int key = 0; key < 128; ++key) {
-        QRectF r(KEYS_W, yOf(key), cw() - KEYS_W, KEY_H);
+        QRectF r(KEYS_W, yOf(key), cw() - KEYS_W, keyH());
         if (!r.intersects(vis)) continue;
         QColor c = isBlack(key) ? (t.dark ? t.panel.darker(112) : t.panelAlt) : t.panel;
         if (pr.scale != ScaleType::None && noteInScale(key, pr.scaleRoot, pr.scale))
@@ -383,7 +386,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         QColor ghost = t.text;
         ghost.setAlpha(t.dark ? 34 : 40);
         for (const Note& n : arranging::notesAround(pr, whole, true)) {
-            const QRectF r(xOf(n.start) + 0.5, yOf(n.key) + 2, std::max(3.0, n.length * pxPerTick) - 1, KEY_H - 4);
+            const QRectF r(xOf(n.start) + 0.5, yOf(n.key) + 2, std::max(3.0, n.length * pxPerTick) - 1, keyH() - 4);
             if (r.intersects(vis)) crisp::fill(p, r, ghost);
         }
     }
@@ -396,7 +399,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         p.setFont(Theme::uiFont(7.5));
         auto drawNote = [&](const Note& n, int view, int end, bool selected, bool light) {
             const double x = xOf(view) + 0.5;
-            const QRectF r(x, yOf(n.key) + 0.5, std::max(4.0, std::min(double(n.length), double(end - view)) * pxPerTick) - 1, KEY_H - 1);
+            const QRectF r(x, yOf(n.key) + 0.5, std::max(4.0, std::min(double(n.length), double(end - view)) * pxPerTick) - 1, keyH() - 1);
             if (!r.intersects(vis)) return;
             QColor c = col;
             c.setAlphaF(light ? 0.28 : 0.55 + 0.45 * n.velocity);
@@ -442,19 +445,10 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         p.drawRect(QRectF(m_pressPos, m_curPos).normalized());
     }
 
-    // Playhead
-    const double playhead = a.engine().positionTicks() - pr.loopStart;
-    const bool heard = playhead >= 0 && playhead < sectionLen;
-    if (heard) {
-        p.setPen(QPen(t.accent, a.engine().isPlaying() ? 2 : 1));
-        const double x = KEYS_W + playhead * pxPerTick;
-        crisp::line(p, QPointF(x, vis.top()), QPointF(x, vis.bottom()));
-    }
-
     // Keyboard pinned to the left
     const int kx = scrollX;
     for (int key = 0; key < 128; ++key) {
-        QRectF r(kx, yOf(key), KEYS_W, KEY_H);
+        QRectF r(kx, yOf(key), KEYS_W, keyH());
         if (!r.intersects(vis)) continue;
         const bool black = isBlack(key);
         const bool inScale = pr.scale != ScaleType::None && noteInScale(key, pr.scaleRoot, pr.scale);
@@ -464,7 +458,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         // white keys fill the whole width, black keys cover 62% of it
         crisp::fill(p, r, ivory);
         if (black) {
-            const QRectF bk(kx, r.top(), KEYS_W * 0.62, KEY_H);
+            const QRectF bk(kx, r.top(), KEYS_W * 0.62, keyH());
             crisp::fill(p, bk, ebony);
             p.setPen(seam);
             crisp::line(p, QPointF(kx + KEYS_W * 0.62, r.center().y()), QPointF(kx + KEYS_W, r.center().y()));
@@ -474,8 +468,8 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             p.setPen(seam);
             crisp::line(p, QPointF(kx, r.bottom()), QPointF(kx + KEYS_W, r.bottom()));
         }
-        if (inScale) crisp::fill(p, QRectF(kx + KEYS_W - 3, r.top() + 1, 3, KEY_H - 1), QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 170));
-        if (key == m_previewKey) crisp::fill(p, black ? QRectF(kx, r.top(), KEYS_W * 0.62, KEY_H) : r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 150));
+        if (inScale) crisp::fill(p, QRectF(kx + KEYS_W - 3, r.top() + 1, 3, keyH() - 1), QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 170));
+        if (key == m_previewKey) crisp::fill(p, black ? QRectF(kx, r.top(), KEYS_W * 0.62, keyH()) : r, QColor(t.accent.red(), t.accent.green(), t.accent.blue(), 150));
         if (k == 0) {
             p.setPen(QColor(0x6c, 0x70, 0x7e));
             QFont f = font(); f.setPointSizeF(7); f.setBold(false); p.setFont(f);
@@ -499,14 +493,6 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         p.setPen(beat % 4 == 0 ? t.text : t.textDim);
         p.drawText(QRectF(x + 5, ry, 60, RULER_H), Qt::AlignVCenter | Qt::AlignLeft,
                    beat % 4 == 0 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % 4 + 1));
-    }
-    if (heard) {
-        const double x = KEYS_W + playhead * pxPerTick;
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(Qt::NoPen);
-        p.setBrush(t.accent);
-        p.drawPolygon(QPolygonF({ { x - 5, ry + RULER_H - 8 }, { x + 5, ry + RULER_H - 8 }, { x, ry + RULER_H - 1 } }));
-        p.setRenderHint(QPainter::Antialiasing, false);
     }
     p.setPen(t.border);
     crisp::line(p, QPointF(vis.left(), ry + RULER_H - 0.5), QPointF(vis.right(), ry + RULER_H - 0.5));
@@ -635,7 +621,7 @@ void PianoRollView::canvasMove(QMouseEvent* e) {
         selection.clear();
         for (size_t i = 0; i < list->size(); ++i) {
             const Note& n = (*list)[i];
-            if (sel.intersects(QRectF(noteX(n), yOf(n.key), n.length * pxPerTick, KEY_H))) selection.insert(int(i));
+            if (sel.intersects(QRectF(noteX(n), yOf(n.key), n.length * pxPerTick, keyH()))) selection.insert(int(i));
         }
         refresh();
         return;

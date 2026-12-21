@@ -93,16 +93,14 @@ Rectangle {
                 }
             }
             Item { Layout.fillWidth: true }
-            HIconButton { iconName: "zoom-out"; tip: "Zoom out"; onClicked: roll.zoom(1 / 1.4) }
-            HIconButton { iconName: "zoom-in"; tip: "Zoom in"; onClicked: roll.zoom(1.4) }
         }
 
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             PianoRollView { id: roll; anchors.fill: parent }
-            CanvasScrollBar { id: vbar; canvas: roll; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.bottomMargin: hbar.visible ? hbar.height : 0 }
-            CanvasScrollBar { id: hbar; canvas: roll; orientation: Qt.Horizontal; anchors.left: parent.left; anchors.leftMargin: roll.keysWidth; anchors.right: parent.right; anchors.rightMargin: vbar.visible ? vbar.width : 0; anchors.bottom: parent.bottom }
+            CanvasScrollBar { id: vbar; canvas: roll; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: roll.topMargin }
+            Playhead { canvas: roll; from: roll.topMargin - 11 }
 
             // No clip to edit
             Rectangle {
@@ -124,7 +122,7 @@ Rectangle {
                 }
             }
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+        CanvasFooter { Layout.fillWidth: true; canvas: roll }
         VelocityView {
             roll: roll
             Layout.fillWidth: true
