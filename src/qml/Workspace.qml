@@ -15,7 +15,8 @@ Item {
         "arrangement": { title: "Arrangement", icon: "song" },
         "sequencer": { title: "Sequencer", icon: "grid" },
         "pianoroll": { title: "Piano roll", icon: "piano" },
-        "mixer": { title: "Mixer", icon: "mixer" }
+        "mixer": { title: "Mixer", icon: "mixer" },
+        "control": { title: "Control", icon: "macro" }
     })
 
     ListModel { id: tabs }
@@ -155,7 +156,8 @@ Item {
                         tip: ({ "arrangement": Shortcuts.withKey("Arrangement", Shortcuts.keys.arrangement) + "\nThe song: clips of every track on the timeline",
                                 "sequencer": Shortcuts.withKey("Sequencer", Shortcuts.keys.sequencer) + "\nDrums and patterns: one row per track, one cell per step",
                                 "pianoroll": Shortcuts.withKey("Piano roll", Shortcuts.keys.pianoroll) + "\nMelodies, chords and basslines of the selected track",
-                                "mixer": Shortcuts.withKey("Mixer", Shortcuts.keys.mixer) + "\nVolumes, effects and routing" })[model.key] || "Instrument\nSounds and controls of this track"
+                                "mixer": Shortcuts.withKey("Mixer", Shortcuts.keys.mixer) + "\nVolumes, effects and routing",
+                                "control": Shortcuts.withKey("Control", Shortcuts.keys.control) + "\nMacros, LFOs and MIDI controllers: what moves the settings" })[model.key] || "Instrument\nSounds and controls of this track"
                         onClicked: if (index >= 0) ws.current = index      // -1: just closed
                         onCloseClicked: ws.closeTab(index)
                     }
@@ -193,6 +195,7 @@ Item {
                         active: true
                         sourceComponent: model.key.startsWith("instrument-") ? instrumentPanel
                                        : model.key === "mixer" ? mixerPanel
+                                       : model.key === "control" ? controlPanel
                                        : model.key === "sequencer" ? sequencerPanel
                                        : model.key === "pianoroll" ? pianoRollPanel
                                        : arrangementPanel
@@ -207,6 +210,7 @@ Item {
     Component { id: sequencerPanel; SequencerPanel {} }
     Component { id: pianoRollPanel; PianoRollPanel {} }
     Component { id: mixerPanel; MixerPanel {} }
+    Component { id: controlPanel; ControlPanel {} }
     Component {
         id: instrumentPanel
         InstrumentPanel {

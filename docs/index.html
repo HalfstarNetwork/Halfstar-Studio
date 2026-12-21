@@ -280,7 +280,14 @@
       </div>
       <h3>Automation</h3>
       <div class="doc">
-        <p>Right-click a track name and choose <b>Add automation lane</b> to draw how a setting changes over time — a filter that opens, a volume fade, a reverb that grows. You can also right-click a knob and choose <b>Create automation clip</b>.</p>
+        <p>Right-click a track name and choose <b>Add automation lane</b> to draw how a setting changes over time — a filter that opens, a volume fade, a reverb that grows. You can also right-click a knob and choose <b>Automate in the Arrangement</b>.</p>
+        <p id="control">For a movement that repeats, there is no curve to draw: right-click the knob and choose <b>Move with an LFO</b>. The <b>Control</b> tab (<kbd>F4</kbd>) shows everything that moves your settings:</p>
+        <ul>
+          <li><b>Macros</b>: one knob that moves several settings, each on its own range. Open the filter, raise the reverb and lower the drums in one gesture, and automate that single knob for a build-up.</li>
+          <li><b>LFOs</b>: a setting that goes up and down in time with the song, while it plays. Seven shapes, from a sine to random steps; an export sounds the same as what you heard.</li>
+          <li><b>MIDI controllers</b>: right-click any knob or fader, choose <b>Learn from a MIDI controller</b>, then move a knob of your keyboard. It takes hold when it passes the current value, so nothing jumps.</li>
+        </ul>
+        <p>A small yellow dot marks the knobs that something moves.</p>
         <p>Drop an audio file from the Browser or from Windows onto the Arrangement to create an audio track; loops are stretched to the project tempo.</p>
       </div>
     </section>
@@ -351,7 +358,7 @@
       </div>
       <h3>MIDI keyboards</h3>
       <div class="doc">
-        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Write &amp; edit</b> menu imports and exports <code>.mid</code> files.</p>
+        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Write &amp; edit</b> menu imports and exports <code>.mid</code> files. Its knobs and faders can move any setting: see <a href="#control">Control</a>.</p>
       </div>
       <h3>Capture</h3>
       <div class="doc">
@@ -534,7 +541,7 @@
           <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Command palette</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td><td>Settings</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Plugins</td></tr>
-          <tr><td><kbd>F5</kbd> <kbd>F6</kbd> <kbd>F7</kbd> <kbd>F9</kbd> <kbd>F8</kbd></td><td>Arrangement, Sequencer, Piano roll, Mixer, Browser</td></tr>
+          <tr><td><kbd>F5</kbd> <kbd>F6</kbd> <kbd>F7</kbd> <kbd>F9</kbd> <kbd>F8</kbd> <kbd>F4</kbd></td><td>Arrangement, Sequencer, Piano roll, Mixer, Browser, Control</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>Duplicate a clip, linked · independent (Arrangement)</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search sounds and instruments</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td><td>Capture what was just played</td></tr>

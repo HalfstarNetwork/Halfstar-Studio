@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Control tab (F4): eight macros that move several settings at once, each on its own range; LFOs on any knob or fader, in time with the song and the same at each export; knobs of MIDI controllers, learned with a right-click, that take hold without a jump
+- A dot on the knobs that something moves
 - Halfstar Wave: a wavetable synth. Ten tables that change shape while they play, two oscillators with unison, filter and drive, and four movements driven by LFOs, an envelope, the velocity or chance; the waves are drawn, and dragged, above the knobs; sixteen presets
 - Graphs in the effects of the Mixer: the curve of an EQ over the live spectrum, with points to drag; the curve of the Compressor, and how much it and the Limiter turn the sound down
 - Parametric EQ: eight bands (bells, shelves, notches, cuts up to 48 dB per octave), on both sides, the middle or the sides
@@ -35,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Launcher: the installed version opens at once if you want (Open now, Update later), and a slow or missing connection no longer keeps you waiting; the download shows its size
+- A duplicated track keeps its LFOs and macros
 - Settings of effects and instruments take less room: knobs together, lists together
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 - Slices → loop keeps the rhythm of a loop

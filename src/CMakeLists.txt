@@ -27,6 +27,12 @@ set(HALFSTAR_SOURCES
     core/Extensions.cpp
     core/Arranging.cpp
     core/Automation.cpp
+    core/Modulation.cpp
+    core/MidiLinks.cpp
+    ui/ParamMenu.cpp
+    quick/ControlController.cpp
+    quick/LfoItem.cpp
+    tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
     core/Section.cpp
     core/Keymap.cpp

@@ -1,5 +1,6 @@
 #include "Controllers.h"
 #include "EffectGraphItem.h"
+#include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
 #include "ui/PluginLook.h"
@@ -48,6 +49,8 @@ QVariantList ParamBridge::instrumentParams(int type, const QString& prefix) cons
     return describe(halfstar::instrumentParams(InstrumentType(type)), prefix);
 }
 
+QVariantList ParamBridge::lfoParams(const QString& prefix) const { return describe(modulation::lfoParams(), prefix); }
+
 QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
     const int self = prefix.section('/', 1, 1).toInt();
     QVariantList out { QVariantMap { { "number", 0 }, { "name", QStringLiteral("None") } } };
@@ -84,7 +87,7 @@ void ParamBridge::setValue(const QString& id, double v, bool commit) {
         auto g = p.lock();
         ParamRef r = resolveParam(p, id);
         if (!r.valid()) return;
-        *r.value = float(v);
+        modulation::setValue(p, id, float(v));
         name = r.info.name;
     }
     emit paramEdited(id);
@@ -369,7 +372,7 @@ void MixerController::showEffectMenu(int uid) {
     m.addAction(QStringLiteral("Duplicate"), [this, uid] {
         const EffectSlot kept = m_copied;
         copyEffect(uid);
-        insertEffect(m_copied, uid, QStringLiteral("Duplicate effect"));
+        insertEffect(m_copied, uid, QStringLiteral("Duplicate effect"), QStringLiteral("fx/%1/%2/").arg(App::get().selectedTrack()).arg(uid));
         m_copied = kept;
     });
     m.addSeparator();
@@ -381,12 +384,23 @@ void MixerController::showEffectMenu(int uid) {
     m.exec(QCursor::pos());
 }
 
+// The settings of an effect as they were made: while the song plays, automation, LFOs and macros
+// move them on top of that. The project is locked by the caller
+static std::vector<float> restingParams(const Project& p, int trackId, const EffectSlot& e) {
+    std::vector<float> out = e.params;
+    const QString prefix = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
+    for (const auto& a : p.automated)
+        if (const int i = a.param.startsWith(prefix) ? a.param.mid(prefix.size()).toInt() : -1; i >= 0 && i < int(out.size()) && out[size_t(i)] == a.last) out[size_t(i)] = a.resting;
+    return out;
+}
+
 void MixerController::copyEffect(int uid) {
     auto& a = App::get();
     auto g = a.project().lock();
     const EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
     if (!e) return;
     m_copied = *e;
+    m_copied.params = restingParams(a.project(), a.selectedTrack(), *e);
     if (e->type == EffectType::Vst3) if (auto* plugin = a.engine().effectPlugin(uid)) m_copied.pluginState = plugin->saveState();
 }
 
@@ -394,7 +408,7 @@ void MixerController::pasteEffect(int after) {
     if (m_copied.uid) insertEffect(m_copied, after, QStringLiteral("Paste effect"));
 }
 
-void MixerController::insertEffect(EffectSlot e, int after, const QString& label) {
+void MixerController::insertEffect(EffectSlot e, int after, const QString& label, const QString& linksOf) {
     auto& a = App::get();
     {
         auto g = a.project().lock();
@@ -408,6 +422,7 @@ void MixerController::insertEffect(EffectSlot e, int after, const QString& label
         e.uid = a.project().newId();
         auto it = std::find_if(v.begin(), v.end(), [after](const EffectSlot& x) { return x.uid == after; });
         v.insert(it == v.end() ? it : it + 1, e);
+        if (!linksOf.isEmpty()) modulation::copyLinks(a.project(), linksOf, QStringLiteral("fx/%1/%2/").arg(tr->id).arg(e.uid));
         ++a.project().structureVersion;
     }
     m_current = e.uid;
@@ -435,6 +450,7 @@ void MixerController::compareEffect(int uid) {
         auto g = a.project().lock();
         EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
         if (!e || e->type == EffectType::Vst3) return;
+        e->params = restingParams(a.project(), a.selectedTrack(), *e);
         if (e->other.empty()) e->other = e->params;
         else std::swap(e->params, e->other);
         // The track that drives it is not a part of the comparison (and tracks may have moved since)
@@ -453,6 +469,7 @@ void MixerController::removeEffect(int uid) {
         if (!tr) return;
         auto& v = tr->effects;
         v.erase(std::remove_if(v.begin(), v.end(), [uid](const EffectSlot& e) { return e.uid == uid; }), v.end());
+        a.project().pruneLinks();
         ++a.project().structureVersion;
     }
     a.notifyChanged(true);

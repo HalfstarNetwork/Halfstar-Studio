@@ -3,6 +3,7 @@
 
 #include <QPainter>
 #include "core/App.h"
+#include "core/Modulation.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
@@ -141,6 +142,34 @@ int addEffectToTrack(int trackId, const QString& item) {
     return e.uid;
 }
 
+int duplicateTrack(int trackId) {
+    auto& a = App::get();
+    int id;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        const Track* t = p.track(trackId);
+        if (!t || trackId == MASTER_ID) return 0;
+        Track copy = *t;
+        copy.id = p.newId();
+        copy.name = p.uniqueTrackName(copy.name);
+        copy.automation.clear();
+        // Where its settings are now: what moves them is copied too
+        std::vector<std::pair<QString, QString>> places { { QStringLiteral("tr/%1/").arg(trackId), QStringLiteral("tr/%1/").arg(copy.id) } };
+        for (auto& e : copy.effects) {
+            const QString from = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
+            e.uid = p.newId();
+            places.push_back({ from, QStringLiteral("fx/%1/%2/").arg(copy.id).arg(e.uid) });
+        }
+        id = p.insertTrack(p.trackIndex(trackId) + 1, copy);
+        for (const auto& [from, to] : places) modulation::copyLinks(p, from, to);
+    }
+    a.notifyChanged(true);
+    a.selectTrack(id);
+    a.commit(QStringLiteral("Duplicate track"));
+    return id;
+}
+
 int dropOnTrack(int trackId, const QString& item) {
     auto& a = App::get();
     InstrumentType type = InstrumentType::Sampler;
@@ -188,6 +217,7 @@ int dropOnTrack(int trackId, const QString& item) {
             t->type = type;
             t->params = initialParams(type);
             t->pluginState.clear();
+            a.project().dropLinks(QStringLiteral("tr/%1/p/").arg(trackId));
         }
         if (preset) {
             t->params = defaultValues(instrumentParams(type));
@@ -341,23 +371,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
 
     if (!master) {
         m.addSeparator();
-        m.addAction(QStringLiteral("Duplicate track"), [trackId] {
-            auto& a = App::get();
-            int id;
-            {
-                auto g = a.project().lock();
-                Track copy = *a.project().track(trackId);
-                copy.id = a.project().newId();
-                copy.name = a.project().uniqueTrackName(copy.name);
-                for (auto& e : copy.effects) e.uid = a.project().newId();
-                copy.automation.clear();
-                const int idx = a.project().trackIndex(trackId);
-                id = a.project().insertTrack(idx + 1, copy);
-            }
-            a.notifyChanged(true);
-            a.selectTrack(id);
-            a.commit(QStringLiteral("Duplicate track"));
-        });
+        m.addAction(QStringLiteral("Duplicate track"), [trackId] { duplicateTrack(trackId); });
         int above = -1, below = -1; // track to put this one before (0 = at the end, -1 = no room)
         {
             auto g = a.project().lock();

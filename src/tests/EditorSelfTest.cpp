@@ -173,7 +173,13 @@ int runEditorSelfTest() {
         a.undo();
         check(!comp().onB && comp().params[CompP::Threshold] == -30.f, "undo goes back to the other one");
 
+        {   // an LFO moves it at this moment: what is copied is the setting, not where the LFO is
+            auto g = p.lock();
+            comp().params[CompP::Threshold] = -12.f;
+            p.automated.push_back({ QStringLiteral("fx/%1/%2/%3").arg(track).arg(uid[1]).arg(int(CompP::Threshold)), -30.f, -12.f });
+        }
         mixer.copyEffect(uid[1]);
+        { auto g = p.lock(); automation::release(p); }
         const int other = p.tracks[1].id;
         const size_t before = p.tracks[1].effects.size();
         a.selectTrack(other);

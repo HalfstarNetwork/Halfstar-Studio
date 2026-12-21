@@ -68,6 +68,7 @@ T.MenuBar {
         T.Action { text: "Sequencer"; shortcut: Shortcuts.keys.sequencer; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("sequencer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("sequencer") }
         T.Action { text: "Piano roll"; shortcut: Shortcuts.keys.pianoroll; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("pianoroll") >= 0 : false; onTriggered: menuBar.workspace.showPanel("pianoroll") }
         T.Action { text: "Mixer"; shortcut: Shortcuts.keys.mixer; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("mixer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("mixer") }
+        T.Action { text: "Control"; shortcut: Shortcuts.keys.control; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("control") >= 0 : false; onTriggered: menuBar.workspace.showPanel("control") }
         HMenu {
             id: instrumentsMenu
             title: "Instruments"

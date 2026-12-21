@@ -17,6 +17,7 @@ void split(std::vector<AutoPoint>& left, std::vector<AutoPoint>& right, int tick
 
 // Moves every automated parameter to its value at this tick of the song. Between two clips a
 // parameter keeps the end of the last one; before the first clip it has its resting value.
+// Macros and LFOs move on top of that (core/Modulation.h).
 void apply(Project& p, double tick);
 // Back to the resting values, when the song stops
 void release(Project& p);

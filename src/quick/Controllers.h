@@ -20,6 +20,7 @@ public:
     Q_INVOKABLE QString help(const QString& name, const QString& group = {}) const;   // what a knob does
     Q_INVOKABLE QVariantList effectParams(int effectType, const QString& prefix) const;
     Q_INVOKABLE QVariantList instrumentParams(int instrumentType, const QString& prefix) const;
+    Q_INVOKABLE QVariantList lfoParams(const QString& prefix) const;
     // [{ number, name }]: the tracks that can drive an effect
     Q_INVOKABLE QVariantList sidechainTracks(const QString& prefix) const;
     // [{ name, position }]: the waves that an instrument can draw ("Graph" of its descriptor)
@@ -93,7 +94,8 @@ signals:
 private:
     void rebuild();
     void addEffect(int type);
-    void insertEffect(EffectSlot e, int after, const QString& label);
+    // linksOf: prefix of the settings whose LFOs and macros it keeps
+    void insertEffect(EffectSlot e, int after, const QString& label, const QString& linksOf = {});
     EffectSlot m_copied;        // uid 0: nothing
     QVariantList m_effects, m_outputs, m_sends, m_sendTargets;
     int m_outputIndex = 0;
