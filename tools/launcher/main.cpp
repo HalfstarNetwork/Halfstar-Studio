@@ -77,10 +77,12 @@ public:
         setFixedSize(520, 300);
         setStyleSheet(QString::fromLatin1(kStyle));
         auto* l = new QVBoxLayout(this);
-        l->setContentsMargins(36, 30, 36, 26);
+        l->setContentsMargins(36, 26, 36, 26);
         l->setSpacing(12);
         auto* logo = new QLabel(this);
-        logo->setPixmap(QPixmap(QStringLiteral(":/icons/logo-light.png")).scaledToHeight(84, Qt::SmoothTransformation));
+        QPixmap banner = QPixmap(QStringLiteral(":/icons/banner-light.png")).scaledToHeight(int(112 * devicePixelRatioF()), Qt::SmoothTransformation);
+        banner.setDevicePixelRatio(devicePixelRatioF());
+        logo->setPixmap(banner);
         logo->setAlignment(Qt::AlignCenter);
         l->addWidget(logo);
         l->addStretch(1);
