@@ -4,6 +4,10 @@
 
 namespace halfstar::steps {
 
+// Length of the row, which repeats inside its clip: rows of different lengths turn around each other.
+// Shorter: the steps left out are kept aside, and come back with a longer row. Longer than it ever
+// was: it goes on with its repeats, and sounds the same
+void setLength(Pattern& p, int steps);
 void fill(Pattern& p, int every, int key);           // a hit every n steps, keeping those that exist
 void shift(Pattern& p, int by);                      // steps, wrapping around
 void reverse(Pattern& p);

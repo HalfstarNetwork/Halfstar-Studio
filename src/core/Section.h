@@ -41,6 +41,13 @@ void unroll(Pattern& pattern, int ticks);
 // heard at `tick` of the project (-1 = the first one).
 void focus(Project& p, const Clip& clip, int tick = -1);
 
+// Rows of different lengths: bars after which they all start together again, 0 when it takes
+// more than 32
+int barsToMeet(const Project& p);
+// A section of this many bars from the same start. The clips that filled it go on repeating to the
+// new end, unless another clip is in the way
+void extend(Project& p, int bars);
+
 // "Bar 1" or "Bars 1 – 4"
 QString text(const Project& p);
 

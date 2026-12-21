@@ -1,6 +1,7 @@
 #include "Section.h"
 
 #include <algorithm>
+#include <numeric>
 
 namespace halfstar::section {
 
@@ -69,6 +70,28 @@ void focus(Project& p, const Clip& clip, int tick) {
     const int start = clip.start + (tick > clip.start && tick < clip.start + clip.length ? (tick - clip.start) / span * span : 0);
     p.loopStart = start / TICKS_PER_BAR * TICKS_PER_BAR;
     p.loopEnd = std::max(p.loopStart + TICKS_PER_BAR, (start + span + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR);
+}
+
+int barsToMeet(const Project& p) {
+    long long all = TICKS_PER_BAR;
+    for (const Track& t : p.tracks)
+        for (const SectionClip& s : clips(p, t.id)) {
+            all = std::lcm(all, (long long)(s.period));
+            if (all > 32 * TICKS_PER_BAR) return 0;
+        }
+    return int(all / TICKS_PER_BAR);
+}
+
+void extend(Project& p, int bars) {
+    const int was = p.loopStart + length(p), now = p.loopStart + std::max(1, bars) * TICKS_PER_BAR;
+    if (now > was)
+        for (Clip& c : p.clips) {
+            if (c.type != ClipType::Notes || c.start >= was || c.start + c.length != was) continue;
+            int end = now;
+            for (const Clip& o : p.clips) if (o.type == ClipType::Notes && o.track == c.track && o.start >= was) end = std::min(end, o.start);
+            c.length = std::max(c.length, end - c.start);
+        }
+    p.loopEnd = now;
 }
 
 QString text(const Project& p) {
