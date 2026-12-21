@@ -16,8 +16,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Halfstar Studio screenshot" width="900">
+  <img src="docs/images/arrangement-dark.webp" alt="Halfstar Studio screenshot" width="900">
 </p>
+
+<p align="center"><b><a href="https://halfstarnetwork.github.io/Halfstar-Studio/">Documentation</a></b> · <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/releases/latest">Download</a></p>
 
 ---
 
@@ -60,7 +62,9 @@ Every panel is a tab of the same window, can be closed and brought back from the
 
 ## Download
 
-Every push to `main` is built by GitHub Actions. Open the [latest successful run](https://github.com/HalfstarNetwork/Halfstar-Studio/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess), download the **HalfstarStudio-windows-x64** artifact, unzip it and run `Halfstar Studio.exe`.
+Download **HalfstarStudioSetup.exe** from the [latest release](https://github.com/HalfstarNetwork/Halfstar-Studio/releases/latest) and run it. Halfstar Studio keeps itself up to date. The [documentation](https://halfstarnetwork.github.io/Halfstar-Studio/) explains every part of the app.
+
+Development builds of every push to `main` are available from the [latest successful run](https://github.com/HalfstarNetwork/Halfstar-Studio/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) (**HalfstarStudio-windows-x64** artifact).
 
 ## Building from source (Windows)
 
@@ -141,6 +145,8 @@ The audio engine runs on its own thread (miniaudio / WASAPI). Native instruments
 | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) | Time-stretching and pitch-shifting | MIT |
 | [LAME](https://lame.sourceforge.io) | MP3 encoding | LGPL v2 |
 | [VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | VST3 plugin hosting | MIT |
+| [QWindowKit](https://github.com/stdware/qwindowkit) | Custom title bar with native window behaviour | Apache 2.0 |
+| [Inter](https://github.com/rsms/inter) | Interface font | SIL OFL 1.1 |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 

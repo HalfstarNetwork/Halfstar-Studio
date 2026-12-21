@@ -2,9 +2,12 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the year: `<year>.<major>.<patch>`.
 
-## [2026.0.1] — Beta (unreleased)
+## [2026.0.1] — Beta — 2026-12-21
 
 ### Added
+- Documentation website (docs/, published with GitHub Pages) and Help › Documentation
+- Settings: accent colour, font (Inter or system), text size, interface scale, editing and startup options
+- IntelliJ-style title bar with larger controls and a project switcher; the frameless window keeps native resizing, snapping and shadows (QWindowKit)
 - Universal tracks: each track is a sequencer row, an arrangement lane and a mixer strip; clips with linked copies; a loop section instead of Pattern/Song modes (older projects are converted)
 - Custom title bar with the menus and the transport; every panel and every instrument is a closable tab (Window menu)
 - Flat light and dark themes that follow the system and switch live

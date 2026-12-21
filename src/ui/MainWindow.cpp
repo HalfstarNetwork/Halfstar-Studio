@@ -78,7 +78,7 @@ MainWindow::MainWindow() {
     connect(m_titleBar, &TitleBar::searchRequested, this, &MainWindow::showCommandPalette);
     connect(m_titleBar, &TitleBar::settingsRequested, this, &MainWindow::showSettings);
     connect(m_titleBar, &TitleBar::homeRequested, this, &MainWindow::showHome);
-    connect(m_titleBar, &TitleBar::newProjectRequested, this, [this] { showHome(); m_home->showNewProject(); });
+    connect(m_titleBar, &TitleBar::newProjectRequested, this, &MainWindow::showNewProject);
     connect(m_titleBar, &TitleBar::projectInfoRequested, this, &MainWindow::showProjectInfo);
     connect(m_titleBar, &TitleBar::openProjectRequested, this, [this](const QString& path) {
         if (path == App::get().projectPath() || !maybeSave()) return;
@@ -298,6 +298,9 @@ void MainWindow::buildMenus() {
 
     auto* help = m_titleBar->menuBar()->addMenu(QStringLiteral("&Help"));
     help->addAction(QStringLiteral("Getting started and shortcuts"), QKeySequence(Qt::Key_F1), this, &MainWindow::showShortcuts);
+    help->addAction(QStringLiteral("Documentation"), this, [] {
+        QDesktopServices::openUrl(QUrl(QStringLiteral("https://halfstarnetwork.github.io/Halfstar-Studio/")));
+    });
     help->addAction(QStringLiteral("Support Halfstar Studio (GitHub Sponsors)…"), this, [this] {
         SponsorDialog d(this);
         Theme::styleWindow(&d);
@@ -339,6 +342,11 @@ void MainWindow::showHome() {
     m_home->raise();
     m_home->setFocus();
     emit homeRequested();
+}
+
+void MainWindow::showNewProject() {
+    showHome();
+    m_home->showNewProject();
 }
 
 void MainWindow::showProjectInfo() {

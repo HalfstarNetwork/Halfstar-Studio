@@ -246,13 +246,21 @@ int main(int argc, char* argv[]) {
         // --template <id>: start from a template; --tab <panel>: show a panel; --instrument: open the first instrument
         if (const int ti = int(args.indexOf(QStringLiteral("--template"))); ti > 0 && ti + 1 < args.size())
             halfstar::App::get().newProject(args[ti + 1]);
+        // --select <track name>: select that track (the Piano roll then shows its clip)
+        int selected = 0;
+        if (const int si = int(args.indexOf(QStringLiteral("--select"))); si > 0 && si + 1 < args.size()) {
+            auto& a = halfstar::App::get();
+            { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.name == args[si + 1]) { selected = t.id; break; } }
+            if (selected) a.selectTrack(selected);
+        }
         if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) w.showPanel(args[pi + 1]);
         if (args.contains(QStringLiteral("--instrument"))) {
             auto& a = halfstar::App::get();
-            int id = 0;
-            { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.isInstrument()) { id = t.id; break; } }
+            int id = selected;
+            if (!id) { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.isInstrument()) { id = t.id; break; } }
             if (id) a.openInstrument(id);
         }
+        if (args.contains(QStringLiteral("--new-project"))) w.showNewProject();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
             const bool pluginsDialog = args.contains(QStringLiteral("--plugins-dialog"));

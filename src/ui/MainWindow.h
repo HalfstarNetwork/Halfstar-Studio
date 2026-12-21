@@ -15,6 +15,7 @@ class TitleBar;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
+    void showNewProject();
     MainWindow();
     ~MainWindow() override;
     bool openFile(const QString& path);

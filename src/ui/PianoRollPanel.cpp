@@ -614,7 +614,7 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
         if (f == 0 && !tm->isEmpty()) tm->addSeparator();
         const QString name = ext.noteFormats[f].name;
         tm->addAction(QStringLiteral("Import %1…").arg(name), this, [this, f] { importNotes(f); });
-        tm->addAction(QStringLiteral("Export pattern as %1…").arg(name), this, [this, f] { exportNotes(f); });
+        tm->addAction(QStringLiteral("Export clip as %1…").arg(name), this, [this, f] { exportNotes(f); });
     }
     tools->setMenu(tm);
     tools->setVisible(!tm->isEmpty());
