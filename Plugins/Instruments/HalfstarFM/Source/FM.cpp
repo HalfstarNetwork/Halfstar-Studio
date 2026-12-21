@@ -132,8 +132,8 @@ protected:
         const float dropDecay = std::exp(-4.6f / (p[PitchDecay] * m_sr));
         const float glide = std::exp(-1.f / std::max(1.f, p[Glide] * m_sr));
         const float feedback = p[Feedback] * 0.35f;
-        const float drive = 1.f + p[Drive] * 9.f, driveGain = 1.f / (1.f + p[Drive] * 1.6f);
-        const float volume = p[Volume] * p[Volume] * 0.6f;
+        const float drive = 1.f + p[Drive] * 9.f, driveGain = 1.f / (1.f + p[Drive] * 0.5f);
+        const float volume = p[Volume] * p[Volume] * (p[Mono] >= 0.5f ? 1.3f : 0.6f); // one voice has the room of a chord
         const bool filtered = p[Cutoff] < 19900.f;
         static const float wobbleBeats[] = { 0, 2, 1, 0.5f, 1.f / 3.f, 0.25f };
         const float wobbleLength = wobbleBeats[std::clamp(int(p[WobbleRate]), 0, 5)];
