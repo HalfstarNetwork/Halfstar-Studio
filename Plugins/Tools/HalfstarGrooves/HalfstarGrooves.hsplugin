@@ -1,0 +1,16 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarGrooves",
+    "FriendlyName": "Grooves",
+    "Version": "2026.0.1",
+    "Category": "Tools",
+    "Description": "Drum grooves by style for the sequencer: one click fills the whole kit, and adds the sounds that are missing.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Provides": [
+        "grooves"
+    ]
+}

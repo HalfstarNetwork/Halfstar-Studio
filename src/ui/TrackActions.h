@@ -11,6 +11,9 @@ class QWidget;
 
 namespace halfstar {
 
+// "&" marks a shortcut letter in Qt menus: names like "Drum & bass" must double it
+inline QString menuText(QString s) { return s.replace(QLatin1Char('&'), QStringLiteral("&&")); }
+
 // Settings of a new instrument: its defaults, then the default preset of its plugin
 std::vector<float> initialParams(InstrumentType type);
 

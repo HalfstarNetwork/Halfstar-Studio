@@ -1,5 +1,6 @@
 #include "SequencerView.h"
 #include "core/App.h"
+#include "core/Arranging.h"
 #include "ui/Icons.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
@@ -7,6 +8,7 @@
 #include <QFileInfo>
 #include <QMenu>
 #include <QPainter>
+#include <QSettings>
 #include <QWheelEvent>
 
 namespace halfstar {
@@ -38,6 +40,12 @@ void SequencerView::reload() {
     m_tracks = ids;
     contentChanged();
     emit sectionChanged();
+}
+
+int SequencerView::stepW() const {
+    const int n = steps();
+    const double room = width() - HEADER_W - 24 - (n / 4) * GROUP_GAP - (n / 16) * BAR_GAP;
+    return std::clamp(int(room / n), MIN_STEP_W, MAX_STEP_W);
 }
 
 int SequencerView::steps() const {
@@ -124,6 +132,52 @@ void SequencerView::dropItems(const QStringList& items, qreal, qreal vy) {
     }
 }
 
+bool SequencerView::hasGrooves() const { return !Extensions::get().grooves.isEmpty(); }
+
+void SequencerView::showGrooveMenu() {
+    QMenu menu;
+    QSettings settings;
+    arranging::GrooveOptions options { settings.value("grooves/tempo", false).toBool(), settings.value("grooves/sounds", false).toBool() };
+    QMap<QString, QMenu*> styles;
+    for (const auto& g : Extensions::get().grooves) {
+        if (!styles.contains(g.style)) styles[g.style] = menu.addMenu(menuText(g.style));
+        styles[g.style]->addAction(QStringLiteral("%1  ·  %2 BPM").arg(g.name).arg(g.bpm), [&g, options] { arranging::applyGroove(g, options); });
+    }
+    menu.addSeparator();
+    auto option = [&](const QString& text, const char* key, bool on) {
+        QAction* act = menu.addAction(text, [key, on] { QSettings().setValue(key, !on); });
+        act->setCheckable(true);
+        act->setChecked(on);
+    };
+    option(QStringLiteral("Set the tempo of the style"), "grooves/tempo", options.setTempo);
+    option(QStringLiteral("Use the sounds of the style"), "grooves/sounds", options.useSounds);
+    menu.exec(QCursor::pos());
+}
+
+void SequencerView::clearSection() {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        for (const int id : m_tracks)
+            if (const Clip* c = a.project().noteClipAt(id, a.project().loopStart))
+                if (Pattern* p = a.project().pattern(c->patternId)) p->notes.clear();
+    }
+    emit a.notesChanged(0);
+    a.commit(QStringLiteral("Clear the section"));
+}
+
+QRectF SequencerView::knobRect(int row, int which) const {
+    const double y = RULER_H + row * ROW_H;
+    return QRectF(scrollX + HEADER_W - 54 + which * 24, y + (ROW_H - 20) / 2.0, 20, 20);
+}
+
+int SequencerView::knobAt(const QPointF& pos, int* row) const {
+    *row = rowAt(pos.y());
+    if (*row < 0) return -1;
+    for (int k = 0; k < 2; ++k) if (knobRect(*row, k).adjusted(-2, -4, 2, 4).contains(pos)) return k;
+    return -1;
+}
+
 void SequencerView::addSampleTracks(const QStringList& files) {
     for (const QString& f : files) {
         const QString p = f.startsWith(QStringLiteral("file:")) ? QUrl(f).toLocalFile() : f;
@@ -136,7 +190,7 @@ void SequencerView::addSampleTracks(const QStringList& files) {
 int SequencerView::stepAt(double x) const {
     const int n = steps();
     for (int s = 0; s < n; ++s)
-        if (x >= stepX(s) - 2 && x < stepX(s) + STEP_W) return s;
+        if (x >= stepX(s) - 2 && x < stepX(s) + stepW()) return s;
     return -1;
 }
 
@@ -209,7 +263,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
             const QColor col = tr->color.isValid() ? tr->color : t.accent;
             for (int s = 0; s < n; ++s) {
                 const int tick = pr.loopStart + s * TICKS_PER_STEP;
-                const QRectF r(stepX(s), y + 4, STEP_W - 3, ROW_H - 8);
+                const QRectF r(stepX(s), y + 4, stepW() - 3, ROW_H - 8);
                 if (r.right() < vis.left() || r.left() > vis.right()) continue;
                 const Clip* c = pr.noteClipAt(tr->id, tick);
                 const Pattern* p = c ? pr.pattern(c->patternId) : nullptr;
@@ -254,7 +308,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
             const int bar = (pr.loopStart + s * TICKS_PER_STEP) / TICKS_PER_BAR + 1;
             const int beat = s / 4 % 4 + 1;
             pa.setPen(beat == 1 ? t.text : t.textDim);
-            pa.drawText(QRectF(stepX(s), scrollY + 2, STEP_W * 4, RULER_H - 4), Qt::AlignLeft | Qt::AlignVCenter,
+            pa.drawText(QRectF(stepX(s), scrollY + 2, stepW() * 4, RULER_H - 4), Qt::AlignLeft | Qt::AlignVCenter,
                         beat == 1 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat));
         }
 
@@ -286,14 +340,32 @@ void SequencerView::paintHeaders(QPainter& p) {
         if (tr->muted) { p.setBrush(QColor(0xff, 0xb3, 0x40)); p.drawRoundedRect(mute, 5, 5); }
         Icons::get(Icons::Id::Mute).paint(&p, mute.adjusted(4, 4, -4, -4).toRect(), Qt::AlignCenter,
                                           tr->muted ? QIcon::Active : QIcon::Normal);
+        // solo
+        const QRectF solo(r.left() + 40, r.center().y() - 9, 18, 18);
+        if (tr->solo) { p.setPen(Qt::NoPen); p.setBrush(QColor(0x3b, 0x8d, 0xe0)); p.drawRoundedRect(solo, 5, 5); }
+        p.setFont(Theme::uiFont(8, QFont::DemiBold));
+        p.setPen(tr->solo ? QColor(255, 255, 255) : t.textDim);
+        p.drawText(solo, Qt::AlignCenter, QStringLiteral("S"));
         QFont f = Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Normal);
         p.setFont(f);
-        p.setPen(t.text);
-        const QRectF text(r.left() + 46, r.top(), r.width() - 52, r.height());
-        p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(f).elidedText(tr->name, Qt::ElideRight, int(text.width()) - 58));
-        p.setFont(Theme::uiFont(7.5));
-        p.setPen(t.textDim);
-        p.drawText(text.adjusted(0, 0, -4, 0), Qt::AlignVCenter | Qt::AlignRight, trackKindLabel(*tr));
+        p.setPen(tr->muted ? t.textDim : t.text);
+        const QRectF text(r.left() + 64, r.top(), HEADER_W - 64 - 60, r.height());
+        p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(f).elidedText(tr->name, Qt::ElideRight, int(text.width())));
+        // pan and volume
+        for (int k = 0; k < 2; ++k) {
+            const QRectF kr = knobRect(int(row), k).adjusted(2.5, 2.5, -2.5, -2.5);
+            const float v = k == 0 ? (tr->pan + 1.f) * 0.5f : tr->volume;
+            const int start = 225 * 16, sweep = int(-270 * 16 * v);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(t.dark ? QColor(255, 255, 255, 40) : QColor(0, 0, 0, 40), 2.5, Qt::SolidLine, Qt::FlatCap));
+            p.drawArc(kr, start, -270 * 16);
+            p.setPen(QPen(tr->color, 2.5, Qt::SolidLine, Qt::FlatCap));
+            if (k == 0) p.drawArc(kr, 90 * 16, int(-135 * 16 * tr->pan)); // from the centre
+            else p.drawArc(kr, start, sweep);
+            const double angle = (225 - 270 * v) * M_PI / 180.0;
+            p.setPen(QPen(t.text, 1.5));
+            p.drawLine(kr.center(), kr.center() + QPointF(std::cos(angle), -std::sin(angle)) * (kr.width() / 2 - 2.5));
+        }
         p.setPen(QPen(t.border, 1));
         p.drawLine(QPointF(r.left(), r.bottom() - 0.5), QPointF(r.right(), r.bottom() - 0.5));
     }
@@ -341,6 +413,18 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     if (pos.x() < scrollX + HEADER_W) {
         // header: mute toggle, or the track menu on right click
         if (e->button() == Qt::RightButton) { showTrackMenu(trackId, e->globalPosition().toPoint()); return; }
+        int knobRow = -1;
+        if (const int k = knobAt(pos, &knobRow); k >= 0 && e->button() == Qt::LeftButton) {
+            auto g = a.project().lock();
+            if (const Track* tr = a.project().track(trackId)) { m_knob = k; m_knobTrack = trackId; m_knobY = pos.y(); m_knobStart = k == 0 ? tr->pan : tr->volume; }
+            return;
+        }
+        if (pos.x() >= scrollX + 38 && pos.x() < scrollX + 60) {
+            { auto g = a.project().lock(); if (Track* tr = a.project().track(trackId)) tr->solo = !tr->solo; }
+            emit a.projectChanged();
+            a.commit(QStringLiteral("Solo"));
+            return;
+        }
         if (pos.x() >= scrollX + 16 && pos.x() < scrollX + 38) {
             { auto g = a.project().lock(); if (Track* tr = a.project().track(trackId)) tr->muted = !tr->muted; }
             emit a.projectChanged();
@@ -397,6 +481,24 @@ void SequencerView::canvasPress(QMouseEvent* e) {
 
 void SequencerView::canvasMove(QMouseEvent* e) {
     const QPointF pos = e->position();
+    if (m_knob >= 0) {
+        const float range = m_knob == 0 ? 2.f : 1.f;
+        const float d = float((m_knobY - pos.y()) / ((e->modifiers() & Qt::ShiftModifier) ? 600.0 : 120.0)) * range;
+        QString text;
+        {
+            auto g = App::get().project().lock();
+            if (Track* tr = App::get().project().track(m_knobTrack)) {
+                float& v = m_knob == 0 ? tr->pan : tr->volume;
+                v = std::clamp(m_knobStart + d, m_knob == 0 ? -1.f : 0.f, 1.f);
+                if (m_knob == 0 && std::abs(v) < 0.04f) v = 0.f;
+                text = m_knob == 0 ? QStringLiteral("%1 · Pan %2").arg(tr->name, v == 0 ? QStringLiteral("centre") : QStringLiteral("%1 % %2").arg(int(std::abs(v) * 100)).arg(v < 0 ? "left" : "right"))
+                                   : QStringLiteral("%1 · Volume %2 %").arg(tr->name).arg(int(v * 100));
+            }
+        }
+        emit App::get().statusMessage(text);
+        update();
+        return;
+    }
     const double addTop = RULER_H + m_tracks.size() * ROW_H;
     const bool overAdd = pos.y() >= addTop && pos.y() < addTop + ROW_H && pos.x() < scrollX + HEADER_W;
     if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
@@ -408,6 +510,13 @@ void SequencerView::canvasMove(QMouseEvent* e) {
 }
 
 void SequencerView::canvasRelease(QMouseEvent*) {
+    if (m_knob >= 0) {
+        const bool pan = m_knob == 0;
+        m_knob = -1;
+        emit App::get().projectChanged(); // the mixer follows
+        App::get().commit(pan ? QStringLiteral("Pan") : QStringLiteral("Volume"));
+        return;
+    }
     if (m_paintState >= 0 && m_changed) {
         emit App::get().notesChanged(0);
         App::get().commit(QStringLiteral("Sequencer"));
@@ -417,7 +526,16 @@ void SequencerView::canvasRelease(QMouseEvent*) {
 }
 
 void SequencerView::canvasDoubleClick(QMouseEvent* e) {
-    const int row = rowAt(e->position().y());
+    int row = rowAt(e->position().y());
+    if (int kr = -1; knobAt(e->position(), &kr) >= 0) {
+        // back to the default
+        const bool pan = knobAt(e->position(), &kr) == 0;
+        auto& a = App::get();
+        { auto g = a.project().lock(); if (Track* tr = a.project().track(m_tracks[size_t(kr)])) (pan ? tr->pan : tr->volume) = pan ? 0.f : 0.8f; }
+        emit a.projectChanged();
+        a.commit(pan ? QStringLiteral("Pan") : QStringLiteral("Volume"));
+        return;
+    }
     if (row >= 0 && e->position().x() < scrollX + HEADER_W) App::get().openInstrument(m_tracks[size_t(row)]);
 }
 

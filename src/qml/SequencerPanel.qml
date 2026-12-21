@@ -45,6 +45,24 @@ Rectangle {
                 onPressedChanged: if (!pressed) seq.setSwing(value, true)
             }
             ToolLabel { text: Math.round(seq.swing * 100) + " %"; Layout.preferredWidth: 40 }
+            Item { Layout.fillWidth: true }
+            HButton {
+                text: "Groove"
+                iconName: "dice"
+                visible: seq.hasGrooves
+                onClicked: seq.showGrooveMenu()
+                T.ToolTip.visible: hovered
+                T.ToolTip.delay: 600
+                T.ToolTip.text: "Fills the whole kit with a drum groove, by style"
+            }
+            HButton {
+                text: "Clear"
+                flat: true
+                onClicked: seq.clearSection()
+                T.ToolTip.visible: hovered
+                T.ToolTip.delay: 600
+                T.ToolTip.text: "Empties every row of this section (Ctrl+Z to undo)"
+            }
         }
 
         Item {

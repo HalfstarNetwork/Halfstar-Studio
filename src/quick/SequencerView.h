@@ -13,26 +13,32 @@ class SequencerView : public CanvasItem {
     Q_PROPERTY(QString sectionText READ sectionText NOTIFY sectionChanged)
     Q_PROPERTY(int lengthBars READ lengthBars NOTIFY sectionChanged)
     Q_PROPERTY(double swing READ swing NOTIFY sectionChanged)
+    Q_PROPERTY(bool hasGrooves READ hasGrooves CONSTANT)
     Q_PROPERTY(bool empty READ empty NOTIFY sectionChanged)
 public:
     explicit SequencerView(QQuickItem* parent = nullptr);
-    static constexpr int HEADER_W = 200;
+    static constexpr int HEADER_W = 236;
     static constexpr int ROW_H = 32;
     static constexpr int RULER_H = 24;
-    static constexpr int STEP_W = 22;
     static constexpr int GROUP_GAP = 5;   // extra space every beat
     static constexpr int BAR_GAP = 10;    // extra space every bar
-    static double stepX(int s) { return HEADER_W + 10 + s * STEP_W + (s / 4) * GROUP_GAP + (s / 16) * BAR_GAP; }
+    // Steps grow to use the width of the view, down to a size that is still easy to click
+    static constexpr int MIN_STEP_W = 22, MAX_STEP_W = 52;
+    int stepW() const;
+    double stepX(int s) const { return HEADER_W + 10 + s * stepW() + (s / 4) * GROUP_GAP + (s / 16) * BAR_GAP; }
 
     QSize contentSize() const override;
     QString sectionText() const;
     int lengthBars() const;
     double swing() const;
+    bool hasGrooves() const;
     bool empty() const { return m_tracks.empty(); }
 
     Q_INVOKABLE void moveSection(int dir);
     Q_INVOKABLE void setLengthBars(int bars);
     Q_INVOKABLE void setSwing(double v, bool commit);
+    Q_INVOKABLE void showGrooveMenu();       // drum grooves by style (Grooves plugin)
+    Q_INVOKABLE void clearSection();         // empties every row of the section
     Q_INVOKABLE void addSampleTracks(const QStringList& files);
     // Drag and drop from the Browser (sounds, instruments): a row = replace, below = new track
     Q_INVOKABLE void dragHover(qreal viewX, qreal viewY, bool active);
@@ -42,6 +48,7 @@ signals:
     void sectionChanged();
 
 protected:
+    void geometryChange(const QRectF& n, const QRectF& o) override { CanvasItem::geometryChange(n, o); contentChanged(); }
     void paintCanvas(QPainter& p, const QRect& vis) override;
     void canvasPress(QMouseEvent*) override;
     void canvasMove(QMouseEvent*) override;
@@ -64,6 +71,12 @@ private:
     int m_paintRow = -1;
     int m_paintState = -1;   // -1 not dragging, 0/1 state being painted
     bool m_changed = false;
+    // Volume and pan knobs in the track headers
+    QRectF knobRect(int row, int which) const;   // 0 = pan, 1 = volume
+    int knobAt(const QPointF& pos, int* row) const;
+    int m_knobTrack = 0, m_knob = -1;
+    double m_knobY = 0;
+    float m_knobStart = 0;
 };
 
 } // namespace halfstar
