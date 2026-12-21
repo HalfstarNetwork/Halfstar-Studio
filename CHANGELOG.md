@@ -10,8 +10,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Settings: the options of every plugin have their page, and a plugin can be turned on or off there
 - A click of the wheel closes tabs, windows and the Browser
 
+- Plugin delay compensation: tracks stay together whatever the look-ahead of their effects, on every path of the mixer
+- Recordings are placed where they were sung: the delay of the sound card is taken off, with a correction in Settings › Audio
+- Faders, pan, mute, solo and sends slide to their new value, without clicks
+
 ### Fixed
 - Closing a tab could leave an empty page
+- Audio clips: some samples were played twice and others skipped, which slightly roughened the sound; clips are now read exactly
+- Audio clips were cut for an instant, or went past the end, when the loop section started again
+- Solo on a bus silenced everything; it now plays the tracks that go through it
+- Exports and stems started a few milliseconds late when an effect looks ahead (Limiter, Pitch Correct)
+- A full disk or a crash while saving can no longer damage a project
+- Two different sounds with the same name and the same size could become one when the project was saved
 
 ## [2026.0.3] — Beta — 2026-12-21
 
