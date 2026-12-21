@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSessions",
+    "FriendlyName": "Sessions",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Several people on the same project, live. One computer opens the session, the others join it with an invitation: everybody edits, hears and undoes on their own.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": false,
+    "Type": "Module",
+    "Icon": "people",
+    "Provides": [
+        "tool:sessions"
+    ],
+    "Options": [
+        { "Id": "name", "Label": "Your name", "Kind": "text", "Default": "", "Hint": "Shown to the others. Empty: the name of your account on this computer." },
+        { "Id": "port", "Label": "Port", "Kind": "text", "Default": "28470", "Hint": "Opened on this computer when you start a session (TCP). To be joined over the internet, forward it to this computer in your router." },
+        { "Id": "address", "Label": "Public address", "Kind": "text", "Default": "", "Hint": "Added to the invitation when you are joined over the internet: your public IP address, or a domain name." },
+        { "Id": "follow", "Label": "Say when somebody joins or leaves", "Kind": "check", "Default": true }
+    ]
+}
