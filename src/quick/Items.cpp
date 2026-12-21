@@ -82,16 +82,98 @@ void KnobItem::reset() {
     if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Reset %1").arg(m_label));
 }
 
+// Knob of a real machine: brushed-metal skirt with a scale, a dark cap with a
+// soft top light and a white pointer, sitting on a drop shadow.
+static void paintAnalogKnob(QPainter* p, const QRectF& r, float n, bool bipolar, const QColor& valueCol, bool compact) {
+    const auto& t = Theme::c();
+    const auto& lk = Theme::look();
+    const float startA = 225.f, span = -270.f;
+    const QPointF c = r.center();
+    const qreal R = r.width() / 2.0;
+    // scale ticks around the knob
+    if (!compact) {
+        p->setPen(QPen(t.textDim, 1));
+        for (int i = 0; i <= 10; ++i) {
+            const double a = (startA + span * i / 10.0) * M_PI / 180.0;
+            const QPointF dir(std::cos(a), -std::sin(a));
+            p->drawLine(c + dir * (R - 0.5), c + dir * (R - (i % 5 == 0 ? 4.0 : 2.5)));
+        }
+    }
+    // value arc: a thin LED ring just inside the scale
+    const qreal ringR = compact ? R - 1 : R - 5.5;
+    const QRectF ring(c.x() - ringR, c.y() - ringR, ringR * 2, ringR * 2);
+    p->setPen(QPen(QColor(0, 0, 0, t.dark ? 110 : 50), compact ? 2 : 2.2, Qt::SolidLine, Qt::FlatCap));
+    p->drawArc(ring, int(startA * 16), int(span * 16));
+    const float from = bipolar ? 0.5f : 0.f;
+    p->setPen(QPen(valueCol, compact ? 2 : 2.2, Qt::SolidLine, Qt::FlatCap));
+    p->drawArc(ring, int((startA + span * from) * 16), int(span * (n - from) * 16));
+
+    const qreal skirtR = ringR - (compact ? 2.5 : 3.0);
+    const QRectF skirt(c.x() - skirtR, c.y() - skirtR, skirtR * 2, skirtR * 2);
+    // drop shadow
+    p->setPen(Qt::NoPen);
+    for (int i = 3; i >= 1; --i) {
+        p->setBrush(QColor(0, 0, 0, 28));
+        p->drawEllipse(skirt.translated(0, i * 0.9).adjusted(-i * 0.4, -i * 0.4, i * 0.4, i * 0.4));
+    }
+    // brushed-metal skirt (conical gradient) turning with the value
+    const QColor metal = lk.knobSkirt.isValid() ? lk.knobSkirt : QColor(0xb9, 0xbc, 0xc2);
+    QConicalGradient cg(c, (startA + span * n) + 90);
+    for (int i = 0; i <= 8; ++i) cg.setColorAt(i / 8.0, i % 2 ? metal.darker(150) : metal.lighter(118));
+    p->setBrush(cg);
+    p->setPen(QPen(QColor(0, 0, 0, 140), 0.8));
+    p->drawEllipse(skirt);
+    // knurled edge: fine radial lines
+    p->setPen(QPen(QColor(0, 0, 0, 45), 0.6));
+    for (int i = 0; i < 36; ++i) {
+        const double a = i * 10 * M_PI / 180.0;
+        const QPointF dir(std::cos(a), -std::sin(a));
+        p->drawLine(c + dir * skirtR * 0.80, c + dir * (skirtR - 0.6));
+    }
+    // cap: dark dome lit from above
+    const qreal capR = skirtR * 0.74;
+    const QColor capCol = lk.knobCap.isValid() ? lk.knobCap : QColor(0x26, 0x27, 0x2b);
+    QRadialGradient rg(c + QPointF(-capR * 0.25, -capR * 0.45), capR * 1.5);
+    rg.setColorAt(0.0, capCol.lighter(190));
+    rg.setColorAt(0.45, capCol.lighter(115));
+    rg.setColorAt(1.0, capCol.darker(170));
+    p->setBrush(rg);
+    p->setPen(QPen(QColor(0, 0, 0, 170), 0.8));
+    p->drawEllipse(c, capR, capR);
+    // specular rim on the top edge
+    p->setBrush(Qt::NoBrush);
+    p->setPen(QPen(QColor(255, 255, 255, 50), 1));
+    p->drawArc(QRectF(c.x() - capR + 1, c.y() - capR + 1, capR * 2 - 2, capR * 2 - 2), 30 * 16, 120 * 16);
+    // pointer
+    const double a = (startA + span * n) * M_PI / 180.0;
+    const QPointF dir(std::cos(a), -std::sin(a));
+    const QColor ind = lk.knobIndicator.isValid() ? lk.knobIndicator : QColor(0xf4, 0xf4, 0xf2);
+    p->setPen(QPen(ind, compact ? 1.6 : 2.0, Qt::SolidLine, Qt::RoundCap));
+    p->drawLine(c + dir * capR * 0.25, c + dir * (skirtR - 1.2));
+}
+
 void KnobItem::paint(QPainter* p) {
     const auto& t = Theme::c();
     p->setRenderHint(QPainter::Antialiasing);
     const QColor col = m_color.isValid() ? m_color : t.accent;
     const qreal w = width(), h = height();
-    const qreal d = m_compact ? std::min(w, h) - 2 : std::min(w - 22, 36.0);
+    const qreal d = m_compact ? std::min(w, h) - 2 : std::min(w - 22, Theme::look().analogKnob() ? 42.0 : 36.0);
     const QRectF r((w - d) / 2.0, m_compact ? (h - d) / 2.0 : 4.0, d, d);
     const float startA = 225.f, span = -270.f;
     const bool bipolar = m_info.min < 0 && m_info.max > 0;
     const float n = norm();
+    if (Theme::look().analogKnob()) {
+        paintAnalogKnob(p, r, n, bipolar, col, m_compact);
+        if (!m_compact) {
+            p->setPen(m_dragging ? t.text : t.textDim);
+            QFont f = Theme::uiFont(7.5);
+            p->setFont(f);
+            const QString txt = m_dragging ? m_info.format(m_value) : m_label;
+            p->drawText(QRectF(0, r.bottom() + 1, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
+                        QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
+        }
+        return;
+    }
     p->setPen(QPen(t.dark ? t.border.lighter(125) : t.border.darker(105), m_compact ? 2.5 : 3, Qt::SolidLine, Qt::RoundCap));
     p->drawArc(r.adjusted(3, 3, -3, -3), int(startA * 16), int(span * 16));
     p->setPen(QPen(col, m_compact ? 2.5 : 3, Qt::SolidLine, Qt::RoundCap));
@@ -270,9 +352,24 @@ void FaderItem::paint(QPainter* p) {
         p->setPen(t.border);
         p->drawLine(QPointF(slotX - 13, y), QPointF(slotX - 11, y));
     }
+    const bool analog = Theme::look().analogFader();
     // slot
     p->setRenderHint(QPainter::Antialiasing, false);
-    p->fillRect(QRectF(slotX - 1, tr.top(), 3, tr.height() + 1), well);
+    if (analog) {
+        // recessed groove with an inner shadow
+        const QRectF g(slotX - 2.5, tr.top() - 3, 6, tr.height() + 7);
+        p->setRenderHint(QPainter::Antialiasing, true);
+        QLinearGradient lg(g.topLeft(), g.topRight());
+        lg.setColorAt(0, QColor(0, 0, 0));
+        lg.setColorAt(0.5, QColor(0x18, 0x18, 0x1b));
+        lg.setColorAt(1, QColor(0x30, 0x31, 0x35));
+        p->setPen(QPen(t.dark ? QColor(255, 255, 255, 18) : QColor(255, 255, 255, 160), 1));
+        p->setBrush(lg);
+        p->drawRoundedRect(g, 3, 3);
+        p->setRenderHint(QPainter::Antialiasing, false);
+    } else {
+        p->fillRect(QRectF(slotX - 1, tr.top(), 3, tr.height() + 1), well);
+    }
     // meters
     const float clip = dbToPos(0.f), amber = dbToPos(-6.f);
     for (int c = 0; c < 2; ++c) {
@@ -290,6 +387,35 @@ void FaderItem::paint(QPainter* p) {
     // cap
     p->setRenderHint(QPainter::Antialiasing, true);
     const qreal cy = yForPos(gainToPos(m_gain));
+    if (analog) {
+        // console fader cap: shadow, ridged grey body, white centre line
+        const QRectF cap(slotX - 12.5, cy - 14, 26, 28);
+        p->setPen(Qt::NoPen);
+        for (int i = 4; i >= 1; --i) {
+            p->setBrush(QColor(0, 0, 0, 30));
+            p->drawRoundedRect(cap.translated(0, i * 1.1).adjusted(-i * 0.5, 0, i * 0.5, i * 0.3), 3, 3);
+        }
+        const QColor body = Theme::look().faderCap.isValid() ? Theme::look().faderCap : QColor(0x8e, 0x91, 0x97);
+        QLinearGradient lg(cap.topLeft(), cap.bottomLeft());
+        lg.setColorAt(0.0, body.lighter(150));
+        lg.setColorAt(0.42, body.lighter(105));
+        lg.setColorAt(0.5, body.darker(135));
+        lg.setColorAt(0.58, body.lighter(105));
+        lg.setColorAt(1.0, body.darker(160));
+        p->setBrush(lg);
+        p->setPen(QPen(QColor(0, 0, 0, 180), 0.8));
+        p->drawRoundedRect(cap, 2.5, 2.5);
+        // ridges
+        for (int i = 0; i < 4; ++i) {
+            const qreal yy = cap.top() + 4 + i * 2.2;
+            p->setPen(QPen(QColor(0, 0, 0, 70), 0.8));
+            p->drawLine(QPointF(cap.left() + 3, yy), QPointF(cap.right() - 3, yy));
+            p->drawLine(QPointF(cap.left() + 3, cap.bottom() - 4 - i * 2.2), QPointF(cap.right() - 3, cap.bottom() - 4 - i * 2.2));
+        }
+        p->setPen(QPen(QColor(0xf6, 0xf6, 0xf4), 1.6));
+        p->drawLine(QPointF(cap.left() + 2, cy), QPointF(cap.right() - 2, cy));
+        return;
+    }
     const QRectF cap(slotX - 10.5, cy - 9.5, 22, 19);
     p->setPen(QPen(t.dark ? QColor(0x15, 0x16, 0x18) : QColor(0xa6, 0xaa, 0xb3), 1));
     p->setBrush(t.dark ? QColor(0xc9, 0xcb, 0xd0) : QColor(0xfd, 0xfd, 0xfe));
@@ -303,7 +429,7 @@ void FaderItem::mousePressEvent(QMouseEvent* e) {
     const float y = float(e->position().y());
     m_lastY = y;
     m_drag = true;
-    if (std::abs(y - cy) <= 10) m_grabOffset = y - cy;
+    if (std::abs(y - cy) <= (Theme::look().analogFader() ? 14 : 10)) m_grabOffset = y - cy;
     else { m_grabOffset = 0; setGain(posToGain(posForY(y)), true); }
 }
 

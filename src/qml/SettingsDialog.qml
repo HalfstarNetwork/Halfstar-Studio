@@ -164,6 +164,51 @@ T.Popup {
                 SettingsPage {
                     title: "Appearance"
                     subtitle: "Light or dark, accent colour, font and size of the interface."
+                    FieldLabel { text: "Style"; Layout.alignment: Qt.AlignRight | Qt.AlignTop; topPadding: 8 }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Repeater {
+                                model: Looks.styles
+                                delegate: Rectangle {
+                                    width: 200; height: 58; radius: 9
+                                    color: Looks.current === modelData.name ? Theme.accentSoft : (styleHover.hovered ? Theme.hover : Theme.panelAlt)
+                                    border.width: Looks.current === modelData.name ? 2 : 1
+                                    border.color: Looks.current === modelData.name ? Theme.accent : Theme.border
+                                    opacity: modelData.broken ? 0.6 : 1
+                                    HoverHandler { id: styleHover }
+                                    Column {
+                                        anchors.fill: parent
+                                        anchors.margins: 9
+                                        spacing: 2
+                                        Text { width: parent.width; elide: Text.ElideRight; text: modelData.name + (modelData.builtIn ? "" : "  ·  yours"); color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
+                                        Text { width: parent.width; elide: Text.ElideRight; text: modelData.description; color: modelData.broken ? "#e5484d" : Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1.5 }
+                                    }
+                                    MouseArea { anchors.fill: parent; enabled: !modelData.broken; onClicked: Looks.setStyle(modelData.name) }
+                                    T.ToolTip.visible: styleHover.hovered && modelData.description.length > 30
+                                    T.ToolTip.text: modelData.description
+                                }
+                            }
+                        }
+                        RowLayout {
+                            spacing: 6
+                            HButton { text: "Import a style…"; onClicked: styleError.text = Looks.importStyle() }
+                            HButton { text: "New style…"; onClicked: styleError.text = Looks.createStyle() }
+                            HButton { flat: true; iconName: "folder"; text: "Styles folder"; onClicked: Looks.openFolder() }
+                            HButton { flat: true; text: "Reload"; onClicked: Looks.reload() }
+                        }
+                        Text { id: styleError; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#e5484d"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5 }
+                        Hint { text: "A style is a small .qml file: knobs and faders (flat or analog) and colours. “New style…” creates one you can edit." }
+                        // preview of the controls in the current style
+                        RowLayout {
+                            spacing: 18
+                            Knob { label: "Preview"; implicitWidth: 64; implicitHeight: 66 }
+                            HSlider { implicitWidth: 180; value: 0.6 }
+                        }
+                    }
                     FieldLabel { text: "Appearance" }
                     Rectangle {
                         id: seg

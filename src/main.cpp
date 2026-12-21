@@ -24,6 +24,7 @@
 #include "quick/Export.h"
 #include "quick/Settings.h"
 #include "quick/Plugins.h"
+#include "quick/Looks.h"
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QtQml>
@@ -43,6 +44,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QMouseEvent>
+#include <QNativeGestureEvent>
 #include <QCursor>
 
 int main(int argc, char* argv[]) {
@@ -255,6 +257,11 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", new halfstar::PluginsController(studio));
+        qmlRegisterType<halfstar::StyleSpec>("Halfstar.Style", 1, 0, "Style");
+        auto* looks = new halfstar::LookManager(studio);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Looks", looks);
+        // --look <name>: start with a style (screenshots; Qt itself uses --style)
+        if (const int si = int(args.indexOf(QStringLiteral("--look"))); si > 0 && si + 1 < args.size()) looks->setStyle(args[si + 1]);
         qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
         qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
         qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
@@ -273,6 +280,25 @@ int main(int argc, char* argv[]) {
         engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
         if (engine.rootObjects().isEmpty()) return 1;
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        // Three-finger swipe (where the system passes it on): next / previous tab
+        struct SwipeFilter : QObject {
+            halfstar::Studio* studio;
+            explicit SwipeFilter(halfstar::Studio* s, QObject* parent) : QObject(parent), studio(s) {}
+            bool eventFilter(QObject* o, QEvent* e) override {
+                if (e->type() == QEvent::NativeGesture) {
+                    auto* g = static_cast<QNativeGestureEvent*>(e);
+                    if (g->gestureType() == Qt::SwipeNativeGesture) {
+                        // value: angle of the swipe in degrees (0 = towards the right, 180 = towards the left)
+                        const double a = g->value();
+                        if (std::abs(a) < 45) emit studio->tabSwipe(-1);
+                        else if (std::abs(a - 180) < 45) emit studio->tabSwipe(1);
+                        return true;
+                    }
+                }
+                return QObject::eventFilter(o, e);
+            }
+        };
+        if (window) window->installEventFilter(new SwipeFilter(studio, window));
         if (splash) {
             // Keep the splash readable for a moment, even on fast machines
             while (splashClock.elapsed() < 1400) QApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 30);

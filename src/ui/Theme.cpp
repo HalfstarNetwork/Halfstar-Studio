@@ -200,6 +200,11 @@ void Theme::setAccent(const QString& name) {
     apply(m_mode);
 }
 
+void Theme::setLook(const Look& look) {
+    m_look = look;
+    apply(m_mode);
+}
+
 void Theme::setFont(const QString& family, qreal pointSize) {
     QSettings s;
     s.setValue("ui/font", family);
@@ -244,6 +249,19 @@ void Theme::apply(const QString& mode) {
     m_colors = dark ? darkPalette() : lightPalette();
     m_accent = QSettings().value("ui/accent", QStringLiteral("Blue")).toString();
     m_colors.accent = accentColor(m_accent, dark);
+    // colour overrides of the current look
+    for (auto it = m_look.colors.cbegin(); it != m_look.colors.cend(); ++it) {
+        if (!it.value().isValid()) continue;
+        static const QMap<QString, QColor ThemeColors::*> fields = {
+            { "window", &ThemeColors::window }, { "panel", &ThemeColors::panel }, { "panelAlt", &ThemeColors::panelAlt },
+            { "raised", &ThemeColors::raised }, { "hover", &ThemeColors::hover }, { "field", &ThemeColors::field },
+            { "border", &ThemeColors::border }, { "text", &ThemeColors::text }, { "textDim", &ThemeColors::textDim },
+            { "accent", &ThemeColors::accent }, { "control", &ThemeColors::control }, { "controlHover", &ThemeColors::controlHover },
+            { "menu", &ThemeColors::menu }, { "gridMajor", &ThemeColors::gridMajor }, { "gridMinor", &ThemeColors::gridMinor },
+            { "stepOff", &ThemeColors::stepOff }, { "stepOffAlt", &ThemeColors::stepOffAlt },
+        };
+        if (auto f = fields.value(it.key(), nullptr)) m_colors.*f = it.value();
+    }
     m_colors.selection = mix(m_colors.accent, m_colors.panel, dark ? 0.38 : 0.22);
     QSettings().setValue("ui/appearance", m_mode);
     static bool watching = false;

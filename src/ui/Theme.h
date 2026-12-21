@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QFont>
 #include <QLinearGradient>
+#include <QMap>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -39,11 +40,27 @@ struct ThemeColors {
     QColor selection;   // selected row (accent-tinted)
 };
 
+// A "look" on top of the light/dark palette: how knobs, faders and sliders are
+// drawn (flat or analog, like real hardware) and optional colour overrides.
+// Built-in looks: "Modern" (flat) and "Analog"; users add their own as .qml files.
+struct Look {
+    QString name = QStringLiteral("Modern");
+    QString knob = QStringLiteral("flat");     // "flat" or "analog"
+    QString fader = QStringLiteral("flat");
+    QString slider = QStringLiteral("flat");
+    QColor knobCap, knobSkirt, knobIndicator, faderCap;   // invalid = default of the look
+    QMap<QString, QColor> colors;                         // palette overrides: "accent", "panel", "window"...
+    bool analogKnob() const { return knob == QStringLiteral("analog"); }
+    bool analogFader() const { return fader == QStringLiteral("analog"); }
+};
+
 class Theme : public QObject {
     Q_OBJECT
 public:
     static Theme& instance();
     static const ThemeColors& c() { return instance().m_colors; }
+    static const Look& look() { return instance().m_look; }
+    void setLook(const Look& look);
 
     // "Dark", "Light" or "System"
     QStringList modes() const { return { QStringLiteral("Dark"), QStringLiteral("Light"), QStringLiteral("System") }; }
@@ -80,6 +97,7 @@ private:
     void loadFonts();
     QString styleSheet() const;
     ThemeColors m_colors;
+    Look m_look;
     QString m_mode = QStringLiteral("System");
     QString m_accent = QStringLiteral("Blue");
     bool m_fontsLoaded = false;

@@ -31,6 +31,7 @@ set(HALFSTAR_SOURCES
     quick/Export.cpp
     quick/Settings.cpp
     quick/Plugins.cpp
+    quick/Looks.cpp
 )
 
 if(WIN32)
