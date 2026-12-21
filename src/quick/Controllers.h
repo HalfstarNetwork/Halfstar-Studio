@@ -47,7 +47,7 @@ class MixerController : public QObject {
     Q_PROPERTY(int trackId READ trackId NOTIFY changed)
     Q_PROPERTY(QString trackName READ trackName NOTIFY changed)
     Q_PROPERTY(bool isMaster READ isMaster NOTIFY changed)
-    Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst, graph }]
+    Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst, graph, compared, onB }]
     Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
     Q_PROPERTY(int outputIndex READ outputIndex NOTIFY changed)
@@ -71,6 +71,13 @@ public:
     Q_INVOKABLE void showAddEffectMenu();
     Q_INVOKABLE void addEffectItem(const QString& item);   // from the Browser
     Q_INVOKABLE void moveEffect(int uid, int delta);
+    Q_INVOKABLE void placeEffect(int uid, int before);      // before the effect at this place, or at the end
+    Q_INVOKABLE void showEffectMenu(int uid);
+    void copyEffect(int uid);
+    void pasteEffect(int after = 0);                        // after this effect, 0: at the end
+    void resetEffect(int uid);
+    // Two settings of the same effect: goes to the other one. The first time, both are the same
+    Q_INVOKABLE void compareEffect(int uid);
     Q_INVOKABLE void removeEffect(int uid);
     Q_INVOKABLE void setEffectEnabled(int uid, bool on);
     Q_INVOKABLE void openPluginEditor(int uid);
@@ -86,6 +93,8 @@ signals:
 private:
     void rebuild();
     void addEffect(int type);
+    void insertEffect(EffectSlot e, int after, const QString& label);
+    EffectSlot m_copied;        // uid 0: nothing
     QVariantList m_effects, m_outputs, m_sends, m_sendTargets;
     int m_outputIndex = 0;
     int m_current = -1;

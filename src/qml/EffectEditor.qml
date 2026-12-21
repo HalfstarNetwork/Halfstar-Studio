@@ -17,10 +17,24 @@ Item {
         anchors.margins: 12
         spacing: 10
         visible: editor.effect && !editor.effect.vst
-        PresetPicker {
+        RowLayout {
             Layout.fillWidth: true
-            kind: editor.effect ? editor.effect.kind : ""
-            prefix: editor.prefix
+            spacing: 6
+            PresetPicker {
+                Layout.fillWidth: true
+                kind: editor.effect ? editor.effect.kind : ""
+                prefix: editor.prefix
+            }
+            HButton {
+                text: !editor.effect || !editor.effect.compared ? "A/B" : editor.effect.onB ? "B" : "A"
+                primary: editor.effect && editor.effect.compared
+                leftPadding: 6; rightPadding: 6
+                implicitWidth: 40
+                tip: editor.effect && editor.effect.compared
+                     ? "Compare\nYou hear settings " + (editor.effect.onB ? "B" : "A") + ". Click to hear the other ones"
+                     : "Compare\nKeeps these settings as A and goes to B: change them, then click to hear one, then the other"
+                onClicked: Mixer.compareEffect(Mixer.currentEffect)
+            }
         }
         EffectGraph {
             id: graph
