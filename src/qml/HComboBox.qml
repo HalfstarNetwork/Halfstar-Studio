@@ -1,0 +1,82 @@
+// Pop-up button, macOS style: raised field with accent chevrons, floating list
+import QtQuick
+import QtQuick.Controls.Basic as T
+import Halfstar.Core
+
+T.ComboBox {
+    id: control
+    implicitHeight: 28
+    implicitWidth: 160
+    font.family: Theme.fontFamily
+    font.pointSize: Theme.fontSize
+    hoverEnabled: true
+    leftPadding: 10
+    rightPadding: 34
+
+    contentItem: Text {
+        text: control.displayText
+        font: control.font
+        color: control.enabled ? Theme.text : Theme.textDim
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+    }
+    indicator: Rectangle {
+        x: control.width - width - 5
+        anchors.verticalCenter: parent.verticalCenter
+        width: 18
+        height: 18
+        radius: 5
+        color: Theme.accent
+        Canvas {
+            anchors.fill: parent
+            onPaint: {
+                const g = getContext("2d")
+                g.reset()
+                g.strokeStyle = "#ffffff"
+                g.lineWidth = 1.6
+                g.lineCap = "round"
+                g.lineJoin = "round"
+                g.beginPath(); g.moveTo(6, 7.5); g.lineTo(9, 4.8); g.lineTo(12, 7.5); g.stroke()
+                g.beginPath(); g.moveTo(6, 10.5); g.lineTo(9, 13.2); g.lineTo(12, 10.5); g.stroke()
+            }
+        }
+    }
+    background: Rectangle {
+        radius: 7
+        color: Theme.dark ? (control.hovered ? Qt.lighter(Theme.control, 1.08) : Theme.control) : "#ffffff"
+        border.width: 1
+        border.color: control.visualFocus || control.popup.visible ? Theme.accent : (Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12))
+    }
+    delegate: T.ItemDelegate {
+        width: ListView.view ? ListView.view.width : 0
+        height: 26
+        highlighted: control.highlightedIndex === index
+        contentItem: Text {
+            leftPadding: 4
+            text: control.textRole ? (Array.isArray(control.model) ? modelData[control.textRole] : model[control.textRole]) : modelData
+            font: control.font
+            color: highlighted ? "#ffffff" : Theme.text
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            radius: 5
+            color: highlighted ? Theme.accent : "transparent"
+        }
+    }
+    popup: T.Popup {
+        y: control.height + 4
+        width: Math.max(control.width, 160)
+        implicitHeight: Math.min(contentItem.implicitHeight + 10, 360)
+        padding: 5
+        contentItem: ListView {
+            clip: true
+            implicitHeight: contentHeight
+            model: control.popup.visible ? control.delegateModel : null
+            currentIndex: control.highlightedIndex
+            boundsBehavior: Flickable.StopAtBounds
+        }
+        background: MenuSurface {}
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
+    }
+}

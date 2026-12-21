@@ -37,6 +37,7 @@ set(HALFSTAR_SOURCES
     ui/widgets/ParamPanel.cpp
     ui/widgets/PresetBar.cpp
     ui/widgets/WaveformView.cpp
+    quick/Studio.cpp
 )
 
 if(WIN32)
@@ -77,7 +78,15 @@ set_target_properties(HalfstarStudio PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 target_include_directories(HalfstarStudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/Plugins)
-target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Widgets)
+target_link_libraries(HalfstarStudio PRIVATE halfstar_plugin_kit QWindowKit::Widgets QWindowKit::Quick)
+
+# Qt Quick interface (qml/): module "Halfstar.Ui"
+file(GLOB HALFSTAR_QML_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml)
+qt_add_qml_module(HalfstarStudio
+    URI Halfstar.Ui
+    VERSION 1.0
+    QML_FILES ${HALFSTAR_QML_FILES}
+    NO_RESOURCE_TARGET_PATH)
 if(HALFSTAR_PLUGIN_TARGETS)
     add_dependencies(HalfstarStudio ${HALFSTAR_PLUGIN_TARGETS})
 endif()
@@ -86,7 +95,7 @@ target_compile_definitions(HalfstarStudio PRIVATE
     HALFSTAR_CHANNEL="${HALFSTAR_CHANNEL}")
 
 target_link_libraries(HalfstarStudio PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Widgets
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     qtadvanceddocking-qt6
     miniaudio_impl
     signalsmith-stretch)

@@ -31,7 +31,7 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
 # 1) Qt: downloaded automatically on Windows (see cmake/FetchQt.cmake)
 include(FetchQt)
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2)
 set(CMAKE_AUTOMOC ON)
 
 # 2) Every other library through FetchContent

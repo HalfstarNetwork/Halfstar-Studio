@@ -1,0 +1,175 @@
+#pragma once
+// Bridge between the application (App, AudioEngine, project library) and the
+// Qt Quick interface. Registered in QML as the singleton "Studio".
+#include <QColor>
+#include <QObject>
+#include <QSet>
+#include <QString>
+#include <QVariantList>
+
+namespace halfstar {
+
+// Colours and fonts of the current theme, for QML ("Palette" singleton)
+class Palette : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool dark READ dark NOTIFY changed)
+    Q_PROPERTY(QColor window READ window NOTIFY changed)
+    Q_PROPERTY(QColor panel READ panel NOTIFY changed)
+    Q_PROPERTY(QColor panelAlt READ panelAlt NOTIFY changed)
+    Q_PROPERTY(QColor raised READ raised NOTIFY changed)
+    Q_PROPERTY(QColor hover READ hover NOTIFY changed)
+    Q_PROPERTY(QColor field READ field NOTIFY changed)
+    Q_PROPERTY(QColor border READ border NOTIFY changed)
+    Q_PROPERTY(QColor borderStrong READ borderStrong NOTIFY changed)
+    Q_PROPERTY(QColor text READ text NOTIFY changed)
+    Q_PROPERTY(QColor textDim READ textDim NOTIFY changed)
+    Q_PROPERTY(QColor accent READ accent NOTIFY changed)
+    Q_PROPERTY(QColor accentSoft READ accentSoft NOTIFY changed)
+    Q_PROPERTY(QColor control READ control NOTIFY changed)
+    Q_PROPERTY(QColor controlHover READ controlHover NOTIFY changed)
+    Q_PROPERTY(QColor menu READ menu NOTIFY changed)
+    Q_PROPERTY(QColor selection READ selection NOTIFY changed)
+    Q_PROPERTY(QString fontFamily READ fontFamily NOTIFY changed)
+    Q_PROPERTY(QString monoFamily READ monoFamily NOTIFY changed)
+    Q_PROPERTY(qreal fontSize READ fontSize NOTIFY changed)   // points of the body text
+public:
+    explicit Palette(QObject* parent = nullptr);
+    bool dark() const;
+    QColor window() const;
+    QColor panel() const;
+    QColor panelAlt() const;
+    QColor raised() const;
+    QColor hover() const;
+    QColor field() const;
+    QColor border() const;
+    QColor borderStrong() const;
+    QColor text() const;
+    QColor textDim() const;
+    QColor accent() const;
+    QColor accentSoft() const;
+    QColor control() const;
+    QColor controlHover() const;
+    QColor menu() const;
+    QColor selection() const;
+    QString fontFamily() const;
+    QString monoFamily() const;
+    qreal fontSize() const;
+    Q_INVOKABLE QColor trackColor(int index) const;
+signals:
+    void changed();
+};
+
+class Studio : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString version READ version CONSTANT)
+    Q_PROPERTY(QString channel READ channel CONSTANT)
+    Q_PROPERTY(QString projectTitle READ projectTitle NOTIFY titleChanged)
+    Q_PROPERTY(bool modified READ modified NOTIFY titleChanged)
+    Q_PROPERTY(bool playing READ playing NOTIFY transportChanged)
+    Q_PROPERTY(bool looping READ looping NOTIFY transportChanged)
+    Q_PROPERTY(bool metronome READ metronome NOTIFY transportChanged)
+    Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
+    Q_PROPERTY(double bpm READ bpm NOTIFY transportChanged)
+    Q_PROPERTY(QString position READ position NOTIFY tick)
+    Q_PROPERTY(double levelLeft READ levelLeft NOTIFY tick)
+    Q_PROPERTY(double levelRight READ levelRight NOTIFY tick)
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString appearance READ appearance NOTIFY appearanceChanged)
+    Q_PROPERTY(QString accent READ accent NOTIFY appearanceChanged)
+public:
+    explicit Studio(QObject* parent = nullptr);
+    static Studio* instance();
+
+    QString version() const;
+    QString channel() const;
+    QString projectTitle() const;
+    bool modified() const;
+    bool playing() const;
+    bool looping() const;
+    bool metronome() const;
+    bool recordArmed() const;
+    double bpm() const;
+    QString position() const;
+    double levelLeft() const { return m_level[0]; }
+    double levelRight() const { return m_level[1]; }
+    bool canUndo() const;
+    bool canRedo() const;
+    QString status() const { return m_status; }
+    QString appearance() const;
+    QString accent() const;
+
+    // --- Transport ---
+    Q_INVOKABLE void togglePlay();
+    Q_INVOKABLE void stop();          // twice: back to the start of the loop
+    Q_INVOKABLE void setRecordArmed(bool on);
+    Q_INVOKABLE void setLooping(bool on);
+    Q_INVOKABLE void setMetronome(bool on);
+    Q_INVOKABLE void setBpm(double bpm);
+    Q_INVOKABLE void commitBpm();
+
+    // --- Edit ---
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void redo();
+
+    // --- Projects ---
+    Q_INVOKABLE QVariantList projects() const;          // home screen list
+    Q_INVOKABLE QVariantList recentProjects(int count) const;
+    Q_INVOKABLE QVariantList templates() const;
+    Q_INVOKABLE QStringList templateCategories() const;
+    Q_INVOKABLE bool createProject(const QString& name, const QString& templateId);
+    Q_INVOKABLE bool openProject(const QString& path);
+    Q_INVOKABLE void openFileDialog();
+    Q_INVOKABLE bool save();
+    Q_INVOKABLE bool saveAs();
+    Q_INVOKABLE bool maybeSave();      // asks to save unsaved changes; false = cancelled
+    Q_INVOKABLE void renameProject(const QString& path);
+    Q_INVOKABLE void duplicateProject(const QString& path);
+    Q_INVOKABLE void trashProject(const QString& path);
+    Q_INVOKABLE void editProjectInfo(const QString& path);  // empty = current project
+    Q_INVOKABLE void showVersions();
+    Q_INVOKABLE void showProjectFolder(const QString& path = QString());
+    Q_INVOKABLE void showProjectsFolder();
+
+    // --- Windows and dialogs ---
+    Q_INVOKABLE void showExport();
+    Q_INVOKABLE void showSettings();
+    Q_INVOKABLE void showPlugins();
+    Q_INVOKABLE void showGettingStarted();
+    Q_INVOKABLE void showAbout();
+    Q_INVOKABLE void openUrl(const QString& url);
+    Q_INVOKABLE void showSponsorIfNeeded();
+    Q_INVOKABLE void setAppearance(const QString& mode);
+    Q_INVOKABLE QStringList appearances() const;
+    Q_INVOKABLE bool requestQuit();   // false when the user cancelled
+
+    // Instrument tracks (Window › Instruments)
+    Q_INVOKABLE QVariantList instrumentTracks() const;
+    Q_INVOKABLE void openInstrument(int trackId);
+
+    // Computer-keyboard piano: QML forwards key presses that no control took
+    Q_INVOKABLE bool pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRepeat);
+
+signals:
+    void titleChanged();
+    void transportChanged();
+    void historyChanged();
+    void statusChanged();
+    void appearanceChanged();
+    void tick();
+    void homeRequested();
+    void newProjectRequested();
+    void panelRequested(const QString& name);
+    void instrumentRequested(int trackId, const QString& name);
+    void projectOpened();
+
+private:
+    void setStatus(const QString& s, int ms = 6000);
+    bool openFile(const QString& path);
+    double m_level[2] = { 0, 0 };
+    QString m_status;
+    QSet<int> m_heldKeys;
+};
+
+} // namespace halfstar
