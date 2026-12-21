@@ -17,7 +17,7 @@ T.TextField {
     selectedTextColor: "#ffffff"
     verticalAlignment: TextInput.AlignVCenter
     background: Rectangle {
-        radius: 7
+        radius: Looks.glass ? height / 2 : 7
         color: Theme.field
         border.width: control.activeFocus ? 2 : 1
         border.color: control.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.7)

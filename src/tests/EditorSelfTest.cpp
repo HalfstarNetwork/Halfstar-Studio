@@ -13,6 +13,8 @@
 #include "ui/TrackActions.h"
 
 #include <QCoreApplication>
+#include <QImage>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QQuickWindow>
 #include <cmath>
@@ -80,6 +82,22 @@ int runEditorSelfTest() {
         view.setTool(int(ArrangementView::Tool::Eraser));
         click(view, at(2 * TICKS_PER_BAR, points()[1].value));
         check(p.clip(clip) && points().size() == 2, "the eraser takes a point, not the clip");
+    }
+
+    // Menus have round corners, with nothing behind them
+    {
+        QMenu menu;
+        QMenu* more = menu.addMenu(QStringLiteral("More"));
+        more->addAction(QStringLiteral("One"));
+        menu.addAction(QStringLiteral("Two"));
+        bool ok = true;
+        for (QMenu* m : { &menu, more }) {
+            m->popup(QPoint(20, 20));
+            const QImage shot = m->grab().toImage();
+            ok &= m->isVisible() && shot.pixelColor(0, 0).alpha() == 0 && shot.pixelColor(shot.width() - 1, shot.height() - 1).alpha() == 0 && shot.pixelColor(shot.width() / 2, 3).alpha() == 255;
+            m->close();
+        }
+        check(ok, "the corners of menus are transparent");
     }
 
     // The history: any step, back and forth

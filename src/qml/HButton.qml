@@ -40,7 +40,8 @@ T.Button {
         }
     }
     background: Rectangle {
-        radius: 7
+        radius: Looks.glass ? height / 2 : 7
+        GlassSheen { visible: Looks.glass && !control.flat }
         color: control.primary ? (control.down ? Qt.darker(Theme.accent, 1.12) : control.hovered ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
              : control.flat ? (control.down ? Theme.controlHover : control.hovered ? Theme.hover : "transparent")
              : control.checked ? Theme.accentSoft

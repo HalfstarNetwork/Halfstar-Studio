@@ -108,7 +108,7 @@ Rectangle {
                 Layout.leftMargin: 6
                 implicitWidth: 108
                 implicitHeight: 30
-                radius: 7
+                radius: Looks.glass ? height / 2 : 7
                 color: Theme.field
                 border.width: 1
                 border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12)

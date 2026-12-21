@@ -16,6 +16,7 @@ namespace halfstar {
 
 static Look fromSpec(const StyleSpec& s) {
     Look l;
+    l.glass = s.glass;
     l.name = s.name;
     l.knob = s.knob;
     l.fader = s.fader;
@@ -35,6 +36,7 @@ static Look builtIn(const QString& name) {
     Look l;
     l.name = name;
     if (name == QStringLiteral("Analog")) l.knob = l.fader = l.slider = QStringLiteral("analog");
+    l.glass = name == QStringLiteral("Glass");
     return l;
 }
 
@@ -46,6 +48,7 @@ LookManager::LookManager(QObject* parent) : QObject(parent), m_engine(new QQmlEn
 QString LookManager::stylesDir() { return App::userDir() + QStringLiteral("/Styles"); }
 QString LookManager::current() const { return Theme::look().name; }
 QString LookManager::slider() const { return Theme::look().slider; }
+bool LookManager::glass() const { return Theme::look().glass; }
 
 bool LookManager::loadFile(const QString& file, StyleSpec& out, QString* err) const {
     QQmlComponent comp(m_engine, QUrl::fromLocalFile(file), QQmlComponent::PreferSynchronous);
@@ -63,6 +66,7 @@ bool LookManager::loadFile(const QString& file, StyleSpec& out, QString* err) co
     out.accent = spec->accent; out.window = spec->window; out.panel = spec->panel; out.panelAlt = spec->panelAlt;
     out.field = spec->field; out.border = spec->border; out.text = spec->text; out.textDim = spec->textDim;
     out.control = spec->control; out.menu = spec->menu;
+    out.glass = spec->glass;
     delete obj;
     return true;
 }
@@ -71,6 +75,7 @@ void LookManager::reload() {
     m_styles = {
         QVariantMap { { "name", "Modern" }, { "description", "Flat controls, clean and quiet." }, { "file", "" }, { "builtIn", true } },
         QVariantMap { { "name", "Analog" }, { "description", "Metal knobs and console faders, like real studio gear." }, { "file", "" }, { "builtIn", true } },
+        QVariantMap { { "name", "Glass" }, { "description", "Rounder controls and translucent menus, like macOS 26." }, { "file", "" }, { "builtIn", true } },
     };
     QDir().mkpath(stylesDir());
     for (const QFileInfo& fi : QDir(stylesDir()).entryInfoList({ "*.qml" }, QDir::Files, QDir::Name)) {
