@@ -69,6 +69,12 @@ MainWindow::MainWindow() {
     connect(m_titleBar, &TitleBar::searchRequested, this, &MainWindow::showCommandPalette);
     connect(m_titleBar, &TitleBar::settingsRequested, this, &MainWindow::showSettings);
     connect(m_titleBar, &TitleBar::homeRequested, this, &MainWindow::showHome);
+    connect(m_titleBar, &TitleBar::newProjectRequested, this, [this] { showHome(); m_home->showNewProject(); });
+    connect(m_titleBar, &TitleBar::projectInfoRequested, this, &MainWindow::showProjectInfo);
+    connect(m_titleBar, &TitleBar::openProjectRequested, this, [this](const QString& path) {
+        if (path == App::get().projectPath() || !maybeSave()) return;
+        openFile(path);
+    });
 
     buildDocks();
     buildMenus();
@@ -76,7 +82,10 @@ MainWindow::MainWindow() {
     auto& a = App::get();
     connect(&a, &App::titleChanged, this, &MainWindow::updateTitle);
     connect(this, &MainWindow::firstShown, this, [this] {
-        if (QSettings().value("ui/showHome", true).toBool() && App::get().projectPath().isEmpty()) showHome();
+        const QString last = QSettings().value("project/last").toString();
+        if (App::get().projectPath().isEmpty() && QSettings().value("ui/reopenLast", false).toBool() && QFileInfo::exists(last))
+            openFile(last);
+        else if (QSettings().value("ui/showHome", true).toBool() && App::get().projectPath().isEmpty()) showHome();
         SponsorDialog::showIfNeeded(this);
     });
     connect(&a, &App::statusMessage, this, [this](const QString& m) { statusBar()->showMessage(m, 8000); });
@@ -403,6 +412,7 @@ bool MainWindow::openFile(const QString& path) {
         QMessageBox::warning(this, QStringLiteral("Open"), QStringLiteral("Could not open the project:\n%1").arg(err));
         return false;
     }
+    QSettings().setValue("project/last", path);
     statusBar()->showMessage(QStringLiteral("Opened %1").arg(QFileInfo(path).fileName()), 5000);
     return true;
 }

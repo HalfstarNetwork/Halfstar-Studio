@@ -19,6 +19,7 @@ class HomePage : public QWidget {
 public:
     explicit HomePage(QWidget* parent = nullptr);
     void reload();
+    void showNewProject();
 
 signals:
     void openRequested(const QString& path);
@@ -38,6 +39,7 @@ private:
     QLabel* m_empty;
     QPushButton* m_close;
     QStackedWidget* m_pages;
+    QListWidget* m_nav = nullptr;
 };
 
 // Name, tags, tempo, key and notes of a project (current or on disk)

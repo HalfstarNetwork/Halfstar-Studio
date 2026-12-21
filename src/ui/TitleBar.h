@@ -23,6 +23,9 @@ signals:
     void searchRequested();
     void settingsRequested();
     void homeRequested();
+    void newProjectRequested();
+    void projectInfoRequested();
+    void openProjectRequested(const QString& path);
 
 protected:
     void mousePressEvent(QMouseEvent*) override;
@@ -33,7 +36,7 @@ private:
     void updateMaximizeButton();
     QWidget* m_window;
     QMenuBar* m_menu;
-    QLabel* m_title;
+    QToolButton* m_project;
     QToolButton* m_play;
     QToolButton* m_rec;
     QToolButton* m_metro;

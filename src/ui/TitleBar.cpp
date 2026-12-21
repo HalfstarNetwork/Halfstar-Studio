@@ -13,17 +13,21 @@
 #include <QMouseEvent>
 #include <QToolButton>
 #include <QWindow>
+#include <QMenu>
+#include <QDir>
+#include "core/ProjectStore.h"
 
 namespace halfstar {
 
-static QToolButton* flatButton(Icons::Id icon, const QString& tip, QWidget* parent, bool checkable = false) {
+// Big, clearly visible title-bar buttons (IntelliJ new UI)
+static QToolButton* flatButton(Icons::Id icon, const QString& tip, QWidget* parent, bool checkable = false, bool transport = false) {
     auto* b = new QToolButton(parent);
     b->setIcon(Icons::get(icon));
-    b->setIconSize(QSize(14, 14));
+    b->setIconSize(QSize(16, 16));
     b->setToolTip(tip);
     b->setCheckable(checkable);
-    b->setFixedSize(28, 26);
-    b->setProperty("flat", true);
+    b->setFixedSize(transport ? 36 : 34, 30);
+    b->setProperty(transport ? "transport" : "titleIcon", true);
     b->setFocusPolicy(Qt::NoFocus);
     return b;
 }
@@ -31,7 +35,7 @@ static QToolButton* flatButton(Icons::Id icon, const QString& tip, QWidget* pare
 TitleBar::TitleBar(QWidget* window) : QWidget(window), m_window(window) {
     setObjectName("titleBar");
     setAttribute(Qt::WA_StyledBackground);
-    setFixedHeight(40);
+    setFixedHeight(46);
     auto& a = App::get();
     auto* l = new QHBoxLayout(this);
     l->setContentsMargins(10, 0, 0, 0);
@@ -41,8 +45,8 @@ TitleBar::TitleBar(QWidget* window) : QWidget(window), m_window(window) {
     auto* logo = new QToolButton(this);
     logo->setIcon(QIcon(QStringLiteral(":/icons/halfstar.png")));
     logo->setIconSize(QSize(20, 20));
-    logo->setFixedSize(30, 30);
-    logo->setProperty("flat", true);
+    logo->setFixedSize(34, 32);
+    logo->setProperty("titleIcon", true);
     logo->setToolTip(QStringLiteral("Projects (Ctrl+Shift+O)"));
     logo->setFocusPolicy(Qt::NoFocus);
     connect(logo, &QToolButton::clicked, this, &TitleBar::homeRequested);
@@ -51,48 +55,83 @@ TitleBar::TitleBar(QWidget* window) : QWidget(window), m_window(window) {
     m_menu = new QMenuBar(this);
     m_menu->setNativeMenuBar(false);
     l->addWidget(m_menu);
-    l->addSpacing(8);
-    m_title = new QLabel(this);
-    m_title->setObjectName("projectTitle");
-    l->addWidget(m_title);
+    l->addSpacing(6);
+    auto* sep = new QFrame(this);
+    sep->setProperty("vline", true);
+    sep->setFixedHeight(20);
+    l->addWidget(sep);
+    l->addSpacing(6);
+
+    // Project widget: name of the open project; click for recent projects
+    m_project = new QToolButton(this);
+    m_project->setObjectName("projectWidget");
+    m_project->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_project->setLayoutDirection(Qt::RightToLeft);   // chevron on the right
+    m_project->setIcon(Icons::get(Icons::Id::Down));
+    m_project->setIconSize(QSize(11, 11));
+    m_project->setPopupMode(QToolButton::InstantPopup);
+    m_project->setFocusPolicy(Qt::NoFocus);
+    m_project->setToolTip(QStringLiteral("Recent projects"));
+    auto* projectMenu = new QMenu(m_project);
+    connect(projectMenu, &QMenu::aboutToShow, this, [this, projectMenu] {
+        projectMenu->clear();
+        projectMenu->setLayoutDirection(Qt::LeftToRight);
+        const auto list = ProjectStore::listProjects();
+        int n = 0;
+        for (const auto& info : list) {
+            if (n++ == 8) break;
+            const QString path = info.path;
+            auto* act = projectMenu->addAction(info.title, this, [this, path] { emit openProjectRequested(path); });
+            act->setToolTip(QDir::toNativeSeparators(path));
+        }
+        if (list.isEmpty()) projectMenu->addAction(QStringLiteral("No recent projects"))->setEnabled(false);
+        projectMenu->addSeparator();
+        projectMenu->addAction(QStringLiteral("New project…"), this, &TitleBar::newProjectRequested);
+        projectMenu->addAction(QStringLiteral("All projects…"), this, &TitleBar::homeRequested);
+        projectMenu->addAction(QStringLiteral("Project info…"), this, &TitleBar::projectInfoRequested);
+    });
+    m_project->setMenu(projectMenu);
+    l->addWidget(m_project);
     l->addStretch(1);
 
     // Transport (centered)
     auto* transport = new QFrame(this);
     transport->setObjectName("transport");
     auto* tl = new QHBoxLayout(transport);
-    tl->setContentsMargins(4, 1, 8, 1);
-    tl->setSpacing(2);
-    auto* stop = flatButton(Icons::Id::Stop, QStringLiteral("Stop — press twice to go back to the start"), transport);
-    m_play = flatButton(Icons::Id::Play, QStringLiteral("Play / Pause (Space)"), transport, true);
-    m_rec = flatButton(Icons::Id::Record, QStringLiteral("Arm recording on the selected audio track"), transport, true);
+    tl->setContentsMargins(0, 0, 0, 0);
+    tl->setSpacing(4);
+    auto* stop = flatButton(Icons::Id::Stop, QStringLiteral("Stop — press twice to go back to the start"), transport, false, true);
+    m_play = flatButton(Icons::Id::Play, QStringLiteral("Play / Pause (Space)"), transport, true, true);
+    m_rec = flatButton(Icons::Id::Record, QStringLiteral("Arm recording on the selected audio track"), transport, true, true);
+    m_rec->setObjectName("recordButton");
     tl->addWidget(stop);
     tl->addWidget(m_play);
     tl->addWidget(m_rec);
     m_position = new QLabel(transport);
     m_position->setObjectName("timeDisplay");
-    m_position->setFont(Theme::monoFont(9.5, QFont::Medium));
-    m_position->setMinimumWidth(92);
-    m_position->setFixedHeight(24);
+    m_position->setFont(Theme::monoFont(10, QFont::Medium));
+    m_position->setMinimumWidth(104);
+    m_position->setFixedHeight(30);
     m_position->setAlignment(Qt::AlignCenter);
     m_position->setToolTip(QStringLiteral("Position: bar . beat . step"));
-    tl->addSpacing(6);
+    tl->addSpacing(8);
     tl->addWidget(m_position);
     m_bpm = new QDoubleSpinBox(transport);
     m_bpm->setRange(20, 400);
     m_bpm->setDecimals(1);
     m_bpm->setSuffix(QStringLiteral(" BPM"));
-    m_bpm->setFixedSize(84, 24);
+    m_bpm->setFixedSize(96, 30);
     m_bpm->setFocusPolicy(Qt::ClickFocus);
     m_bpm->setAlignment(Qt::AlignCenter);
     m_bpm->setToolTip(QStringLiteral("Tempo — scroll or type. Hip-hop ≈ 90, house ≈ 124, techno ≈ 130, trap ≈ 140"));
     tl->addWidget(m_bpm);
-    m_loop = flatButton(Icons::Id::Loop, QStringLiteral("Loop the section"), transport, true);
-    m_metro = flatButton(Icons::Id::Metronome, QStringLiteral("Metronome"), transport, true);
+    m_loop = flatButton(Icons::Id::Loop, QStringLiteral("Loop the section"), transport, true, true);
+    m_metro = flatButton(Icons::Id::Metronome, QStringLiteral("Metronome"), transport, true, true);
+    tl->addSpacing(8);
     tl->addWidget(m_loop);
     tl->addWidget(m_metro);
     auto* meter = new Meter(transport, Qt::Horizontal);
-    meter->setFixedSize(56, 7);
+    meter->setFixedSize(60, 8);
     meter->setToolTip(QStringLiteral("Master level"));
     tl->addSpacing(4);
     meter->setSource([](int c) { return App::get().engine().trackPeak(MASTER_ID, c); });
@@ -106,7 +145,7 @@ TitleBar::TitleBar(QWidget* window) : QWidget(window), m_window(window) {
     connect(gear, &QToolButton::clicked, this, &TitleBar::settingsRequested);
     l->addWidget(search);
     l->addWidget(gear);
-    l->addSpacing(6);
+    l->addSpacing(8);
 
     // Window buttons
     auto caption = [this, l](Icons::Id icon, const QString& tip) {
@@ -116,7 +155,7 @@ TitleBar::TitleBar(QWidget* window) : QWidget(window), m_window(window) {
         b->setToolTip(tip);
         b->setProperty("caption", true);
         b->setFocusPolicy(Qt::NoFocus);
-        b->setFixedSize(46, 40);
+        b->setFixedSize(46, 46);
         l->addWidget(b);
         return b;
     };
@@ -182,7 +221,7 @@ void TitleBar::refreshTransport() {
     if (!m_bpm->hasFocus()) m_bpm->setValue(a.project().bpm);
 }
 
-void TitleBar::setProjectTitle(const QString& title) { m_title->setText(title); }
+void TitleBar::setProjectTitle(const QString& title) { m_project->setText(title); }
 
 void TitleBar::updateMaximizeButton() {
     const bool max = m_window->isMaximized();

@@ -185,7 +185,7 @@ HomePage::HomePage(QWidget* parent) : QWidget(parent) {
     brand->addLayout(brandText, 1);
     sl->addLayout(brand);
     sl->addSpacing(18);
-    auto* nav = new QListWidget(side);
+    auto* nav = m_nav = new QListWidget(side);
     nav->setObjectName("homeNav");
     nav->addItem(new QListWidgetItem(Icons::get(Icons::Id::Folder), QStringLiteral("Projects")));
     nav->addItem(new QListWidgetItem(Icons::get(Icons::Id::Plus), QStringLiteral("New project")));
@@ -338,6 +338,8 @@ HomePage::HomePage(QWidget* parent) : QWidget(parent) {
     });
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
 }
+
+void HomePage::showNewProject() { m_nav->setCurrentRow(1); }
 
 void HomePage::paintEvent(QPaintEvent*) {
     QPainter p(this);
