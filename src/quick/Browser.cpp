@@ -20,7 +20,10 @@ namespace halfstar {
 BrowserModel::BrowserModel(QObject* parent) : QAbstractListModel(parent) {
     buildPlaces();
     buildPlugins({});
-    // Start in the first sound library
+    // Start where the user was last time, otherwise in the first sound library
+    const QString last = QSettings().value("browser/lastPlace").toString();
+    for (int i = 0; i < m_places.size(); ++i)
+        if (!last.isEmpty() && m_places[i].toMap().value("path").toString() == last) { choosePlace(i); return; }
     for (int i = 0; i < m_places.size(); ++i)
         if (!m_places[i].toMap().value("path").toString().isEmpty()) { choosePlace(i); break; }
 }
@@ -66,6 +69,7 @@ void BrowserModel::choosePlace(int index) {
             if (m_places[i].toMap().value("path").toString() == path) index = i;
     }
     m_place = index;
+    QSettings().setValue("browser/lastPlace", path);
     emit placeChanged();
     setRoot(path);
 }

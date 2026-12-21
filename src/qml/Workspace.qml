@@ -72,7 +72,32 @@ Item {
         browserVisible = true
         syncKeys()
     }
-    Component.onCompleted: resetLayout()
+    // The layout (open editor tabs, current tab, Browser) is kept between sessions
+    property bool restoring: true
+    function saveLayout() {
+        if (restoring || Studio.automation) return
+        const keys = []
+        for (let i = 0; i < tabs.count; ++i) if (!tabs.get(i).key.startsWith("instrument-")) keys.push(tabs.get(i).key)
+        Prefs.setValue("layout/tabs", keys.join(","))
+        Prefs.setValue("layout/current", tabs.count && current >= 0 && current < tabs.count ? tabs.get(current).key : "")
+        Prefs.setValue("layout/browser", browserVisible)
+    }
+    Component.onCompleted: {
+        const saved = String(Prefs.value("layout/tabs", ""))
+        const keys = saved.split(",").filter(k => panelInfo[k] !== undefined)
+        if (keys.length === 0 || Studio.automation) resetLayout()
+        else {
+            for (const k of keys) tabs.append({ key: k, title: panelInfo[k].title, icon: panelInfo[k].icon, trackId: 0 })
+            current = Math.max(0, indexOf(String(Prefs.value("layout/current", ""))))
+            const b = Prefs.value("layout/browser", true)
+            browserVisible = b === true || b === "true"
+            syncKeys()
+        }
+        restoring = false
+    }
+    onCurrentChanged: saveLayout()
+    onOpenKeysChanged: saveLayout()
+    onBrowserVisibleChanged: saveLayout()
 
     Connections {
         target: Studio
