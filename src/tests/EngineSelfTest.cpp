@@ -3,7 +3,9 @@
 #include "EngineSelfTest.h"
 #include "core/App.h"
 #include "core/Automation.h"
+#include "core/ClipEditing.h"
 #include "core/ProjectStore.h"
+#include "core/Takes.h"
 
 #include <QFile>
 #include <QTemporaryDir>
@@ -250,6 +252,37 @@ int runEngineSelfTest() {
         Project back;
         back.fromJson(p.toJson());
         b.check(back.patterns.front().notes[1].chance == 0.5f && back.patterns.front().notes[0].chance == 1.f, "chances are saved");
+    }
+    // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
+    {
+        Project& p = b.fresh();
+        p.loopStart = TICKS_PER_BAR;
+        p.loopEnd = 2 * TICKS_PER_BAR;
+        const int track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+        p.track(track)->volume = Bench::unity();
+        const QString file = b.sound(QStringLiteral("takes.wav"), 48000 + 3 * 96000 + 5000, [](int i) { return i < 48000 ? 0.1f : 0.1f * float(2 + (i - 48000) / 96000); });
+        const double ticks = (48000 + 3 * 96000 + 5000) * (120.0 * PPQ / (60.0 * RATE));
+        const int id = takes::place(p, track, { file, TICKS_PER_BAR + TICKS_PER_BAR / 2, ticks, p.loopStart, p.loopEnd, 4 });
+        const auto clip = [&]() -> Clip& { return *p.clip(id); };
+        b.check(clip().takes == 4 && clip().take == 3 && clip().start == p.loopStart && clip().length == TICKS_PER_BAR, "each pass of a loop is a take");
+        const auto heard = [&](double from, double to) {
+            const Stereo x = b.play(96000);
+            return level(x, size_t(from * 96000), size_t(to * 96000));
+        };
+        const auto play = [&](double from, double to) { p.looping = true; return heard(from, to); };
+        bool ok = true;
+        for (int i = 3; i >= 0; --i) { takes::choose(clip(), i); ok &= std::abs(play(0.6, 0.9) - 0.1f * float(i + 1)) < 1e-3f; }
+        b.check(ok, "choosing a take plays it");
+        b.check(play(0.1, 0.45) < 1e-4f, "nothing before the first pass began");
+        takes::choose(clip(), 1);
+        const int right = clips::split(p, id, p.loopStart + TICKS_PER_BAR / 2);
+        takes::choose(*p.clip(right), 2);
+        b.check(std::abs(play(0.1, 0.45) - 0.2f) < 1e-3f && std::abs(play(0.6, 0.9) - 0.3f) < 1e-3f, "a cut clip takes the best of each pass");
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.clips.back().takes == 4 && back.clips.back().take == 2 && back.clips.back().offset == p.clip(right)->offset, "takes are saved");
+        const int once = takes::place(p, track, { file, 10, 5000, 0, TICKS_PER_BAR, 0 });
+        b.check(p.clip(once)->takes == 1 && p.clip(once)->start == 10 && p.clip(once)->length == 5000, "a recording without a loop is one clip");
     }
     // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
     {

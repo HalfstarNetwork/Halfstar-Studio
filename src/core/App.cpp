@@ -36,6 +36,11 @@ void App::destroy() {
 
 App::App() {
     m_engine = std::make_unique<AudioEngine>(m_project);
+    connect(m_engine.get(), &AudioEngine::recordingFinished, this, [this](int clip) {
+        notifyChanged(true);
+        selectClip(clip);
+        commit(QStringLiteral("Record"));
+    });
     auto* t = new QTimer(this);
     connect(t, &QTimer::timeout, this, &App::autosaveTick);
     t->start(30 * 1000);

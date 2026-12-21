@@ -16,7 +16,7 @@ struct Sample {
     double seconds() const { return sampleRate > 0 ? frames() / double(sampleRate) : 0; }
     // Small waveform for display (peak per bucket)
     std::vector<float> peaks;
-    void computePeaks(int buckets = 2048);
+    void computePeaks();
 };
 using SamplePtr = std::shared_ptr<const Sample>;
 

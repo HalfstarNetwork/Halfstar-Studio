@@ -118,6 +118,8 @@ struct Clip {
     float gain = 1.f;
     float pitch = 0.f;      // semitones
     int fadeIn = 0, fadeOut = 0; // ticks
+    // Recorded over a loop (core/Takes.h): the passes follow each other in the file, takeLength ticks apart
+    int takes = 1, take = 0, takeLength = 0;
     // Automation
     QString paramId;
     std::vector<AutoPoint> points;

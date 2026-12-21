@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 #include "core/PluginManager.h"
+#include "core/Takes.h"
 #include <limits>
 
 #include "miniaudio.h"
@@ -43,6 +44,41 @@ AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m
 
 AudioEngine::~AudioEngine() { shutdown(); }
 
+static QStringList deviceNames(bool capture) {
+    QStringList list;
+    ma_context ctx;
+    if (ma_context_init(nullptr, 0, nullptr, &ctx) != MA_SUCCESS) return list;
+    ma_device_info *outs = nullptr, *ins = nullptr;
+    ma_uint32 outCount = 0, inCount = 0;
+    if (ma_context_get_devices(&ctx, &outs, &outCount, &ins, &inCount) == MA_SUCCESS)
+        for (ma_uint32 i = 0; i < (capture ? inCount : outCount); ++i) list << QString::fromUtf8((capture ? ins : outs)[i].name);
+    ma_context_uninit(&ctx);
+    return list;
+}
+
+// The device chosen in the settings; false: it is not there (or none was chosen), use the default one
+static bool findDevice(const QString& name, bool capture, ma_device_id* id) {
+    ma_context ctx;
+    if (name.isEmpty() || ma_context_init(nullptr, 0, nullptr, &ctx) != MA_SUCCESS) return false;
+    ma_device_info *outs = nullptr, *ins = nullptr;
+    ma_uint32 outCount = 0, inCount = 0;
+    bool found = false;
+    if (ma_context_get_devices(&ctx, &outs, &outCount, &ins, &inCount) == MA_SUCCESS)
+        for (ma_uint32 i = 0; i < (capture ? inCount : outCount) && !found; ++i)
+            if (const auto& d = (capture ? ins : outs)[i]; QString::fromUtf8(d.name) == name) { *id = d.id; found = true; }
+    ma_context_uninit(&ctx);
+    return found;
+}
+
+QStringList AudioEngine::outputDevices() { return deviceNames(false); }
+QStringList AudioEngine::inputDevices() { return deviceNames(true); }
+
+void AudioEngine::inputChanged() {
+    if (!m_recordArmed || m_recording) return;
+    closeCapture();
+    openCapture();
+}
+
 bool AudioEngine::start(QString* error) {
     if (m_device) return true;
     // Output only. Full-duplex devices are avoided on purpose: opening output and
@@ -54,17 +90,8 @@ bool AudioEngine::start(QString* error) {
     const ma_uint32 rate = ma_uint32(settings.value("audio/rate", 48000).toInt());
 
     // Look up the chosen output device by name (empty = system default)
-    ma_context ctx;
-    bool haveCtx = !wanted.isEmpty() && ma_context_init(nullptr, 0, nullptr, &ctx) == MA_SUCCESS;
     ma_device_id chosenId {};
-    bool haveId = false;
-    if (haveCtx) {
-        ma_device_info* infos = nullptr;
-        ma_uint32 count = 0;
-        if (ma_context_get_devices(&ctx, &infos, &count, nullptr, nullptr) == MA_SUCCESS)
-            for (ma_uint32 i = 0; i < count; ++i)
-                if (QString::fromUtf8(infos[i].name) == wanted) { chosenId = infos[i].id; haveId = true; break; }
-    }
+    const bool haveId = findDevice(wanted, false, &chosenId);
 
     m_device = new ma_device;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
@@ -82,11 +109,8 @@ bool AudioEngine::start(QString* error) {
         SampleCache::instance().setSampleRate(m_sr);
         m_syncedVersion = 0;
         syncRuntime();
-        if (haveCtx) ma_context_uninit(&ctx);
         if (ma_device_start(m_device) == MA_SUCCESS) return true;
         ma_device_uninit(m_device);
-    } else if (haveCtx) {
-        ma_context_uninit(&ctx);
     }
     delete m_device;
     m_device = nullptr;
@@ -100,6 +124,8 @@ bool AudioEngine::openCapture() {
     if (m_captureDevice) return true;
     m_captureDevice = new ma_device;
     ma_device_config cfg = ma_device_config_init(ma_device_type_capture);
+    ma_device_id chosenId {};
+    if (findDevice(QSettings().value("audio/input").toString(), true, &chosenId)) cfg.capture.pDeviceID = &chosenId;
     cfg.capture.format = ma_format_f32;
     cfg.capture.channels = 2;
     cfg.sampleRate = ma_uint32(m_sr);
@@ -121,18 +147,6 @@ void AudioEngine::closeCapture() {
     delete m_captureDevice;
     m_captureDevice = nullptr;
     m_inputPeak = 0.f;
-}
-
-QStringList AudioEngine::outputDevices() {
-    QStringList list;
-    ma_context ctx;
-    if (ma_context_init(nullptr, 0, nullptr, &ctx) != MA_SUCCESS) return list;
-    ma_device_info* infos = nullptr;
-    ma_uint32 count = 0;
-    if (ma_context_get_devices(&ctx, &infos, &count, nullptr, nullptr) == MA_SUCCESS)
-        for (ma_uint32 i = 0; i < count; ++i) list << QString::fromUtf8(infos[i].name);
-    ma_context_uninit(&ctx);
-    return list;
 }
 
 bool AudioEngine::restart(QString* error) {
@@ -178,6 +192,9 @@ void AudioEngine::play() {
         m_recL.clear(); m_recR.clear();
         m_recL.reserve(size_t(m_sr * 60)); m_recR.reserve(size_t(m_sr * 60));
         m_recordStartTick = m_position.load();
+        m_recordFrom = m_project.loopStart;
+        m_recordTo = std::max(m_project.loopStart + TICKS_PER_BAR, m_project.loopEnd);
+        m_recordWraps = 0;
         if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.bpm * 4);
         else m_recording = true;
     }
@@ -239,15 +256,28 @@ void AudioEngine::finishRecording() {
         std::lock_guard r(m_recMutex);
         L.swap(m_recL); R.swap(m_recR);
     }
+    double bpm;
+    { auto g = m_project.lock(); bpm = m_project.bpm; }
+    const double ticksPerSample = bpm * PPQ / (60.0 * m_sr);
     // The singer follows what comes out of the speakers, which is late, and the microphone adds
-    // its own delay: without them the take falls where it was sung
-    const size_t late = std::min(L.size(), size_t(recordingDelay()));
-    L.erase(L.begin(), L.begin() + long(late));
-    R.erase(R.begin(), R.begin() + long(late));
+    // its own delay: without them the take falls where it was sung. The clip then starts on a
+    // whole tick, to the sample.
+    const double startTick = std::ceil(m_recordStartTick - 1e-6);
+    const size_t late = std::min(L.size(), size_t(recordingDelay() + std::lround(std::max(0.0, startTick - m_recordStartTick) / ticksPerSample)));
+    L.erase(L.begin(), L.begin() + std::ptrdiff_t(late));
+    R.erase(R.begin(), R.begin() + std::ptrdiff_t(late));
     if (L.size() < size_t(m_sr * 0.2f)) return;
+    // One microphone on a stereo sound card is heard on one side only: put it in the middle
+    const auto power = [](const std::vector<float>& x) { double sum = 0; for (const float v : x) sum += double(v) * v; return sum; };
+    if (const double l = power(L), r = power(R); std::min(l, r) < std::max(l, r) * 1e-5) (l > r ? R : L) = l > r ? L : R;
+
     const QString path = recordingsDir() + "/" +
         QStringLiteral("Vocal %1.wav").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss"));
-    if (!SampleCache::writeWav(path, L.data(), R.data(), int(L.size()), int(m_sr), 24)) return;
+    QString error;
+    if (!SampleCache::writeWav(path, L.data(), R.data(), int(L.size()), int(m_sr), 24, &error)) {
+        emit recordingFailed(error);
+        return;
+    }
     int clipId = 0;
     {
         auto g = m_project.lock();
@@ -256,18 +286,7 @@ void AudioEngine::finishRecording() {
             Track& nt = m_project.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Vocals"));
             m_recordTrack = nt.id;
         }
-        Clip c;
-        c.id = clipId = m_project.newId();
-        c.type = ClipType::Audio;
-        c.track = m_recordTrack;
-        c.start = int(m_recordStartTick);
-        const double seconds = L.size() / double(m_sr);
-        c.length = std::max(1, int(seconds * m_project.bpm / 60.0 * PPQ));
-        c.audioPath = path;
-        c.tempoSync = false;
-        c.sourceBpm = m_project.bpm;
-        m_project.clips.push_back(c);
-        ++m_project.structureVersion;
+        clipId = takes::place(m_project, m_recordTrack, { path, int(startTick), double(L.size()) * ticksPerSample, m_recordFrom, m_recordTo, m_recordWraps.load() });
     }
     syncRuntime();
     emit recordingFinished(clipId);
@@ -668,6 +687,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             std::map<int, std::vector<NoteEvent>> first;
             for (auto& [id, rt] : m_instruments) { first[id] = std::move(rt->events); rt->events.clear(); }
             ++m_pass;
+            if (m_recording) ++m_recordWraps;
             const double t1b = start + (n - split) * tps;
             collectEvents(start, t1b, n - split, tps);
             for (auto& [id, rt] : m_instruments) {

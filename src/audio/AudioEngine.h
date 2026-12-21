@@ -34,6 +34,8 @@ public:
     bool start(QString* error = nullptr);
     // Output device choice (saved in settings under audio/device and audio/buffer)
     static QStringList outputDevices();
+    static QStringList inputDevices();      // microphone: audio/input
+    void inputChanged();                    // the setting changed: opens the other one if recording is armed
     bool restart(QString* error = nullptr);
     int bufferSize() const { return m_bufferSize; }
     double latencyMs() const { return m_sr > 0 ? 1000.0 * m_bufferSize / m_sr : 0.0; }
@@ -131,6 +133,7 @@ public:
 
 signals:
     void recordingFinished(int clipId);
+    void recordingFailed(const QString& error);     // the file could not be written
     void transportChanged();
 
 private:
@@ -250,6 +253,8 @@ private:
     int m_recordTrack = 0;
     std::atomic<bool> m_recording { false };
     double m_recordStartTick = 0;
+    int m_recordFrom = 0, m_recordTo = 0;   // loop section when it began
+    std::atomic<int> m_recordWraps { 0 };
     std::mutex m_recMutex;
     std::vector<float> m_recL, m_recR;
     std::atomic<float> m_inputPeak { 0.f };

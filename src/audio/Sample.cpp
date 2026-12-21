@@ -11,7 +11,9 @@
 
 namespace halfstar {
 
-void Sample::computePeaks(int buckets) {
+void Sample::computePeaks() {
+    // Fine enough to stay sharp when zoomed in, also on a long recording
+    const int buckets = std::clamp(frames() / 256, 2048, 1 << 18);
     peaks.assign(size_t(buckets), 0.f);
     const int n = frames();
     if (n == 0) return;
