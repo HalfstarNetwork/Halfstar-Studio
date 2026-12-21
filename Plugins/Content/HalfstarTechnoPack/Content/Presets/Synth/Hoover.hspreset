@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Hoover",
+    "type": "Lead",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 0.0,
+        "Osc 2 tune": -12.0,
+        "Osc 2 mix": 0.8,
+        "Detune": 32.0,
+        "Unison": 7.0,
+        "Width": 1.0,
+        "Sub": 0.2,
+        "Cutoff": 7000.0,
+        "Env amount": 0.0,
+        "Attack": 0.02,
+        "Decay": 1.0,
+        "Sustain": 0.9,
+        "Release": 0.25,
+        "Mono": 1.0,
+        "Glide": 0.09
+    }
+}

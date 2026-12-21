@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Console",
+    "name": "Hard kick",
+    "type": "Effect",
+    "values": {
+        "Drive": 0.7,
+        "Output": 0.55
+    }
+}

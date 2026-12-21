@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "FM",
+    "name": "Rumble sub",
+    "type": "Bass",
+    "values": {
+        "Algorithm": 0.0,
+        "Level 2": 0.15,
+        "Decay 2": 0.2,
+        "Level 3": 0.0,
+        "Level 4": 0.0,
+        "Cutoff": 260.0,
+        "Decay": 0.5,
+        "Sustain": 0.6,
+        "Release": 0.08,
+        "Mono": 1.0,
+        "Detune": 0.0,
+        "Drive": 0.3,
+        "Volume": 0.85
+    }
+}

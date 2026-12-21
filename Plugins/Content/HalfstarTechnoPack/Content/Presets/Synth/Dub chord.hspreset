@@ -1,0 +1,22 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Dub chord",
+    "type": "Keys",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 1.0,
+        "Osc 2 tune": 7.0,
+        "Osc 2 mix": 0.6,
+        "Detune": 8.0,
+        "Unison": 2.0,
+        "Cutoff": 450.0,
+        "Resonance": 0.45,
+        "Env amount": 0.4,
+        "F. decay": 0.25,
+        "F. sustain": 0.0,
+        "Decay": 0.4,
+        "Sustain": 0.0,
+        "Release": 0.35
+    }
+}

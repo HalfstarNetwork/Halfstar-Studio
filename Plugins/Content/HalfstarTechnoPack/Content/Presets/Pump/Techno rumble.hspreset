@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Pump",
+    "name": "Techno rumble",
+    "type": "Effect",
+    "values": {
+        "Amount": 1.0,
+        "Rate": 1.0,
+        "Release": 0.85,
+        "Curve": 0.7
+    }
+}

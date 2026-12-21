@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Space",
+    "name": "Warehouse",
+    "type": "Effect",
+    "values": {
+        "Size": 0.9,
+        "Freeze": 0.4,
+        "Brightness": 0.25,
+        "Detune": 0.2,
+        "Mix": 0.3
+    }
+}

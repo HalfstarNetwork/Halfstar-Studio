@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Warehouse drone",
+    "type": "Pad",
+    "values": {
+        "Model": 9.0,
+        "Tone": 0.4,
+        "Shape": 0.3,
+        "Morph": 0.4,
+        "Octave": -1.0,
+        "Attack": 1.5,
+        "Decay": 4.0,
+        "Sustain": 0.9,
+        "Release": 2.5,
+        "LFO > shape": 0.4,
+        "LFO rate": 0.12,
+        "Cutoff": 2200.0,
+        "Width": 0.9
+    }
+}

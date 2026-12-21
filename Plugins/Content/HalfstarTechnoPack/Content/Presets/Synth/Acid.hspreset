@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Synth",
+    "name": "Acid",
+    "type": "Bass",
+    "values": {
+        "Osc 1": 0.0,
+        "Osc 2": 1.0,
+        "Osc 2 mix": 0.0,
+        "Cutoff": 320.0,
+        "Resonance": 0.88,
+        "Env amount": 0.55,
+        "F. decay": 0.22,
+        "F. sustain": 0.0,
+        "Decay": 0.4,
+        "Sustain": 0.5,
+        "Release": 0.06,
+        "Mono": 1.0,
+        "Glide": 0.05
+    }
+}

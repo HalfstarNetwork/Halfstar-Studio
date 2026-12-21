@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Macro",
+    "name": "Metal stab",
+    "type": "Pluck",
+    "values": {
+        "Model": 2.0,
+        "Tone": 0.7,
+        "Shape": 0.4,
+        "Morph": 0.7,
+        "Env > shape": 0.5,
+        "Env decay": 0.15,
+        "Decay": 0.25,
+        "Sustain": 0.0,
+        "Release": 0.15,
+        "Cutoff": 6000.0
+    }
+}
