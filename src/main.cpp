@@ -18,6 +18,7 @@
 #include "quick/Controllers.h"
 #include "quick/SequencerView.h"
 #include "quick/ArrangementView.h"
+#include "quick/PianoRollView.h"
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QtQml>
@@ -252,6 +253,8 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
         qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");
         qmlRegisterType<halfstar::ArrangementView>("Halfstar.Core", 1, 0, "ArrangementView");
+        qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
+        qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         QQmlApplicationEngine engine;
         QWK::registerTypes(&engine);
         engine.addImageProvider(QStringLiteral("icons"), new halfstar::IconProvider);

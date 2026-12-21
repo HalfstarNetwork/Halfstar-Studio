@@ -43,6 +43,7 @@ set(HALFSTAR_SOURCES
     quick/CanvasItem.cpp
     quick/SequencerView.cpp
     quick/ArrangementView.cpp
+    quick/PianoRollView.cpp
 )
 
 if(WIN32)
