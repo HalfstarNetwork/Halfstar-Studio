@@ -39,7 +39,7 @@ Rectangle {
                 spacing: 2
                 RowLayout {
                     spacing: 10
-                    Image { source: "qrc:/icons/halfstar.png"; sourceSize: Qt.size(60, 60); Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
+                    Image { source: "qrc:/icons/halfstar.png"; sourceSize: Qt.size(126, 126); mipmap: true; Layout.preferredWidth: 42; Layout.preferredHeight: 42 }
                     ColumnLayout {
                         spacing: 0
                         Text { text: "Halfstar Studio"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize + 1; font.weight: Font.DemiBold; color: Theme.text }

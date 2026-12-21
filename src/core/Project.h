@@ -44,6 +44,8 @@ struct EffectSlot {
     EffectType type = EffectType::EQ;
     bool bypass = false;
     std::vector<float> params;
+    std::vector<float> other;   // settings to compare with (A/B), empty: none yet
+    bool onB = false;           // which of the two `params` holds
     QString pluginPath;
     QString pluginName;
     QByteArray pluginState;

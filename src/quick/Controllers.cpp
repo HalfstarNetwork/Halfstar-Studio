@@ -199,6 +199,12 @@ MixerController::MixerController(QObject* parent) : QObject(parent) {
         rebuild();
     });
     connect(&a, &App::projectChanged, this, &MixerController::rebuild);
+    // Another project has other tracks: the copy forgets which one drove it
+    connect(&a, &App::projectReplaced, this, [this] {
+        if (const int side = m_copied.uid ? sidechainParam(m_copied.type) : -1; side >= 0 && size_t(side) < m_copied.params.size()) m_copied.params[size_t(side)] = 0;
+        m_copied.other.clear();
+        m_copied.onB = false;
+    });
     connect(&a, &App::trackSelected, this, [this] { m_current = -1; rebuild(); });
     rebuild();
 }
@@ -247,6 +253,7 @@ void MixerController::rebuild() {
                                           { "type", int(e.type) },
                                           { "vst", e.type == EffectType::Vst3 },
                                           { "graph", EffectGraphItem::kindOf(int(e.type)) },
+                                          { "compared", !e.other.empty() }, { "onB", e.onB },
                                           { "kind", e.type == EffectType::Vst3 ? QString() : presets::kindFor(e.type) } };
                 if (e.uid == m_current) currentFound = true;
             }
@@ -294,6 +301,8 @@ QVariantMap MixerController::loudness() const {
     return { { "now", text(l.shortTerm) }, { "song", text(l.integrated) }, { "peak", text(l.truePeak) }, { "over", l.truePeak > 0.f } };
 }
 
+static QString titleOf(const EffectSlot& e) { return e.type == EffectType::Vst3 ? e.pluginName : effectName(e.type); }
+
 void MixerController::showAddEffectMenu() {
     QMenu menu;
     // Every native effect, from the enabled plugins
@@ -317,6 +326,7 @@ void MixerController::showAddEffectMenu() {
     }
     menu.setToolTipsVisible(true);
     menu.addSeparator();
+    if (m_copied.uid) menu.addAction(QStringLiteral("Paste %1").arg(titleOf(m_copied)), [this] { pasteEffect(); });
     menu.addAction(QStringLiteral("VST3 plugin…"), [this] {
         auto& a = App::get();
         QStringList names;
@@ -352,11 +362,25 @@ static void applyChain(const QString& name, const std::vector<EffectSlot>& effec
     if (!said.isEmpty()) emit a.statusMessage(said.trimmed());
 }
 
+// The settings of an effect as they were made: while the song plays, automation, LFOs and macros
+// move them on top of that. The project is locked by the caller
+static std::vector<float> restingParams(const Project& p, int trackId, const EffectSlot& e) {
+    std::vector<float> out = e.params;
+    const QString prefix = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
+    for (const auto& a : p.automated)
+        if (const int i = a.param.startsWith(prefix) ? a.param.mid(prefix.size()).toInt() : -1; i >= 0 && i < int(out.size()) && out[size_t(i)] == a.last) out[size_t(i)] = a.resting;
+    return out;
+}
+
 void MixerController::showChainMenu() {
     auto& a = App::get();
     a.engine().storePluginStates();
     std::vector<EffectSlot> own;
-    { auto g = a.project().lock(); if (const Track* t = a.project().track(a.selectedTrack())) own = t->effects; }
+    {
+        auto g = a.project().lock();
+        if (const Track* t = a.project().track(a.selectedTrack())) own = t->effects;
+        for (EffectSlot& e : own) e.params = restingParams(a.project(), a.selectedTrack(), e);
+    }
     QMenu menu;
     QMap<QString, QMenu*> types;
     const auto all = chains::list();
@@ -416,6 +440,123 @@ void MixerController::moveEffect(int uid, int delta) {
     }
     a.notifyChanged(true);
     a.commit(QStringLiteral("Move effect"));
+}
+
+void MixerController::placeEffect(int uid, int before) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* tr = a.project().track(a.selectedTrack());
+        if (!tr) return;
+        auto& v = tr->effects;
+        const auto it = std::find_if(v.begin(), v.end(), [uid](const EffectSlot& e) { return e.uid == uid; });
+        if (it == v.end()) return;
+        const int from = int(it - v.begin()), to = std::clamp(before, 0, int(v.size()));
+        if (to == from || to == from + 1) return;
+        if (to < from) std::rotate(v.begin() + to, it, it + 1);
+        else std::rotate(it, it + 1, v.begin() + to);
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Move effect"));
+}
+
+void MixerController::showEffectMenu(int uid) {
+    setCurrentEffect(uid);
+    auto& a = App::get();
+    int at = -1, count = 0;
+    bool vst = false;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(a.selectedTrack());
+        if (!t) return;
+        count = int(t->effects.size());
+        for (int i = 0; i < count; ++i) if (t->effects[size_t(i)].uid == uid) { at = i; vst = t->effects[size_t(i)].type == EffectType::Vst3; }
+    }
+    if (at < 0) return;
+    QMenu m;
+    m.addAction(QStringLiteral("Copy"), [this, uid] { copyEffect(uid); });
+    m.addAction(m_copied.uid ? QStringLiteral("Paste %1 after").arg(titleOf(m_copied)) : QStringLiteral("Paste"), [this, uid] { pasteEffect(uid); })->setEnabled(m_copied.uid != 0);
+    m.addAction(QStringLiteral("Duplicate"), [this, uid] {
+        const EffectSlot kept = m_copied;
+        copyEffect(uid);
+        insertEffect(m_copied, uid, QStringLiteral("Duplicate effect"), QStringLiteral("fx/%1/%2/").arg(App::get().selectedTrack()).arg(uid));
+        m_copied = kept;
+    });
+    m.addSeparator();
+    m.addAction(QStringLiteral("Move up"), [this, uid] { moveEffect(uid, -1); })->setEnabled(at > 0);
+    m.addAction(QStringLiteral("Move down"), [this, uid] { moveEffect(uid, 1); })->setEnabled(at + 1 < count);
+    m.addSeparator();
+    if (!vst) m.addAction(QStringLiteral("Reset settings"), [this, uid] { resetEffect(uid); });
+    m.addAction(QStringLiteral("Remove"), [this, uid] { removeEffect(uid); });
+    m.exec(QCursor::pos());
+}
+
+void MixerController::copyEffect(int uid) {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
+    if (!e) return;
+    m_copied = *e;
+    m_copied.params = restingParams(a.project(), a.selectedTrack(), *e);
+    if (e->type == EffectType::Vst3) if (auto* plugin = a.engine().effectPlugin(uid)) m_copied.pluginState = plugin->saveState();
+}
+
+void MixerController::pasteEffect(int after) {
+    if (m_copied.uid) insertEffect(m_copied, after, QStringLiteral("Paste effect"));
+}
+
+void MixerController::insertEffect(EffectSlot e, int after, const QString& label, const QString& linksOf) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* tr = a.project().track(a.selectedTrack());
+        if (!tr) return;
+        auto& v = tr->effects;
+        if (v.size() >= MAX_EFFECTS_PER_TRACK) {
+            emit a.statusMessage(QStringLiteral("“%1” already has %2 effects.").arg(tr->name).arg(MAX_EFFECTS_PER_TRACK));
+            return;
+        }
+        e.uid = a.project().newId();
+        auto it = std::find_if(v.begin(), v.end(), [after](const EffectSlot& x) { return x.uid == after; });
+        v.insert(it == v.end() ? it : it + 1, e);
+        if (!linksOf.isEmpty()) modulation::copyLinks(a.project(), linksOf, QStringLiteral("fx/%1/%2/").arg(tr->id).arg(e.uid));
+        ++a.project().structureVersion;
+    }
+    m_current = e.uid;
+    a.notifyChanged(true);
+    a.commit(label);
+}
+
+void MixerController::resetEffect(int uid) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
+        if (!e || e->type == EffectType::Vst3) return;
+        const auto& infos = effectParams(e->type);
+        if (infos.empty()) return;      // its plugin is off: the settings are kept
+        e->params = defaultValues(infos);
+    }
+    a.commit(QStringLiteral("Reset effect"));
+    emit a.projectChanged();
+}
+
+void MixerController::compareEffect(int uid) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
+        if (!e || e->type == EffectType::Vst3) return;
+        e->params = restingParams(a.project(), a.selectedTrack(), *e);
+        if (e->other.empty()) e->other = e->params;
+        else std::swap(e->params, e->other);
+        // The track that drives it is not a part of the comparison (and tracks may have moved since)
+        if (const int side = sidechainParam(e->type); side >= 0 && size_t(side) < std::min(e->params.size(), e->other.size())) e->params[size_t(side)] = e->other[size_t(side)];
+        e->onB = !e->onB;
+    }
+    a.commit(QStringLiteral("Compare settings"));
+    emit a.projectChanged();
 }
 
 void MixerController::removeEffect(int uid) {
