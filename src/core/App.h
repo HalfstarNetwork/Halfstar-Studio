@@ -48,6 +48,9 @@ public:
     bool canRedo() const { return m_undoIndex + 1 < int(m_history.size()); }
     void undo();
     void redo();
+    // Somebody else changed the project (Sessions): takes the new version, without a step in the
+    // history. From then on, undo takes back what was done here and leaves the rest alone.
+    void loadShared(const QJsonObject& project);
 
     // --- Files ---
     QString projectPath() const { return m_path; }
@@ -70,6 +73,7 @@ public:
     void notifyChanged(bool structural = true);
 
 signals:
+    void projectReplaced();         // another project was opened or created
     void projectChanged();          // anything may have changed (load, undo...)
     void notesChanged(int patternId);   // notes edited (no engine resync needed)
     void trackSelected(int id);
@@ -85,7 +89,6 @@ private:
     App();
     void autosaveTick();
     void attachProjectFolder();
-    void restore(const QByteArray& snapshot);
     void resetHistory();
 
     Project m_project;
@@ -94,7 +97,12 @@ private:
     int m_selectedClip = 0;
     std::set<int> m_selectedClips;
     void fixSelection();
-    std::vector<std::pair<QString, QByteArray>> m_history;
+    QByteArray snapshot() const;
+    void step(const QByteArray& from, const QByteArray& to);
+    struct Edit { QString label; QByteArray before, after; };
+    std::vector<Edit> m_history;        // the first one is the project as it was opened
+    QByteArray m_base;                  // the project after the last edit, ours or not
+    bool m_shared = false;
     int m_undoIndex = -1;
     QString m_path;
     bool m_modified = false;

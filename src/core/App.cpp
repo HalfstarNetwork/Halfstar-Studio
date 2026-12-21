@@ -1,4 +1,5 @@
 #include "App.h"
+#include "ProjectDoc.h"
 #include "Section.h"
 #include "Extensions.h"
 #include "ProjectStore.h"
@@ -142,26 +143,39 @@ int App::createAutomation(const QString& paramId) {
     return clipId;
 }
 
+QByteArray App::snapshot() const {
+    auto g = m_project.lock();
+    return QJsonDocument(m_project.toJson()).toJson(QJsonDocument::Compact);
+}
+
 void App::commit(const QString& label) {
-    QByteArray snap;
-    {
-        auto g = m_project.lock();
-        snap = QJsonDocument(m_project.toJson()).toJson(QJsonDocument::Compact);
-    }
-    if (m_undoIndex >= 0 && m_history[size_t(m_undoIndex)].second == snap) return;
+    const QByteArray snap = snapshot();
+    if (m_undoIndex >= 0 && m_base == snap) return;
     m_history.resize(size_t(m_undoIndex + 1));
-    m_history.push_back({ label, snap });
+    m_history.push_back({ label, m_base, snap });
     if (m_history.size() > 200) m_history.erase(m_history.begin());
     m_undoIndex = int(m_history.size()) - 1;
+    m_base = snap;
     if (!m_modified) { m_modified = true; emit titleChanged(); }
     emit historyChanged();
 }
 
-void App::restore(const QByteArray& snapshot) {
+// One step in the history, back or forth
+void App::step(const QByteArray& from, const QByteArray& to) {
+    const auto parse = [](const QByteArray& b) { return QJsonDocument::fromJson(b).object(); };
     {
         auto g = m_project.lock();
-        m_project.fromJson(QJsonDocument::fromJson(snapshot).object());
+        if (m_shared) {
+            // Others worked in the meantime: only our own changes are taken back
+            const QJsonObject now = m_project.toJson();
+            doc::Doc d = doc::flatten(now);
+            doc::apply(d, doc::diff(doc::flatten(parse(from)), doc::flatten(parse(to))));
+            m_project.fromJson(doc::build(d, now));
+        } else {
+            m_project.fromJson(parse(to));
+        }
     }
+    m_base = snapshot();
     fixSelection();
     m_modified = true;
     notifyChanged(true);
@@ -171,19 +185,37 @@ void App::restore(const QByteArray& snapshot) {
 
 void App::undo() {
     if (!canUndo()) return;
-    --m_undoIndex;
-    restore(m_history[size_t(m_undoIndex)].second);
+    const Edit e = m_history[size_t(m_undoIndex--)];
+    step(e.after, e.before);
 }
 
 void App::redo() {
     if (!canRedo()) return;
-    ++m_undoIndex;
-    restore(m_history[size_t(m_undoIndex)].second);
+    const Edit e = m_history[size_t(++m_undoIndex)];
+    step(e.before, e.after);
+}
+
+void App::loadShared(const QJsonObject& project) {
+    {
+        auto g = m_project.lock();
+        if (!m_project.fromJson(project)) return;
+    }
+    m_shared = true;
+    m_base = snapshot();
+    const int track = m_selectedTrack, clip = m_selectedClip;
+    fixSelection();
+    m_modified = true;
+    notifyChanged(true);
+    if (track != m_selectedTrack) emit trackSelected(m_selectedTrack);
+    if (clip != m_selectedClip) emit clipSelected(m_selectedClip);
+    emit titleChanged();
 }
 
 void App::resetHistory() {
     m_history.clear();
     m_undoIndex = -1;
+    m_shared = false;
+    m_base.clear();
     commit(QStringLiteral("Open"));
     m_modified = false;
     emit titleChanged();
@@ -207,6 +239,7 @@ void App::newProject(const QString& templateId) {
     emit trackSelected(m_selectedTrack);
     emit clipSelected(m_selectedClip);
     resetHistory();
+    emit projectReplaced();
 }
 
 bool App::openProject(const QString& path, QString* err, const QString& source) {
@@ -232,6 +265,7 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
     emit trackSelected(m_selectedTrack);
     emit clipSelected(m_selectedClip);
     resetHistory();
+    emit projectReplaced();
     if (from != path) { m_modified = true; emit titleChanged(); }
     return true;
 }
