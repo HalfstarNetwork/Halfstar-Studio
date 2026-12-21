@@ -16,6 +16,7 @@ set(HALFSTAR_SOURCES
     core/NativePlugins.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
+    tests/SamplingSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
