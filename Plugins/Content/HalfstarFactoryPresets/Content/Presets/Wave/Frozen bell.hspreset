@@ -1,0 +1,31 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Frozen bell",
+    "type": "Bell",
+    "values": {
+        "Table A": 9.0,
+        "Position A": 0.75,
+        "Table B": 9.0,
+        "Position B": 0.2,
+        "Tune B": 12.0,
+        "Fine B": 5.0,
+        "Level B": 0.35,
+        "Decay": 2.6,
+        "Sustain": 0.0,
+        "Release": 2.2,
+        "Width": 1.0,
+        "Unison": 2.0,
+        "Detune": 6.0,
+        "Shape 1": 1.0,
+        "Rate 1": 0.0,
+        "Speed 1": 0.4,
+        "Restart 1": 0.0,
+        "From 1": 6.0,
+        "To 1": 2.0,
+        "Amount 1": 0.3,
+        "From 2": 1.0,
+        "To 2": 7.0,
+        "Amount 2": 0.25
+    }
+}

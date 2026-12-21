@@ -9,6 +9,7 @@
 #include <QLibrary>
 #include <array>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 
@@ -99,6 +100,17 @@ const std::vector<ParamInfo>& params(int type) {
     if (!e) return none;
     std::call_once(e->loaded, [e] { e->params = describe(e->feature); });
     return e->params;
+}
+
+bool picture(const QString& feature, int which, const std::vector<float>& params, std::vector<float>& out) {
+    using Picture = int (*)(int, const float*, float*, int);
+    static std::map<QString, Picture> known;
+    auto it = known.find(feature);
+    if (it == known.end()) {
+        const QString file = moduleFile(PluginManager::instance().nativeBundle(feature));
+        it = known.emplace(feature, file.isEmpty() ? nullptr : reinterpret_cast<Picture>(QLibrary(file).resolve("halfstarPluginPicture"))).first;
+    }
+    return it->second && it->second(which, params.data(), out.data(), int(out.size()));
 }
 
 QStringList features(const QString& prefix) {

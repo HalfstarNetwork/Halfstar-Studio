@@ -49,6 +49,7 @@
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
+#include "quick/WaveShapeItem.h"
 #include "quick/Browser.h"
 #include "quick/Export.h"
 #include "quick/Settings.h"
@@ -549,6 +550,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
+        qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
         qmlRegisterType<halfstar::PluginBrowser>("Halfstar.Core", 1, 0, "PluginBrowser");
         qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");
         qmlRegisterType<halfstar::ExportController>("Halfstar.Core", 1, 0, "ExportController");
@@ -591,6 +593,8 @@ int main(int argc, char* argv[]) {
         // --template <id>: start from a template; --tab <panel>: show a panel; --instrument: open the first instrument
         if (const int ti = int(args.indexOf(QStringLiteral("--template"))); ti > 0 && ti + 1 < args.size())
             halfstar::App::get().newProject(args[ti + 1]);
+        // --add <item>: a new track, as if the item were dropped from the Browser ("preset:Wave|Moving pad")
+        if (const int ai = int(args.indexOf(QStringLiteral("--add"))); ai > 0 && ai + 1 < args.size()) halfstar::dropOnTrack(0, args[ai + 1]);
         // --select <track name>: select that track (the Piano roll then shows its clip)
         int selected = 0;
         if (const int si = int(args.indexOf(QStringLiteral("--select"))); si > 0 && si + 1 < args.size()) {

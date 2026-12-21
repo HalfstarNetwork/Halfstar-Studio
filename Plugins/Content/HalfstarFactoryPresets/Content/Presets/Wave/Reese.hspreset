@@ -1,0 +1,31 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Wave",
+    "name": "Reese",
+    "type": "Bass",
+    "values": {
+        "Table A": 8.0,
+        "Position A": 0.15,
+        "Table B": 0.0,
+        "Position B": 0.667,
+        "Fine B": -18.0,
+        "Level B": 0.6,
+        "Unison": 3.0,
+        "Detune": 35.0,
+        "Width": 0.6,
+        "Sub": 0.4,
+        "Drive": 0.35,
+        "Cutoff": 1400.0,
+        "Filter": 1.0,
+        "Sustain": 1.0,
+        "Release": 0.15,
+        "Mono": 1.0,
+        "Glide": 0.05,
+        "Shape 1": 0.0,
+        "Rate 1": 8.0,
+        "Restart 1": 0.0,
+        "From 1": 1.0,
+        "To 1": 1.0,
+        "Amount 1": 0.15
+    }
+}
