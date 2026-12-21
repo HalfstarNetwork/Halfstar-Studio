@@ -90,7 +90,12 @@ struct Pattern {
 
 enum class ClipType { Notes = 0, Audio = 1, Automation = 2 };
 
-struct AutoPoint { int tick = 0; float value = 0.5f; }; // tick relative to the clip, normalized value
+struct AutoPoint {
+    int tick = 0;           // relative to the clip
+    float value = 0.5f;     // normalized
+    float curve = 0.f;      // way to the next point: 0 straight, up to -1 (fast then slow) or 1 (slow then fast)
+    bool hold = false;      // keeps the value until the next point
+};
 
 struct Clip {
     int id = 0;
@@ -149,6 +154,11 @@ public:
     std::vector<Marker> markers;    // sorted by tick
     void sortMarkers();             // and drops doubles
     int nextId = 1;
+
+    // Parameters moved by automation while the song plays, with the value they rest at. Not a
+    // part of the project: toJson() writes the resting values (see core/Automation.h)
+    struct Automated { QString param; float resting, last; int clip = -1, before = -1; };
+    std::vector<Automated> automated;
 
     // Bumped on every structural change (tracks, effects, samples...) so the engine can resync
     unsigned structureVersion = 1;

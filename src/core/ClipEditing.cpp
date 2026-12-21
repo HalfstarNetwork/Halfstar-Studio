@@ -1,4 +1,5 @@
 #include "ClipEditing.h"
+#include "Automation.h"
 
 #include <algorithm>
 #include <climits>
@@ -18,24 +19,7 @@ int split(Project& p, int id, int tick) {
     right.fadeIn = 0;
     c->fadeOut = 0;
     if (c->type == ClipType::Automation) {
-        // both parts keep the curve: a point at the cut, with the value it had there
-        const int at = c->offset + cut;
-        float value = c->points.empty() ? 0.5f : c->points.back().value;
-        for (size_t i = 0; i < c->points.size(); ++i)
-            if (c->points[i].tick >= at) {
-                if (i == 0) value = c->points[i].value;
-                else {
-                    const auto& a = c->points[i - 1];
-                    const auto& b = c->points[i];
-                    value = b.tick == a.tick ? b.value : a.value + (b.value - a.value) * float(at - a.tick) / float(b.tick - a.tick);
-                }
-                break;
-            }
-        std::vector<AutoPoint> l, r { { at, value } };
-        for (const auto& pt : c->points) { if (pt.tick < at) l.push_back(pt); else if (pt.tick > at) r.push_back(pt); }
-        l.push_back({ at, value });
-        c->points = l;
-        right.points = r;
+        automation::split(c->points, right.points, c->offset + cut);
     }
     c->length = cut;
     const int rightId = right.id;

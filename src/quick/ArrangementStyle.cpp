@@ -1,4 +1,5 @@
 #include "ArrangementStyle.h"
+#include "core/Automation.h"
 #include "CrispItem.h"
 
 #include <QPainterPath>
@@ -158,17 +159,32 @@ void ClipPainter::fades(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     m_p.restore();
 }
 
-void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip) {
-    const QRectF in(r.left() + 2, r.top() + BAND_H + 3, r.width() - 4, r.height() - BAND_H - 5);   // as in ArrangementView's editing
+void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles) {
+    const QRectF in = automationArea(r);
     if (clip.points.empty()) return;
-    auto at = [&](const AutoPoint& a) { return QPointF(m_xOf(clip.start + a.tick - clip.offset), in.bottom() - a.value * in.height()); };
-    QPainterPath line, area;
-    for (size_t i = 0; i < clip.points.size(); ++i) {
-        const QPointF pt = at(clip.points[i]);
-        if (i == 0) { line.moveTo(pt); area.moveTo(pt.x(), r.bottom()); area.lineTo(pt); }
-        else { line.lineTo(pt); area.lineTo(pt); }
+    const auto at = [&](double tick, float value) { return QPointF(m_xOf(clip.start + tick - clip.offset), in.bottom() - value * in.height()); };
+    const auto place = [&](const AutoPoint& a) { return at(a.tick, a.value); };
+    QPainterPath line(place(clip.points.front()));
+    for (size_t i = 1; i < clip.points.size(); ++i) {
+        const AutoPoint& a = clip.points[i - 1];
+        const AutoPoint& b = clip.points[i];
+        if (a.hold) line.lineTo(at(b.tick, a.value));
+        else if (a.curve != 0.f && a.value != b.value) {
+            const int steps = std::clamp(int((b.tick - a.tick) * m_px / 3), 4, 64);
+            for (int k = 1; k < steps; ++k) {
+                const float t = float(k) / float(steps);
+                line.lineTo(at(a.tick + double(b.tick - a.tick) * t, a.value + (b.value - a.value) * automation::bend(t, a.curve)));
+            }
+        }
+        line.lineTo(place(b));
     }
-    area.lineTo(at(clip.points.back()).x(), r.bottom());
+    // the first and the last values last until the edges of the clip
+    const double left = std::min(r.left(), line.elementAt(0).x), right = std::max(r.right(), place(clip.points.back()).x());
+    QPainterPath area(QPointF(left, r.bottom()));
+    area.lineTo(left, line.elementAt(0).y);
+    area.connectPath(line);
+    area.lineTo(right, place(clip.points.back()).y());
+    area.lineTo(right, r.bottom());
     area.closeSubpath();
     m_p.save();
     m_p.setClipRect(r.adjusted(1, BAND_H, -1, -1), Qt::IntersectClip);
@@ -179,10 +195,25 @@ void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors
     m_p.setBrush(Qt::NoBrush);
     m_p.setPen(QPen(c.content, 1.5));
     m_p.drawPath(line);
+    if (handles) {
+        m_p.setBrush(c.body);
+        m_p.setPen(QPen(c.content, 1.2));
+        for (size_t i = 0; i + 1 < clip.points.size(); ++i) if (QPointF h; bendHandle(r, clip, i, &h)) m_p.drawEllipse(h, 2.8, 2.8);
+    }
     m_p.setPen(QPen(c.edge, 1));
     m_p.setBrush(c.content);
-    for (const auto& a : clip.points) m_p.drawEllipse(at(a), 3.2, 3.2);
+    for (const auto& a : clip.points) m_p.drawEllipse(place(a), 3.2, 3.2);
     m_p.restore();
+}
+
+bool ClipPainter::bendHandle(const QRectF& r, const Clip& clip, size_t segment, QPointF* place) const {
+    const AutoPoint& a = clip.points[segment];
+    const AutoPoint& b = clip.points[segment + 1];
+    if (a.hold || std::abs(a.value - b.value) < 0.02f || (b.tick - a.tick) * m_px < 26) return false;
+    const QRectF in = automationArea(r);
+    const double value = a.value + (b.value - a.value) * automation::bend(0.5f, a.curve);
+    *place = QPointF(m_xOf(clip.start - clip.offset + (a.tick + b.tick) / 2.0), in.bottom() - value * in.height());
+    return true;
 }
 
 } // namespace halfstar

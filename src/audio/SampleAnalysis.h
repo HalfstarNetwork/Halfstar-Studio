@@ -11,9 +11,9 @@ struct Tempo {
     double bpm = 0;             // 0: no regular beat
     float confidence = 0;       // 0..1
 };
-// near: the tempo of the project. A beat can be counted twice as fast or twice as slow: the
+// wanted: the tempo of the project. A beat can be counted twice as fast or twice as slow: the
 // count closest to it is chosen when both are possible
-Tempo tempo(const Sample& s, double near = 120);
+Tempo tempo(const Sample& s, double wanted = 120);
 
 struct Key {
     int root = -1;              // 0 = C; -1: no clear key (drums, noises)

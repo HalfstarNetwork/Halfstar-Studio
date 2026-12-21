@@ -80,7 +80,7 @@ double interpolated(const std::vector<double>& v, double at) {
 
 } // namespace
 
-Tempo tempo(const Sample& s, double near) {
+Tempo tempo(const Sample& s, double wanted) {
     const auto x = mono(s);
     if (x.size() < size_t(s.sampleRate)) return {};
     const Onsets o = onsets(x, s.sampleRate);
@@ -94,7 +94,7 @@ Tempo tempo(const Sample& s, double near) {
     int hits = 0;
     for (int i = 0; i + 1 < n; ++i) hits += v[size_t(i)] > top * 0.15 && (i == 0 || v[size_t(i)] >= v[size_t(i) - 1]) && v[size_t(i)] > v[size_t(i) + 1];
     if (hits < 3) return {};
-    near = std::clamp(near, 60.0, 200.0);
+    wanted = std::clamp(wanted, 60.0, 200.0);
 
     // How much the sound looks like itself, a given time later
     const int longest = std::min(n * 3 / 4, int(o.perSecond * 60.0 / 55.0 * 8));
@@ -115,7 +115,7 @@ Tempo tempo(const Sample& s, double near) {
             weight += w;
         }
         // Counted twice as fast or as slow, a beat is just as regular: closer to the project is better
-        const double octaves = std::log2(bpm / near);
+        const double octaves = std::log2(bpm / wanted);
         return weight > 0 ? sum / weight * std::exp(-0.5 * octaves * octaves / (0.75 * 0.75)) : 0.0;
     };
     double best = 0, bestScore = 0;

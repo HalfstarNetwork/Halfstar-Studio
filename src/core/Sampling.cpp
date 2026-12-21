@@ -65,10 +65,10 @@ int clipToSampler(Project& p, int clipId, const std::vector<float>& slices, doub
     // Only what the clip plays: its start and its end are slices too
     const double all = std::max(1, sourceTicks(c, seconds, p.bpm));
     const float head = float(std::clamp(c.offset / all, 0.0, 1.0)), tail = float(std::clamp((c.offset + c.length) / all, 0.0, 1.0));
-    const float near = float(0.01 / std::max(0.01, seconds));   // 10 ms
+    const float close = float(0.01 / std::max(0.01, seconds));   // 10 ms
     std::vector<float> cut { head };
-    for (const float f : slices) if (f > head + near && f < tail - near) cut.push_back(f);
-    if (tail < 1.f - near) cut.push_back(tail);
+    for (const float f : slices) if (f > head + close && f < tail - close) cut.push_back(f);
+    if (tail < 1.f - close) cut.push_back(tail);
     if (cut.size() < 2) return 0;
     const Track* from = p.track(c.track);
     const float volume = from ? from->volume : 0.8f, pan = from ? from->pan : 0.f;

@@ -101,7 +101,7 @@ protected:
     void keyPressEvent(QKeyEvent*) override;
 
 private:
-    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint };
+    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint, AutoBend };
     void syncLooping();
     void followPlayhead();
     bool m_follow = true;
@@ -109,6 +109,13 @@ private:
     int rowOfClip(const Clip& c) const;
     int clipAt(const QPointF& p, bool* nearRight = nullptr, bool* nearLeft = nullptr) const;
     int fadeHandleAt(const Clip& c, const QPointF& pt) const;
+    // Automation: the point under the mouse, or the handle that bends the way to the next one (-1: none)
+    int pointAt(const Clip& c, const QPointF& pt) const;
+    int bendAt(const Clip& c, const QPointF& pt) const;
+    int magnet(double tick) const;      // the grid line nearby, or the tick itself
+    void editPoint(int clip, int point, const QString& label, const std::function<void(std::vector<AutoPoint>&, size_t)>& fn);
+    void fillPointMenu(QMenu* menu, int clip, int point);
+    void drawPointValue(QPainter& p, const Clip& c, size_t point) const;
     QRectF clipRect(const Clip& c) const;
     int sourceLengthTicks(const Clip& c) const;
     void drawClip(QPainter& p, const ArrangementStyle& style, const Clip& c, bool selected, const QRect& vis);

@@ -27,6 +27,7 @@ public:
     }
     void reset() override { d[0].clear(); d[1].clear(); std::fill(peakBuf.begin(), peakBuf.end(), 0.f); env = 1; }
     float meter() const override { return gr; }
+    int latency() const override { return look - 1; }   // the delay line reads its last sample at 1
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext&, const kit::NoteEvent*, int) override {
         using namespace LimP;
         float in = dbToGain(p[Gain]), ceil = dbToGain(p[Ceiling]);

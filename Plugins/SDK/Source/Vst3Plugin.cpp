@@ -106,6 +106,8 @@ public:
         return r;
     }
 
+    uint32 PLUGIN_API getLatencySamples() override { return uint32(std::max(0, m_proc->latency())); }
+
     tresult PLUGIN_API setActive(TBool state) override {
         if (state) m_proc->reset();
         return SingleComponentEffect::setActive(state);

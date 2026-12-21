@@ -13,13 +13,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Hints: hold the mouse on any button, knob, fader or tab to read what it does, in plain words, with its shortcut (Settings › General to turn them off)
 - Settings: the options of every plugin have their page, and a plugin can be turned on or off there
 - A click of the wheel closes tabs, windows and the Browser
+- Plugin delay compensation: tracks stay together whatever the look-ahead of their effects, on every path of the mixer
+- Recordings are placed where they were sung: the delay of the sound card is taken off, with a correction in Settings › Audio
+- Faders, pan, mute, solo and sends slide to their new value, without clicks
+- Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
 
 ### Changed
+- Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 - Slices → loop keeps the rhythm of a loop
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
 - Closing a tab could leave an empty page
+- After a fade-out by automation, the song stayed silent when played again or exported
+- Saving or undoing while the song plays no longer records the position of automated faders
+- Muting an automation clip had no effect
+- Sessions: two tracks given the same name at the same moment could be called differently on each computer
+- The build of a release failed when the identifiers of an online service were given as the JSON file they come in
+- Audio clips: some samples were played twice and others skipped, which slightly roughened the sound; clips are now read exactly
+- Audio clips were cut for an instant, or went past the end, when the loop section started again
+- Solo on a bus silenced everything; it now plays the tracks that go through it
+- Exports and stems started a few milliseconds late when an effect looks ahead (Limiter, Pitch Correct)
+- A full disk or a crash while saving can no longer damage a project
+- Two different sounds with the same name and the same size could become one when the project was saved
 - Switches and lists of instruments and effects did not follow undo and presets
 - A sound cut before its end no longer clicks
 - Another sound on a sampler starts at its beginning, whatever the start of the previous one

@@ -173,6 +173,17 @@ int runSessionSelfTest() {
         }
     }
     {
+        // The same name twice at the same moment, then one of the two goes away
+        const auto add = [](Player& p) { Track& t = p.project.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Twin")); const int id = t.id; p.session->projectEdited(); return id; };
+        const int first = add(host), second = add(anna);
+        until([&] { return calm() && same() && ben.project.track(first) && ben.project.track(second); });
+        // (the one that kept its name: the other must not take it back on some computers only)
+        const int gone = host.project.track(first)->name == QStringLiteral("Twin") ? first : second;
+        host.project.removeTrack(gone);
+        host.session->projectEdited();
+        check(until([&] { return calm() && !ben.project.track(gone) && !anna.project.track(gone) && same(); }), "two tracks given the same name at once are called the same everywhere");
+    }
+    {
         std::set<int> ids;
         bool unique = true;
         for (const auto& t : host.project.tracks) { unique &= ids.insert(t.id).second; for (const auto& e : t.effects) unique &= ids.insert(e.uid).second; }

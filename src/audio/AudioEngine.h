@@ -1,6 +1,7 @@
 #pragma once
 // Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
+#include "Routing.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
 
@@ -24,7 +25,7 @@ class AudioEngine : public QObject {
 public:
     static constexpr int MAX_BLOCK = 4096;
     static constexpr int SUB_BLOCK = 128;
-    static constexpr int MAX_TRACKS = 256;   // mixer slots: 0 = master, then the tracks in order
+    static constexpr int MAX_TRACKS = Routing::MAX_SLOTS;   // mixer slots: 0 = master, then the tracks in order
 
     explicit AudioEngine(Project& project, QObject* parent = nullptr);
     ~AudioEngine() override;
@@ -127,6 +128,7 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<NoteEvent> events;
         std::vector<float> bufL, bufR;
+        int latency = 0;           // samples
     };
     struct EffectRT {
         EffectType type = EffectType::EQ;
@@ -135,6 +137,7 @@ private:
         bool native = false;
         std::vector<float> sent;
         std::atomic<float> reduction { 0.f };
+        int latency = 0;
     };
     // Notes of clips being heard, with the tick where they end
     void writeScope(int trackId, const float* L, const float* R, int n);
@@ -149,8 +152,8 @@ private:
     void renderSub(int n, bool realtime);
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
     void addClipEvents(const Clip& clip, const Pattern& pat, double t0, double t1, int n, double ticksPerSample);
-    void applyAutomation(double tick);
-    void renderAudioClips(double t0, int n, double ticksPerSample);
+    // Adds the audio clips heard from tick t0, for n samples, at a position of the block
+    void renderAudioClips(double t0, int at, int n, double ticksPerSample);
     void processMixer(int n);
     void resetAllState();
     int slotOf(int trackId) const; // mixer buffer slot
@@ -195,6 +198,26 @@ private:
     std::vector<std::array<std::vector<float>, 2>> m_bus;      // input of each slot
     std::vector<std::array<std::vector<float>, 2>> m_slotOut;  // post-fader output (sidechain, stems)
     std::array<std::array<std::atomic<float>, 2>, MAX_TRACKS> m_peaks {};
+
+    // Gains of the last block: faders, mutes and sends slide to their new value, without a click
+    struct SlotGain {
+        static constexpr int SENDS = 8;
+        float l = -1.f, r = -1.f, out = -1.f;   // negative: nothing played yet, no slide
+        std::array<float, SENDS> sends {};
+        std::array<int, SENDS> targets {};
+    };
+    std::array<SlotGain, MAX_TRACKS> m_gains {};
+
+    // Plugin delay compensation: the last samples of each slot, read later by what they feed
+    static constexpr int HISTORY = 1 << 15;
+    Routing m_routing;
+    std::vector<std::array<std::vector<float>, 2>> m_history;  // empty while no plugin adds latency
+    std::vector<int> m_slotTracks;                             // track of each slot at the last sync
+    unsigned m_historyAt = 0;
+    std::array<std::array<float, SUB_BLOCK>, 2> m_side {};     // delayed sidechain input
+    void updateRouting(int slotCount);
+    void readDelayed(int slot, int delay, int n, float* L, float* R) const;
+    int recordingDelay() const;     // samples between what is played and what the microphone sends back
     std::vector<float> m_tmpL, m_tmpR;
     float* m_outL = nullptr;
     float* m_outR = nullptr;

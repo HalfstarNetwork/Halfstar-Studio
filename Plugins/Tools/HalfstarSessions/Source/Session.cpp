@@ -496,7 +496,22 @@ void Session::show(bool again) {
     m_target = std::move(target);
     m_project.load(doc::build(inside(m_target, m_assets), m_project.read()));
     m_last = shown();
+    settleNames();
     askForSounds(0);
+}
+
+// Two people can give the same name to a track at the same time, and loading the project then
+// changes one of them. The server decides which, and tells the others: if each computer chose by
+// itself, they could end up with different names.
+void Session::settleNames() {
+    if (!m_server) return;
+    doc::Changes names;
+    for (auto it = m_last.begin(); it != m_last.end(); ++it)
+        if (it.key().startsWith(QLatin1String("t/")) && it.key().endsWith(QLatin1String("/name")) && m_target.value(it.key()) != it.value()) names.insert(it.key(), it.value());
+    if (names.isEmpty()) return;
+    doc::apply(m_reference, names);
+    doc::apply(m_target, names);
+    broadcast({ { "is", "edit" }, { "by", 0 } }, pack(doc::toJson(names)));
 }
 
 // ---------------------------------------------------------------------------

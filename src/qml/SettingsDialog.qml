@@ -188,6 +188,16 @@ T.Popup {
                     }
                     Item { implicitWidth: 1 }
                     Hint { text: "Lower buffer = less delay when playing live, but more risk of crackles. 256 is a good start." }
+                    FieldLabel { text: "Recording correction" }
+                    HComboBox {
+                        readonly property var values: [-40, -30, -20, -15, -10, -5, 0, 5, 10, 15, 20, 30, 40, 60, 80, 100]
+                        implicitWidth: 170
+                        model: values.map(v => v === 0 ? "Automatic" : (v > 0 ? "+" : "−") + Math.abs(v) + " ms")
+                        currentIndex: Math.max(0, values.indexOf(Number(Prefs.value("recording/correctionMs", 0))))
+                        onActivated: (i) => Prefs.setValue("recording/correctionMs", values[i])
+                    }
+                    Item { implicitWidth: 1 }
+                    Hint { text: "Recordings are moved back by the delay of the sound card. If your takes still sound late, add a few milliseconds; if they sound early, take some off." }
                 }
 
                 // ---- Appearance ----

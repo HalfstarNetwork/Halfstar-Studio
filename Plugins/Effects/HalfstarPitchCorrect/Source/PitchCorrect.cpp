@@ -38,6 +38,7 @@ public:
         m_ratio = 1.f; m_targetRatio = 1.f; m_phase = 0.f; m_detected = 0.f;
     }
     float meter() const override { return std::abs(m_correction); } // semitones of correction (shown as dB-style meter)
+    int latency() const override { return m_window / 2; }   // the taps sweep the window: its middle, on average
 
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext&, const kit::NoteEvent*, int) override {
         using namespace PitchP;

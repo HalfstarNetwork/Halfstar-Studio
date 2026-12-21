@@ -122,14 +122,14 @@ void WaveformItem::paint(QPainter* pp) {
 
     // The wave: from its peaks when it is seen from afar, from its samples when it is close
     const double mid = a.center().y(), half = a.height() * 0.48, perPixel = (m_to - m_from) * frames / a.width();
-    const bool far = (m_to - m_from) * double(sound->peaks.size()) >= a.width();
+    const bool distant = (m_to - m_from) * double(sound->peaks.size()) >= a.width();
     p.setRenderHint(QPainter::Antialiasing, false);
     p.setPen(QPen(color, 1));
     if (perPixel >= 1.5) {
         for (int x = 0; x < int(a.width()); ++x) {
             const double f0 = m_from + (m_to - m_from) * x / a.width(), f1 = m_from + (m_to - m_from) * (x + 1) / a.width();
             float low = 0, high = 0;
-            if (far) {
+            if (distant) {
                 const int last = int(sound->peaks.size()) - 1;
                 for (int i = std::min(last, int(f0 * (last + 1))); i <= std::min(last, int(f1 * (last + 1))); ++i) high = std::max(high, sound->peaks[size_t(i)]);
                 low = -high;

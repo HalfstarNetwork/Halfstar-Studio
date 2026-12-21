@@ -6,6 +6,8 @@
 #include "Songwriter.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
+#include "tests/EditorSelfTest.h"
+#include "tests/EngineSelfTest.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
 #include "tests/SamplingSelfTest.h"
@@ -241,6 +243,10 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
         return failures ? 1 : 0;
     }
+    //   --selftest-engine           timing, solo, fades and delay compensation, measured on the sound
+    if (args.contains(QStringLiteral("--selftest-engine"))) return halfstar::runEngineSelfTest() ? 1 : 0;
+    //   --selftest-editors          mouse gestures in the editors
+    if (args.contains(QStringLiteral("--selftest-editors"))) return halfstar::runEditorSelfTest() ? 1 : 0;
     //   --selftest-plugins          plays every native instrument, effect and factory preset
     if (args.contains(QStringLiteral("--selftest-plugins"))) return halfstar::runPluginSelfTest() ? 1 : 0;
     //   --selftest-sampling         tempo, key and note of sounds, the sampler, edits of sounds

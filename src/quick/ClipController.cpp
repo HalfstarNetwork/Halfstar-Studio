@@ -130,12 +130,12 @@ static QString keyName(const analysis::Key& k) { return noteName(k.root).chopped
 
 void ClipController::findTempo() {
     auto& a = App::get();
-    double near;
-    { auto g = a.project().lock(); near = a.project().bpm; }
+    double wanted;
+    { auto g = a.project().lock(); wanted = a.project().bpm; }
     QStringList said;
     bool any = false;
     for (const Heard& h : heard()) {
-        const auto t = analysis::tempo(*h.sound, near);
+        const auto t = analysis::tempo(*h.sound, wanted);
         if (t.bpm <= 0) continue;
         said << QString::number(t.bpm, 'f', t.bpm == std::round(t.bpm) ? 0 : 1);
         auto g = a.project().lock();
