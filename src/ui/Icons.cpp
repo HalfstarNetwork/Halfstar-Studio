@@ -242,6 +242,9 @@ void draw(QPainter& p, Id id, const QColor& c) {
         break;
     }
     case Id::Community: p.drawEllipse(QPointF(8, 8), 6, 6); p.drawEllipse(QPointF(8, 8), 2.6, 6); p.drawLine(QPointF(2, 8), QPointF(14, 8)); break;
+    case Id::People:
+        p.drawEllipse(QPointF(6, 5.2), 2.6, 2.6); p.drawArc(QRectF(1.5, 9, 9, 9), 0, 180 * 16);
+        p.drawArc(QRectF(8.6, 2.8, 4.8, 4.8), -110 * 16, 230 * 16); p.drawArc(QRectF(7.5, 9, 7, 9), 0, 75 * 16); break;
     default: drawPlugin(p, id, c); break;
     }
 }
@@ -297,7 +300,7 @@ bool fromName(const QString& name, Id* id) {
                                    "zoom-in", "zoom-out", "up", "down", "trash", "copy", "folder", "plugin", "pattern", "song", "mute",
                                    "solo", "wave", "gear", "search", "home", "star", "dice", "chord", "midi", "save", "clock",
                                    "left", "right", "win-minimize", "win-maximize", "win-restore", "win-close", "link", "piano",
-                                   "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow", "cloud", "community",
+                                   "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow", "cloud", "community", "people",
                                    "eq", "filter", "tune", "stereo", "compress", "limit", "bands", "drive", "crush", "tape", "console",
                                    "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "bass", "bell", "strings", "macro", "saw" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
