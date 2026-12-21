@@ -112,6 +112,12 @@ void draw(QPainter& p, Id id, const QColor& c) {
         for (int y = 0; y < 3; ++y)
             for (int x = 0; x < 3; ++x) p.drawRoundedRect(QRectF(2.5 + x * 4, 2.5 + y * 4, 3, 3), 0.7, 0.7);
         break;
+    case Id::Capture:
+        // a note falling into a tray
+        p.drawPolyline(QPolygonF({ { 2.5, 9.5 }, { 2.5, 13 }, { 13.5, 13 }, { 13.5, 9.5 } }));
+        p.drawLine(QPointF(8, 2.5), QPointF(8, 9.5));
+        p.drawPolyline(QPolygonF({ { 5, 6.8 }, { 8, 9.8 }, { 11, 6.8 } }));
+        break;
     case Id::Up: p.drawPolyline(QPolygonF({ { 4, 10 }, { 8, 6 }, { 12, 10 } })); break;
     case Id::Down: p.drawPolyline(QPolygonF({ { 4, 6 }, { 8, 10 }, { 12, 6 } })); break;
     case Id::Trash:
@@ -272,7 +278,7 @@ bool fromName(const QString& name, Id* id) {
                                    "zoom-in", "zoom-out", "up", "down", "trash", "copy", "folder", "plugin", "pattern", "song", "mute",
                                    "solo", "wave", "gear", "search", "home", "star", "dice", "chord", "midi", "save", "clock",
                                    "left", "right", "win-minimize", "win-maximize", "win-restore", "win-close", "link", "piano",
-                                   "mixer", "grid" };
+                                   "mixer", "grid", "capture" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
         if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
     return false;

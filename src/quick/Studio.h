@@ -75,6 +75,8 @@ class Studio : public QObject {
     Q_PROPERTY(QString position READ position NOTIFY tick)
     Q_PROPERTY(double levelLeft READ levelLeft NOTIFY tick)
     Q_PROPERTY(double levelRight READ levelRight NOTIFY tick)
+    Q_PROPERTY(int cpu READ cpu NOTIFY tick)                 // percent
+    Q_PROPERTY(bool countingIn READ countingIn NOTIFY tick)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
@@ -110,6 +112,11 @@ public:
     Q_INVOKABLE void setMetronome(bool on);
     Q_INVOKABLE void setBpm(double bpm);
     Q_INVOKABLE void commitBpm();
+    Q_INVOKABLE void tapTempo();       // call on each tap; the tempo follows from the third one
+    // Turns what was just played on the selected instrument into a clip, even without recording
+    Q_INVOKABLE void capture();
+    int cpu() const;
+    bool countingIn() const;
 
     // --- Edit ---
     Q_INVOKABLE void undo();
@@ -191,6 +198,7 @@ private:
     double m_level[2] = { 0, 0 };
     QString m_status;
     QSet<int> m_heldKeys;
+    QList<qint64> m_taps;
 };
 
 } // namespace halfstar

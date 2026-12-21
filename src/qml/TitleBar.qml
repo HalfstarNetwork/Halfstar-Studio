@@ -102,6 +102,7 @@ Rectangle {
                 contentItem: Item { Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
+            HIconButton { filled: true; implicitWidth: 36; iconName: "capture"; tip: "Capture: turns what you just played on the selected instrument into a clip (Ctrl+Shift+C)"; onClicked: Studio.capture() }
             Rectangle {
                 Layout.leftMargin: 6
                 implicitWidth: 108
@@ -112,13 +113,14 @@ Rectangle {
                 border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12)
                 Text {
                     anchors.centerIn: parent
-                    text: Studio.position
+                    text: Studio.countingIn ? "count-in" : Studio.position
                     font.family: Theme.monoFamily
                     font.pointSize: Theme.fontSize + 0.5
                     color: Theme.text
                 }
             }
             BpmField { Layout.leftMargin: 2 }
+            HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); T.ToolTip.visible: hovered; T.ToolTip.delay: 600; T.ToolTip.text: "Click in time to set the tempo" }
             HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: "Loop the section"; onClicked: Studio.setLooping(!Studio.looping) }
             HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: "Metronome"; onClicked: Studio.setMetronome(!Studio.metronome) }
             LevelMeter { Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }

@@ -171,6 +171,65 @@ void Studio::setBpm(double v) {
 }
 void Studio::commitBpm() { App::get().commit(QStringLiteral("Tempo")); }
 
+int Studio::cpu() const { return int(std::lround(App::get().engine().cpuLoad() * 100)); }
+bool Studio::countingIn() const { return App::get().engine().countingIn(); }
+
+void Studio::tapTempo() {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (!m_taps.isEmpty() && now - m_taps.last() > 2000) m_taps.clear(); // a new count
+    m_taps << now;
+    if (m_taps.size() > 8) m_taps.removeFirst();
+    if (m_taps.size() < 3) { setStatus(QStringLiteral("Keep tapping in time…")); return; }
+    const double ms = double(m_taps.last() - m_taps.first()) / double(m_taps.size() - 1);
+    setBpm(std::round(60000.0 / ms));
+    commitBpm();
+    setStatus(QStringLiteral("Tempo: %1 BPM").arg(int(bpm())));
+}
+
+void Studio::capture() {
+    auto& a = App::get();
+    const int trackId = a.selectedTrack();
+    std::vector<Note> notes = a.engine().capturedNotes(trackId);
+    if (notes.empty()) {
+        setStatus(QStringLiteral("Nothing to capture: play something on the selected instrument first (computer keyboard, piano keys or MIDI)."));
+        return;
+    }
+    int clipId = 0, bar = 0;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        int end = 0;
+        for (Note& n : notes) {
+            // light quantize: starts on the sixteenth grid, lengths as played
+            n.start = int(std::lround(double(n.start) / TICKS_PER_STEP)) * TICKS_PER_STEP;
+            end = std::max(end, n.start + TICKS_PER_STEP);
+        }
+        const int length = (end + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR;
+        // on the loop section when the track is free there, otherwise after its last clip
+        int start = p.loopStart, last = 0;
+        bool taken = false;
+        for (const auto& c : p.clips) {
+            if (c.track != trackId || c.type != ClipType::Notes) continue;
+            const Pattern* pat = p.pattern(c.patternId);
+            last = std::max(last, c.start + c.length);
+            taken |= pat && !pat->notes.empty() && c.start < start + length && c.start + c.length > start;
+        }
+        if (taken) start = (last + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR;
+        else std::erase_if(p.clips, [&](const Clip& c) { return c.track == trackId && c.type == ClipType::Notes && c.start < start + length && c.start + c.length > start; });
+        Clip& c = p.addNoteClip(trackId, start, length, length);
+        for (Note& n : notes) n.length = std::min(n.length, length - n.start);
+        p.pattern(c.patternId)->notes = notes;
+        clipId = c.id;
+        bar = start / TICKS_PER_BAR + 1;
+    }
+    a.notifyChanged(false);
+    emit a.notesChanged(0);
+    a.selectClip(clipId);
+    a.commit(QStringLiteral("Capture"));
+    setStatus(QStringLiteral("Captured %1 notes into a clip at bar %2.").arg(notes.size()).arg(bar));
+    emit panelRequested(QStringLiteral("pianoroll"));
+}
+
 void Studio::undo() { App::get().undo(); }
 void Studio::redo() { App::get().redo(); }
 

@@ -4,6 +4,8 @@
 
 #include "miniaudio.h"
 
+#include <chrono>
+
 #include <QDateTime>
 #include <QSettings>
 #include <QDir>
@@ -173,7 +175,8 @@ void AudioEngine::play() {
         m_recL.clear(); m_recR.clear();
         m_recL.reserve(size_t(m_sr * 60)); m_recR.reserve(size_t(m_sr * 60));
         m_recordStartTick = m_position.load();
-        m_recording = true;
+        if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.bpm * 4);
+        else m_recording = true;
     }
     m_playing = true;
     emit transportChanged();
@@ -183,6 +186,7 @@ void AudioEngine::stop() {
     {
         auto g = m_project.lock();
         const bool wasPlaying = m_playing.exchange(false);
+        m_countIn = 0;
         for (auto& [id, rt] : m_instruments) {
             if (rt->inst) rt->inst->allNotesOff();
             if (rt->plugin) rt->plugin->allNotesOff();
@@ -250,8 +254,45 @@ void AudioEngine::finishRecording() {
 // Live playing / preview
 // ---------------------------------------------------------------------------
 void AudioEngine::liveNote(int trackId, int key, float velocity, bool on) {
+    using Clock = std::chrono::steady_clock;
+    const double now = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
     std::lock_guard g(m_liveMutex);
     m_live.push_back({ trackId, key, velocity, on });
+    for (auto it = m_log.rbegin(); it != m_log.rend(); ++it)
+        if (it->end < 0 && it->track == trackId && it->key == key) { it->end = now; break; }
+    if (!on) return;
+    if (m_log.size() >= 4096) m_log.erase(m_log.begin(), m_log.begin() + 1024);
+    m_log.push_back({ trackId, key, velocity, now, -1 });
+}
+
+std::vector<Note> AudioEngine::capturedNotes(int trackId) const {
+    constexpr double kSilence = 4.0; // seconds between two takes
+    std::vector<LoggedNote> take;
+    {
+        std::lock_guard g(m_liveMutex);
+        double next = -1;
+        for (auto it = m_log.rbegin(); it != m_log.rend(); ++it) {
+            if (it->track != trackId) continue;
+            const double end = it->end < 0 ? it->start + 0.25 : it->end;
+            if (next >= 0 && next - end > kSilence) break;
+            take.push_back({ it->track, it->key, it->vel, it->start, end });
+            next = it->start;
+        }
+    }
+    std::vector<Note> out;
+    if (take.empty()) return out;
+    double bpm;
+    { auto g = m_project.lock(); bpm = m_project.bpm; }
+    const double ticksPerSecond = bpm / 60.0 * PPQ, first = take.back().start;
+    for (auto it = take.rbegin(); it != take.rend(); ++it) {
+        Note n;
+        n.start = int(std::lround((it->start - first) * ticksPerSecond));
+        n.length = std::max(6, int(std::lround((it->end - it->start) * ticksPerSecond)));
+        n.key = it->key;
+        n.velocity = std::clamp(it->vel, 0.05f, 1.f);
+        out.push_back(n);
+    }
+    return out;
 }
 
 void AudioEngine::allLiveNotesOff() {
@@ -508,6 +549,7 @@ void AudioEngine::audioCallback(float* out, int frames) {
     if (m_offline) return;
     auto g = m_project.lock();
     if (m_project.structureVersion != m_syncedVersion) return; // waiting for syncRuntime()
+    const auto started = std::chrono::steady_clock::now();
     int done = 0;
     while (done < frames) {
         const int n = std::min(frames - done, MAX_BLOCK);
@@ -518,6 +560,9 @@ void AudioEngine::audioCallback(float* out, int frames) {
         }
         done += n;
     }
+    const double used = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    const float load = float(used * m_sr / std::max(1, frames));
+    m_cpuLoad = m_cpuLoad.load() + (load - m_cpuLoad.load()) * 0.08f;
 }
 
 void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
@@ -546,7 +591,9 @@ void AudioEngine::renderSub(int n, bool realtime) {
     }
 
     double t0 = m_position.load();
-    if (m_playing) {
+    const bool countIn = m_playing && m_countIn.load() > 0;
+    const bool running = m_playing && !countIn;
+    if (running) {
         // The loop section is at least a bar long: no runaway looping
         const bool loop = m_project.looping && !m_exporting;
         const double start = double(m_project.loopStart);
@@ -585,10 +632,10 @@ void AudioEngine::renderSub(int n, bool realtime) {
         std::fill_n(m_bus[size_t(s)][1].begin(), n, 0.f);
     }
 
-    if (m_playing) renderAudioClips(t0, n, tps);
+    if (running) renderAudioClips(t0, n, tps);
 
     // Instruments: each track renders into its own mixer slot
-    TransportInfo ti { m_project.bpm, t0 / PPQ, m_playing.load() };
+    TransportInfo ti { m_project.bpm, t0 / PPQ, running };
     for (int i = 0; i + 1 < slotCount; ++i) {
         const Track& t = m_project.tracks[size_t(i)];
         if (!t.isInstrument()) continue;
@@ -616,11 +663,12 @@ void AudioEngine::renderSub(int n, bool realtime) {
     }
 
     // Metronome and browser preview go straight to the master
-    if (m_metronome && m_playing && !m_exporting) {
+    if (((m_metronome && running) || countIn) && !m_exporting) {
         float* dl = m_bus[0][0].data();
         float* dr = m_bus[0][1].data();
         for (int i = 0; i < n; ++i) {
-            const double tick = t0 + i * tps;
+            // the count-in is a bar of its own, before the start position
+            const double tick = countIn ? TICKS_PER_BAR - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps;
             if (std::fmod(tick, double(PPQ)) < tps) {
                 m_metroEnv = 1.0;
                 m_metroFreq = std::fmod(tick, double(TICKS_PER_BAR)) < tps ? 1600.0 : 1000.0;
@@ -633,6 +681,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             }
         }
     }
+    if (countIn && (m_countIn -= n) <= 0) { m_countIn = 0; m_recording = true; }
     if (m_preview) {
         const Sample& s = *m_preview;
         float* dl = m_bus[0][0].data();

@@ -64,6 +64,14 @@ public:
     // Live playing (keyboard, clicks in the piano roll)
     void liveNote(int trackId, int key, float velocity, bool on);
     void allLiveNotesOff();
+    // What was just played live on a track, even without recording: the last take, up to a
+    // silence of a few seconds. Notes start at tick 0; empty if nothing was played.
+    std::vector<Note> capturedNotes(int trackId) const;
+
+    // Share of the available time used by the audio callback (0..1), smoothed
+    float cpuLoad() const { return m_cpuLoad.load(); }
+    // One bar of clicks before a recording starts
+    bool countingIn() const { return m_countIn.load() > 0; }
     void previewSample(const QString& path);
     void stopPreview();
     // Plays a note with an instrument that is on no track (Browser presets)
@@ -159,8 +167,12 @@ private:
     std::map<int, SamplePtr> m_audioClips; // clip id -> ready (stretched) buffer
     unsigned m_syncedVersion = 0;
 
-    std::mutex m_liveMutex;
+    mutable std::mutex m_liveMutex;
     std::vector<LiveEvent> m_live;
+    struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
+    std::vector<LoggedNote> m_log;
+    std::atomic<float> m_cpuLoad { 0.f };
+    std::atomic<int> m_countIn { 0 };      // samples left
     SamplePtr m_preview;
     double m_previewPos = 0;
     struct InstrumentPreview { std::unique_ptr<PluginInstance> plugin; int key = 60; int samples = 0; bool started = false; };

@@ -294,6 +294,7 @@ T.Popup {
                     subtitle: "How the editors behave while you work."
                     Check { text: "Play sounds when clicking them in the Browser"; key: "browser/preview" }
                     Check { text: "Play notes while drawing in the Piano roll"; key: "pianoroll/audition" }
+                    Check { text: "Count one bar in before recording"; key: "recording/countIn" }
                     FieldLabel { text: "Piano roll grid" }
                     HComboBox {
                         implicitWidth: 170
