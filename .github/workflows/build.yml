@@ -199,6 +199,9 @@ jobs:
       - name: Composition tools self-test
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-tools
 
+      - name: Sampling self-test (tempo, key, sampler)
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-sampling
+
       - name: Online features self-test (no internet needed)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-online
 

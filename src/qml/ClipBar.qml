@@ -79,11 +79,35 @@ Rectangle {
             onActivated: (i) => { Clips.take = i; bar.canvas.forceActiveFocus() }
             tip: "Take\nEach pass of the loop while you recorded. Cut the clip (Shift+S) and choose another take for each part to keep the best of all"
         }
+        // In a narrow window, what can also be done on the clip or in the Sound menu makes room
         ValueBox { visible: Clips.type === "audio"; label: "Gain"; tip: "Volume of this clip only"; value: Clips.gain; from: -60; to: 12; step: 0.5; decimals: 1; signed: true; suffix: " dB"; onEdited: (v, done) => Clips.set("gain", v, done) }
         ValueBox { visible: Clips.type === "audio"; label: "Pitch"; tip: "Changes the pitch without changing the length"; value: Clips.pitch; from: -24; to: 24; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("pitch", v, done) }
-        ValueBox { visible: Clips.type === "audio"; label: "Fade in"; tip: "The sound comes in little by little"; value: Clips.fadeIn; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeIn", v, done) }
-        ValueBox { visible: Clips.type === "audio"; label: "Fade out"; tip: "The sound goes away little by little"; value: Clips.fadeOut; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeOut", v, done) }
+        ValueBox { visible: Clips.type === "audio" && bar.width > 980; label: "Fade in"; tip: "The sound comes in little by little"; value: Clips.fadeIn; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeIn", v, done) }
+        ValueBox { visible: Clips.type === "audio" && bar.width > 980; label: "Fade out"; tip: "The sound goes away little by little"; value: Clips.fadeOut; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeOut", v, done) }
         HCheckBox { visible: Clips.type === "audio"; text: "Follow tempo"; tip: "Follow tempo\nStretches the audio to stay in time with the project"; checked: Clips.tempoSync; onToggled: Clips.tempoSync = checked }
+
+        ValueBox { visible: Clips.type === "audio" && Clips.tempoSync && bar.width > 800; label: "Loop tempo"; tip: "The tempo the loop was made at: it is stretched from there to the tempo of the project"; value: Clips.tempo; from: 40; to: 300; defaultValue: Clips.tempo; decimals: 1; suffix: " BPM"; implicitWidth: 86; onEdited: (v, done) => Clips.set("tempo", v, done) }
+        HButton {
+            visible: Clips.type === "audio"
+            iconName: "wave"
+            text: bar.width > 1040 ? "Sound" : ""
+            tip: "Sound\nTempo, key, reverse, slices"
+            onClicked: soundMenu.popup(0, -soundMenu.implicitHeight - 4)
+            HMenu {
+                id: soundMenu
+                T.Action { text: "Find the tempo"; onTriggered: Clips.findTempo() }
+                T.Action { text: "Half the tempo"; enabled: Clips.tempoSync; onTriggered: Clips.set("tempo", Clips.tempo / 2, true) }
+                T.Action { text: "Double the tempo"; enabled: Clips.tempoSync; onTriggered: Clips.set("tempo", Clips.tempo * 2, true) }
+                T.Action { text: "Set the project to this tempo"; enabled: Clips.tempoSync; onTriggered: Clips.useTempoForProject() }
+                HMenuSeparator {}
+                T.Action { text: "Tune to the project"; onTriggered: Clips.tuneToProject() }
+                T.Action { text: "Use its key for the project"; onTriggered: Clips.useKeyForProject() }
+                HMenuSeparator {}
+                T.Action { text: "Reverse"; onTriggered: Clips.reverse() }
+                T.Action { text: "Normalize the volume"; onTriggered: Clips.normalize() }
+                T.Action { text: "Slice to a new sampler track"; onTriggered: Clips.sliceToSampler() }
+            }
+        }
 
         HButton { visible: Clips.type === "notes" && Clips.count === 1; iconName: "piano"; text: "Edit notes"; tip: "Edit notes\nOpens the clip in the Piano roll"; onClicked: Clips.open() }
         HButton { visible: Clips.linked; iconName: "link"; text: "Make unique"; tip: "Make unique\nThis clip shares its notes with copies: editing one changes them all. Gives it notes of its own"; onClicked: Clips.makeUnique() }

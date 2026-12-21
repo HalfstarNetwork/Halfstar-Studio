@@ -10,8 +10,12 @@ namespace halfstar {
 // Parameters of instruments and effects, and their presets
 class ParamBridge : public QObject {
     Q_OBJECT
+    // Changes when the values may have changed by themselves (undo, preset, waveform...): a binding
+    // that reads value() names it too, to be evaluated again
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
 public:
     explicit ParamBridge(QObject* parent = nullptr);
+    int revision() const { return m_revision; }
     // [{ id, name, kind ("knob" | "toggle" | "choice"), choices, group }]
     Q_INVOKABLE QString help(const QString& name) const;   // what a knob does
     Q_INVOKABLE QVariantList effectParams(int effectType, const QString& prefix) const;
@@ -28,6 +32,9 @@ public:
 signals:
     void presetsChanged();
     void paramEdited(const QString& id);
+    void revisionChanged();
+private:
+    int m_revision = 0;
 };
 
 // Effects and routing of the selected track

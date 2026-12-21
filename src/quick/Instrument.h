@@ -1,8 +1,9 @@
 #pragma once
 // Instrument tab (Qt Quick): the controller behind one instrument track's
-// editor, and the sampler's waveform with its slices.
+// editor (the waveform of the sampler is in WaveformItem.h).
 #include <QColor>
-#include "CrispItem.h"
+#include <QObject>
+#include <QString>
 
 namespace halfstar {
 
@@ -38,33 +39,18 @@ public:
     Q_INVOKABLE void loadSample(const QString& pathOrUrl);
     Q_INVOKABLE void slicesToLoop();
     Q_INVOKABLE void openPluginEditor();
-    Q_INVOKABLE void auditionSlice(int index);
+    // Sampler: a new file replaces the sound, the original is kept. "crop" (from Start to End),
+    // "trim" (silence at both ends), "normalize"
+    Q_INVOKABLE void editSound(const QString& what);
+    Q_INVOKABLE void findNote();                         // tunes the sampler to the note it hears
     Q_INVOKABLE void onParamEdited(const QString& id);   // keeps the slices in step
 
 signals:
     void trackIdChanged();
     void changed();
-    void slicesChanged();
 
 private:
     void updateSlices();
-    int m_track = 0;
-};
-
-class WaveformItem : public CrispItem {
-    Q_OBJECT
-    Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY trackIdChanged)
-public:
-    explicit WaveformItem(QQuickItem* parent = nullptr);
-    int trackId() const { return m_track; }
-    void setTrackId(int id) { if (id != m_track) { m_track = id; emit trackIdChanged(); update(); } }
-    void paint(QPainter* p) override;
-signals:
-    void trackIdChanged();
-    void sliceClicked(int index);
-protected:
-    void mousePressEvent(QMouseEvent*) override;
-private:
     int m_track = 0;
 };
 

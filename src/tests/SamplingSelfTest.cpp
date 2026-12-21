@@ -1,0 +1,259 @@
+#include "SamplingSelfTest.h"
+#include "audio/Instruments.h"
+#include "audio/SampleAnalysis.h"
+#include "audio/SampleEdit.h"
+#include "core/App.h"
+#include "core/PluginManager.h"
+#include "core/Sampling.h"
+
+#include <QDirIterator>
+#include <QFile>
+#include <QTemporaryDir>
+#include <cmath>
+#include <cstdio>
+#include <functional>
+
+namespace halfstar {
+
+namespace {
+
+constexpr float kRate = 48000.f;
+
+int failures = 0;
+void check(bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; }
+
+std::shared_ptr<Sample> sound(double seconds, const std::function<double(double)>& wave) {
+    auto s = std::make_shared<Sample>();
+    s->sampleRate = kRate;
+    for (int i = 0; i < int(std::lround(seconds * kRate)); ++i) s->left.push_back(float(wave(i / double(kRate))));
+    s->right = s->left;
+    s->computePeaks();
+    return s;
+}
+
+double sine(double hz, double t) { return std::sin(2 * M_PI * hz * t); }
+double hz(double key) { return 440.0 * std::pow(2.0, (key - 69) / 12); }
+
+// A held chord, each note with a few harmonics
+double chord(std::initializer_list<int> keys, double t) {
+    double v = 0;
+    for (const int k : keys) for (int h = 1; h <= 4; ++h) v += sine(hz(k) * h, t) / (h * h);
+    return v * 0.1;
+}
+
+struct Played { std::vector<float> wave; bool ended = false; };
+
+// One note of a sampler, held for a while then released
+Played play(const Track& t, SamplePtr s, double held, double total, int key = 60) {
+    SamplerInstrument sampler;
+    sampler.prepare(kRate);
+    sampler.setSample(std::move(s));
+    Played out;
+    constexpr int kBlock = 128;
+    const int blocks = int(total * kRate / kBlock), off = int(held * kRate / kBlock);
+    for (int b = 0; b < blocks; ++b) {
+        std::vector<float> l(kBlock, 0.f), r(kBlock, 0.f);
+        std::vector<NoteEvent> events;
+        if (b == 0) events.push_back({ 0, true, key, 1.f, false, 1 });
+        if (b == off) events.push_back({ 0, false, key, 0.f, false, 1 });
+        sampler.process(l.data(), r.data(), kBlock, events, t);
+        out.wave.insert(out.wave.end(), l.begin(), l.end());
+    }
+    out.ended = sampler.isSilent();
+    return out;
+}
+
+float loudest(const std::vector<float>& v, double from, double to) {
+    float m = 0;
+    for (size_t i = size_t(from * kRate); i < std::min(v.size(), size_t(to * kRate)); ++i) m = std::max(m, std::abs(v[i]));
+    return m;
+}
+// The largest jump between two samples: a click is many times that of the wave itself
+float jump(const std::vector<float>& v, double from, double to) {
+    float m = 0;
+    for (size_t i = size_t(from * kRate) + 1; i < std::min(v.size(), size_t(to * kRate)); ++i) m = std::max(m, std::abs(v[i] - v[i - 1]));
+    return m;
+}
+
+void hearing() {
+    // Our own loops say their tempo in their name
+    int loops = 0, right = 0;
+    for (const auto& plugin : PluginManager::instance().plugins()) {
+        QDirIterator it(plugin.contentDir(QStringLiteral("Sounds")), { QStringLiteral("*BPM.wav") }, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            const auto s = SampleCache::decodeFile(path, kRate);
+            const double real = SampleCache::bpmInName(path);
+            if (!s || real <= 0) continue;
+            const double heard = analysis::tempo(*s, real).bpm;
+            ++loops;
+            if (std::abs(heard - real) < 0.5) ++right;
+            else fprintf(stderr, "     %s: %.2f\n", qPrintable(path.section(QLatin1Char('/'), -1)), heard);
+        }
+    }
+    fprintf(stderr, "     tempo of %d loops out of %d\n", right, loops);
+    check(loops >= 20 && right >= loops * 9 / 10, "the tempo of loops is heard");
+
+    const auto beat = sound(8.0, [](double t) { const double in = std::fmod(t, 60.0 / 93.0); return sine(60, t) * std::exp(-in * 25); });
+    check(std::abs(analysis::tempo(*beat, 100).bpm - 93) < 1.0, "the tempo of a recording that is not cut on its beats");
+    const auto one = sound(3.0, [](double t) { return sine(55, t) * std::exp(-t * 2); });
+    check(analysis::tempo(*one).bpm == 0 && analysis::loopTempo(*one, 137) == 0, "a single hit has no tempo");
+
+    const auto minor = sound(8.0, [](double t) {
+        switch (int(t / 2)) { case 0: return chord({ 57, 60, 64 }, t); case 1: return chord({ 50, 57, 62, 65 }, t); case 2: return chord({ 52, 59, 64, 67 }, t); default: return chord({ 45, 57, 60, 64 }, t); }
+    });
+    const auto k = analysis::key(*minor);
+    check(k.root == 9 && k.scale == ScaleType::Minor, "a progression in A minor");
+    check(analysis::semitonesTo(k, 0, ScaleType::Major) == 0 && analysis::semitonesTo(k, 11, ScaleType::Minor) == 2 && analysis::semitonesTo(k, 7, ScaleType::HarmonicMinor) == -2, "from one key to another");
+    unsigned seed = 1;
+    const auto noise = sound(2.0, [&](double) { seed = seed * 1664525u + 1013904223u; return int(seed) / 2147483648.0 * 0.3; });
+    check(!analysis::key(*noise).valid() && analysis::note(*noise) < 0, "noise has no key and no note");
+
+    bool ok = true;
+    for (const double key : { 28.0, 36.3, 57.0, 69.25, 81.0 }) {
+        const auto s = sound(1.0, [&](double t) { return (sine(hz(key), t) + 0.6 * sine(2 * hz(key), t) + 0.4 * sine(3 * hz(key), t)) * 0.4 * std::exp(-t); });
+        const double heard = analysis::note(*s);
+        if (std::abs(heard - key) > 0.05) { ok = false; fprintf(stderr, "     %.2f heard as %.2f\n", key, heard); }
+    }
+    check(ok, "the note of a sound, to a few cents");
+}
+
+void sampler() {
+    Project p;
+    Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Sampler"));
+    // 220 Hz for a second, whose loop does not fall on a whole number of waves
+    const auto s = sound(1.0, [](double x) { return 0.5 * sine(220.3, x); });
+    const float smooth = 0.5f * float(2 * M_PI * 220.3 / kRate) * 1.3f;
+    t.params[SamplerP::OneShot] = 1;
+    check(play(t, s, 0.1, 1.5).ended && loudest(play(t, s, 0.1, 1.5).wave, 0.5, 0.9) > 0.4f, "a one-shot plays to its end");
+    t.params[SamplerP::End] = 0.3f;
+    Played short_ = play(t, s, 0.1, 1.0);
+    check(short_.ended && loudest(short_.wave, 0.31, 1.0) == 0.f && loudest(short_.wave, 0.1, 0.29) > 0.4f, "End stops the sound");
+    check(jump(short_.wave, 0.01, 1.0) < smooth * 1.5f, "without a click");
+
+    t.params[SamplerP::End] = 0.83f;
+    t.params[SamplerP::Loop] = 1;
+    t.params[SamplerP::LoopStart] = 0.4f;
+    t.params[SamplerP::Crossfade] = 0.1f;
+    const Played held = play(t, s, 5.0, 6.0);
+    check(loudest(held.wave, 4.0, 4.9) > 0.3f, "a loop plays for as long as the note, even one-shot");
+    check(held.ended && loudest(held.wave, 5.5, 6.0) < 1e-3f, "and stops with it");
+    check(jump(held.wave, 0.01, 4.9) < smooth * 1.2f, "the crossfade hides the loop");
+    t.params[SamplerP::Crossfade] = 0;
+    check(jump(play(t, s, 5.0, 6.0).wave, 0.01, 4.9) > smooth * 1.2f, "which clicks without it (the test hears clicks)");
+    t.params[SamplerP::Loop] = 2;
+    const Played both = play(t, s, 5.0, 6.0);
+    check(loudest(both.wave, 4.0, 4.9) > 0.4f && jump(both.wave, 0.01, 4.9) < smooth * 1.2f && both.ended, "back and forth");
+    t.params[SamplerP::Reverse] = 1;
+    t.params[SamplerP::Loop] = 1;
+    t.params[SamplerP::Crossfade] = 0.1f;
+    const Played back = play(t, s, 5.0, 6.0);
+    check(loudest(back.wave, 4.0, 4.9) > 0.3f && jump(back.wave, 0.01, 4.9) < smooth * 1.2f && back.ended, "a loop played backwards");
+
+    // Whatever the settings and the key, it never reads outside the sound nor lasts forever
+    bool ok = true;
+    unsigned seed = 7;
+    auto random = [&] { seed = seed * 1664525u + 1013904223u; return float(seed >> 8) / 16777216.f; };
+    const auto& infos = instrumentParams(InstrumentType::Sampler);
+    const auto tiny = sound(0.01, [](double x) { return sine(300, x); });
+    for (int i = 0; i < 600; ++i) {
+        for (size_t n = 0; n < infos.size(); ++n) t.params[n] = infos[n].toValue(random());
+        t.params[SamplerP::Release] = 0.05f;
+        t.slicePoints = t.params[SamplerP::Slices] >= 0.5f ? std::vector<float> { 0.f, random() } : std::vector<float> {};
+        const Played r = play(t, i % 3 ? s : tiny, 0.05, i % 3 ? 0.12 : 0.4, int(random() * 127));
+        for (const float v : r.wave) ok &= std::isfinite(v) && std::abs(v) < 8.f;
+        if (!(i % 3) && t.params[SamplerP::Loop] >= 0.5f) ok &= r.ended;
+    }
+    check(ok, "random settings");
+}
+
+void editing() {
+    QTemporaryDir dir;
+    const auto s = sound(1.0, [](double t) { return t < 0.25 || t > 0.75 ? 0.0 : 0.25 * sine(200, t) * (t < 0.5 ? 1 : 0.5); });
+    const auto part = edit::heardPart(*s);
+    check(std::abs(part.first - 0.247) < 0.003 && std::abs(part.second - 0.753) < 0.003, "the silence around a sound");
+    const auto cut = edit::crop(*s, part.first, part.second);
+    check(std::abs(cut->seconds() - 0.506) < 0.003, "crop");
+    check(std::abs(edit::peak(*edit::normalize(*s)) - 0.98f) < 1e-3f, "normalize");
+    const auto back = edit::reverse(*s);
+    check(back->frames() == s->frames() && back->left[100] == s->left[size_t(s->frames() - 101)], "reverse");
+    QString err;
+    const QString first = edit::save(*cut, QStringLiteral("/somewhere/Kick.wav"), dir.path(), &err), second = edit::save(*cut, first, dir.path(), &err);
+    check(first.endsWith(QStringLiteral("/Kick edit.wav")) && second.endsWith(QStringLiteral("/Kick edit 2.wav")) && QFile::exists(first) && QFile::exists(second), "edited sounds get a file of their own");
+    const auto read = SampleCache::decodeFile(second, kRate);
+    check(read && std::abs(read->frames() - cut->frames()) <= 1, "that can be read");
+}
+
+void project() {
+    Project p;
+    p.bpm = 140;
+    const int audio = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Break")).id;
+    // A two-bar loop at 90 BPM, of which the clip plays the second bar
+    const double seconds = 8 * 60.0 / 90;
+    Clip c;
+    c.id = p.newId();
+    c.type = ClipType::Audio;
+    c.track = audio;
+    c.start = 4 * TICKS_PER_BAR;
+    c.length = c.offset = TICKS_PER_BAR;
+    c.sourceBpm = 90;
+    c.audioPath = QStringLiteral("Break.wav");
+    p.clips.push_back(c);
+    std::vector<float> slices;
+    for (int i = 0; i < 8; ++i) slices.push_back(float(i) / 8);
+    check(sampling::sourceTicks(c, seconds, p.bpm) == 2 * TICKS_PER_BAR, "length of a loop in time with the project");
+    const int track = sampling::clipToSampler(p, c.id, slices, seconds);
+    const Clip* n = nullptr;
+    for (const auto& x : p.clips) if (x.track == track) n = &x;
+    const Pattern* pat = n ? p.pattern(n->patternId) : nullptr;
+    check(pat && n->start == c.start && n->length == c.length && pat->notes.size() == 4 && pat->notes[1].start == PPQ && pat->notes[3].key == 63 && p.clip(c.id)->muted, "a clip becomes a sampler with its notes");
+    Project q;
+    check(q.fromJson(p.toJson()) && q.track(track) && q.track(track)->slicePoints.size() == 4 && int(q.track(track)->params[SamplerP::Slices]) == sampling::BY_HAND, "slices placed by hand are saved");
+
+    Clip half = c;
+    sampling::setClipTempo(half, 45);
+    check(half.length == TICKS_PER_BAR / 2 && half.offset == TICKS_PER_BAR / 2 && half.sourceBpm == 45, "half the tempo plays the same part of the loop");
+    Clip back = c;
+    back.offset = 0;
+    back.fadeIn = 24;
+    sampling::reverseClip(back, QStringLiteral("Break edit.wav"), seconds, p.bpm);
+    check(back.offset == TICKS_PER_BAR && back.fadeOut == 24 && back.fadeIn == 0, "a reversed clip plays the same part");
+
+    const auto steps = sampling::sliceNotes(slices, 1.0, 0, 60);
+    check(steps.size() == 8 && steps[2].start == 2 * TICKS_PER_STEP && steps[2].length == TICKS_PER_STEP, "slices without a tempo: one per step");
+
+    // Tuning: what was written is heard the same
+    const int keys = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Bell")).id;
+    const int clip = p.addNoteClip(keys, 0, TICKS_PER_BAR).id;
+    Note played;
+    played.key = 60;
+    p.pattern(p.clip(clip)->patternId)->notes = { played };
+    sampling::tuneTo(p, keys, 45.2);    // A, 20 cents sharp
+    const Track* bell = p.track(keys);
+    check(int(bell->params[SamplerP::RootKey]) == 57 && std::abs(bell->params[SamplerP::Fine] + 20) < 0.1f && p.pattern(p.clip(clip)->patternId)->notes[0].key == 57, "the sampler is tuned and its notes follow");
+
+    // Projects from before these settings existed
+    QJsonObject old = p.toJson();
+    QJsonArray tracks = old["tracks"].toArray();
+    QJsonObject t = tracks[tracks.size() - 1].toObject();
+    QJsonArray params = t["params"].toArray();
+    while (params.size() > SamplerP::RootKey + 1) params.removeLast();
+    t["params"] = params;
+    tracks[tracks.size() - 1] = t;
+    old["tracks"] = tracks;
+    check(q.fromJson(old) && q.track(keys)->params.size() == size_t(SamplerP::Count) && q.track(keys)->params[SamplerP::End] == 1.f && q.track(keys)->params[SamplerP::Loop] == 0.f, "samplers of older projects are unchanged");
+}
+
+} // namespace
+
+int runSamplingSelfTest() {
+    failures = 0;
+    hearing();
+    sampler();
+    editing();
+    project();
+    fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
+    return failures;
+}
+
+} // namespace halfstar

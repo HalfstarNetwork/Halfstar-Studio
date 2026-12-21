@@ -13,7 +13,6 @@ Rectangle {
 
     InstrumentController { id: inst; trackId: panel.trackId; onExistsChanged: if (!exists) panel.removed() }
     Connections { target: Params; function onParamEdited(id) { inst.onParamEdited(id); wave.update() } }
-    Connections { target: inst; function onSlicesChanged() { wave.update() } }
 
     ColumnLayout {
         anchors.fill: parent
@@ -34,9 +33,23 @@ Rectangle {
             HButton { visible: inst.type === "sampler"; text: "Load sample…"; tip: "Load sample\nReplaces the sound of this sampler by a file"; onClicked: inst.loadSampleDialog() }
             HButton {
                 visible: inst.type === "sampler"
+                text: "Edit sound"
+                tip: "Edit sound\nCrop, normalize, find its note. Always done on a copy: the original file is kept"
+                onClicked: soundMenu.popup(0, height + 2)
+                HMenu {
+                    id: soundMenu
+                    T.Action { text: "Tune: find the note it plays"; onTriggered: inst.findNote() }
+                    HMenuSeparator {}
+                    T.Action { text: "Crop to Start – End"; onTriggered: inst.editSound("crop") }
+                    T.Action { text: "Remove the silence at both ends"; onTriggered: inst.editSound("trim") }
+                    T.Action { text: "Normalize the volume"; onTriggered: inst.editSound("normalize") }
+                }
+            }
+            HButton {
+                visible: inst.type === "sampler"
                 text: "Slices → loop"
                 onClicked: inst.slicesToLoop()
-                tip: "Slices to loop\nWrites the slices into the clip on the loop section, one per step"
+                tip: "Slices to loop\nWrites the notes that play the slices into the clip on the loop section: a loop keeps its rhythm, other sounds get one slice per step"
             }
             HButton { visible: inst.type === "vst3"; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
         }
@@ -51,8 +64,7 @@ Rectangle {
                 visible: inst.type === "sampler"
                 trackId: panel.trackId
                 Layout.fillWidth: true
-                Layout.preferredHeight: 130
-                onSliceClicked: (i) => inst.auditionSlice(i)
+                Layout.preferredHeight: 160
             }
             Text {
                 visible: inst.hint !== ""

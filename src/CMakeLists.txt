@@ -18,6 +18,7 @@ set(HALFSTAR_SOURCES
     tests/EngineSelfTest.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
+    tests/SamplingSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
@@ -25,9 +26,12 @@ set(HALFSTAR_SOURCES
     core/Automation.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/Sampling.cpp
     core/StepTools.cpp
     core/Takes.cpp
     audio/Sample.cpp
+    audio/SampleAnalysis.cpp
+    audio/SampleEdit.cpp
     audio/Instruments.cpp
     audio/AudioEngine.cpp
     audio/Loudness.cpp
@@ -60,6 +64,7 @@ set(HALFSTAR_SOURCES
     quick/ClipController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
+    quick/WaveformItem.cpp
     quick/Browser.cpp
     quick/PluginBrowser.cpp
     quick/Export.cpp

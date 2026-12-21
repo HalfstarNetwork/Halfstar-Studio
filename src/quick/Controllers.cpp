@@ -21,7 +21,9 @@ namespace halfstar {
 // Params
 // ===========================================================================
 QString ParamBridge::help(const QString& name) const { return paramHelp(name); }
-ParamBridge::ParamBridge(QObject* parent) : QObject(parent) {}
+ParamBridge::ParamBridge(QObject* parent) : QObject(parent) {
+    connect(&App::get(), &App::projectChanged, this, [this] { ++m_revision; emit revisionChanged(); });
+}
 
 static QVariantList describe(const std::vector<ParamInfo>& infos, const QString& prefix) {
     QVariantList out;

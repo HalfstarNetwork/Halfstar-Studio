@@ -47,7 +47,9 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 
 Every panel is a tab of the same window, can be closed and brought back from the **Window** menu, and the title bar holds the menus and the transport.
 
-**Sampler** (core): one-shot or sustained, reverse, filter, envelope, "cut itself" for hi-hats, slicing into 4/8/16 parts or by transient detection.
+**Sampler** (core): one-shot, sustained or looped (forward, back and forth, with a crossfade), reverse, filter, envelope, "cut itself" for hi-hats, slices in 4/8/16 parts, by transient detection or by hand, start, end and loop on a waveform that zooms, tuning to the note it hears.
+
+**Loops**: the tempo and the key of a sound are heard in the sound itself; tune it to the project, reverse it, or slice it to a sampler track.
 
 **Built-in plugins** (`Plugins/`, all enabled by default — *Tools › Plugins*):
 

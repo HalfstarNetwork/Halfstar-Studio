@@ -1,13 +1,15 @@
 #pragma once
 // QML singleton "Clips": the settings of the picked clips, shown under the arrangement
+#include "audio/Sample.h"
+#include "core/Project.h"
+
 #include <QColor>
 #include <QObject>
 #include <QStringList>
 #include <functional>
+#include <vector>
 
 namespace halfstar {
-
-struct Clip;
 
 class ClipController : public QObject {
     Q_OBJECT
@@ -25,6 +27,7 @@ class ClipController : public QObject {
     Q_PROPERTY(bool tempoSync READ tempoSync WRITE setTempoSync NOTIFY changed)
     Q_PROPERTY(int takes READ takes NOTIFY changed)              // recorded over a loop: how many
     Q_PROPERTY(int take READ take WRITE setTake NOTIFY changed)  // 0 = the first
+    Q_PROPERTY(qreal tempo READ tempo NOTIFY changed)            // of the loop, when it follows the project
     Q_PROPERTY(bool linked READ linked NOTIFY changed)
     Q_PROPERTY(QStringList palette READ palette CONSTANT)
 public:
@@ -47,19 +50,31 @@ public:
     int takes() const;
     int take() const;
     void setTake(int take);
+    qreal tempo() const;
     bool linked() const;
     QStringList palette() const;
 
-    // key: transpose, gain, pitch, fadeIn, fadeOut. commit: the user let go of the control
+    // key: transpose, gain, pitch, fadeIn, fadeOut, tempo. commit: the user let go of the control
     Q_INVOKABLE void set(const QString& key, qreal value, bool commit);
     Q_INVOKABLE void setColor(const QString& color);   // "" = the colour of the track
     Q_INVOKABLE void makeUnique();
+    // The sound of audio clips
+    Q_INVOKABLE void findTempo();
+    Q_INVOKABLE void useTempoForProject();
+    Q_INVOKABLE void tuneToProject();                  // to the key of the project
+    Q_INVOKABLE void useKeyForProject();
+    Q_INVOKABLE void reverse();
+    Q_INVOKABLE void normalize();                      // with the gain of the clip
+    Q_INVOKABLE void sliceToSampler();
     Q_INVOKABLE void open();                           // in the piano roll
 
 signals:
     void changed();
 
 private:
+    // The picked audio clips with their sounds, read outside the lock of the project
+    struct Heard { Clip clip; SamplePtr sound; };
+    std::vector<Heard> heard() const;
     void edit(const QString& label, bool commit, bool structural, const std::function<void(Clip&)>& fn);
     template <class T> T read(T none, const std::function<T(const Clip&)>& fn) const;
 };

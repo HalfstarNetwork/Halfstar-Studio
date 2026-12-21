@@ -1,5 +1,6 @@
 #include "ArrangementView.h"
 #include "ArrangementStyle.h"
+#include "audio/SampleAnalysis.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/Automation.h"
@@ -1279,6 +1280,9 @@ void ArrangementView::dropFiles(const QStringList& urls, qreal vx, qreal vy) {
         QString err;
         SamplePtr s = SampleCache::instance().get(path, &err);
         if (!s) { emit a.statusMessage(err); continue; }
+        double projectBpm;
+        { auto g = a.project().lock(); projectBpm = a.project().bpm; }
+        const double loopBpm = analysis::loopTempo(*s, projectBpm);
         auto g = a.project().lock();
         Project& pr = a.project();
         // Dropped outside an audio track: a new audio track named after the file
@@ -1290,8 +1294,8 @@ void ArrangementView::dropFiles(const QStringList& urls, qreal vx, qreal vy) {
         c.start = start;
         c.audioPath = path;
         const double secs = s->seconds();
-        c.sourceBpm = SampleCache::guessBpm(path, secs, pr.bpm);
-        c.tempoSync = c.sourceBpm > 0 && secs > 1.0; // loops follow the tempo, one-shots don't
+        c.sourceBpm = loopBpm > 0 ? loopBpm : pr.bpm;
+        c.tempoSync = loopBpm > 0 && secs > 1.0; // loops follow the tempo, one-shots and voices don't
         const double bpm = c.tempoSync ? c.sourceBpm : pr.bpm;
         c.length = std::max(TICKS_PER_STEP, int(secs * bpm / 60.0 * PPQ));
         if (c.tempoSync) c.length = std::max(TICKS_PER_BAR, int(std::round(double(c.length) / TICKS_PER_BAR)) * TICKS_PER_BAR);

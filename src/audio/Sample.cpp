@@ -171,13 +171,15 @@ bool SampleCache::writeWav(const QString& path, const float* L, const float* R, 
     return true;
 }
 
-double SampleCache::guessBpm(const QString& path, double seconds, double projectBpm) {
+double SampleCache::bpmInName(const QString& path) {
     static const QRegularExpression re(QStringLiteral("(\\d{2,3})\\s*_?(bpm|BPM|Bpm)"));
-    auto m = re.match(QFileInfo(path).fileName());
-    if (m.hasMatch()) {
-        double b = m.captured(1).toDouble();
-        if (b >= 50 && b <= 250) return b;
-    }
+    const auto m = re.match(QFileInfo(path).fileName());
+    const double b = m.hasMatch() ? m.captured(1).toDouble() : 0;
+    return b >= 50 && b <= 250 ? b : 0;
+}
+
+double SampleCache::guessBpm(const QString& path, double seconds, double projectBpm) {
+    if (const double named = bpmInName(path); named > 0) return named;
     // Otherwise assume a loop of a whole number of bars (1, 2, 4, 8, 16)
     if (seconds <= 0.5) return 0;
     double best = 0, bestDiff = 1e9;

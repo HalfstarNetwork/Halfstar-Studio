@@ -10,6 +10,7 @@
 #include "tests/EngineSelfTest.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
+#include "tests/SamplingSelfTest.h"
 #include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "core/PluginManager.h"
@@ -39,6 +40,7 @@
 #include "quick/ArrangementView.h"
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
+#include "quick/WaveformItem.h"
 #include "quick/Browser.h"
 #include "quick/Export.h"
 #include "quick/Settings.h"
@@ -247,6 +249,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-editors"))) return halfstar::runEditorSelfTest() ? 1 : 0;
     //   --selftest-plugins          plays every native instrument, effect and factory preset
     if (args.contains(QStringLiteral("--selftest-plugins"))) return halfstar::runPluginSelfTest() ? 1 : 0;
+    //   --selftest-sampling         tempo, key and note of sounds, the sampler, edits of sounds
+    if (args.contains(QStringLiteral("--selftest-sampling"))) return halfstar::runSamplingSelfTest() ? 1 : 0;
     //   --selftest-online           sign-in, archives and the community registry (no internet needed)
     if (args.contains(QStringLiteral("--selftest-online"))) return halfstar::runOnlineSelfTest() ? 1 : 0;
     //   --selftest-sessions         several people on one project, over this computer's own network

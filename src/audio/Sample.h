@@ -33,7 +33,9 @@ public:
     static SamplePtr decodeFile(const QString& path, float targetSr, QString* error = nullptr);
     static bool writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
                          int bits = 24, QString* error = nullptr);
-    // Simple tempo guess from the file name ("loop_140bpm.wav") or duration
+    // Tempo written in the file name ("loop_140bpm.wav"), 0 when there is none
+    static double bpmInName(const QString& path);
+    // Tempo from the file name, otherwise from the duration (see also analysis::loopTempo)
     static double guessBpm(const QString& path, double seconds, double projectBpm);
     // Transient detection (for automatic slicing)
     static std::vector<float> detectTransients(const Sample& s, int maxSlices = 32);

@@ -61,3 +61,28 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Time signatures other than 4/4, tempo changes
 - [ ] MIDI learn for knobs
 - [ ] Track groups that fold, saved channel strips
+
+# Sampling and beatmaking — the `feat/sampling` branch
+
+## Chapter 1 — The sampler of a beatmaker
+
+- [x] The tempo and the key of a sound are heard in the sound itself, not only read in its name
+- [x] Sampler: End, Loop (forward, back and forth), Loop start, Crossfade
+- [x] Waveform: zoom, handles for the start, the end and the loop, slices moved, added and deleted by hand
+- [x] Find the root note of a sound
+- [x] Edit a sound: crop, normalize, remove silence; the original file is never changed
+- [x] Audio clips: tempo of the loop shown and corrected (detect, half, double), reverse, key of the project
+- [x] Slice an audio clip to a new sampler track, with the notes that play it back
+- [x] `--selftest-sampling`, run by CI
+
+## Chapter 2 — From audio to notes
+
+- [ ] Plugin: writes the notes of a voice, a bass or a melody that was recorded
+
+## Later
+
+- [ ] Shortcuts that can be changed
+- [ ] Save a project as a template
+- [ ] Find the sounds that a project is missing
+- [ ] Drum pads: sixteen sounds on one track
+- [ ] Granular instrument
