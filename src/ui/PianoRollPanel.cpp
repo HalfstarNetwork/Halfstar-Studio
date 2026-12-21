@@ -20,6 +20,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QPainter>
+#include <QSettings>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QToolButton>
@@ -107,6 +108,7 @@ void PianoRollCanvas::preview(int key, bool on) {
         return;
     }
     if (m_previewKey == key) return;
+    if (!QSettings().value("pianoroll/audition", true).toBool()) return;
     if (m_previewKey >= 0) a.engine().liveNote(currentTrack(), m_previewKey, 0, false);
     a.engine().liveNote(currentTrack(), key, 0.8f, true);
     m_previewKey = key;
@@ -545,7 +547,7 @@ PianoRollPanel::PianoRollPanel(QWidget* parent) : QWidget(parent) {
     m_snap->addItem(QStringLiteral("1/16 triplet"), PPQ / 6);
     m_snap->addItem(QStringLiteral("1/32 triplet"), PPQ / 12);
     m_snap->addItem(QStringLiteral("Off"), 1);
-    m_snap->setCurrentIndex(2);
+    m_snap->setCurrentIndex(std::clamp(QSettings().value("pianoroll/snap", 2).toInt(), 0, m_snap->count() - 1));
     bar->addWidget(m_snap);
     bar->addSpacing(8);
     bar->addWidget(lab(QStringLiteral("Scale")));

@@ -128,7 +128,7 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     });
     connect(m_tree, &QTreeView::clicked, this, [this](const QModelIndex& idx) {
         const QString p = m_model->filePath(idx);
-        if (isAudio(p)) App::get().engine().previewSample(p);
+        if (isAudio(p) && QSettings().value("browser/preview", true).toBool()) App::get().engine().previewSample(p);
     });
     connect(m_tree, &QTreeView::doubleClicked, this, [this](const QModelIndex& idx) {
         const QString p = m_model->filePath(idx);

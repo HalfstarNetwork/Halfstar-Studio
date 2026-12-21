@@ -20,6 +20,10 @@
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QProcess>
+#include <QCoreApplication>
+#include <QApplication>
+#include <cmath>
 
 namespace halfstar {
 
@@ -33,6 +37,12 @@ void SettingsDialog::registerPage(const QString& name, std::function<QWidget*()>
 }
 
 static QWidget* pageShell(const QString& title, const QString& subtitle, QLayout* content) {
+    // macOS-style forms: pop-up buttons keep their natural width
+    if (auto* form = qobject_cast<QFormLayout*>(content)) {
+        form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
+        form->setLabelAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        form->setHorizontalSpacing(14);
+    }
     auto* w = new QWidget;
     auto* l = new QVBoxLayout(w);
     l->setContentsMargins(24, 20, 24, 20);
@@ -58,22 +68,27 @@ SettingsDialog::SettingsDialog(QWidget* parent) : QDialog(parent) {
     l->setSpacing(0);
     m_nav = new QListWidget(this);
     m_nav->setFixedWidth(190);
-    m_nav->setStyleSheet(QStringLiteral("QListWidget{background:%1;padding:12px 8px;border-right:1px solid %2;}")
-                             .arg(Theme::c().panel.name(), Theme::c().border.name()));
+    m_nav->setStyleSheet(QStringLiteral("QListWidget{background:%1;padding:12px 8px;border-right:1px solid %2;}"
+                                        "QListWidget::item{border-radius:6px;padding-left:8px;}")
+                             .arg(Theme::c().window.name(), Theme::c().border.name()));
     m_pages = new QStackedWidget(this);
     l->addWidget(m_nav);
     l->addWidget(m_pages, 1);
     addPage(QStringLiteral("General"), generalPage());
     addPage(QStringLiteral("Audio"), audioPage());
     addPage(QStringLiteral("Appearance"), appearancePage());
+    addPage(QStringLiteral("Editing"), editingPage());
     addPage(QStringLiteral("Folders"), foldersPage());
     for (auto& [name, factory] : extraPages()) addPage(name, factory());
     connect(m_nav, &QListWidget::currentRowChanged, m_pages, &QStackedWidget::setCurrentIndex);
     m_nav->setCurrentRow(0);
 }
 
+void SettingsDialog::showPage(int index) { m_nav->setCurrentRow(index); }
+
 void SettingsDialog::addPage(const QString& name, QWidget* page) {
     m_nav->addItem(name);
+    m_nav->item(m_nav->count() - 1)->setSizeHint(QSize(0, 30));
     m_pages->addWidget(page);
 }
 
@@ -89,6 +104,14 @@ QWidget* SettingsDialog::generalPage() {
     home->setChecked(s.value("ui/showHome", true).toBool());
     connect(home, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ui/showHome", on); });
     f->addRow(home);
+    auto* reopen = new QCheckBox(QStringLiteral("Reopen the last project at startup"));
+    reopen->setChecked(s.value("ui/reopenLast", false).toBool());
+    connect(reopen, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ui/reopenLast", on); });
+    f->addRow(reopen);
+    auto* splash = new QCheckBox(QStringLiteral("Show the splash screen while loading"));
+    splash->setChecked(s.value("ui/showSplash", true).toBool());
+    connect(splash, &QCheckBox::toggled, this, [](bool on) { QSettings().setValue("ui/showSplash", on); });
+    f->addRow(splash);
     auto* autosave = new QSpinBox;
     autosave->setRange(0, 30);
     autosave->setSuffix(QStringLiteral(" min"));
@@ -158,28 +181,131 @@ QWidget* SettingsDialog::audioPage() {
 }
 
 QWidget* SettingsDialog::appearancePage() {
-    auto* v = new QVBoxLayout;
+    auto* f = new QFormLayout;
+    f->setSpacing(14);
+    QSettings st;
+
+    // Theme
     auto* seg = new QFrame;
     seg->setProperty("segmented", true);
     auto* sl = new QHBoxLayout(seg);
-    sl->setContentsMargins(3, 3, 3, 3);
+    sl->setContentsMargins(2, 2, 2, 2);
     sl->setSpacing(2);
     auto* grp = new QButtonGroup(seg);
     for (const QString& m : Theme::instance().modes()) {
         auto* b = new QToolButton(seg);
-        b->setText(m);
+        b->setText(m == QStringLiteral("System") ? QStringLiteral("Auto") : m);
         b->setCheckable(true);
         b->setChecked(m == Theme::instance().mode());
-        b->setMinimumWidth(90);
+        b->setMinimumWidth(80);
         grp->addButton(b);
         sl->addWidget(b);
         connect(b, &QToolButton::clicked, this, [this, m] { Theme::instance().apply(m); Theme::styleWindow(this); });
     }
-    auto* row = new QHBoxLayout;
-    row->addWidget(seg);
-    row->addStretch(1);
-    v->addLayout(row);
-    return pageShell(QStringLiteral("Appearance"), QStringLiteral("Dark is easier on the eyes in long sessions. System follows Windows."), v);
+    auto* themeRow = new QHBoxLayout;
+    themeRow->addWidget(seg);
+    themeRow->addStretch(1);
+    f->addRow(QStringLiteral("Appearance"), themeRow);
+
+    // Accent colour: round swatches like macOS
+    auto* accents = new QHBoxLayout;
+    accents->setSpacing(8);
+    auto* accentName = new QLabel(Theme::instance().accent());
+    accentName->setProperty("dim", true);
+    auto* accentGroup = new QButtonGroup(this);
+    for (const QString& name : Theme::accents()) {
+        auto* b = new QToolButton;
+        b->setCheckable(true);
+        b->setChecked(name == Theme::instance().accent());
+        b->setFixedSize(22, 22);
+        b->setToolTip(name);
+        const QColor col = Theme::accentColor(name, Theme::c().dark);
+        b->setStyleSheet(QStringLiteral("QToolButton{background:%1;border-radius:11px;border:2px solid %1;min-height:0;padding:0;}"
+                                        "QToolButton:checked{border:2px solid %2;}")
+                             .arg(col.name(), Theme::c().text.name()));
+        accentGroup->addButton(b);
+        accents->addWidget(b);
+        connect(b, &QToolButton::clicked, this, [this, name, accentName] {
+            Theme::instance().setAccent(name);
+            accentName->setText(name);
+            Theme::styleWindow(this);
+        });
+    }
+    accents->addSpacing(6);
+    accents->addWidget(accentName);
+    accents->addStretch(1);
+    f->addRow(QStringLiteral("Accent colour"), accents);
+
+    // Font and text size
+    auto* font = new QComboBox;
+    font->addItem(QStringLiteral("Inter (recommended)"), QStringLiteral("Inter"));
+    font->addItem(QStringLiteral("System font"), QStringLiteral("System"));
+    font->setCurrentIndex(std::max(0, font->findData(st.value("ui/font", QStringLiteral("Inter")))));
+    auto* size = new QComboBox;
+    const QList<QPair<QString, double>> sizes = { { QStringLiteral("Small"), 8.75 }, { QStringLiteral("Default"), 9.5 },
+                                                   { QStringLiteral("Large"), 10.5 }, { QStringLiteral("Extra large"), 11.5 } };
+    for (auto& [n, v] : sizes) size->addItem(n, v);
+    const double cur = Theme::baseFontSize();
+    int best = 1;
+    for (int i = 0; i < size->count(); ++i) if (std::abs(size->itemData(i).toDouble() - cur) < 0.1) best = i;
+    size->setCurrentIndex(best);
+    auto applyFont = [font, size] { Theme::instance().setFont(font->currentData().toString(), size->currentData().toDouble()); };
+    connect(font, &QComboBox::activated, this, applyFont);
+    connect(size, &QComboBox::activated, this, applyFont);
+    f->addRow(QStringLiteral("Font"), font);
+    f->addRow(QStringLiteral("Text size"), size);
+
+    // Interface scale (restart)
+    auto* scale = new QComboBox;
+    for (int pct : { 80, 90, 100, 110, 125, 150, 175, 200 }) scale->addItem(QStringLiteral("%1 %").arg(pct), pct / 100.0);
+    const double curScale = st.value("ui/scale", 1.0).toDouble();
+    int si = 2;
+    for (int i = 0; i < scale->count(); ++i) if (std::abs(scale->itemData(i).toDouble() - curScale) < 0.01) si = i;
+    scale->setCurrentIndex(si);
+    auto* restart = new QPushButton(QStringLiteral("Restart now"));
+    restart->setVisible(false);
+    connect(scale, &QComboBox::activated, this, [scale, restart] {
+        QSettings().setValue("ui/scale", scale->currentData().toDouble());
+        restart->setVisible(true);
+    });
+    connect(restart, &QPushButton::clicked, this, [this] {
+        if (auto* w = parentWidget() ? parentWidget()->window() : nullptr) {
+            if (!w->close()) return;        // the main window asks to save first
+        }
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+        qApp->quit();
+    });
+    auto* scaleRow = new QHBoxLayout;
+    scaleRow->addWidget(scale);
+    scaleRow->addWidget(restart);
+    scaleRow->addStretch(1);
+    f->addRow(QStringLiteral("Interface scale"), scaleRow);
+    auto* scaleHint = new QLabel(QStringLiteral("Makes every panel, button and text bigger or smaller. Applied after a restart."));
+    scaleHint->setProperty("dim", true);
+    scaleHint->setWordWrap(true);
+    f->addRow(QString(), scaleHint);
+    return pageShell(QStringLiteral("Appearance"), QStringLiteral("Light or dark, accent colour, font and size of the interface."), f);
+}
+
+QWidget* SettingsDialog::editingPage() {
+    QSettings s;
+    auto* f = new QFormLayout;
+    f->setSpacing(12);
+    auto check = [this, f, &s](const QString& text, const QString& key, bool def) {
+        auto* c = new QCheckBox(text);
+        c->setChecked(s.value(key, def).toBool());
+        connect(c, &QCheckBox::toggled, this, [key](bool on) { QSettings().setValue(key, on); });
+        f->addRow(c);
+    };
+    check(QStringLiteral("Play sounds when clicking them in the Browser"), QStringLiteral("browser/preview"), true);
+    check(QStringLiteral("Play notes while drawing in the Piano roll"), QStringLiteral("pianoroll/audition"), true);
+    auto* snap = new QComboBox;
+    snap->addItems({ QStringLiteral("1/4 (beat)"), QStringLiteral("1/8"), QStringLiteral("1/16 (step)"), QStringLiteral("1/32"),
+                     QStringLiteral("1/8 triplet"), QStringLiteral("1/16 triplet"), QStringLiteral("1/32 triplet"), QStringLiteral("Off") });
+    snap->setCurrentIndex(std::clamp(s.value("pianoroll/snap", 2).toInt(), 0, snap->count() - 1));
+    connect(snap, &QComboBox::activated, this, [](int i) { QSettings().setValue("pianoroll/snap", i); });
+    f->addRow(QStringLiteral("Piano roll grid"), snap);
+    return pageShell(QStringLiteral("Editing"), QStringLiteral("How the editors behave while you work."), f);
 }
 
 QWidget* SettingsDialog::foldersPage() {
@@ -207,7 +333,9 @@ QWidget* SettingsDialog::foldersPage() {
     folderRow(QStringLiteral("Projects"), QStringLiteral("folders/projects"), App::projectsDir());
     folderRow(QStringLiteral("Exports"), QStringLiteral("export/folder"), App::userDir() + "/Exports");
     folderRow(QStringLiteral("Recordings"), QStringLiteral("folders/recordings"), App::get().engine().recordingsDir());
-    return pageShell(QStringLiteral("Folders"), QStringLiteral("Where Halfstar Studio keeps your work."), f);
+    QWidget* page = pageShell(QStringLiteral("Folders"), QStringLiteral("Where Halfstar Studio keeps your work."), f);
+    f->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);   // the paths use the full width
+    return page;
 }
 
 } // namespace halfstar
