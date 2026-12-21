@@ -104,6 +104,7 @@ private:
     // the project
     doc::Doc shown();                           // our copy, with references instead of paths
     void show(bool again = false);
+    void settleNames();
     void remote(const doc::Changes& c, int by, int number);
     void drain();
     doc::Doc wanted() const;                    // the reference with our unconfirmed changes
