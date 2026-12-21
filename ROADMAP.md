@@ -88,3 +88,28 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Shortcuts that can be changed
 - [ ] Drum pads: sixteen sounds on one track
 - [ ] Granular instrument
+
+# Mixing tools and sound design — the `feat/mixing-tools` branch
+
+## Chapter 1 — See what you mix
+
+- [ ] EQ: its curve over the live spectrum, with points to drag
+- [ ] Parametric EQ plugin: eight bands, steep cuts, mid and side
+- [ ] Compressor and Limiter: curve, gain reduction as it happens
+- [ ] Sidechain chosen by the name of the track, not by its number
+- [ ] Any plugin can have a graph: it is described in its `.hsplugin`
+
+## Chapter 2 — One track plays with another
+
+- [ ] Sidechain for every plugin that asks for one, not only the Compressor
+- [ ] Vocoder, driven by a voice on another track
+- [ ] Noise gate, with a sidechain to key it
+
+## Chapter 3 — Halfstar Wave
+
+- [ ] Wavetable synth: tables that move, two oscillators, modulation
+
+## Later
+
+- [ ] Rows of the Sequencer with their own length (polymeter)
+- [ ] Launcher: clearer when there is no internet
