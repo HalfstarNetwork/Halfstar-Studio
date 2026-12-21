@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarMacro",
+    "FriendlyName": "Halfstar Macro",
+    "Version": "2026.0.1",
+    "Category": "Instruments",
+    "Description": "Sixteen synthesis models behind four knobs: strings, bells, wavetables, string machine, chiptune, swarms and more.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0, MIT",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Bundle": "Halfstar Macro.vst3",
+    "Credits": "Synthesis engines: Plaits by Emilie Gillet, MIT license",
+    "Provides": [
+        "instrument:Macro",
+        "presets"
+    ]
+}
