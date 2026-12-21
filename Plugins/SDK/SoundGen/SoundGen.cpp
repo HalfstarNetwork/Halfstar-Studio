@@ -45,7 +45,11 @@ int main(int argc, char** argv) {
     fs::remove_all(out, ec); // sounds that were renamed or removed do not linger
     for (const auto& [file, render] : sounds()) {
         Buf b = render();
-        b.fadeOut();
+        float peak = 0;
+        for (const auto* ch : { &b.l, &b.r }) for (float x : *ch) peak = std::max(peak, std::abs(x));
+        if (peak > 0.95f) b.normalize(0.95f); // never clips in the file
+        // one-shots end on silence; loops have to join up with their own start
+        if (file.find("Loop") == std::string::npos && file.find("(loop)") == std::string::npos) b.fadeOut();
         const fs::path path = out / fs::u8path(file);
         fs::create_directories(path.parent_path(), ec);
         if (!writeWav(path, b)) { std::fprintf(stderr, "cannot write %s\n", file.c_str()); return 1; }
