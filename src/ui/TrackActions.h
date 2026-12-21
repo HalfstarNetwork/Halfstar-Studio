@@ -1,6 +1,7 @@
 #pragma once
 // Track actions shared by the sequencer, the arrangement and the mixer:
 // adding tracks, the track context menu, the default note of a track.
+#include "core/Presets.h"
 #include "core/Project.h"
 #include <QString>
 
@@ -18,7 +19,7 @@ int defaultKey(int trackId);
 
 // Adds a track and selects it. Returns its id.
 int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QString& samplePath = {},
-             const QString& pluginPath = {});
+             const QString& pluginPath = {}, const presets::Preset* preset = nullptr);
 // Fills a menu with "add track" entries (sampler, 808, synth, audio, bus...)
 void fillAddTrackMenu(QMenu* menu);
 // Context menu of a track (rename, color, duplicate, delete, generators...)

@@ -45,6 +45,7 @@ static bool readPreset(const QString& path, const QString& kind, Preset& p) {
     p.kind = kind;
     p.name = o.value("name").toString(QFileInfo(path).completeBaseName());
     p.path = path;
+    p.type = o.value("type").toString();
     const QJsonArray a = o["params"].toArray();
     for (int i = 0; i < a.size(); ++i) p.values.push_back({ i, float(a[i].toDouble()) });
     const QJsonObject named = o["values"].toObject();
@@ -58,11 +59,12 @@ static bool readPreset(const QString& path, const QString& kind, Preset& p) {
     return true;
 }
 
-static void scanFolder(const QString& dir, const QString& kind, bool factory, QList<Preset>& out) {
+static void scanFolder(const QString& dir, const QString& kind, const PluginDescriptor* from, QList<Preset>& out) {
     for (const QFileInfo& fi : QDir(dir).entryInfoList({ QStringLiteral("*.hspreset") }, QDir::Files, QDir::Name)) {
         Preset p;
         if (!readPreset(fi.absoluteFilePath(), kind, p)) continue;
-        p.factory = factory;
+        p.factory = from != nullptr;
+        if (from) { p.library = from->friendlyName; p.genres = from->genres; }
         out.append(p);
     }
 }
@@ -71,11 +73,17 @@ QList<Preset> list(const QString& kind) {
     QList<Preset> all;
     // Preset banks: enabled plugins providing "presets"
     for (const auto* plugin : PluginManager::instance().providers(QStringLiteral("presets")))
-        scanFolder(plugin->contentDir(QStringLiteral("Presets/") + kind), kind, true, all);
-    scanFolder(folder(kind), kind, false, all);
+        scanFolder(plugin->contentDir(QStringLiteral("Presets/") + kind), kind, plugin, all);
+    scanFolder(folder(kind), kind, nullptr, all);
     const QStringList favs = favorites();
     for (auto& p : all) p.favorite = favs.contains(favKey(p.kind, p.name));
     std::stable_sort(all.begin(), all.end(), [](const Preset& a, const Preset& b) { return a.favorite && !b.favorite; });
+    return all;
+}
+
+QList<Preset> instrumentPresets() {
+    QList<Preset> all;
+    for (const InstrumentType t : nativeInstruments()) all << list(kindFor(t));
     return all;
 }
 

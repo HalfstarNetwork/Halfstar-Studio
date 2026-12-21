@@ -40,13 +40,15 @@ std::vector<float> initialParams(InstrumentType type) {
     return v;
 }
 
-int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QString& samplePath, const QString& pluginPath) {
+int addTrack(TrackKind kind, InstrumentType type, const QString& name, const QString& samplePath, const QString& pluginPath,
+             const presets::Preset* preset) {
     auto& a = App::get();
     int id;
     {
         auto g = a.project().lock();
         Track& t = a.project().addTrack(kind, type, name);
-        if (kind == TrackKind::Instrument) t.params = initialParams(type);
+        if (kind == TrackKind::Instrument) t.params = preset ? defaultValues(instrumentParams(type)) : initialParams(type);
+        if (preset) presets::apply(*preset, t.params);
         t.samplePath = samplePath;
         if (!pluginPath.isEmpty()) { t.pluginPath = pluginPath; t.pluginName = name; }
         id = t.id;
@@ -67,16 +69,24 @@ bool isSoundItem(const QString& item) {
 }
 
 bool isInstrumentItem(const QString& item) {
-    return item.startsWith(QStringLiteral("native:")) || item.startsWith(QStringLiteral("vst3:"));
+    return item.startsWith(QStringLiteral("native:")) || item.startsWith(QStringLiteral("preset:")) || item.startsWith(QStringLiteral("vst3:"));
 }
 
 int dropOnTrack(int trackId, const QString& item) {
     auto& a = App::get();
     InstrumentType type = InstrumentType::Sampler;
     QString name, sample, plugin;
+    std::optional<presets::Preset> preset;
     if (isSoundItem(item)) {
         sample = localPath(item);
         name = QFileInfo(sample).completeBaseName().left(24);
+    } else if (item.startsWith(QStringLiteral("preset:"))) {
+        // "preset:<instrument>|<preset>"
+        const QString kind = item.mid(7).section(QLatin1Char('|'), 0, 0);
+        preset = presets::find(kind, item.section(QLatin1Char('|'), 1));
+        if (!preset) return 0;
+        type = instrumentForFeature(QStringLiteral("instrument:") + kind);
+        name = preset->name;
     } else if (item.startsWith(QStringLiteral("native:"))) {
         type = instrumentForFeature(QStringLiteral("instrument:") + item.mid(7));
         name = instrumentName(type);
@@ -88,19 +98,24 @@ int dropOnTrack(int trackId, const QString& item) {
     } else {
         return 0;
     }
-    if (!trackId) return addTrack(TrackKind::Instrument, type, name, sample, plugin);
+    if (!trackId) return addTrack(TrackKind::Instrument, type, name, sample, plugin, preset ? &*preset : nullptr);
 
     {
         auto g = a.project().lock();
         Track* t = a.project().track(trackId);
         if (!t || !t->isInstrument()) return 0;
-        const bool keepName = !(t->name == instrumentName(t->type) || t->name == t->pluginName ||
+        const bool presetName = presets::find(presets::kindFor(t->type), t->name).has_value();
+        const bool keepName = !(presetName || t->name == instrumentName(t->type) || t->name == t->pluginName ||
                                 QFileInfo(t->samplePath).completeBaseName().left(24) == t->name);
         if (t->type != type) {
             // another instrument: fresh settings for it, the clips stay
             t->type = type;
             t->params = initialParams(type);
             t->pluginState.clear();
+        }
+        if (preset) {
+            t->params = defaultValues(instrumentParams(type));
+            presets::apply(*preset, t->params);
         }
         t->samplePath = sample;
         t->slicePoints.clear();

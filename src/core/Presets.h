@@ -14,7 +14,10 @@ struct Preset {
     QString name;
     bool factory = false;
     bool favorite = false;
-    QString path;     // user presets only
+    QString path;
+    QString type;         // instruments: "Bass", "Keys", "Lead", "Pad", "Pluck", "Bell", "Strings"
+    QString library;      // name of the plugin it comes from ("Drill Pack"), empty for the user's own
+    QStringList genres;   // styles that plugin is made for
     std::vector<std::pair<int, float>> values; // parameter index -> value
 };
 
@@ -23,6 +26,7 @@ QString kindFor(EffectType t);
 QString folder(const QString& kind);
 
 QList<Preset> list(const QString& kind);           // favorites first, then factory, then user
+QList<Preset> instrumentPresets();                 // of every native instrument (Browser)
 bool save(const QString& kind, const QString& name, const std::vector<float>& params, QString* error);
 bool remove(const Preset& p);
 void setFavorite(const Preset& p, bool on);
