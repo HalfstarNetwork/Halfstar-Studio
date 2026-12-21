@@ -52,6 +52,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - After a fade-out by automation, the song stayed silent when played again or exported
 - Saving or undoing while the song plays no longer records the position of automated faders
 - Muting an automation clip had no effect
+- Piano roll: pressing a key with notes selected after an undo could crash; the selection is kept after an edit, so ↑ can be pressed several times; pasting twice no longer piles the notes up; quantizing a note at the end of a loop no longer silences it; tools no longer double the length of a clip for nothing
+- A note could ring for ever: a click on a step of a synth row, or a key held while another track is selected or another window comes in front
+- MIDI keyboards: the sustain pedal works; a note held while the loop starts again is recorded whole
+- MIDI files: one track per instrument for songs stored in a single track; damaged files are refused without harm
+- Sequencer: steps that were humanized or played are shown again
+- Renaming, describing or deleting the project that is open could lose its sounds, or cut the project in two folders
+- Deleting the first bars of a song section removed its name
+- An export could miss a few milliseconds when the sound card asked for sound at the same moment
 - Notes could fall one sample early, depending on how the sound card cuts the time
 - The first echo of Delay was out of tune, and Filter started with a very short sweep
 - A recording was not in the history, not marked as unsaved, and not shown until the next edit

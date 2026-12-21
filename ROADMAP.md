@@ -61,8 +61,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 8 — Bug hunt
 
-- [~] Every self-test with the memory and undefined behaviour sanitizers, then the thread sanitizer
-- [ ] What they and a review of the code find
+- [x] Every self-test with the memory and undefined behaviour sanitizers: nothing found
+- [x] The stress test also freezes, bends automation, draws chances, changes takes and effect chains
+- [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
+- [ ] The thread sanitizer
+- [ ] Review of the Browser, the community packs and the launcher
 
 ## Later
 
