@@ -11,6 +11,7 @@
     "EnabledByDefault": true,
     "Type": "VST3",
     "Bundle": "Halfstar Time.vst3",
+    "MenuGroup": "Rhythm",
     "Provides": [
         "effect:Time"
     ]

@@ -72,6 +72,7 @@ void PluginManager::scanRoot(const QString& root, bool builtIn) {
         d.bundle = o.value("Bundle").toString();
         d.provides = toList(o.value("Provides"));
         d.genres = toList(o.value("Genres"));
+        d.menuGroup = o.value("MenuGroup").toString();
         d.defaultPreset = o.value("DefaultPreset").toString();
         d.soundCategory = o.value("SoundCategory").toString();
         d.enabledByDefault = o.value("EnabledByDefault").toBool(true);

@@ -77,8 +77,25 @@ static std::vector<float>* paramVector(Project& p, const QString& prefix) {
 QVariantList ParamBridge::presets(const QString& kind) const {
     QVariantList out;
     for (const auto& pr : presets::list(kind))
-        out << QVariantMap{ { "name", pr.name }, { "factory", pr.factory }, { "favorite", pr.favorite } };
+        out << QVariantMap{ { "name", pr.name }, { "factory", pr.factory }, { "favorite", pr.favorite }, { "library", pr.library } };
     return out;
+}
+
+QString ParamBridge::currentPreset(const QString& prefix, const QString& kind) const {
+    std::vector<float> now;
+    {
+        auto& p = App::get().project();
+        auto g = p.lock();
+        if (const auto* v = paramVector(p, prefix)) now = *v;
+    }
+    for (const auto& pr : presets::list(kind)) {
+        // what the preset sets is what is there now
+        const bool same = !pr.values.empty() && std::all_of(pr.values.begin(), pr.values.end(), [&](const auto& v) {
+            return v.first >= 0 && v.first < int(now.size()) && std::abs(now[size_t(v.first)] - v.second) <= 1e-3f * std::max(1.f, std::abs(v.second));
+        });
+        if (same) return pr.name;
+    }
+    return {};
 }
 
 void ParamBridge::applyPreset(const QString& prefix, const QString& kind, const QString& name) {
@@ -233,7 +250,25 @@ void MixerController::addEffect(int type) {
 void MixerController::showAddEffectMenu() {
     QMenu menu;
     // Every native effect, from the enabled plugins
-    for (const EffectType et : nativeEffects()) menu.addAction(effectName(et), [this, et] { addEffect(int(et)); });
+    // grouped by what they do, in the order of a mixing chain
+    QStringList order = { "Tone", "Dynamics", "Drive and character", "Space", "Rhythm" };
+    QMap<QString, QList<EffectType>> groups;
+    for (const EffectType et : nativeEffects()) {
+        const auto* plugin = PluginManager::instance().provider(nativeProvides(et));
+        const QString group = plugin && !plugin->menuGroup.isEmpty() ? plugin->menuGroup : QStringLiteral("Other");
+        if (!order.contains(group)) order << group;
+        groups[group] << et;
+    }
+    for (const QString& group : order) {
+        if (!groups.contains(group)) continue;
+        menu.addAction(group.toUpper())->setEnabled(false);
+        for (const EffectType et : groups[group]) {
+            const auto* plugin = PluginManager::instance().provider(nativeProvides(et));
+            QAction* act = menu.addAction(effectName(et), [this, et] { addEffect(int(et)); });
+            if (plugin) act->setToolTip(plugin->description);
+        }
+    }
+    menu.setToolTipsVisible(true);
     menu.addSeparator();
     menu.addAction(QStringLiteral("VST3 plugin…"), [this] {
         auto& a = App::get();

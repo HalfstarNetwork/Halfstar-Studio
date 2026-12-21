@@ -12,13 +12,17 @@ RowLayout {
     property string current: ""
     spacing: 6
     Connections { target: Params; function onPresetsChanged() { picker.list = Params.presets(picker.kind) } }
-    onKindChanged: { list = kind ? Params.presets(kind) : []; current = "" }
+    onKindChanged: { list = kind ? Params.presets(kind) : []; Qt.callLater(recognize) }
+    onPrefixChanged: Qt.callLater(recognize)
+    // Shows the name of the preset the settings come from (dropped from the Browser, template...)
+    function recognize() { current = kind && prefix ? Params.currentPreset(prefix, kind) : "" }
+    Component.onCompleted: recognize()
 
     Text { text: "Preset"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
     HComboBox {
         id: combo
         Layout.fillWidth: true
-        model: [{ name: "— choose —" }].concat(picker.list.map(p => ({ name: (p.favorite ? "★ " : "") + p.name + (p.factory ? "" : "  (yours)") })))
+        model: [{ name: "— choose —" }].concat(picker.list.map(p => ({ name: (p.favorite ? "★ " : "") + p.name + (!p.factory ? "  (yours)" : p.library && p.library !== "Factory Presets" ? "  ·  " + p.library : "") })))
         textRole: "name"
         currentIndex: Math.max(0, picker.list.findIndex(p => p.name === picker.current) + 1)
         onActivated: (i) => {

@@ -11,6 +11,7 @@
     "EnabledByDefault": true,
     "Type": "VST3",
     "Bundle": "Halfstar Chorus.vst3",
+    "MenuGroup": "Space",
     "Provides": [
         "effect:Chorus"
     ]

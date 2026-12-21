@@ -11,6 +11,7 @@
     "EnabledByDefault": true,
     "Type": "VST3",
     "Bundle": "Halfstar Gate.vst3",
+    "MenuGroup": "Rhythm",
     "Provides": [
         "effect:Gate"
     ]

@@ -11,6 +11,7 @@
     "EnabledByDefault": true,
     "Type": "VST3",
     "Bundle": "Halfstar Reverb.vst3",
+    "MenuGroup": "Space",
     "Provides": [
         "effect:Reverb"
     ]

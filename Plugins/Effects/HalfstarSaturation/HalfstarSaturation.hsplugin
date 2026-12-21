@@ -11,6 +11,7 @@
     "EnabledByDefault": true,
     "Type": "VST3",
     "Bundle": "Halfstar Saturation.vst3",
+    "MenuGroup": "Drive and character",
     "Provides": [
         "effect:Saturation"
     ]

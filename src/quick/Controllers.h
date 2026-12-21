@@ -17,6 +17,7 @@ public:
     Q_INVOKABLE double value(const QString& id) const;
     Q_INVOKABLE void setValue(const QString& id, double v, bool commit = true);
     // Presets: kind is "Reverb", "Synth"... prefix is where the parameters live ("fx/2/7/")
+    Q_INVOKABLE QString currentPreset(const QString& prefix, const QString& kind) const;   // the one the settings match, or ""
     Q_INVOKABLE QVariantList presets(const QString& kind) const;   // [{ name, factory, favorite }]
     Q_INVOKABLE void applyPreset(const QString& prefix, const QString& kind, const QString& name);
     Q_INVOKABLE void savePreset(const QString& prefix, const QString& kind);

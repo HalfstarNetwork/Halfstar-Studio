@@ -20,6 +20,7 @@ struct PluginDescriptor {
     QString bundle;        // VST3: bundle name in Binaries/
     QStringList provides;  // "effect:Reverb", "tool:chords", "templates", "sounds", "presets"...
     QStringList genres;    // Content: genres it is made for
+    QString menuGroup;     // Effects: heading in the "add effect" menu ("Dynamics", "Rhythm"...)
     QString defaultPreset; // Instruments and effects: preset loaded when one is added
     QString soundCategory; // Sound libraries: "Drum kits", "Textures"...
     bool enabledByDefault = true;

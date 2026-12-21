@@ -12,6 +12,7 @@
     "Type": "VST3",
     "Bundle": "Halfstar Crusher.vst3",
     "Credits": "DeRez2 by Airwindows (Chris Johnson), MIT license",
+    "MenuGroup": "Drive and character",
     "Provides": [
         "effect:Crusher"
     ]

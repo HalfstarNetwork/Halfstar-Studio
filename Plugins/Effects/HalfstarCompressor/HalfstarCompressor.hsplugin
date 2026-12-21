@@ -11,6 +11,7 @@
     "EnabledByDefault": true,
     "Type": "VST3",
     "Bundle": "Halfstar Compressor.vst3",
+    "MenuGroup": "Dynamics",
     "Provides": [
         "effect:Compressor"
     ]

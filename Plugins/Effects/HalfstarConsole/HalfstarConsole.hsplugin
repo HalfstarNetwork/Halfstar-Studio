@@ -12,6 +12,7 @@
     "Type": "VST3",
     "Bundle": "Halfstar Console.vst3",
     "Credits": "Mackity by Airwindows (Chris Johnson), MIT license",
+    "MenuGroup": "Drive and character",
     "Provides": [
         "effect:Console"
     ]
