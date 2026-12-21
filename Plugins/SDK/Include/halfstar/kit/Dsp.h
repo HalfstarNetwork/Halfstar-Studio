@@ -221,6 +221,7 @@ struct DelayLine {
         float rp = float(pos) - d;
         while (rp < 0) rp += float(buf.size());
         int i0 = int(rp); float f = rp - float(i0);
+        if (i0 >= int(buf.size())) i0 = 0; // a tiny negative position plus the size can round up to the size itself
         int i1 = i0 + 1; if (i1 >= int(buf.size())) i1 = 0;
         return buf[size_t(i0)] + (buf[size_t(i1)] - buf[size_t(i0)]) * f;
     }
