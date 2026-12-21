@@ -18,12 +18,13 @@ class FilterEffect : public kit::Processor {
     Svf f[2];
     Smoothed freq;
 public:
-    void prepare(float s) override { sr = s; freq.setTime(sr, 0.01f); freq.reset(20000); }
-    void reset() override { f[0].reset(); f[1].reset(); }
+    void prepare(float s) override { sr = s; freq.setTime(sr, 0.01f); reset(); }
+    void reset() override { f[0].reset(); f[1].reset(); freq.reset(-1); }
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext&, const kit::NoteEvent*, int) override {
         using namespace FiltP;
         int mode = int(p[Type]);
         freq.target = p[Freq];
+        if (freq.cur < 0) freq.reset(freq.target);      // starts where it is, without a sweep
         float mix = p[Mix];
         for (int i = 0; i < n; i += 16) {
             int m = std::min(16, n - i);

@@ -21,14 +21,15 @@ class DelayEffect : public kit::Processor {
 public:
     void prepare(float s) override {
         sr = s; d[0].resize(int(sr * 4.5f)); d[1].resize(int(sr * 4.5f));
-        time.setTime(sr, 0.1f); time.reset(sr * 0.25f);
+        time.setTime(sr, 0.1f); reset();
     }
-    void reset() override { d[0].clear(); d[1].clear(); tone[0].reset(); tone[1].reset(); }
+    void reset() override { d[0].clear(); d[1].clear(); tone[0].reset(); tone[1].reset(); time.reset(-1); }
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext& ctx, const kit::NoteEvent*, int) override {
         using namespace DelP;
         static const float beats[] = { 1.f, 0.5f, 0.75f, 0.25f, 2.f / 3.f, 1.f / 3.f, 2.f };
         int ti = std::clamp(int(p[Time]), 0, 6);
         time.target = std::min(float(sr * 4.4f), float(60.0 / ctx.bpm) * beats[ti] * sr);
+        if (time.cur < 0) time.reset(time.target);     // it glides when it is changed, not on the first echo
         float fb = p[Feedback], mix = p[Mix];
         bool pp = p[PingPong] >= 0.5f;
         tone[0].set(sr, p[Tone], 0.f); tone[1].set(sr, p[Tone], 0.f);
