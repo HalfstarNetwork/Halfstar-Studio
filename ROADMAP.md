@@ -144,7 +144,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 4 — Go back in time
 
-- [ ] History: the list of what was done, to go back to any step
+- [x] History: the list of what was done, to go back to any step
 
 ## Later
 
