@@ -14,8 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Recordings are placed where they were sung: the delay of the sound card is taken off, with a correction in Settings › Audio
 - Faders, pan, mute, solo and sends slide to their new value, without clicks
 - Automation: bend the way between two points with the handle in its middle, steps, exact values and removal of points with a right-click, value shown while dragging, points stick to the grid; lanes for the automation of the master
+- Loudness (LUFS) and true peak: live on the master, and for each exported file
+- Export: only the loop section, or a seamless loop with its tails folded over the beginning; level of the file (as mixed, −14 LUFS, −9 LUFS, −1 dB); dither for 16-bit files
+- Chance per note, drawn again at each repeat: in the graph of the Sequencer, and in the lane under the Piano roll
+- Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- The Sampler keeps the highs of transposed sounds
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 
 ### Fixed

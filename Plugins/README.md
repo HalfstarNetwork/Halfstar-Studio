@@ -28,6 +28,7 @@ Plugins/
 ├── Effects/                native VST3 effects
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
+│   ├── HalfstarPhaser/  HalfstarTremolo/  HalfstarTransient/  HalfstarDeEsser/
 │   ├── HalfstarPump/  HalfstarGate/  HalfstarTime/  HalfstarMultiband/  HalfstarStereo/
 │   └── HalfstarTape/  HalfstarSpace/  HalfstarConsole/  HalfstarCrusher/
 ├── Tools/                  editor modules (composition tools, file formats)

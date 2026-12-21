@@ -9,7 +9,7 @@ Legend: `[x]` done, `[~]` in progress, `[ ]` planned.
 ## Already in the project (not to be done again)
 
 Universal tracks, linked clips, sequencer with rolls and grooves, piano roll with chords, scales and
-Songwriter, clip editing (fades, transpose, gain), song sections, buses and sends, 18 effects and
+Songwriter, clip editing (fades, transpose, gain), song sections, buses and sends, 18 effects (22 with those of chapter 5) and
 5 native instruments, presets, community registry, sharing, live Sessions, styles, hints.
 
 ## Chapter 1 — An engine you can trust
@@ -34,22 +34,30 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 3 — Finishing a song
 
-- [ ] Loudness (LUFS) and true peak, measured on export and live
-- [ ] Export the loop section only, target loudness, dither, FLAC
+- [x] Loudness (LUFS) and true peak, measured on export and live
+- [x] Seamless loops: the tails are folded over the beginning
+- [x] Export the loop section only, target loudness, dither
 
 ## Chapter 4 — Rhythm and variation
 
-- [ ] Chance per note, so that loops do not repeat exactly
-- [ ] Better sound of the sampler when notes are transposed
+- [x] Chance per note, so that loops do not repeat exactly
+- [x] Better sound of the sampler when notes are transposed
 
 ## Chapter 5 — More effects
 
-- [ ] De-esser, transient shaper, phaser / flanger, tremolo / auto-pan
+- [x] De-esser, transient shaper, phaser / flanger, tremolo / auto-pan
+
+## Chapter 6 — Recording
+
+- [ ] Choice of the microphone (the documentation promises it)
+- [ ] Recording over a loop keeps every pass as a take, to pick the best one
+- [ ] Mono microphones on both sides, whatever the sound card
+- [ ] Waveforms of long recordings stay detailed when zoomed in
 
 ## Later
 
 - [ ] Freeze and bounce a track
-- [ ] Takes when recording over a loop
+- [ ] FLAC export
 - [ ] Time signatures other than 4/4, tempo changes
 - [ ] MIDI learn for knobs
 - [ ] Track groups that fold, saved channel strips
