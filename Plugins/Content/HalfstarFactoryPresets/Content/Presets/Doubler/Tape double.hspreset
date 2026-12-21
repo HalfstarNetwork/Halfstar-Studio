@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Doubler",
+    "name": "Tape double",
+    "values": {
+        "Voices": 1,
+        "Detune": 5,
+        "Delay": 38,
+        "Drift": 0.9,
+        "Width": 0,
+        "Low cut": 120,
+        "Mix": 0.4
+    }
+}

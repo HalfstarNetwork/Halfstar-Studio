@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDoubler",
+    "FriendlyName": "Halfstar Doubler",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Sings along: copies of a voice or an instrument, slightly out of tune and late, for a bigger sound.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "people",
+    "Bundle": "Halfstar Doubler.vst3",
+    "MenuGroup": "Space",
+    "Provides": [
+        "effect:Doubler"
+    ]
+}
