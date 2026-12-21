@@ -83,8 +83,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Doubler: a voice sung several times
 - [x] Utility: volume, mono, swap, phase, rumble filter
 
+## Chapter 5 — At home for people who come from another studio
+
+- [x] Shortcuts that can be changed, with the keys of FL Studio, Ableton Live and Logic Pro
+- [x] Keys for stop, record, loop, metronome and tap tempo
+
 ## Later
 
-- [ ] Shortcuts that can be changed
 - [ ] Drum pads: sixteen sounds on one track
 - [ ] Granular instrument
