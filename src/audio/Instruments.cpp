@@ -1,4 +1,5 @@
 #include "Instruments.h"
+#include "DrumPads.h"
 
 #include <cmath>
 
@@ -22,6 +23,7 @@ void Instrument::process(float* L, float* R, int n, const std::vector<NoteEvent>
 std::unique_ptr<Instrument> createInstrument(InstrumentType t) {
     switch (t) {
     case InstrumentType::Sampler: return std::make_unique<SamplerInstrument>();
+    case InstrumentType::DrumPads: return std::make_unique<DrumPadsInstrument>();
     default: return nullptr;
     }
 }

@@ -132,6 +132,7 @@ private:
         std::unique_ptr<PluginInstance> plugin;
         QString pluginPath;
         QString samplePath;
+        std::vector<QString> padSamples;
         bool native = false;       // native VST3 plugin driven by the project's parameters
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere

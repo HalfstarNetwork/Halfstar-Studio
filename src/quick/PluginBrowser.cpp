@@ -59,6 +59,12 @@ void PluginBrowser::addOwn() {
     s.icon = QStringLiteral("wave");
     s.color = QStringLiteral("#4a90d0");
     m_entries.prepend(s);
+    s.id = s.name = QStringLiteral("Drum pads");
+    s.description = QStringLiteral("Sixteen sounds on one track, to play with the keyboard or a pad controller. Comes with kits; drop your sounds on the pads.");
+    s.item = QStringLiteral("native:Drum pads");
+    s.icon = QStringLiteral("grid");
+    s.color = QStringLiteral("#d9822b");
+    m_entries.insert(1, s);
 }
 
 bool PluginBrowser::matchesKind(const Entry& e, const QString& kind) const {
@@ -173,7 +179,7 @@ void PluginBrowser::add(const QString& item) {
 }
 
 void PluginBrowser::listen(const QString& item) {
-    if (!item.startsWith(QStringLiteral("native:")) || item == QStringLiteral("native:Sampler")) return;
+    if (!item.startsWith(QStringLiteral("native:")) || item == QStringLiteral("native:Sampler") || item == QStringLiteral("native:Drum pads")) return;
     if (!QSettings().value("browser/preview", true).toBool()) return;
     const InstrumentType type = instrumentForFeature(QStringLiteral("instrument:") + item.mid(7));
     App::get().engine().previewInstrument(type, initialParams(type), type == InstrumentType::Bass808 ? 36 : 60);

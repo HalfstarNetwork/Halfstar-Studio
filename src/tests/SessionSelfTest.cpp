@@ -55,7 +55,7 @@ QByteArray heard(Project& p, const QTemporaryDir& folder) {
     sessions::SessionAssets assets(folder.path());
     doc::Doc d = doc::flatten(p.toJson());
     for (auto it = d.begin(); it != d.end(); ++it)
-        if (it.key().endsWith(QLatin1String("/sample")) || it.key().endsWith(QLatin1String("/audio"))) it.value() = assets.soundRef(it.value().toString());
+        if (it.key().endsWith(QLatin1String("/sample")) || it.key().contains(QLatin1String("/pad")) || it.key().endsWith(QLatin1String("/audio"))) it.value() = assets.soundRef(it.value().toString());
     return QJsonDocument(doc::toJson(d)).toJson(QJsonDocument::Indented);
 }
 

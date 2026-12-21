@@ -88,9 +88,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Shortcuts that can be changed, with the keys of FL Studio, Ableton Live and Logic Pro
 - [x] Keys for stop, record, loop, metronome and tap tempo
 
+## Chapter 6 — Drum pads
+
+- [x] Sixteen sounds on one track: volume, pan, pitch, decay, filter, start, reverse and choke group of each
+- [x] Kits made from the sound packs, in the order of General MIDI (pad controllers, drum files)
+- [x] One row per pad in the Sequencer; the Piano roll names the keys after their sounds
+- [x] Grooves fill the pads of the selected track
+
 ## Later
 
-- [ ] Drum pads: sixteen sounds on one track
 - [ ] Granular instrument
 
 # Mixing tools and sound design — the `feat/mixing-tools` branch

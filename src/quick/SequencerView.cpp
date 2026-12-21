@@ -1,6 +1,7 @@
 #include "SequencerView.h"
 #include "core/App.h"
 #include "core/Arranging.h"
+#include "core/Pads.h"
 #include "ui/Icons.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
@@ -26,6 +27,7 @@ SequencerView::SequencerView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::projectChanged, this, &SequencerView::reload);
     connect(&a, &App::notesChanged, this, [this] { update(); });
     connect(&a, &App::trackSelected, this, [this] { update(); emit sectionChanged(); });
+    connect(&a, &App::padSelected, this, [this] { update(); emit stepsEdited(); });
     connect(&a, &App::marksChanged, this, [this] { update(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] {
         const int step = playStep();   // repaints once per step, not on every frame
@@ -37,7 +39,11 @@ SequencerView::SequencerView(QQuickItem* parent) : CanvasItem(parent) {
 
 std::vector<TrackReorder::Slot> SequencerView::trackPlaces() const {
     std::vector<TrackReorder::Slot> out;
-    for (size_t i = 0; i < m_tracks.size(); ++i) out.push_back({ m_tracks[i], double(RULER_H + i * rowH()), double(RULER_H + (i + 1) * rowH()) });
+    for (size_t i = 0; i < m_rows.size(); ++i) {
+        const double bottom = double(RULER_H + (i + 1) * rowH());
+        if (m_rows[i].first) out.push_back({ m_rows[i].track, double(RULER_H + i * rowH()), bottom });
+        else out.back().bottom = bottom;     // pads move together
+    }
     return out;
 }
 
@@ -52,15 +58,47 @@ int SequencerView::playStep() const {
 }
 
 void SequencerView::reload() {
-    std::vector<int> ids;
+    std::vector<Line> rows;
     {
         auto& p = App::get().project();
         auto g = p.lock();
-        for (auto& t : p.tracks) if (t.isInstrument()) ids.push_back(t.id);
+        for (auto& t : p.tracks) {
+            if (!t.isInstrument()) continue;
+            if (!pads::is(t)) { rows.push_back({ t.id, -1, true }); continue; }
+            // The pads that have a sound, the kick at the bottom of the kit first
+            bool first = true;
+            for (int i = 0; i < pads::COUNT; ++i) if (!pads::path(t, i).isEmpty()) { rows.push_back({ t.id, pads::keyOf(i), first }); first = false; }
+            if (first) rows.push_back({ t.id, pads::keyOf(0), true });
+        }
     }
-    m_tracks = ids;
+    m_rows = std::move(rows);
     contentChanged();
     emit sectionChanged();
+}
+
+bool SequencerView::current(const Line& l) const {
+    auto& a = App::get();
+    return l.track == a.selectedTrack() && (l.key < 0 || l.key == pads::keyOf(a.selectedPad()));
+}
+
+void SequencerView::pick(const Line& l) {
+    if (l.key >= 0) App::get().selectPad(pads::padOf(l.key));
+    App::get().selectTrack(l.track);
+}
+
+int SequencerView::currentKey() const {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Track* t = a.project().track(a.selectedTrack());
+    return t && pads::is(*t) ? pads::keyOf(a.selectedPad()) : -1;
+}
+
+float* SequencerView::knobValue(int track, int key, int which) const {
+    Track* t = App::get().project().track(track);
+    if (!t) return nullptr;
+    if (key < 0) return which == 0 ? &t->pan : &t->volume;
+    const size_t i = size_t(pads::param(pads::padOf(key), which == 0 ? PadP::Pan : PadP::Level));
+    return i < t->params.size() ? &t->params[i] : nullptr;
 }
 
 int SequencerView::stepW() const {
@@ -76,7 +114,7 @@ int SequencerView::steps() const {
 
 QSize SequencerView::contentSize() const {
     auto g = App::get().project().lock();
-    return { int(stepX(steps())) + 12, RULER_H + int(m_tracks.size() + 1) * rowH() + 8 };   // + the "Add track" row
+    return { int(stepX(steps())) + 12, RULER_H + int(m_rows.size() + 1) * rowH() + 8 };   // + the "Add track" row
 }
 
 double SequencerView::swing() const {
@@ -114,11 +152,16 @@ void SequencerView::dropItems(const QStringList& items, qreal, qreal vy) {
     m_dropRow = -1;
     update();
     if (target == -1) return;
-    int trackId = target >= 0 ? m_tracks[size_t(target)] : 0;
+    int trackId = target >= 0 ? m_rows[size_t(target)].track : 0;
+    // On the row of a pad: its sound; the next ones go on the free pads
+    int pad = target >= 0 ? pads::padOf(m_rows[size_t(target)].key) : -1;
     for (const QString& it : items) {
+        if (pad >= 0 && isSoundItem(it)) { setPadSound(trackId, pad, it); pad = -1; continue; }
         // several sounds on one row: the first replaces, the others make new tracks
         const int id = dropOnTrack(trackId, it);
-        if (id) trackId = 0;
+        bool onPads = false;
+        { auto g = App::get().project().lock(); const Track* t = App::get().project().track(id); onPads = t && pads::is(*t); }
+        if (id && !onPads) trackId = 0;
     }
 }
 
@@ -148,8 +191,8 @@ void SequencerView::clearSection() {
     auto& a = App::get();
     {
         auto g = a.project().lock();
-        for (const int id : m_tracks)
-            if (const Clip* c = a.project().noteClipAt(id, a.project().loopStart))
+        for (const Line& l : m_rows)
+            if (const Clip* c = a.project().noteClipAt(l.track, a.project().loopStart))
                 if (Pattern* p = a.project().pattern(c->patternId)) p->notes.clear();
     }
     emit a.notesChanged(0);
@@ -192,7 +235,8 @@ bool SequencerView::readStep(int track, int step, Note* out) const {
     const Pattern* p = c ? pr.pattern(c->patternId) : nullptr;
     if (!p) return false;
     const int local = localTick(*c, *p, tick);
-    for (const Note& n : p->notes) if (n.start == local) { *out = n; return true; }
+    const int key = currentKey();
+    for (const Note& n : p->notes) if (n.start == local && (key < 0 || n.key == key)) { *out = n; return true; }
     return false;
 }
 
@@ -205,20 +249,22 @@ bool SequencerView::editStep(int track, int step, const std::function<void(Note&
     if (!p) return false;
     const int local = localTick(*c, *p, tick);
     bool any = false;
-    for (Note& n : p->notes) if (n.start == local) { fn(n); any = true; }
+    const int key = currentKey();
+    for (Note& n : p->notes) if (n.start == local && (key < 0 || n.key == key)) { fn(n); any = true; }
     return any;
 }
 
 int SequencerView::rowAt(double y) const {
     if (y < RULER_H) return -1;
     const int r = int((y - RULER_H) / rowH());
-    return r < int(m_tracks.size()) ? r : -1;
+    return r < int(m_rows.size()) ? r : -1;
 }
 
 bool SequencerView::setStep(int row, int step, bool on) {
     if (row < 0 || step < 0) return false;
     auto& a = App::get();
-    const int trackId = m_tracks[size_t(row)];
+    const Line line = m_rows[size_t(row)];
+    const int trackId = line.track;
     int start;
     { auto g = a.project().lock(); start = a.project().loopStart; }
     const int clipId = a.clipAtTick(trackId, start + step * TICKS_PER_STEP, on); // a new clip where the section is empty
@@ -231,17 +277,17 @@ bool SequencerView::setStep(int row, int step, bool on) {
     if (tick < c->start || tick >= c->start + c->length) return false;
     const int local = localTick(*c, *p, tick);
     auto& notes = p->notes;
-    auto it = std::find_if(notes.begin(), notes.end(), [&](const Note& n) { return n.start == local; });
+    auto it = std::find_if(notes.begin(), notes.end(), [&](const Note& n) { return n.start == local && plays(line, n); });
     if (on && it == notes.end()) {
         Note n;
         n.start = local;
         n.length = TICKS_PER_STEP;
-        n.key = defaultKey(trackId);
+        n.key = line.key < 0 ? defaultKey(trackId) : line.key;
         notes.push_back(n);
         return true;
     }
     if (!on && it != notes.end()) {
-        notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const Note& n) { return n.start == local; }), notes.end());
+        notes.erase(std::remove_if(notes.begin(), notes.end(), [&](const Note& n) { return n.start == local && plays(line, n); }), notes.end());
         return true;
     }
     return false;
@@ -258,12 +304,13 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
         const int n = steps();
 
         const int playStep = this->playStep();
-        for (size_t row = 0; row < m_tracks.size(); ++row) {
-            const Track* tr = pr.track(m_tracks[row]);
+        for (size_t row = 0; row < m_rows.size(); ++row) {
+            const Line& line = m_rows[row];
+            const Track* tr = pr.track(line.track);
             if (!tr) continue;
             const qreal y = RULER_H + row * rowH();
             if (y + rowH() < vis.top() || y > vis.bottom()) continue;
-            if (tr->id == a.selectedTrack()) crisp::fill(pa, QRectF(HEADER_W, y, cw(), rowH()), t.panelAlt);
+            if (current(line)) crisp::fill(pa, QRectF(HEADER_W, y, cw(), rowH()), t.panelAlt);
             const QColor col = tr->color.isValid() ? tr->color : t.accent;
             for (int s = 0; s < n; ++s) {
                 const int tick = pr.loopStart + s * TICKS_PER_STEP;
@@ -274,7 +321,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                 const Note* on = nullptr;
                 if (p) {
                     const int local = localTick(*c, *p, tick);
-                    for (auto& note : p->notes) if (note.start == local) { on = &note; break; }
+                    for (auto& note : p->notes) if (note.start == local && plays(line, note)) { on = &note; break; }
                 }
                 pa.setPen(Qt::NoPen);
                 if (on) {
@@ -329,16 +376,21 @@ void SequencerView::paintHeaders(QPainter& p) {
     auto g = a.project().lock();
     p.save();
     p.setClipRect(QRectF(hx, scrollY + RULER_H, HEADER_W, height() - RULER_H));
-    for (size_t row = 0; row < m_tracks.size(); ++row) {
-        const Track* tr = a.project().track(m_tracks[row]);
+    for (size_t row = 0; row < m_rows.size(); ++row) {
+        const Line& line = m_rows[row];
+        const Track* tr = a.project().track(line.track);
         if (!tr) continue;
         const QRectF r(hx, RULER_H + row * rowH(), HEADER_W, rowH());
-        const bool sel = a.selectedTrack() == tr->id;
+        const bool sel = current(line);
+        const QString name = line.key < 0 ? tr->name : pads::name(*tr, pads::padOf(line.key));
         crisp::fill(p, r, sel ? t.panelAlt : t.panel);
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(Qt::NoPen);
         p.setBrush(tr->color);
-        p.drawRoundedRect(QRectF(r.left() + 6, r.top() + 6, 4, r.height() - 12), 2, 2);
+        // one strip for all the pads of a track
+        const bool last = row + 1 >= m_rows.size() || m_rows[row + 1].first;
+        p.drawRoundedRect(QRectF(r.left() + 6, r.top() + (line.first ? 6 : -1), 4, r.height() - (line.first ? 6 : -1) - (last ? 6 : 0)), 2, 2);
+        if (line.first) {
         // mute
         const QRectF mute(r.left() + 16, r.center().y() - 11, 22, 22);
         if (tr->muted) { p.setBrush(QColor(0xff, 0xb3, 0x40)); p.drawRoundedRect(mute, 5, 5); }
@@ -350,22 +402,25 @@ void SequencerView::paintHeaders(QPainter& p) {
         p.setFont(Theme::uiFont(8, QFont::DemiBold));
         p.setPen(tr->solo ? QColor(255, 255, 255) : t.textDim);
         p.drawText(solo, Qt::AlignCenter, QStringLiteral("S"));
+        }
         QFont f = Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Normal);
         p.setFont(f);
         p.setPen(tr->muted ? t.textDim : t.text);
         QRectF text(r.left() + 64, r.top(), HEADER_W - 64 - 60, r.height());
-        text.setRight(text.right() - paintTrackMarks(p, tr->id, text.right(), r.center().y()));
-        p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(f).elidedText(tr->name, Qt::ElideRight, int(text.width())));
+        if (line.first) text.setRight(text.right() - paintTrackMarks(p, tr->id, text.right(), r.center().y()));
+        p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(f).elidedText(name, Qt::ElideRight, int(text.width())));
         // pan and volume
         for (int k = 0; k < 2; ++k) {
             const QRectF kr = knobRect(int(row), k).adjusted(2.5, 2.5, -2.5, -2.5);
-            const float v = k == 0 ? (tr->pan + 1.f) * 0.5f : tr->volume;
+            const float* value = knobValue(line.track, line.key, k);
+            if (!value) continue;
+            const float v = k == 0 ? (*value + 1.f) * 0.5f : *value;
             const int start = 225 * 16, sweep = int(-270 * 16 * v);
             p.setBrush(Qt::NoBrush);
             p.setPen(QPen(t.dark ? QColor(255, 255, 255, 40) : QColor(0, 0, 0, 40), 2.5, Qt::SolidLine, Qt::FlatCap));
             p.drawArc(kr, start, -270 * 16);
             p.setPen(QPen(tr->color, 2.5, Qt::SolidLine, Qt::FlatCap));
-            if (k == 0) p.drawArc(kr, 90 * 16, int(-135 * 16 * tr->pan)); // from the centre
+            if (k == 0) p.drawArc(kr, 90 * 16, int(-135 * 16 * *value)); // from the centre
             else p.drawArc(kr, start, sweep);
             const double angle = (225 - 270 * v) * M_PI / 180.0;
             p.setPen(QPen(t.text, 1.5));
@@ -376,7 +431,7 @@ void SequencerView::paintHeaders(QPainter& p) {
     }
     // "Add track" row under the last track
     {
-        const QRectF r(hx, RULER_H + m_tracks.size() * rowH(), HEADER_W, rowH());
+        const QRectF r(hx, RULER_H + m_rows.size() * rowH(), HEADER_W, rowH());
         const bool hot = m_dropRow == -2 || m_hoverAdd;
         if (hot) crisp::fill(p, r, t.hover);
         Icons::get(Icons::Id::Plus).paint(&p, QRect(int(r.left()) + 18, int(r.center().y()) - 7, 14, 14));
@@ -405,7 +460,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     const QPointF pos = e->position();
     const int row = rowAt(pos.y());
     if (row < 0) {
-        const double addTop = RULER_H + m_tracks.size() * rowH();
+        const double addTop = RULER_H + m_rows.size() * rowH();
         if (pos.y() >= addTop && pos.y() < addTop + rowH() && pos.x() < scrollX + HEADER_W) {
             QMenu m;
             fillAddTrackMenu(&m);
@@ -414,24 +469,25 @@ void SequencerView::canvasPress(QMouseEvent* e) {
         return;
     }
     auto& a = App::get();
-    const int trackId = m_tracks[size_t(row)];
-    a.selectTrack(trackId);
+    const Line line = m_rows[size_t(row)];
+    const int trackId = line.track;
+    pick(line);
     if (pos.x() < scrollX + HEADER_W) {
         // header: mute toggle, or the track menu on right click
         if (e->button() == Qt::RightButton) { showTrackMenu(trackId, e->globalPosition().toPoint()); return; }
         int knobRow = -1;
         if (const int k = knobAt(pos, &knobRow); k >= 0 && e->button() == Qt::LeftButton) {
             auto g = a.project().lock();
-            if (const Track* tr = a.project().track(trackId)) { m_knob = k; m_knobTrack = trackId; m_knobY = pos.y(); m_knobStart = k == 0 ? tr->pan : tr->volume; }
+            if (const float* v = knobValue(trackId, line.key, k)) { m_knob = k; m_knobTrack = trackId; m_knobKey = line.key; m_knobY = pos.y(); m_knobStart = *v; }
             return;
         }
-        if (pos.x() >= scrollX + 38 && pos.x() < scrollX + 60) {
+        if (line.first && pos.x() >= scrollX + 38 && pos.x() < scrollX + 60) {
             { auto g = a.project().lock(); if (Track* tr = a.project().track(trackId)) tr->solo = !tr->solo; }
             emit a.projectChanged();
             a.commit(QStringLiteral("Solo"));
             return;
         }
-        if (pos.x() >= scrollX + 16 && pos.x() < scrollX + 38) {
+        if (line.first && pos.x() >= scrollX + 16 && pos.x() < scrollX + 38) {
             { auto g = a.project().lock(); if (Track* tr = a.project().track(trackId)) tr->muted = !tr->muted; }
             emit a.projectChanged();
             a.commit(QStringLiteral("Mute"));
@@ -453,7 +509,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
             if (!p) return;
             const int local = localTick(*c, *p, tick);
             for (auto& n : p->notes)
-                if (n.start == local) {
+                if (n.start == local && plays(line, n)) {
                     int idx = 0;
                     for (int i = 0; i < 6; ++i) if (kRolls[i] == n.roll) idx = i;
                     n.roll = kRolls[(idx + 1) % 6];
@@ -473,7 +529,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
         Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;
         if (p) {
             const int local = localTick(*c, *p, tick);
-            isOn = std::any_of(p->notes.begin(), p->notes.end(), [&](const Note& n) { return n.start == local; });
+            isOn = std::any_of(p->notes.begin(), p->notes.end(), [&](const Note& n) { return n.start == local && plays(line, n); });
         }
     }
     m_paintRow = row;
@@ -481,7 +537,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     m_changed = setStep(row, s, m_paintState == 1);
     emit stepsEdited();
     if (m_paintState == 1 && !a.engine().isPlaying()) {
-        const int key = defaultKey(trackId);
+        const int key = line.key < 0 ? defaultKey(trackId) : line.key;
         a.engine().liveNote(trackId, key, 0.8f, true);
         a.engine().liveNote(trackId, key, 0.f, false);
     }
@@ -499,6 +555,11 @@ QString SequencerView::canvasHint(const QPointF& pos, QRectF* part) const {
         return k == 0 ? QStringLiteral("Pan\nLeft or right. Drag up or down") : QStringLiteral("Volume\nDrag up or down");
     }
     const double x = pos.x() - scrollX;
+    const Line& line = m_rows[size_t(row)];
+    if (line.key >= 0 && (x >= 60 || !line.first)) {
+        *part = QRectF(scrollX + 60, y, HEADER_W - 120, rowH());
+        return QStringLiteral("Pad\nOne sound of the drum pads. Drop another one here. Double-click: the sixteen pads. Right-click: more actions");
+    }
     *part = QRectF(scrollX + (x < 38 ? 16 : 38), y + rowH() / 2.0 - 11, 22, 22);
     if (x >= 16 && x < 38) return QStringLiteral("Mute\nSilences this track");
     if (x >= 38 && x < 60) return QStringLiteral("Solo\nOnly the tracks in solo are heard");
@@ -515,12 +576,14 @@ void SequencerView::canvasMove(QMouseEvent* e) {
         QString text;
         {
             auto g = App::get().project().lock();
-            if (Track* tr = App::get().project().track(m_knobTrack)) {
-                float& v = m_knob == 0 ? tr->pan : tr->volume;
+            const Track* tr = App::get().project().track(m_knobTrack);
+            if (float* value = knobValue(m_knobTrack, m_knobKey, m_knob); value && tr) {
+                float& v = *value;
+                const QString name = m_knobKey < 0 ? tr->name : pads::name(*tr, pads::padOf(m_knobKey));
                 v = std::clamp(m_knobStart + d, m_knob == 0 ? -1.f : 0.f, 1.f);
                 if (m_knob == 0 && std::abs(v) < 0.04f) v = 0.f;
-                text = m_knob == 0 ? QStringLiteral("%1 · Pan %2").arg(tr->name, v == 0 ? QStringLiteral("centre") : QStringLiteral("%1 % %2").arg(int(std::abs(v) * 100)).arg(v < 0 ? "left" : "right"))
-                                   : QStringLiteral("%1 · Volume %2 %").arg(tr->name).arg(int(v * 100));
+                text = m_knob == 0 ? QStringLiteral("%1 · Pan %2").arg(name, v == 0 ? QStringLiteral("centre") : QStringLiteral("%1 % %2").arg(int(std::abs(v) * 100)).arg(v < 0 ? "left" : "right"))
+                                   : QStringLiteral("%1 · Volume %2 %").arg(name).arg(int(v * 100));
             }
         }
         emit App::get().statusMessage(text);
@@ -532,7 +595,7 @@ void SequencerView::canvasMove(QMouseEvent* e) {
         update();
         return;
     }
-    const double addTop = RULER_H + m_tracks.size() * rowH();
+    const double addTop = RULER_H + m_rows.size() * rowH();
     const bool overAdd = pos.y() >= addTop && pos.y() < addTop + rowH() && pos.x() < scrollX + HEADER_W;
     if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
     if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
@@ -571,12 +634,12 @@ void SequencerView::canvasDoubleClick(QMouseEvent* e) {
         // back to the default
         const bool pan = knobAt(e->position(), &kr) == 0;
         auto& a = App::get();
-        { auto g = a.project().lock(); if (Track* tr = a.project().track(m_tracks[size_t(kr)])) (pan ? tr->pan : tr->volume) = pan ? 0.f : 0.8f; }
+        { auto g = a.project().lock(); if (float* v = knobValue(m_rows[size_t(kr)].track, m_rows[size_t(kr)].key, pan ? 0 : 1)) *v = pan ? 0.f : 0.8f; }
         emit a.projectChanged();
         a.commit(pan ? QStringLiteral("Pan") : QStringLiteral("Volume"));
         return;
     }
-    if (row >= 0 && e->position().x() < scrollX + HEADER_W) App::get().openInstrument(m_tracks[size_t(row)]);
+    if (row >= 0 && e->position().x() < scrollX + HEADER_W) App::get().openInstrument(m_rows[size_t(row)].track);
 }
 
 bool SequencerView::canvasWheel(QWheelEvent* e) {
@@ -591,12 +654,12 @@ bool SequencerView::canvasWheel(QWheelEvent* e) {
     {
         auto g = a.project().lock();
         const int tick = a.project().loopStart + s * TICKS_PER_STEP;
-        Clip* c = a.project().noteClipAt(m_tracks[size_t(row)], tick);
+        Clip* c = a.project().noteClipAt(m_rows[size_t(row)].track, tick);
         Pattern* p = c ? a.project().pattern(c->patternId) : nullptr;
         if (p) {
             const int local = localTick(*c, *p, tick);
             for (auto& n : p->notes)
-                if (n.start == local) {
+                if (n.start == local && plays(m_rows[size_t(row)], n)) {
                     n.velocity = std::clamp(n.velocity + (e->angleDelta().y() > 0 ? 0.05f : -0.05f), 0.05f, 1.f);
                     changed = true;
                 }

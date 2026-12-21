@@ -1,6 +1,7 @@
 #include "PianoRollView.h"
 #include "ArrangementStyle.h"
 #include "core/App.h"
+#include "core/Pads.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
 #include "core/Section.h"
@@ -458,6 +459,8 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
 
     // Keyboard pinned to the left
     const int kx = scrollX;
+    const Track* kit = pr.track(currentTrack());
+    if (kit && !pads::is(*kit)) kit = nullptr;
     for (int key = 0; key < 128; ++key) {
         QRectF r(kx, yOf(key), KEYS_W, keyH());
         if (!r.intersects(vis)) continue;
@@ -485,7 +488,14 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             p.drawEllipse(QPointF(kx + (black ? KEYS_W * 0.62 - 10 : KEYS_W - 7), r.center().y()), d / 2, d / 2);
             p.setRenderHint(QPainter::Antialiasing, false);
         }
-        if (k == 0 || (!black && keyH() >= 20)) {
+        if (kit && !pads::path(*kit, pads::padOf(key)).isEmpty()) {
+            // The keys of drum pads say what they play
+            crisp::fill(p, r.adjusted(0, 0, 0, -1), pressed ? t.accent : kit->color);
+            p.setPen(Theme::inkOn(pressed ? t.accent : kit->color));
+            const QFont f = Theme::uiFont(std::clamp(keyH() * 0.42, 6.0, 8.0));
+            p.setFont(f);
+            p.drawText(r.adjusted(4, 0, -3, 0), Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(f).elidedText(pads::name(*kit, pads::padOf(key)), Qt::ElideRight, KEYS_W - 7));
+        } else if (k == 0 || (!black && keyH() >= 20)) {
             p.setPen(pressed ? Theme::inkOn(t.accent) : k == 0 ? QColor(0x3a, 0x3d, 0x46) : QColor(0x8a, 0x8d, 0x98));
             p.setFont(Theme::uiFont(std::clamp(keyH() * 0.45, 6.0, 9.0), k == 0 ? QFont::DemiBold : QFont::Normal));
             p.drawText(r.adjusted(0, 0, inScale ? -13 : -5, 0), Qt::AlignVCenter | Qt::AlignRight, noteName(key));

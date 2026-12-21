@@ -68,6 +68,7 @@ struct Track {
     InstrumentType type = InstrumentType::Sampler;
     std::vector<float> params;
     QString samplePath;             // sampler
+    std::vector<QString> padSamples; // drum pads (see core/Pads.h)
     std::vector<float> slicePoints; // sampler slices (fractions 0..1)
     QString pluginPath;             // VST3
     QString pluginName;

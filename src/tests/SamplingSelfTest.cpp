@@ -1,10 +1,15 @@
 #include "SamplingSelfTest.h"
 #include "Transcription.h"
-#include "audio/Instruments.h"
+#include "audio/DrumPads.h"
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
 #include "core/App.h"
+#include "core/Arranging.h"
+#include "core/Extensions.h"
+#include "core/Modulation.h"
+#include "core/Pads.h"
 #include "core/PluginManager.h"
+#include "core/ProjectDoc.h"
 #include "core/Sampling.h"
 
 #include <QDirIterator>
@@ -13,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <set>
 
 namespace halfstar {
 
@@ -298,6 +304,104 @@ void transcription() {
     check(steps(Drum::Kick) == std::vector<int>({ 0, 2, 10, 16, 18, 23, 26 }) && steps(Drum::Snare) == std::vector<int>({ 4, 12, 20, 28 }), "the kicks and the snares of a break are found");
 }
 
+void drumPads() {
+    Project p;
+    const int id = p.addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Drums")).id;
+    const auto kits = pads::kits();
+    check(kits.size() >= 8, "sound packs make kits");
+    if (kits.isEmpty()) return;
+    bool ok = true;
+    for (const auto& k : kits) {
+        pads::loadKit(*p.track(id), k.plugin);
+        const Track& t = *p.track(id);
+        ok &= pads::role(pads::name(t, 0)) == QStringLiteral("kick") && pads::role(pads::name(t, 6)) == QStringLiteral("hat");
+        for (int i = 0; i < pads::COUNT; ++i) if (const QString f = pads::path(t, i); !f.isEmpty()) ok &= QFile::exists(f);
+    }
+    check(ok, "every kit has its kick on C3 and its hi-hat on F#3");
+    pads::loadKit(*p.track(id), kits.front().plugin);
+
+    // The instrument itself: three pads with a sine each
+    auto play = [&](const Track& t, const std::vector<std::pair<int, int>>& hits, double seconds) {   // block, pad
+        DrumPadsInstrument inst;
+        inst.prepare(kRate);
+        for (int i = 0; i < 3; ++i) inst.setSound(i, sound(1.0, [&](double x) { return 0.5 * sine(200.0 * (i + 1), x); }));
+        std::vector<float> l, r;
+        for (int b = 0; b < int(seconds * kRate / 128); ++b) {
+            std::vector<float> bl(128, 0.f), br(128, 0.f);
+            std::vector<NoteEvent> ev;
+            for (const auto& [at, pad] : hits) if (at == b) { ev.push_back({ 0, true, pads::keyOf(pad), 1.f, false, 1 }); ev.push_back({ 0, false, pads::keyOf(pad), 0.f, false, 1 }); }
+            inst.process(bl.data(), br.data(), 128, ev, t);
+            l.insert(l.end(), bl.begin(), bl.end());
+            r.insert(r.end(), br.begin(), br.end());
+        }
+        return std::pair(l, std::pair(r, inst.isSilent()));
+    };
+    Track t = *p.track(id);
+    t.params = defaultValues(instrumentParams(InstrumentType::DrumPads));
+    const auto whole = play(t, { { 0, 0 } }, 1.2);
+    check(loudest(whole.first, 0.8, 0.99) > 0.3f && whole.second.second, "a pad rings to its end, however short the note");
+    t.params[size_t(pads::param(0, PadP::Decay))] = 0.1f;
+    t.params[size_t(pads::param(0, PadP::Pan))] = -1;
+    const auto cut = play(t, { { 0, 0 } }, 1.2);
+    check(loudest(cut.first, 0.0, 0.05) > 0.2f && loudest(cut.first, 0.4, 1.0) < 1e-3f && loudest(cut.second.first, 0.0, 1.0) < 1e-3f, "decay and pan of one pad");
+    check(loudest(play(t, { { 0, 1 } }, 0.8).second.first, 0.5, 0.7) > 0.3f, "leave the others alone");
+    for (const int i : { 1, 2 }) t.params[size_t(pads::param(i, PadP::Choke))] = 2;
+    t.params[size_t(pads::param(2, PadP::Level))] = 0;
+    check(loudest(play(t, { { 0, 1 }, { 50, 2 } }, 0.8).first, 0.2, 0.7) < 1e-3f, "a pad stops another one of its group");
+
+    // Two pads change places: what was written sounds the same
+    const int clip = p.addNoteClip(id, 0, TICKS_PER_BAR).id;
+    Note a, b;
+    a.key = pads::keyOf(0);
+    b.key = pads::keyOf(6);
+    p.pattern(p.clip(clip)->patternId)->notes = { a, b };
+    const QString kick = pads::path(*p.track(id), 0);
+    const auto setting = [&](int pad) { return QStringLiteral("tr/%1/p/%2").arg(id).arg(pads::param(pad, PadP::Pitch)); };
+    modulation::addLfo(p, setting(0));
+    modulation::link(p, 0, setting(6));
+    pads::swap(p, id, 0, 6);
+    check(p.lfos.size() == 1 && p.lfos[0].param == setting(6) && p.macros[0].targets.size() == 1 && p.macros[0].targets[0].param == setting(0), "LFOs and macros follow the pad that they move");
+    const auto& notes = p.pattern(p.clip(clip)->patternId)->notes;
+    check(pads::path(*p.track(id), 6) == kick && notes[0].key == pads::keyOf(6) && notes[1].key == pads::keyOf(0) && p.track(id)->params[size_t(pads::param(0, PadP::Choke))] == 1.f, "pads change places, notes and settings follow");
+
+    Project q;
+    check(q.fromJson(p.toJson()) && q.track(id)->padSamples == p.track(id)->padSamples && q.track(id)->params == p.track(id)->params, "pads are saved");
+    check(q.referencedFiles().contains(kick), "their sounds are files of the project");
+    // Two people change two pads at the same time
+    Project mine = {}, yours = {};
+    mine.fromJson(p.toJson());
+    yours.fromJson(p.toJson());
+    pads::setSound(*mine.track(id), 1, QStringLiteral("/mine.wav"));
+    pads::setSound(*yours.track(id), 2, QStringLiteral("/yours.wav"));
+    const auto base = doc::flatten(p.toJson());
+    auto merged = doc::flatten(mine.toJson());
+    doc::apply(merged, doc::diff(base, doc::flatten(yours.toJson())));
+    check(q.fromJson(doc::build(merged, mine.toJson())) && pads::path(*q.track(id), 1) == QStringLiteral("/mine.wav") && pads::path(*q.track(id), 2) == QStringLiteral("/yours.wav"), "and merged one by one in a session");
+
+    // A groove fills the pads of the selected track
+    auto& app = App::get();
+    app.newProject(QStringLiteral("halfstar.basic"));
+    size_t before;
+    int drums;
+    {
+        auto g = app.project().lock();
+        Track& d = app.project().addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Pads"));
+        drums = d.id;
+        pads::loadKit(d, kits.front().plugin);
+        before = app.project().tracks.size();
+    }
+    app.selectTrack(drums);
+    if (!Extensions::get().grooves.isEmpty()) {
+        arranging::applyGroove(Extensions::get().grooves.front(), {});
+        auto g = app.project().lock();
+        const Clip* c = app.project().noteClipAt(drums, app.project().loopStart);
+        const Pattern* pat = c ? app.project().pattern(c->patternId) : nullptr;
+        std::set<int> keys;
+        if (pat) for (const Note& n : pat->notes) keys.insert(n.key);
+        check(app.project().tracks.size() == before && keys.count(pads::keyOf(0)) && keys.count(pads::keyOf(6)) && keys.size() >= 3, "a groove plays the pads");
+    }
+}
+
 } // namespace
 
 int runSamplingSelfTest() {
@@ -307,6 +411,7 @@ int runSamplingSelfTest() {
     editing();
     project();
     transcription();
+    drumPads();
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     return failures;
 }

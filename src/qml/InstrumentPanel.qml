@@ -81,7 +81,7 @@ Rectangle {
                 spacing: 8
                 Repeater {
                     id: waves
-                    model: inst.exists && inst.type !== "vst3" ? Params.waves(inst.typeIndex) : []
+                    model: inst.exists && inst.type !== "vst3" && inst.type !== "pads" ? Params.waves(inst.typeIndex) : []
                     WaveShape {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 420
@@ -95,11 +95,18 @@ Rectangle {
                 }
                 Item { Layout.fillWidth: true }
             }
-            ParamModules {
-                visible: inst.type !== "vst3"
+            Loader {
+                active: inst.type === "pads"
+                visible: active
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                params: inst.exists && inst.type !== "vst3" ? Params.instrumentParams(inst.typeIndex, inst.prefix) : []
+                sourceComponent: PadsPanel { trackId: panel.trackId; trackColor: inst.color }
+            }
+            ParamModules {
+                visible: inst.type !== "vst3" && inst.type !== "pads"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                params: inst.exists && inst.type !== "vst3" && inst.type !== "pads" ? Params.instrumentParams(inst.typeIndex, inst.prefix) : []
             }
             PluginKnobs {
                 visible: inst.type === "vst3"

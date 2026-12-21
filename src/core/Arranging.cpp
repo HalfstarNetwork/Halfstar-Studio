@@ -1,4 +1,5 @@
 #include "Arranging.h"
+#include "Pads.h"
 #include "Sampling.h"
 #include "ClipEditing.h"
 #include "App.h"
@@ -94,6 +95,7 @@ std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOn
         const Track* t = p.track(c.track);
         const Pattern* pat = p.pattern(c.patternId);
         if (!t || !pat || pat->notes.empty()) continue;
+        if (melodicOnly && pads::is(*t)) continue;
         if (melodicOnly && t->type == InstrumentType::Sampler) {
             const int key = pat->notes.front().key;
             if (std::all_of(pat->notes.begin(), pat->notes.end(), [key](const Note& n) { return n.key == key; })) continue;
@@ -114,15 +116,7 @@ std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOn
 // Grooves
 // ---------------------------------------------------------------------------
 QString drumRole(const Track& t) {
-    if (!t.isInstrument() || t.type != InstrumentType::Sampler) return {};
-    static const QList<std::pair<QString, QString>> words = {
-        { "open hat", "openhat" }, { "openhat", "openhat" }, { "hat", "hat" }, { "kick", "kick" }, { "clap", "clap" }, { "snap", "clap" },
-        { "snare", "snare" }, { "rim", "rim" }, { "shaker", "shaker" }, { "tambourine", "shaker" }, { "log drum", "bass" },
-        { "perc", "perc" }, { "conga", "perc" }, { "bongo", "perc" }, { "cowbell", "perc" }, { "tom", "perc" }, { "woodblock", "perc" },
-        { "metal", "perc" }, { "squeak", "perc" } };
-    const QString name = t.name.toLower();
-    for (const auto& [word, role] : words) if (name.contains(word)) return role;
-    return {};
+    return t.isInstrument() && t.type == InstrumentType::Sampler ? pads::role(t.name) : QString();
 }
 
 QString groovePath(const GrooveRow& row) {
@@ -152,7 +146,46 @@ void writeSteps(Pattern& pat, const QString& text, float swing) {
     }
 }
 
+// On drum pads: every row of the groove goes to the pad that plays its role, or brings its sound
+static bool grooveOnPads(const Groove& groove, const GrooveOptions& options) {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    { auto g = a.project().lock(); const Track* t = a.project().track(track); if (!t || !pads::is(*t)) return false; }
+    const int clipId = a.clipForSection(track, true);
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        Track* t = p.track(track);
+        const Clip* c = p.clip(clipId);
+        Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
+        if (!t || !pat) return false;
+        if (options.setTempo) p.bpm = groove.bpm;
+        pat->length = std::max(pat->length, std::min(2 * TICKS_PER_BAR, c->length));
+        pat->notes.clear();
+        for (const auto& row : groove.rows) {
+            int pad = pads::padFor(*t, row.role);
+            const QString path = groovePath(row);
+            if ((pad < 0 || options.useSounds) && !path.isEmpty()) {
+                if (pad < 0) pad = pads::firstFree(*t);
+                if (pad >= 0 && pads::path(*t, pad) != path) pads::setSound(*t, pad, path);
+            }
+            if (pad < 0) continue;      // no room left
+            Pattern steps;
+            steps.length = pat->length;
+            writeSteps(steps, row.steps, groove.swing);
+            for (Note n : steps.notes) { n.key = pads::keyOf(pad); pat->notes.push_back(n); }
+        }
+        pat->swing = groove.swing;
+        ++p.structureVersion;
+    }
+    a.notifyChanged(true);
+    emit a.notesChanged(0);
+    a.commit(QStringLiteral("Groove: %1 %2").arg(groove.style, groove.name));
+    return true;
+}
+
 void applyGroove(const Groove& groove, const GrooveOptions& options) {
+    if (grooveOnPads(groove, options)) return;
     auto& a = App::get();
     std::vector<std::pair<int, const GrooveRow*>> targets; // track, row
     std::vector<int> silent;                               // drum rows the groove does not use

@@ -139,11 +139,28 @@ const std::vector<ParamInfo>& instrumentParams(InstrumentType t) {
         P("Loop start", 0, 0.99f, 0, ParamKind::Linear, "%", "Loop"),
         P("Crossfade", 0, 0.5f, 0.02f, ParamKind::Linear, "s", "Loop"),
     };
+    static const std::vector<ParamInfo> pads = [] {
+        std::vector<ParamInfo> l;
+        for (int i = 1; i <= 16; ++i) {
+            // "Decay · pad 3": automation lanes say which pad they move
+            const QString of = QStringLiteral(" · pad %1").arg(i), group = QStringLiteral("Pad %1").arg(i);
+            l.push_back(P("Level" + of, 0, 1, 0.8f, ParamKind::Linear, "%", group));
+            l.push_back(P("Pan" + of, -1, 1, 0, ParamKind::Linear, "%", group));
+            l.push_back(P("Pitch" + of, -24, 24, 0, ParamKind::Linear, "st", group));
+            l.push_back(P("Decay" + of, 0.02f, 10, 10, ParamKind::Log, "s", group));
+            l.push_back(P("Cutoff" + of, 100, 20000, 20000, ParamKind::Log, "Hz", group));
+            l.push_back(P("Start" + of, 0, 0.99f, 0, ParamKind::Linear, "%", group));
+            l.push_back(C("Choke" + of, { "Off", "Group 1", "Group 2", "Group 3", "Group 4" }, 0, group));
+            l.push_back(B("Reverse" + of, false, group));
+        }
+        return l;
+    }();
     static const std::vector<ParamInfo> b808 = fromSpecs(params::bass808());
     static const std::vector<ParamInfo> synth = fromSpecs(params::synth());
     static const std::vector<ParamInfo> none = {};
     switch (t) {
     case InstrumentType::Sampler: return sampler;
+    case InstrumentType::DrumPads: return pads;
     case InstrumentType::Bass808: return b808;
     case InstrumentType::Synth: return synth;
     default: return isDynamic(t) ? native::params(int(t)) : none;
@@ -181,6 +198,7 @@ QString instrumentName(InstrumentType t) {
     case InstrumentType::Bass808: return QStringLiteral("808");
     case InstrumentType::Synth: return QStringLiteral("Synth");
     case InstrumentType::Vst3: return QStringLiteral("VST3");
+    case InstrumentType::DrumPads: return QStringLiteral("Drum pads");
     }
     return isDynamic(t) ? native::name(int(t)) : QString();
 }

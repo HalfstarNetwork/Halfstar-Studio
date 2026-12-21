@@ -46,6 +46,8 @@ void showTrackMenu(int trackId, const QPoint& globalPos);
 // trackId 0 = a new track; otherwise the sound/instrument replaces the track's instrument
 // (a sound dropped on a sampler just changes its sample). Returns the track id, or 0.
 int dropOnTrack(int trackId, const QString& item);
+// Drum pads: a sound (path or file:// URL) on a pad, "" empties it
+void setPadSound(int trackId, int pad, const QString& item);
 // Is it a sound file / an instrument spec?
 bool isSoundItem(const QString& item);
 bool isInstrumentItem(const QString& item);
