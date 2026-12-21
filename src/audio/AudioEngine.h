@@ -152,7 +152,6 @@ private:
     void renderSub(int n, bool realtime);
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
     void addClipEvents(const Clip& clip, const Pattern& pat, double t0, double t1, int n, double ticksPerSample);
-    void applyAutomation(double tick);
     // Adds the audio clips heard from tick t0, for n samples, at a position of the block
     void renderAudioClips(double t0, int at, int n, double ticksPerSample);
     void processMixer(int n);

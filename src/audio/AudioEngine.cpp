@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/Automation.h"
 #include "core/Extensions.h"
 
 namespace halfstar {
@@ -30,6 +31,7 @@ static void maCaptureCallback(ma_device* dev, void*, const void* in, ma_uint32 f
 
 AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m_project(project) {
     m_sounding.reserve(1024);   // never grows on the audio thread
+    m_project.automated.reserve(256);
     m_bus.resize(MAX_TRACKS);
     m_slotOut.resize(MAX_TRACKS);
     for (auto& t : m_bus) for (auto& b : t) b.assign(SUB_BLOCK, 0.f);
@@ -192,6 +194,7 @@ void AudioEngine::stop() {
             if (rt->inst) rt->inst->allNotesOff();
             if (rt->plugin) rt->plugin->allNotesOff();
         }
+        automation::release(m_project);
         // Second stop: back to the start of the loop section (or the song)
         if (!wasPlaying) m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
     }
@@ -654,7 +657,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         const double t1 = t0 + n * tps;
         if (loop && t1 > end) {
             const int split = std::clamp(int((end - t0) / tps), 0, n);
-            applyAutomation(t0);
+            automation::apply(m_project, t0);
             m_cutAt = end; // notes still sounding at the loop point are released there
             collectEvents(t0, end, split, tps);
             m_cutAt = -1;
@@ -672,7 +675,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             renderAudioClips(start, split, n - split, tps);
             m_position = t1b;
         } else {
-            applyAutomation(t0);
+            automation::apply(m_project, t0);
             collectEvents(t0, t1, n, tps);
             renderAudioClips(t0, 0, n, tps);
             m_position = t1;
@@ -806,28 +809,6 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                 else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt) stop(std::max(0, n - 1));
             }
         }
-    }
-}
-
-void AudioEngine::applyAutomation(double tick) {
-    for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Automation || c.points.empty()) continue;
-        if (tick < c.start || tick >= c.start + c.length) continue;
-        const double local = tick - c.start + c.offset;
-        float v = c.points.front().value;
-        for (size_t i = 0; i < c.points.size(); ++i) {
-            const auto& p = c.points[i];
-            if (local < p.tick) {
-                if (i == 0) { v = p.value; break; }
-                const auto& a = c.points[i - 1];
-                const float t = float((local - a.tick) / std::max(1, p.tick - a.tick));
-                v = a.value + (p.value - a.value) * t;
-                break;
-            }
-            v = p.value;
-        }
-        ParamRef ref = resolveParam(m_project, c.paramId);
-        if (ref.valid()) ref.setNorm(v);
     }
 }
 
@@ -1079,6 +1060,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         if (totalTicks <= 0) totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd);
         slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
         resetAllState();
+        m_gains.fill({});
         m_exporting = true;
         m_position = 0;
         m_playing = true;
@@ -1121,6 +1103,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         auto g = m_project.lock();
         m_playing = false;
         m_exporting = false;
+        automation::release(m_project);
         m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
         resetAllState();
     }

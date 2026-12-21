@@ -73,6 +73,7 @@ static QColor modernColor(const QColor& c) {
 Project::Project() { clear(); }
 
 void Project::clear() {
+    automated.clear();
     markers.clear();
     title = QStringLiteral("Untitled");
     bpm = 120.0;
@@ -398,7 +399,22 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
     return out;
 }
 
+// While the song plays, automation moves the parameters: what is saved are their resting values
+class RestingValues {
+public:
+    explicit RestingValues(const Project& p) : m_p(const_cast<Project&>(p)) { swap(&Project::Automated::last, &Project::Automated::resting); }
+    ~RestingValues() { swap(&Project::Automated::resting, &Project::Automated::last); }
+private:
+    void swap(float Project::Automated::*from, float Project::Automated::*to) {
+        for (const auto& a : m_p.automated)
+            if (const ParamRef r = resolveParam(m_p, a.param); r.valid() && *r.value == a.*from) *r.value = a.*to;
+    }
+    Project& m_p;   // put back as it was: nobody else sees it, the project is locked
+};
+
 QJsonObject Project::toJson(const QString& baseDir) const {
+    const auto g = lock();
+    const RestingValues resting(*this);
     QJsonObject o;
     o["format"] = "halfstar-studio";
     o["version"] = 2;
@@ -463,7 +479,12 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         case ClipType::Automation: {
             j["param"] = c.paramId;
             QJsonArray pts;
-            for (auto& p : c.points) pts.append(QJsonArray { p.tick, double(p.value) });
+            for (auto& p : c.points) {
+                QJsonArray a { p.tick, double(p.value) };
+                if (p.curve != 0.f || p.hold) a.append(double(p.curve));
+                if (p.hold) a.append(1);
+                pts.append(a);
+            }
             j["points"] = pts;
             break;
         }
@@ -521,7 +542,7 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.paramId = j["param"].toString();
     for (auto pv : j["points"].toArray()) {
         QJsonArray a = pv.toArray();
-        c.points.push_back({ a[0].toInt(), float(a[1].toDouble()) });
+        c.points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
     }
 }
 
@@ -592,6 +613,9 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
     master.kind = TrackKind::Bus;
     master.name = QStringLiteral("Master");
     master.output = -1;
+    // Every automated parameter has its lane (the ones of the master were not shown before)
+    for (const auto& c : clips)
+        if (Track* t = c.type == ClipType::Automation ? track(c.track) : nullptr; t && !t->automation.contains(c.paramId)) t->automation << c.paramId;
     // Projects made before names had to be unique
     for (size_t i = 0; i < tracks.size(); ++i) {
         const auto same = [&](const Track& t) { return t.name.compare(tracks[i].name, Qt::CaseInsensitive) == 0; };

@@ -2,6 +2,7 @@
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
 #include "core/App.h"
+#include "core/Automation.h"
 #include "core/ProjectStore.h"
 
 #include <QFile>
@@ -223,6 +224,57 @@ int runEngineSelfTest() {
         ok = stems.size() == 3;
         for (const QString& s : stems) ok &= position(QDir(opt.stemsDir).filePath(s)) == 1000;
         b.check(ok, "stems line up with each other");
+    }
+    // Automation: shapes, and parameters that come back to their resting value
+    {
+        using namespace automation;
+        std::vector<AutoPoint> line { { 0, 0.f, 0.6f }, { 400, 1.f, 0.f, true }, { 800, 0.2f } };
+        b.check(valueAt(line, 0) == 0.f && valueAt(line, 200) < 0.3f && valueAt(line, 799) == 1.f && std::abs(valueAt(line, 900) - 0.2f) < 1e-6f, "automation curves and steps");
+        bool ok = true;
+        for (const float middle : { 0.1f, 0.5f, 0.8f }) ok &= std::abs(bend(0.5f, curveThrough(middle)) - middle) < 1e-3f;
+        b.check(ok, "a bend passes where it was dragged");
+        auto left = line, right = line;
+        split(left, right, 130);
+        ok = left.back().tick == 130 && right.front().tick == 130;
+        for (int t = 0; t < 900; t += 7) ok &= std::abs(valueAt(t < 130 ? left : right, t) - valueAt(line, t)) < 1e-4f;
+        b.check(ok, "a clip that is cut keeps its curve");
+
+        Project& p = b.fresh();
+        b.audioTrack(p, QStringLiteral("One"), flat, 4);
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        Clip c;                                 // a fade-out of the master in the second bar
+        c.id = p.newId();
+        c.type = ClipType::Automation;
+        c.track = MASTER_ID;
+        c.paramId = QStringLiteral("tr/0/vol");
+        c.start = c.length = TICKS_PER_BAR;
+        c.points = { { 0, p.master.volume }, { TICKS_PER_BAR, 0.f } };
+        {
+            Project q;
+            q.clips.push_back(c);
+            q.clips.back().points = line;
+            Project back;
+            back.fromJson(q.toJson());
+            const auto& x = back.clips.front().points;
+            b.check(x.size() == 3 && std::abs(x[0].curve - 0.6f) < 1e-6f && !x[0].hold && x[1].hold && x[2].curve == 0.f && !x[2].hold, "automation shapes are saved");
+        }
+        p.clips.push_back(c);
+        b.start();
+        const Stereo first = b.listen(96000), fade = b.listen(96000), after = b.listen(48000);
+        b.check(std::abs(level(first, 4000, 96000) - 0.25f) < 1e-3f && level(fade, 90000, 96000) < 0.01f && level(after, 0, 48000) < 1e-3f, "a fade-out lasts after its clip");
+        b.check(biggestStep(fade, 0) < 1e-3f, "automation of a fader is smooth");
+        Project saved;
+        { auto g = p.lock(); saved.fromJson(p.toJson()); }
+        b.check(saved.master.volume == Bench::unity() && p.master.volume < 0.01f, "saving while playing keeps the mixer settings");
+        b.check(saved.master.automation == QStringList(c.paramId), "automation of the master has its lane");
+        b.app.engine().stop();
+        b.check(p.master.volume == Bench::unity(), "stopping gives the faders back");
+        b.check(level(b.play(9600), 4000, 9600) > 0.24f, "a song that faded out plays again from the start");
+        p.clips.back().muted = true;
+        b.start();
+        b.listen(96000);
+        b.check(level(b.listen(96000), 90000, 96000) > 0.24f, "a muted automation clip does nothing");
+        b.app.engine().stop();
     }
     // Two sounds with the same name and the same size stay two sounds in the project folder
     {
