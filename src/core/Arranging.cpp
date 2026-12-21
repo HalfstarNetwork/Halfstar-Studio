@@ -1,4 +1,5 @@
 #include "Arranging.h"
+#include "Sampling.h"
 #include "ClipEditing.h"
 #include "App.h"
 #include "PluginManager.h"
@@ -168,7 +169,7 @@ void applyGroove(const Groove& groove, const GrooveOptions& options) {
                 byRole.erase(it);
                 if (options.useSounds)
                     if (const QString path = groovePath(row); !path.isEmpty())
-                        if (Track* t = p.track(targets.back().first)) t->samplePath = path;
+                        if (Track* t = p.track(targets.back().first); t && t->samplePath != path) sampling::setSound(*t, path);
                 continue;
             }
             Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, row.track);
