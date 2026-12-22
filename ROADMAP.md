@@ -206,10 +206,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
 - [x] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
 
-## Chapter 12 — Echoes and clouds (taken by `feat/mixing-tools`)
+## Chapter 12 — Echoes and clouds
 
-- [ ] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
-- [ ] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
+- [x] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
+- [x] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 
 ## Later
 
