@@ -73,6 +73,7 @@ set(HALFSTAR_SOURCES
     quick/Controllers.cpp
     quick/CrispItem.cpp
     quick/CanvasItem.cpp
+    quick/ReferenceController.cpp
     quick/SectionController.cpp
     quick/TrackReorder.cpp
     quick/SequencerView.cpp

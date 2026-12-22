@@ -9,7 +9,7 @@
 namespace halfstar::doc {
 
 static const QStringList& leftOut() {
-    static const QStringList l { "nextId", "loopStart", "loopEnd", "looping", "tracks", "patterns", "clips", "master" };
+    static const QStringList l { "nextId", "loopStart", "loopEnd", "looping", "reference", "tracks", "patterns", "clips", "master" };
     return l;
 }
 
@@ -92,7 +92,7 @@ static QJsonObject strip(const Thing& t) {
 
 QJsonObject build(const Doc& d, const QJsonObject& mine) {
     QJsonObject p;
-    for (const char* k : { "nextId", "loopStart", "loopEnd", "looping" }) if (mine.contains(QLatin1String(k))) p[QLatin1String(k)] = mine[QLatin1String(k)];
+    for (const char* k : { "nextId", "loopStart", "loopEnd", "looping", "reference" }) if (mine.contains(QLatin1String(k))) p[QLatin1String(k)] = mine[QLatin1String(k)];
     Thing master;
     std::map<int, Thing> tracks, patterns, clips;
     for (auto it = d.begin(); it != d.end(); ++it) {
