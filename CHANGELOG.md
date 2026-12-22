@@ -89,6 +89,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - After the sample rate was changed in the settings, instruments that were already loaded played out of tune
 - OGG files, which the Browser shows, could not be played
 - Frozen tracks and 32-bit WAV files louder than 0 dB were cut off: they keep their peaks

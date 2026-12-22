@@ -426,6 +426,22 @@ int runEngineSelfTest() {
         for (size_t i = 1; i < beats.size(); ++i) right &= std::abs(beats[i] - (int(i) * 96000 + 48000)) < 3;
         b.check(right, "a sound repeats, and the song gives way to it");
     }
+    // Stretched, shortened or transposed, the hits of a loop stay in their place
+    {
+        const QString path = b.sound(QStringLiteral("stretch.wav"), 96000, [](int i) { const int k = i % 24000; return k < 400 ? 0.6f * float((i * 7919 % 101) - 50) / 50.f : 0.f; });
+        for (const auto& [ratio, semitones] : { std::pair(1.25, 0.f), { 0.8, 0.f }, { 1.0, 5.f }, { 1.5, -3.f } }) {
+            const SamplePtr s = SampleCache::instance().stretched(path, ratio, semitones);
+            double most = 0;
+            for (int beat = 1; beat < 4; ++beat) {
+                const int at = int(beat * 24000 * ratio);
+                double sum = 0, weight = 0;
+                for (int i = at - 6000; i < at + 6000; ++i) { const double e = double(s->left[size_t(i)]) * s->left[size_t(i)]; sum += e * i; weight += e; }
+                most = std::max(most, std::abs(sum / std::max(1e-9, weight) - at - 200 * ratio));
+            }
+            fprintf(stderr, "     x%.2f, %.0f semitones: %.1f ms off\n", ratio, double(semitones), most / 48);
+            b.check(most < 480, "a stretched hit is on its beat");
+        }
+    }
     // A recording is brought to the grid
     {
         Project& p = b.fresh();
