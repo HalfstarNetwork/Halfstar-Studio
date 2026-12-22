@@ -13,7 +13,7 @@ class LyricsModule : public Module {
 public:
     void startup() override {
         const QString name = QStringLiteral("HalfstarLyrics");
-        if (const auto* d = PluginManager::instance().find(name)) lyrics::Speech::get().load(d->contentDir(QStringLiteral("Words/english.txt")));
+        if (const auto* d = PluginManager::instance().find(name)) lyrics::Speech::get().load(d->contentDir(QStringLiteral("Words")));
         // Made when the interface needs it: the rest of the application is ready by then
         qmlRegisterSingletonType<lyrics::LyricsController>("Halfstar.Lyrics", 1, 0, "Lyrics", [](QQmlEngine* e, QJSEngine*) -> QObject* { return new lyrics::LyricsController(e); });
         auto& x = Extensions::get();

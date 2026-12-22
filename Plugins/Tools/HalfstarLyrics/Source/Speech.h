@@ -6,6 +6,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <vector>
+
 namespace halfstar::lyrics {
 
 enum class Language { English, French, Other };
@@ -16,13 +18,23 @@ Language guessLanguage(const QString& text);
 class Speech {
 public:
     static Speech& get();
-    // The dictionary of English words. Without it, they are guessed from how they are written
-    bool load(const QString& path);
+    // The folder of the lists of words: english.txt, with how they sound, and french.txt. Without the first
+    // one, English words are guessed from how they are written
+    bool load(const QString& folder);
     bool loaded() const { return !m_english.isEmpty(); }
 
     int syllables(const QString& line, Language l) const;
     // The last sounds of a line, the same for two lines that rhyme. Empty when there are no words
     QString ending(const QString& line, Language l) const;
+
+    struct Rhyme {
+        QString word;
+        int syllables = 0;
+        bool close = false;     // the same vowels, but not the same end: "time" and "mine"
+    };
+    // Words that rhyme with this one, the most common first, then those that nearly do.
+    // syllables: only the words of this length, 4 for longer ones too, 0 for all
+    std::vector<Rhyme> rhymes(const QString& word, Language l, int syllables = 0, int most = 160) const;
 
 private:
     struct Word {
@@ -31,7 +43,17 @@ private:
         QString ending;
     };
     Word english(const QString& word) const;
+    // The words of a language by their last sounds, made when rhymes are looked for
+    struct Entry {
+        QString word, ending;
+        int common = 0, syllables = 0;
+        QChar before;           // the sound before the ending: "chanter" is closer to "planter" than to "aimer"
+    };
+    struct Index { std::vector<Entry> words; QHash<QString, std::vector<int>> byEnding, byVowels; };
+    const Index& index(Language l) const;
+    mutable Index m_indexes[2];
     QHash<QString, Word> m_english;
+    QString m_folder;
 };
 
 // The words of a line, in lower case, without what is around them: "Don't stop!" -> don't, stop

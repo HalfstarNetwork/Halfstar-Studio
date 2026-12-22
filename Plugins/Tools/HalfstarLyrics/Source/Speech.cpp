@@ -4,6 +4,7 @@
 #include <QFile>
 #include <QRegularExpression>
 #include <QSet>
+#include <algorithm>
 
 namespace halfstar::lyrics {
 
@@ -37,9 +38,10 @@ Speech& Speech::get() {
     return s;
 }
 
-bool Speech::load(const QString& path) {
+bool Speech::load(const QString& folder) {
     if (loaded()) return true;
-    QFile f(path);
+    m_folder = folder;
+    QFile f(folder + QStringLiteral("/english.txt"));
     if (!f.open(QIODevice::ReadOnly)) return false;
     m_english.reserve(54000);
     while (!f.atEnd()) {        // "night 11yT": how common it is, its syllables, its last sounds
@@ -150,6 +152,90 @@ QString Speech::ending(const QString& line, Language l) const {
     for (const int i : at) if (QStringLiteral("áéíóúàèìòù").contains(last[i])) return last.mid(i);
     const bool open = anyVowel().contains(last.back()) || last.endsWith(QLatin1Char('s')) || last.endsWith(QLatin1Char('n'));
     return last.mid(open && at.size() > 1 ? at[at.size() - 2] : at.back());
+}
+
+// ---------------------------------------------------------------------------
+// Rhymes
+// ---------------------------------------------------------------------------
+static QString vowelsOf(const QString& ending, Language l) {       // in English, they are the sounds in lower case
+    QString out;
+    for (const QChar c : ending) if (l == Language::French ? frenchVowels().contains(c) : c.isLower()) out += c;
+    return out;
+}
+
+// Consonants that sound alike: "time" is nearer to "line" than to "like"
+static int family(QChar consonant, Language l) {
+    static const QStringList english { "MNQ", "PTK", "BDG", "FSOXH", "VZEI", "LR", "CJ" }, french { "mnN", "ptk", "bdg", "fsS", "vzZ", "lrj" };
+    const QStringList& all = l == Language::French ? french : english;
+    for (int i = 0; i < all.size(); ++i) if (all[i].contains(consonant)) return i;
+    return -1;
+}
+
+const Speech::Index& Speech::index(Language l) const {
+    Index& x = m_indexes[l == Language::French];
+    if (!x.words.empty()) return x;
+    if (l == Language::French) {
+        QFile f(m_folder + QStringLiteral("/french.txt"));
+        if (f.open(QIODevice::ReadOnly)) while (!f.atEnd()) {
+            Entry e;
+            e.word = QString::fromUtf8(f.readLine()).trimmed();
+            if (e.word.isEmpty()) continue;
+            const QString said = sayFrench(e.word);
+            for (const QChar c : said) e.syllables += frenchVowels().contains(c);
+            e.ending = ending(e.word, l);
+            if (const qsizetype at = said.size() - e.ending.size() - 1; at >= 0) e.before = said[at];
+            e.common = int(x.words.size()) / 1200;      // the file begins with the most common ones
+            x.words.push_back(std::move(e));
+        }
+    } else {
+        x.words.reserve(size_t(m_english.size()));
+        for (auto it = m_english.begin(); it != m_english.end(); ++it) x.words.push_back({ it.key(), it->ending, it->common, it->syllables, {} });
+    }
+    for (int i = 0; i < int(x.words.size()); ++i) {
+        const Entry& e = x.words[size_t(i)];
+        if (e.ending.isEmpty()) continue;
+        x.byEnding[e.ending].push_back(i);
+        x.byVowels[vowelsOf(e.ending, l)].push_back(i);
+    }
+    return x;
+}
+
+std::vector<Speech::Rhyme> Speech::rhymes(const QString& word, Language l, int syllables, int most) const {
+    const QString w = wordsOf(word).value(0), end = ending(w, l);
+    if (end.isEmpty() || l == Language::Other) return {};
+    const Index& x = index(l);
+    QChar before;
+    if (l == Language::French) if (const QString said = sayFrench(w); said.size() > end.size()) before = said[said.size() - end.size() - 1];
+    const auto pick = [&](const std::vector<int>& from, bool close, int count, std::vector<Rhyme>& out) {
+        std::vector<int> found;
+        QSet<QString> here;
+        const int near = family(end.back(), l);
+        for (const int i : from) {
+            const Entry& e = x.words[size_t(i)];
+            if (e.word == w || (close && e.ending == end) || (syllables && (syllables >= 4 ? e.syllables < 4 : e.syllables != syllables))) continue;
+            // Nearly the same: one ends with a vowel and the other does not, and nobody hears a rhyme
+            if (close && (e.ending.back() == vowelsOf(e.ending, l).back()) != (end.back() == vowelsOf(end, l).back())) continue;
+            if (l == Language::English && e.word.endsWith(QLatin1String("'s"))) continue;
+            found.push_back(i);
+            if (l == Language::French) here.insert(e.word);
+        }
+        // "rêves" says nothing more than "rêve"
+        std::erase_if(found, [&](int i) { const QString& t = x.words[size_t(i)].word; return t.endsWith(QLatin1Char('s')) && here.contains(t.chopped(1)); });
+        std::stable_sort(found.begin(), found.end(), [&](int a, int b) {
+            const Entry &p = x.words[size_t(a)], &q = x.words[size_t(b)];
+            // An ending of a single vowel is a poor rhyme: the consonant before it makes it a good one
+            if (l == Language::French && end.size() == 1 && (p.before == before) != (q.before == before)) return p.before == before;
+            if (close) if (const bool pn = family(p.ending.back(), l) == near, qn = family(q.ending.back(), l) == near; pn != qn) return pn;
+            if (p.common != q.common) return p.common < q.common;
+            if (p.syllables != q.syllables) return p.syllables < q.syllables;
+            return p.word < q.word;
+        });
+        for (int i = 0; i < std::min(count, int(found.size())); ++i) out.push_back({ x.words[size_t(found[size_t(i)])].word, x.words[size_t(found[size_t(i)])].syllables, close });
+    };
+    std::vector<Rhyme> out;
+    pick(x.byEnding.value(end), false, most, out);
+    pick(x.byVowels.value(vowelsOf(end, l)), true, most / 3, out);
+    return out;
 }
 
 } // namespace halfstar::lyrics
