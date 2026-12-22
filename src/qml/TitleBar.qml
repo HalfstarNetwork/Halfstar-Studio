@@ -12,6 +12,7 @@ Rectangle {
     property alias minimizeButton: minBtn
     property alias maximizeButton: maxBtn
     property alias closeButton: closeBtn
+    property alias accountMenu: accountMenu
     property list<Item> interactive
     // Panels known to the window (for the Window menu)
     property var workspace
@@ -174,6 +175,13 @@ Rectangle {
 
         HIconButton { iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
         HIconButton { iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
+        HIconButton {
+            id: account
+            tip: accountMenu.visible ? "" : Account.connected ? Account.name + "\nYour Halfstar account" : "Halfstar account\nSign in to see your name and your picture here. Optional"
+            contentItem: Item { AccountPicture { anchors.centerIn: parent; size: 22 } }
+            onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
+            AccountMenu { id: accountMenu; x: account.width - width; y: account.height + 6 }
+        }
         Item { width: 6 }
 
         // Window buttons

@@ -332,3 +332,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
 - [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
 - [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML
+
+# Halfstar account — the `feat/halfstar-account` branch
+
+- [x] Sign in to Halfstar in the browser, from the title bar or the welcome screen (core, optional)
+- [x] The name and the picture of the account; kept without internet, forgotten when signing out
+- [x] Checked in `--selftest-online`, with a stand-in for the site
+- [ ] What the account is for, later: to be decided

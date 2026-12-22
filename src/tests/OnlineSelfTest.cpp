@@ -1,5 +1,6 @@
 #include "OnlineSelfTest.h"
 #include "net/Archive.h"
+#include "net/HalfstarAccount.h"
 #include "net/OAuthAccount.h"
 #include "core/PluginManager.h"
 #include "net/Registry.h"
@@ -10,6 +11,10 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QBuffer>
+#include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QTcpServer>
@@ -26,10 +31,11 @@ class FakeBrowser : public QObject {
 public:
     QUrl opened;
     QNetworkAccessManager net;
-    bool wrongState = false, refuse = false;
+    bool wrongState = false, refuse = false, silent = false;
 public slots:
     void open(const QUrl& url) {
         opened = url;
+        if (silent) return;
         const QUrlQuery q(url);
         QUrl back(q.queryItemValue(QStringLiteral("redirect_uri"), QUrl::FullyDecoded));
         QUrlQuery answer;
@@ -42,6 +48,80 @@ public slots:
         if (wrongState) { wrongState = false; QTimer::singleShot(200, this, [this, url] { open(url); }); }
     }
 };
+
+// Plays the part of halfstar-app.com: tokens that change each time they are used, a profile, a picture
+class FakeHalfstar : public QObject {
+public:
+    QTcpServer server;
+    QString name = QStringLiteral("Zoé <b>Beats</b>");
+    QByteArray picture;
+    QString pictureUrl;
+    QString access, refresh;            // the only ones accepted
+    int renewals = 0, reads = 0, revoked = 0;
+    bool linked = false, offline = false;
+
+    FakeHalfstar() {
+        server.listen(QHostAddress::LocalHost);
+        QImage image(60, 40, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QBuffer file(&picture);
+        file.open(QIODevice::WriteOnly);
+        image.save(&file, "PNG");
+        pictureUrl = site().toString() + QStringLiteral("/api/avatar/7?v=1");
+        connect(&server, &QTcpServer::newConnection, this, [this] {
+            QTcpSocket* s = server.nextPendingConnection();
+            auto data = std::make_shared<QByteArray>();
+            connect(s, &QTcpSocket::readyRead, s, [this, s, data] {
+                *data += s->readAll();
+                const qsizetype head = data->indexOf("\r\n\r\n");
+                if (head < 0) return;
+                const QByteArray lower = data->left(head).toLower();
+                const qsizetype at = lower.indexOf("content-length: ");
+                const qsizetype size = at < 0 ? 0 : lower.mid(at + 16).split('\r').first().toInt();
+                if (data->size() < head + 4 + size) return;
+                if (offline) { s->abort(); return; }
+                const auto [status, body] = answer(data->split(' ').value(1), lower, QUrlQuery(QString::fromLatin1(data->mid(head + 4, size))));
+                s->write("HTTP/1.1 " + QByteArray::number(status) + " x\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                s->disconnectFromHost();
+            });
+        });
+    }
+    QUrl site() const { return QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort())); }
+
+private:
+    std::pair<int, QByteArray> answer(const QByteArray& path, const QByteArray& head, const QUrlQuery& form) {
+        if (path == "/api/oauth/token") {
+            const bool renewal = form.queryItemValue(QStringLiteral("grant_type")) == QStringLiteral("refresh_token");
+            if (form.queryItemValue(QStringLiteral("client_id")) != QStringLiteral("halfstar-studio")) return { 400, R"({"error":"invalid_client"})" };
+            if (renewal && (!linked || form.queryItemValue(QStringLiteral("refresh_token")) != refresh)) { linked = false; return { 400, R"({"error":"invalid_grant"})" }; }
+            renewals += renewal;
+            linked = true;
+            access = QStringLiteral("hsa_%1").arg(++m_count);
+            refresh = QStringLiteral("hsr_%1").arg(m_count);
+            return { 200, QJsonDocument(QJsonObject { { "access_token", access }, { "refresh_token", refresh }, { "expires_in", 3600 }, { "scope", "profile" } }).toJson() };
+        }
+        if (path == "/api/oauth/revoke") { linked = false; ++revoked; return { 200, "{}" }; }
+        if (path == "/api/app/v1/me") {
+            if (!linked || !head.contains("authorization: bearer " + access.toLatin1())) return { 401, R"({"error":"invalid_token"})" };
+            ++reads;
+            return { 200, QJsonDocument(QJsonObject { { "data", QJsonObject { { "id", 7 }, { "name", name }, { "profile_url", site().toString() + QStringLiteral("/member/7") },
+                                                                             { "avatar_url", pictureUrl.isEmpty() ? QJsonValue() : QJsonValue(pictureUrl) } } } }).toJson() };
+        }
+        if (path.startsWith("/api/avatar/7")) return { 200, picture };
+        return { 404, {} };
+    }
+    int m_count = 0;
+};
+
+static bool waitFor(const std::function<bool()>& done, int ms = 8000) {
+    QEventLoop loop;
+    QTimer often;
+    QObject::connect(&often, &QTimer::timeout, &loop, [&] { if (done()) loop.quit(); });
+    often.start(10);
+    QTimer::singleShot(ms, &loop, &QEventLoop::quit);
+    if (!done()) loop.exec();
+    return done();
+}
 
 int runOnlineSelfTest() {
     int failures = 0;
@@ -112,6 +192,68 @@ int runOnlineSelfTest() {
         check(!account.connected(), "sign out");
     }
     QDesktopServices::unsetUrlHandler(QStringLiteral("https"));
+
+    // ---- The Halfstar account ----
+    {
+        FakeHalfstar site;
+        const QString id = QStringLiteral("selftest-halfstar");
+        QDesktopServices::setUrlHandler(QStringLiteral("http"), &browser, "open");
+        const auto open = [&] { return std::make_unique<HalfstarAccount>(nullptr, site.site(), id); };
+        auto account = open();
+        account->signOut();
+        const int revokedBefore = site.revoked;
+        browser.refuse = true;
+        account->signIn();
+        check(waitFor([&] { return !account->signingIn(); }) && !account->connected() && !account->error().isEmpty(), "Halfstar account: refused in the browser");
+        browser.refuse = false;
+        account->signIn();
+        check(waitFor([&] { return account->connected() && !account->picture().isEmpty(); }) && account->name() == site.name && account->initial() == QStringLiteral("Z") && account->error().isEmpty(), "Halfstar account: signed in, with its name and picture");
+        const QUrlQuery asked(browser.opened);
+        check(browser.opened.path() == QStringLiteral("/oauth/authorize") && asked.queryItemValue(QStringLiteral("client_id")) == QStringLiteral("halfstar-studio") && asked.queryItemValue(QStringLiteral("scope")) == QStringLiteral("profile") && asked.queryItemValue(QStringLiteral("code_challenge_method")) == QStringLiteral("S256"), "Halfstar account: only the profile is asked for");
+        const QImage picture(account->picture().toLocalFile());
+        check(picture.width() == 256 && picture.height() == 256 && picture.pixelColor(128, 128) == QColor(Qt::red) && picture.pixelColor(2, 2).alpha() == 0, "Halfstar account: the picture is square, cut round");
+
+        account = open();
+        check(account->connected() && account->name() == site.name && !account->picture().isEmpty(), "Halfstar account: still there at the next start");
+        const int reads = site.reads;
+        account->refresh(false);
+        waitFor([] { return false; }, 200);
+        check(site.reads == reads, "Halfstar account: read once a day");
+        site.name = QStringLiteral("Zoé");
+        site.pictureUrl.clear();
+        account->refresh();
+        account->refresh();         // the token is renewed once for both: a second renewal would cut the access
+        check(waitFor([&] { return site.reads == reads + 2; }) && waitFor([&] { return account->name() == site.name; }) && site.renewals == 1 && account->connected() && account->picture().isEmpty(), "Halfstar account: a new name, a picture that was removed, one renewal");
+        site.pictureUrl = QStringLiteral("http://localhost:%1/api/avatar/7?v=2").arg(site.server.serverPort());
+        account->refresh();
+        check(waitFor([&] { return site.reads == reads + 3; }) && !waitFor([&] { return !account->picture().isEmpty(); }, 300), "Halfstar account: a picture from another site is left out");
+
+        site.offline = true;
+        account = open();
+        account->refresh();
+        waitFor([] { return false; }, 400);
+        check(account->connected() && account->name() == site.name, "Halfstar account: kept without internet");
+        site.offline = false;
+        site.linked = false;        // the access was taken back on the site
+        account = open();
+        account->refresh();
+        check(waitFor([&] { return !account->connected(); }) && account->name().isEmpty() && !account->error().isEmpty() && !open()->connected(), "Halfstar account: gone when the access was taken back");
+
+        account->signIn();
+        waitFor([&] { return !account->name().isEmpty(); });
+        account->refresh();
+        account->signOut();         // while an answer is on its way
+        check(!account->connected() && waitFor([&] { return site.revoked > revokedBefore; }), "Halfstar account: signing out gives the access back");
+        waitFor([] { return false; }, 200);
+        check(!open()->connected() && account->name().isEmpty() && account->picture().isEmpty(), "Halfstar account: nothing is left of it");
+        browser.silent = true;
+        account->signIn();
+        check(account->signingIn(), "Halfstar account: waiting for the browser");
+        account->cancel();
+        check(!account->signingIn() && account->error().isEmpty(), "Halfstar account: sign-in given up");
+        browser.silent = false;
+        QDesktopServices::unsetUrlHandler(QStringLiteral("http"));
+    }
 
     // ---- Archives and registry ----
     QTemporaryDir temp;
