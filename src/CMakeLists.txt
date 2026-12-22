@@ -22,6 +22,7 @@ set(HALFSTAR_SOURCES
     tests/BugSelfTest.cpp
     tests/DamageSelfTest.cpp
     tests/EngineSelfTest.cpp
+    tests/TuningSelfTest.cpp
     tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
@@ -77,6 +78,7 @@ set(HALFSTAR_SOURCES
     core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
+    core/Tuning.cpp
     core/Warp.cpp
     core/Beats.cpp
     core/Takes.cpp

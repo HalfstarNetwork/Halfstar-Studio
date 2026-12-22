@@ -406,7 +406,7 @@ public:
                 ev.type = Event::kNoteOnEvent;
                 // Slides go to MIDI channel 2 (Halfstar convention, understood by the native 808)
                 ev.noteOn.channel = e.slide ? 1 : 0; ev.noteOn.pitch = int16(e.key); ev.noteOn.velocity = e.velocity;
-                ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = 0;
+                ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = e.tune * 100.f;
             } else {
                 ev.type = Event::kNoteOffEvent;
                 ev.noteOff.channel = 0; ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;

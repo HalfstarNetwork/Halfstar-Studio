@@ -65,7 +65,7 @@ void SamplerInstrument::noteOn(const NoteEvent& e, const Track&) {
         start = m_slices[size_t(idx)] * frames;
         end = (idx + 1 < int(m_slices.size()) ? m_slices[size_t(idx) + 1] : 1.f) * frames;
     } else {
-        semis += float(e.key - root);
+        semis += float(e.key - root) + e.tune;
         end = std::max(2.0, double(p[End]) * frames);
         start = std::min(double(p[Start]) * frames, end - 2);
     }

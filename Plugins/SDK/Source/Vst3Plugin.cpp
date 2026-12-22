@@ -245,6 +245,7 @@ private:
                 n.key = e.noteOn.pitch;
                 n.velocity = e.noteOn.velocity;
                 n.slide = e.noteOn.channel == 1;
+                n.tune = e.noteOn.tuning / 100.f;       // cents
                 n.voiceTag = e.noteOn.noteId != -1 ? e.noteOn.noteId : e.noteOn.pitch;
                 if (n.key >= 0 && n.key < 128) m_tagForKey[n.key] = n.voiceTag;
             } else if (e.type == Event::kNoteOffEvent) {

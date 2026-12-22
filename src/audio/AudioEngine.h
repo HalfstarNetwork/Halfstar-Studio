@@ -258,6 +258,7 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
+        bool drums = false;        // no other tuning for them
         int notesFrom = 0;         // a layer: the track whose notes it plays too
         NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;

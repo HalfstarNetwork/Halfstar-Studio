@@ -142,7 +142,7 @@ class MacroInstrument : public kit::InstrumentProcessor {
     void start(Voice& v, const kit::NoteEvent& e, bool retrigger) {
         v.tag = e.voiceTag;
         v.key = e.key;
-        v.target = float(e.key);
+        v.target = pitchOf(e.key);
         v.held = true;
         v.age = ++m_age;
         if (!retrigger) return;
@@ -182,7 +182,7 @@ protected:
             Voice& v = m_voices[0];
             const bool legato = v.active && !m_held.empty();
             if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.key });
-            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.pitch = float(e.key);
+            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.pitch = pitchOf(e.key);
             start(v, e, !legato);
             return;
         }
@@ -193,14 +193,14 @@ protected:
             for (auto& c : m_voices) if (!c.held && (!v || c.age < v->age)) v = &c;
             if (!v) { v = &m_voices[0]; for (auto& c : m_voices) if (c.age < v->age) v = &c; }
         }
-        v->pitch = float(e.key);
+        v->pitch = pitchOf(e.key);
         start(*v, e, true);
     }
     void noteOff(const kit::NoteEvent& e) override {
         if (m_p && m_p[MacroP::Mono] >= 0.5f) {
             m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
             Voice& v = m_voices[0];
-            if (!m_held.empty()) { v.key = m_held.back().second; v.target = float(v.key); return; }
+            if (!m_held.empty()) { v.key = m_held.back().second; v.target = pitchOf(v.key); return; }
             v.held = false;
             v.amp.gate(false);
             return;

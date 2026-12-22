@@ -94,6 +94,7 @@ void Project::clear() {
     tempos.clear();
     meter = {};
     scaleRoot = 0;
+    tuning = {};
     scale = ScaleType::None;
     loopStart = 0;
     loopEnd = TICKS_PER_BAR;
@@ -811,6 +812,7 @@ QJsonObject Project::write(const QString& baseDir) const {
     }
     if (meter != TimeSignature {}) o["meter"] = meter.name();
     o["scaleRoot"] = scaleRoot;
+    if (!tuning.usual()) o["tuning"] = tuningToJson(tuning);
     o["scale"] = int(scale);
     o["loopStart"] = loopStart;
     o["loopEnd"] = loopEnd;
@@ -941,6 +943,7 @@ static void readCommon(Project& p, const QJsonObject& o) {
     p.meter = meter.size() == 2 ? TimeSignature { meter[0].toInt(), meter[1].toInt() } : TimeSignature {};
     if (!p.meter.valid()) p.meter = {};
     p.scaleRoot = o["scaleRoot"].toInt(0);
+    p.tuning = tuningFromJson(o["tuning"].toObject());
     p.scale = ScaleType(std::clamp(o["scale"].toInt(0), 0, int(ScaleType::Count) - 1));
     p.nextId = o["nextId"].toInt(1);
 }

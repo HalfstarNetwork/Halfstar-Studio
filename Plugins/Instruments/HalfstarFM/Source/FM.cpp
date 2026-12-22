@@ -97,8 +97,8 @@ protected:
         if (m_p[Mono] >= 0.5f) {
             const bool legato = v->active && !m_held.empty();
             if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.key });
-            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v->pitch = float(e.key);
-            v->target = float(e.key);
+            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v->pitch = pitchOf(e.key);
+            v->target = pitchOf(e.key);
             v->tag = e.voiceTag;
             if (!legato) start(*v, e);
             return;
@@ -106,7 +106,7 @@ protected:
         v = nullptr;
         for (auto& c : m_voices) if (!c.active) { v = &c; break; }
         if (!v) { v = &m_voices[0]; for (auto& c : m_voices) if (c.age < v->age) v = &c; }
-        v->pitch = v->target = float(e.key);
+        v->pitch = v->target = pitchOf(e.key);
         v->tag = e.voiceTag;
         v->age = ++m_age;
         start(*v, e);
@@ -115,7 +115,7 @@ protected:
         if (m_p && m_p[FmP::Mono] >= 0.5f) {
             m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
             Voice& v = m_voices[0];
-            if (!m_held.empty()) { v.target = float(m_held.back().second); return; }
+            if (!m_held.empty()) { v.target = pitchOf(m_held.back().second); return; }
             v.held = false;
             v.amp.gate(false);
             return;

@@ -16,6 +16,7 @@
 #include <QString>
 #include <QStringList>
 #include "Tempo.h"
+#include "Tuning.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -292,6 +293,7 @@ struct ProjectData {
     TimeSignature meter;
     int scaleRoot = 0;
     ScaleType scale = ScaleType::None;
+    Tuning tuning;                  // of every instrument, but drums
     // Loop section: what the step sequencer shows, and what plays when looping
     int loopStart = 0, loopEnd = TICKS_PER_BAR;
     bool looping = true;

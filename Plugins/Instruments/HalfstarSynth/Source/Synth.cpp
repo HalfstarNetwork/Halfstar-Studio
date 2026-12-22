@@ -61,8 +61,8 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
         m_monoHeld.push_back({ e.voiceTag, e.key });
         v.tag = e.voiceTag;
         v.key = e.key;
-        v.targetKey = float(e.key);
-        if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.curKey = float(e.key);
+        v.targetKey = pitchOf(e.key);
+        if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.curKey = pitchOf(e.key);
         if (!legato) {
             v.vel = e.velocity;
             setupEnvs(v);
@@ -81,7 +81,7 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
     v.active = true;
     v.tag = e.voiceTag;
     v.key = e.key;
-    v.curKey = v.targetKey = float(e.key);
+    v.curKey = v.targetKey = pitchOf(e.key);
     v.vel = e.velocity;
     v.age = ++m_counter;
     for (int u = 0; u < MAX_UNI; ++u) {
@@ -102,7 +102,7 @@ void SynthInstrument::noteOff(const kit::NoteEvent& e) {
                          m_monoHeld.end());
         Voice& v = m_voices[0];
         if (m_monoHeld.empty()) { v.amp.gate(false); v.fenv.gate(false); }
-        else { v.targetKey = float(m_monoHeld.back().second); v.key = m_monoHeld.back().second; }
+        else { v.targetKey = pitchOf(m_monoHeld.back().second); v.key = m_monoHeld.back().second; }
         return;
     }
     for (auto& v : m_voices)

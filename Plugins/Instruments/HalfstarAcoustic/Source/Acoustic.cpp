@@ -160,7 +160,7 @@ protected:
         using namespace AcoP;
         const Zones* z = zones();
         if (!z) return;
-        const float key = float(e.key) + m_p[Octave] * 12.f;
+        const float key = pitchOf(e.key) + m_p[Octave] * 12.f;
         startVoice(*z, key, e, 1.f);
         if (m_p[Layer] > 0.01f) startVoice(*z, key + 12.f, e, m_p[Layer]);
     }

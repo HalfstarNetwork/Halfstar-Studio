@@ -121,7 +121,7 @@ protected:
             if (legato) {
                 v.key = e.key;
                 v.tag = e.voiceTag;
-                v.target = float(e.key);
+                v.target = pitchOf(e.key);
                 if (m_p[WaveP::Glide] <= 0.002f && !e.slide) v.now = v.target;
                 return;
             }
@@ -142,7 +142,7 @@ protected:
             std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
             Voice& v = m_voices[0];
             if (m_held.empty()) { v.volume.gate(false); v.second.gate(false); }
-            else { v.key = m_held.back().second; v.target = float(v.key); if (m_p[WaveP::Glide] <= 0.002f) v.now = v.target; }
+            else { v.key = m_held.back().second; v.target = pitchOf(v.key); if (m_p[WaveP::Glide] <= 0.002f) v.now = v.target; }
             return;
         }
         for (auto& v : m_voices) if (v.active && v.tag == e.voiceTag) { v.volume.gate(false); v.second.gate(false); }
@@ -165,7 +165,7 @@ private:
         v.tag = e.voiceTag;
         v.key = e.key;
         const bool glides = stolen && m_p[Mono] >= 0.5f && (m_p[Glide] > 0.002f || e.slide);
-        v.target = float(e.key);
+        v.target = pitchOf(e.key);
         if (!glides) v.now = v.target;
         v.velocity = e.velocity;
         v.chance = m_rng.next();

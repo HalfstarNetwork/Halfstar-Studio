@@ -96,7 +96,7 @@ void SoundBankInstrument::noteOn(const NoteEvent& e, const Track&) {
         v.zone = &z;
         v.pos = z.start;
         // Ten octaves at most: some files hold anything
-        const float cents = std::clamp(float(key - z.root) * z.keyTrack + z.tune + m_p[BankP::Fine], -12000.f, 12000.f);
+        const float cents = std::clamp((float(key - z.root) + e.tune) * z.keyTrack + z.tune + m_p[BankP::Fine], -12000.f, 12000.f);
         v.step = std::pow(2.0, double(cents) / 1200.0) * z.wave->rate / m_sr;
         const float strength = float(velocity) / 127.f, track = z.velocityTrack * m_p[BankP::Velocity];
         const float gain = volume * z.gain * (1.f - track + track * strength * strength);

@@ -11,6 +11,7 @@ struct NoteEvent {
     bool slide = false;
     int voiceTag = 0;   // identifies the note (to match on/off)
     bool live = false;  // played by hand, not read in a clip
+    float tune = 0.f;   // semitones added to the key, by the tuning of the song (core/Tuning.h)
 };
 
 } // namespace halfstar

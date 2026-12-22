@@ -40,12 +40,12 @@ void Bass808Instrument::noteOn(const kit::NoteEvent& e) {
     m_held.push_back({ e.voiceTag, e.key });
     if (glide) {
         m_glideFrom = m_curKey;
-        m_targetKey = float(e.key);
+        m_targetKey = pitchOf(e.key);
         m_glidePos = 0;
         m_glideInc = 1.f / std::max(1.f, p[Glide] * m_sr);
         return;
     }
-    m_curKey = m_targetKey = m_glideFrom = float(e.key);
+    m_curKey = m_targetKey = m_glideFrom = pitchOf(e.key);
     m_glidePos = 1;
     m_punchT = 0;
     m_clickT = 0;
@@ -61,7 +61,7 @@ void Bass808Instrument::noteOff(const kit::NoteEvent& e) {
     m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
     if (m_held.empty()) { m_env.gate(false); return; }
     // Legato: return to the last note still held
-    float back = float(m_held.back().second);
+    float back = pitchOf(m_held.back().second);
     if (back != m_targetKey && int(m_p[B808P::GlideMode]) != 2) {
         m_glideFrom = m_curKey;
         m_targetKey = back;
