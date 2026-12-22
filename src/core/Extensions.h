@@ -116,9 +116,13 @@ struct SettingsPageSpec {
 // halfstar_add_module) and gets the controller in its "controller" property.
 struct PluginView {
     QString plugin;
-    QString place;       // "window": a dialog, made at startup; "status": in the status bar
-    QString file;        // "SessionsWindow.qml"
+    QString place;       // "tab": an editor among the others; "window": a dialog, made at startup; "status": in the status bar
+    QString file;        // "SessionsWindow.qml", or the full path of a file that is not compiled with the app
     QObject* controller = nullptr;
+    // Tabs
+    QString title, icon, tip;
+    QString key() const { return QStringLiteral("plugin-") + plugin + (id.isEmpty() ? QString() : QLatin1Char('-') + id); }
+    QString id;          // when a plugin has several tabs
 };
 
 class Extensions {

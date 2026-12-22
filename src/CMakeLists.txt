@@ -80,6 +80,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp
     quick/ClipController.cpp
+    quick/NotesController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/WaveformItem.cpp

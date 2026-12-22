@@ -57,6 +57,7 @@ T.Popup {
         add("Loop playback", "Transport", Shortcuts.keys.loop, () => Studio.setLooping(!Studio.looping))
         add("Metronome", "Transport", Shortcuts.keys.metronome, () => Studio.setMetronome(!Studio.metronome))
         add("Browser", "Window", Shortcuts.keys.browser, () => ws.toggleBrowser())
+        for (const v of Plugins.views("tab")) add(v.title, "Window", "", () => ws.showPanel(v.key))
         add("Arrangement", "Window", Shortcuts.keys.arrangement, () => ws.showPanel("arrangement"))
         add("Sequencer", "Window", Shortcuts.keys.sequencer, () => ws.showPanel("sequencer"))
         add("Piano roll", "Window", Shortcuts.keys.pianoroll, () => ws.showPanel("pianoroll"))

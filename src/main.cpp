@@ -30,6 +30,7 @@
 #include "quick/Items.h"
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
+#include "quick/NotesController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
 #include "quick/Controllers.h"
@@ -582,6 +583,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");
         qmlRegisterType<halfstar::TrackLevels>("Halfstar.Core", 1, 0, "TrackLevels");
         qmlRegisterType<halfstar::SongOverview>("Halfstar.Core", 1, 0, "SongOverview");
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Notes", new halfstar::NotesController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Clips", new halfstar::ClipController(&app));
         qmlRegisterType<halfstar::StepGraph>("Halfstar.Core", 1, 0, "StepGraph");
         qmlRegisterType<halfstar::SpectrumItem>("Halfstar.Core", 1, 0, "Spectrum");

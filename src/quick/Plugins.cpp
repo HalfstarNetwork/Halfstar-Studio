@@ -1,4 +1,5 @@
 #include "Plugins.h"
+#include <QJsonObject>
 #include "Studio.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
@@ -123,6 +124,18 @@ void PluginsController::setOption(const QString& plugin, const QString& id, cons
 
 // "Actions" of descriptors: plugins without code can open their page or a file of theirs
 void PluginsController::addDescriptorActions() {
+    // Tabs of the plugins that are only files
+    for (const auto& d : PluginManager::instance().plugins()) {
+        if (!d.enabled) continue;
+        for (const QJsonValue v : d.views) {
+            const QJsonObject o = v.toObject();
+            // inside the plugin, never elsewhere on the disk
+            const QString file = QDir::cleanPath(d.dir + QLatin1Char('/') + o.value("File").toString());
+            if (!file.startsWith(QDir::cleanPath(d.dir) + QLatin1Char('/')) || !QFileInfo::exists(file)) continue;
+            PluginView view { d.name, QStringLiteral("tab"), file, nullptr, o.value("Title").toString(d.friendlyName), o.value("Icon").toString(QStringLiteral("plugin")), o.value("Tip").toString(d.description), o.value("Id").toString() };
+            Extensions::get().views.push_back(view);
+        }
+    }
     for (const auto& d : PluginManager::instance().plugins()) {
         if (!d.enabled) continue;
         for (const auto& v : d.actions) {
@@ -151,7 +164,9 @@ QVariantList PluginsController::actions(const QString& place) const {
 QVariantList PluginsController::views(const QString& place) const {
     QVariantList out;
     for (const auto& v : Extensions::get().views)
-        if (v.place == place) out << QVariantMap { { "file", QStringLiteral("qrc:/qml/") + v.file }, { "controller", QVariant::fromValue(v.controller) } };
+        if (v.place == place)
+            out << QVariantMap { { "file", QDir::isAbsolutePath(v.file) ? QUrl::fromLocalFile(v.file).toString() : QStringLiteral("qrc:/qml/") + v.file },
+                                 { "controller", QVariant::fromValue(v.controller) }, { "key", v.key() }, { "title", v.title }, { "icon", v.icon }, { "tip", v.tip } };
     return out;
 }
 

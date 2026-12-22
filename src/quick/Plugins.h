@@ -25,7 +25,7 @@ public:
     Q_INVOKABLE QVariantList withOptions() const;
     Q_INVOKABLE void setOption(const QString& plugin, const QString& id, const QVariant& value);
     Q_INVOKABLE QVariantList actions(const QString& place) const;    // [{ index, text, icon, tip }], "" = all of them
-    Q_INVOKABLE QVariantList views(const QString& place) const;      // [{ file, controller }]: what plugins draw themselves
+    Q_INVOKABLE QVariantList views(const QString& place) const;      // [{ file, controller, key, title, icon, tip }]: what plugins draw themselves
     Q_INVOKABLE void run(int index);
     Q_INVOKABLE QVariantList menu() const;                           // [{ text, plugin, action }]: the Plugins menu
     Q_INVOKABLE QString titleOf(const QString& plugin) const;
