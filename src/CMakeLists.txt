@@ -122,7 +122,6 @@ set(HALFSTAR_SOURCES
     ui/PluginLook.cpp
     ui/TrackActions.cpp
     ui/BrowserPanel.cpp
-    ui/SponsorDialog.cpp
     ui/SplashScreen.cpp
     ui/widgets/Meter.cpp
     quick/Studio.cpp

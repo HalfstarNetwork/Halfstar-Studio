@@ -827,7 +827,6 @@ int main(int argc, char* argv[]) {
                     studio->openProject(last);
                 else if (QSettings().value("ui/showHome", true).toBool() && halfstar::App::get().projectPath().isEmpty())
                     emit studio->homeRequested();
-                studio->showSponsorIfNeeded();
             });
         }
         code = app.exec();

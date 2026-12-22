@@ -123,7 +123,6 @@ T.Popup {
                     Check { text: "Reopen the last project at startup"; key: "ui/reopenLast"; def: false }
                     Check { text: "Explain buttons and knobs when the mouse stays on them"; key: "ui/hints" }
                     Check { text: "Show the splash screen while loading"; key: "ui/showSplash" }
-                    Check { text: "Show the “Buy me a coffee” message at startup"; key: "ui/showSponsor" }
                     FieldLabel { text: "Autosave every" }
                     HComboBox {
                         readonly property var values: [0, 1, 2, 5, 10, 15, 30]

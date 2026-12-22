@@ -199,7 +199,6 @@ public:
     Q_INVOKABLE void showGettingStarted();
     Q_INVOKABLE void showAbout();
     Q_INVOKABLE void openUrl(const QString& url);
-    Q_INVOKABLE void showSponsorIfNeeded();
     Q_INVOKABLE void setAppearance(const QString& mode);
     Q_INVOKABLE QStringList appearances() const;
     Q_INVOKABLE bool requestQuit();
