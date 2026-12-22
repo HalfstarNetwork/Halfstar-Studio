@@ -3,6 +3,7 @@
 #include "Layers.h"
 #include "PluginOutputs.h"
 #include "NoteEffects.h"
+#include "Pads.h"
 #include "Modulation.h"
 
 #include <QDir>
@@ -439,6 +440,7 @@ QStringList Project::referencedFiles() const {
     for (auto& t : tracks) {
         if (!t.samplePath.isEmpty()) l << t.samplePath;
         for (auto& f : t.padSamples) if (!f.isEmpty()) l << f;
+        for (auto& more : t.padMore) l << more.sounds;
         if (!t.frozen.isEmpty()) l << t.frozen;
     }
     const auto given = [&](const auto& strip) { for (const auto& e : strip.effects) if (!e.file.isEmpty()) l << e.file; };
@@ -455,6 +457,7 @@ void Project::replaceFile(const QString& from, const QString& to) {
     for (auto& t : tracks) {
         if (t.samplePath == from) t.samplePath = to;
         for (auto& f : t.padSamples) if (f == from) f = to;
+        for (auto& more : t.padMore) for (auto& f : more.sounds) if (f == from) f = to;
         if (t.frozen == from) t.frozen = to;
         for (auto& e : t.effects) if (e.file == from) e.file = to;
     }
@@ -845,6 +848,13 @@ QJsonObject Project::write(const QString& baseDir) const {
             // One field per pad, so that two people can change two pads in a session
             for (size_t i = 0; i < t.padSamples.size(); ++i)
                 if (!t.padSamples[i].isEmpty()) j[QStringLiteral("pad%1").arg(i + 1)] = relPath(t.padSamples[i], baseDir);
+            for (size_t i = 0; i < t.padMore.size(); ++i) {
+                if (t.padMore[i].sounds.isEmpty()) continue;
+                QJsonArray sounds;
+                for (const QString& f : t.padMore[i].sounds) sounds.append(relPath(f, baseDir));
+                j[QStringLiteral("pad%1more").arg(i + 1)] = sounds;
+                if (t.padMore[i].pick) j[QStringLiteral("pad%1pick").arg(i + 1)] = t.padMore[i].pick;
+            }
             if (!t.slicePoints.empty()) j["slices"] = floatsToJson(t.slicePoints);
             if (!t.noteEffects.empty()) j["noteEffects"] = noteEffectsToJson(t.noteEffects);
             if (t.notesFrom) j["notesFrom"] = t.notesFrom;
@@ -968,7 +978,13 @@ static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDi
     t.samplePath = absPath(j["sample"].toString(), baseDir);
     t.bankPreset = std::max(0, j["bankPreset"].toInt());
     if (t.type == InstrumentType::DrumPads)
-        for (int i = 1; i <= 16; ++i) t.padSamples.push_back(absPath(j[QStringLiteral("pad%1").arg(i)].toString(), baseDir));
+        for (int i = 1; i <= 16; ++i) {
+            t.padSamples.push_back(absPath(j[QStringLiteral("pad%1").arg(i)].toString(), baseDir));
+            PadMore& more = t.padMore.emplace_back();
+            for (const auto& f : j[QStringLiteral("pad%1more").arg(i)].toArray())
+                if (const QString path = absPath(f.toString(), baseDir); !path.isEmpty() && more.sounds.size() < pads::MOST - 1) more.sounds << path;
+            more.pick = std::clamp(j[QStringLiteral("pad%1pick").arg(i)].toInt(), 0, int(PadMore::PickCount) - 1);
+        }
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));
     t.noteEffects = noteEffectsFromJson(j["noteEffects"].toArray());
     t.notesFrom = std::max(0, j["notesFrom"].toInt());

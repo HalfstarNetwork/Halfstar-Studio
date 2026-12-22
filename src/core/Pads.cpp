@@ -9,7 +9,31 @@
 
 namespace halfstar::pads {
 
-QString path(const Track& t, int pad) { return pad >= 0 && pad < int(t.padSamples.size()) ? t.padSamples[size_t(pad)] : QString(); }
+QString path(const Track& t, int pad, int which) {
+    if (which > 0) return pad >= 0 && pad < int(t.padMore.size()) ? t.padMore[size_t(pad)].sounds.value(which - 1) : QString();
+    return pad >= 0 && pad < int(t.padSamples.size()) ? t.padSamples[size_t(pad)] : QString();
+}
+
+QStringList sounds(const Track& t, int pad) {
+    QStringList out;
+    for (int i = 0; i < MOST; ++i) if (const QString p = path(t, pad, i); !p.isEmpty()) out << p;
+    return out;
+}
+
+void setSounds(Track& t, int pad, const QStringList& paths) {
+    if (pad < 0 || pad >= COUNT) return;
+    t.padSamples.resize(COUNT);
+    t.padMore.resize(COUNT);
+    t.padSamples[size_t(pad)] = paths.value(0);
+    t.padMore[size_t(pad)].sounds = paths.mid(1, MOST - 1);
+}
+
+int pick(const Track& t, int pad) { return pad >= 0 && pad < int(t.padMore.size()) ? t.padMore[size_t(pad)].pick : 0; }
+void setPick(Track& t, int pad, int pick) {
+    if (pad < 0 || pad >= COUNT) return;
+    t.padMore.resize(COUNT);
+    t.padMore[size_t(pad)].pick = std::clamp(pick, 0, int(PadMore::PickCount) - 1);
+}
 
 QString name(const Track& t, int pad) {
     const QString p = path(t, pad);
@@ -25,8 +49,8 @@ int firstFree(const Track& t) {
 
 void setSound(Track& t, int pad, const QString& file) {
     if (pad < 0 || pad >= COUNT) return;
-    t.padSamples.resize(COUNT);
-    t.padSamples[size_t(pad)] = file;
+    setSounds(t, pad, file.isEmpty() ? QStringList() : QStringList { file });
+    setPick(t, pad, PadMore::InTurn);
     const auto& infos = instrumentParams(InstrumentType::DrumPads);
     if (t.params.size() < infos.size()) t.params = defaultValues(infos);
     for (const int which : { PadP::Pitch, PadP::Start, PadP::Decay, PadP::Cutoff, PadP::Reverse }) t.params[size_t(param(pad, which))] = infos[size_t(param(pad, which))].def;
@@ -37,6 +61,8 @@ void swap(Project& p, int trackId, int a, int b) {
     if (!t || !is(*t) || a == b || std::min(a, b) < 0 || std::max(a, b) >= COUNT) return;
     t->padSamples.resize(COUNT);
     std::swap(t->padSamples[size_t(a)], t->padSamples[size_t(b)]);
+    t->padMore.resize(COUNT);
+    std::swap(t->padMore[size_t(a)], t->padMore[size_t(b)]);
     for (int i = 0; i < PadP::Count; ++i) std::swap(t->params[size_t(param(a, i))], t->params[size_t(param(b, i))]);
     // The track it is heard on too
     for (Track& o : p.tracks) if (o.outputOf == trackId) { if (o.outputPair == a + 1) o.outputPair = b + 1; else if (o.outputPair == b + 1) o.outputPair = a + 1; }
@@ -119,6 +145,7 @@ void loadKit(Track& t, const QString& plugin) {
     auto called = [](const char* w) { return [w = QString::fromLatin1(w)](const QString& n) { return n.contains(w, Qt::CaseInsensitive); }; };
     t.params = defaultValues(instrumentParams(InstrumentType::DrumPads));
     t.padSamples.assign(COUNT, QString());
+    t.padMore.clear();
     // The places of General MIDI, from C3 up: kick, rim, snare, clap, snare 2...
     const std::pair<int, std::function<bool(const QString&)>> places[] = {
         { 0, as("kick") }, { 1, as("rim") }, { 2, as("snare") }, { 3, as("clap") }, { 6, as("hat") }, { 10, as("openhat") },

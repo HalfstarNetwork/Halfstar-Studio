@@ -42,7 +42,7 @@ RowLayout {
                 }
                 Text {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
-                    text: pad.info.empty ? "empty" : pad.info.name
+                    text: pad.info.empty ? "empty" : pad.info.name + (pad.info.count > 1 ? " +" + (pad.info.count - 1) : "")
                     wrapMode: Text.WordWrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
@@ -127,6 +127,59 @@ RowLayout {
                     sourceComponent: p.kind === "toggle" ? toggle : p.kind === "choice" ? choice : knob
                 }
             }
+        }
+        // Its sounds: more can be dropped anywhere around them
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: several.implicitHeight
+            visible: pads.sounds.length > 0
+            ColumnLayout {
+                id: several
+                anchors.left: parent.left; anchors.right: parent.right
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text { text: "Sounds"; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
+                    HComboBox {
+                        visible: pads.sounds.length > 1
+                        implicitWidth: 210
+                        tip: "Which sound a hit plays\nTwo hits of a drummer are never the same: give the pad several recordings of the same drum. Or play them together, a clap over a snare"
+                        model: ["One after the other", "One by chance", "By strength, softest first", "All together"]
+                        currentIndex: pads.pick
+                        onActivated: (i) => pads.pick = i
+                    }
+                    Item { Layout.fillWidth: true }
+                    HButton { text: "Add a sound…"; enabled: pads.sounds.length < 8; onClicked: pads.addDialog() }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    visible: pads.sounds.length > 1
+                    spacing: 6
+                    Repeater {
+                        model: pads.sounds
+                        Rectangle {
+                            width: chip.implicitWidth + 12; height: 28; radius: 6
+                            color: Theme.field
+                            border.width: 1; border.color: more.containsDrag ? Theme.accent : Theme.border
+                            RowLayout {
+                                id: chip
+                                anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 4
+                                spacing: 2
+                                Text {
+                                    text: (index + 1) + "  " + modelData
+                                    elide: Text.ElideRight
+                                    Layout.maximumWidth: 170
+                                    color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5
+                                }
+                                HIconButton { visible: index > 0; implicitWidth: 22; implicitHeight: 22; iconName: "left"; tip: "One place earlier"; onClicked: pads.advance(index) }
+                                HIconButton { visible: pads.sounds.length > 1; implicitWidth: 22; implicitHeight: 22; iconName: "win-close"; iconSize: 9; tip: "Remove this sound"; onClicked: pads.removeSound(index) }
+                            }
+                        }
+                    }
+                }
+            }
+            StudioDropArea { id: more; anchors.fill: parent; effects: false; onItemsDropped: (items) => pads.addSounds(items) }
         }
         Text {
             Layout.fillWidth: true

@@ -173,6 +173,28 @@ void setPadSound(int trackId, int pad, const QString& item) {
     a.commit(file.isEmpty() ? QStringLiteral("Empty the pad") : QStringLiteral("Sound of a pad"));
 }
 
+void setPadSounds(int trackId, int pad, const QStringList& items, const QString& label) {
+    auto& a = App::get();
+    QStringList files, known;
+    { auto g = a.project().lock(); if (const Track* t = a.project().track(trackId)) known = pads::sounds(*t, pad); }
+    for (const QString& item : items) {
+        const QString file = localPath(item);
+        QString err;
+        // Those it has already stay, even if their file is missing today
+        if (known.contains(file) || SampleCache::instance().get(file, &err)) files << file;
+        else emit a.statusMessage(err);
+    }
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(trackId);
+        if (!t || !pads::is(*t) || files == pads::sounds(*t, pad)) return;
+        pads::setSounds(*t, pad, files);
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(label);
+}
+
 int duplicateTrack(int trackId) {
     auto& a = App::get();
     int id;
@@ -290,6 +312,7 @@ int dropOnTrack(int trackId, const QString& item) {
             t->type = type;
             t->params = initialParams(type);
             t->padSamples.clear();
+            t->padMore.clear();
             if (type == InstrumentType::DrumPads) if (const auto kits = pads::kits(); !kits.isEmpty()) pads::loadKit(*t, kits.front().plugin);
             t->pluginState.clear();     // it means nothing to another plugin
             while (!t->exposed.empty()) a.project().removePluginParam(QStringLiteral("tr/%1/v/%2").arg(trackId).arg(t->exposed.back().id));

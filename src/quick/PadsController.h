@@ -9,10 +9,12 @@ namespace halfstar {
 class PadsController : public QObject {
     Q_OBJECT
     Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY changed)
-    Q_PROPERTY(QVariantList pads READ pads NOTIFY changed)          // [{ name, note, empty, apart }], pad 1 first. apart: heard on a track of its own
+    Q_PROPERTY(QVariantList pads READ pads NOTIFY changed)          // [{ name, note, empty, count, apart }], pad 1 first. apart: heard on a track of its own
     Q_PROPERTY(int selected READ selected WRITE select NOTIFY selectedChanged)
     Q_PROPERTY(QStringList kits READ kits CONSTANT)
     Q_PROPERTY(QVariantList params READ params NOTIFY selectedChanged)   // of the selected pad: [{ id, name, label, kind, choices }]
+    Q_PROPERTY(QStringList sounds READ sounds NOTIFY soundsChanged)     // names of those of the selected pad
+    Q_PROPERTY(int pick READ pick WRITE setPick NOTIFY soundsChanged)   // which one a hit plays
 public:
     explicit PadsController(QObject* parent = nullptr);
     int trackId() const { return m_track; }
@@ -23,6 +25,14 @@ public:
     QStringList kits() const;
     QVariantList params() const;
 
+    QStringList sounds() const;
+    int pick() const;
+    void setPick(int pick);
+
+    Q_INVOKABLE void addSounds(const QStringList& items);   // to the selected pad, after those it has
+    Q_INVOKABLE void addDialog();
+    Q_INVOKABLE void removeSound(int index);
+    Q_INVOKABLE void advance(int index);                    // one place earlier
     Q_INVOKABLE void play(int pad, bool on);
     Q_INVOKABLE void loadDialog();                       // a sound for the selected pad
     Q_INVOKABLE void setSound(int pad, const QString& item);
@@ -34,8 +44,10 @@ public:
 signals:
     void changed();
     void selectedChanged();
+    void soundsChanged();
 
 private:
+    QStringList paths() const;
     int m_track = 0;
 };
 

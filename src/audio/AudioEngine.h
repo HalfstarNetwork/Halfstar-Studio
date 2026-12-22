@@ -274,7 +274,7 @@ private:
         std::unique_ptr<PluginInstance> plugin;
         QString pluginPath;
         QString samplePath;
-        std::vector<QString> padSamples;
+        std::vector<QString> padSamples;    // pads::MOST for each pad
         int bankPreset = 0;
         QString bankError;
         bool native = false;       // native VST3 plugin driven by the project's parameters

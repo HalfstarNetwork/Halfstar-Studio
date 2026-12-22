@@ -12,6 +12,8 @@ namespace halfstar {
 PadsController::PadsController(QObject* parent) : QObject(parent) {
     connect(&App::get(), &App::projectChanged, this, &PadsController::changed);
     connect(&App::get(), &App::padSelected, this, &PadsController::selectedChanged);
+    connect(this, &PadsController::changed, this, &PadsController::soundsChanged);
+    connect(this, &PadsController::selectedChanged, this, &PadsController::soundsChanged);
 }
 
 void PadsController::setTrackId(int id) {
@@ -34,7 +36,7 @@ QVariantList PadsController::pads() const {
     if (!t || !pads::is(*t)) return out;
     for (int i = 0; i < pads::COUNT; ++i)
         out << QVariantMap { { "name", pads::name(*t, i) }, { "note", noteName(pads::keyOf(i)) }, { "empty", pads::path(*t, i).isEmpty() },
-                             { "apart", outputs::find(App::get().project(), m_track, i + 1) != 0 } };
+                             { "count", int(pads::sounds(*t, i).size()) }, { "apart", outputs::find(App::get().project(), m_track, i + 1) != 0 } };
     return out;
 }
 
@@ -69,6 +71,63 @@ void PadsController::swap(int a, int b) {
     app.notifyChanged(true);
     emit app.notesChanged(0);
     app.commit(QStringLiteral("Move a pad"));
+}
+
+QStringList PadsController::paths() const {
+    auto g = App::get().project().lock();
+    const Track* t = App::get().project().track(m_track);
+    return t && pads::is(*t) ? pads::sounds(*t, selected()) : QStringList();
+}
+
+QStringList PadsController::sounds() const {
+    QStringList out;
+    for (const QString& f : paths()) out << QFileInfo(f).completeBaseName();
+    return out;
+}
+
+void PadsController::addSounds(const QStringList& items) {
+    QStringList all = paths();
+    const bool first = all.isEmpty();
+    for (const QString& item : items) if (isSoundItem(item)) all << item;
+    if (all.size() > pads::MOST) emit App::get().statusMessage(QStringLiteral("A pad has eight sounds at the most."));
+    if (!all.isEmpty()) setPadSounds(m_track, selected(), all.mid(0, pads::MOST), first ? QStringLiteral("Sound of a pad") : QStringLiteral("Add a sound to the pad"));
+}
+
+void PadsController::addDialog() {
+    const QStringList now = paths();
+    addSounds(QFileDialog::getOpenFileNames(nullptr, QStringLiteral("Add sounds to the pad"), now.isEmpty() ? QString() : QFileInfo(now.back()).absolutePath(), QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)")));
+}
+
+void PadsController::removeSound(int index) {
+    QStringList all = paths();
+    if (index < 0 || index >= all.size()) return;
+    all.removeAt(index);
+    setPadSounds(m_track, selected(), all, QStringLiteral("Remove a sound of the pad"));
+}
+
+void PadsController::advance(int index) {
+    QStringList all = paths();
+    if (index < 1 || index >= all.size()) return;
+    all.swapItemsAt(index, index - 1);
+    setPadSounds(m_track, selected(), all, QStringLiteral("Order of the sounds"));
+}
+
+int PadsController::pick() const {
+    auto g = App::get().project().lock();
+    const Track* t = App::get().project().track(m_track);
+    return t ? pads::pick(*t, selected()) : 0;
+}
+
+void PadsController::setPick(int pick) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(m_track);
+        if (!t || !pads::is(*t) || pads::pick(*t, selected()) == pick) return;
+        pads::setPick(*t, selected(), pick);
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Which sound a hit plays"));
 }
 
 void PadsController::showOutputs() {

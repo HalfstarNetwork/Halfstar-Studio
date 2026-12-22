@@ -373,7 +373,7 @@ void drumPads() {
     auto play = [&](const Track& t, const std::vector<std::pair<int, int>>& hits, double seconds) {   // block, pad
         DrumPadsInstrument inst;
         inst.prepare(kRate);
-        for (int i = 0; i < 3; ++i) inst.setSound(i, sound(1.0, [&](double x) { return 0.5 * sine(200.0 * (i + 1), x); }));
+        for (int i = 0; i < 3; ++i) inst.setSound(i, 0, sound(1.0, [&](double x) { return 0.5 * sine(200.0 * (i + 1), x); }));
         std::vector<float> l, r;
         for (int b = 0; b < int(seconds * kRate / 128); ++b) {
             std::vector<float> bl(128, 0.f), br(128, 0.f);
@@ -398,6 +398,34 @@ void drumPads() {
     t.params[size_t(pads::param(2, PadP::Level))] = 0;
     check(loudest(play(t, { { 0, 1 }, { 50, 2 } }, 0.8).first, 0.2, 0.7) < 1e-3f, "a pad stops another one of its group");
 
+    // Several sounds on a pad: which one a hit plays is told by its level
+    {
+        Track more = *p.track(id);
+        more.params = defaultValues(instrumentParams(InstrumentType::DrumPads));
+        DrumPadsInstrument inst;
+        inst.prepare(kRate);
+        for (int i = 0; i < 3; ++i) inst.setSound(4, i, sound(0.005, [i](double) { return 0.1 * (1 << i); }));
+        const auto hits = [&](int pick, const std::vector<float>& strengths) {      // 1, 2 and 4: the three sounds
+            pads::setPick(more, 4, pick);
+            inst.allNotesOff();
+            std::vector<int> heard;
+            for (const float v : strengths) {
+                std::vector<float> L(480, 0.f), R(480, 0.f);
+                inst.process(L.data(), R.data(), 480, { { 0, true, pads::keyOf(4), v, false, 1 } }, more);
+                heard.push_back(int(std::lround(L[50] / (v * dsp::faderGain(more.params[size_t(pads::param(4, PadP::Level))])) / 0.1f)));
+            }
+            return heard;
+        };
+        const std::vector<float> even(12, 1.f);
+        const auto turns = hits(PadMore::InTurn, even), chance = hits(PadMore::ByChance, even);
+        check(std::vector<int>(turns.begin(), turns.begin() + 5) == std::vector<int>({ 1, 2, 4, 1, 2 }), "the sounds of a pad, one after the other");
+        bool differ = true;
+        for (size_t i = 1; i < chance.size(); ++i) differ &= chance[i] != chance[i - 1];
+        check(differ && std::set<int>(chance.begin(), chance.end()).size() == 3 && hits(PadMore::ByChance, even) == chance, "by chance, never the same twice, and the same song each time");
+        check(hits(PadMore::ByStrength, { 0.2f, 0.5f, 0.9f, 1.f }) == std::vector<int>({ 1, 2, 4, 4 }), "soft and hard hits");
+        check(hits(PadMore::Together, { 1.f }) == std::vector<int> { 7 }, "all together");
+    }
+
     // Two pads change places: what was written sounds the same
     const int clip = p.addNoteClip(id, 0, TICKS_PER_BAR).id;
     Note a, b;
@@ -405,6 +433,8 @@ void drumPads() {
     b.key = pads::keyOf(6);
     p.pattern(p.clip(clip)->patternId)->notes = { a, b };
     const QString kick = pads::path(*p.track(id), 0);
+    pads::setSounds(*p.track(id), 0, { kick, QStringLiteral("/kick 2.wav"), QStringLiteral("/kick 3.wav") });
+    pads::setPick(*p.track(id), 0, PadMore::ByStrength);
     const auto setting = [&](int pad) { return QStringLiteral("tr/%1/p/%2").arg(id).arg(pads::param(pad, PadP::Pitch)); };
     modulation::addLfo(p, setting(0));
     modulation::link(p, 0, setting(6));
@@ -415,7 +445,8 @@ void drumPads() {
 
     Project q;
     check(q.fromJson(p.toJson()) && q.track(id)->padSamples == p.track(id)->padSamples && q.track(id)->params == p.track(id)->params, "pads are saved");
-    check(q.referencedFiles().contains(kick), "their sounds are files of the project");
+    check(q.referencedFiles().contains(kick) && q.referencedFiles().contains(QStringLiteral("/kick 3.wav")), "their sounds are files of the project");
+    check(pads::sounds(*q.track(id), 6).size() == 3 && pads::pick(*q.track(id), 6) == PadMore::ByStrength && pads::sounds(*q.track(id), 0).size() == 1, "a pad moves and is saved with all its sounds");
     // Two people change two pads at the same time
     Project mine = {}, yours = {};
     mine.fromJson(p.toJson());

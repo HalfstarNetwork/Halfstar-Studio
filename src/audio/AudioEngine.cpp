@@ -833,8 +833,8 @@ void AudioEngine::syncRuntime() {
             if (t.type == InstrumentType::Sampler) {
                 if (fresh || it->second->samplePath != t.samplePath) loads.push_back({ t.id, t.samplePath, nullptr });
             } else if (t.type == InstrumentType::DrumPads) {
-                for (int i = 0; i < pads::COUNT; ++i) {
-                    const QString path = pads::path(t, i);
+                for (int i = 0; i < pads::COUNT * pads::MOST; ++i) {
+                    const QString path = pads::path(t, i / pads::MOST, i % pads::MOST);
                     if (fresh ? !path.isEmpty() : path != (i < int(it->second->padSamples.size()) ? it->second->padSamples[size_t(i)] : QString())) loads.push_back({ t.id, path, nullptr, i });
                 }
             } else if (t.type == InstrumentType::SoundFont) {
@@ -975,9 +975,9 @@ void AudioEngine::syncRuntime() {
         auto it = m_instruments.find(l.id);
         if (it == m_instruments.end()) continue;
         if (l.pad >= 0) {
-            it->second->padSamples.resize(pads::COUNT);
+            it->second->padSamples.resize(pads::COUNT * pads::MOST);
             it->second->padSamples[size_t(l.pad)] = l.path;
-            if (auto* d = dynamic_cast<DrumPadsInstrument*>(it->second->inst.get())) d->setSound(l.pad, l.s);
+            if (auto* d = dynamic_cast<DrumPadsInstrument*>(it->second->inst.get())) d->setSound(l.pad / pads::MOST, l.pad % pads::MOST, l.s);
             continue;
         }
         it->second->samplePath = l.path;

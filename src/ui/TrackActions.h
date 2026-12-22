@@ -73,6 +73,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos);
 int dropOnTrack(int trackId, const QString& item);
 // Drum pads: a sound (path or file:// URL) on a pad, "" empties it
 void setPadSound(int trackId, int pad, const QString& item);
+void setPadSounds(int trackId, int pad, const QStringList& items, const QString& label);     // several, in their order
 // Is it a sound file / an instrument spec?
 bool isSoundItem(const QString& item);
 bool isBankItem(const QString& item);        // a SoundFont or an SFZ file: an instrument too
