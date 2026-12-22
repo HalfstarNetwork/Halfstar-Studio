@@ -31,6 +31,9 @@ public:
     // Pads and keys that launch something are not played. From any thread
     bool usesNote(int channel, int key) const { return m_waitsNote || m_notes[size_t((channel & 15) * 128 + (key & 127))]; }
     void note(int channel, int key);        // on the main thread
+    // How hard the keys are held down. It moves a setting up from where it rests, and lets go of it
+    // with the keys: a macro moves from nothing to all of it. value: 0..127
+    void pressure(int channel, int value);
 
 signals:
     void launched(const QString& param);    // "live/..."
@@ -41,7 +44,7 @@ private:
     void finish();          // the knob is at rest: one step in the history
     // Where a controller was, and what it last set. It takes hold of a setting only when it goes
     // through its value: nothing jumps when a knob is touched
-    struct Hold { float position = -1.f; float written = -1.f; bool held = false; };
+    struct Hold { float position = -1.f; float written = -1.f; bool held = false; float rest = -1.f, before = 0.f; };
     std::map<QString, Hold> m_holds;
     QString m_learning, m_moved;
     void listen();                          // which notes are waited for
