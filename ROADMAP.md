@@ -246,6 +246,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Where two tracks cover each other: seen on the spectrum of the mixer, against the track you choose
 - [x] Make room, in one click: the other track steps back there, only while this one plays
 
+## Chapter 19 — A mix to start from (taken by `feat/mixing-tools`)
+
+- [ ] Rough mix: every track is listened to, and its fader goes where a track like it usually is; undone in one click
+
 ## Later
 
 
