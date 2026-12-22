@@ -169,6 +169,8 @@ public:
         std::vector<float>* trackR = nullptr;
         int onlyClip = 0;           // the other clips of this track are not heard
     };
+    // What audio clips of one track give together, with their gains and fades, before the effects of the track
+    void renderClips(const std::vector<int>& ids, int from, int to, std::vector<float>& L, std::vector<float>& R);
     struct ExportReport {           // about the exported file
         float lufs = Loudness::SILENCE, truePeak = Loudness::SILENCE;
         float gain = 0.f;           // dB, applied to reach the level
@@ -288,6 +290,7 @@ private:
     void endLive();
     void renderLaunched(double t0, double t1, int n, double ticksPerSample);
     void renderAudioClip(const Clip& c, double t0, int at, int n, double ticksPerSample);
+    const Clip* joint(const Clip& c, bool after) const;    // the clip that goes on with the same sound
     void endMissedNotes(double t0);
     void endSounding(int offset);
     void renderSub(int n, bool realtime);
