@@ -40,6 +40,7 @@ static int addAudioTrack(Project& p, const Track& t) {
     n.color = source.color;
     n.volume = source.volume;
     n.pan = source.pan;
+    n.delay = source.delay;
     n.solo = source.solo;
     n.output = source.output;
     n.sends = source.sends;

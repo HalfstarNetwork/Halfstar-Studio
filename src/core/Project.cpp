@@ -553,13 +553,20 @@ static std::vector<NoteSlot> noteEffectsFromJson(const QJsonArray& a) {
 
 static QJsonArray sendsToJson(const std::vector<Send>& sends) {
     QJsonArray a;
-    for (auto& s : sends) a.append(QJsonObject { { "target", s.target }, { "level", s.level } });
+    for (auto& s : sends) {
+        QJsonObject o { { "target", s.target }, { "level", s.level } };
+        if (s.pre) o["pre"] = true;
+        a.append(o);
+    }
     return a;
 }
 
 static std::vector<Send> sendsFromJson(const QJsonArray& a) {
     std::vector<Send> out;
-    for (auto v : a) out.push_back({ v.toObject()["target"].toInt(), std::clamp(float(v.toObject()["level"].toDouble(0.5)), 0.f, 1.f) });
+    for (auto v : a) {
+        const QJsonObject o = v.toObject();
+        out.push_back({ o["target"].toInt(), std::clamp(float(o["level"].toDouble(0.5)), 0.f, 1.f), o["pre"].toBool() });
+    }
     return out;
 }
 
@@ -568,6 +575,7 @@ static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
     if (t.written) j["written"] = t.written;
     j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
     if (t.bend != 0.f) j["bend"] = t.bend;
+    if (t.delay != 0.f) j["delay"] = t.delay;
     if (t.group) j["group"] = true;
     if (t.outputOf) { j["outputOf"] = t.outputOf; j["outputPair"] = t.outputPair; }
     if (t.folded) j["folded"] = true;
@@ -579,6 +587,7 @@ static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
 static void mixerFromJson(Track& t, const QJsonObject& j, const QString& baseDir) {
     t.volume = std::clamp(float(j["volume"].toDouble(0.8)), 0.f, 1.f); t.pan = std::clamp(float(j["pan"].toDouble()), -1.f, 1.f);
     t.bend = std::clamp(float(j["bend"].toDouble()), -12.f, 12.f);
+    t.delay = std::clamp(float(j["delay"].toDouble()), -Track::MAX_DELAY, Track::MAX_DELAY);
     t.group = j["group"].toBool();
     t.outputOf = std::max(0, j["outputOf"].toInt());
     t.outputPair = std::max(0, j["outputPair"].toInt());
