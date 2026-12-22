@@ -220,23 +220,24 @@ int runVst2SelfTest(const QStringList& others) {
         const auto after = scan(false, nullptr);
         fprintf(stderr, "     looked at in %lld ms, then %lld ms; never more than %lld ms without an answer\n", (long long)took, (long long)after, (long long)longest);
         check(found2 == 2 && here() == 2 && problem().isEmpty(), "plugins of a folder that was added are listed, others are left out");
-        check(PluginHost::load(copy + QStringLiteral("#2"), true, 48000, 512, &error) != nullptr, "a folder can have a # in its name");
         QFile(copy).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-        const auto touch = [&](int days) { QFile f(copy); if (f.open(QIODevice::ReadWrite)) f.setFileTime(QDateTime::currentDateTime().addDays(-days), QFileDevice::FileModificationTime); };
-        touch(3);
+        const auto touch = [&](int days) { QFile f(copy); return f.open(QIODevice::ReadWrite) && f.setFileTime(QDateTime::currentDateTime().addDays(-days), QFileDevice::FileModificationTime); };
+        check(touch(3), "its file is another one");
         scan(false, "crash");
         check(here() == 0 && problem().contains(QStringLiteral("stopped")), "one that crashes is left out, and the application goes on");
         scan(false, nullptr);
         check(here() == 0, "it is not tried again by itself");
         scan(true, nullptr);
         check(here() == 2 && problem().isEmpty(), "but when it is asked for");
-        touch(5);
+        check(touch(5), "its file is another one");
         scanner.setTimeout(2500);
         longest = 0;
         scan(false, "wait");
         fprintf(stderr, "     never more than %lld ms without an answer\n", (long long)longest);
         check(here() == 0 && problem().contains(QStringLiteral("too long")), "one that waits for ever is given up");
         check(longest < 400, "and nobody had to wait for it");
+        // At the end: a plugin that was loaded stays in memory, and Windows does not let its file change any more
+        check(PluginHost::load(copy + QStringLiteral("#2"), true, 48000, 512, &error) != nullptr, "a folder can have a # in its name");
         scanner.setTimeout(60000);
         if (folders.isValid()) s.setValue("vst3/folders", folders); else s.remove("vst3/folders");
         if (known.isValid()) s.setValue("plugins/known", known); else s.remove("plugins/known");
