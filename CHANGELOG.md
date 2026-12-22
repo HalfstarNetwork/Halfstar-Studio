@@ -79,6 +79,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A recording, an export or a frozen track that does not fit on the disk is reported, instead of leaving a damaged file
 - Recordings begin and end without a click
 - Delay: after a change of tempo, the echoes stopped a few samples away from their place
+- A bus could be dragged into a group that already went through it, so that the sound went round in circles
 - Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
 - Piano roll: notes pasted in another clip land at the same place as in the first one
 - A square was visible behind the round corners of menus, lists and tooltips

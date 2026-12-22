@@ -220,6 +220,8 @@ public:
     void setIdRange(int first, int last);
     Track* track(int id);           // MASTER_ID gives the master
     const Track* track(int id) const;
+    // The sound of a track goes through another one, by outputs and sends: the way back would be a circle
+    bool leadsTo(int from, int to) const;
     int trackIndex(int id) const;   // position in `tracks` (-1 for the master / unknown)
     int trackNumber(int id) const { return trackIndex(id) + 1; } // number shown to the user
     Pattern* pattern(int id);
