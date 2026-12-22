@@ -49,6 +49,7 @@ set(HALFSTAR_SOURCES
     core/Layers.cpp
     core/Masking.cpp
     core/RoughMix.cpp
+    core/MixCheck.cpp
     core/PluginOutputs.cpp
     core/Mixes.cpp
     core/TrackFiles.cpp
@@ -75,6 +76,7 @@ set(HALFSTAR_SOURCES
     core/StepTools.cpp
     core/Tempo.cpp
     core/Warp.cpp
+    core/Beats.cpp
     core/Takes.cpp
     core/SongTags.cpp
     audio/Sample.cpp

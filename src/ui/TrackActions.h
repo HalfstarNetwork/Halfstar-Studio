@@ -36,6 +36,8 @@ bool isEffectItem(const QString& item);
 void renameTrack(int trackId);
 void freezeTrack(int trackId);               // records it, showing the progress
 void sampleInstrument(int trackId, bool detailed);   // to an SFZ file, on a new track (core/OwnInstruments.h)
+namespace mixcheck { struct Finding; }
+bool checkMix(std::vector<mixcheck::Finding>& found);      // with its progress in the status bar
 void roughMix();                             // every fader where such a track usually is (core/RoughMix.h)
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);

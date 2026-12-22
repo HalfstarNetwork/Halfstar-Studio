@@ -251,6 +251,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Rough mix: every track is listened to, and its fader goes where a track like it usually is; undone in one click
 
+## Chapter 20 — What is wrong with my mix?
+
+- [x] Check the mix: clipping, low notes that are not in the middle, a voice under the music, rumble, tracks nobody hears; in plain words, each with its repair
+
 ## Later
 
 
@@ -397,6 +401,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
+
+## Chapter 21 — Played freely
+
+- [x] The song follows a recording made without a metronome: its beats are found, and the tempo goes with them, bar after bar
+- [ ] The beat of music that has none on the surface (long notes, a voice alone)
 
 ## Chapter 20 — For every hand, and every eye
 
