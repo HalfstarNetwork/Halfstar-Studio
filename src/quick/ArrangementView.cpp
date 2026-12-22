@@ -1298,6 +1298,7 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         emit a.projectChanged();
         a.commit(QStringLiteral("Loop section"));
     });
+    if (type != ClipType::Automation) m.addAction(QStringLiteral("Bounce to an audio track"), this, [id] { bounceClip(id); });
     m.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, [this] { toggleMute(); });
     m.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, [this] { splitAtPlayhead(); });
     m.addSeparator();

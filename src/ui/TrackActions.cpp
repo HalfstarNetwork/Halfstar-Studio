@@ -1,6 +1,6 @@
 #include "TrackActions.h"
+#include "core/Bounce.h"
 #include "core/Chains.h"
-#include "core/Extensions.h"
 #include "core/Freeze.h"
 
 #include <QApplication>
@@ -309,19 +309,46 @@ void renameTrack(int trackId) {
     if (given != wanted) emit a.statusMessage(QStringLiteral("Another track is called “%1”: this one is now “%2”.").arg(wanted, given));
 }
 
-void freezeTrack(int trackId) {
-    auto& a = App::get();
-    QString name, error;
-    { auto g = a.project().lock(); if (const Track* t = a.project().track(trackId)) name = t->name; }
+// Renders something while the window shows how far it is
+static bool render(const QString& doing, const std::function<bool(const std::function<bool(double)>&)>& work) {
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const bool ok = freeze::track(trackId, [&](double done) {
-        emit a.statusMessage(QStringLiteral("Freezing %1… %2 %").arg(name).arg(int(done * 100)));
+    const bool ok = work([&](double done) {
+        emit App::get().statusMessage(QStringLiteral("%1… %2 %").arg(doing).arg(int(done * 100)));
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
         return true;
-    }, &error);
+    });
     QApplication::restoreOverrideCursor();
-    emit a.statusMessage(ok ? QStringLiteral("%1 is frozen. Its fader, pan and sends still work; any other change unfreezes it.").arg(name)
-                            : QStringLiteral("%1 could not be frozen. %2").arg(name, error));
+    return ok;
+}
+
+static QString trackName(int id) {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Track* t = a.project().track(id);
+    return t ? t->name : QString();
+}
+
+void freezeTrack(int trackId) {
+    const QString name = trackName(trackId);
+    QString error;
+    const bool ok = render(QStringLiteral("Freezing %1").arg(name), [&](const auto& progress) { return freeze::track(trackId, progress, &error); });
+    emit App::get().statusMessage(ok ? QStringLiteral("%1 is frozen. Its fader, pan and sends still work; any other change unfreezes it.").arg(name)
+                                     : QStringLiteral("%1 could not be frozen. %2").arg(name, error));
+}
+
+void bounceTrack(int trackId) {
+    const QString name = trackName(trackId);
+    QString error;
+    const bool ok = render(QStringLiteral("Bouncing %1").arg(name), [&](const auto& progress) { return bounce::track(trackId, progress, &error) != 0; });
+    emit App::get().statusMessage(ok ? QStringLiteral("%1 is now a recording too, on a track of its own. The original is muted.").arg(name)
+                                     : QStringLiteral("%1 could not be bounced. %2").arg(name, error));
+}
+
+void bounceClip(int clipId) {
+    QString error;
+    const bool ok = render(QStringLiteral("Bouncing the clip"), [&](const auto& progress) { return bounce::clip(clipId, progress, &error) != 0; });
+    emit App::get().statusMessage(ok ? QStringLiteral("The clip is now a recording too, on the track below. The original is muted.")
+                                     : QStringLiteral("The clip could not be bounced. %1").arg(error));
 }
 
 void moveTrack(int trackId, int beforeId) {
@@ -466,6 +493,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         m.addSeparator();
         if (frozen) m.addAction(QStringLiteral("Unfreeze"), [trackId] { freeze::thaw(trackId); });
         else if (!bus) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
+        m.addAction(QStringLiteral("Bounce to an audio track"), [trackId] { bounceTrack(trackId); });
         m.addAction(QStringLiteral("Duplicate track"), [trackId] { duplicateTrack(trackId); });
         int above = -1, below = -1; // track to put this one before (0 = at the end, -1 = no room)
         {
