@@ -19,6 +19,7 @@
 #include "tests/ProjectFilesSelfTest.h"
 #include "tests/SamplingSelfTest.h"
 #include "tests/ScoreSelfTest.h"
+#include "tests/ExchangeSelfTest.h"
 #include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "tests/Vst2SelfTest.h"
@@ -381,6 +382,8 @@ int main(int argc, char* argv[]) {
     //   --selftest-modulation       macros, LFOs and MIDI controllers
     if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
     //   --selftest-score            notes written on staves, MusicXML, the Score editor
+    //   --selftest-exchange [files] projects of other studios (.flp, .als); files: shows what is read
+    if (const auto at = args.indexOf(QStringLiteral("--selftest-exchange")); at >= 0) return halfstar::runExchangeSelfTest(args.mid(at + 1)) ? 1 : 0;
     if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
     //   --selftest-chords           names, voicings and rhythms of chords, the Chords tab
     if (args.contains(QStringLiteral("--selftest-chords"))) return halfstar::runChordsSelfTest() ? 1 : 0;

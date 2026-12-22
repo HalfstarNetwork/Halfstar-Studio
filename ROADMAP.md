@@ -341,14 +341,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The same song always gives the same export
 
-## Chapter 17 — Songs from other studios (taken by `feat/modulation`)
+## Chapter 17 — Songs from other studios
 
 Two plugins, turned off by default. Made by looking at files and at public documentation of the
 formats; no code, sound or preset of other software.
 
-- [ ] FL Studio projects (.flp): import and export
-- [ ] Ableton Live sets (.als): import and export
-- [ ] What could not be taken over is always said
+- [x] FL Studio projects (.flp): import and export
+- [x] Ableton Live sets (.als): import and export
+- [x] What could not be taken over is always said
+- [ ] Exported files opened in FL Studio and in Live themselves; automation of FL Studio
 
 # Words and songwriting — the `feat/lyrics` branch
 
@@ -454,3 +455,17 @@ the clip stay as they were written.
 ## Chapter 3 — Recording in the middle of a song
 
 - [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept
+
+## Chapter 4 — Layers (taken by `feat/layers`)
+
+- [ ] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
+- [ ] *Add a layer* in the instrument tab; splits of the keyboard with Key range
+- [ ] Heard live, in exports, in the Live tab, and when the first track is frozen
+
+## Chapter 5 — Mixes to compare (taken by `feat/layers`)
+
+- [ ] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
+
+## Chapter 6 — Tracks to keep (taken by `feat/layers`)
+
+- [ ] Save a track with its instrument, its effects and its note effects, and add it to any project

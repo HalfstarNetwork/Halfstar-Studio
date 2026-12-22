@@ -2,6 +2,7 @@
 #include "core/Gestures.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/Exchange.h"
 #include "core/Section.h"
 #include "core/ProjectStore.h"
 #include "ui/SponsorDialog.h"
@@ -398,6 +399,7 @@ bool Studio::createProject(const QString& name, const QString& templateId) {
 bool Studio::openProject(const QString& path) {
     if (path == App::get().projectPath()) { emit projectOpened(); return true; }
     if (!maybeSave()) return false;
+    if (const auto* format = exchange::formatOf(path)) { exchange::openWith(format->id, path); emit projectOpened(); return true; }
     return openFile(path);
 }
 
@@ -423,8 +425,9 @@ bool Studio::openFile(const QString& path) {
 }
 
 void Studio::openFileDialog() {
-    const QString f = QFileDialog::getOpenFileName(dialogParent(), QStringLiteral("Open project"), App::projectsDir(),
-                                                   QStringLiteral("Halfstar Studio projects (*.hstudio)"));
+    QStringList filters { QStringLiteral("Halfstar Studio projects (*.hstudio)") };
+    for (const auto& format : Extensions::get().projectFormats) filters << format.filter;
+    const QString f = QFileDialog::getOpenFileName(dialogParent(), QStringLiteral("Open project"), App::projectsDir(), filters.join(QStringLiteral(";;")));
     if (!f.isEmpty()) openProject(f);
 }
 
