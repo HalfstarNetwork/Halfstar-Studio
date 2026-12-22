@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Keys",
+    "name": "Lo-fi beat keys",
+    "values": {
+        "Piano": 0,
+        "Hammer": 0.45,
+        "Bark": 0.45,
+        "Bell": 0.2,
+        "Warmth": 0.8,
+        "Decay": 1,
+        "Release": 0.12,
+        "Mechanics": 0.7,
+        "Touch": 0.8,
+        "Speed": 1.2,
+        "Depth": 0.3,
+        "Drive": 0.3,
+        "Tone": 2200,
+        "Volume": 0.7
+    }
+}

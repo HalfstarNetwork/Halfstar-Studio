@@ -40,6 +40,7 @@ void importScore() {
             const QString name = t.name.trimmed().isEmpty() ? QFileInfo(path).completeBaseName() : t.name.trimmed();
             Track& track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, name.left(24));
             track.params = defaultValues(instrumentParams(InstrumentType::Synth));
+            track.written = t.written;
             if (!first) first = track.id;
             int end = p.meter.barTicks();
             for (const Note& n : t.notes) end = std::max(end, n.start + n.length);

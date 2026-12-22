@@ -187,7 +187,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
 - [x] Articulations, chords, sections, slides; names of the notes to learn to read
-- [ ] Slurs (words under the notes: another branch)
+- [x] Slurs: chapter 15
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
@@ -224,11 +224,21 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
 - [x] Rider: a hand on the fader of a voice, that keeps it above the music
 
-## Chapter 15 — Music that breathes (taken by `feat/mixing-tools`)
+## Chapter 15 — Music that breathes
 
-- [ ] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
-- [ ] Music that swells and fades, written with its hairpins
-- [ ] Parts for a clarinet, a saxophone or a horn, written in their own key
+- [x] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
+- [x] Music that swells and fades, written with its hairpins
+- [x] Parts for a clarinet, a saxophone or a horn, written in their own key
+
+## Chapter 16 — Keyboards of the stage
+
+- [x] Organ: drawbars, wheels, percussion, key click; made for the Rotary
+- [x] Keys: electric pianos with tines, reeds and strings, heard by their pickups
+
+## Chapter 17 — Better, or only louder? (taken by `feat/mixing-tools`)
+
+- [ ] An effect at the same loudness as without it: a button on each effect, so that what is louder does not win
+- [ ] The whole chain of a track against the bare sound, at the same loudness
 
 ## Later
 
@@ -416,6 +426,7 @@ formats; no code, sound or preset of other software.
 - [x] Sign in to Halfstar in the browser, from the title bar or the welcome screen (core, optional)
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
+- [x] Tried with a real account
 - [ ] What the account is for, later: to be decided
 
 # Chords of a song — the `feat/lyrics` branch
@@ -513,3 +524,11 @@ the clip stay as they were written.
 ## Chapter 8 — Expression
 
 - [x] Pressure of the keys (aftertouch) on macros and settings, and given to VST2 and VST3 plugins
+
+## Chapter 9 — Machines around the studio (taken by `feat/machines`)
+
+- [ ] MIDI clock: drum machines and synths start, stop and keep time with the song
+
+## Chapter 10 — The volume of a recording (taken by `feat/machines`)
+
+- [ ] A volume line drawn on an audio clip: a word up, a breath down, before the effects of the track

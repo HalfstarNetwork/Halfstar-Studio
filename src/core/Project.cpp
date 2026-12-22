@@ -563,6 +563,7 @@ static std::vector<Send> sendsFromJson(const QJsonArray& a) {
 
 static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
     QJsonObject j;
+    if (t.written) j["written"] = t.written;
     j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
     if (t.bend != 0.f) j["bend"] = t.bend;
     if (t.group) j["group"] = true;
@@ -580,6 +581,7 @@ static void mixerFromJson(Track& t, const QJsonObject& j, const QString& baseDir
     t.outputOf = std::max(0, j["outputOf"].toInt());
     t.outputPair = std::max(0, j["outputPair"].toInt());
     t.folded = t.group && j["folded"].toBool();
+    t.written = std::clamp(j["written"].toInt(), -36, 36);
     t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt(MASTER_ID);
     t.sends = sendsFromJson(j["sends"].toArray());
     t.effects = effectsFromJson(j["effects"].toArray(), baseDir);
@@ -639,7 +641,7 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
         n.velocity = std::clamp(float(x[3].toDouble(0.8)), 0.f, 1.f); n.roll = std::clamp(x[4].toInt(1), 1, 32); n.slide = x[5].toInt() != 0;
         n.chance = std::clamp(float(x.at(6).toDouble(1.0)), 0.f, 1.f);
         n.mute = x.at(7).toInt() != 0;
-        n.marks = x.at(8).toInt() & 7;
+        n.marks = x.at(8).toInt() & Note::AllMarks;
         out.push_back(n);
     }
     return out;

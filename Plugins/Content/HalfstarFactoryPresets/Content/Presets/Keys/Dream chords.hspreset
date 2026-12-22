@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Keys",
+    "name": "Dream chords",
+    "values": {
+        "Piano": 0,
+        "Hammer": 0.45,
+        "Bark": 0.2,
+        "Bell": 0.6,
+        "Warmth": 0.5,
+        "Decay": 2,
+        "Release": 0.9,
+        "Mechanics": 0.3,
+        "Touch": 0.8,
+        "Speed": 0.8,
+        "Depth": 0.6,
+        "Drive": 0.1,
+        "Tone": 9000,
+        "Volume": 0.7
+    }
+}
