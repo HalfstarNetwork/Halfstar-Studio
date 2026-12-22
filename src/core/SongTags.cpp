@@ -46,7 +46,7 @@ bool insert(const QString& path, qint64 head, const QByteArray& what, qint64 fro
         if (part.isEmpty() || out.write(part) != part.size()) return false;
     }
     in.close();
-    return out.commit();
+    return out.flush() && out.error() == QFileDevice::NoError && out.commit();
 }
 
 // --- MP3 ---

@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "core/SaveFile.h"
 #include "Layers.h"
 #include "PluginOutputs.h"
 #include "NoteEffects.h"
@@ -7,7 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <thread>
@@ -1212,15 +1212,7 @@ bool Project::fromJsonV1(const QJsonObject& o, const QString& baseDir) {
 }
 
 bool Project::save(const QString& path, QString* err) const {
-    // Written next to the project, then put in its place at once: whatever happens meanwhile (full
-    // disk, power cut), the file is either the old version or the new one, never a part of it
-    QSaveFile f(path);
-    const QByteArray json = QJsonDocument(toJson(QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented);
-    if (!f.open(QIODevice::WriteOnly) || f.write(json) != json.size() || !f.commit()) {
-        if (err) *err = f.errorString();
-        return false;
-    }
-    return true;
+    return saveFile(path, QJsonDocument(toJson(QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented), err);
 }
 
 bool Project::load(const QString& path, QString* err) {

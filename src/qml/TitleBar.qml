@@ -233,7 +233,37 @@ Rectangle {
             }
             HButton { id: tapButton; visible: bar.fitting >= 4; text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
             HIconButton { id: loopButton; Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
-            HIconButton { id: metronomeButton; filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
+            HIconButton {
+                id: metronomeButton
+                filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome
+                tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported. Right-click: its sound, its volume, and the bars counted before a recording"
+                onClicked: Studio.setMetronome(!Studio.metronome)
+                MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: clickMenu.popup(metronomeButton, 0, metronomeButton.height + 10) }
+                component ClickChoice: HMenuItem {
+                    property string what
+                    property var value
+                    checkable: true
+                    checked: Studio.click[what] === value || (what === "volume" && Math.abs(Studio.click.volume - value) < 0.05)
+                    onTriggered: Studio.setClick(what, value)
+                }
+                HMenu {
+                    id: clickMenu
+                    ClickChoice { text: "Beep"; what: "sound"; value: 0 }
+                    ClickChoice { text: "Wood"; what: "sound"; value: 1 }
+                    ClickChoice { text: "Tick"; what: "sound"; value: 2 }
+                    HMenuSeparator {}
+                    ClickChoice { text: "Soft"; what: "volume"; value: 0.25 }
+                    ClickChoice { text: "Normal"; what: "volume"; value: 0.5 }
+                    ClickChoice { text: "Loud"; what: "volume"; value: 1 }
+                    HMenuSeparator {}
+                    HMenuItem { text: "Between the beats too"; checkable: true; checked: Studio.click.halves; onTriggered: Studio.setClick("halves", !Studio.click.halves) }
+                    HMenuItem { text: "Only while recording"; checkable: true; checked: Studio.click.onlyRecording; onTriggered: Studio.setClick("onlyRecording", !Studio.click.onlyRecording) }
+                    HMenuSeparator {}
+                    ClickChoice { text: "Record at once"; what: "countIn"; value: 0 }
+                    ClickChoice { text: "Count 1 bar before recording"; what: "countIn"; value: 1 }
+                    ClickChoice { text: "Count 2 bars before recording"; what: "countIn"; value: 2 }
+                }
+            }
             LevelMeter { id: levelMeter; visible: bar.fitting >= 5; Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
         }
 
