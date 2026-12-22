@@ -46,8 +46,10 @@ static int addAudioTrack(Project& p, const Track& t) {
     // Under it; a group keeps its tracks right after it, so what it gives goes before
     const int id = p.insertTrack(p.trackIndex(source.id) + (source.kind == TrackKind::Bus ? 0 : 1), n);
     // The automation of its fader too
-    for (const char* knob : { "vol", "pan" }) {
-        const QString from = QStringLiteral("tr/%1/%2").arg(source.id).arg(QLatin1String(knob)), to = QStringLiteral("tr/%1/%2").arg(id).arg(QLatin1String(knob));
+    QStringList knobs { QStringLiteral("vol"), QStringLiteral("pan") };
+    for (const Send& s : n.sends) knobs << QStringLiteral("send/%1").arg(s.target);
+    for (const QString& knob : knobs) {
+        const QString from = QStringLiteral("tr/%1/%2").arg(source.id).arg(knob), to = QStringLiteral("tr/%1/%2").arg(id).arg(knob);
         modulation::copyLinks(p, from, to);
         for (size_t i = 0, count = p.clips.size(); i < count; ++i) {
             if (p.clips[i].type != ClipType::Automation || p.clips[i].paramId != from) continue;

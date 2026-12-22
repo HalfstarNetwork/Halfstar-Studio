@@ -5,6 +5,7 @@
 // event arrives in content coordinates, like a QWidget inside a QScrollArea.
 #include "ui/Theme.h"
 
+#include <QTimer>
 #include <QFontMetrics>
 #include <QMouseEvent>
 #include "CrispItem.h"
@@ -75,6 +76,8 @@ protected:
     virtual void canvasMove(QMouseEvent*) {}       // also called while hovering (no button)
     virtual void canvasRelease(QMouseEvent*) {}
     virtual void canvasDoubleClick(QMouseEvent*) {}
+    // Ways the view follows what is being dragged when the mouse goes past its edge
+    virtual Qt::Orientations dragScrolls() const { return {}; }
     virtual void canvasContextMenu(const QPoint& contentPos, const QPoint& globalPos) { Q_UNUSED(contentPos); Q_UNUSED(globalPos); }
     // Return true when handled; the default scrolls
     virtual bool canvasWheel(QWheelEvent*) { return false; }
@@ -94,6 +97,7 @@ protected:
     void mousePressEvent(QMouseEvent* e) override;
     void mouseMoveEvent(QMouseEvent* e) override;
     void mouseReleaseEvent(QMouseEvent* e) override;
+    void mouseUngrabEvent() override;
     void mouseDoubleClickEvent(QMouseEvent* e) override;
     void hoverMoveEvent(QHoverEvent* e) override;
     void hoverLeaveEvent(QHoverEvent* e) override;
@@ -105,6 +109,11 @@ private:
     void setZoomPosition(Qt::Orientation o, qreal v);
     qreal m_playheadX = -1;
     QMouseEvent translated(QMouseEvent* e) const;
+    // The last move of a drag, played again while the view scrolls under it
+    struct Held { bool on = false; QPointF pos, global; Qt::MouseButtons buttons; Qt::KeyboardModifiers modifiers; } m_held;
+    QTimer m_edge;
+    QPointF pastEdge() const;
+    void scrollAtEdge();
 };
 
 } // namespace halfstar

@@ -102,6 +102,7 @@ signals:
 protected:
     void paintCanvas(QPainter& p, const QRect& vis) override;
     void canvasPress(QMouseEvent*) override;
+    Qt::Orientations dragScrolls() const override;
     void canvasMove(QMouseEvent*) override;
     void canvasRelease(QMouseEvent*) override;
     void canvasDoubleClick(QMouseEvent*) override;

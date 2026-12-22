@@ -275,6 +275,10 @@ void Project::removeTrack(int id) {
         std::erase_if(m.strips, [id](const MixStrip& s) { return s.track == id; });
         for (MixStrip& s : m.strips) std::erase_if(s.sends, [id](const Send& to) { return to.target == id; });
     }
+    // The automation of what was sent to it
+    const QString sent = QStringLiteral("/send/%1").arg(id);
+    std::erase_if(clips, [&](const Clip& c) { return c.type == ClipType::Automation && c.paramId.endsWith(sent); });
+    for (auto& t : tracks) t.automation.removeIf([&](const QString& param) { return param.endsWith(sent); });
     removeUnusedPatterns();
     pruneLinks();
     ++structureVersion;
@@ -286,13 +290,28 @@ template <class F> static void eraseLinks(Project& p, F gone) {
     std::erase_if(p.midiLinks, [&](const MidiLink& l) { return gone(l.param); });
 }
 
+void Project::removeSend(int trackId, int bus) {
+    Track* t = track(trackId);
+    if (!t) return;
+    std::erase_if(t->sends, [bus](const Send& s) { return s.target == bus; });
+    // Another mix of the song may still have it, with what moves it
+    for (const Mix& m : mixes)
+        for (const MixStrip& s : m.strips)
+            if (m.id != mix && s.track == trackId && std::any_of(s.sends.begin(), s.sends.end(), [bus](const Send& x) { return x.target == bus; })) return;
+    const QString param = QStringLiteral("tr/%1/send/%2").arg(trackId).arg(bus);
+    std::erase_if(clips, [&](const Clip& c) { return c.type == ClipType::Automation && c.paramId == param; });
+    t->automation.removeAll(param);
+    eraseLinks(*this, [&](const QString& p) { return p == param; });
+    pruneLinks();
+}
+
 void Project::pruneLinks() {
     // A plugin that is missing keeps its links: only the place counts, not what is in it
     const auto gone = [this](const QString& param) {
         const QStringList at = param.split(QLatin1Char('/'));
         if (at.size() < 3) return true;
         if (at[0] == QLatin1String("live")) return at[1] == QLatin1String("clip") && !clip(at[2].toInt());
-        if (at[0] == QLatin1String("tr")) return !track(at[1].toInt());
+        if (at[0] == QLatin1String("tr")) return !track(at[1].toInt()) || (at[2] == QLatin1String("send") && !track(at.value(3).toInt()));
         if (at[0] == QLatin1String("fx")) return !effect(at[1].toInt(), at[2].toInt());
         if (at[0] == QLatin1String("nf")) return !noteEffect(at[1].toInt(), at[2].toInt());
         if (at[0] == QLatin1String("lfo")) return std::none_of(lfos.begin(), lfos.end(), [&](const Lfo& l) { return l.id == at[2].toInt(); });
@@ -1213,6 +1232,12 @@ ParamInfo bendInfo() {
     ParamInfo p; p.name = QStringLiteral("Pitch bend"); p.min = -12; p.max = 12; p.def = 0; p.unit = "st";
     return p;
 }
+ParamInfo sendInfo(const QString& bus) {
+    ParamInfo p; p.name = QStringLiteral("Send to %1").arg(bus); p.min = 0; p.max = 1; p.def = 0.4f; p.unit = "%";
+    p.help = QStringLiteral("How much of the track also goes to this bus. Automate it to send only one word or one hit to an echo");
+    return p;
+}
+
 ParamInfo panInfo() {
     ParamInfo p; p.name = QStringLiteral("Pan"); p.min = -1; p.max = 1; p.def = 0; p.unit = "%";
     return p;
@@ -1239,6 +1264,13 @@ ParamRef resolveParam(Project& p, const QString& id) {
         if (parts[2] == "vol") { r.value = &t->volume; r.info = volumeInfo(); }
         else if (parts[2] == "pan") { r.value = &t->pan; r.info = panInfo(); }
         else if (parts[2] == "bend" && t->isInstrument()) { r.value = &t->bend; r.info = bendInfo(); }
+        else if (parts[2] == "send" && parts.size() >= 4) {
+            const int bus = parts[3].toInt();
+            const auto s = std::find_if(t->sends.begin(), t->sends.end(), [bus](const Send& x) { return x.target == bus; });
+            const Track* to = p.track(bus);
+            if (s == t->sends.end() || !to) return r;
+            r.value = &s->level; r.info = sendInfo(to->name);
+        }
         else if (parts[2] == "p" && parts.size() >= 4 && t->isInstrument()) {
             int n = parts[3].toInt();
             const auto& infos = instrumentParams(t->type);
