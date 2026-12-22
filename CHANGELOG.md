@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Listen to a template before choosing it: a play button on its card, on the welcome screen and in *New project*
 - *Sound › Follow the timing of*, on an audio clip: a double, a choir or a second guitar follows the timing of another track, word by word
 - Outputs of a plugin: the snare, the kick or the hats of a drum machine (VST3 or VST2) each on a track of their own, with its fader, effects and sends. Click *Outputs* above the knobs of the plugin. They are muted, soloed, copied and removed with their instrument
 - Singer: a voice higher or lower with the same singer, or another singer on the same notes, live; two more voices at an interval, a robot, a whisper

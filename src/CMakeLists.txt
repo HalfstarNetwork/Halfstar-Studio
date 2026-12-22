@@ -130,6 +130,7 @@ set(HALFSTAR_SOURCES
     quick/Instrument.cpp
     quick/WaveformItem.cpp
     quick/PluginEditorItem.cpp
+    quick/SongPreview.cpp
     quick/PadsController.cpp
     quick/Browser.cpp
     quick/PluginBrowser.cpp
