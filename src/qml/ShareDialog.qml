@@ -39,7 +39,8 @@ HDialog {
                 : Share.connecting ? "Finish signing in in your web browser…" : "Your account is not connected yet. You will sign in in your web browser."
         }
         HButton { visible: dlg.target && dlg.target.hint !== ""; text: "Options…"; onClicked: Plugins.optionsRequested(dlg.target.plugin) }
-        HButton { visible: dlg.target && dlg.target.hint === "" && !dlg.target.connected; primary: true; enabled: !Share.connecting; text: "Connect"; onClicked: Share.connectAccount(dlg.target.id) }
+        HButton { visible: dlg.target && dlg.target.hint === "" && !dlg.target.connected && !Share.connecting; primary: true; text: "Sign in with " + (dlg.target ? dlg.target.name : ""); onClicked: Share.connectAccount(dlg.target.id) }
+        HButton { visible: dlg.target && Share.connecting; text: "Cancel"; onClicked: Share.cancelConnect(dlg.target.id) }
         HButton { visible: dlg.target && dlg.target.connected; flat: true; enabled: !Share.busy; text: "Disconnect"; onClicked: Share.disconnectAccount(dlg.target.id) }
     }
     GridLayout {

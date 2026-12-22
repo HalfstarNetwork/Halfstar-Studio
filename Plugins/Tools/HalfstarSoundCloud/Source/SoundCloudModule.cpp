@@ -36,11 +36,12 @@ public:
     bool hasPrivacy() const override { return true; }
     QString setupHint() const override {
         return own(QStringLiteral("clientId"), HALFSTAR_SOUNDCLOUD_ID).isEmpty() || own(QStringLiteral("clientSecret"), HALFSTAR_SOUNDCLOUD_SECRET).isEmpty()
-            ? QStringLiteral("This build of Halfstar Studio is not registered with SoundCloud. Add a client ID and secret in the options of the plugin.") : QString();
+            ? QStringLiteral("This copy of Halfstar Studio was built without its sign-in for SoundCloud. Its makers can add it (see Plugins/README.md).") : QString();
     }
     bool connected() const override { return m_account.connected(); }
     QString account() const override { return m_account.account(); }
     void disconnectAccount() override { m_account.signOut(); }
+    void cancelConnect() override { m_account.cancelSignIn(); }
 
     void connectAccount(Done done) override {
         m_account.signIn([this, done](bool ok, const QString& error) {
