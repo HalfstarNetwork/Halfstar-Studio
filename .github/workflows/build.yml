@@ -11,7 +11,8 @@ on:
 # A new push replaces the build of the previous one
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # On main, a run goes to its end: when somebody pushes meanwhile, the next one waits
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   windows:
