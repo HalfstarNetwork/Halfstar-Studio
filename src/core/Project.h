@@ -120,6 +120,7 @@ struct Track {
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
     std::vector<NoteSlot> noteEffects;      // instruments, in the order the notes go through them
+    int notesFrom = 0;              // an instrument that also plays the notes of this track (core/Layers.h)
     // Audio tracks: the input of the sound card it is recorded from. 0: the first two, as they come,
     // n: input n alone, -n: a pair, inputs n and n + 1
     int input = 0;

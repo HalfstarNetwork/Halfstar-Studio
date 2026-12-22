@@ -66,7 +66,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
 - [x] The thread sanitizer: nothing found
 - [x] Review of the community packs and the launcher
-- [ ] Review of the Browser
+- [~] Review of the Browser (taken by `feat/sound-tools`)
 
 ## Chapter 9 — From notes to sound
 
@@ -246,8 +246,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 5 — Instruments of your own (`feat/sound-tools`)
 
-- [~] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
-- [ ] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+- [x] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
+- [x] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+
+## Chapter 6 — A Browser that knows your sounds (`feat/sound-tools`)
+
+- [~] Your own instruments in *Browser › Instruments*, heard with a click like the others; SoundFonts are heard too
+- [ ] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
+- [ ] Favourites that come from any folder can be searched
 
 # Movement and control — the `feat/modulation` branch
 
@@ -406,7 +412,7 @@ formats; no code, sound or preset of other software.
 - [x] Files with many plugins inside (shells); 32-bit files say why they cannot be used
 - [x] A plugin that crashes while it is looked at is left out next time; others are only opened once
 - [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
-- [ ] Programs of a VST2 plugin in the list of presets
+- [x] The sounds that a plugin came with (its programs, VST3 too) are chosen in the app, above its knobs
 - [ ] The other outputs of drum machines on tracks of their own (VST3 too)
 
 # Bug hunt — the `fix/bug-hunt` branch
@@ -460,11 +466,11 @@ the clip stay as they were written.
 
 - [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept
 
-## Chapter 4 — Layers (taken by `feat/layers`)
+## Chapter 4 — Layers
 
-- [ ] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
-- [ ] *Add a layer* in the instrument tab; splits of the keyboard with Key range
-- [ ] Heard live, in exports, in the Live tab, and when the first track is frozen
+- [x] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
+- [x] *Layer* in the instrument tab and in the menu of a track; splits of the keyboard with Key range
+- [x] Heard live, in exports, in the Live tab, and when the first track is frozen; FL Studio and Live projects get the notes
 
 ## Chapter 5 — Mixes to compare (taken by `feat/layers`)
 

@@ -22,6 +22,7 @@ struct Plugin {
     bool tone = false;
     float gain = 0.5f, colour = 0.25f, bend = 0.5f;
     float rate = 44100;
+    int program = 0;
     int key = -1, starts = 0, stops = 0;
     double phase = 0;
     struct Event { int offset; unsigned char data[3]; };
@@ -95,8 +96,11 @@ intptr_t VST_FUNCTION_INTERFACE control(vst_effect_t* e, int32_t opcode, int32_t
     case VST_EFFECT_OPCODE_PARAM_NAME: return say(index == 0 ? "Gain" : "Colour");
     case VST_EFFECT_OPCODE_PARAM_LABEL: return say(index == 0 ? "%" : "");
     case VST_EFFECT_OPCODE_PARAM_VALUE_TO_STRING: return say(index == 0 ? "half" : "blue");
+    case VST_EFFECT_OPCODE_SET_PROGRAM: p.program = int(value); p.gain = 0.25f * float(value + 1); return 1;
+    case VST_EFFECT_OPCODE_GET_PROGRAM: return p.program;
+    case 0x1d: return index == 2 ? 0 : say(index == 0 ? "Soft" : "Loud");       // the last one has no name
     case VST_EFFECT_OPCODE_GET_CHUNK_DATA: p.chunk[0] = p.gain; p.chunk[1] = p.colour; *static_cast<void**>(ptr) = p.chunk; return sizeof p.chunk;
-    case VST_EFFECT_OPCODE_SET_CHUNK_DATA: if (value != intptr_t(sizeof p.chunk)) return 0; std::memcpy(p.chunk, ptr, sizeof p.chunk); p.gain = p.chunk[0]; p.colour = p.chunk[1]; return 1;
+    case VST_EFFECT_OPCODE_SET_CHUNK_DATA: if (value != intptr_t(sizeof p.chunk)) return 0; std::memcpy(p.chunk, ptr, sizeof p.chunk); /* as some do, it forgets one: the gain */ p.colour = p.chunk[1]; return 1;
     case VST_EFFECT_OPCODE_EVENT: {
         // The number of events, a word, then their places
         const int n = *static_cast<int32_t*>(ptr);
@@ -157,6 +161,7 @@ vst_effect_t* VST_FUNCTION_INTERFACE VSTPluginMain(vst_host_callback_t host) {
     e.set_parameter = &setParameter;
     e.get_parameter = &getParameter;
     e.num_params = wanted ? 2 : 0;
+    e.num_programs = wanted == 1 ? 3 : 1;
     e.num_inputs = p->tone ? 0 : 2;
     e.num_outputs = p->tone ? 4 : 2;
     e.flags = VST_EFFECT_FLAG_SUPPORTS_FLOAT | (p->tone ? VST_EFFECT_FLAG_EDITOR | VST_EFFECT_FLAG_INSTRUMENT | VST_EFFECT_FLAG_CHUNKS : 0);

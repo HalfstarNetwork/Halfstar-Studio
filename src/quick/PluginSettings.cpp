@@ -11,6 +11,7 @@ PluginSettings::PluginSettings(QObject* parent) : QObject(parent) {
     connect(&App::get().engine(), &AudioEngine::pluginEdited, this, [this](const QString& param, bool known, bool) {
         if (known || m_prefix.isEmpty() || !param.startsWith(m_prefix)) return;
         const QString id = param.mid(m_prefix.size());
+        if (id.isEmpty() && readPrograms()) emit changed();     // another program, chosen in its window
         if (id.isEmpty() || id == m_last) return;
         for (const auto& v : find({}))
             if (v.toMap().value("id").toString() == id) { m_last = id; m_lastName = v.toMap().value("name").toString(); emit changed(); }
@@ -23,13 +24,32 @@ void PluginSettings::setPrefix(const QString& p) {
     m_last.clear();
     m_lastName.clear();
     m_knobs = ParamBridge::knobsOf(m_prefix);
+    readPrograms();
     emit changed();
 }
 
 void PluginSettings::rebuild() {
     const QVariantList knobs = ParamBridge::knobsOf(m_prefix);
-    if (knobs == m_knobs) return;
+    if (!readPrograms() && knobs == m_knobs) return;
     m_knobs = knobs;
+    emit changed();
+}
+
+bool PluginSettings::readPrograms() {
+    PluginInstance* plugin = m_prefix.isEmpty() ? nullptr : App::get().engine().pluginOf(m_prefix);
+    const QStringList names = plugin ? plugin->programs() : QStringList();
+    const int now = names.isEmpty() ? -1 : plugin->program();
+    if (names == m_programs && now == m_program) return false;
+    m_programs = names;
+    m_program = now;
+    return true;
+}
+
+void PluginSettings::setProgram(int index) {
+    PluginInstance* plugin = m_prefix.isEmpty() ? nullptr : App::get().engine().pluginOf(m_prefix);
+    if (!plugin || index < 0 || index >= m_programs.size()) return;
+    plugin->setProgram(index);
+    readPrograms();
     emit changed();
 }
 

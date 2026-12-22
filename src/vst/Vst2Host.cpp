@@ -62,6 +62,7 @@ struct TimeInfo {
 enum TimeFlag { TransportChanged = 1, Playing = 1 << 1, PpqValid = 1 << 9, TempoValid = 1 << 10, BarsValid = 1 << 11, TimeSigValid = 1 << 13 };
 constexpr int kGetTime = 0x07;      // asked by the plugin
 constexpr int kWantMidi = 0x06;
+constexpr int kProgramNameOf = 0x1d;    // asked by the host: the name of any program
 
 constexpr int kMaxEvents = 512;
 struct Events {                     // the pointers follow the counter, in the same block
@@ -275,6 +276,29 @@ public:
     float parameterValue(const PluginParam& p) override {
         return m_effect->get_parameter && int(p.id) < m_effect->num_params ? p.info().toValue(std::clamp(m_effect->get_parameter(m_effect, p.id), 0.f, 1.f)) : p.value;
     }
+    QStringList programs() override {
+        if (m_effect->num_programs < 2) return {};
+        if (m_programs.isEmpty())
+            for (int i = 0; i < std::min(m_effect->num_programs, 8192); ++i) {
+                const QString name = ask(m_effect, kProgramNameOf, i);
+                m_programs << (name.isEmpty() ? QStringLiteral("Program %1").arg(i + 1) : name);
+            }
+        // Some only tell the name of the one they play
+        if (const int now = program(); now >= 0 && now < m_programs.size())
+            if (const QString name = ask(m_effect, VST_EFFECT_OPCODE_GET_PROGRAM_NAME); !name.isEmpty()) m_programs[now] = name;
+        return m_programs;
+    }
+    int program() override { return m_effect->num_programs < 2 ? -1 : int(call(VST_EFFECT_OPCODE_GET_PROGRAM)); }
+    void setProgram(int index) override {
+        if (index < 0 || index >= m_effect->num_programs) return;
+        {
+            const std::lock_guard g(m_busy);
+            changeProgram(index);
+        }
+        const std::lock_guard g(m_exchange);
+        m_pending.clear();          // moves meant for the sound before
+        m_feedback.valuesChanged = true;
+    }
     // Only the text of the value it has now can be asked
     QString parameterText(unsigned id, double normalized) override {
         if (int(id) >= m_effect->num_params || !m_effect->get_parameter || std::abs(m_effect->get_parameter(m_effect, id) - normalized) > 1e-3) return {};
@@ -392,7 +416,7 @@ public:
             const intptr_t size = call(VST_EFFECT_OPCODE_GET_CHUNK_DATA, 0, 0, &data);
             if (data && size > 0 && size < (intptr_t(1) << 30)) chunk = QByteArray(static_cast<const char*>(data), qsizetype(size));
         }
-        if (chunk.isEmpty() && m_effect->get_parameter) for (int i = 0; i < m_effect->num_params; ++i) values << m_effect->get_parameter(m_effect, uint32_t(i));
+        if (m_effect->get_parameter) for (int i = 0; i < m_effect->num_params; ++i) values << m_effect->get_parameter(m_effect, uint32_t(i));
         QByteArray out;
         QDataStream s(&out, QIODevice::WriteOnly);
         s.setVersion(QDataStream::Qt_6_0);
@@ -413,12 +437,15 @@ public:
         const std::lock_guard g(m_busy);
         t_byHost = true;
         if (program >= 0 && program < m_effect->num_programs) {
-            call(VST_EFFECT_OPCODE_PROGRAM_SET_BEGIN);
-            call(VST_EFFECT_OPCODE_SET_PROGRAM, 0, program);
-            call(VST_EFFECT_OPCODE_PROGRAM_SET_END);
+            changeProgram(program);
+            t_byHost = true;
         }
         if (!chunk.isEmpty() && (m_effect->flags & VST_EFFECT_FLAG_CHUNKS)) call(VST_EFFECT_OPCODE_SET_CHUNK_DATA, 0, chunk.size(), chunk.data());
-        else if (m_effect->set_parameter) for (int i = 0; i < std::min(m_effect->num_params, int32_t(values.size())); ++i) m_effect->set_parameter(m_effect, uint32_t(i), values[i]);
+        // Without data of its own; or for a setting that it did not take back from them (amsynth, when its
+        // sound has no name)
+        if (m_effect->set_parameter && m_effect->get_parameter)
+            for (int i = 0; i < std::min(m_effect->num_params, int32_t(values.size())); ++i)
+                if (chunk.isEmpty() || std::abs(m_effect->get_parameter(m_effect, uint32_t(i)) - values[i]) > 1e-3f) m_effect->set_parameter(m_effect, uint32_t(i), values[i]);
         t_byHost = false;
     }
 
@@ -462,6 +489,13 @@ private:
     static constexpr quint32 kMagic = 0x48535632;       // "HSV2"
 
     intptr_t call(int32_t opcode, int32_t index = 0, intptr_t value = 0, void* ptr = nullptr, float opt = 0.f) { return m_effect->control(m_effect, opcode, index, value, ptr, opt); }
+    void changeProgram(int index) {
+        t_byHost = true;
+        call(VST_EFFECT_OPCODE_PROGRAM_SET_BEGIN);
+        call(VST_EFFECT_OPCODE_SET_PROGRAM, 0, index);
+        call(VST_EFFECT_OPCODE_PROGRAM_SET_END);
+        t_byHost = false;
+    }
     void resume() { call(VST_EFFECT_OPCODE_SUSPEND_RESUME, 0, 1); call(VST_EFFECT_OPCODE_PROCESS_BEGIN); }
     void suspend() { call(VST_EFFECT_OPCODE_PROCESS_END); call(VST_EFFECT_OPCODE_SUSPEND_RESUME, 0, 0); }
     bool held(unsigned id) const { return std::find(m_held.begin(), m_held.end(), id) != m_held.end(); }
@@ -514,6 +548,7 @@ private:
     std::vector<std::vector<float>> m_in, m_out;
     std::vector<float*> m_inputs, m_outputs;
     std::vector<float> m_defaults;
+    QStringList m_programs;         // main thread
     Events m_events;
     std::array<vst_event_midi_t, kMaxEvents> m_midi {};
     int m_midiCount = 0;
