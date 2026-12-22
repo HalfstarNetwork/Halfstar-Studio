@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarFeel",
+    "FriendlyName": "Feel",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "The timing and the accents of a record, of a loop or of another track, given to your notes: hats that swing like a sample, a snare that drags. Heard while you choose, all the way or halfway.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "clock",
+    "Provides": [
+        "tool:feel"
+    ]
+}

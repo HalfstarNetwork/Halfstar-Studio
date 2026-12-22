@@ -28,6 +28,7 @@ set(HALFSTAR_SOURCES
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
     tests/SoundBankSelfTest.cpp
+    tests/SplitSelfTest.cpp
     tests/BrowserSelfTest.cpp
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
@@ -37,6 +38,8 @@ set(HALFSTAR_SOURCES
     tests/ChordsSelfTest.cpp
     tests/SessionSelfTest.cpp
     tests/SongSelfTest.cpp
+    tests/FeelSelfTest.cpp
+    tests/TransitionSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp

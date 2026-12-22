@@ -129,6 +129,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- Transitions (Arrangement): a rising noise or tone, a fall, an impact, or the reversed echo of a track, made to the exact length, in the key and the tempo of the song. Before one chorus, or all of them at once
+- Feel (Sequencer, or *Sound › Play my notes like it* on an audio clip): your notes take the timing and the accents of a swing, of another track or of a record, all the way or halfway, heard while you choose. A feel can be kept for other songs
+- Sequencer, *Row tools*: *Spread evenly* (3 hits in 8 steps, 5 in 16…: Euclidean rhythms) and *Fill at the end* (sixteenth notes, a roll, faster and faster, or by chance)
+- Split a sound (*Sound* menu of an audio clip): its drums on one track and its notes on another, its bass alone, a voice in the middle of a song, or the middle and the sides. It works in the background, and the parts put together are the original
 - Audio to Notes plugin: hum a melody or play a bass and get its notes, beatbox and get a kick, a snare and a hi-hat (Sound menu of audio clips)
 - Plugins can add entries to the Sound menu of audio clips
 - Missing sounds: a project looks for the ones that moved when it opens, and says which are nowhere; search for them in a folder (File › Find missing sounds)
@@ -169,6 +173,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - With a full disk, a small project could be replaced by the beginning of itself, without a word. Projects, presets, effect chains, MIDI files, scores and lyrics are now written whole or not at all, and an autosave that fails is said
+- *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
+- Sequencer: *Fill every…* put a second hit on steps that are a little late or early
 - The application rests when nothing moves: the window was drawn again all the time, even with nothing playing
 - Songs use much less of the processor: the Limiter, the Compressor, Halfstar Synth, 808 and Acoustic do the same work in about half the time, and exports are faster
 - Reduced to the taskbar, the application updates its meters and knobs six times less often
