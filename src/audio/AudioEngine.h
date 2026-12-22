@@ -112,6 +112,7 @@ public:
     void stopPreview();
     // Plays a note with an instrument that is on no track (Browser presets)
     void previewInstrument(InstrumentType type, const std::vector<float>& params, int key);
+    void previewBank(const QString& path);      // the first preset of a SoundFont or an SFZ file, read in the background
 
     // Call (main thread) after any project change:
     // loads samples, prepares audio clips, creates/destroys plugins.
@@ -367,7 +368,15 @@ private:
     std::atomic<float> m_previewVolume { 0.8f };
     std::atomic<unsigned> m_previewAsked { 0 };
     QThreadPool m_previewJobs;              // the stretching of loops, away from the interface
-    struct InstrumentPreview { std::unique_ptr<PluginInstance> plugin; int key = 60; int samples = 0; bool started = false; };
+    struct InstrumentPreview {
+        InstrumentPreview() { events.reserve(8); }
+        std::unique_ptr<PluginInstance> plugin;
+        std::unique_ptr<Instrument> instrument;     // or this one, with the settings of the track
+        Track track;
+        std::array<int, 4> keys { 60, -1, -1, -1 }; // one after the other: a kit lets several drums be heard
+        int samples = 0;
+        std::vector<NoteEvent> events;
+    };
     std::unique_ptr<InstrumentPreview> m_instrumentPreview;
     void renderInstrumentPreview(int n);
 

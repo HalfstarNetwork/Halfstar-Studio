@@ -302,6 +302,15 @@ Rectangle {
                     font.pointSize: Theme.fontSize
                 }
             }
+            Text {
+                visible: browser.more
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 10
+                wrapMode: Text.WordWrap
+                text: "There are more: add a word to the search."
+                color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1
+            }
             RowLayout {
                 Layout.fillWidth: true
                 Layout.leftMargin: 10
@@ -359,11 +368,22 @@ Rectangle {
                 clip: true
                 model: browser.instruments
                 currentIndex: -1
-                function listen(i) { const p = browser.instruments[i]; if (p) browser.previewInstrument(p.kind, p.name) }
+                function listen(i) { const p = browser.instruments[i]; if (p && p.file) browser.previewFile(p.file); else if (p) browser.previewInstrument(p.kind, p.name) }
+                function add(p) { if (p && p.file) browser.addFile(p.file, false); else if (p) browser.addInstrument(p.kind, p.name) }
                 function focusFirst() { forceActiveFocus(); if (count > 0) { currentIndex = 0; listen(0) } }
                 Keys.onDownPressed: if (currentIndex < count - 1) { currentIndex++; listen(currentIndex) }
                 Keys.onUpPressed: if (currentIndex > 0) { currentIndex--; listen(currentIndex) }
-                Keys.onReturnPressed: { const p = browser.instruments[currentIndex]; if (p) browser.addInstrument(p.kind, p.name) }
+                Keys.onReturnPressed: add(browser.instruments[currentIndex])
+                Keys.onEscapePressed: browser.stop()
+                HMenu {
+                    id: ownMenu
+                    property var preset: ({})
+                    HMenuItem { text: "Use on the selected track"; onTriggered: browser.addFile(ownMenu.preset.file, true) }
+                    HMenuItem { text: "Add as a new track"; onTriggered: browser.addFile(ownMenu.preset.file, false) }
+                    HMenuSeparator {}
+                    HMenuItem { text: "Show in its folder"; onTriggered: browser.showFile(ownMenu.preset.file) }
+                    HMenuItem { text: "Delete…"; onTriggered: browser.deleteOwnInstrument(ownMenu.preset.file) }
+                }
                 section.property: "type"
                 section.delegate: Text {
                     required property string section
@@ -393,7 +413,7 @@ Rectangle {
                             color: pr.modelData.color
                             Icon { anchors.centerIn: parent; name: pr.modelData.icon; size: 14; color: "#ffffff" }
                         }
-                        Text { id: prName; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.name; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
+                        Text { id: prName; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.name; width: Math.min(implicitWidth, pr.width - 74); elide: Text.ElideRight; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(0, pr.width - x - 46)
@@ -409,20 +429,25 @@ Rectangle {
                         Drag.active: prArea.drag.active
                         Drag.dragType: Drag.Automatic
                         Drag.supportedActions: Qt.CopyAction
-                        Drag.mimeData: ({ "application/x-halfstar-instrument": "preset:" + pr.modelData.kind + "|" + pr.modelData.name })
-                        Drag.keys: ["application/x-halfstar-instrument"]
+                        Drag.mimeData: pr.modelData.file ? ({ "text/uri-list": pr.modelData.url }) : ({ "application/x-halfstar-instrument": "preset:" + pr.modelData.kind + "|" + pr.modelData.name })
+                        Drag.keys: [pr.modelData.file ? "text/uri-list" : "application/x-halfstar-instrument"]
                     }
                     MouseArea {
                         id: prArea
                         anchors.fill: parent
                         drag.target: prDrag
-                        onClicked: { presets.forceActiveFocus(); presets.currentIndex = pr.index; presets.listen(pr.index) }
-                        onDoubleClicked: browser.addInstrument(pr.modelData.kind, pr.modelData.name)
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: (m) => {
+                            presets.forceActiveFocus(); presets.currentIndex = pr.index
+                            if (m.button === Qt.LeftButton) presets.listen(pr.index)
+                            else if (pr.modelData.file) { ownMenu.preset = pr.modelData; ownMenu.popup() }
+                        }
+                        onDoubleClicked: (m) => { if (m.button === Qt.LeftButton) presets.add(pr.modelData) }
                     }
                     Star {
                         anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
                         on: pr.modelData.favorite; rowHovered: prHover.hovered
-                        onClicked: browser.toggleInstrumentFavorite(pr.modelData.kind, pr.modelData.name)
+                        onClicked: pr.modelData.file ? browser.toggleFileFavorite(pr.modelData.file) : browser.toggleInstrumentFavorite(pr.modelData.kind, pr.modelData.name)
                     }
                 }
                 Text {

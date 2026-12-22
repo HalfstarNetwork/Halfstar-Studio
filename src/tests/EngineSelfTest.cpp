@@ -1472,7 +1472,7 @@ int runEngineSelfTest() {
             c.points = { { 0, 0.1f }, { TICKS_PER_BAR, 0.1f } };
             p.clips.push_back(c);
         }
-        const float rest = t.volume;
+        const float rest = p.track(voice)->volume;     // undo and redo made new tracks
         b.start();
         b.listen(24000);
         mixes.next();
@@ -1480,7 +1480,7 @@ int runEngineSelfTest() {
         mixes.next();
         b.listen(24000);
         b.app.engine().stop();
-        b.check(p.mix == two && std::abs(t.volume - rest) < 1e-5f, "changed while the song plays, a mix keeps its faders and not what moves them");
+        b.check(p.mix == two && std::abs(p.track(voice)->volume - rest) < 1e-5f, "changed while the song plays, a mix keeps its faders and not what moves them");
         { auto g = p.lock(); std::erase_if(p.clips, [](const Clip& c) { return c.type == ClipType::Automation; }); }
         // Tracks that move, come and go
         {

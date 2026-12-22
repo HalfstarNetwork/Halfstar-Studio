@@ -3,9 +3,10 @@
 //
 // Both kinds of file become the same thing: a list of presets, and for the one that is chosen, zones.
 // A zone plays a recording for some keys and velocities, with its own tuning, loop, envelope and filter.
-// Read on the main thread; the instrument that plays them is in SoundBankInstrument.h.
+// Read on any thread but the one of the sound; the instrument that plays them is in SoundBankInstrument.h.
 #include <QString>
 #include <QStringList>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -70,6 +71,8 @@ bool isBank(const QString& path);       // by the name of the file
 QStringList presets(const QString& path, QString* error = nullptr);
 // Reads a preset with its recordings. Kept as long as somebody uses it
 PresetPtr load(const QString& path, int preset, QString* error = nullptr);
+// Keys that let a preset be heard: the middle of the keyboard, or the first four drums of a kit. -1: none
+std::array<int, 4> keysToTry(const Preset& preset);
 // The other files that an SFZ file needs
 QStringList filesOf(const QString& path);
 

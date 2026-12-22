@@ -48,6 +48,9 @@ int addLayer(int trackId, InstrumentType type);
 void setNotesFrom(int trackId, int from);
 void showLayerMenu(int trackId, const QPoint& globalPos);
 void moveTrack(int trackId, int beforeId);   // 0 = at the end
+// Tracks kept for other songs (core/TrackFiles.h)
+void saveTrack(int trackId);
+int addSavedTrack(const QString& name);
 // Fills a menu with "add track" entries (sampler, 808, synth, audio, bus...)
 void fillAddTrackMenu(QMenu* menu);
 // Context menu of a track (rename, color, duplicate, delete, generators...)

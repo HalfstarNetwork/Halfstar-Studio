@@ -1,10 +1,12 @@
 #include "ProjectFilesSelfTest.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/Modulation.h"
 #include "core/ProjectFiles.h"
 #include "core/SongTags.h"
 #include "core/ProjectStore.h"
 #include "core/SongPicture.h"
+#include "core/TrackFiles.h"
 
 #include <QDir>
 #include <QFile>
@@ -12,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 
 namespace halfstar {
 
@@ -92,6 +95,68 @@ int runProjectFilesSelfTest() {
     check(!Extensions::get().projectTemplate(id), "a deleted template leaves the list");
     check(!files::trashTemplate(QStringLiteral("user:") + root + QStringLiteral("/New/x.hstudio"), &err) && QDir(root + QStringLiteral("/New")).exists(), "only templates can be deleted as templates");
     if (!made.isEmpty()) QDir(QFileInfo(made).absolutePath()).removeRecursively();
+
+    // A track kept for other songs, with all that makes its sound
+    {
+        const QString kept = QStringLiteral("Selftest track");
+        QDir(trackfiles::folder() + QLatin1Char('/') + kept).removeRecursively();
+        const auto effect = [](Project& s, EffectType type) { EffectSlot e; e.uid = s.newId(); e.type = type; e.params = defaultValues(effectParams(type)); return e; };
+        const QString sound = root + QStringLiteral("/kept.wav");
+        const std::vector<float> wave(4800, 0.5f);
+        SampleCache::writeWav(sound, wave.data(), wave.data(), 4800, 48000);
+        Project s;
+        s.tracks.clear();
+        const int first = s.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Unrelated")).id;
+        const int keys = s.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Keys")).id;
+        const int layer = s.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Pad")).id;
+        const int room = s.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Room")).id;
+        const int part = s.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Drums")).id;
+        s.addNoteClip(keys, 0, TICKS_PER_BAR);
+        s.track(part)->group = true;
+        s.track(first)->output = part;
+        s.track(keys)->samplePath = sound;
+        s.track(keys)->sends = { { room, 0.4f } };
+        s.track(keys)->muted = true;
+        s.track(layer)->notesFrom = keys;
+        s.track(room)->effects = { effect(s, EffectType::Reverb) };
+        const size_t side = size_t(sidechainParam(EffectType::Compressor));
+        s.track(layer)->effects = { effect(s, EffectType::Compressor) };
+        s.track(layer)->effects[0].params[side] = float(s.trackNumber(keys));
+        s.track(keys)->effects = { effect(s, EffectType::Compressor) };
+        s.track(keys)->effects[0].params[side] = float(s.trackNumber(first));
+        const int uid = s.track(layer)->effects[0].uid;
+        modulation::addLfo(s, QStringLiteral("fx/%1/%2/0").arg(layer).arg(uid));
+        modulation::addLfo(s, QStringLiteral("tr/%1/vol").arg(first));
+        const QJsonObject untouched = s.toJson();
+        check(trackfiles::save(s, keys, kept, &err) && trackfiles::exists(kept) && trackfiles::list().contains(kept) && s.toJson() == untouched, "keep a track for other songs");
+        QFile::remove(sound);
+        Project file, song;
+        song.tracks.clear();
+        song.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("keys"));
+        const int own = song.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("room")).id;
+        const size_t before = song.tracks.size();
+        check(trackfiles::load(kept, file, &err) && file.tracks.size() == 3 && file.clips.empty() && file.lfos.size() == 1, "with its layers and its buses, and nothing else");
+        const int added = trackfiles::add(song, file);
+        const Track* t = song.track(added);
+        const Track* pad = song.tracks.size() == before + 2 ? &song.tracks.back() : nullptr;
+        check(t && pad && t->name == QStringLiteral("Keys 2") && !t->muted && QFile::exists(t->samplePath) && pad->notesFrom == added, "added to a song, with its sound and its layer");
+        check(t && t->sends.size() == 1 && t->sends[0].target == own && t->sends[0].level == 0.4f, "sent to the bus the song already has");
+        check(t && pad && int(pad->effects[0].params[side]) == song.trackNumber(added) && t->effects[0].params[side] == 0, "a sidechain finds its track, or none");
+        check(pad && song.lfos.size() == 1 && resolveParam(song, song.lfos[0].param).valid() && song.lfos[0].param.startsWith(QStringLiteral("fx/%1/").arg(pad->id)), "its LFOs move the settings of the copy");
+        Project empty;
+        empty.tracks.clear();
+        trackfiles::add(empty, file);
+        trackfiles::add(empty, file);
+        check(empty.tracks.size() == 5 && empty.track(empty.tracks[0].sends[0].target)->effects.size() == 1, "a bus that is not there comes with it, once");
+        std::set<int> ids;
+        bool alone = true;
+        for (const Track& x : empty.tracks) { alone &= ids.insert(x.id).second; for (const auto& e : x.effects) alone &= ids.insert(e.uid).second; }
+        check(alone, "every copy has its own ids");
+        Project group;
+        trackfiles::only(s, part, group);
+        check(group.tracks.size() == 2 && group.track(first)->output == part, "a group is kept with its tracks");
+        QDir(trackfiles::folder() + QLatin1Char('/') + kept).removeRecursively();
+    }
 
     // What players show, in the exported files: the sound does not change
     {
