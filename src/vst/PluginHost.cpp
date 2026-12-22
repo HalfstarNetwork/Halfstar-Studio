@@ -320,13 +320,15 @@ public:
             }
             events.addEvent(ev);
         }
-        context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
+        context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid | ProcessContext::kBarPositionValid | ProcessContext::kTimeSigValid |
                         (t.playing ? ProcessContext::kPlaying : 0);
         context.sampleRate = m_sr;
         context.tempo = t.bpm;
         context.projectTimeMusic = t.ppqPosition;
-        context.timeSigNumerator = 4;
-        context.timeSigDenominator = 4;
+        const double bar = 4.0 * t.beats / t.unit;
+        context.barPositionMusic = std::floor(t.ppqPosition / bar) * bar;
+        context.timeSigNumerator = t.beats;
+        context.timeSigDenominator = t.unit;
 
         int done = 0;
         while (done < n) {

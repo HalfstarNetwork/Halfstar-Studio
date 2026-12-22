@@ -54,6 +54,10 @@ int runScoreSelfTest() {
         const auto whole = split(0, 384, false, none), off = split(48, 144, false, none), across = split(144, 240, false, none);
         check(whole.size() == 1 && whole[0].value == Value { 1, 0, false }, "a whole note");
         check(off.size() == 1 && off[0].value == Value { 4, 0, false }, "an off-beat quarter stays one note");
+        const TimeSignature waltz { 3, 4 }, sway { 6, 8 };
+        const auto half = split(0, 192, false, none, waltz), silence = split(0, 288, true, none, waltz), two = split(0, 288, false, none, sway), dotted = split(144, 288, false, none, sway);
+        check(half.size() == 1 && silence.size() == 1 && silence[0].fullBar == 288, "3/4: a half note, a bar of rest");
+        check(two.size() == 1 && two[0].value == Value { 2, 1, false } && dotted.size() == 1 && dotted[0].value == Value { 4, 1, false }, "6/8: two beats of three eighths");
         check(across.size() == 2 && across[0].value == Value { 8, 0, false }, "over the middle of the bar: tied, so that it can be counted");
     }
 
@@ -77,8 +81,8 @@ int runScoreSelfTest() {
     const auto note = [](int start, int length, int key, float v = 0.8f) { Note n; n.start = start; n.length = length; n.key = key; n.velocity = v; return n; };
 
     // The first voice fills its bar; the second one has no rests of its own, but never overlaps itself
-    const auto fills = [](const Bar& bar, int number) {
-        const int begin = number * TICKS_PER_BAR, end = begin + TICKS_PER_BAR;
+    const auto fills = [](const Bar& bar, int number, int length = TICKS_PER_BAR) {
+        const int begin = number * length, end = begin + length;
         int at = begin;
         for (const auto& e : bar.voices[0].events) { if (e.tick != at) return false; at = e.end(); }
         if (at != end) return false;
@@ -115,7 +119,9 @@ int runScoreSelfTest() {
         const auto random = [&](int n) { seed = seed * 1664525u + 1013904223u; return int((seed >> 8) % unsigned(n)); };
         bool full = true, back = true;
         const QString file = QDir::temp().filePath(QStringLiteral("halfstar-selftest.musicxml"));
-        for (int round = 0; round < 60; ++round) {
+        for (int round = 0; round < 120; ++round) {
+            static const TimeSignature meters[] = { { 4, 4 }, { 3, 4 }, { 6, 8 }, { 7, 8 }, { 5, 4 }, { 12, 8 }, { 2, 4 }, { 5, 8 } };
+            const TimeSignature meter = round < 60 ? meters[0] : meters[round / 2 % 8];
             std::vector<Note> notes;
             const bool played = round % 2;       // as played, off the grid
             for (int i = 0; i < 40; ++i) {
@@ -123,16 +129,17 @@ int runScoreSelfTest() {
                 notes.push_back(note(start, std::min(4 * 384 - start, played ? 5 + random(400) : (1 + random(12)) * 24), 36 + random(60)));
             }
             NoteTrack t { QStringLiteral("Any"), notes };
-            const Score s = fromNotes({ t }, 100);
+            const Score s = fromNotes({ t }, 100, meter);
             for (const auto& staff : s.parts[0].staves)
                 for (size_t b = 0; b < staff.bars.size(); ++b)
-                    full &= fills(staff.bars[b], int(b));
+                    full &= fills(staff.bars[b], int(b), meter.barTicks());
             Engraver e;
             e.lay(s, { QStringLiteral("Any"), {}, {} });
             QString error;
             std::vector<NoteTrack> read;
             double bpm = 0;
-            back &= writeXml(file, s, QStringLiteral("A & B"), {}, &error) && readXml(file, read, &bpm, &error) && read.size() == 1 && bpm == 100;
+            TimeSignature counted { 0, 0 };
+            back &= writeXml(file, s, QStringLiteral("A & B"), {}, &error) && readXml(file, read, &bpm, &error, &counted) && read.size() == 1 && bpm == 100 && counted == meter;
             // What was written, heads joined by ties
             std::multiset<std::pair<int, int>> written, got;
             for (const auto& staff : s.parts[0].staves) for (const auto& b : staff.bars) for (const auto& v : b.voices) for (const auto& ev : v.events) for (const auto& h : ev.heads) if (!h.tieIn) written.insert({ ev.tick, h.key });

@@ -22,7 +22,7 @@ struct SectionClip {
     bool shows(const Note& n) const { return n.start < period && viewOf(n.start) < to; }
 };
 
-inline int length(const Project& p) { return std::max(TICKS_PER_BAR, p.loopEnd - p.loopStart); }
+inline int length(const Project& p) { return std::max(p.meter.barTicks(), p.loopEnd - p.loopStart); }
 
 // Every note clip of a track inside the section, in time order
 std::vector<SectionClip> clips(const Project& p, int track);
@@ -47,6 +47,9 @@ int barsToMeet(const Project& p);
 // A section of this many bars from the same start. The clips that filled it go on repeating to the
 // new end, unless another clip is in the way
 void extend(Project& p, int bars);
+
+// 3/4, 6/8... The section keeps its bars, and what is empty follows; notes stay where they are
+void setMeter(Project& p, TimeSignature meter);
 
 // "Bar 1" or "Bars 1 – 4"
 QString text(const Project& p);

@@ -127,4 +127,8 @@ private:
     qint64 m_lastAutosave = 0;
 };
 
+// Of the song being edited, for the editors
+inline TimeSignature meter() { return App::get().project().meter; }
+inline int barTicks() { return meter().barTicks(); }
+
 } // namespace halfstar

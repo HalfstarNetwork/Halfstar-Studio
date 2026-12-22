@@ -116,8 +116,8 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                 number("fifths", s.fifths);
                 x.writeEndElement();
                 x.writeStartElement("time");
-                number("beats", 4);
-                number("beat-type", 4);
+                number("beats", s.meter.beats);
+                number("beat-type", s.meter.unit);
                 x.writeEndElement();
                 number("staves", int(part.staves.size()));
                 for (size_t k = 0; k < part.staves.size(); ++k) {
@@ -145,7 +145,7 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                     x.writeEndElement();
                 }
             }
-            const int begin = b * TICKS_PER_BAR;
+            const int begin = b * s.barTicks();
             int at = begin;
             const auto go = [&](int to) {
                 if (to == at) return;
@@ -161,7 +161,7 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                         writeEvent(x, e, s, part.staves[k], int(k) * 4 + v + 1, int(k) + 1, part.staves[k].clef == Clef::Percussion);
                         at = e.end();
                     }
-            go(begin + TICKS_PER_BAR);
+            go(begin + s.barTicks());
             x.writeEndElement();
         }
         x.writeEndElement();
@@ -172,7 +172,7 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
     return true;
 }
 
-bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, QString* error) {
+bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, QString* error, TimeSignature* meter) {
     const auto fail = [&](const QString& what) { if (error) *error = what; return false; };
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return fail(file.errorString());
@@ -208,6 +208,15 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                 if (x.name() == QLatin1String("attributes")) {
                     while (x.readNextStartElement()) {
                         if (x.name() == QLatin1String("divisions")) divisions = std::max(1e-6, x.readElementText().toDouble());
+                        else if (x.name() == QLatin1String("time")) {
+                            TimeSignature found { 0, 0 };
+                            while (x.readNextStartElement()) {
+                                if (x.name() == QLatin1String("beats")) found.beats = x.readElementText().toInt();
+                                else if (x.name() == QLatin1String("beat-type")) found.unit = x.readElementText().toInt();
+                                else x.skipCurrentElement();
+                            }
+                            if (meter && !meter->valid() && found.valid()) *meter = found;     // the first one
+                        }
                         else x.skipCurrentElement();
                     }
                 } else if (x.name() == QLatin1String("backup") || x.name() == QLatin1String("forward")) {
@@ -258,8 +267,11 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                     if (!rest) {
                         const int letter = int(QStringLiteral("CDEFGAB").indexOf(step.toUpper()));
                         const int key = unpitched ? percussion(step, octave) : std::clamp(soundOf((octave + 1) * 7 + std::max(0, letter), int(std::lround(alter))), 0, 127);
-                        const auto it = held.find({ key, voice });
-                        if (tieStop && it != held.end() && std::abs(track.notes[it->second].start + track.notes[it->second].length - chordStart) < 3) {
+                        const auto endsHere = [&](const auto& h) { return h.first.first == key && std::abs(track.notes[h.second].start + track.notes[h.second].length - chordStart) < 3; };
+                        auto it = held.find({ key, voice });
+                        // From one bar to the next, a note may go to another voice
+                        if (tieStop && (it == held.end() || !endsHere(*it))) it = std::find_if(held.begin(), held.end(), endsHere);
+                        if (tieStop && it != held.end()) {
                             track.notes[it->second].length += int(std::lround(duration));
                         } else if (duration > 0) {
                             Note note;
@@ -286,17 +298,18 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
     return true;
 }
 
-Score fromNotes(const std::vector<NoteTrack>& tracks, double bpm) {
+Score fromNotes(const std::vector<NoteTrack>& tracks, double bpm, const TimeSignature& meter) {
     Project p;
     p.clear();
     p.bpm = bpm;
+    p.meter = meter;
     std::vector<int> ids;
-    int end = TICKS_PER_BAR;
+    int end = p.meter.barTicks();
     for (const NoteTrack& t : tracks) for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
-    const int bars = (end + TICKS_PER_BAR - 1) / TICKS_PER_BAR;
+    const int bars = p.meter.roundUp(end) / p.meter.barTicks();
     for (const NoteTrack& t : tracks) {
         const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, t.name).id;
-        p.pattern(p.addNoteClip(id, 0, bars * TICKS_PER_BAR, bars * TICKS_PER_BAR).patternId)->notes = t.notes;
+        p.pattern(p.addNoteClip(id, 0, bars * p.meter.barTicks(), bars * p.meter.barTicks()).patternId)->notes = t.notes;
         ids.push_back(id);
     }
     return read(p, ids, 0, bars, {});

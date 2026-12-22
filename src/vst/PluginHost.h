@@ -24,6 +24,7 @@ struct TransportInfo {
     double ppqPosition = 0.0;  // position in beats (quarter notes)
     bool playing = false;
     bool offline = false;      // an export
+    int beats = 4, unit = 4;   // 4/4
 };
 
 class PluginInstance {

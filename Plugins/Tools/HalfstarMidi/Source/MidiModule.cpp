@@ -86,9 +86,9 @@ static void importSong() {
             const QString name = t.name.trimmed().isEmpty() ? QFileInfo(path).completeBaseName() : t.name.trimmed();
             Track& track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, name.left(24));
             track.params = defaultValues(instrumentParams(InstrumentType::Synth));
-            int end = TICKS_PER_BAR;
+            int end = barTicks();
             for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
-            end = (end + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR;
+            end = meter().roundUp(end);
             const int pattern = p.addNoteClip(track.id, 0, end).patternId;
             p.pattern(pattern)->notes = t.notes;
         }

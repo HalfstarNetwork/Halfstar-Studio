@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Time signatures: 3/4, 6/8, 5/4, 7/8 and others, next to the tempo. The editors, the metronome, the count-in, the grooves, Songwriter, the Score and the plugins count with them
 - Rooms: a convolution reverb. Thirteen places (vocal booth, bedroom, studio, club, concert hall, church, plate, spring, reversed, gated…) whose size, walls and distance can be changed; it steps back while the sound plays (Duck); eleven presets; its graph shows how the sound dies
 - Plugin Kit: convolution without latency, a graph for reverbs, and `ctx.offline` for exports
 - Piano roll: drag the left edge of a note, Ctrl+drag to copy, Alt to leave the grid, Shift+S to split at the playhead, Shift+J to join, Shift+M to mute
@@ -79,6 +80,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A recording, an export or a frozen track that does not fit on the disk is reported, instead of leaving a damaged file
 - Recordings begin and end without a click
 - Delay: after a change of tempo, the echoes stopped a few samples away from their place
+- MusicXML: a note tied over a bar line stays one note when it changes voice
 - A bus could be dragged into a group that already went through it, so that the sound went round in circles
 - Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
 - Piano roll: notes pasted in another clip land at the same place as in the first one

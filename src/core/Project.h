@@ -24,7 +24,22 @@ namespace halfstar {
 
 constexpr int PPQ = 96;                       // ticks per beat (quarter note)
 constexpr int TICKS_PER_STEP = PPQ / 4;       // one step = sixteenth note
-constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar
+constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar; those of the song: Project::meter
+
+// How the song counts: 4/4, 3/4, 6/8...
+struct TimeSignature {
+    int beats = 4;
+    int unit = 4;               // what a beat is: 4 a quarter note, 8 an eighth note
+    int beatTicks() const { return PPQ * 4 / unit; }
+    int barTicks() const { return beats * beatTicks(); }
+    // 6/8, 9/8 and 12/8 are felt as beats of three eighth notes
+    int pulseTicks() const { return unit == 8 && beats > 3 && beats % 3 == 0 ? 3 * beatTicks() : beatTicks(); }
+    int roundUp(int ticks) const { return (ticks + barTicks() - 1) / barTicks() * barTicks(); }
+    bool valid() const { return (unit == 4 || unit == 8) && beats >= 2 && beats <= 16; }
+    QString name() const { return QStringLiteral("%1/%2").arg(beats).arg(unit); }
+    bool operator==(const TimeSignature&) const = default;
+};
+
 constexpr int MASTER_ID = 0;                  // id of the master strip
 constexpr int NO_OUTPUT = -2;                 // output of a track that is not heard, and only drives sidechains
 constexpr int MAX_EFFECTS_PER_TRACK = 32;
@@ -188,6 +203,7 @@ public:
     QString notes;
     QDateTime createdAt = QDateTime::currentDateTime();
     double bpm = 120.0;
+    TimeSignature meter;
     int scaleRoot = 0;
     ScaleType scale = ScaleType::None;
     // Loop section: what the step sequencer shows, and what plays when looping

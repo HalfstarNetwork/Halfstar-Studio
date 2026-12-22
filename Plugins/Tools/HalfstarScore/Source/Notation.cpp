@@ -91,14 +91,17 @@ bool isPercussion(const Track& t) {
 // ---------------------------------------------------------------------------
 // Rhythm
 // ---------------------------------------------------------------------------
-std::vector<Piece> split(int from, int to, bool rest, const std::vector<bool>& triplets) {
+std::vector<Piece> split(int from, int to, bool rest, const std::vector<bool>& triplets, const TimeSignature& meter) {
+    const int barTicks = meter.barTicks(), pulse = meter.pulseTicks();
+    const bool four = meter == TimeSignature {}, sway = pulse == 3 * PPQ / 2;      // 6/8: beats of three eighths
     static constexpr Value kStraight[] = { { 1, 0 }, { 2, 1 }, { 2, 0 }, { 4, 1 }, { 4, 0 }, { 8, 1 }, { 8, 0 }, { 16, 1 }, { 16, 0 }, { 32, 0 } };
     static constexpr Value kTriplet[] = { { 4, 0, true }, { 8, 1, true }, { 8, 0, true }, { 16, 0, true } };
     const auto three = [&](int tick) { const size_t b = size_t(tick / PPQ); return b < triplets.size() && triplets[b]; };
     std::vector<Piece> out;
     for (int s = from; s < to;) {
-        const int bar = s % TICKS_PER_BAR, beat = bar % PPQ;
-        int room = std::min(to - s, TICKS_PER_BAR - bar);
+        const int bar = s % barTicks, beat = bar % PPQ, sung = bar % pulse;
+        int room = std::min(to - s, barTicks - bar);
+        if (rest && !four && bar == 0 && room == barTicks) { out.push_back({ s, { 1, 0 }, barTicks }); s += barTicks; continue; }
         const Value* pick = nullptr;
         if (three(s) && !(beat == 0 && room >= PPQ)) {
             room = std::min(room, PPQ - beat);
@@ -116,16 +119,26 @@ std::vector<Piece> split(int from, int to, bool rest, const std::vector<bool>& t
                 const int t = v.ticks();
                 if (t > room) continue;
                 bool ok;
-                if (beat == 0) ok = bar == 0 || (bar == 2 * PPQ && t <= 2 * PPQ) || t <= PPQ || (bar == PPQ && t <= 3 * PPQ && !rest);
+                if (sway) {
+                    if (sung == 0) ok = t <= pulse || t % pulse == 0;
+                    else if (sung % (PPQ / 2) == 0) ok = t <= pulse - sung;
+                    else ok = t <= PPQ / 2 - sung % (PPQ / 2);
+                    if (rest) ok &= t == pulse ? sung == 0 : !v.dots && sung % t == 0 && t <= PPQ;
+                    if (ok) { pick = &v; break; }
+                    continue;
+                }
+                if (!four && beat == 0) ok = bar == 0 || t <= PPQ || !rest;
+                else if (!four && beat == PPQ / 2) ok = t <= PPQ / 2 || (!rest && t == PPQ);
+                else if (beat == 0) ok = bar == 0 || (bar == 2 * PPQ && t <= 2 * PPQ) || t <= PPQ || (bar == PPQ && t <= 3 * PPQ && !rest);
                 else if (beat == PPQ / 2) ok = t <= PPQ / 2 || (!rest && t == PPQ && bar % (2 * PPQ) == PPQ / 2);     // across the beat, never across the middle
                 else if (beat % TICKS_PER_STEP == 0) ok = t <= PPQ - beat;
                 else ok = t <= TICKS_PER_STEP - beat % TICKS_PER_STEP;
-                if (rest) ok &= !v.dots && beat % std::min(t, PPQ) == 0 && (t < 2 * PPQ || bar % t == 0);
+                if (rest) ok &= !v.dots && beat % std::min(t, PPQ) == 0 && (t < 2 * PPQ || (four && bar % t == 0));
                 if (ok) { pick = &v; break; }
             }
             if (!pick) pick = &kStraight[9];
         }
-        out.push_back({ s, *pick });
+        out.push_back({ s, *pick, rest && four && pick->base == 1 ? barTicks : 0 });
         s += pick->ticks();
     }
     return out;
@@ -137,9 +150,11 @@ struct Sound { int start, end; Head head; };            // ticks of the score
 struct Chord { int start, end; std::vector<Head> heads; };
 
 // Which beats are counted in three: the notes there fall better on thirds than on quarters
-std::vector<bool> findTriplets(const std::vector<Sound>& sounds, int bars, int smallest) {
-    std::vector<double> straight(size_t(bars * 4), 0), three = straight;
-    std::vector<int> inside(size_t(bars * 4), 0);
+std::vector<bool> findTriplets(const std::vector<Sound>& sounds, int bars, int smallest, const TimeSignature& meter) {
+    const size_t beats = size_t(bars * meter.barTicks() / PPQ + 1);
+    std::vector<double> straight(beats, 0), three = straight;
+    std::vector<int> inside(beats, 0);
+    if (meter.unit != 4) return std::vector<bool>(beats, false);      // already counted in three, or in eighths
     const auto away = [](int t, int grid) { const int m = t % grid; return double(std::min(m, grid - m)); };
     const auto look = [&](int tick, double weight) {
         const size_t b = size_t(tick / PPQ);
@@ -188,49 +203,50 @@ std::array<std::vector<Chord>, 2> findVoices(const std::vector<Sound>& sounds) {
     return voices;
 }
 
-void beam(Voice& v, int& next) {
+void beam(Voice& v, int& next, int begin, const TimeSignature& meter) {
     // Under one beam: what is in the same beat; in the same half of the bar when all are plain eighths
     const auto wants = [](const Event& e) { return !e.rest() && e.value.base >= 8; };
     const auto group = [&](int unit, bool eighths) {
         for (size_t i = 0; i < v.events.size();) {
             size_t j = i;
-            const int part = v.events[i].tick / unit;
-            while (j < v.events.size() && v.events[j].beam < 0 && wants(v.events[j]) && v.events[j].tick / unit == part &&
+            const int part = (v.events[i].tick - begin) / unit;
+            while (j < v.events.size() && v.events[j].beam < 0 && wants(v.events[j]) && (v.events[j].tick - begin) / unit == part &&
                    (!eighths || v.events[j].value == Value { 8, 0, false })) ++j;
-            const bool whole = !eighths || (j - i == 4 && v.events[i].tick % unit == 0);
+            const bool whole = !eighths || (j - i == 4 && (v.events[i].tick - begin) % unit == 0);
             if (j - i >= 2 && whole) { for (size_t k = i; k < j; ++k) v.events[k].beam = next; ++next; }
             i = std::max(j, i + 1);
         }
     };
-    group(2 * PPQ, true);
-    group(PPQ, false);
+    if (meter == TimeSignature {}) group(2 * PPQ, true);
+    group(std::max(PPQ, meter.pulseTicks()), false);
 }
 
-Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smallest) {
+Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smallest, const TimeSignature& meter) {
+    const int barTicks = meter.barTicks();
     Staff staff;
     staff.clef = clef;
     staff.bars.resize(size_t(bars));
-    const auto triplets = findTriplets(sounds, bars, smallest);
+    const auto triplets = findTriplets(sounds, bars, smallest, meter);
     for (Sound& s : sounds) {
         s.start = snap(s.start, smallest, triplets);
-        s.end = std::max(s.start + (triplets[size_t(std::min(s.start / PPQ, bars * 4 - 1))] ? 16 : smallest), snap(s.end, smallest, triplets));
-        s.end = std::min(s.end, bars * TICKS_PER_BAR);
+        s.end = std::max(s.start + (triplets[std::min(size_t(s.start / PPQ), triplets.size() - 1)] ? 16 : smallest), snap(s.end, smallest, triplets));
+        s.end = std::min(s.end, bars * barTicks);
     }
-    std::erase_if(sounds, [&](const Sound& s) { return s.start >= bars * TICKS_PER_BAR; });
+    std::erase_if(sounds, [&](const Sound& s) { return s.start >= bars * barTicks; });
     const auto voices = findVoices(sounds);
     int nextBeam = 0;
     for (size_t v = 0; v < 2; ++v) {
         int at = 0;
         const auto put = [&](int from, int to, const std::vector<Head>& heads) {
-            const auto pieces = split(from, to, heads.empty(), triplets);
+            const auto pieces = split(from, to, heads.empty(), triplets, meter);
             for (size_t i = 0; i < pieces.size(); ++i) {
                 Event e;
                 e.tick = pieces[i].tick;
                 e.value = pieces[i].value;
                 e.heads = heads;
                 for (Head& h : e.heads) { h.tieIn = i > 0; h.tieOut = i + 1 < pieces.size(); }
-                e.fullBar = heads.empty() && e.value.base == 1;
-                staff.bars[size_t(e.tick / TICKS_PER_BAR)].voices[v].events.push_back(e);
+                e.fullBar = pieces[i].fullBar;
+                staff.bars[size_t(e.tick / barTicks)].voices[v].events.push_back(e);
             }
         };
         for (const Chord& c : voices[v]) {
@@ -238,10 +254,11 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
             put(c.start, c.end, c.heads);
             at = c.end;
         }
-        if (at < bars * TICKS_PER_BAR) put(at, bars * TICKS_PER_BAR, {});
+        if (at < bars * barTicks) put(at, bars * barTicks, {});
     }
     int dynamic = 0;
-    for (Bar& b : staff.bars) {
+    for (size_t number = 0; number < staff.bars.size(); ++number) {
+        Bar& b = staff.bars[number];
         const auto notes = [](const Voice& v) { int n = 0; double sum = 0; for (const Event& e : v.events) for (const Head& h : e.heads) { sum += h.line; ++n; } return n ? sum / n : -1e9; };
         const double first = notes(b.voices[0]), second = notes(b.voices[1]);
         // Alone in its bar, a voice is written as if there were no other
@@ -253,7 +270,7 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
             // its rests would only be in the way of the other voice
             std::erase_if(b.voices[1].events, [](const Event& e) { return e.rest(); });
         }
-        for (Voice& v : b.voices) beam(v, nextBeam);
+        for (Voice& v : b.voices) beam(v, nextBeam, int(number) * barTicks, meter);
 
         // Accidentals last until the end of the bar, on their line
         if (clef != Clef::Percussion) {
@@ -292,7 +309,8 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
     score.bars = std::max(1, bars);
     score.fifths = keySignature(p.scaleRoot, p.scale);
     score.bpm = p.bpm;
-    const int end = start + score.bars * TICKS_PER_BAR;
+    score.meter = p.meter;
+    const int end = start + score.bars * score.barTicks();
     for (const int id : tracks) {
         const Track* t = p.track(id);
         if (!t || !t->isInstrument()) continue;
@@ -330,11 +348,12 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
             }
             // A drum has no length: it is written up to the next one, or to the end of its beat
             for (Sound& s : sounds) {
-                int next = (s.start / PPQ + 1) * PPQ;
+                const int bar = s.start / score.barTicks() * score.barTicks(), beat = p.meter.beatTicks();
+                int next = bar + ((s.start - bar) / beat + 1) * beat;
                 for (const Sound& o : sounds) if (o.start > s.start + 6) next = std::min(next, o.start);
                 s.end = next;
             }
-            part.staves.push_back(write(sounds, Clef::Percussion, score.bars, 0, options.smallest));
+            part.staves.push_back(write(sounds, Clef::Percussion, score.bars, 0, options.smallest, p.meter));
             score.parts.push_back(std::move(part));
             continue;
         }
@@ -358,7 +377,7 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
                 s.head.line = spell(s.head.key, score.fifths).diatonic - bottomLine(clefs[i]);
                 own.push_back(s);
             }
-            part.staves.push_back(write(own, clefs[i], score.bars, score.fifths, options.smallest));
+            part.staves.push_back(write(own, clefs[i], score.bars, score.fifths, options.smallest, p.meter));
         }
         if (part.staves.size() == 2) {
             // One dynamic for both hands

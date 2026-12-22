@@ -167,7 +167,7 @@ void InstrumentController::slicesToLoop() {
         p->notes = sampling::sliceNotes(c->slicePoints, seconds, bpm, root);
         int end = 0;
         for (const Note& note : p->notes) end = std::max(end, note.start + note.length);
-        p->length = std::max(p->length, (end + TICKS_PER_BAR - TICKS_PER_STEP / 2) / TICKS_PER_BAR * TICKS_PER_BAR);
+        p->length = std::max(p->length, meter().roundUp(end - TICKS_PER_STEP / 2 + 1));
     }
     emit a.notesChanged(0);
     a.commit(QStringLiteral("Slices to clip"));
