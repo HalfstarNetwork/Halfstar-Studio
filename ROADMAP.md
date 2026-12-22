@@ -337,17 +337,17 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 # Notes that play themselves — the `feat/note-effects` branch
 
-## Chapter 1 — Note effects (taken by `feat/note-effects`)
+## Chapter 1 — Note effects
 
 Effects that change the notes before the instrument hears them, while the song plays. The notes of
 the clip stay as they were written.
 
-- [ ] A chain of note effects on every instrument track, saved with the project, undone, shared in sessions
-- [ ] Any plugin can add one; their settings are automated and moved by LFOs, macros and controllers like the others
-- [ ] Arpeggiator, Chord, Scale, Note echo, Velocity, Humanize
-- [ ] Heard while playing a keyboard, in exports, in frozen tracks and in the Live tab
-- [ ] Write what they play into the clip
-- [ ] `--selftest-notefx`, run by CI
+- [x] A chain of note effects on every instrument track, saved with the project, undone, shared in sessions
+- [x] Any plugin can add one; their settings are automated and moved by LFOs, macros and controllers like the others
+- [x] Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize, Key range
+- [x] Heard while playing a keyboard, in exports, in frozen tracks and in the Live tab
+- [x] Write what they play into the clip
+- [x] `--selftest-notefx`, run by CI
 
 ## Chapter 2 — Meters
 
