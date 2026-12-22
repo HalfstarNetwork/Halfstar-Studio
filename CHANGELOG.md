@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Hear yourself while you record: the headphones next to *Record* send the microphone through the effects of its track. The level of the microphone is shown as soon as recording is armed, and a howl is cut by itself
 - Voice tab (*Sound › Correct its notes one by one*, on an audio clip): the notes that are sung, on a keyboard. Drag a wrong one, bring all of them to the key of the song, calm a vibrato; the timbre of the voice stays
 - Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
 - Smooth: lowers harsh resonances of voices, cymbals and synths, only while they ring

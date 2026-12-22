@@ -288,7 +288,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The notes that are sung are found in a recording and shown on a keyboard
 - [x] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
 
-## Chapter 14 — Hear yourself (taken by `feat/modulation`)
+## Chapter 14 — Hear yourself
 
-- [ ] Monitoring: the microphone goes through the effects of its track, live
-- [ ] Input level before and while recording, a warning when it is too loud
+- [x] Monitoring: the microphone goes through the effects of its track, live
+- [x] Input level before and while recording, a warning when it is too loud
