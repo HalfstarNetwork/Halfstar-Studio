@@ -3,6 +3,7 @@
 #include "Instruments.h"
 #include "LiveInput.h"
 #include "Loudness.h"
+#include "PartOfSound.h"
 #include "MachineFeed.h"
 #include "TrackMeasure.h"
 #include "core/Live.h"
@@ -322,6 +323,7 @@ private:
         std::atomic<float> reduction { 0.f };
         int latency = 0;
         Compared loudness;
+        PartOfSound part;          // how much of it is heard, and what goes through it
         float trim = -1.f;         // gain after it, now; below 0: not played yet
     };
     Compared m_chain;                           // all the effects of the track that is looked at

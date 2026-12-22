@@ -36,6 +36,7 @@ Item {
                 onClicked: Mixer.compareEffect(Mixer.currentEffect)
             }
         }
+        EffectAmount { Layout.fillWidth: true; effect: editor.effect; prefix: editor.prefix }
         // The sound that some effects take: click to choose one, or drop it here
         HButton {
             id: sound
@@ -93,6 +94,7 @@ Item {
             tip: "Open plugin editor\nThe window of this plugin"
             onClicked: Mixer.openPluginEditor(Mixer.currentEffect)
         }
+        EffectAmount { Layout.fillWidth: true; effect: editor.effect; prefix: editor.prefix }
         PluginKnobs {
             Layout.fillWidth: true
             Layout.fillHeight: true
