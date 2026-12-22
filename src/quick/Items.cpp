@@ -29,7 +29,7 @@ KnobItem::KnobItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptHoverEvents(true);
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &KnobItem::refresh);
-    connect(&UiClock::instance(), &UiClock::tick, this, &KnobItem::refresh);   // follows automation
+    connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) refresh(); });   // follows automation
 }
 
 void KnobItem::setParamId(const QString& id) {
