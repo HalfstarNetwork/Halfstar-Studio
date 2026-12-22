@@ -12,7 +12,7 @@ T.AbstractButton {
     implicitWidth: 32
     implicitHeight: 30
     hoverEnabled: true
-    focusPolicy: Qt.NoFocus
+    focusPolicy: Qt.TabFocus
 
     contentItem: Item {
         Icon {
@@ -30,5 +30,12 @@ T.AbstractButton {
              : control.hovered ? (control.filled ? Theme.controlHover : Theme.hover)
              : control.filled ? Theme.control : "transparent"
     }
+    Accessible.name: control.text || control.tip.split("\n")[0]
+    Accessible.description: control.tip.split("\n").slice(1).join(" ")
+    Keys.onReturnPressed: control.press()
+    Keys.onEnterPressed: control.press()
+    // As a click would. Space plays the song
+    function press() { if (!enabled) return; if (checkable) { toggle(); toggled() } clicked() }
+    FocusRing {}
     Tip { text: control.tip; on: control.hovered && !control.down }
 }

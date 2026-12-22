@@ -18,6 +18,15 @@ Item {
     property bool bare: false           // the label is only in the hint
     signal edited(real v, bool done)
     implicitWidth: 66
+    activeFocusOnTab: true
+    Accessible.role: Accessible.SpinBox
+    Accessible.name: box.label
+    Accessible.description: value.toFixed(decimals) + suffix
+    readonly property bool visualFocus: activeFocus
+    Keys.onUpPressed: edited(area.clamped(value + step), true)
+    Keys.onDownPressed: edited(area.clamped(value - step), true)
+    Keys.onDeletePressed: edited(defaultValue, true)
+    FocusRing {}
     implicitHeight: bare ? 21 : 36
     Text { visible: !box.bare; text: box.label; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 2 }
     Rectangle {

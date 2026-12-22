@@ -13,7 +13,7 @@ T.AbstractButton {
     implicitHeight: 24
     implicitWidth: row.implicitWidth + 16
     hoverEnabled: true
-    focusPolicy: Qt.NoFocus
+    focusPolicy: Qt.TabFocus
     contentItem: Item {
         Row {
             id: row
@@ -43,5 +43,12 @@ T.AbstractButton {
         radius: 4
         color: chip.checked ? chip.tint : chip.down ? Theme.controlHover : chip.hovered ? Theme.controlHover : Theme.control
     }
+    Accessible.name: chip.text || chip.tip.split("\n")[0]
+    Accessible.description: chip.tip.split("\n").slice(1).join(" ")
+    Keys.onReturnPressed: chip.press()
+    Keys.onEnterPressed: chip.press()
+    // As a click would. Space plays the song
+    function press() { if (!enabled) return; if (checkable) { toggle(); toggled() } clicked() }
+    FocusRing {}
     Tip { text: chip.tip; on: chip.hovered && !chip.down }
 }

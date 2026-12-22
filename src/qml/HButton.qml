@@ -50,5 +50,12 @@ T.Button {
         border.width: !control.primary && !control.flat && !Theme.dark ? 1 : 0
         border.color: Qt.rgba(0, 0, 0, 0.06)
     }
+    Accessible.name: control.text || control.tip.split("\n")[0]
+    Accessible.description: control.tip.split("\n").slice(1).join(" ")
+    Keys.onReturnPressed: control.press()
+    Keys.onEnterPressed: control.press()
+    // As a click would. Space plays the song
+    function press() { if (!enabled) return; if (checkable) { toggle(); toggled() } clicked() }
+    FocusRing {}
     Tip { text: control.tip; on: control.hovered && !control.down }
 }

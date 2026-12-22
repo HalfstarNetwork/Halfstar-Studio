@@ -419,6 +419,12 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
         }
 
     }
+    if (m_cursorShown && hasActiveFocus())
+        for (size_t i = 0; i < m_rows.size(); ++i) if (current(m_rows[i])) {
+            pa.setBrush(Qt::NoBrush);
+            pa.setPen(QPen(t.text, 2));
+            pa.drawRoundedRect(QRectF(stepX(m_cursor) - 1, RULER_H + double(i) * rowH() + 3, stepW() - 1, rowH() - 6), 5, 5);
+        }
     paintHeaders(pa);
 }
 
@@ -554,6 +560,8 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     }
     const int s = stepAt(pos.x());
     if (s < 0) return;
+    m_cursor = s;
+    m_cursorShown = false;
     if (e->button() == Qt::RightButton) {
         // cycle the roll of the step: x2, x3 (triplet), x4, x6, x8
         bool changed = false;
@@ -673,6 +681,67 @@ void SequencerView::canvasMove(QMouseEvent* e) {
     m_paintStep = s;
     emit stepsEdited();
     update();
+}
+
+// The grid without a mouse: arrows go from step to step, Enter puts a hit or takes it away. Letters
+// and the space bar keep their use
+void SequencerView::keyPressEvent(QKeyEvent* e) {
+    if (m_rows.empty() || (e->modifiers() & (Qt::AltModifier | Qt::MetaModifier))) { CanvasItem::keyPressEvent(e); return; }
+    int row = 0;
+    for (size_t i = 0; i < m_rows.size(); ++i) if (current(m_rows[i])) row = int(i);
+    const int leap = e->modifiers() & Qt::ControlModifier ? beatSteps() : 1, last = steps() - 1, from = std::clamp(m_cursor, 0, last);
+    int to = from, line = row;
+    bool enter = false;
+    switch (e->key()) {
+    case Qt::Key_Left: to = from - leap; break;
+    case Qt::Key_Right: to = from + leap; break;
+    case Qt::Key_Up: line = row - 1; break;
+    case Qt::Key_Down: line = row + 1; break;
+    case Qt::Key_Home: to = 0; break;
+    case Qt::Key_End: to = last; break;
+    case Qt::Key_PageUp: to = from - barSteps(); break;
+    case Qt::Key_PageDown: to = from + barSteps(); break;
+    case Qt::Key_Return: case Qt::Key_Enter: case Qt::Key_Delete: enter = true; break;
+    default: CanvasItem::keyPressEvent(e); return;
+    }
+    // The first arrow only shows where the keyboard is
+    if (m_cursorShown && !enter) { m_cursor = std::clamp(to, 0, last); row = std::clamp(line, 0, int(m_rows.size()) - 1); }
+    else m_cursor = from;
+    m_cursorShown = true;
+    pick(m_rows[size_t(row)]);
+    if (enter) {
+        Note n;
+        const bool there = readStep(m_rows[size_t(row)].track, m_cursor, &n);
+        if ((there || e->key() != Qt::Key_Delete) && setStep(row, m_cursor, !there)) {
+            emit App::get().notesChanged(0);
+            App::get().commit(QStringLiteral("Sequencer"));
+        }
+    }
+    const double x = stepX(m_cursor), y = RULER_H + row * rowH();
+    if (x - scrollX < HEADER_W) setScrollX(x - HEADER_W - 10);
+    else if (x + stepW() - scrollX > width()) setScrollX(x + stepW() + 10 - width());
+    if (y - scrollY < RULER_H) setScrollY(y - RULER_H);
+    else if (y + rowH() - scrollY > height()) setScrollY(y + rowH() - height());
+    tellCursor();
+    update();
+}
+
+// "Kick, 5.2.1: on"
+void SequencerView::tellCursor() {
+    auto& a = App::get();
+    Note n;
+    const bool on = readStep(a.selectedTrack(), m_cursor, &n);
+    QString name;
+    int tick;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(a.selectedTrack());
+        if (!t) return;
+        name = pads::is(*t) ? QFileInfo(pads::path(*t, a.selectedPad())).completeBaseName() : t->name;
+        tick = a.project().loopStart + m_cursor * TICKS_PER_STEP;
+    }
+    const int inBar = tick % barTicks(), beat = meter().pulseTicks();
+    emit a.statusMessage(QStringLiteral("%1, %2.%3.%4: %5").arg(name).arg(tick / barTicks() + 1).arg(inBar / beat + 1).arg(inBar % beat / TICKS_PER_STEP + 1).arg(on ? QStringLiteral("on") : QStringLiteral("off")));
 }
 
 void SequencerView::canvasRelease(QMouseEvent*) {

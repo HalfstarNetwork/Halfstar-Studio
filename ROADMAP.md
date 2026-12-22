@@ -398,6 +398,13 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 20 — For every hand, and every eye
+
+- [x] Buttons, knobs and faders with the keyboard alone
+- [x] Hits, clips and notes too, in the Sequencer, the Arrangement and the Piano roll
+- [x] Names, values and messages for screen readers
+- [ ] Tried by someone who uses a screen reader every day
+
 ## Chapter 17 — Songs from other studios
 
 Two plugins, turned off by default. Made by looking at files and at public documentation of the

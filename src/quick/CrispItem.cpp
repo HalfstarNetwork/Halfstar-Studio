@@ -1,5 +1,10 @@
 #include "CrispItem.h"
 
+#include "ui/Theme.h"
+
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QQmlProperty>
 #include <QQuickWindow>
 #include <QSGImageNode>
 #include <cmath>
@@ -36,6 +41,11 @@ QSGNode* CrispItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
         p.scale(dpr, dpr);
         p.setClipRect(QRectF(0, 0, width(), height()));
         paint(&p);
+        if (m_byKey && hasActiveFocus()) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(Theme::c().accent, 2));
+            p.drawRoundedRect(QRectF(1, 1, width() - 2, height() - 2), 6, 6);
+        }
     }
     auto* node = static_cast<QSGImageNode*>(old);
     if (!node) {
@@ -47,6 +57,26 @@ QSGNode* CrispItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     node->setRect(QRectF(-shift / dpr, QSizeF(size) / dpr));
     node->setSourceRect(QRectF(QPointF(0, 0), size));
     return node;
+}
+
+void CrispItem::focusInEvent(QFocusEvent* e) {
+    QQuickItem::focusInEvent(e);
+    m_byKey = e->reason() == Qt::TabFocusReason || e->reason() == Qt::BacktabFocusReason;
+    describe();
+    update();
+}
+void CrispItem::focusOutEvent(QFocusEvent* e) {
+    QQuickItem::focusOutEvent(e);
+    if (m_byKey) update();
+}
+
+void CrispItem::describe(int role, const QString& name, const QString& value) {
+    QQmlContext* context = qmlContext(this);
+    if (!context) return;
+    const auto set = [&](const char* property, const QVariant& to) { QQmlProperty(this, QLatin1String(property), context).write(to); };
+    set("Accessible.role", role);
+    set("Accessible.name", name);
+    set("Accessible.description", value);
 }
 
 namespace crisp {

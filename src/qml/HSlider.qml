@@ -79,5 +79,8 @@ T.Slider {
             Rectangle { anchors.centerIn: parent; width: 2; height: parent.height - 4; color: "#f6f6f4" }
         }
     }
+    Accessible.name: control.tip.split("\n")[0]
+    Accessible.description: control.tip.split("\n").slice(1).join(" ")
+    FocusRing {}
     Tip { text: control.tip; on: control.hovered && !control.pressed }
 }
