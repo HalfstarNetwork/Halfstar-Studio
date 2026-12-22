@@ -68,6 +68,7 @@ T.Popup {
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
             HListView {
                 id: nav
+                showsScrollBar: false
                 anchors.fill: parent
                 anchors.margins: 10
                 anchors.topMargin: 16
