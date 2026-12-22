@@ -10,7 +10,7 @@
 namespace halfstar {
 
 struct EffectGraph {
-    enum class Kind { None, Eq, Dynamics, Reduction, Filter, Bands, Decay, Tuner };
+    enum class Kind { None, Eq, Dynamics, Reduction, Filter, Bands, Decay, Tuner, Clip };
     // Numbers of parameters (-1: the effect does not have it)
     struct Band {
         int shape = -1, freq = -1, gain = -1, q = -1;
@@ -28,6 +28,8 @@ struct EffectGraph {
     bool moves = false;                                         // eq: only while the sound is loud
     int reference = -1;                                         // tuner: the pitch of A
     int delay = -1;                                             // decay: milliseconds before the sound comes back
+
+    int drive = -1, ceiling = -1, softness = -1;                // clip: decibels, decibels, 0 to 1
 
     bool ownGroups() const { return !bands.empty() && !bands.front().group.isEmpty(); }
 

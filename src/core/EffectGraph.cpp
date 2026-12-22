@@ -61,6 +61,11 @@ static EffectGraph read(EffectType type) {
     } else if (kind == QStringLiteral("tuner")) {
         g.reference = param(plugin->graph, "Reference");
         g.kind = EffectGraph::Kind::Tuner;
+    } else if (kind == QStringLiteral("clip")) {
+        g.drive = param(plugin->graph, "Drive");
+        g.ceiling = param(plugin->graph, "Ceiling");
+        g.softness = param(plugin->graph, "Softness");
+        if (g.ceiling >= 0) g.kind = EffectGraph::Kind::Clip;
     } else if (kind == QStringLiteral("reduction")) {
         g.kind = EffectGraph::Kind::Reduction;
     }
