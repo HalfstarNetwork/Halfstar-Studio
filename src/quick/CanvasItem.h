@@ -23,7 +23,7 @@ class CanvasItem : public CrispItem {
     // Playhead in the view, drawn over the editor by Playhead.qml: playing does not repaint it all
     Q_PROPERTY(qreal playheadX READ playheadX NOTIFY playheadMoved)
     Q_PROPERTY(int leftMargin READ leftMargin CONSTANT)
-    Q_PROPERTY(int topMargin READ topMargin CONSTANT)
+    Q_PROPERTY(int topMargin READ topMargin NOTIFY contentSizeChanged)
 public:
     explicit CanvasItem(QQuickItem* parent = nullptr);
 

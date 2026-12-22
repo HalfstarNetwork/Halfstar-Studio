@@ -97,6 +97,36 @@ int runEditorSelfTest() {
         click(view, at(2 * TICKS_PER_BAR, points()[1].value));
         check(p.clip(clip) && points().size() == 2, "the eraser takes a point, not the clip");
     }
+    // The words of the song, under the bars
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        QQuickWindow window;
+        ArrangementView view(window.contentItem());
+        view.setSize(QSizeF(1200, 800));
+        const double without = view.rows().front().y;
+        { auto g = p.lock(); p.lyrics = { { p.newId(), -1, QStringLiteral("[Verse]") }, { p.newId(), TICKS_PER_BAR, QStringLiteral("one") }, { p.newId(), 2 * TICKS_PER_BAR, QStringLiteral("two") }, { p.newId(), 4 * TICKS_PER_BAR, QStringLiteral("three") } }; }
+        a.notifyChanged(false);
+        a.commit(QStringLiteral("test"));
+        check(view.topMargin() == ArrangementView::RULER_H + ArrangementView::LYRICS_H && view.rows().front().y == without + ArrangementView::LYRICS_H, "timed lyrics have their place above the tracks");
+        const auto at = [&](double tick) { return QPointF(view.xOf(tick) + 3, ArrangementView::RULER_H + 9); };
+        const int steps = int(a.history().size());
+        click(view, at(2 * TICKS_PER_BAR + 40));
+        check(std::abs(a.engine().positionTicks() - 2 * TICKS_PER_BAR) < 1 && int(a.history().size()) == steps, "a click on a line goes where it begins, and changes nothing");
+        drag(view, at(2 * TICKS_PER_BAR), at(3 * TICKS_PER_BAR + 5));
+        check(p.lyrics[2].tick == 3 * TICKS_PER_BAR && int(a.history().size()) == steps + 1, "a line is dragged, on the grid");
+        drag(view, at(3 * TICKS_PER_BAR), at(6 * TICKS_PER_BAR));
+        check(p.lyrics[2].tick == 4 * TICKS_PER_BAR - 1 && p.lyrics[3].tick == 4 * TICKS_PER_BAR, "but not over the next one");
+        a.undo();
+        a.undo();
+        check(p.lyrics[2].tick == 2 * TICKS_PER_BAR, "undo");
+        const int clips = int(p.clips.size());
+        click(view, at(9 * TICKS_PER_BAR));
+        check(int(p.clips.size()) == clips, "nothing is written on the tracks behind");
+        { auto g = p.lock(); p.lyrics.clear(); }
+        a.notifyChanged(false);
+        check(view.topMargin() == ArrangementView::RULER_H && view.rows().front().y == without, "without lyrics, the place is given back");
+    }
     // Piano roll: what was selected may be gone after undo; paste, quantize and tools stay in the pattern
     {
         a.newProject(QStringLiteral("halfstar.basic"));
