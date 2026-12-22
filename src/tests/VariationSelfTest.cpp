@@ -110,11 +110,26 @@ int runVariationSelfTest() {
         QJsonObject now = p.toJson();
         for (const char* id : { "nextId" }) now[QLatin1String(id)] = before[QLatin1String(id)];
         check(now == before && int(a.history().size()) == steps && closed == 1, "closed without a yes: the song is as it was");
+        // Something else is done while it is open: a shortcut, somebody in a session
+        b.start();
+        b.setAmount(1);
+        { auto g = p.lock(); p.looping = !p.looping; p.addNoteClip(hat, 20 * BAR, BAR); }
+        a.commit(QStringLiteral("Elsewhere"));
+        b.cancel();
+        check(between(lead, 4 * BAR, 8 * BAR) == leadBefore && p.clips.back().start == 20 * BAR, "what was done elsewhere meanwhile is kept, and only that");
+        a.undo();
+        a.undo();
+        check(p.toJson()["clips"] == before["clips"] && between(lead, 4 * BAR, 8 * BAR) == leadBefore, "and it is undone like anything else");
+        a.redo();
+        a.redo();
+        a.undo();
+        a.undo();
+        const int now2 = a.historyIndex();
         b.start();
         b.setAmount(1);
         b.accept();
         const auto kept = between(lead, 4 * BAR, 8 * BAR);
-        check(kept != leadBefore && int(a.history().size()) == steps + 1, "kept, one step of the history");
+        check(kept != leadBefore && a.historyIndex() == now2 + 1, "kept, one step of the history");
         b.cancel();
         check(between(lead, 4 * BAR, 8 * BAR) == kept, "for good");
         a.undo();

@@ -37,12 +37,21 @@ void VariationBoard::start() {
         }
         if (!m_targets.empty()) {
             m_place = section::text(p);
-            m_clips = p.clips;
-            m_patterns = p.patterns;
+            m_clips.clear();
+            m_patterns.clear();
+            m_made.clear();
+            const int first = p.nextId;
             const int from = p.loopStart, to = from + section::length(p);
             // These bars get clips and notes of their own: the rest of the song does not change
             std::vector<int> ids;
-            for (const Clip& c : p.clips) if (c.type == ClipType::Notes && c.start < to && c.start + c.length > from) ids.push_back(c.id);
+            for (size_t i = 0; i < p.clips.size(); ++i) {
+                const Clip& c = p.clips[i];
+                if (c.type != ClipType::Notes || c.start >= to || c.start + c.length <= from) continue;
+                ids.push_back(c.id);
+                m_clips.push_back({ i, c });
+                const Pattern* pat = p.pattern(c.patternId);
+                if (pat && std::none_of(m_patterns.begin(), m_patterns.end(), [&](const Pattern& o) { return o.id == pat->id; })) m_patterns.push_back(*pat);
+            }
             for (int& id : ids) { if (const int right = clips::split(p, id, from)) id = right; clips::split(p, id, to); }
             for (const int id : ids) {
                 p.makeUnique(id);
@@ -55,12 +64,14 @@ void VariationBoard::start() {
                 const bool drums = pads::is(*t) || !arranging::drumRole(*t).isEmpty();
                 m_sources[pat->id] = { t->id, pat->notes, { drums, p.scaleRoot, p.scale, p.meter.barTicks(), pat->length, drums ? std::vector<Note> {} : arranging::notesAround(p, *c, true) } };
             }
+            for (const Clip& c : p.clips) if (c.id >= first) m_made.insert(c.id);
             ++p.structureVersion;
         }
     }
     if (m_targets.empty()) { emit a.statusMessage(QStringLiteral("There are no notes in the loop section. Put it on the bars that should be a little different.")); return; }
     if (std::none_of(m_targets.begin(), m_targets.end(), [](const Target& t) { return t.on; })) m_targets.front().on = true;
     m_open = true;
+    m_step = a.historyIndex();
     m_seed = 1;
     hear();
     emit openRequested();
@@ -108,11 +119,16 @@ void VariationBoard::cancel() {
     auto& a = App::get();
     {
         auto g = a.project().lock();
-        a.project().clips = m_clips;
-        a.project().patterns = m_patterns;
-        ++a.project().structureVersion;
+        Project& p = a.project();
+        std::erase_if(p.clips, [&](const Clip& c) { return m_made.count(c.id) || std::any_of(m_clips.begin(), m_clips.end(), [&](const auto& o) { return o.second.id == c.id; }); });
+        for (const auto& [place, c] : m_clips) p.clips.insert(p.clips.begin() + std::ptrdiff_t(std::min(place, p.clips.size())), c);
+        for (const Pattern& before : m_patterns) if (Pattern* pat = p.pattern(before.id)) *pat = before; else p.patterns.push_back(before);
+        p.removeUnusedPatterns();
+        ++p.structureVersion;
     }
     a.notifyChanged(true);
+    // A step that was made meanwhile holds the notes of the variation
+    if (a.historyIndex() != m_step) a.commit(QStringLiteral("Variation taken back"));
     emit closeRequested();
 }
 

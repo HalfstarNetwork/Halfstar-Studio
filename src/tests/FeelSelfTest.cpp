@@ -181,6 +181,14 @@ int runFeelSelfTest() {
         check(notes(hat) == before, "undo");
         b.start();
         b.setSource(4);
+        { auto g = p.lock(); p.looping = !p.looping; }
+        a.commit(QStringLiteral("Elsewhere"));
+        b.cancel();
+        check(notes(hat) == before && !p.looping, "what was done elsewhere meanwhile is kept, and only that");
+        a.undo();
+        a.undo();
+        b.start();
+        b.setSource(4);
         a.undo();
         check(notes(hat).empty() || notes(hat) == before, "undo while it is open closes it first");
         a.redo();

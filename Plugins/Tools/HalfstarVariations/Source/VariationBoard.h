@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QVariantList>
 #include <map>
+#include <set>
 
 namespace halfstar {
 
@@ -40,14 +41,18 @@ private:
     void hear();
 
     std::vector<Target> m_targets;
-    std::vector<Clip> m_clips;                  // of the whole song, as they were
+    // What is touched, as it was: the clips with their place in the list, the patterns, and the clips that were
+    // made. Something else may change in the song while the window is open: it is left alone
+    std::vector<std::pair<size_t, Clip>> m_clips;
     std::vector<Pattern> m_patterns;
+    std::set<int> m_made;
     // By pattern: its track, its notes before any variation, and what is played around it
     struct Source { int track; std::vector<Note> notes; variations::Music music; };
     std::map<int, Source> m_sources;
     QString m_place;
     double m_amount = 0.4;
     int m_seed = 1;
+    int m_step = 0;             // of the history, when the window was opened
     bool m_open = false;
 };
 

@@ -194,6 +194,7 @@ void FeelBoard::cancel() {
     m_open = false;
     for (const auto& [id, before] : m_before) emit App::get().notesChanged(id);
     m_before.clear();
+    App::get().commit(QStringLiteral("Feel taken back"));  // only when something else was done meanwhile
     emit closeRequested();
 }
 
