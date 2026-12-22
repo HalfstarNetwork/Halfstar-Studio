@@ -10,10 +10,7 @@
 
 namespace halfstar::lyrics {
 
-bool isHeading(const QString& line) {
-    const QString t = line.trimmed();
-    return t.size() > 2 && t.startsWith(QLatin1Char('[')) && t.endsWith(QLatin1Char(']'));
-}
+bool isHeading(const QString& line) { return LyricLine { 0, -1, line }.heading(); }
 
 QString headingName(const QString& line) { return isHeading(line) ? line.trimmed().mid(1).chopped(1).trimmed() : QString(); }
 

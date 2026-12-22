@@ -96,6 +96,7 @@ signals:
     void clipSelected(int id);
     void instrumentRequested(int trackId);
     void pianoRollRequested();
+    void lyricsRequested();         // where the words of the song are written
     void controlRequested();        // the tab of the macros, LFOs and controllers
     void effectAdded(int trackId, int uid);  // the mixer shows its settings
     void historyChanged();

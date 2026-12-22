@@ -176,6 +176,8 @@ struct LyricLine {
     int id = 0;
     int tick = -1;          // where it begins to be sung; -1: not known yet
     QString text;
+    bool heading() const { const QString t = text.trimmed(); return t.size() > 2 && t.startsWith(QLatin1Char('[')) && t.endsWith(QLatin1Char(']')); }
+    bool sung() const { return tick >= 0 && !heading() && !text.trimmed().isEmpty(); }
     bool operator==(const LyricLine&) const = default;
 };
 

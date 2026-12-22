@@ -109,7 +109,7 @@ void duplicateTime(Project& p, int start, int end) {
     auto first = std::find_if(p.lyrics.begin(), p.lyrics.end(), sungHere);
     if (first != p.lyrics.end()) {
         const auto last = std::find_if(p.lyrics.rbegin(), p.lyrics.rend(), sungHere).base();
-        if (first != p.lyrics.begin() && std::prev(first)->text.startsWith(QLatin1Char('['))) --first;
+        if (first != p.lyrics.begin() && std::prev(first)->heading()) --first;
         std::vector<LyricLine> again(first, last);
         for (LyricLine& l : again) { l.id = p.newId(); if (l.tick >= 0) l.tick = sungHere(l) ? l.tick + length : -1; }
         if (!again.back().text.isEmpty()) again.insert(again.begin(), { p.newId(), -1, {} });

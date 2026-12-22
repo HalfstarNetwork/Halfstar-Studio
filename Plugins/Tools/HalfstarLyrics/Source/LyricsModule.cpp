@@ -1,6 +1,7 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 // Halfstar Lyrics — the words of the song, written, timed and sung next to the music.
 #include "LyricsController.h"
+#include "core/App.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
 #include "quick/Studio.h"
@@ -23,6 +24,7 @@ public:
         tab.tip = QStringLiteral("The words of the song: write them, time them, sing them");
         x.views.push_back(tab);
         const QString key = tab.key();
+        QObject::connect(&App::get(), &App::lyricsRequested, &App::get(), [key] { if (auto* s = Studio::instance()) emit s->panelRequested(key); });
         x.actions.push_back({ name, QStringLiteral("Lyrics: write the words"), QStringLiteral("lyrics"), QStringLiteral("arrangement"), QStringLiteral("Lyrics\nThe words of the song: write them, time them, sing them"),
                               [key] { if (auto* s = Studio::instance()) emit s->panelRequested(key); } });
     }

@@ -96,6 +96,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp
+    quick/ArrangementLyrics.cpp
     quick/ClipController.cpp
     quick/NotesController.cpp
     quick/PianoRollView.cpp
