@@ -32,6 +32,8 @@ $files = Get-ChildItem $launcher -Recurse -File | Where-Object Extension -ne ".p
 }
 if (-not ($files -match "^Halfstar Studio.exe`tlauncher/")) { throw "the launcher is not in the archive" }
 $files | Set-Content -Encoding utf8NoBOM "$Out/app/launcher/files.txt"
+Write-Host "Launcher in the archive (file, where it is):"
+$files | Write-Host
 & $pack zip "$Out/app" "$Out/HalfstarStudio-windows-x64.zip"
 if ($LASTEXITCODE) { throw "zip failed" }
 if (-not $NoSymbols) { & $pack zip "$Out/symbols" "$Out/HalfstarStudio-symbols.zip" }
