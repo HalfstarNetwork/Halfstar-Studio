@@ -30,7 +30,7 @@
 
 - **Easy to learn**: one window, editors organized in closable tabs (no floating windows to lose), tooltips everywhere and starter projects ready to play.
 - **Made for every genre**: starter projects, sound packs, instrument presets and grooves for trap, drill, phonk, boom bap, afrobeats, amapiano, reggaeton, jersey club, house, UK garage, techno, drum & bass, dubstep, synthwave, pop, R&B, lo-fi and ambient; scale snapping so you never hit a wrong note, sidechain, and stem export.
-- **Free and open**: Apache 2.0 licensed, no subscription, no account.
+- **Free and open**: Apache 2.0 licensed, no subscription, no account needed.
 - **Built from plugins**: instruments and effects are real **VST3** plugins (use them in other DAWs too), and tools, file formats, sound libraries, presets and templates are plugins you can turn on and off — like engine plugins in Unreal. Your own VST3 plugins load right next to them.
 
 ## Features
@@ -164,6 +164,7 @@ src/                 the core
 ├── core/            project model, parameters, project library, plugin manager, extension points
 ├── audio/           real-time engine (sequencer, mixer, recording, export), sampler
 ├── vst/             VST3 host
+├── net/             online accounts (OAuth), the Halfstar account, community registry, archives
 ├── quick/           Qt Quick back end: controllers and painted editors (arrangement, sequencer, piano roll, mixer)
 ├── qml/             the interface in QML: window, title bar, panels, dialogs
 └── ui/              theme, icons, track actions and the splash screen

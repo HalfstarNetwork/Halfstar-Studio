@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Halfstar account: sign in from the title bar or the welcome screen, in your browser, to see your name and your picture in Halfstar Studio. Optional: everything works without it
 - Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
 - Smooth: lowers harsh resonances of voices, cymbals and synths, only while they ring
 - Plugin Kit: `dsp::Spectral`, to work on the spectrum of a sound

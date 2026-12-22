@@ -287,3 +287,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [ ] The notes that are sung are found in a recording and shown on a keyboard
 - [ ] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
+
+# Halfstar account — the `feat/halfstar-account` branch
+
+- [x] Sign in to Halfstar in the browser, from the title bar or the welcome screen (core, optional)
+- [x] The name and the picture of the account; kept without internet, forgotten when signing out
+- [x] Checked in `--selftest-online`, with a stand-in for the site
+- [ ] What the account is for, later: to be decided
