@@ -24,6 +24,7 @@ struct NoteToolContext {
     ScaleType scale = ScaleType::None;
     unsigned seed = 1;
     int lengthTicks = TICKS_PER_BAR;    // length of the edited clip's pattern
+    int barTicks = TICKS_PER_BAR;       // of the song: 288 in 3/4
     // What the other melodic tracks play at the same time, in the clip's own ticks: lets a
     // tool write a bassline or a melody that follows the chords
     std::vector<Note> harmony;

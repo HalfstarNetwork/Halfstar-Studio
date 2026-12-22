@@ -73,6 +73,7 @@ class Studio : public QObject {
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
     Q_PROPERTY(bool writing READ writing NOTIFY transportChanged)       // moves of the knobs become automation
     Q_PROPERTY(double bpm READ bpm NOTIFY transportChanged)
+    Q_PROPERTY(QString meter READ meter NOTIFY transportChanged)     // "4/4"
     Q_PROPERTY(QString position READ position NOTIFY tick)
     Q_PROPERTY(double levelLeft READ levelLeft NOTIFY tick)
     Q_PROPERTY(double levelRight READ levelRight NOTIFY tick)
@@ -101,6 +102,7 @@ public:
     bool writing() const;
     Q_INVOKABLE void setWriting(bool on);
     double bpm() const;
+    QString meter() const;
     QString position() const;
     double levelLeft() const { return m_level[0]; }
     double levelRight() const { return m_level[1]; }
@@ -121,6 +123,7 @@ public:
     Q_INVOKABLE void setLooping(bool on);
     Q_INVOKABLE void setMetronome(bool on);
     Q_INVOKABLE void setBpm(double bpm);
+    Q_INVOKABLE void setMeter(int beats, int unit);
     Q_INVOKABLE void commitBpm();
     Q_INVOKABLE void tapTempo();       // call on each tap; the tempo follows from the third one
     // Turns what was just played on the selected instrument into a clip, even without recording

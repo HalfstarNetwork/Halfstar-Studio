@@ -72,7 +72,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Bounce a track or a clip to a new audio track
 
 - [x] FLAC export (`feat/modulation`)
-- [ ] Time signatures other than 4/4, tempo changes (taken by `feat/modulation`)
+- [ ] Tempo changes (taken by `feat/modulation`)
+- [x] Time signatures other than 4/4 (`feat/modulation`)
 - [x] Track groups that fold (`feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
@@ -169,7 +170,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
 - [ ] Words under the notes, slurs and articulations
-- [ ] Time signatures, when the project has them
+- [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
 
@@ -229,3 +230,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Split at the playhead, join, mute notes
 - [x] Chords that stay in the scale when they move; their names above the notes
 - [x] A line in the velocity lane, for a crescendo
+
+## Chapter 9 — Songs that are not in 4/4
+
+- [x] Time signature of the song: bars, beats, metronome, count-in, section, grid of every editor, Score, plugins
+- [x] Grooves, generators and Songwriter fit its bars

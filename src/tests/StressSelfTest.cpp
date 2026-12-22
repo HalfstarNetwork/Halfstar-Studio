@@ -103,7 +103,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(53)) {
+        switch (pick(54)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -149,6 +149,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 49: last = QStringLiteral("group"); if (a.project().tracks.size() < 24) groupTrack(track); break;
         case 50: edit("groups", true, [&](Project& p) { const int other = p.tracks[size_t(pick(int(p.tracks.size())))].id; if (pick(3) == 0) groups::leave(p, track); else if (pick(4) == 0) groups::dissolve(p, track); else groups::join(p, track, other); }); break;
         case 51: last = QStringLiteral("fold"); foldGroup(track, pick(2)); break;
+        case 53: edit("time signature", false, [&](Project& p) { static const TimeSignature all[] = { { 4, 4 }, { 3, 4 }, { 6, 8 }, { 7, 8 }, { 5, 4 } }; section::setMeter(p, all[pick(5)]); }); break;
         case 52: edit("split, join, mute notes", false, [&](Project& p) {
             const Clip* c = p.clip(clip);
             Pattern* pat = c ? p.pattern(c->patternId) : nullptr;

@@ -155,7 +155,7 @@ int App::createAutomation(const QString& paramId) {
         c.type = ClipType::Automation;
         c.track = trackId;
         c.start = m_project.loopStart;
-        c.length = std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
+        c.length = std::max(m_project.meter.barTicks(), m_project.loopEnd - m_project.loopStart);
         c.paramId = paramId;
         c.points = { { 0, r.norm() }, { c.length, r.norm() } };
         m_project.clips.push_back(c);

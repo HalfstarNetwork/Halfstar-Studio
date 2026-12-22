@@ -7,6 +7,7 @@
 #include <QPainter>
 #include "core/App.h"
 #include "core/Groups.h"
+#include "core/NoteEdits.h"
 #include "core/Modulation.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
@@ -437,7 +438,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
                 }
                 auto generate = g.generate;
                 target->addAction(parts.last(), [applyToSection, generate] {
-                    applyToSection(QStringLiteral("Generate"), [generate](Pattern& p, int steps) { p.notes = generate(steps, ++seed); });
+                    applyToSection(QStringLiteral("Generate"), [generate](Pattern& p, int steps) { const int bar = barTicks(); p.notes = noteedits::fromFour(generate(noteedits::lengthInFour(steps * TICKS_PER_STEP, bar) / TICKS_PER_STEP, ++seed), bar); });
                 });
             }
         }

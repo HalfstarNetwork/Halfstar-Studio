@@ -320,6 +320,23 @@ int runEngineSelfTest() {
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
     }
+    // The metronome counts the bars of the song
+    {
+        const auto clicks = [&](TimeSignature meter) {
+            Project& p = b.fresh();
+            p.meter = meter;
+            p.loopEnd = 2 * meter.barTicks();
+            b.app.engine().setMetronome(true);
+            const Stereo x = b.play(p.loopEnd * 250);       // 250 samples a tick
+            b.app.engine().setMetronome(false);
+            int count = 0;
+            for (int t = 0; t < p.loopEnd; t += meter.beatTicks()) count += level(x, t * 250, t * 250 + 400) > 0.02;
+            return std::pair(count, level(x, 0, 400) / level(x, meter.beatTicks() * 250, meter.beatTicks() * 250 + 400));
+        };
+        const auto waltz = clicks({ 3, 4 }), sway = clicks({ 6, 8 });
+        b.check(waltz.first == 6, "3/4: three clicks to a bar");
+        b.check(sway.first == 12 && sway.second > 1.8, "6/8: six clicks, those between the beats softer");
+    }
     // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
     {
         Project& p = b.fresh();

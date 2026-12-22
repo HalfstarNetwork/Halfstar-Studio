@@ -50,8 +50,10 @@ void ArrangementView::setLooping(bool on) {
 }
 
 void ArrangementView::setTool(int t) { if (int(m_tool) != t) { m_tool = Tool(t); emit toolChanged(); } }
-void ArrangementView::setSnapTicks(int s) { s = std::max(1, s); if (s != m_snap) { m_snap = s; emit snapChanged(); } }
-int ArrangementView::snap(double tick) const { return int(std::floor(tick / m_snap)) * m_snap; }
+void ArrangementView::setSnapChoice(int s) { s = std::max(1, s); if (s != m_snap) { m_snap = s; emit snapChanged(); } }
+// "Bar" and "Beat" are those of the song
+int ArrangementView::snapTicks() const { return m_snap == TICKS_PER_BAR ? barTicks() : m_snap == PPQ ? meter().pulseTicks() : m_snap; }
+int ArrangementView::snap(double tick) const { return int(std::floor(tick / snapTicks())) * snapTicks(); }
 
 void ArrangementView::dragHover(qreal, qreal vy, bool active) {
     int t = -1;
@@ -97,7 +99,7 @@ void ArrangementView::zoomed(Qt::Orientation o) {
 // The whole song in the width of the view
 void ArrangementView::zoomToFit() {
     double end;
-    { auto& p = App::get().project(); auto g = p.lock(); end = std::max(p.songLengthTicks(), 8 * TICKS_PER_BAR); }
+    { auto& p = App::get().project(); auto g = p.lock(); end = std::max(p.songLengthTicks(), 8 * barTicks()); }
     zoomBy(Qt::Horizontal, (width() - HEADER_W - 30) / end / pxPerTick, HEADER_W);
     setScrollX(0);
 }
@@ -150,7 +152,7 @@ std::vector<TrackReorder::Slot> ArrangementView::trackPlaces() const {
 QSize ArrangementView::contentSize() const {
     auto& a = App::get();
     auto g = a.project().lock();
-    const int len = std::max(a.project().songLengthTicks() + 16 * TICKS_PER_BAR, 64 * TICKS_PER_BAR);
+    const int len = std::max(a.project().songLengthTicks() + 16 * barTicks(), 64 * barTicks());
     const double bottom = m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h;
     return { int(xOf(len)), int(bottom) + laneH() };
 }
@@ -184,7 +186,7 @@ int ArrangementView::bendAt(const Clip& c, const QPointF& pt) const {
 }
 
 int ArrangementView::magnet(double tick) const {
-    const int grid = std::min(m_snap, PPQ);     // points are finer than clips
+    const int grid = std::min(snapTicks(), meter().pulseTicks());     // points are finer than clips
     const int line = int(std::lround(tick / grid)) * grid;
     return std::abs(line - tick) * pxPerTick < 6 ? line : int(std::lround(tick));
 }
@@ -437,16 +439,17 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
 
     // Timeline: bars in groups of four, as songs are built
     crisp::fill(p, vis, style.lane);
-    const int group = 4 * TICKS_PER_BAR;
+    const int group = 4 * barTicks();
     const double bottom = rowsBottom();
     for (int tick = std::max(0, int(tickAt(vis.left())) / group) * group; xOf(tick) < vis.right(); tick += group)
         if (tick / group % 2) crisp::fill(p, QRectF(xOf(tick), vis.top(), group * pxPerTick, vis.height()), style.laneShade);
     for (const Row& row : m_rows)
         if (row.param.isEmpty() && row.track == a.selectedTrack()) crisp::fill(p, QRectF(HEADER_W, row.y, cw() - HEADER_W, row.h), style.laneSelected);
-    const bool beats = pxPerTick * PPQ >= 14, bars = pxPerTick * TICKS_PER_BAR >= 10;
-    for (int tick = std::max(0, int(tickAt(vis.left())) / PPQ) * PPQ; xOf(tick) < vis.right() + 1; tick += beats ? PPQ : TICKS_PER_BAR) {
-        if (!beats) tick = tick / TICKS_PER_BAR * TICKS_PER_BAR;
-        const bool bar = tick % TICKS_PER_BAR == 0, four = tick % group == 0;
+    const int beat = meter().pulseTicks();
+    const bool beats = pxPerTick * beat >= 14, bars = pxPerTick * barTicks() >= 10;
+    for (int tick = std::max(0, int(tickAt(vis.left())) / beat) * beat; xOf(tick) < vis.right() + 1; tick += beats ? beat : barTicks()) {
+        if (!beats) tick = tick / barTicks() * barTicks();
+        const bool bar = tick % barTicks() == 0, four = tick % group == 0;
         if (bar && !four && !bars) continue;
         crisp::fill(p, QRectF(std::round(xOf(tick)), RULER_H, 1, ch()), four ? style.lineGroup : bar ? style.lineBar : style.lineBeat);
     }
@@ -488,10 +491,10 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         crisp::fill(p, QRectF(x1 - 2, barsTop, 2, RULER_H - SECTION_H), edge);
     }
     crisp::fill(p, QRectF(vis.left(), ry + RULER_H - 1, vis.width() + 1, 1), t.border);
-    const double barW = pxPerTick * TICKS_PER_BAR;
+    const double barW = pxPerTick * barTicks();
     const int barStep = barW < 12 ? 16 : barW < 24 ? 8 : barW < 44 ? 4 : 1;
-    for (int bar = std::max(0, int(tickAt(vis.left() - 60)) / TICKS_PER_BAR) / barStep * barStep; xOf(bar * TICKS_PER_BAR) < vis.right(); bar += barStep) {
-        const double x = std::round(xOf(bar * TICKS_PER_BAR));
+    for (int bar = std::max(0, int(tickAt(vis.left() - 60)) / barTicks()) / barStep * barStep; xOf(bar * barTicks()) < vis.right(); bar += barStep) {
+        const double x = std::round(xOf(bar * barTicks()));
         const bool four = bar % 4 == 0;
         crisp::fill(p, QRectF(x, ry + RULER_H - (four ? 14 : 8), 1, four ? 13 : 7), style.lineGroup);
         p.setFont(Theme::uiFont(8, four ? QFont::DemiBold : QFont::Normal));
@@ -601,12 +604,12 @@ void ArrangementView::sectionContextMenu(int tick, const QPoint& globalPos) {
         if (r.index >= 0 && tick >= r.end) r.index = -1;
         if (r.index >= 0) name = a.project().markers[size_t(r.index)].name;
     }
-    const int bar = tick / TICKS_PER_BAR * TICKS_PER_BAR;
+    const int bar = tick / barTicks() * barTicks();
     QMenu m;
     if (r.index < 0) {
         fillSectionNames(&m, [this, bar](const QString& n) { addSection(bar, n); });
     } else {
-        if (bar != r.start) fillSectionNames(m.addMenu(QStringLiteral("New section at bar %1").arg(bar / TICKS_PER_BAR + 1)),
+        if (bar != r.start) fillSectionNames(m.addMenu(QStringLiteral("New section at bar %1").arg(bar / barTicks() + 1)),
                                              [this, bar](const QString& n) { addSection(bar, n); });
         fillSectionNames(m.addMenu(QStringLiteral("Rename “%1”").arg(menuText(name))), [this, r](const QString& n) { addSection(r.start, n); });
         m.addSeparator();
@@ -645,10 +648,10 @@ void ArrangementView::showSectionMenu() {
     auto& a = App::get();
     int start, end;
     { auto g = a.project().lock(); start = a.project().loopStart; end = a.project().loopEnd; }
-    const QString bars = QStringLiteral("bars %1 – %2").arg(start / TICKS_PER_BAR + 1).arg(end / TICKS_PER_BAR);
+    const QString bars = QStringLiteral("bars %1 – %2").arg(start / barTicks() + 1).arg(end / barTicks());
     QMenu m;
     m.addAction(QStringLiteral("Duplicate %1").arg(bars), this, [this] { duplicateSection(); });
-    m.addAction(QStringLiteral("Insert empty bars before %1").arg(start / TICKS_PER_BAR + 1), this, [this, start, end] {
+    m.addAction(QStringLiteral("Insert empty bars before %1").arg(start / barTicks() + 1), this, [this, start, end] {
         editTime(QStringLiteral("Insert bars"), [start, end](Project& p) { arranging::insertTime(p, start, end - start); });
     });
     m.addAction(QStringLiteral("Delete %1").arg(bars), this, [this, start, end] {
@@ -744,14 +747,14 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     // Ruler: playhead (top) or loop section (bottom band, or Shift+drag)
     if (pt.y() < scrollY + SECTION_H && pt.x() > scrollX + HEADER_W) {
         // Song sections: click loops the section (the Sequencer shows it), empty space adds one
-        const int bar = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+        const int bar = std::max(0, int(std::floor(tickAt(pt.x()) / barTicks())) * barTicks());
         if (e->button() != Qt::LeftButton) return;
         arranging::SectionRange r;
         {
             auto g = a.project().lock();
             r = arranging::sectionAt(a.project(), int(tickAt(pt.x())));
             if (r.index >= 0 && tickAt(pt.x()) >= r.end) r.index = -1; // past the end of the song: a new section
-            if (r.index >= 0) { a.project().loopStart = r.start; a.project().loopEnd = std::max(r.end, r.start + TICKS_PER_BAR); }
+            if (r.index >= 0) { a.project().loopStart = r.start; a.project().loopEnd = std::max(r.end, r.start + barTicks()); }
         }
         if (r.index < 0) { sectionContextMenu(bar, e->globalPosition().toPoint()); return; }
         if (!a.engine().isPlaying()) a.engine().setPosition(r.start);
@@ -763,11 +766,11 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         const int tick = std::max(0, snap(tickAt(pt.x())));
         if (pt.y() > scrollY + RULER_H - 11 || (e->modifiers() & Qt::ShiftModifier)) {
             m_drag = Drag::Loop;
-            m_loopAnchor = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+            m_loopAnchor = std::max(0, int(std::floor(tickAt(pt.x()) / barTicks())) * barTicks());
             {
                 auto g = a.project().lock();
                 a.project().loopStart = m_loopAnchor;
-                a.project().loopEnd = m_loopAnchor + TICKS_PER_BAR;
+                a.project().loopEnd = m_loopAnchor + barTicks();
             }
             emit a.projectChanged();
             return;
@@ -894,15 +897,15 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
             c.type = ClipType::Automation;
             c.track = row.track;
             c.paramId = row.param;
-            c.start = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
-            c.length = 4 * TICKS_PER_BAR;
+            c.start = std::max(0, int(std::floor(tickAt(pt.x()) / barTicks())) * barTicks());
+            c.length = 4 * barTicks();
             c.points = { { 0, ref.norm() }, { c.length, ref.norm() } };
             pr.clips.push_back(c);
             id = c.id;
         } else if (tr->isInstrument()) {
             // New empty note clip (one bar)
-            const int start = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
-            id = pr.addNoteClip(row.track, start, TICKS_PER_BAR).id;
+            const int start = std::max(0, int(std::floor(tickAt(pt.x()) / barTicks())) * barTicks());
+            id = pr.addNoteClip(row.track, start, barTicks()).id;
         } else {
             return;
         }
@@ -1043,11 +1046,11 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         return;
     }
     if (m_drag == Drag::Loop) {
-        const int bar = std::max(0, int(std::floor(tickAt(pt.x()) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+        const int bar = std::max(0, int(std::floor(tickAt(pt.x()) / barTicks())) * barTicks());
         {
             auto g = a.project().lock();
             a.project().loopStart = std::min(m_loopAnchor, bar);
-            a.project().loopEnd = std::max(m_loopAnchor, bar) + TICKS_PER_BAR;
+            a.project().loopEnd = std::max(m_loopAnchor, bar) + barTicks();
         }
         m_changed = true;
         emit a.projectChanged();
@@ -1290,8 +1293,8 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
             auto g = a.project().lock();
             Clip* c = a.project().clip(id);
             if (!c) return;
-            a.project().loopStart = c->start / TICKS_PER_BAR * TICKS_PER_BAR;
-            a.project().loopEnd = std::max(a.project().loopStart + TICKS_PER_BAR, (c->start + c->length + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR);
+            a.project().loopStart = c->start / barTicks() * barTicks();
+            a.project().loopEnd = std::max(a.project().loopStart + barTicks(), meter().roundUp(c->start + c->length));
             a.project().looping = true;
         }
         a.engine().setPosition(a.project().loopStart);
@@ -1347,7 +1350,7 @@ void ArrangementView::dropFiles(const QStringList& urls, qreal vx, qreal vy) {
         c.tempoSync = loopBpm > 0 && secs > 1.0; // loops follow the tempo, one-shots and voices don't
         const double bpm = c.tempoSync ? c.sourceBpm : pr.bpm;
         c.length = std::max(TICKS_PER_STEP, int(secs * bpm / 60.0 * PPQ));
-        if (c.tempoSync) c.length = std::max(TICKS_PER_BAR, int(std::round(double(c.length) / TICKS_PER_BAR)) * TICKS_PER_BAR);
+        if (c.tempoSync) c.length = std::max(barTicks(), int(std::round(double(c.length) / barTicks())) * barTicks());
         pr.clips.push_back(c);
         ++pr.structureVersion;
         lastClip = c.id;
@@ -1380,8 +1383,8 @@ void ArrangementView::keyPressEvent(QKeyEvent* e) {
         return;
     } else {
         switch (e->key()) {
-        case Qt::Key_Left: nudge(-m_snap); return;
-        case Qt::Key_Right: nudge(m_snap); return;
+        case Qt::Key_Left: nudge(-snapTicks()); return;
+        case Qt::Key_Right: nudge(snapTicks()); return;
         case Qt::Key_Escape: App::get().selectClip(0); return;
         default: break;
         }
