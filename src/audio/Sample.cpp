@@ -157,7 +157,8 @@ bool SampleCache::writeWav(const QString& path, const float* L, const float* R, 
     const auto noise = [&seed] { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return float(seed) * (1.f / 4294967296.f); };
     for (int i = 0; i < frames; ++i) {
         for (int c = 0; c < 2; ++c) {
-            float v = std::clamp(c == 0 ? L[i] : R[i], -1.f, 1.f);
+            float v = c == 0 ? L[i] : R[i];
+            if (!isFloat) v = std::clamp(v, -1.f, 1.f);     // floating point has room above 0 dB: nothing is cut
             if (isFloat) { uint32_t u; std::memcpy(&u, &v, 4); put32(chunk, u); }
             else if (bits == 16) put16(chunk, uint16_t(int16_t(std::clamp(std::lrint(v * 32767.f + (v != 0.f ? noise() - noise() : 0.f)), -32768l, 32767l))));
             else {
@@ -168,7 +169,11 @@ bool SampleCache::writeWav(const QString& path, const float* L, const float* R, 
         if (chunk.size() > 60000) { f.write(chunk); chunk.clear(); }
     }
     f.write(chunk);
-    return true;
+    if (f.flush() && f.error() == QFileDevice::NoError) return true;
+    if (error) *error = f.errorString();        // the disk is full, or was unplugged
+    f.close();
+    f.remove();
+    return false;
 }
 
 double SampleCache::bpmInName(const QString& path) {

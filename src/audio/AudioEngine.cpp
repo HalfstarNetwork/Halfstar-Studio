@@ -272,6 +272,11 @@ void AudioEngine::finishRecording() {
     L.erase(L.begin(), L.begin() + std::ptrdiff_t(late));
     R.erase(R.begin(), R.begin() + std::ptrdiff_t(late));
     if (L.size() < size_t(m_sr * 0.2f)) return;
+    // The microphone was already on: the file begins and ends softly
+    for (size_t i = 0, fade = size_t(m_sr * 0.003f); i < fade; ++i) {
+        const float g = float(i) / float(fade);
+        for (auto* side : { &L, &R }) { (*side)[i] *= g; (*side)[side->size() - 1 - i] *= g; }
+    }
     // One microphone on a stereo sound card is heard on one side only: put it in the middle
     const auto power = [](const std::vector<float>& x) { double sum = 0; for (const float v : x) sum += double(v) * v; return sum; };
     if (const double l = power(L), r = power(R); std::min(l, r) < std::max(l, r) * 1e-5) (l > r ? R : L) = l > r ? L : R;

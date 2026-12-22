@@ -465,6 +465,34 @@ int runEngineSelfTest() {
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
     }
+    // Files in floating point have room above 0 dB, and a file that cannot be written is said to be so
+    {
+        const QString loud = b.sound(QStringLiteral("loud.wav"), 4800, [](int i) { return 3.f * std::sin(float(i) * 0.05f); });
+        const SamplePtr s = SampleCache::instance().get(loud);
+        b.check(s && *std::max_element(s->left.begin(), s->left.end()) > 2.99f, "32-bit files keep the peaks above 0 dB");
+        QString err;
+        const std::vector<float> x(48000, 0.1f);
+        b.check(!SampleCache::writeWav(b.dir.filePath(QStringLiteral("no/such/folder.wav")), x.data(), x.data(), 48000, RATE, 24, &err) && !err.isEmpty(), "a file that cannot be written is reported");
+    }
+    // The echoes of the Delay are at their place after the tempo changed
+    {
+        Project& p = b.fresh();
+        p.looping = false;
+        const QString one = b.sound(QStringLiteral("one.wav"), 48000 * 8, [](int i) { return i == 48000 * 4 ? 0.5f : 0.f; });
+        const int id = b.audioTrack(p, QStringLiteral("One"), one, 4);
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Delay;
+        e.params = defaultValues(effectParams(e.type));
+        p.track(id)->effects.push_back(e);
+        b.app.notifyChanged(true);
+        b.play(4800);
+        p.bpm = 60;     // the plugin goes from the echo of one tempo to the echo of the other
+        const auto at = peaks(b.play(48000 * 7), 0.01f);
+        const float beats[] = { 1.f, 0.5f, 0.75f, 0.25f, 2.f / 3.f, 1.f / 3.f, 2.f };
+        const int echo = 48000 * 4 + int(std::lround(48000 * beats[int(e.params[0])]));
+        b.check(std::find(at.begin(), at.end(), 48000 * 4) != at.end() && std::any_of(at.begin(), at.end(), [&](int i) { return std::abs(i - echo) <= 1; }), "echoes are in time after a change of tempo");
+    }
     // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
     {
         const auto sine = [](double hz, double gain, double phase, int frames, int rate) {
