@@ -251,6 +251,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Rough mix: every track is listened to, and its fader goes where a track like it usually is; undone in one click
 
+## Chapter 20 — What is wrong with my mix?
+
+- [x] Check the mix: clipping, low notes that are not in the middle, a voice under the music, rumble, tracks nobody hears; in plain words, each with its repair
+
 ## Later
 
 
