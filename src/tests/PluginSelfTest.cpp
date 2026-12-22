@@ -2,6 +2,7 @@
 #include "core/Arranging.h"
 #include "core/Chains.h"
 #include "audio/Fft.h"
+#include "audio/Loudness.h"
 #include "core/EffectGraph.h"
 #include "core/NativePlugins.h"
 #include "core/PluginManager.h"
@@ -896,6 +897,32 @@ int runPluginSelfTest() {
             for (size_t i = size_t(late); i < cut.size(); ++i) wrong = std::max(wrong, std::abs(double(cut[i]) + gone[i] - drum(int(i) - late)));
             verdict(wrong < 1e-5, "Clipper: what is heard and what is cut make the whole sound");
         } else verdict(false, "Clipper is there");
+        // Peaks held back: also those between two samples, which only a converter goes through
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Limiter"))) {
+            int late = 0;
+            const auto highest = [&](const std::vector<float>& x) {
+                Loudness meter;
+                meter.prepare(float(kRate));
+                meter.process(x.data(), x.data(), int(x.size()));
+                return meter.truePeak();
+            };
+            const auto quiet = [&](int i) { return 0.4f * wave(110, i) + 0.2f * wave(5000, i); };
+            const auto same = play("effect:Limiter", { { "Ceiling", -1 } }, quiet, 1, &late);
+            bool exact = late > 0 && same.size() > 1000;
+            for (size_t i = size_t(late); i < same.size(); ++i) exact &= same[i] == quiet(int(i) - late);
+            verdict(exact, "Limiter: under the ceiling, the sound comes out as it came in");
+            const auto high = play("effect:Limiter", { { "Gain", 6 }, { "Ceiling", -1 } }, [&](int i) { return 0.9f * std::sin(float(M_PI) * (float(i % 4) + 0.5f) / 2); }, 1, &late);
+            dsp::Rng rng;
+            const auto beat = play("effect:Limiter", { { "Gain", 9 }, { "Ceiling", -1 } }, [&](int i) {
+                const float t = float(i % 12000) / 48000;
+                return 0.7f * wave(55, i) + 0.6f * std::exp(-t * 40) * (0.5f * rng.next() + wave(3100, i));
+            }, 2, &late);
+            fprintf(stderr, "     ceiling -1 dB: true peaks at %.2f and %.2f dB\n", highest(high), highest(beat));
+            verdict(highest(high) < -0.9f && highest(high) > -1.5f && highest(beat) < -0.8f, "Limiter: nothing above the ceiling, even between the samples");
+            // What the limiter adds to a bass that it holds: almost nothing
+            const auto bass = play("effect:Limiter", { { "Gain", 6 }, { "Ceiling", -1 }, { "Release", 500 } }, [&](int i) { return 0.9f * wave(1000, i); }, 1.5, &late);
+            verdict(line(bass, 0.3, 1.2, 3000) - line(bass, 0.3, 1.2, 1000) < -50, "Limiter: the peaks are turned down, not cut");
+        } else verdict(false, "Limiter is there");
         // A sound that says where it comes from: at 120 BPM a beat is 24000 samples
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Beat Repeat"))) {
             int late = 0;
