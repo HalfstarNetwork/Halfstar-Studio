@@ -33,6 +33,8 @@ static Look fromSpec(const StyleSpec& s) {
     return l;
 }
 
+static constexpr const char* USUAL = "Analog";      // for who has not chosen
+
 static Look builtIn(const QString& name) {
     Look l;
     l.name = name;
@@ -75,8 +77,8 @@ bool LookManager::loadFile(const QString& file, StyleSpec& out, QString* err) co
 
 void LookManager::reload() {
     m_styles = {
-        QVariantMap { { "name", "Modern" }, { "description", "Flat controls, clean and quiet." }, { "file", "" }, { "builtIn", true } },
         QVariantMap { { "name", "Analog" }, { "description", "Metal knobs, console faders, buttons and icons in relief, like real studio gear." }, { "file", "" }, { "builtIn", true } },
+        QVariantMap { { "name", "Modern" }, { "description", "Flat controls, clean and quiet." }, { "file", "" }, { "builtIn", true } },
         QVariantMap { { "name", "Glass" }, { "description", "Rounder controls and translucent menus, like macOS 26." }, { "file", "" }, { "builtIn", true } },
     };
     QDir().mkpath(stylesDir());
@@ -92,11 +94,21 @@ void LookManager::reload() {
                                   { "builtIn", false } };
     }
     emit listChanged();
-    setStyle(QSettings().value("ui/style", QStringLiteral("Modern")).toString());
+    // Before Analog was the usual style, Modern was written down for those who had chosen nothing
+    QSettings s;
+    const QString kept = s.value("ui/style").toString();
+    apply(kept.isEmpty() || (kept == QStringLiteral("Modern") && !s.contains("ui/styleChosen")) ? QString::fromLatin1(USUAL) : kept);
 }
 
 void LookManager::setStyle(const QString& name) {
-    Look look = builtIn(QStringLiteral("Modern"));
+    apply(name);
+    QSettings s;
+    s.setValue("ui/style", Theme::look().name);
+    s.setValue("ui/styleChosen", true);
+}
+
+void LookManager::apply(const QString& name) {
+    Look look = builtIn(QString::fromLatin1(USUAL));
     for (const QVariant& v : m_styles) {
         const QVariantMap m = v.toMap();
         if (m.value("name").toString() != name || m.value("broken").toBool()) continue;
@@ -107,7 +119,6 @@ void LookManager::setStyle(const QString& name) {
         }
         break;
     }
-    QSettings().setValue("ui/style", look.name);
     Theme::instance().setLook(look);
     emit changed();
 }
