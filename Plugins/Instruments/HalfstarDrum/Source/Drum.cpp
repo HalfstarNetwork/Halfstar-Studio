@@ -70,7 +70,7 @@ public:
     void stop() { m_active = false; }
     void choke() { m_choked = true; }
 
-    void start(const float* p, float sampleRate, int key, float velocity, Rng& chance) {
+    void start(const float* p, float sampleRate, int key, float velocity, Rng& chance, float tune = 0, float pan = 0) {
         using namespace DrumP;
         *this = {};
         m_active = true;
@@ -80,7 +80,7 @@ public:
         const float vary = p[Variation];
         const auto about = [&](float amount) { return 1.f + chance.next() * amount * vary; };
         // In key: middle C gives the C that is the closest to the natural pitch
-        m_key = (p[Keys] >= 0.5f ? std::round(m_shape.key / 12.f) * 12.f + float(key - 60) : m_shape.key) + p[Tune] + chance.next() * 0.6f * vary;
+        m_key = (p[Keys] >= 0.5f ? std::round(m_shape.key / 12.f) * 12.f + float(key - 60) : m_shape.key) + p[Tune] + tune + chance.next() * 0.6f * vary;
         const float length = p[Decay] * about(0.25f);
         m_bodyFall = fall(m_shape.bodyTime * length);
         m_noiseFall = fall(m_shape.noiseTime * length);
@@ -102,6 +102,7 @@ public:
         m_clickFilter.set(m_sr, std::min(2200.f * bright, 15000.f), 0.2f);
         m_clickFall = fall(0.012f);
         m_width = p[Width];
+        panGains(pan, m_left, m_right);
         m_gain = m_shape.level * std::pow(std::max(velocity, 0.f), 1.4f) * about(0.12f);
     }
 
@@ -130,8 +131,8 @@ public:
         const float in = std::min(1.f, float(m_age + 1) / (0.0004f * m_sr));
         if (m_choked && (m_fade -= 1.f / (0.004f * m_sr)) <= 0) { m_active = false; return; }
         const float g = m_gain * in * m_fade;
-        l += (body + side) * g;
-        r += (body - side) * g;
+        l += (body + side) * g * m_left;
+        r += (body - side) * g * m_right;
         ++m_age;
         if ((m_bodyLevel <= 0 || m_bodyNow <= 1e-5f) && (m_noiseLevel <= 0 || m_noiseNow <= 1e-5f) && t > 0.06f) m_active = false;
     }
@@ -187,7 +188,7 @@ private:
     int m_drum = 0, m_age = 0;
     float m_sr = 48000, m_key = 36;
     Shape m_shape = shapes[0];
-    float m_bodyLevel = 0, m_noiseLevel = 0, m_clickLevel = 0, m_sweep = 0, m_colour = 0.5f, m_width = 0, m_gain = 1, m_fade = 1;
+    float m_bodyLevel = 0, m_noiseLevel = 0, m_clickLevel = 0, m_sweep = 0, m_colour = 0.5f, m_width = 0, m_gain = 1, m_fade = 1, m_left = 1, m_right = 1;
     float m_bodyNow = 1, m_noiseNow = 1, m_clickNow = 1, m_sweepNow = 1;
     float m_bodyFall = 0, m_noiseFall = 0, m_clickFall = 0, m_sweepFall = 0;
     std::array<float, 6> m_phase {};
@@ -236,7 +237,7 @@ protected:
         if (cuts) for (Hit& h : m_hits) if (h.active()) h.choke();
         const auto free = std::find_if(m_hits.begin(), m_hits.end(), [](const Hit& h) { return !h.active(); });
         Hit& h = free != m_hits.end() ? *free : m_hits[size_t(m_next++) % m_hits.size()];
-        h.start(m_p, m_sr, e.key, e.velocity, m_chance);
+        h.start(m_p, m_sr, e.key, e.velocity, m_chance, e.tune, e.pan);
     }
     void noteOff(const kit::NoteEvent&) override {}     // a drum rings out
     void render(float* L, float* R, int n) override {
