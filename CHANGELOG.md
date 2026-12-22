@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
+- Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Sends taken before the fader (*Pre*, next to a send): the reverb of a track that is turned down
 - Listen to a template before choosing it: a play button on its card, on the welcome screen and in *New project*
 - *Sound › Follow the timing of*, on an audio clip: a double, a choir or a second guitar follows the timing of another track, word by word
 - Outputs of a plugin: the snare, the kick or the hats of a drum machine (VST3 or VST2) each on a track of their own, with its fader, effects and sends. Click *Outputs* above the knobs of the plugin. They are muted, soloed, copied and removed with their instrument

@@ -555,12 +555,12 @@ the clip stay as they were written.
 
 ## Chapter 1 — Loud, and still clean
 
-- [ ] Clipper: the peaks of drums and 808s cut without the harshness of a digital overload; from a hard edge to a soft one, seen as it happens
+- [x] Clipper: the peaks of drums and 808s cut without the harshness of a digital overload; from a hard edge to a soft one, seen as it happens
 
 ## Chapter 2 — A track a hair early
 
-- [ ] Delay of a track: a few milliseconds early or late, for a snare that drags or a bass that waits for the kick
-- [ ] Sends taken before the fader: the reverb of a sound that is not heard itself
+- [x] Delay of a track: a few milliseconds early or late, for a snare that drags or a bass that waits for the kick
+- [x] Sends taken before the fader: the reverb of a sound that is not heard itself
 
 ## Chapter 3 — Loops that do not repeat
 
