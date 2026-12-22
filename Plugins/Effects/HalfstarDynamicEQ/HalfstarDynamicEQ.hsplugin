@@ -1,0 +1,49 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDynamicEQ",
+    "FriendlyName": "Halfstar Dynamic EQ",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "An equalizer whose bands move only when their frequencies get loud, or when another track plays.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "eq",
+    "Bundle": "Halfstar Dynamic EQ.vst3",
+    "MenuGroup": "Tone",
+    "Graph": {
+        "Kind": "eq",
+        "Moves": true,
+        "Bands": [
+            {
+                "Shape": "Type 1",
+                "Freq": "Freq 1",
+                "Gain": "Gain 1",
+                "Q": "Q 1"
+            },
+            {
+                "Shape": "Type 2",
+                "Freq": "Freq 2",
+                "Gain": "Gain 2",
+                "Q": "Q 2"
+            },
+            {
+                "Shape": "Type 3",
+                "Freq": "Freq 3",
+                "Gain": "Gain 3",
+                "Q": "Q 3"
+            },
+            {
+                "Shape": "Type 4",
+                "Freq": "Freq 4",
+                "Gain": "Gain 4",
+                "Q": "Q 4"
+            }
+        ]
+    },
+    "Provides": [
+        "effect:Dynamic EQ"
+    ]
+}
