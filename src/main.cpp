@@ -61,6 +61,7 @@
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
 #include "quick/PadsController.h"
+#include "quick/SongPictureItem.h"
 #include "quick/WaveShapeItem.h"
 #include "quick/SoundMapItem.h"
 #include "quick/Browser.h"
@@ -400,8 +401,11 @@ int main(int argc, char* argv[]) {
         check(!ProjectStore::versions(p1).isEmpty(), "versions kept");
         const QString dup = ProjectStore::duplicateProject(p1, &err);
         check(QFileInfo::exists(dup), "duplicate");
+        ProjectStore::setPinned(QFileInfo(dup).absoluteFilePath(), true);
         QString renamed;
         check(ProjectStore::renameProject(dup, QStringLiteral("Selftest Renamed"), &renamed, &err) && QFileInfo::exists(renamed), "rename");
+        check(ProjectStore::pinned().contains(QFileInfo(renamed).absoluteFilePath()) && !ProjectStore::pinned().contains(QFileInfo(dup).absoluteFilePath()), "a project that is renamed stays pinned");
+        ProjectStore::setPinned(QFileInfo(renamed).absoluteFilePath(), false);
         int found = 0;
         for (auto& i : ProjectStore::listProjects()) found += i.title.startsWith(QStringLiteral("Selftest"));
         check(found >= 2, "list projects");
@@ -658,6 +662,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
+        qmlRegisterType<halfstar::SongPictureItem>("Halfstar.Core", 1, 0, "SongPicture");
         qmlRegisterType<halfstar::SoundMapItem>("Halfstar.Core", 1, 0, "SoundMap");
         qmlRegisterType<halfstar::PluginBrowser>("Halfstar.Core", 1, 0, "PluginBrowser");
         qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");
