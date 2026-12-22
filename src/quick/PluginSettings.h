@@ -31,6 +31,7 @@ public:
     Q_INVOKABLE QVariantList find(const QString& text) const;   // [{ id, name }]: the settings without a knob
     Q_INVOKABLE void add(const QString& id);                    // given by find()
     Q_INVOKABLE void addLastMoved();
+    Q_INVOKABLE void automateLastMoved();                       // a lane in the Arrangement too
 
 signals:
     void changed();

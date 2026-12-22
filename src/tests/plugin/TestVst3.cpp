@@ -5,11 +5,80 @@
 
 #include <algorithm>
 #include <pluginterfaces/vst/ivstevents.h>
+#include "public.sdk/source/common/pluginview.h"
+#include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
+#include <cstdlib>
+#include <cstring>
+#ifdef _WIN32
+#include <windows.h>
+#elif !defined(__APPLE__)
+#include <dlfcn.h>
+#endif
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 namespace {
+
+// An editor of 400 by 250. Zoom 0: it can be any size with these proportions, up to 1600 wide.
+// Zoom 1: it only knows how to draw everything larger, in steps of a quarter
+class View : public CPluginView, public IPlugViewContentScaleSupport {
+public:
+    explicit View(bool zoom) : m_zoom(zoom) { rect = ViewRect(0, 0, 400, 250); }
+    tresult PLUGIN_API isPlatformTypeSupported(FIDString) override { return kResultTrue; }
+    tresult PLUGIN_API attached(void* parent, FIDString type) override { m_window = parent; draw(); return CPluginView::attached(parent, type); }
+    tresult PLUGIN_API onSize(ViewRect* r) override { const tresult done = CPluginView::onSize(r); draw(); return done; }
+    tresult PLUGIN_API canResize() override { return m_zoom ? kResultFalse : kResultTrue; }
+    tresult PLUGIN_API checkSizeConstraint(ViewRect* r) override {
+        const int32 w = std::clamp<int32>(r->getWidth(), 200, 1600);
+        r->right = r->left + w;
+        r->bottom = r->top + w * 5 / 8;
+        return kResultTrue;
+    }
+    tresult PLUGIN_API setContentScaleFactor(ScaleFactor factor) override {
+        if (!m_zoom) return kResultFalse;
+        const float k = std::max(0.5f, float(int(factor * 4)) / 4);
+        ViewRect r(0, 0, int32(400 * k), int32(250 * k));
+        rect = r;
+        if (plugFrame) plugFrame->resizeView(this, &r);
+        return kResultTrue;
+    }
+    DELEGATE_REFCOUNT(CPluginView)
+    tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override {
+        QUERY_INTERFACE(iid, obj, IPlugViewContentScaleSupport::iid, IPlugViewContentScaleSupport)
+        return CPluginView::queryInterface(iid, obj);
+    }
+
+private:
+    // Green, with a circle that would show if it was stretched
+    void draw() {
+#if !defined(_WIN32) && !defined(__APPLE__)
+        if (!m_window || !std::getenv("DISPLAY")) return;
+        static void* x11 = dlopen("libX11.so.6", RTLD_NOW);
+        if (!x11) return;
+        static void* display = reinterpret_cast<void* (*)(const char*)>(dlsym(x11, "XOpenDisplay"))(nullptr);
+        if (!display) return;
+        const auto call = [](const char* name) { return dlsym(x11, name); };
+        const auto window = reinterpret_cast<unsigned long>(m_window);
+        const unsigned w = unsigned(rect.getWidth()), h = unsigned(rect.getHeight());
+        if (!m_picture) {
+            m_picture = reinterpret_cast<unsigned long (*)(void*, unsigned long, int, int, unsigned, unsigned, unsigned, unsigned long, unsigned long)>(call("XCreateSimpleWindow"))(display, window, 0, 0, w, h, 0, 0, 0x2f8f5b);
+            reinterpret_cast<int (*)(void*, unsigned long)>(call("XMapWindow"))(display, m_picture);
+        }
+        reinterpret_cast<int (*)(void*, unsigned long, unsigned, unsigned)>(call("XResizeWindow"))(display, m_picture, w, h);
+        reinterpret_cast<int (*)(void*, int)>(call("XSync"))(display, 0);
+        auto* gc = reinterpret_cast<void* (*)(void*, unsigned long, unsigned long, void*)>(call("XCreateGC"))(display, m_picture, 0, nullptr);
+        reinterpret_cast<int (*)(void*, unsigned long)>(call("XClearWindow"))(display, m_picture);
+        reinterpret_cast<int (*)(void*, void*, unsigned long)>(call("XSetForeground"))(display, gc, 0xf0f0f0);
+        reinterpret_cast<int (*)(void*, unsigned long, void*, int, int, unsigned, unsigned, int, int)>(call("XFillArc"))(display, m_picture, gc, int(w / 2 - h / 4), int(h / 4), h / 2, h / 2, 0, 360 * 64);
+        reinterpret_cast<int (*)(void*, void*)>(call("XFreeGC"))(display, gc);
+        reinterpret_cast<int (*)(void*, int)>(call("XSync"))(display, 0);
+#endif
+    }
+    bool m_zoom;
+    void* m_window = nullptr;
+    unsigned long m_picture = 0;
+};
 
 class TwoOutputs : public SingleComponentEffect {
 public:
@@ -22,6 +91,10 @@ public:
         addAudioOutput(STR16("Main"), SpeakerArr::kStereo);
         addAudioOutput(STR16("Ring"), SpeakerArr::kStereo, kAux, 0);
         return kResultOk;
+    }
+    IPlugView* PLUGIN_API createView(FIDString name) override {
+        const char* zoom = std::getenv("HALFSTAR_TEST_ZOOM");
+        return std::strcmp(name, ViewType::kEditor) == 0 ? new View(zoom && *zoom == '1') : nullptr;
     }
     // As the format says, outputs change while the plugin is stopped
     tresult PLUGIN_API activateBus(MediaType type, BusDirection way, int32 index, TBool state) override {

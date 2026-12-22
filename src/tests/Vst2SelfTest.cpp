@@ -203,6 +203,24 @@ int runVst2SelfTest(const QStringList& others) {
         check(here() == 0 && !s.contains("vst2/looking"), "a plugin that stopped the application is not opened again");
         for (const auto& [key, value] : { std::pair("vst3/folders", folders), { "vst2/known", known }, { "vst2/refused", refused } }) if (value.isValid()) s.setValue(key, value); else s.remove(key);
     }
+    // The editor of a VST3 plugin takes the room there is, with its proportions
+    if (const QString other = QFileInfo(file).dir().filePath(QStringLiteral("HsTestVst3.vst3")); QFileInfo::exists(other)) {
+        for (const bool zoom : { false, true }) {
+            qputenv("HALFSTAR_TEST_ZOOM", zoom ? "1" : "0");
+            const auto p = PluginHost::load(other, true, 48000, 512, &error);
+            QWidget place;
+            EditorWindow* e = p ? p->editorWindow() : nullptr;
+            const bool in = e && e->openIn(&place);
+            const qreal k = in ? e->devicePixelRatioF() : 1;
+            const auto size = [&](int w, int h) { e->fill(QSize(int(w / k), int(h / k))); return QSize(int(std::lround(e->width() * k)), int(std::lround(e->height() * k))); };
+            const auto about = [](QSize a, int w, int h) { return std::abs(a.width() - w) <= 2 && std::abs(a.height() - h) <= 2; };
+            check(in && about(size(1000, 500), 800, 500), zoom ? "VST3: an editor that can be zoomed fills the height" : "VST3: an editor that can be resized fills the height");
+            check(in && about(size(800, 900), 800, 500), "VST3: or the width, and is never stretched");
+            check(in && about(size(300, 190), 300, 187), "VST3: and is made smaller in a small window");
+            if (e) { e->closeEditor(); e->setParent(nullptr); }
+        }
+        qunsetenv("HALFSTAR_TEST_ZOOM");
+    }
     // The same outputs in a VST3 plugin, which has to be told which of them are used
     if (const QString other = QFileInfo(file).dir().filePath(QStringLiteral("HsTestVst3.vst3")); QFileInfo::exists(other)) {
         const auto p = PluginHost::load(other, true, 48000, 512, &error);

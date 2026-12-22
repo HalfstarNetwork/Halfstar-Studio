@@ -23,6 +23,7 @@
 #endif
 
 #include "pluginterfaces/gui/iplugview.h"
+#include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -137,12 +138,45 @@ protected:
         if (std::exchange(m_attached, false)) m_view->removed();
         m_view->setFrame(nullptr);
         m_view = nullptr;
+        m_usual = {};
     }
     void fitToPlugin() override {
         if (!m_view) {
             m_view = owned(m_controller->createView(ViewType::kEditor));
             if (!m_view) return;
             m_view->setFrame(this);
+        }
+        ViewRect r;
+        if (m_view->getSize(&r) != kResultOk) return;
+        if (m_usual.isEmpty()) m_usual = QSize(std::max(1, int(r.getWidth())), std::max(1, int(r.getHeight())));
+        fit(r);
+    }
+    void grow(QSize room) override {
+        if (!m_attached || m_usual.isEmpty()) return;
+        const double w = std::floor(room.width() * scale()), h = std::floor(room.height() * scale());
+        const double wanted = std::min(w / m_usual.width(), h / m_usual.height());      // times its usual size
+        const auto now = [&] { ViewRect r; return m_view->getSize(&r) == kResultOk ? QSize(int(r.getWidth()), int(r.getHeight())) : QSize(); };
+        const auto fits = [&](QSize s) { return s.width() <= w + 1 && s.height() <= h + 1; };
+        const auto close = [&] { const QSize s = now(); return fits(s) && std::max(s.width() / w, s.height() / h) > 0.93; };
+        // Those whose window can be drawn larger: they say which sizes they accept
+        if (m_view->canResize() == kResultTrue) {
+            for (double k = wanted; k > 0.2; k *= 0.95) {
+                ViewRect r(0, 0, int32(m_usual.width() * k), int32(m_usual.height() * k));
+                m_view->checkSizeConstraint(&r);
+                if (!fits(QSize(int(r.getWidth()), int(r.getHeight())))) continue;
+                fit(r);
+                m_view->onSize(&r);
+                break;
+            }
+            if (close()) return;
+        }
+        // The others may know how to draw everything larger, as for a screen with tiny pixels
+        FUnknownPtr<IPlugViewContentScaleSupport> zoom(m_view);
+        if (!zoom) return;
+        const QSize before = now();
+        for (double k = std::clamp(std::floor(wanted * 20) / 20, 0.5, 4.0); k >= 0.5; k -= k > 1.5 ? 0.25 : 0.1) {
+            if (zoom->setContentScaleFactor(float(k)) != kResultTrue) break;
+            if (const QSize s = now(); fits(s) || s == before) break;       // some only have a few sizes, or ignore it
         }
         ViewRect r;
         if (m_view->getSize(&r) == kResultOk) fit(r);
@@ -171,6 +205,7 @@ private:
     IPtr<IEditController> m_controller;
     IPtr<IPlugView> m_view;
     bool m_attached = false;
+    QSize m_usual;      // when it opened, in pixels of the screen: its proportions
 };
 
 class Vst3Instance : public PluginInstance, public IComponentHandler {
