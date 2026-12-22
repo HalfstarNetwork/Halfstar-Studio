@@ -206,10 +206,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
 - [x] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
 
-## Chapter 12 — Echoes and clouds (taken by `feat/mixing-tools`)
+## Chapter 12 — Echoes and clouds
 
-- [ ] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
-- [ ] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
+- [x] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
+- [x] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 
 ## Later
 
@@ -326,6 +326,19 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Several tracks recorded at once, each from its own input of the sound card, alone or in stereo
 - [x] Every input of the sound card is used as it is (from the third one they were mixed together)
 
+## Chapter 16 — The same song, the same file
+
+- [x] The same song always gives the same export
+
+## Chapter 17 — Songs from other studios (taken by `feat/modulation`)
+
+Two plugins, turned off by default. Made by looking at files and at public documentation of the
+formats; no code, sound or preset of other software.
+
+- [ ] FL Studio projects (.flp): import and export
+- [ ] Ableton Live sets (.als): import and export
+- [ ] What could not be taken over is always said
+
 # Words and songwriting — the `feat/lyrics` branch
 
 ## Chapter 1 — The words of the song
@@ -368,6 +381,17 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Voicings that move as little as possible from one chord to the next, rhythms, bass note
 - [x] Ready-made progressions by mood
 - [x] `--selftest-chords`, run by CI
+
+
+# VST2 plugins — the `feat/vst2` branch
+
+- [x] Instruments and effects in the older format, through a free description of its interface (Steinberg's SDK cannot be given away any more)
+- [x] The same as VST3 ones: list, window, automation, latency, sidechain, settings in the project
+- [x] Files with many plugins inside (shells); 32-bit files say why they cannot be used
+- [x] A plugin that crashes while it is looked at is left out next time; others are only opened once
+- [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
+- [ ] Programs of a VST2 plugin in the list of presets
+- [ ] The other outputs of drum machines on tracks of their own (VST3 too)
 
 # Bug hunt — the `fix/bug-hunt` branch
 
@@ -418,4 +442,4 @@ the clip stay as they were written.
 
 ## Chapter 3 — Recording in the middle of a song
 
-- [ ] Punch in and out: only a part of the song is recorded again
+- [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept

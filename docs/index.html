@@ -160,7 +160,7 @@
         <table>
           <thead><tr><th>Kind</th><th>What it plays</th><th>Typical use</th></tr></thead>
           <tbody>
-            <tr><td><b>Instrument</b></td><td>Note clips, through a sampler, a synth, the 808 or a VST3 plugin</td><td>Drums, bass, chords, melodies</td></tr>
+            <tr><td><b>Instrument</b></td><td>Note clips, through a sampler, a synth, the 808 or a plugin of yours (VST3, VST2)</td><td>Drums, bass, chords, melodies</td></tr>
             <tr><td><b>Audio</b></td><td>Audio clips (recordings, loops)</td><td>Vocals, guitar, samples stretched to the tempo</td></tr>
             <tr><td><b>Bus</b></td><td>The sound other tracks send to it</td><td>A shared reverb, a drum group</td></tr>
           </tbody>
@@ -419,7 +419,7 @@
         <div class="card"><h3>Halfstar FM</h3><p>Four operators: electric pianos, house organs, bells, garage basses, amapiano log drums, and dubstep basses that wobble in time.</p></div>
         <div class="card"><h3>Halfstar Wave</h3><p>Waves that change shape while they play. Drag the picture of a wave up or down to move in its table, then let a <i>Movement</i> do it: <i>From</i> an LFO, the second envelope, the velocity or chance, <i>To</i> the wave, the filter, the pitch…</p></div>
         <div class="card"><h3>Halfstar Macro</h3><p>Sixteen sound models behind four knobs: string machine, plucked strings, struck bells, wavetables, voices, chiptune, swarms…</p></div>
-        <div class="card"><h3>VST3 plugins</h3><p>Any VST3 instrument installed on your computer. <i>Open editor</i> shows the plugin's own window. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
+        <div class="card"><h3>Your plugins</h3><p>Any VST3 or VST2 instrument installed on your computer, in 64 bits. <i>Open editor</i> shows the plugin's own window. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
       </div>
       <div class="doc">
         <p>Play the selected instrument with your computer keyboard: the bottom letter row is the white keys from C, the row above the black keys, the top letter row one octave higher. It works with QWERTY, AZERTY and QWERTZ keyboards. MIDI keyboards work too (see <a href="#recording">Recording</a>).</p>
@@ -455,7 +455,7 @@
         <figcaption>Instruments: every preset, by style and by role.</figcaption>
       </figure>
       <div class="doc">
-        <p><b>Plugins</b> shows Halfstar's instruments and effects, then the VST3 plugins found on your computer. Filter them by kind, effects also by family. Click an instrument to hear it, drag a tile onto a track — an effect goes to the end of its chain — or double-click: an instrument makes a new track, an effect goes on the selected one. After installing a VST3 plugin, choose <b>Scan again</b> in the folder menu at the bottom.</p>
+        <p><b>Plugins</b> shows Halfstar's instruments and effects, then the VST3 and VST2 plugins found on your computer. Filter them by kind, effects also by family. Click an instrument to hear it, drag a tile onto a track — an effect goes to the end of its chain — or double-click: an instrument makes a new track, an effect goes on the selected one. After installing a VST3 plugin, choose <b>Scan again</b> in the folder menu at the bottom.</p>
       </div>
       <figure class="shot">
         <img class="on-light" src="images/browser-plugins-light.webp" alt="The Plugins page of the Browser, filtered on effects" loading="lazy">
@@ -481,6 +481,11 @@
         <p>With the <b>loop</b> on, keep singing: every pass is kept as a <b>take</b>. Click the clip and choose the take under the Arrangement. To build the best performance, cut the clip (<kbd>Shift</kbd>+<kbd>S</kbd>) and choose another take for each part.</p>
         <p>Takes are placed where you sang them: the delay of the sound card is taken off. If they still fall early or late, <i>Settings › Audio › Recording correction</i> moves the next ones by a few milliseconds.</p>
         <p>The <b>Pitch Correct</b> effect tunes a voice to the scale of the project, from subtle to robotic.</p>
+      </div>
+      <h3 id="punch">Sing one phrase again</h3>
+      <div class="doc">
+        <p>The take is good, except for one line? Set the <b>loop section</b> on it, right-click the <b>Record</b> button and choose <b>Record only the loop section</b>. Press Record, then Play: the song starts a little before, you sing along, and only the section is replaced. Everything stops by itself; press Play to listen.</p>
+        <p>If a breath or a first word was cut, drag the edge of the new clip: what you sang before and after is still there.</p>
       </div>
       <h3>MIDI keyboards</h3>
       <div class="doc">
@@ -545,6 +550,8 @@
             <tr><td><b>Rooms</b></td><td>Real places: a vocal booth, a bedroom, a club, a concert hall, a church… and a plate, a spring, reversed or gated. Change their <i>Size</i>, their <i>Decay</i>, your <i>Distance</i>; <b>Duck</b> keeps the voice clear and lets the room bloom after it. <b>Impulse response…</b> loads the recording of any other place, or any sound.</td></tr>
             <tr><td><b>Reverb</b></td><td>Puts the sound in a room, a hall or a huge space.</td></tr>
             <tr><td><b>Delay</b></td><td>Echoes synced to the tempo, with ping-pong.</td></tr>
+            <tr><td><b>Echo</b></td><td>A delay with the sound of a machine: a tape that wavers and saturates, a dark analog pedal, or a clean one. A time for each side, <i>Cross</i> for echoes that go from left to right, <i>Cloud</i> to melt them, <b>Duck</b> to keep a voice clear, <b>Hold</b> to keep the echoes going.</td></tr>
+            <tr><td><b>Shimmer</b></td><td>A reverb whose tail climbs an octave or a fifth at each turn, for pads, guitars and voices that float. <b>Hold</b> freezes it under what comes next.</td></tr>
             <tr><td><b>Saturation</b></td><td>Warmth and grit.</td></tr>
             <tr><td><b>Filter</b></td><td>Low-pass and high-pass sweeps.</td></tr>
             <tr><td><b>Chorus</b></td><td>Widens and thickens.</td></tr>
@@ -559,7 +566,7 @@
         <h4>Graphs</h4>
         <p>The equalizers show their curve over the sound of the track, as it plays: low notes on the left, high ones on the right. Drag a point left or right for the frequency, up or down for the volume; <kbd>Shift</kbd> keeps the frequency, the wheel makes the band wider or narrower, a double-click makes it flat again. In the Parametric EQ, double-click the graph to add a band, right-click a point to change its shape or remove it.</p>
         <p>The Compressor shows its curve, with the threshold and the ratio to drag, and how much it turns the sound down. The Limiter shows this too. The point of the Filter sets its frequency and its resonance together; in the Multiband, drag the numbers for the volume of each band and the dots for where they meet.</p>
-        <p>Your own VST3 effects appear in the same menu. Effects that look ahead (Limiter, Pitch Correct, many mastering plugins) add a delay: the other tracks wait for them, so everything stays in time.</p>
+        <p>Your own effects (VST3, VST2) appear in the same menu. Effects that look ahead (Limiter, Pitch Correct, many mastering plugins) add a delay: the other tracks wait for them, so everything stays in time.</p>
       </div>
       <h3 id="meters">Meters</h3>
       <div class="doc">
@@ -731,9 +738,9 @@
         <h3>I hear nothing</h3>
         <p>Check the output device in <i>Settings › Audio</i>, then that no track is muted or soloed by mistake. The status bar at the bottom of the window shows the audio device in use.</p>
         <h3>The sound crackles</h3>
-        <p>Raise the buffer size in <i>Settings › Audio</i>, close other audio applications, and freeze heavy VST3 plugins by exporting them as audio.</p>
-        <h3>A VST3 plugin is missing</h3>
-        <p>Install it in <code>C:\Program Files\Common Files\VST3</code>, then choose <b>Scan again</b> in the folder menu of the Browser's Plugins tab.</p>
+        <p>Raise the buffer size in <i>Settings › Audio</i>, close other audio applications, and freeze heavy plugins by exporting them as audio.</p>
+        <h3>A plugin is missing</h3>
+        <p>Choose <b>Scan again</b> in the folder menu of the Browser's Plugins tab. VST3 plugins are looked for in <code>C:\Program Files\Common Files\VST3</code>, VST2 plugins (<code>.dll</code>) in the usual folders, such as <code>C:\Program Files\VSTPlugins</code>; if yours are elsewhere, add their folder in the same menu. Only 64-bit plugins can be used. A VST2 plugin that made the application stop while it was looked at is left out from then on, until you install another version of it.</p>
         <h3>Everything is too small or too big</h3>
         <p>Change the <b>Interface scale</b> or the <b>Text size</b> in <i>Settings › Appearance</i>.</p>
         <h3>Something else</h3>

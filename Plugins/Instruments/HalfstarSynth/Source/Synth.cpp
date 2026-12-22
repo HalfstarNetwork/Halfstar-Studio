@@ -40,8 +40,10 @@ private:
 };
 
 void SynthInstrument::reset() {
-    for (auto& v : m_voices) v.active = false;
+    for (auto& v : m_voices) v = {};
     m_monoHeld.clear();
+    m_rng = {};
+    m_counter = 0;
 }
 
 void SynthInstrument::setupEnvs(Voice& v) {

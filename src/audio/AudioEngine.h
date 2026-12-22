@@ -67,6 +67,9 @@ public:
     // Recording onto audio tracks, several at once: each from its own input (Track::input).
     // Without a track, one is made for the recording
     void setRecordArmed(bool on, int trackId);
+    // Punch in and out (setting recording/punch): the song starts a few bars before the loop section,
+    // only the section is recorded, and playing can stop when this is true
+    bool punchOver() const { return m_punchOver; }
     bool recordOn(int trackId, bool on);    // one more track, or one less. false: not while recording
     void refreshInputs() { if (m_recordArmed && !m_recording) setTakings(recordTracks()); }     // a track has another input
     bool isRecordedOn(int trackId) const;   // when recording is armed
@@ -393,6 +396,9 @@ private:
 
     // Recording
     bool m_recordArmed = false;
+    bool m_punching = false;                // the project is locked when it changes
+    std::vector<int> m_punchTracks;
+    std::atomic<bool> m_punchOver { false };
     // What a track hears of the sound card. The list changes under the lock of the project and m_recMutex
     struct Taking {
         int track = 0, input = 0;           // see Track::input

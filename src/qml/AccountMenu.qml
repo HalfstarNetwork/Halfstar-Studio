@@ -11,6 +11,7 @@ T.Popup {
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
     background: MenuSurface {}
+    onAboutToShow: Hints.putAway()
 
     component Line: Text {
         Layout.fillWidth: true

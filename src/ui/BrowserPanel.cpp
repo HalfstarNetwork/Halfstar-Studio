@@ -143,7 +143,7 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     auto* plugs = new QWidget;
     auto* pl = new QVBoxLayout(plugs);
     pl->setContentsMargins(0, 6, 0, 0);
-    auto* scan = new QPushButton(QStringLiteral("Scan VST3 plugins"), plugs);
+    auto* scan = new QPushButton(QStringLiteral("Scan plugins"), plugs);
     auto* scanRow = new QHBoxLayout;
     scanRow->setContentsMargins(6, 0, 6, 2);
     scanRow->addWidget(scan);
@@ -153,7 +153,7 @@ BrowserPanel::BrowserPanel(QWidget* parent) : QWidget(parent) {
     pl->addWidget(m_plugins, 1);
     auto* ph = new QLabel(PluginHost::available()
         ? QStringLiteral("Folders: %1").arg(PluginHost::searchPaths().join(", "))
-        : QStringLiteral("VST3 support is disabled in this build."), plugs);
+        : QStringLiteral("This build cannot load plugins."), plugs);
     ph->setProperty("dim", true);
     ph->setWordWrap(true);
     ph->setContentsMargins(8, 4, 8, 6);
@@ -183,7 +183,7 @@ void BrowserPanel::scanPlugins() {
         it->setData(Qt::UserRole + 2, d.name);
         m_plugins->addItem(it);
     }
-    if (list.isEmpty()) m_plugins->addItem(QStringLiteral("No VST3 plugin found."));
+    if (list.isEmpty()) m_plugins->addItem(QStringLiteral("No plugin found."));
 }
 
 } // namespace halfstar

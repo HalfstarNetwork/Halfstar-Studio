@@ -29,7 +29,7 @@ write each kind. The core (`src/`) does not need to change.
 
 Before opening a pull request, run the self-tests:
 `"Halfstar Studio.exe" --selftest-bugs`, `--selftest-engine`, `--selftest-editors`, `--selftest-notefx`, `--selftest-modulation`,
-`--selftest-plugins`, `--selftest-tools`, `--selftest-sampling`, `--selftest-score`, `--selftest-lyrics`, `--selftest-chords` and `--selftest-projects`.
+`--selftest-plugins`, `--selftest-tools`, `--selftest-sampling`, `--selftest-score`, `--selftest-lyrics`, `--selftest-chords`, `--selftest-vst2` and `--selftest-projects`.
 
 ## Sounds
 
@@ -49,8 +49,8 @@ cmake --build --preset windows-msvc
 # Use an existing Qt installation
 cmake --preset windows-msvc -DHALFSTAR_DOWNLOAD_QT=OFF -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
 
-# Without VST3 or MP3 support
-cmake --preset windows-msvc -DHALFSTAR_WITH_VST3=OFF -DHALFSTAR_WITH_MP3=OFF
+# Without VST3, VST2 or MP3 support
+cmake --preset windows-msvc -DHALFSTAR_WITH_VST3=OFF -DHALFSTAR_WITH_VST2=OFF -DHALFSTAR_WITH_MP3=OFF
 
 # Linux, with the Qt of the system (the packages to install are listed in .github/workflows/build.yml)
 cmake --preset linux && cmake --build --preset linux
@@ -65,7 +65,7 @@ the application is in the **HalfstarStudio-windows-x64** artifact.
 src/                 the core
 ├── core/            project model, parameters, project library, plugin manager, extension points
 ├── audio/           real-time engine (sequencer, mixer, recording, export), sampler
-├── vst/             VST3 host
+├── vst/             VST3 and VST2 hosts
 ├── net/             online accounts (OAuth), the Halfstar account, community registry, archives
 ├── quick/           Qt Quick back end: controllers and painted editors (arrangement, sequencer, piano roll, mixer)
 ├── qml/             the interface in QML: window, title bar, panels, dialogs

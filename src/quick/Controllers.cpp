@@ -353,18 +353,18 @@ void MixerController::showAddEffectMenu() {
     menu.setToolTipsVisible(true);
     menu.addSeparator();
     if (m_copied.uid) menu.addAction(QStringLiteral("Paste %1").arg(titleOf(m_copied)), [this] { pasteEffect(); });
-    menu.addAction(QStringLiteral("VST3 plugin…"), [this] {
+    menu.addAction(QStringLiteral("Installed plugin (VST3, VST2)…"), [this] {
         QStringList names;
         QList<PluginDescription> fxs;
-        for (auto& d : PluginHost::scan()) if (!d.instrument) { fxs << d; names << d.name; }
+        for (auto& d : PluginHost::scan()) if (!d.instrument) { fxs << d; names << (d.format == QStringLiteral("VST3") ? d.name : d.name + QStringLiteral(" (VST2)")); }
         if (fxs.isEmpty()) {
-            QMessageBox::information(nullptr, QStringLiteral("VST3 plugins"),
-                                     PluginHost::available() ? QStringLiteral("No VST3 effect found in:\n") + PluginHost::searchPaths().join("\n")
-                                                             : QStringLiteral("VST3 support is not included in this build."));
+            QMessageBox::information(nullptr, QStringLiteral("Installed plugins"),
+                                     PluginHost::available() ? QStringLiteral("No effect found in:\n") + PluginHost::searchPaths().join("\n")
+                                                             : QStringLiteral("This build cannot load plugins."));
             return;
         }
         bool ok;
-        const QString pick = QInputDialog::getItem(nullptr, QStringLiteral("VST3 effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
+        const QString pick = QInputDialog::getItem(nullptr, QStringLiteral("Installed effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
         if (!ok) return;
         const auto& d = fxs[names.indexOf(pick)];
         addEffectItem(QStringLiteral("vst3fx:%1|%2").arg(d.path, d.name));

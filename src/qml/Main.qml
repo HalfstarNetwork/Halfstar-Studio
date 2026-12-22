@@ -49,7 +49,8 @@ T.ApplicationWindow {
         for (let i = 0; i < item.children.length; ++i) {
             const c = item.children[i]
             if (c === titleBar.minimizeButton || c === titleBar.maximizeButton || c === titleBar.closeButton) continue
-            if (c instanceof T.AbstractButton || c instanceof T.MenuBar || c.objectName === "interactive") agent.setHitTestVisible(c, true)
+            // (a T.Button is not a T.AbstractButton for instanceof: each is a QML file of its own)
+            if (c instanceof T.AbstractButton || c instanceof T.Button || c instanceof T.MenuBar || c.objectName === "interactive") agent.setHitTestVisible(c, true)
             else markInteractive(c)
         }
     }

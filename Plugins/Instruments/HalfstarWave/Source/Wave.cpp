@@ -92,6 +92,7 @@ public:
         m_held.clear();
         m_held.reserve(128);
         m_beats = 0;
+        m_rng = {};
     }
 
 protected:

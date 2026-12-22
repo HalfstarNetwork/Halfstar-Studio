@@ -115,6 +115,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
                 setStatus(QStringLiteral("The microphone was hearing the speakers: use headphones to hear yourself."), 0);
             }
         } else m_input = m_inputClip = 0;
+        if (e.punchOver()) e.stop();
         emit tick();
         if (!App::get().project().tempos.empty() && std::abs(bpm() - m_shownBpm) > 0.04) { m_shownBpm = bpm(); emit transportChanged(); }
     });
@@ -152,6 +153,14 @@ void Studio::setMonitoring(bool on) {
 bool Studio::hasInput() const { return App::get().engine().hasInput(); }
 QString Studio::monitorDelay() const { return QStringLiteral("%1 ms").arg(std::lround(App::get().engine().monitorDelayMs())); }
 bool Studio::recordArmed() const { return App::get().engine().recordArmed(); }
+bool Studio::punch() const { return QSettings().value("recording/punch", false).toBool(); }
+void Studio::setPunch(bool on) {
+    QSettings().setValue("recording/punch", on);
+    setStatus(on ? QStringLiteral("Only the loop section will be recorded, in place of what the track has there.") : QStringLiteral("Recording begins where the song starts."));
+    emit transportChanged();
+}
+int Studio::punchBars() const { return QSettings().value("recording/punchBars", 2).toInt(); }
+void Studio::setPunchBars(int bars) { QSettings().setValue("recording/punchBars", bars); emit transportChanged(); }
 bool Studio::writing() const { return Gestures::instance().writing(); }
 void Studio::setWriting(bool on) { Gestures::instance().setWriting(on); }
 // Where the playhead is: the tempo may change on the way
