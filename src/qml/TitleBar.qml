@@ -24,7 +24,8 @@ Rectangle {
 
     // In a narrow window, what can be found elsewhere leaves first: the buttons of the window always stay.
     // spare: what is left once the essential has its place (an item that is hidden keeps its implicitWidth)
-    readonly property real spare: width - (logo.implicitWidth + menus.implicitWidth + 108 + 3 * 40 + 118 + bpmField.implicitWidth + 46 + 2 * 36 + minBtn.implicitWidth * 3 + 95)
+    readonly property real spare: width - (logo.implicitWidth + menus.implicitWidth + 108 + 3 * 40 + 118 + bpmField.implicitWidth + 46 + 2 * 36 + minBtn.implicitWidth * 3 + 95 + (microphone ? 124 : 0))
+    readonly property bool microphone: Studio.recordArmed && Studio.hasInput      // its level, and hearing it
     readonly property bool showPosition: spare >= 0
     readonly property bool showProject: spare >= -118
     readonly property bool showMetronome: spare >= 40
@@ -119,6 +120,26 @@ Rectangle {
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
             HIconButton { visible: bar.showCapture; filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
+            // While recording is armed: how loud the microphone is, and hearing it
+            Rectangle {
+                visible: bar.microphone
+                Layout.leftMargin: 6
+                implicitWidth: 74
+                implicitHeight: 6
+                radius: 3
+                color: Theme.field
+                // From -48 dB; the last part is too loud
+                readonly property real shown: Studio.inputLevel > 0 ? Math.max(0, 1 + 20 * Math.log(Studio.inputLevel) / Math.LN10 / 48) : 0
+                Rectangle { width: parent.width * parent.shown; height: parent.height; radius: 3; color: Studio.inputTooLoud ? "#ff453a" : parent.shown > 0.875 ? "#ffb224" : "#30b566" }
+                HoverHandler { id: overInput }
+                Tip { on: overInput.hovered; text: Studio.inputTooLoud ? "Microphone\nToo loud, it will crackle: turn it down on your sound card, or step back" : "Microphone\nThe loudest parts should reach orange, never red" }
+            }
+            HIconButton {
+                visible: bar.microphone
+                filled: true; implicitWidth: 36; iconName: "headphones"; checkable: true; checked: Studio.monitoring
+                tip: "Hear yourself\nThe microphone goes through the effects of the track. With headphones only: speakers would howl" + (Studio.monitoring ? ". Delay: " + Studio.monitorDelay() : "")
+                onClicked: Studio.monitoring = !Studio.monitoring
+            }
             Rectangle {
                 visible: bar.showPosition
                 Layout.leftMargin: 6
