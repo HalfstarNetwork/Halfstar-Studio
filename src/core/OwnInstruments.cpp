@@ -29,14 +29,35 @@ float peakOf(const std::vector<float>& l, const std::vector<float>& r, size_t fr
     return m;
 }
 
-// A new folder for an instrument
-QString newFolder(const QString& name) {
-    const QString safe = ProjectStore::sanitize(name);
-    for (int i = 1;; ++i)
-        if (const QString path = folder() + QLatin1Char('/') + (i == 1 ? safe : QStringLiteral("%1 %2").arg(safe).arg(i)); !QFileInfo::exists(path)) return QDir().mkpath(path) ? path : QString();
-}
+// The folder of a new instrument. Hidden while it is being made: what is seen is always complete
+class Place {
+public:
+    explicit Place(const QString& name) {
+        const QString safe = ProjectStore::sanitize(name);
+        for (int i = 1; m_name.isEmpty(); ++i) {
+            const QString n = i == 1 ? safe : QStringLiteral("%1 %2").arg(safe).arg(i);
+            if (!QFileInfo::exists(folder() + QLatin1Char('/') + n) && !QFileInfo::exists(folder() + QStringLiteral("/.") + n)) m_name = n;
+        }
+        m_made = QDir().mkpath(path() + QStringLiteral("/Samples"));
+    }
+    ~Place() { if (m_made && !m_kept) QDir(path()).removeRecursively(); }
+    bool made() const { return m_made; }
+    QString path() const { return folder() + QStringLiteral("/.") + m_name; }
+    // Writes the SFZ file and shows the folder. Returns the file; empty: see error
+    QString finish(const QString& text, QString* error) {
+        const QString file = QLatin1Char('/') + m_name + QStringLiteral(".sfz"), shown = folder() + QLatin1Char('/') + m_name;
+        if (!writeText(path() + file, text, error)) return {};
+        m_kept = QDir().rename(path(), shown);
+        if (!m_kept && error) *error = QStringLiteral("The folder of the instrument could not be created.");
+        return m_kept ? shown + file : QString();
+    }
+private:
+    static bool writeText(const QString& path, const QString& text, QString* error);
+    QString m_name;
+    bool m_made = false, m_kept = false;
+};
 
-bool writeText(const QString& path, const QString& text, QString* error) {
+bool Place::writeText(const QString& path, const QString& text, QString* error) {
     QFile f(path);
     const QByteArray bytes = text.toUtf8();
     if (f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size() && f.flush()) return true;
@@ -198,6 +219,17 @@ Detail detailed() { return { 24, 96, 3, { 45, 90, 127 }, 6 }; }
 
 QString folder() { return App::userDir() + QStringLiteral("/Instruments"); }
 
+QStringList list() {
+    QStringList out;
+    const QDir root(folder());
+    for (const QString& name : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase)) {
+        if (name.startsWith(QLatin1Char('.'))) continue;       // being made; Windows does not hide it
+        const QDir d(root.filePath(name));
+        for (const QString& f : d.entryList({ QStringLiteral("*.sfz") }, QDir::Files, QDir::Name)) out << d.filePath(f);
+    }
+    return out;
+}
+
 bool canBeSampled(const Track& t) { return t.isInstrument() && (isNative(t.type) || (t.type == InstrumentType::Vst3 && !t.pluginPath.isEmpty())); }
 
 int makeLoop(std::vector<float>& l, std::vector<float>& r, int sr) {
@@ -257,9 +289,8 @@ QString sample(int trackId, const Detail& detail, const std::function<bool(doubl
         plugin->loadState(track.pluginState);
     }
 
-    const QString place = newFolder(track.name);
-    if (place.isEmpty()) return fail(QStringLiteral("The folder of the instruments could not be created."));
-    const auto giveUp = [&](const QString& why) { QDir(place).removeRecursively(); return fail(why); };
+    Place place(track.name);
+    if (!place.made()) return fail(QStringLiteral("The folder of the instruments could not be created."));
 
     std::vector<int> keys;
     for (int k = std::clamp(detail.lowKey, 0, 127); k <= std::min(detail.highKey, 127); k += detail.step) keys.push_back(k);
@@ -270,22 +301,21 @@ QString sample(int trackId, const Detail& detail, const std::function<bool(doubl
     Recorder recorder(*plugin, sr, std::clamp(detail.held, 2.5, 30.0));
     QString text = QStringLiteral("// %1, sampled with Halfstar Studio\n<control>\ndefault_path=Samples/\n\n<global>\nampeg_attack=0\namp_veltrack=100\n").arg(track.name.simplified());
     int written = 0;
-    QDir(place).mkpath(QStringLiteral("Samples"));
     for (size_t i = 0; i < keys.size(); ++i) {
         const auto [low, high] = reach(keys, i);
         text += QStringLiteral("\n<group>\nlokey=%1 hikey=%2 pitch_keycenter=%3\n").arg(low).arg(high).arg(keys[i]);
         for (size_t v = 0; v < velocities.size(); ++v) {
-            if (progress && !progress(double(i * velocities.size() + v) / double(keys.size() * velocities.size()))) return giveUp(QStringLiteral("Cancelled."));
+            if (progress && !progress(double(i * velocities.size() + v) / double(keys.size() * velocities.size()))) return fail(QStringLiteral("Cancelled."));
             const int velocity = std::clamp(velocities[v], 1, 127);
             Take t = recorder.record(keys[i], velocity);
             if (t.peak < 1e-5f) continue;       // it does not play there
             const double release = recorder.release(keys[i], velocity, t);
             for (auto* side : { &t.l, &t.r }) for (float& x : *side) x *= 0.9f / t.peak;
             const QString name = QStringLiteral("%1 v%2.%3").arg(keys[i], 3, 10, QLatin1Char('0')).arg(velocity).arg(flac ? QStringLiteral("flac") : QStringLiteral("wav"));
-            const QString file = place + QStringLiteral("/Samples/") + name;
+            const QString file = place.path() + QStringLiteral("/Samples/") + name;
             QString why;
             const bool ok = flac ? flac->encode(file, t.l.data(), t.r.data(), t.l.size(), sr, 24, &why) : SampleCache::writeWav(file, t.l.data(), t.r.data(), int(t.l.size()), sr, 24, &why);
-            if (!ok) return giveUp(why);
+            if (!ok) return fail(why);
             const int from = v == 0 ? 0 : (velocities[v - 1] + velocities[v]) / 2 + 1, to = v + 1 == velocities.size() ? 127 : (velocities[v] + velocities[v + 1]) / 2;
             // As loud as it was at this strength; around it, the player makes it softer or louder
             const double strength = velocity / 127.0, volume = 20 * std::log10(double(t.peak) / 0.9) - 40 * std::log10(strength);
@@ -296,10 +326,10 @@ QString sample(int trackId, const Detail& detail, const std::function<bool(doubl
             ++written;
         }
     }
-    if (!written) return giveUp(QStringLiteral("It makes no sound."));
-    const QString file = place + QLatin1Char('/') + QFileInfo(place).fileName() + QStringLiteral(".sfz");
+    if (!written) return fail(QStringLiteral("It makes no sound."));
     QString why;
-    return writeText(file, text, &why) ? file : giveUp(why);
+    const QString file = place.finish(text, &why);
+    return file.isEmpty() ? fail(why) : file;
 }
 
 QString fromRecordings(const QStringList& files, QString* error) {
@@ -326,9 +356,8 @@ QString fromRecordings(const QStringList& files, QString* error) {
     const bool kit = pitched * 2 < int(sounds.size());
     QString name = sounds.size() == 1 ? QFileInfo(sounds[0].file).completeBaseName() : QFileInfo(sounds[0].file).dir().dirName();
     if (name.isEmpty()) name = QStringLiteral("Instrument");
-    const QString place = newFolder(name);
-    if (place.isEmpty() || !QDir(place).mkpath(QStringLiteral("Samples"))) return fail(QStringLiteral("The folder of the instruments could not be created."));
-    const auto giveUp = [&](const QString& why) { QDir(place).removeRecursively(); return fail(why); };
+    Place place(name);
+    if (!place.made()) return fail(QStringLiteral("The folder of the instruments could not be created."));
 
     std::map<int, std::vector<std::pair<QString, double>>> byKey;       // the name of the copy, and how far it is from the key
     int next = 36;
@@ -341,8 +370,8 @@ QString fromRecordings(const QStringList& files, QString* error) {
         QString base = info.completeBaseName().simplified();
         base.replace(QRegularExpression(QStringLiteral("[=<>$/\\\\]")), QStringLiteral("_"));
         QString copy = base + QLatin1Char('.') + info.suffix();
-        for (int i = 2; QFileInfo::exists(place + QStringLiteral("/Samples/") + copy); ++i) copy = QStringLiteral("%1 %2.%3").arg(base).arg(i).arg(info.suffix());
-        if (!QFile::copy(s.file, place + QStringLiteral("/Samples/") + copy)) return giveUp(QStringLiteral("“%1” could not be copied.").arg(info.fileName()));
+        for (int i = 2; QFileInfo::exists(place.path() + QStringLiteral("/Samples/") + copy); ++i) copy = QStringLiteral("%1 %2.%3").arg(base).arg(i).arg(info.suffix());
+        if (!QFile::copy(s.file, place.path() + QStringLiteral("/Samples/") + copy)) return fail(QStringLiteral("“%1” could not be copied.").arg(info.fileName()));
         byKey[key].push_back({ copy, kit ? 0 : s.note - key });
     }
     std::vector<int> keys;
@@ -356,9 +385,9 @@ QString fromRecordings(const QStringList& files, QString* error) {
             text += QStringLiteral("<region> sample=%1 lokey=%2 hikey=%3 pitch_keycenter=%4 tune=%5 seq_length=%6 seq_position=%7\n")
                         .arg(list[k].first).arg(low).arg(high).arg(keys[i]).arg(int(std::lround(-list[k].second * 100))).arg(list.size()).arg(k + 1);
     }
-    const QString file = place + QLatin1Char('/') + QFileInfo(place).fileName() + QStringLiteral(".sfz");
     QString why;
-    return writeText(file, text, &why) ? file : giveUp(why);
+    const QString file = place.finish(text, &why);
+    return file.isEmpty() ? fail(why) : file;
 }
 
 } // namespace halfstar::own
