@@ -16,6 +16,9 @@ struct NoteEvent {
     float velocity = 0.8f;
     bool slide = false;   // glide into this note (sent on MIDI channel 2)
     int voiceTag = 0;     // matches note-on and note-off
+    float tune = 0.f;     // semitones, on top of the key
+    float pan = 0.f;      // of this note alone, -1..1
+    float pitch() const { return float(key) + tune; }
 };
 
 struct ProcessContext {

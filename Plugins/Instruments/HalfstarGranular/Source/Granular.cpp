@@ -105,9 +105,10 @@ class GranularInstrument : public kit::InstrumentProcessor {
     };
     struct Voice {
         bool active = false, held = false;
-        int tag = 0, key = 60;
+        int tag = 0;
+        float key = 60;
         unsigned age = 0;
-        float velocity = 1;
+        float velocity = 1, left = 1, right = 1;
         double travelled = 0;           // seconds of the sound, since the note began
         double next = 0;                // samples until the next grain
         std::array<Grain, GRAINS> grains;
@@ -150,7 +151,7 @@ class GranularInstrument : public kit::InstrumentProcessor {
         if (free == v.grains.end()) return;
         const Material& s = *m_sound;
         const float* p = m_p;
-        float key = float(v.key) - p[Root] + p[Transpose] + p[Fine] * 0.01f + bend() + m_random.next() * p[Scatter];
+        float key = v.key - p[Root] + p[Transpose] + p[Fine] * 0.01f + bend() + m_random.next() * p[Scatter];
         if (const float octave = chance(); octave < p[Octaves]) key += octave < p[Octaves] * 0.3f ? -12.f : 12.f;
         const double step = std::exp2(std::clamp(double(key), -96.0, 96.0) / 12.0) * s.rate / m_sr;
         // The grain is centred on its place, and stays inside the sound
@@ -200,9 +201,10 @@ protected:
         if (!v->active) { v->amp.kill(); for (Svf& f : v->filter) f.reset(); for (Grain& g : v->grains) g.active = false; }
         v->active = v->held = true;
         v->tag = e.voiceTag;
-        v->key = e.key;
+        v->key = e.pitch();
         v->age = ++m_age;
         v->velocity = e.velocity;
+        panGains(e.pan, v->left, v->right);
         v->travelled = 0;
         v->next = 0;
         v->amp.setup(m_sr, m_p[Attack], m_p[Decay], m_p[Sustain], m_p[Release]);
@@ -251,8 +253,8 @@ protected:
                 }
                 if (filtered) { l = v.filter[0].process(l); r = v.filter[1].process(r); }
                 const float gain = v.amp.next() * volume * (0.25f + 0.75f * v.velocity);
-                L[i] += l * gain;
-                R[i] += r * gain;
+                L[i] += l * gain * v.left;
+                R[i] += r * gain * v.right;
                 if (!v.amp.active()) { v.active = false; break; }
             }
         }

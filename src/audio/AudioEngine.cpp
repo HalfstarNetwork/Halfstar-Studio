@@ -1540,7 +1540,7 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
                 if (here(on) && itsTurn()) {
-                    sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
+                    sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag, false, note.pan, note.fine / 100.f });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
                 if (here(off)) { if (itsTurn()) stop(sampleOf(off)); }

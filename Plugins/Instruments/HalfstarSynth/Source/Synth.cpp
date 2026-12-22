@@ -24,6 +24,7 @@ private:
         bool active = false;
         int tag = 0, key = 60;
         float vel = 1, curKey = 60, targetKey = 60;
+        float left = 1, right = 1;
         dsp::Osc osc1[MAX_UNI], osc2[MAX_UNI];
         float tri1[MAX_UNI] {}, tri2[MAX_UNI] {};
         dsp::Osc sub;
@@ -35,7 +36,7 @@ private:
     std::array<Voice, 16> m_voices;
     dsp::Rng m_rng;
     unsigned m_counter = 0;
-    std::vector<std::pair<int, int>> m_monoHeld;
+    std::vector<std::pair<int, float>> m_monoHeld;
     void setupEnvs(Voice& v);
 };
 
@@ -58,13 +59,14 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
     if (mono) {
         Voice& v = m_voices[0];
         bool legato = v.active && v.amp.stage != Adsr::Release && !m_monoHeld.empty();
-        m_monoHeld.push_back({ e.voiceTag, e.key });
+        m_monoHeld.push_back({ e.voiceTag, e.pitch() });
         v.tag = e.voiceTag;
         v.key = e.key;
-        v.targetKey = float(e.key);
-        if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.curKey = float(e.key);
+        v.targetKey = e.pitch();
+        if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.curKey = e.pitch();
         if (!legato) {
             v.vel = e.velocity;
+            panGains(e.pan, v.left, v.right);
             setupEnvs(v);
             v.amp.gate(true); v.fenv.gate(true);
             v.active = true;
@@ -81,8 +83,9 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
     v.active = true;
     v.tag = e.voiceTag;
     v.key = e.key;
-    v.curKey = v.targetKey = float(e.key);
+    v.curKey = v.targetKey = e.pitch();
     v.vel = e.velocity;
+    panGains(e.pan, v.left, v.right);
     v.age = ++m_counter;
     for (int u = 0; u < MAX_UNI; ++u) {
         v.osc1[u].phase = std::abs(m_rng.next());
@@ -102,7 +105,7 @@ void SynthInstrument::noteOff(const kit::NoteEvent& e) {
                          m_monoHeld.end());
         Voice& v = m_voices[0];
         if (m_monoHeld.empty()) { v.amp.gate(false); v.fenv.gate(false); }
-        else { v.targetKey = float(m_monoHeld.back().second); v.key = m_monoHeld.back().second; }
+        else { v.targetKey = m_monoHeld.back().second; v.key = int(std::lround(v.targetKey)); }
         return;
     }
     for (auto& v : m_voices)
@@ -170,8 +173,8 @@ void SynthInstrument::render(float* L, float* R, int n) {
             }
             if (noiseAmt > 0) { float s = m_rng.next() * noiseAmt * 0.5f; l += s; r += s; }
             float g = amp * v.vel * 0.35f;
-            L[i] += v.filt[0].process(l) * g;
-            R[i] += v.filt[1].process(r) * g;
+            L[i] += v.filt[0].process(l) * g * v.left;
+            R[i] += v.filt[1].process(r) * g * v.right;
         }
     }
 }

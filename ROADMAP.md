@@ -627,3 +627,7 @@ the clip stay as they were written.
 
 - [x] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
 - [x] Vinyl: the dust, the wear and the unsteady motor of an old record
+
+## Chapter 5 — Each note its own
+
+- [x] Pan and tuning of a note, on top of those of its track: in the Sequencer and the Piano roll, with every instrument that can
