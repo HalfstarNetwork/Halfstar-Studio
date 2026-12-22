@@ -583,11 +583,12 @@ the clip stay as they were written.
 
 ## Chapter 3 — The feel of a record
 
-- [ ] The timing and the accents of a recording, or of a clip, given to the notes of other tracks, all the way or halfway
+- [x] The timing and the accents of a recording, or of a clip, given to the notes of other tracks, all the way or halfway
+- [x] Swings and feels that come with it, and those that you keep
 
 ## Chapter 4 — Rhythms
 
-- [ ] Euclidean rhythms, flams and drum fills in the Sequencer
+- [x] Hits spread evenly (Euclidean rhythms) and fills at the end of a row, in the Sequencer
 
 # The craft of a beat — the `feat/beat-craft` branch
 
