@@ -601,7 +601,7 @@ the clip stay as they were written.
 
 ## Chapter 3 — Loops that do not repeat
 
-- [ ] Notes that wait for their turn: one time out of two, the last of four, only the first time
+- [x] Notes that wait for their turn: one time out of two, the last of four, only the first time
 
 ## Chapter 4 — Broken on purpose
 

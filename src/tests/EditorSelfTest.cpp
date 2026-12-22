@@ -1,5 +1,6 @@
 // Uses the editors as a hand would: mouse gestures
 #include "EditorSelfTest.h"
+#include "core/Turns.h"
 #include "core/App.h"
 #include "core/Automation.h"
 #include "core/Groups.h"
@@ -843,6 +844,15 @@ int runEditorSelfTest() {
             a.undo();       // the drag on the first step changed nothing
             a.undo();
             check(step(3) == was, "and back on the grid with undo");
+            graph.setMode(5);
+            const auto turn = [&] { Note n; view.readStep(second, 3, &n); return turns::shortName(n.every, n.turn); };
+            drag(graph, QPointF(view.stepX(3) + 4, 20), QPointF(view.stepX(3) + 4, 119));
+            const QString last = turn();
+            send(graph, QEvent::MouseButtonPress, QPointF(view.stepX(3) + 4, 60), Qt::RightButton, Qt::NoModifier);
+            send(graph, QEvent::MouseButtonRelease, QPointF(view.stepX(3) + 4, 60), Qt::RightButton, Qt::NoModifier);
+            check(last == QStringLiteral("8:8") && turn().isEmpty(), "a step waits for its turn, and a right click gives it back");
+            a.undo();
+            a.undo();
             graph.setMode(before);
         }
         // Mute, twice in a hurry
