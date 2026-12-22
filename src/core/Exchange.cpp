@@ -2,6 +2,7 @@
 
 #include "App.h"
 #include "Arranging.h"
+#include "Layers.h"
 #include "Pads.h"
 #include "PluginManager.h"
 #include "Presets.h"
@@ -182,9 +183,14 @@ bool describe(Song& song, const QString& folder, const std::function<bool(double
         }
         if (t.isInstrument() && t.type == InstrumentType::Sampler && t.slicePoints.empty() && QFileInfo(t.samplePath).isFile())
             line.sound = keep(t.samplePath, QStringLiteral("%1sound of %2").arg(number, QFileInfo(t.samplePath).fileName()));
-        const std::vector<Note> notes = line.instrument ? arranging::songNotes(p, t.id) : std::vector<Note>();
+        // The other studios have no layers: each of them gets the notes
+        const int from = layers::source(p, t.id);
+        const std::vector<Note> own = line.instrument ? arranging::songNotes(p, t.id) : std::vector<Note>();
+        const std::vector<Note> theirs = from ? arranging::songNotes(p, from) : std::vector<Note>();
         for (const Clip& c : p.clips) {
-            if (c.track != t.id || c.muted || c.type == ClipType::Automation) continue;
+            const bool layered = from && c.track == from;
+            if ((c.track != t.id && !layered) || c.muted || c.type == ClipType::Automation) continue;
+            const std::vector<Note>& notes = layered ? theirs : own;
             Part part { c.start, c.length, c.name, {} };
             for (const Note& n : notes) if (n.start >= c.start && n.start < c.start + c.length) { part.notes.push_back(n); part.notes.back().start -= c.start; }
             line.parts.push_back(std::move(part));

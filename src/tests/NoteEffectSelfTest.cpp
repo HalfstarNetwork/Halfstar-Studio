@@ -4,6 +4,7 @@
 #include "core/App.h"
 #include "core/Extensions.h"
 #include "core/Freeze.h"
+#include "core/Layers.h"
 #include "core/NoteEffects.h"
 #include "core/Presets.h"
 #include "ui/TrackActions.h"
@@ -316,6 +317,69 @@ int runNoteEffectSelfTest() {
         const auto after = render();
         fprintf(stderr, "     %.6f apart\n", double(apart(before, after)));
         check(apart(before, after) < 1e-3f && loud(after, 0, 0.05) > 0.01, "and they sound the same");
+
+        // ---- Layers: another instrument on the same notes ----
+        const auto alone = render();
+        const int keys = track;
+        const auto change = [&](const std::function<void(Project&)>& f) { { auto g = p.lock(); f(p); ++p.structureVersion; } app.notifyChanged(true); };
+        const int bass = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("After")).id;
+        const int layer = addLayer(keys, InstrumentType::Sampler);
+        const int second = addLayer(layer, InstrumentType::Sampler);
+        check(layers::source(p, layer) == keys && layers::source(p, second) == keys && layers::of(p, keys) == V { layer, second }, "a layer of a layer is a layer of the first track");
+        check(p.trackIndex(layer) == p.trackIndex(keys) + 1 && p.trackIndex(second) == p.trackIndex(keys) + 2 && p.trackIndex(bass) == p.trackIndex(keys) + 3, "layers follow their track in the list");
+        check(!layers::canFollow(p, keys, layer) && !layers::canFollow(p, layer, layer) && layers::canFollow(p, bass, keys), "no circles");
+        const auto dress = [&](int id) { Track& t = *p.track(id); t.samplePath = p.track(keys)->samplePath; t.params = p.track(keys)->params; };
+        change([&](Project&) { dress(layer); dress(second); });
+        track = layer;
+        const auto same = render();
+        check(apart(same, alone) < 1e-6f && loud(same, 0, 0.05) > 0.01, "a layer plays the notes of its track");
+        track = keys;
+        check(apart(render(), alone) < 1e-6f, "which sounds as before");
+        change([&](Project& q) { q.track(keys)->muted = true; });
+        track = layer;
+        check(apart(render(), alone) < 1e-6f, "a layer is heard when its track is muted");
+        const QString cold = freeze::fingerprint(p, layer);
+        change([&](Project& q) { q.track(keys)->muted = false; q.pattern(patterns[0])->notes[0].key += 5; });
+        check(freeze::fingerprint(p, layer) != cold, "a frozen layer notices new notes");
+        change([&](Project& q) { q.pattern(patterns[0])->notes[0].key -= 5; });
+        check(freeze::fingerprint(p, layer) == cold, "and only that");
+        QString frozenError;
+        const bool frozen = freeze::track(keys, nullptr, &frozenError);
+        const auto cool = render();
+        check(frozen && apart(cool, alone) < 1e-6f, "a layer goes on when its track is frozen");
+        freeze::thaw(keys);
+        change([&](Project& q) { q.track(layer)->noteEffects = { slot(q.newId(), QStringLiteral("range"), { { "Lowest key", 127 } }) }; });
+        check(loud(render(), 0, 2) < 1e-5, "its note effects are its own");
+        change([&](Project& q) { q.track(layer)->noteEffects.clear(); });
+
+        // Under the hands, and changed in the middle of a note
+        change([&](Project& q) { q.track(keys)->volume = 0; q.track(second)->volume = 0; });
+        app.engine().liveNote(keys, 60, 0.8f, true);
+        listen(0.5);
+        const bool both = loud(live, 0.3, 0.5) > 0.005;
+        change([&](Project& q) { layers::follow(q, layer, 0); });
+        listen(3);
+        const bool quiet = loud(live, 2, 3) < 1e-4;
+        app.engine().liveNote(keys, 60, 0, false);
+        listen(1);
+        check(both && quiet, "heard under the hands, no note is left when it stops being a layer");
+        change([&](Project& q) { layers::follow(q, layer, keys); q.track(keys)->volume = 0.8f; q.track(second)->volume = 0.8f; });
+
+        // Files, a copy of the notes, a track that goes away
+        check(read.fromJson(p.toJson()) && read.track(layer)->notesFrom == keys, "layers are saved");
+        read.track(keys)->notesFrom = layer;
+        Project mended;
+        check(mended.fromJson(read.toJson()) && !(mended.track(keys)->notesFrom && mended.track(layer)->notesFrom), "a file with a circle opens");
+        int taken = 0;
+        change([&](Project& q) { taken = layers::takeNotes(q, layer, false); });
+        track = layer;
+        check(taken == 3 && !p.track(layer)->notesFrom && apart(render(), alone) < 1e-6f, "its own copy of the notes sounds the same");
+        std::vector<int> own;
+        for (const Clip& c : p.clips) if (c.track == layer) own.push_back(c.patternId);
+        check(own.size() == 3 && own[0] == own[1] && own[0] != own[2] && own[0] != patterns[0], "linked clips stay linked, away from those they come from");
+        change([&](Project& q) { q.removeTrack(keys); });
+        check(layers::source(p, second) == 0, "a layer whose track is deleted keeps its instrument");
+        track = keys;
     }
 
     // ---- Presets ----

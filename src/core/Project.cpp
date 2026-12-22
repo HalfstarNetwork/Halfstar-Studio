@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "Layers.h"
 #include "NoteEffects.h"
 #include "Modulation.h"
 
@@ -258,6 +259,7 @@ void Project::removeTrack(int id) {
     clips.erase(std::remove_if(clips.begin(), clips.end(), [id](const Clip& c) { return c.track == id; }), clips.end());
     for (auto& t : tracks) {
         if (t.output == id) t.output = out;
+        if (t.notesFrom == id) t.notesFrom = 0;
         t.sends.erase(std::remove_if(t.sends.begin(), t.sends.end(), [id](const Send& s) { return s.target == id; }), t.sends.end());
     }
     removeUnusedPatterns();
@@ -739,6 +741,7 @@ QJsonObject Project::write(const QString& baseDir) const {
                 if (!t.padSamples[i].isEmpty()) j[QStringLiteral("pad%1").arg(i + 1)] = relPath(t.padSamples[i], baseDir);
             if (!t.slicePoints.empty()) j["slices"] = floatsToJson(t.slicePoints);
             if (!t.noteEffects.empty()) j["noteEffects"] = noteEffectsToJson(t.noteEffects);
+            if (t.notesFrom) j["notesFrom"] = t.notesFrom;
             if (!t.pluginPath.isEmpty()) {
                 j["plugin"] = t.pluginPath; j["pluginName"] = t.pluginName;
                 j["pluginState"] = QString::fromLatin1(t.pluginState.toBase64());
@@ -858,6 +861,7 @@ static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDi
         for (int i = 1; i <= 16; ++i) t.padSamples.push_back(absPath(j[QStringLiteral("pad%1").arg(i)].toString(), baseDir));
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));
     t.noteEffects = noteEffectsFromJson(j["noteEffects"].toArray());
+    t.notesFrom = std::max(0, j["notesFrom"].toInt());
     t.pluginPath = j["plugin"].toString(); t.pluginName = j["pluginName"].toString();
     t.pluginState = QByteArray::fromBase64(j["pluginState"].toString().toLatin1());
     t.exposed = exposedFromJson(j);
@@ -958,6 +962,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             clips.push_back(c);
         }
     }
+    layers::repair(*this);
     master.id = MASTER_ID;
     master.kind = TrackKind::Bus;
     master.name = QStringLiteral("Master");
