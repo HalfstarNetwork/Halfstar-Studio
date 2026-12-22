@@ -301,6 +301,6 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 3 — Words and melody
 
-- [ ] The lines of the song above the bars of the Arrangement
-- [ ] Lyrics inside MP3 files
-- [ ] Words under the notes in the Score (planned by `feat/mixing-tools`, chapter 8; `Project::lyrics` is there for it)
+- [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
+- [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
+- [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML
