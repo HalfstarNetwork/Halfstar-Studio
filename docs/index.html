@@ -272,7 +272,25 @@
         <dt><kbd>Enter</kbd></dt><dd>Writes with the keyboard: <kbd>A</kbd> to <kbd>G</kbd> or a MIDI keyboard for the notes, <kbd>Shift</kbd> to add to the chord, <kbd>1</kbd> to <kbd>6</kbd> for the length, <kbd>.</kbd> a dot, <kbd>T</kbd> a triplet, <kbd>+</kbd> <kbd>−</kbd> <kbd>=</kbd> sharp, flat, natural, <kbd>R</kbd> a rest, <kbd>Backspace</kbd> to go back.</dd>
         <dt>Signs</dt><dd>With notes selected: how loud they are (<i>p</i> to <i>ff</i>), <b>staccato</b> (short), <b>accent</b> (louder) and <b>tenuto</b> (held). What is written is heard.</dd>
         <dt>Show</dt><dd>The gear shows the names of the chords and the sections of the song, and writes the <b>name of each note</b> in its head: C D E, or Do Ré Mi.</dd>
+        <dt>Lyrics</dt><dd>When the lines of the <a href="#lyrics">Lyrics</a> tab have a time, their words are under the notes, one syllable for each. With all the tracks, they go to the one whose name says it sings (Vocal, Voice, Lead…), or to the selected one.</dd>
         <dt>Print and exchange</dt><dd>PDF on A4 sheets, and MusicXML to and from MuseScore, Sibelius, Finale or Dorico.</dd>
+      </dl>
+
+      <h3 id="chords">Chords</h3>
+      <div class="doc">
+        <p>The <b>Chords</b> tab (<i>Window › Chords</i>) shows the chords of the selected track, one card for each bar. They are read from its notes, whoever wrote them, and what you choose is written as notes: the Piano roll shows the same thing.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/chords-light.webp" alt="The Chords tab with four chords of a pop song and those to choose from" loading="lazy">
+        <img class="on-dark" src="images/chords-dark.webp" alt="The Chords tab with four chords of a pop song and those to choose from" loading="lazy">
+        <figcaption>The keys of the Pop template. The dots show what comes naturally after the chord before.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Choose</dt><dd>Click a card, then a chord below, or press <kbd>1</kbd> to <kbd>7</kbd>: it is written and the next bar is selected. Right-click a chord only to hear it.</dd>
+        <dt>Colours</dt><dd>Chords that are not in the key but often come to visit it: a minor fourth, the dominants of the other chords…</dd>
+        <dt>Voicing and rhythm</dt><dd><b>Smooth</b> moves the notes as little as possible from one chord to the next. The rhythm changes all the chords of the section at once.</dd>
+        <dt>Half bars</dt><dd>Right-click a card to give a chord to each half of its bar.</dd>
+        <dt>Progressions</dt><dd>Ready-made ones, by mood: Uplifting, Nostalgic, Dark, Late night…</dd>
       </dl>
 
       <h3 id="lyrics">Lyrics</h3>
@@ -289,7 +307,8 @@
         <dt>Time the lines</dt><dd>The song plays: press <kbd>Enter</kbd> when each line begins, <kbd>Backspace</kbd> to do one again. The times are then written on the left: click one to go there, turn the wheel on it to move the line.</dd>
         <dt>Place on the sections</dt><dd>When the Arrangement has named sections, shares their bars between the lines under the same heading.</dd>
         <dt>Sing</dt><dd>The words in large letters, that follow the song while you record, with the last beats before you come in.</dd>
-        <dt>Files</dt><dd>Text, LRC for players and karaoke, SRT for the subtitles of a video.</dd>
+        <dt>Sheet</dt><dd>The words on paper, with the <b>chords</b> of the song over the syllables where they change. They are found in what your tracks play; parts without words show theirs bar by bar. With a <b>capo</b>, they are written as a guitarist plays them. Save it as PDF or ChordPro.</dd>
+        <dt>Files</dt><dd>Text, LRC for players and karaoke, SRT for the subtitles of a video, ChordPro for the applications of musicians.</dd>
       </dl>
       <div class="doc"><p>Lines that have a time are also shown under the bars of the <b>Arrangement</b>: click one to play from there, drag it to move it.</p>
         <p>The words follow the song: they move with the bars you insert or remove, and a chorus that is duplicated brings its own.</p></div>
@@ -393,6 +412,7 @@
         <div class="card"><h3>Drum pads</h3><p>Sixteen sounds on one track. Choose a <b>kit</b>, or drop your sounds on the pads; drag a pad onto another to exchange them. Each pad has its volume, pan, pitch, decay, filter and <b>choke</b> group (pads of a group stop each other, like an open and a closed hi-hat). In the Sequencer every pad has its row; play them with the keyboard or a pad controller from C3.</p></div>
         <div class="card"><h3>SoundFont</h3><p>Plays <b>.sf2</b>, <b>.sf3</b> and <b>.sfz</b> files: thousands of free pianos, orchestras and drums. Drop one on a track or in the Arrangement, then choose the instrument in the list. The file is not copied into the project: keep it where it is, with the folders next to it.</p></div>
         <div class="card"><h3>Halfstar Granular</h3><p>Drop a sound on it: a voice, a chord, a loop. It plays <b>grains</b> of it, very short pieces taken around one place. Leave <b>Speed</b> at 0 to freeze the sound into a pad, turn <b>Spray</b> up for a cloud, <b>Octaves</b> for a shimmer. Click the waveform to move the place, or move it with an LFO.</p></div>
+        <div class="card"><h3>Halfstar Drum</h3><p>Makes a drum from scratch. Choose one (kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker), then turn its knobs: the middle is its natural sound, and the drawing shows the hit. <b>Punch</b> and <b>Drop time</b> shape the start of a kick, <b>Length</b> makes it short or endless. Tick <b>Follow the keys</b> to play it in tune in the Piano roll.</p></div>
         <div class="card"><h3>Halfstar Synth</h3><p>Two oscillators, sub and noise, up to 7 unison voices, a filter with its own envelope. Pads, plucks, leads and basses.</p></div>
         <div class="card"><h3>Halfstar 808</h3><p>The sub-bass of hip-hop: punch, glide between notes, drive and click.</p></div>
         <div class="card"><h3>Halfstar Acoustic</h3><p>Ten recorded instruments: piano, nylon guitar, upright bass, violins, cellos, flute, trumpet, harp, marimba and glockenspiel. <i>Wobble</i> gives them a worn-tape sound.</p></div>
@@ -561,6 +581,7 @@
       <h2 class="sec"><span class="num">12</span> Export</h2>
       <div class="doc">
         <p><i>File › Export</i> (<kbd>Ctrl</kbd>+<kbd>E</kbd>) renders the whole arrangement, from bar 1 to the end of the last clip, plus two seconds so reverb tails are not cut. An empty arrangement exports the loop section.</p>
+        <p>The files carry the title of the project, your name as the artist, the tempo, the key and the lyrics: players and libraries show them.</p>
         <p><b>Part</b> exports only the loop section instead, to send an idea, or as a <b>seamless loop</b>: cut to the exact length, with the end of its reverbs and echoes folded over the beginning, so that it repeats without a gap in any software.</p>
         <p><b>Level</b> raises or lowers the whole file to the loudness of streaming services (−14 LUFS), to a loud −9 LUFS, or as high as its peaks allow. Nothing is compressed: when the peaks are in the way, the export says so, and a Limiter on the Master is the answer. The loudness of the file is shown at the end.</p>
         <table>

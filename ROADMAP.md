@@ -229,9 +229,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 4 — Drums made from scratch (`feat/sound-tools`)
 
-- [~] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
-- [ ] Presets by style; the drum is drawn above its knobs
-- [ ] An open hi-hat stops when it is hit again; a kick is played in key
+- [x] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
+- [x] Presets by style; the drum is drawn above its knobs
+- [x] An open hi-hat stops when it is hit again; a kick is played in key
 
 # Movement and control — the `feat/modulation` branch
 
@@ -340,8 +340,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 3 — Words and melody
 
 - [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
-- [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
-- [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML
+- [x] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
+- [x] Words under the notes in the Score, one syllable for each note, and in MusicXML
+
+## Chapter 4 — A sheet to play from
+
+- [x] The chords of the song over the words, found in what its tracks play, at the syllable where they change
+- [x] Print the words (PDF), with or without their chords; a capo for guitarists
+- [x] ChordPro files, for the applications of musicians
 
 # Halfstar account — the `feat/halfstar-account` branch
 
@@ -349,6 +355,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
 - [ ] What the account is for, later: to be decided
+
+# Chords of a song — the `feat/lyrics` branch
+
+- [x] Chords tab (a plugin): the chords of the section, one card for each, read from the notes of the track
+- [x] The chords of the key and those that surprise, with the ones that follow well; a click hears and writes them
+- [x] Voicings that move as little as possible from one chord to the next, rhythms, bass note
+- [x] Ready-made progressions by mood
+- [x] `--selftest-chords`, run by CI
 
 # Bug hunt — the `fix/bug-hunt` branch
 

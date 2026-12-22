@@ -16,6 +16,12 @@ QString paramHelp(const QString& full, const QString& group) {
         { "Gain", "Volume, in decibels" },
         { "Width", "From mono to very wide in stereo" },
         { "Mono below", "Keeps the bass in the centre under this frequency, so it hits everywhere" },
+        // Drums
+        { "Drum/Drum", "Which drum it makes. The other knobs start from its natural sound: the middle" },
+        { "Follow the keys", "The keys play it higher or lower, in tune: for melodies of kicks, toms or cowbells. Off: every key plays the same drum" },
+        { "Colour/Body", "What the body is made of: pure or rich, wood or metal, one hand or many" },
+        { "Noise/Noise", "How much breath there is next to the body: the wires of a snare, the air of a hi-hat" },
+        { "Variation", "Each hit is a little different from the others, as when a person plays" },
         // SoundFonts
         { "Transpose", "Higher or lower, in semitones: 12 is an octave" },
         { "Velocity", "How much softer the soft notes are. At 0 % every note is as loud" },

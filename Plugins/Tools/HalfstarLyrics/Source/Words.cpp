@@ -4,15 +4,41 @@
 
 #include <QMap>
 #include <QRegularExpression>
+#include <QSettings>
 #include <algorithm>
 #include <cmath>
-#include <map>
 
 namespace halfstar::lyrics {
 
 bool isHeading(const QString& line) { return LyricLine { 0, -1, line }.heading(); }
 
 QString headingName(const QString& line) { return isHeading(line) ? line.trimmed().mid(1).chopped(1).trimmed() : QString(); }
+
+Language languageOf(const Project& p) {
+    const QString chosen = QSettings().value(QStringLiteral("lyrics/language")).toString();
+    return chosen == QLatin1String("English") ? Language::English : chosen == QLatin1String("French") ? Language::French : chosen == QLatin1String("Other") ? Language::Other : guessLanguage(text(p));
+}
+
+std::vector<Syllable> cut(const QString& line, Language l) {
+    std::vector<Syllable> out;
+    static const QRegularExpression spaces(QStringLiteral("\\s+"));
+    for (const QString& token : line.split(spaces, Qt::SkipEmptyParts)) {
+        // The signs around a word stay with it; "rendez-vous" is two words that hold together
+        const QStringList words = token.split(QLatin1Char('-'), Qt::SkipEmptyParts);
+        for (int i = 0; i < words.size(); ++i) {
+            const QString& w = words[i];
+            int a = 0, b = int(w.size());
+            while (a < b && !w[a].isLetterOrNumber()) ++a;
+            while (b > a && !w[b - 1].isLetterOrNumber()) --b;
+            if (a == b) { if (!out.empty()) out.back().text += QLatin1Char(' ') + w; continue; }      // a sign alone: "wait !"
+            QStringList pieces = Speech::get().split(w.mid(a, b - a), l);
+            pieces.front().prepend(w.left(a));
+            pieces.back().append(w.mid(b));
+            for (int k = 0; k < pieces.size(); ++k) out.push_back({ pieces[k], k + 1 < pieces.size() || i + 1 < words.size() });
+        }
+    }
+    return out;
+}
 
 QString text(const Project& p) {
     QStringList l;
@@ -100,24 +126,24 @@ static QString partOf(const QString& name) {
     return others.value(t, t);
 }
 
+int sectionOf(const Project& p, int heading) {
+    const QString name = headingName(p.lyrics[size_t(heading)].text), part = partOf(name);
+    if (part.isEmpty()) return -1;
+    // The same name, number included, or the same turn of the same part
+    int found = -1, exact = 0, turn = 0;
+    for (size_t m = 0; m < p.markers.size(); ++m) if (p.markers[m].name.compare(name, Qt::CaseInsensitive) == 0) { ++exact; found = int(m); }
+    if (exact == 1) return found;
+    for (int i = 0; i < heading; ++i) if (isHeading(p.lyrics[size_t(i)].text)) turn += partOf(headingName(p.lyrics[size_t(i)].text)) == part;
+    for (size_t m = 0; m < p.markers.size(); ++m) if (partOf(p.markers[m].name) == part && turn-- == 0) return int(m);
+    return -1;
+}
+
 int placeOnSections(Project& p) {
-    std::map<QString, int> seen;        // how many times each part came
     const int bar = p.meter.barTicks();
     int placed = 0;
     for (size_t i = 0; i < p.lyrics.size(); ++i) {
         if (!isHeading(p.lyrics[i].text)) continue;
-        const QString name = headingName(p.lyrics[i].text), part = partOf(name);
-        const int turn = seen[part]++;
-        // The same name, number included, or the same turn of the same part
-        int section = -1, count = 0;
-        for (size_t m = 0; m < p.markers.size(); ++m) {
-            if (partOf(p.markers[m].name) != part) continue;
-            if (count++ == turn) section = int(m);
-        }
-        int exact = 0;
-        for (const auto& m : p.markers) exact += m.name.compare(name, Qt::CaseInsensitive) == 0;
-        if (exact == 1)
-            for (size_t m = 0; m < p.markers.size(); ++m) if (p.markers[m].name.compare(name, Qt::CaseInsensitive) == 0) section = int(m);
+        const int section = sectionOf(p, int(i));
         std::vector<size_t> lines;
         bool timed = true;
         for (size_t j = i + 1; j < p.lyrics.size() && !isHeading(p.lyrics[j].text); ++j)

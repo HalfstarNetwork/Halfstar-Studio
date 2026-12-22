@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Dry rim",
+    "type": "Drums",
+    "values": {
+        "Drum": 7.0
+    }
+}

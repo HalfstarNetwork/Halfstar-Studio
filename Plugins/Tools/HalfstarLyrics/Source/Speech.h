@@ -24,6 +24,8 @@ public:
     bool loaded() const { return !m_english.isEmpty(); }
 
     int syllables(const QString& line, Language l) const;
+    // A word in the pieces that are sung: "burning" is "bur" and "ning". Put together, they are the word
+    QStringList split(const QString& word, Language l) const;
     // The last sounds of a line, the same for two lines that rhyme. Empty when there are no words
     QString ending(const QString& line, Language l) const;
 

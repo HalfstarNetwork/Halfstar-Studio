@@ -38,6 +38,14 @@ HDialog {
         }
         FormLabel { text: "Name" }
         HTextField { id: nameField; Layout.fillWidth: true }
+        FormLabel { text: "Artist" }
+        HTextField {
+            Layout.fillWidth: true
+            text: exp.artist
+            onEditingFinished: exp.artist = text
+            placeholderText: "Your name, for players"
+            tip: "Artist\nPlayers show it with the title of the project. The tempo, the key and the lyrics are written in the files too"
+        }
 
         FormLabel { text: "Part" }
         HComboBox {

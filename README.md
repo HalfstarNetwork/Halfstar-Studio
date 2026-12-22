@@ -37,9 +37,9 @@
 
 | To… | You have |
 |---|---|
-| **Compose** | Step sequencer, piano roll, score and lyrics on the same bars; chords, scales, grooves and arpeggiators; automation, tempo and time signature changes |
+| **Compose** | Step sequencer, piano roll, score and lyrics on the same bars; chords as cards with what follows them well, scales, grooves and arpeggiators; automation, tempo and time signature changes |
 | **Record** | Voices and instruments, several inputs at once, takes, timing and pitch corrected by hand or by themselves |
-| **Play** | 10 instruments (synths, 808, sampler, drum pads, acoustic, SoundFont…), 15 sound packs, note effects, MIDI controllers, a Live tab to launch clips |
+| **Play** | 11 instruments (synths, 808, drum synth, sampler, drum pads, acoustic, SoundFont…), 15 sound packs, note effects, MIDI controllers, a Live tab to launch clips |
 | **Mix** | More than 30 effects, buses, groups and sidechain, LFOs and macros on any knob, loudness, meters and a reference song |
 | **Finish** | WAV, FLAC, MP3, stems, MIDI and sheet music, at the loudness of streaming services |
 | **Extend** | Your own **VST3** plugins; everything we make is a plugin too, to turn on, off, or [write yourself](Plugins/README.md) |

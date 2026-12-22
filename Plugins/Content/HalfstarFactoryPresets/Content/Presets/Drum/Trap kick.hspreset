@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Trap kick",
+    "type": "Drums",
+    "values": {
+        "Drum": 0.0,
+        "Tune": 2.0,
+        "Punch": 0.75,
+        "Drop time": 0.02,
+        "Length": 0.75,
+        "Click": 0.8,
+        "Drive": 0.3
+    }
+}

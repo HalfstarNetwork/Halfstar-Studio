@@ -42,6 +42,45 @@ int runScoreSelfTest() {
         check(spell(66, 2).diatonic == 38 && spell(66, 2).alter == 1 && spell(63, -3).diatonic == 37 && spell(63, -3).alter == -1, "F sharp in D, E flat in C minor");
         check(bottomLine(Clef::Treble) == 37 && bottomLine(Clef::Bass) == 25, "clefs: E on the lowest line, and G");
     }
+    // The words of the song, under its notes
+    {
+        Project p;
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Lead")).id;
+        Pattern* pat = p.pattern(p.addNoteClip(track, 0, 4 * TICKS_PER_BAR, 4 * TICKS_PER_BAR).patternId);
+        const auto note = [&](int start, int length) { Note n; n.start = start; n.length = length; n.key = 72; pat->notes.push_back(n); };
+        for (int i = 0; i < 4; ++i) note(i * PPQ, PPQ);         // ci-ty lights burn...
+        note(TICKS_PER_BAR, 4 * PPQ);
+        for (int i = 0; i < 5; ++i) note(2 * TICKS_PER_BAR - PPQ / 4 + i * PPQ, PPQ);       // a little early
+        p.lyrics = { { 1, 0, QStringLiteral("[Verse]") }, { 2, 0, QStringLiteral("City lights are burning tonight") }, { 3, 2 * TICKS_PER_BAR, QStringLiteral("Hold on") } };
+        Options o;
+        o.words = track;
+        const Score s = read(p, { track }, 0, 4, o);
+        QString sung;
+        for (const Word& w : s.words) sung += QStringLiteral("%1:%2%3 ").arg(w.tick).arg(w.text, w.goesOn ? QStringLiteral("-") : QString());
+        fprintf(stderr, "     %s\n", qPrintable(sung));
+        check(s.singer == 0 && s.words.size() == 7 && s.words[0].text == QStringLiteral("Ci") && s.words[0].goesOn && s.words[3].text == QStringLiteral("are") && s.words[4].text == QStringLiteral("burning tonight"), "a syllable for each note, and the last note takes the rest");
+        check(s.words[5].tick == 2 * TICKS_PER_BAR - PPQ / 4 && s.words[6].text == QStringLiteral("on") && s.words[6].until == 2 * TICKS_PER_BAR - PPQ / 4 + 4 * PPQ, "a last syllable is held over the notes that are left");
+        pat->notes.clear();
+        for (int i = 0; i < 32; ++i) note(i * PPQ / 2, PPQ / 2);
+        p.lyrics[2].tick += 9;
+        const Score even = read(p, { track }, 0, 4, o);
+        check(even.words.size() == 10 && even.words[8].text == QStringLiteral("Hold") && even.words[8].tick == 2 * TICKS_PER_BAR && even.words[7].until == 2 * TICKS_PER_BAR - PPQ / 2, "a line begins on the nearest note, and does not take the last one of the line before");
+        Engraver with, without;
+        with.lay(s, {});
+        Score plain = s;
+        plain.words.clear();
+        without.lay(plain, {});
+        check(with.pages() >= 1 && with.spotOf(0).bottom >= without.spotOf(0).bottom && with.spotOf(PPQ).x > with.spotOf(0).x, "they have their place on the paper");
+        QTemporaryDir folder;
+        const QString file = folder.filePath(QStringLiteral("words.musicxml"));
+        QString error;
+        check(writeXml(file, s, QStringLiteral("Words"), {}, &error), "a score with words is written");
+        QFile f(file);
+        const QString xml = f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()).simplified() : QString();
+        check(xml.count(QStringLiteral("<lyric>")) == 7 && xml.contains(QStringLiteral("<syllabic>begin</syllabic> <text>Ci</text>")) && xml.contains(QStringLiteral("<syllabic>end</syllabic> <text>ty</text>")) && xml.contains(QStringLiteral("<text>on</text> <extend/>")), "with its syllables, in MusicXML");
+        o.words = 0;
+        check(read(p, { track }, 0, 4, o).words.empty(), "words that are not asked for are not there");
+    }
     // Lengths as they are counted
     {
         const std::vector<bool> none(4, false);

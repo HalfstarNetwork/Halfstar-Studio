@@ -67,6 +67,7 @@ public:
     Q_INVOKABLE void setLoudness(double velocity);      // of the selected notes
     Q_INVOKABLE void toggleMark(int mark);              // on the selected notes
     void show(bool chords, bool sections, Engraver::Names names);
+    void setWords(bool on);                             // the lyrics, under the notes of the track that sings
     Q_INVOKABLE void showViewMenu();                    // what is written besides the notes
     Q_INVOKABLE void showFileMenu();
     Q_INVOKABLE void zoomToFit() override;
@@ -137,7 +138,7 @@ private:
     double m_px = 7.5, m_before = 7.5;      // pixels to a staff space
     int m_duration = 4;
     bool m_dotted = false, m_triplet = false, m_keyboard = false, m_all = false, m_song = false, m_fitted = false;
-    bool m_chords = false, m_sections = true;
+    bool m_chords = false, m_sections = true, m_words = true;
     Engraver::Names m_names = Engraver::Names::None;
     int m_accidental = 0, m_staves = 0, m_smallest = 1;
     std::set<Source> m_selection;

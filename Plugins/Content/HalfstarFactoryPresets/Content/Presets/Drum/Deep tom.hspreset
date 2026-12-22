@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Deep tom",
+    "type": "Drums",
+    "values": {
+        "Drum": 6.0,
+        "Tune": -5.0,
+        "Length": 1.3,
+        "Follow the keys": 1.0
+    }
+}

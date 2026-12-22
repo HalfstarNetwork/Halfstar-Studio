@@ -1,6 +1,7 @@
 #include "Export.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/SongTags.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -14,6 +15,14 @@ namespace halfstar {
 
 ExportController::ExportController(QObject* parent) : QObject(parent) {
     m_folder = QSettings().value("export/folder", App::userDir() + "/Exports").toString();
+    m_artist = QSettings().value("export/artist").toString();
+}
+
+void ExportController::setArtist(const QString& a) {
+    if (a == m_artist) return;
+    m_artist = a;
+    QSettings().setValue("export/artist", a);
+    emit artistChanged();
 }
 
 bool ExportController::mp3Available() const { return Extensions::get().encoder(QStringLiteral("mp3")) != nullptr; }
@@ -93,6 +102,12 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool f
         QCoreApplication::processEvents();
         return !m_cancel;
     }, &err, &report);
+    if (ok) {
+        SongTags about;
+        { auto g = App::get().project().lock(); about = tagsOf(App::get().project(), m_artist); }
+        if (about.title.isEmpty() || about.title == QStringLiteral("Untitled")) about.title = name;
+        for (const QString& file : { opt.wavPath, opt.flacPath, opt.mp3Path }) if (!file.isEmpty()) tags::write(file, about);
+    }
     m_report = ok && (wav || flac || mp3) ? describe(report) : QString();
     m_busy = false;
     m_lastFile = !ok ? QString() : !opt.wavPath.isEmpty() ? opt.wavPath : !opt.flacPath.isEmpty() ? opt.flacPath : opt.mp3Path;
