@@ -10,6 +10,7 @@
 #include "tests/ChordsSelfTest.h"
 #include "tests/EditorSelfTest.h"
 #include "tests/BugSelfTest.h"
+#include "tests/DamageSelfTest.h"
 #include "tests/EngineSelfTest.h"
 #include "tests/LyricsSelfTest.h"
 #include "tests/ModulationSelfTest.h"
@@ -21,6 +22,7 @@
 #include "tests/ScoreSelfTest.h"
 #include "tests/ExchangeSelfTest.h"
 #include "tests/SessionSelfTest.h"
+#include "tests/SongSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "tests/Vst2SelfTest.h"
 #include "core/PluginManager.h"
@@ -68,6 +70,7 @@
 #include "quick/WaveformItem.h"
 #include "quick/PluginEditorItem.h"
 #include "quick/SongPreview.h"
+#include "vst/PluginScanner.h"
 #include "quick/GuideController.h"
 #include "quick/PadsController.h"
 #include "quick/SongPictureItem.h"
@@ -84,6 +87,7 @@
 #include <QWKQuick/qwkquickglobal.h>
 #include "ui/SplashScreen.h"
 #include <QElapsedTimer>
+#include <array>
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
@@ -108,6 +112,8 @@ int main(int argc, char* argv[]) {
     // Qt Quick: Basic style, customised in qml/ (no platform style)
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QApplication app(argc, argv);
+    // --describe-plugin <file> <answer>: says what a plugin is, in a process of its own (PluginScanner)
+    if (const QStringList a = QApplication::arguments(); a.size() == 4 && a[1] == QStringLiteral("--describe-plugin")) return halfstar::PluginScanner::describe(a[2], a[3]);
     {
         QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
         if (music.isEmpty()) music = QDir::homePath();
@@ -257,6 +263,14 @@ int main(int argc, char* argv[]) {
                 }
             check(ok, "basslines stay low and in the clip");
             ok = true;
+            {
+                std::vector<Note> line(3);
+                for (int i = 0; i < 3; ++i) { line[size_t(i)].start = i * PPQ; line[size_t(i)].key = std::array { 69, 71, 72 }[size_t(i)]; }
+                auto thirds = line, below = line;
+                songwriter::addVoice(thirds, key, 2);
+                songwriter::addVoice(below, key, -3);
+                check(thirds.size() == 6 && thirds[3].key == 72 && thirds[4].key == 74 && thirds[5].key == 76 && below[3].key == 64 && inKey(thirds) && inKey(below), "a second voice, in the key");
+            }
             for (int i = 0; i < int(songwriter::MelodyStyle::Count); ++i)
                 for (unsigned sd = 1; sd < 6; ++sd) ok &= inKey(songwriter::writeMelody(songwriter::MelodyStyle(i), spans, key, 4 * TICKS_PER_BAR, sd));
             check(ok, "melodies stay in key");
@@ -393,8 +407,13 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-chords"))) return halfstar::runChordsSelfTest() ? 1 : 0;
     //   --selftest-vst2 [plugin]    hosting VST2 plugins: the small ones made for this, or any other
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-vst2"))); i > 0) return halfstar::runVst2SelfTest(args.mid(i + 1)) ? 1 : 0;
+    //   --selftest-song             from a loop to a song: forms, sections, clips
+    if (args.contains(QStringLiteral("--selftest-song"))) return halfstar::runSongSelfTest() ? 1 : 0;
     //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
     if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
+    //   --selftest-damage [count] [seed]     files damaged at random, of every kind that is read
+    if (const int i = int(args.indexOf(QStringLiteral("--selftest-damage"))); i > 0)
+        return halfstar::runDamageSelfTest(std::max(1, args.value(i + 1, QStringLiteral("200")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt()) ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-stress"))); i > 0)
         return halfstar::runStressSelfTest(std::max(1, args.value(i + 1, QStringLiteral("20")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt());
@@ -769,6 +788,13 @@ int main(int argc, char* argv[]) {
             std::vector<std::pair<int, int>> what;
             { auto g = p.lock(); if (const auto all = halfstar::live::scenes(p); !all.empty()) for (const auto& t : p.tracks) what.push_back({ t.id, halfstar::live::clipIn(p, t.id, all[std::min<size_t>(1, all.size() - 1)]) }); }
             halfstar::App::get().engine().launch(what, 0);
+        }
+        // --action <plugin>: runs the first action of a plugin (opens its window), on the first clip of the selected track
+        if (const int ni = int(args.indexOf(QStringLiteral("--action"))); ni > 0 && ni + 1 < args.size()) {
+            int clip = 0;
+            { auto g = halfstar::App::get().project().lock(); for (const auto& c : halfstar::App::get().project().clips) if (c.track == selected) { clip = c.id; break; } }
+            if (clip) halfstar::App::get().selectClip(clip);
+            for (const auto& action : halfstar::Extensions::get().actions) if (action.plugin == args[ni + 1]) { action.run(); break; }
         }
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();

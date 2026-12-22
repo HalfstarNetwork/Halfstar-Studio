@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarTunings",
+    "FriendlyName": "Tunings",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Music that is not made of twelve equal steps: maqams with their quarter tones, just and old temperaments, octaves of 5 to 31 notes, an A of 432 or 442 Hz, and any Scala file.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "tune",
+    "Provides": [
+        "tool:tunings"
+    ]
+}

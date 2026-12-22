@@ -104,6 +104,7 @@ protected:
         bool active = false;
         int tag = 0, key = 60;
         float velocity = 1, now = 60, target = 60, chance = 0;
+        float left = 1, right = 1;      // the pan of the note
         Oscillator a, b;
         float sub = 0;
         Adsr volume, second;
@@ -120,11 +121,11 @@ protected:
         if (mono) {
             Voice& v = m_voices[0];
             const bool legato = v.active && v.volume.stage != Adsr::Release && !m_held.empty();
-            if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.key });
+            if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.pitch() });
             if (legato) {
                 v.key = e.key;
                 v.tag = e.voiceTag;
-                v.target = float(e.key);
+                v.target = e.pitch();
                 if (m_p[WaveP::Glide] <= 0.002f && !e.slide) v.now = v.target;
                 return;
             }
@@ -141,14 +142,17 @@ protected:
     }
 
     void noteOff(const kit::NoteEvent& e) override {
-        if (m_p && m_p[WaveP::Mono] >= 0.5f) {
-            std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
-            Voice& v = m_voices[0];
-            if (m_held.empty()) { v.volume.gate(false); v.second.gate(false); }
-            else { v.key = m_held.back().second; v.target = float(v.key); if (m_p[WaveP::Glide] <= 0.002f) v.now = v.target; }
-            return;
+        // Whatever Mono says now: it may have been turned, or another preset chosen, since the note began
+        std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
+        for (auto& v : m_voices) {
+            if (!v.active || v.tag != e.voiceTag) continue;
+            if (&v == &m_voices[0] && m_p && m_p[WaveP::Mono] >= 0.5f && !m_held.empty()) {       // back to the key that is still down
+                v.tag = m_held.back().first;
+                v.key = int(std::lround(m_held.back().second));
+                v.target = m_held.back().second;
+                if (m_p[WaveP::Glide] <= 0.002f) v.now = v.target;
+            } else { v.volume.gate(false); v.second.gate(false); }
         }
-        for (auto& v : m_voices) if (v.active && v.tag == e.voiceTag) { v.volume.gate(false); v.second.gate(false); }
     }
 
     void render(float* L, float* R, int n) override {
@@ -168,9 +172,10 @@ private:
         v.tag = e.voiceTag;
         v.key = e.key;
         const bool glides = stolen && m_p[Mono] >= 0.5f && (m_p[Glide] > 0.002f || e.slide);
-        v.target = float(e.key);
+        v.target = e.pitch();
         if (!glides) v.now = v.target;
         v.velocity = e.velocity;
+        panGains(e.pan, v.left, v.right);
         v.chance = m_rng.next();
         v.random.fork(m_rng);
         v.age = ++m_count;
@@ -263,8 +268,8 @@ private:
             const float loud = std::clamp(1 + move[ToVolume], 0.f, 2.f) * (0.35f + 0.65f * v.velocity) * 0.5f;
             float gl, gr;
             panGains(move[ToPan], gl, gr);
-            gl *= loud;
-            gr *= loud;
+            gl *= loud * v.left;
+            gr *= loud * v.right;
             if (v.positionA < 0) { v.positionA = positionA; v.positionB = positionB; v.gainL = gl; v.gainR = gr; v.levelA = levelA; v.levelB = levelB; }
             const float hz = p[Cutoff] * std::exp2(move[ToCutoff] * 6 + p[KeyFollow] * (v.now - 60) / 12);
             for (size_t c = 0; c < v.filter.size(); ++c) v.filter[c].set(m_sr, hz, type == 1 && c >= 2 ? 0.25f : p[Resonance]);
@@ -341,7 +346,7 @@ private:
 
     const WaveTables& m_tables;
     std::array<Voice, 16> m_voices;
-    std::vector<std::pair<int, int>> m_held;    // tag and key of the notes that are down (mono)
+    std::vector<std::pair<int, float>> m_held;    // tag and key of the notes that are down (mono)
     Rng m_rng;
     unsigned m_count = 0;
     double m_beats = 0, m_time = 0, m_block = -1;

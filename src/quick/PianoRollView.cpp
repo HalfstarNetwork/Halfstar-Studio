@@ -6,6 +6,7 @@
 #include "core/Extensions.h"
 #include "core/NoteEdits.h"
 #include "core/Section.h"
+#include "core/Turns.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
 
@@ -240,6 +241,11 @@ void PianoRollView::showToolsMenu() {
         tm.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, &PianoRollView::splitAtPlayhead);
         tm.addAction(QStringLiteral("Join the notes of the same key\tShift+J"), this, &PianoRollView::joinNotes);
         tm.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, &PianoRollView::toggleMute);
+        QMenu* when = tm.addMenu(QStringLiteral("Play these notes"));
+        for (const auto& t : turns::all()) {
+            when->addAction(turns::name(t.every, t.turn), this, [this, t] { setTurn(t.every, t.turn); });
+            if (t.every < 2 && (t.every == 1 || t.turn == 2)) when->addSeparator();
+        }
         tm.addSeparator();
     };
     for (const auto& tool : tools) {
@@ -335,18 +341,17 @@ void PianoRollView::shiftNotes(std::vector<Note>& list, const std::vector<Note>&
 }
 
 void PianoRollView::preview(int key, bool on) {
-    auto& a = App::get();
-    if (a.engine().isPlaying()) return;
-    if (!on) {
-        if (m_previewKey >= 0) a.engine().liveNote(currentTrack(), m_previewKey, 0, false);
+    auto& e = App::get().engine();
+    // What began ends, on its own track: the song may play and another track be selected by now
+    if (m_previewKey >= 0 && (!on || m_previewKey != key)) {
+        e.liveNote(m_previewTrack, m_previewKey, 0, false);
         m_previewKey = -1;
-        return;
     }
-    if (m_previewKey == key) return;
+    if (!on || m_previewKey == key || e.isPlaying()) return;
     if (!QSettings().value("pianoroll/audition", true).toBool()) return;
-    if (m_previewKey >= 0) a.engine().liveNote(currentTrack(), m_previewKey, 0, false);
-    a.engine().liveNote(currentTrack(), key, 0.8f, true);
+    m_previewTrack = currentTrack();
     m_previewKey = key;
+    e.liveNote(m_previewTrack, key, 0.8f, true);
 }
 
 void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
@@ -452,7 +457,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             if (r.width() > 30 && keyH() >= 12 && !n.mute) {
                 p.setPen(ink);
                 p.drawText(r.adjusted(n.slide ? 13 : 4, 0, -2, 0), Qt::AlignVCenter | Qt::AlignLeft,
-                           noteName(n.key) + (n.roll > 1 ? QStringLiteral(" x%1").arg(n.roll) : QString()) + (n.chance < 1.f ? QStringLiteral("  %1 %").arg(int(std::lround(n.chance * 100))) : QString()));
+                           noteName(n.key) + (n.every != 1 ? QStringLiteral("  ") + turns::shortName(n.every, n.turn) : QString()) + (n.roll > 1 ? QStringLiteral(" x%1").arg(n.roll) : QString()) + (n.chance < 1.f ? QStringLiteral("  %1 %").arg(int(std::lround(n.chance * 100))) : QString()));
             }
         };
         for (const auto& s : places) {
@@ -854,6 +859,11 @@ void PianoRollView::joinNotes() {
     if (!joined) emit App::get().statusMessage(QStringLiteral("Select two notes of the same key, or more, to join them."));
 }
 
+void PianoRollView::setTurn(int every, int turn) {
+    if (selection.empty()) { emit App::get().statusMessage(QStringLiteral("Select the notes first.")); return; }
+    change(QStringLiteral("Turns"), [&](std::vector<Note>& list) { for (const int i : selection) if (i < int(list.size())) turns::set(list[size_t(i)], { every, turn }); return true; });
+}
+
 void PianoRollView::toggleMute() {
     if (selection.empty()) { emit App::get().statusMessage(QStringLiteral("Select the notes to mute.")); return; }
     change(QStringLiteral("Mute notes"), [&](std::vector<Note>& list) { noteedits::toggleMute(list, selection); return true; });
@@ -1097,7 +1107,7 @@ int PianoRollView::snapKey(int key) const {
 // Velocity lane
 // ===========================================================================
 VelocityView::VelocityView(QQuickItem* parent) : CrispItem(parent) {
-    setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAcceptHoverEvents(true);
     setAntialiasing(true);
     auto& a = App::get();
@@ -1132,11 +1142,12 @@ void VelocityView::paint(QPainter* pp) {
     for (int i = 1; i < 4; ++i) crisp::hline(p, height() * i / 4, PianoRollView::KEYS_W + 1, width(), t.gridMinor);
     p.setPen(t.textDim);
     QFont f = Theme::uiFont(); f.setPointSizeF(7.5); p.setFont(f);
-    for (int i = 0; i < 2; ++i) {      // what the lane shows: a click changes it
+    if (centred()) crisp::hline(p, height() / 2, PianoRollView::KEYS_W + 1, width(), t.gridMajor);
+    for (int i = 0; i < MODES; ++i) {      // what the lane shows: a click changes it
         const QRectF r = modeRect(i);
         if (i == m_mode) crisp::fill(p, r, t.control);
         p.setPen(i == m_mode ? t.text : t.textDim);
-        p.drawText(r, Qt::AlignCenter, i == 0 ? QStringLiteral("Velocity") : QStringLiteral("Chance"));
+        p.drawText(r, Qt::AlignCenter, modeName(i));
     }
     auto g = a.project().lock();
     Pattern* pat = currentPattern();
@@ -1153,6 +1164,12 @@ void VelocityView::paint(QPainter* pp) {
         const double w = std::clamp(n.length * m_roll->pxPerTick - 2, 4.0, 14.0);
         QColor body = c;
         body.setAlpha(100);
+        if (centred()) {
+            const double middle = height() / 2, y = middle - (m_mode == 2 ? n.pan : n.fine / Note::MAX_FINE) * (middle - 3);
+            crisp::fill(p, QRectF(x, std::min(y, middle), w, std::abs(y - middle)), body);
+            crisp::fill(p, QRectF(x, y - 1.5, w, 3), c);
+            continue;
+        }
         crisp::fill(p, QRectF(x, height() - h, w, h), body);
         crisp::fill(p, QRectF(x, height() - h, w, 3), c);
     }
@@ -1163,10 +1180,33 @@ void VelocityView::paint(QPainter* pp) {
     }
 }
 
-float VelocityView::valueAt(double y) const { return std::clamp(float(1.0 - y / (int(height()) - 8)), 0.05f, 1.f); }
+QString VelocityView::modeName(int mode) {
+    static const QString names[] = { QStringLiteral("Velocity"), QStringLiteral("Chance"), QStringLiteral("Pan"), QStringLiteral("Fine") };
+    return names[mode];
+}
+float VelocityView::valueAt(double y) const {
+    const double up = 1.0 - y / (int(height()) - 8);
+    if (!centred()) return std::clamp(float(up), 0.05f, 1.f);
+    const float v = std::clamp(float(1.0 - 2.0 * y / int(height())), -1.f, 1.f);
+    return std::abs(v) < 0.06f ? 0.f : v;       // the middle is easy to find
+}
 void VelocityView::set(Note& n, float v) const {
-    if (m_mode == 1) n.chance = v > 0.97f ? 1.f : std::round(v * 20) / 20;
-    else n.velocity = v;
+    switch (m_mode) {
+    case 1: n.chance = v > 0.97f ? 1.f : std::round(v * 20) / 20; break;
+    case 2: n.pan = std::round(v * 50) / 50; break;
+    case 3: n.fine = std::round(v * Note::MAX_FINE); break;
+    default: n.velocity = v;
+    }
+}
+void VelocityView::say(const Note& n) const {
+    QString text;
+    switch (m_mode) {
+    case 1: text = n.chance >= 1.f ? QStringLiteral("Always plays") : QStringLiteral("Plays %1 % of the time").arg(int(std::lround(n.chance * 100))); break;
+    case 2: text = noteedits::panText(n.pan); break;
+    case 3: text = noteedits::fineText(n.fine); break;
+    default: text = QStringLiteral("Velocity %1 %").arg(int(std::lround(n.velocity * 100)));
+    }
+    emit App::get().statusMessage(text);
 }
 
 // Shift: the notes between the two ends follow the line
@@ -1191,20 +1231,21 @@ void VelocityView::line(QPointF from, QPointF to) {
     m_roll->update();
 }
 
-void VelocityView::edit(QPointF pt) {
+void VelocityView::edit(QPointF pt, bool reset) {
     if (!m_roll) return;
     auto& a = App::get();
     auto g = a.project().lock();
     Pattern* pat = currentPattern();
     if (!pat) return;
     auto& list = pat->notes;
-    const float v = valueAt(pt.y());
+    const float v = !reset ? valueAt(pt.y()) : m_mode == 0 ? Note().velocity : m_mode == 1 ? 1.f : 0.f;
     const double tickX = pt.x() + m_roll->scrollX;
     for (size_t i = 0; i < list.size(); ++i) {
         const double x = m_roll->noteX(list[i]);
         const bool hit = tickX > x - 3 && tickX < x + std::clamp(list[i].length * m_roll->pxPerTick - 2, 4.0, 14.0) + 2;
         if (hit && (m_roll->selection.empty() || m_roll->selection.count(int(i)))) {
             set(list[i], v);
+            say(list[i]);
             m_changed = true;
         }
     }
@@ -1212,36 +1253,36 @@ void VelocityView::edit(QPointF pt) {
     m_roll->update();
 }
 
-QRectF VelocityView::modeRect(int i) const { return QRectF(3, 6 + i * 21, PianoRollView::KEYS_W - 6, 18); }
+QRectF VelocityView::modeRect(int i) const { return QRectF(3, 3 + i * 18, PianoRollView::KEYS_W - 6, 17); }
 
 void VelocityView::mousePressEvent(QMouseEvent* e) {
     m_changed = false;
     e->accept();
     if (e->position().x() < PianoRollView::KEYS_W) {
-        for (int i = 0; i < 2; ++i) if (modeRect(i).contains(e->position()) && i != m_mode) { m_mode = i; update(); }
+        for (int i = 0; i < MODES; ++i) if (modeRect(i).contains(e->position()) && i != m_mode) { m_mode = i; update(); }
         return;
     }
-    m_line = e->modifiers() & Qt::ShiftModifier;
+    m_line = e->button() == Qt::LeftButton && e->modifiers() & Qt::ShiftModifier;
     m_from = m_to = e->position();
     if (m_line) {
         auto g = App::get().project().lock();
         const Pattern* pat = currentPattern();
         m_before = pat ? pat->notes : std::vector<Note>();
-    } else edit(e->position());
+    } else edit(e->position(), e->button() == Qt::RightButton);
 }
 void VelocityView::mouseMoveEvent(QMouseEvent* e) {
     if (m_line) { m_to = e->position(); line(m_from, m_to); return; }
-    if ((e->buttons() & Qt::LeftButton) && e->position().x() >= PianoRollView::KEYS_W) edit(e->position());
+    if (e->buttons() && e->position().x() >= PianoRollView::KEYS_W) edit(e->position(), e->buttons() & Qt::RightButton);
 }
 void VelocityView::mouseReleaseEvent(QMouseEvent*) {
     m_line = false;
     update();
-    if (m_changed) App::get().commit(m_mode == 1 ? QStringLiteral("Chance") : QStringLiteral("Velocity"));
+    if (m_changed) App::get().commit(modeName(m_mode));
 }
 
 void VelocityView::hoverEnterEvent(QHoverEvent* e) {
     CrispItem::hoverEnterEvent(e);
-    emit App::get().statusMessage(QStringLiteral("Drag: how loud each note is, or how often it plays (Chance) · Shift+drag: draw a line, for a crescendo"));
+    emit App::get().statusMessage(QStringLiteral("Drag: how loud each note is, how often it plays, where it is (Pan) or its tuning (Fine) · Shift+drag: draw a line · Right click: as it was"));
 }
 
 } // namespace halfstar

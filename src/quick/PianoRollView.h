@@ -85,6 +85,7 @@ public:
     Q_INVOKABLE void splitAtPlayhead();
     Q_INVOKABLE void joinNotes();
     Q_INVOKABLE void toggleMute();
+    void setTurn(int every, int turn);          // of the selected notes, see core/Turns.h
     Q_INVOKABLE void ensureVisibleKey(int key);
     void goToNote(int way);     // 1: the next one, -1: the one before
     void centerOnNotes();   // or around middle C for an empty clip
@@ -146,7 +147,7 @@ private:
     int m_unpick = -1;              // clicked with Ctrl: leaves the selection if it is not dragged
     bool m_copies = false;          // dragged with Ctrl: a copy moves
     QElapsedTimer m_drawn;          // since a note was drawn
-    int m_previewKey = -1;
+    int m_previewKey = -1, m_previewTrack = 0;       // the key that is heard, and where it began
     bool m_changed = false;
 };
 
@@ -166,15 +167,19 @@ protected:
     void mouseReleaseEvent(QMouseEvent*) override;
     void hoverEnterEvent(QHoverEvent*) override;
 private:
-    void edit(QPointF p);
+    static constexpr int MODES = 4;         // 0 velocity, 1 chance, 2 pan, 3 fine
+    static QString modeName(int mode);
+    bool centred() const { return m_mode >= 2; }    // the middle changes nothing
+    void edit(QPointF p, bool reset = false);
     QRectF modeRect(int i) const;
     void line(QPointF from, QPointF to);
-    float valueAt(double y) const;
+    float valueAt(double y) const;          // -1..1 in the modes that have a middle
     void set(Note& n, float v) const;
+    void say(const Note& n) const;
     std::vector<Note> m_before;     // while a line is drawn (Shift)
     QPointF m_from, m_to;
     bool m_line = false;
-    int m_mode = 0;         // 0 velocity, 1 chance
+    int m_mode = 0;
     PianoRollView* m_roll = nullptr;
     bool m_changed = false;
 };

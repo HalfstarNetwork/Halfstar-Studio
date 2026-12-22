@@ -495,6 +495,8 @@ void ownInstruments(const QTemporaryDir& dir) {
 
 } // namespace
 
+QByteArray soundFontForTests() { return soundFont(); }
+
 int runSoundBankSelfTest() {
     failures = 0;
     QTemporaryDir dir;

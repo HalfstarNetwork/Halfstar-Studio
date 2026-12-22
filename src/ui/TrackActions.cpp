@@ -1,6 +1,7 @@
 #include "TrackActions.h"
 #include "audio/SoundBank.h"
 #include "core/RoughMix.h"
+#include "core/MixCheck.h"
 #include "core/Bounce.h"
 #include "core/Chains.h"
 #include "core/Freeze.h"
@@ -18,6 +19,7 @@
 #include "core/OwnInstruments.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
+#include "core/StepTools.h"
 #include "core/Pads.h"
 #include "core/Presets.h"
 #include "core/Sampling.h"
@@ -466,6 +468,13 @@ void sampleInstrument(int trackId, bool detailed) {
     emit a.statusMessage(QStringLiteral("%1 is now an instrument of its own, on a new track. Its file is in %2.").arg(name, QDir::toNativeSeparators(QFileInfo(file).absolutePath())));
 }
 
+bool checkMix(std::vector<mixcheck::Finding>& found) {
+    QString error;
+    const bool ok = render(QStringLiteral("Listening to the mix"), [&](const auto& progress) { return mixcheck::run(progress, found, &error); });
+    emit App::get().statusMessage(ok ? QStringLiteral("The mix was checked.") : QStringLiteral("The mix could not be checked. %1").arg(error));
+    return ok;
+}
+
 void roughMix() {
     auto& a = App::get();
     QString error;
@@ -698,8 +707,13 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
                     target = subs[parts.first()];
                 }
                 auto generate = g.generate;
-                target->addAction(parts.last(), [applyToSection, generate] {
-                    applyToSection(QStringLiteral("Generate"), [generate](Pattern& p, int steps) { const int bar = barTicks(); p.notes = noteedits::fromFour(generate(noteedits::lengthInFour(steps * TICKS_PER_STEP, bar) / TICKS_PER_STEP, ++seed), bar); });
+                target->addAction(parts.last(), [applyToSection, generate, trackId] {
+                    applyToSection(QStringLiteral("Generate"), [generate, trackId](Pattern& p, int count) {
+                        const int bar = barTicks();
+                        const Track* t = App::get().project().track(trackId);
+                        const auto notes = noteedits::fromFour(generate(noteedits::lengthInFour(count * TICKS_PER_STEP, bar) / TICKS_PER_STEP, ++seed), bar);
+                        steps::write(p, notes, defaultKey(trackId), t && pads::is(*t));
+                    });
                 });
             }
         }

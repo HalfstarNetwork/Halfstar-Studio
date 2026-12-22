@@ -4,6 +4,7 @@
 // current pattern, quantized to the piano roll grid.
 #include <QObject>
 #include <QStringList>
+#include <QTimer>
 #include <memory>
 
 class RtMidiIn;
@@ -45,6 +46,10 @@ private:
     void release(const Held& h);
     int m_pressure = 0;         // of the keys that are held down
     void press(int channel, int value);
+    void letGo();               // every key and the pedal, as if they went up
+    void look();                // is the keyboard still there, or there again
+    QTimer m_look;
+    QString m_lost;             // unplugged while it was in use: opened again when it is back
 };
 
 } // namespace halfstar

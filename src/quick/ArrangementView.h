@@ -107,7 +107,7 @@ protected:
     void keyPressEvent(QKeyEvent*) override;
 
 private:
-    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint, AutoBend, Warp, Words };
+    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint, AutoBend, Warp, Words, StretchEnd, StretchStart, Slip };
     void syncLooping();
     void followPlayhead();
     bool m_follow = true;
@@ -166,6 +166,7 @@ private:
     QPointF m_pressPos;
     Clip m_orig;
     std::vector<Clip> m_origs;       // every clip being dragged, as it was
+    std::vector<Pattern> m_origNotes;   // and its notes, when it is stretched
     std::set<int> m_bandStart;
     QPointF m_bandPos;
     int m_hoverClip = -1;

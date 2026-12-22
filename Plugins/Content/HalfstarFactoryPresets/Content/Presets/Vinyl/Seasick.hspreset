@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vinyl",
+    "name": "Seasick",
+    "values": {
+        "Dust": 0.1,
+        "Surface": 0.1,
+        "Wear": 0.3,
+        "Width": 0.7,
+        "Speed": 0,
+        "Warp": 1,
+        "Unsteady": 1,
+        "Motor": 1,
+        "Stop time": 1.5,
+        "Mix": 1
+    }
+}

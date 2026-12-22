@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Beat Repeat",
+    "name": "Echo of the last hit",
+    "values": {
+        "Hold": 0,
+        "Every": 2,
+        "Lasts": 3,
+        "Earlier": 0,
+        "Chance": 1,
+        "Slice": 1,
+        "Vary": 0,
+        "Backwards": 0,
+        "Pitch": 0,
+        "Fade away": 0.6,
+        "Mix": 1
+    }
+}

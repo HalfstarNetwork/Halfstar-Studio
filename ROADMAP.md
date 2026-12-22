@@ -259,6 +259,17 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Rough mix: every track is listened to, and its fader goes where a track like it usually is; undone in one click
 
+## Chapter 20 — What is wrong with my mix?
+
+- [x] Check the mix: clipping, low notes that are not in the middle, a voice under the music, rumble, tracks nobody hears; in plain words, each with its repair
+
+## Chapter 21 — Seen as well as heard (taken by `feat/mixing-tools`)
+
+- [ ] What an effect does, measured on the effect itself and drawn above its knobs, for any plugin that asks for it
+- [ ] The wave before and after: saturation, clipper, crusher, tape, console, amplifier
+- [ ] Echoes and tails over the beats, left and right: delays, reverbs, doubler
+- [ ] The volume over the beats: pump, gate, tremolo
+
 ## Later
 
 
@@ -406,6 +417,16 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 22 — Hands on the clips
+
+- [x] A clip stretched by its edge, its sound, its notes or its automation
+- [x] What is inside a clip moved, the clip staying where it is
+
+## Chapter 21 — Played freely
+
+- [x] The song follows a recording made without a metronome: its beats are found, and the tempo goes with them, bar after bar
+- [ ] The beat of music that has none on the surface (long notes, a voice alone)
+
 ## Chapter 20 — For every hand, and every eye
 
 - [x] Buttons, knobs and faders with the keyboard alone
@@ -500,10 +521,17 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [x] Listen to a template before choosing it (`feat/modulation`)
 - [x] Guided tour: a first song in six things to do, that notices when they are done (`feat/modulation`)
 
+## Chapter 3 — Damaged files, and a lighter application
+
+- [x] `--selftest-damage`: thousands of projects, FL Studio, Live, MIDI and MusicXML files, sounds and archives damaged at random, also with the memory sanitizers
+- [x] Nothing is drawn while nothing moves: the window was drawn again 48 times a second
+- [x] Limiter, Compressor, Synth, 808 and Acoustic: the same sound for about half of the processor
+- [x] The clock of the interface slows down while the window is reduced
+
 ## Next
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed
-- [ ] Online: a full disk
+- [x] A full disk: what was there stays, whole, and the user is told (`saveFile()` in `src/core/SaveFile.h`)
 - [x] The sound card that is unplugged
 - [x] The thread sanitizer, on the stress test, the sampler and the bugs: nothing found
 - [x] Review of the Arrangement, the Sequencer and the Mixer
@@ -568,6 +596,49 @@ the clip stay as they were written.
 
 - [x] A volume line drawn on an audio clip: a word up, a breath down, before the effects of the track
 
+# From a loop to a song — the `feat/song-builder` branch
+
+## Chapter 1 — Eight bars are not a song yet
+
+- [x] Build a song (a plugin): the loop section becomes a whole arrangement, with an intro, verses, choruses and an ending; each track comes in when a track like it usually does
+- [x] Several forms, by style and by length; what each track does can be changed on a grid before it is written; one step to undo
+- [x] Breaths before a chorus: the drums stop for a beat, or the last bar is left to the melody
+- [x] Or a drum fill, on a snare or on drum pads
+- [x] `--selftest-song`, run by CI
+
+## Chapter 2 — A sound taken apart
+
+- [x] Split a sound (a plugin): the drums of a sample on one track, its notes on another, its bass alone
+- [x] The middle and the sides of a stereo record, for the voice or for what is around it
+
+## Chapter 3 — The feel of a record
+
+- [x] The timing and the accents of a recording, or of a clip, given to the notes of other tracks, all the way or halfway
+- [x] Swings and feels that come with it, and those that you keep
+
+## Chapter 4 — Rhythms
+
+- [x] Hits spread evenly (Euclidean rhythms) and fills at the end of a row, in the Sequencer
+
+## Chapter 5 — Into the next part
+
+- [x] Transitions (a plugin): rising noises and tones, falls and impacts, made to the length, the tempo and the key of the song; before one chorus, or all of them
+- [x] The reversed echo of a track, that leads to what it plays next
+
+## Chapter 6 — Other tunings
+
+- [x] The tuning of the song: the maqams and their quarter tones, just and old temperaments, an A of 432 Hz; heard on every instrument, VST3 ones that can too
+- [x] Scala files (.scl), with any number of notes in an octave
+
+## Chapter 7 — The second time is not the first
+
+- [x] Variations (a plugin): a few notes of the bars that are chosen change, what is strong stays; as little or as much as wanted, heard while it is chosen
+
+## Chapter 8 — From a tune to its chords
+
+- [x] Chords that hold a melody, written or sung, in the Chords tab; asked again, other ones
+- [x] A second voice in the scale: thirds, fourths and sixths
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean
@@ -581,9 +652,22 @@ the clip stay as they were written.
 
 ## Chapter 3 — Loops that do not repeat
 
-- [ ] Notes that wait for their turn: one time out of two, the last of four, only the first time
+- [x] Notes that wait for their turn: one time out of two, the last of four, only the first time
 
 ## Chapter 4 — Broken on purpose
 
-- [ ] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
-- [ ] Vinyl: the dust, the wear and the unsteady motor of an old record
+- [x] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
+- [x] Vinyl: the dust, the wear and the unsteady motor of an old record
+
+## Chapter 5 — Each note its own
+
+- [x] Pan and tuning of a note, on top of those of its track: in the Sequencer and the Piano roll, with every instrument that can
+
+## Chapter 6 — A click to play with
+
+- [x] Metronome: three sounds, a volume, clicks between the beats, only while recording, one or two bars counted before
+
+## Next
+
+- [ ] Notes sent to a synth or a drum machine outside the computer, and its sound brought back in time
+- [ ] The graph of the Clipper: the wave, and what is cut from it

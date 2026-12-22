@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "core/SaveFile.h"
 #include "Layers.h"
 #include "PluginOutputs.h"
 #include "NoteEffects.h"
@@ -7,7 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <thread>
@@ -94,6 +94,7 @@ void Project::clear() {
     tempos.clear();
     meter = {};
     scaleRoot = 0;
+    tuning = {};
     scale = ScaleType::None;
     loopStart = 0;
     loopEnd = TICKS_PER_BAR;
@@ -634,15 +635,16 @@ static QJsonArray notesToJson(const std::vector<Note>& notes) {
     QJsonArray a;
     for (auto& n : notes) {
         QJsonArray x { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 };
-        if (n.chance < 1.f || n.mute || n.marks) x.append(double(n.chance));
-        if (n.mute || n.marks) x.append(n.mute ? 1 : 0);
-        if (n.marks) x.append(n.marks);
+        const bool own = n.pan != 0.f || n.fine != 0.f, waits = n.every != 1 || own;
+        if (n.chance < 1.f || n.mute || n.marks || waits) x.append(double(n.chance));
+        if (n.mute || n.marks || waits) x.append(n.mute ? 1 : 0);
+        if (n.marks || waits) x.append(n.marks);
+        if (waits) { x.append(n.every); x.append(n.turn); }
+        if (own) { x.append(double(n.pan)); x.append(double(n.fine)); }
         a.append(x);
     }
     return a;
 }
-
-static constexpr int MAX_TICKS = 1 << 26;       // nearly four days at 120 BPM: sums of several of them still fit
 
 static std::vector<Note> notesFromJson(const QJsonArray& a) {
     std::vector<Note> out;
@@ -655,6 +657,10 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
         n.chance = std::clamp(float(x.at(6).toDouble(1.0)), 0.f, 1.f);
         n.mute = x.at(7).toInt() != 0;
         n.marks = x.at(8).toInt() & Note::AllMarks;
+        n.every = std::clamp(x.at(9).toInt(1), 0, Note::MAX_EVERY);
+        n.turn = std::clamp(x.at(10).toInt(1), 1, n.every ? n.every : 2);
+        n.pan = std::clamp(float(x.at(11).toDouble()), -1.f, 1.f);
+        n.fine = std::clamp(float(x.at(12).toDouble()), -Note::MAX_FINE, Note::MAX_FINE);
         out.push_back(n);
     }
     return out;
@@ -687,7 +693,7 @@ static std::vector<AutoPoint> pointsFromJson(const QJsonValue& v) {
     std::vector<AutoPoint> points;
     for (auto pv : v.toArray()) {
         const QJsonArray a = pv.toArray();
-        points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
+        points.push_back({ std::clamp(a.at(0).toInt(), -MAX_TICKS, MAX_TICKS), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
     }
     return points;
 }
@@ -809,6 +815,7 @@ QJsonObject Project::write(const QString& baseDir) const {
     }
     if (meter != TimeSignature {}) o["meter"] = meter.name();
     o["scaleRoot"] = scaleRoot;
+    if (!tuning.usual()) o["tuning"] = tuningToJson(tuning);
     o["scale"] = int(scale);
     o["loopStart"] = loopStart;
     o["loopEnd"] = loopEnd;
@@ -939,6 +946,7 @@ static void readCommon(Project& p, const QJsonObject& o) {
     p.meter = meter.size() == 2 ? TimeSignature { meter[0].toInt(), meter[1].toInt() } : TimeSignature {};
     if (!p.meter.valid()) p.meter = {};
     p.scaleRoot = o["scaleRoot"].toInt(0);
+    p.tuning = tuningFromJson(o["tuning"].toObject());
     p.scale = ScaleType(std::clamp(o["scale"].toInt(0), 0, int(ScaleType::Count) - 1));
     p.nextId = o["nextId"].toInt(1);
 }
@@ -1000,7 +1008,9 @@ void Project::fixNextId() {
     for (auto& l : lfos) seen(l.id);
     for (auto& l : lyrics) seen(l.id);
     const bool kept = all || (nextId >= m_firstId && nextId <= m_lastId);
-    nextId = kept ? std::max(nextId, maxId + 1) : maxId + 1;
+    // A damaged file can say any number: there must be some left for what comes next
+    maxId = std::min(maxId, INT_MAX - (1 << 24));
+    nextId = kept ? std::max(std::min(nextId, INT_MAX - (1 << 24)), maxId + 1) : maxId + 1;
 }
 
 void Project::setIdRange(int first, int last) {
@@ -1205,15 +1215,7 @@ bool Project::fromJsonV1(const QJsonObject& o, const QString& baseDir) {
 }
 
 bool Project::save(const QString& path, QString* err) const {
-    // Written next to the project, then put in its place at once: whatever happens meanwhile (full
-    // disk, power cut), the file is either the old version or the new one, never a part of it
-    QSaveFile f(path);
-    const QByteArray json = QJsonDocument(toJson(QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented);
-    if (!f.open(QIODevice::WriteOnly) || f.write(json) != json.size() || !f.commit()) {
-        if (err) *err = f.errorString();
-        return false;
-    }
-    return true;
+    return saveFile(path, QJsonDocument(toJson(QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented), err);
 }
 
 bool Project::load(const QString& path, QString* err) {

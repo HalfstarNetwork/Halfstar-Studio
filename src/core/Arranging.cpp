@@ -1,5 +1,6 @@
 #include "Arranging.h"
 #include "Pads.h"
+#include "Turns.h"
 #include "Sampling.h"
 #include "ClipEditing.h"
 #include "App.h"
@@ -170,14 +171,17 @@ std::vector<Note> songNotes(const Project& p, int track) {
         if (!pat) continue;
         const int period = std::max(TICKS_PER_STEP, pat->length), end = c.start + c.length;
         const int swing = int(std::lround(pat->swing * TICKS_PER_STEP * 0.66));
-        for (int rep = c.start - c.offset; rep < end; rep += period)
+        const bool waits = std::any_of(pat->notes.begin(), pat->notes.end(), [](const Note& n) { return n.every != 1; });
+        int time = waits ? turns::timesBefore(p, c, 0, 0) : 0;
+        for (int rep = c.start - c.offset; rep < end; rep += period, ++time)
             for (Note n : pat->notes) {
-                if (n.mute || n.start >= period) continue;
+                if (n.mute || n.start >= period || !turns::plays(n, time)) continue;
                 const int late = n.start % (2 * TICKS_PER_STEP) == TICKS_PER_STEP ? swing : 0, at = rep + n.start + late;
                 if (at < c.start || at >= end) continue;
                 n.length = std::max(1, std::min(rep + std::min(n.start + n.length, period), end) - at);
                 n.start = at;
                 n.key = std::clamp(n.key + c.transpose, 0, 127);
+                turns::set(n, { 1, 1 });
                 out.push_back(n);
             }
     }

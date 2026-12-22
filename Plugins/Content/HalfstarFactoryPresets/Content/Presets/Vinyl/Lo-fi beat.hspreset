@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vinyl",
+    "name": "Lo-fi beat",
+    "values": {
+        "Dust": 0.35,
+        "Surface": 0.3,
+        "Wear": 0.45,
+        "Width": 0.6,
+        "Speed": 0,
+        "Warp": 0.35,
+        "Unsteady": 0.35,
+        "Motor": 1,
+        "Stop time": 0.6,
+        "Mix": 1
+    }
+}

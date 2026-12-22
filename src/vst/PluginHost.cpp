@@ -18,6 +18,10 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <map>
+#include <memory>
+#include <mutex>
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -73,7 +77,7 @@ QStringList PluginHost::searchPaths() {
 #ifndef HALFSTAR_HAS_VST3
 
 static constexpr bool kHasVst3 = false;
-static QList<PluginDescription> scanVst3() { return {}; }
+static QList<PluginDescription> describeVst3(const QString&) { return {}; }
 static std::unique_ptr<PluginInstance> loadVst3(const QString&, float, int, QString* error) {
     if (error) *error = QStringLiteral("This build has no VST3 plugin support.");
     return nullptr;
@@ -217,7 +221,8 @@ public:
     IPtr<IAudioProcessor> processor;
     HostProcessData data;
     EventList events { 1024 };     // the default (50) loses notes
-    std::vector<std::pair<int, int>> sounding;   // key, tag of the notes that were started
+    struct Sounding { int key, tag, channel; };
+    std::vector<Sounding> sounding;         // the notes that were begun and not ended
     EventList played { 1024 };
     ParameterChanges inChanges, outChanges;
     ProcessContext context {};
@@ -397,8 +402,21 @@ public:
         }
         events.clear();
         for (auto& e : evs) {
-            if (e.on) sounding.push_back({ e.key, e.voiceTag });
-            else std::erase_if(sounding, [&](const auto& s) { return s.first == e.key && s.second == e.voiceTag; });
+            const auto same = std::find_if(sounding.begin(), sounding.end(), [&](const Sounding& s) { return s.key == e.key && s.tag == e.voiceTag; });
+            // The end goes to the channel where the note began: plugins from elsewhere look there
+            const int channel = same != sounding.end() ? same->channel : 0;
+            if (same != sounding.end()) {
+                if (e.on) {             // begun twice, it would only be ended once
+                    Event end {};
+                    end.sampleOffset = e.offset;
+                    end.type = Event::kNoteOffEvent;
+                    end.noteOff.channel = int16(channel); end.noteOff.pitch = int16(e.key);
+                    end.noteOff.noteId = e.voiceTag ? e.voiceTag : -1;
+                    events.addEvent(end);
+                }
+                sounding.erase(same);
+            }
+            if (e.on) sounding.push_back({ e.key, e.voiceTag, e.slide ? 1 : 0 });
             Event ev {};
             ev.busIndex = 0;
             ev.sampleOffset = e.offset;
@@ -406,13 +424,22 @@ public:
                 ev.type = Event::kNoteOnEvent;
                 // Slides go to MIDI channel 2 (Halfstar convention, understood by the native 808)
                 ev.noteOn.channel = e.slide ? 1 : 0; ev.noteOn.pitch = int16(e.key); ev.noteOn.velocity = e.velocity;
-                ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = 0;
+                ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = e.tune * 100.f;
             } else {
                 ev.type = Event::kNoteOffEvent;
-                ev.noteOff.channel = 0; ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;
+                ev.noteOff.channel = int16(channel); ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;
                 ev.noteOff.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOff.tuning = 0;
             }
             events.addEvent(ev);
+            if (e.on && e.pan != 0.f && e.voiceTag) {       // VST3 gives a note its pan just after it began
+                Event place {};
+                place.sampleOffset = e.offset;
+                place.type = Event::kNoteExpressionValueEvent;
+                place.noteExpressionValue.typeId = kPanTypeID;
+                place.noteExpressionValue.noteId = e.voiceTag;
+                place.noteExpressionValue.value = (double(e.pan) + 1) / 2;
+                events.addEvent(place);
+            }
         }
         context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid | ProcessContext::kBarPositionValid | ProcessContext::kTimeSigValid |
                         (t.playing ? ProcessContext::kPlaying : 0);
@@ -504,6 +531,7 @@ public:
     // A plugin only fills the outputs it was told about, and only hears of them while it is stopped
     void useOutputs(const std::vector<int>& pairs) override {
         if (!component || !processor || pairs == usedOutputs) return;
+        allNotesOff();
         processor->setProcessing(false);
         component->setActive(false);
         for (const int p : usedOutputs) if (!std::binary_search(pairs.begin(), pairs.end(), p)) component->activateBus(kAudio, kOutput, p, false);
@@ -520,15 +548,17 @@ public:
         if (!processor || !m_instrument) return;
         std::vector<NoteEvent> offs;
         // exactly the notes that sound: plugins match them by their tag
-        for (const auto& [key, tag] : sounding) offs.push_back({ 0, false, key, 0.f, false, tag });
+        for (const Sounding& s : sounding) offs.push_back({ 0, false, s.key, 0.f, false, s.tag });
         if (offs.empty()) return;
         std::vector<float> l(64), r(64);
         TransportInfo t;
         process(l.data(), r.data(), 64, offs, t, nullptr, nullptr);
+        sounding.clear();
     }
 
     void reset() override {
         if (!processor || !component) return;
+        allNotesOff();          // it forgets its notes: each has its end before
         processor->setProcessing(false);
         component->setActive(false);
         component->setActive(true);
@@ -582,28 +612,33 @@ public:
 
 static constexpr bool kHasVst3 = true;
 
-static QList<PluginDescription> scanVst3() {
+// A file is told that it begins once, and that it ends when nothing of it is used any more: the SDK
+// says both each time that it is opened, and not every plugin counts them
+static VST3::Hosting::Module::Ptr moduleOf(const QString& path, std::string& error) {
+    static std::mutex mutex;
+    static std::map<QString, std::weak_ptr<VST3::Hosting::Module>> open;
+    const std::lock_guard g(mutex);
+    if (auto module = open[path].lock()) return module;
+    auto module = VST3::Hosting::Module::create(path.toStdString(), error);
+    open[path] = module;
+    return module;
+}
+
+static QList<PluginDescription> describeVst3(const QString& path) {
     hostContext();
     QList<PluginDescription> list;
-    for (const QString& root : vst3Paths()) {
-        QDirIterator it(root, { "*.vst3" }, QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            const QString path = it.next();
-            if (path.contains(".vst3/")) continue; // inside a bundle
-            std::string err;
-            auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
-            if (!mod) continue;
-            for (auto& ci : mod->getFactory().classInfos()) {
-                if (ci.category() != kVstAudioEffectClass) continue;
-                PluginDescription d;
-                d.name = QString::fromStdString(ci.name());
-                d.vendor = QString::fromStdString(ci.vendor());
-                d.path = path;
-                d.instrument = QString::fromStdString(ci.subCategoriesString()).contains("Instrument");
-                list.push_back(d);
-                break;
-            }
-        }
+    std::string error;
+    const auto module = moduleOf(path, error);
+    if (!module) return list;
+    for (auto& ci : module->getFactory().classInfos()) {
+        if (ci.category() != kVstAudioEffectClass) continue;
+        PluginDescription d;
+        d.name = QString::fromStdString(ci.name());
+        d.vendor = QString::fromStdString(ci.vendor());
+        d.path = path;
+        d.instrument = QString::fromStdString(ci.subCategoriesString()).contains("Instrument");
+        list.push_back(d);
+        break;
     }
     return list;
 }
@@ -611,7 +646,7 @@ static QList<PluginDescription> scanVst3() {
 static std::unique_ptr<PluginInstance> loadVst3(const QString& path, float sampleRate, int maxBlock, QString* error) {
     hostContext();
     std::string err;
-    auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
+    auto mod = moduleOf(path, err);
     if (!mod) {
         if (error) *error = QStringLiteral("Could not load the plugin: %1").arg(QString::fromStdString(err));
         return nullptr;
@@ -691,14 +726,7 @@ static constexpr bool kHasVst2 = false;
 
 bool PluginHost::available() { return kHasVst3 || kHasVst2; }
 
-QList<PluginDescription> PluginHost::scan() {
-    auto list = scanVst3() + vst2::scan();
-    std::sort(list.begin(), list.end(), [](const PluginDescription& a, const PluginDescription& b) {
-        const int by = a.name.compare(b.name, Qt::CaseInsensitive);
-        return by ? by < 0 : a.format > b.format;       // VST3 first when a plugin has both
-    });
-    return list;
-}
+QList<PluginDescription> PluginHost::describe(const QString& path) { return vst2::isPlugin(path) ? vst2::describeFile(path) : describeVst3(path); }
 
 std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool, float sampleRate, int maxBlock, QString* error) {
     return vst2::isPlugin(path) ? vst2::load(path, sampleRate, maxBlock, error) : loadVst3(path, sampleRate, maxBlock, error);

@@ -51,6 +51,7 @@ private:
         double loopStart = 0, crossfade = 0;    // frames; the loop ends at `end`
         bool softEdge = false;      // stops inside the sound: a very short fade avoids a click
         float gain = 1, fade = 1;
+        float left = 1, right = 1;  // the pan of the note
         bool fadingOut = false;
         dsp::Adsr env;
         dsp::Svf filt[2];

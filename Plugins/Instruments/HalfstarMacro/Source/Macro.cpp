@@ -102,13 +102,14 @@ class MacroInstrument : public kit::InstrumentProcessor {
         bool active = false, trigger = false, held = false;
         int model = -1, tag = 0, key = 60;
         float velocity = 1, pitch = 60, target = 60, modEnv = 0;
+        float left = 1, right = 1;
         Adsr amp;
         Svf filter[2];
         unsigned age = 0;
         float out[plaits::kMaxBlockSize], aux[plaits::kMaxBlockSize];
     };
     std::array<Voice, kVoices> m_voices;
-    std::vector<std::pair<int, int>> m_held; // mono: notes still down (tag, key)
+    std::vector<std::pair<int, float>> m_held; // mono: notes still down (tag, key)
     unsigned m_age = 0;
     // The engines draw their noise from one place: each instrument brings its own numbers there while it
     // works, since several of them may be computed at the same time
@@ -142,13 +143,14 @@ class MacroInstrument : public kit::InstrumentProcessor {
     void start(Voice& v, const kit::NoteEvent& e, bool retrigger) {
         v.tag = e.voiceTag;
         v.key = e.key;
-        v.target = float(e.key);
+        v.target = e.pitch();
         v.held = true;
         v.age = ++m_age;
         if (!retrigger) return;
         setModel(v, std::clamp(int(m_p[MacroP::Model]), 0, kModelCount - 1));
         if (!v.active) { v.amp.kill(); v.filter[0].reset(); v.filter[1].reset(); }
         v.velocity = e.velocity;
+        panGains(e.pan, v.left, v.right);
         v.active = v.trigger = true;
         v.modEnv = 1.f;
         setupEnvelope(v);
@@ -181,8 +183,8 @@ protected:
         if (m_p[Mono] >= 0.5f) {
             Voice& v = m_voices[0];
             const bool legato = v.active && !m_held.empty();
-            if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.key });
-            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.pitch = float(e.key);
+            if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.pitch() });
+            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.pitch = e.pitch();
             start(v, e, !legato);
             return;
         }
@@ -193,19 +195,20 @@ protected:
             for (auto& c : m_voices) if (!c.held && (!v || c.age < v->age)) v = &c;
             if (!v) { v = &m_voices[0]; for (auto& c : m_voices) if (c.age < v->age) v = &c; }
         }
-        v->pitch = float(e.key);
+        v->pitch = e.pitch();
         start(*v, e, true);
     }
     void noteOff(const kit::NoteEvent& e) override {
-        if (m_p && m_p[MacroP::Mono] >= 0.5f) {
-            m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
-            Voice& v = m_voices[0];
-            if (!m_held.empty()) { v.key = m_held.back().second; v.target = float(v.key); return; }
-            v.held = false;
-            v.amp.gate(false);
-            return;
+        // Whatever Mono says now: it may have been turned, or another preset chosen, since the note began
+        std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
+        for (auto& v : m_voices) {
+            if (!v.active || !v.held || v.tag != e.voiceTag) continue;
+            if (&v == &m_voices[0] && m_p && m_p[MacroP::Mono] >= 0.5f && !m_held.empty()) {       // back to the key that is still down
+                v.tag = m_held.back().first;
+                v.key = int(std::lround(m_held.back().second));
+                v.target = m_held.back().second;
+            } else { v.held = false; v.amp.gate(false); }
         }
-        for (auto& v : m_voices) if (v.active && v.held && v.tag == e.voiceTag) { v.held = false; v.amp.gate(false); }
     }
     void render(float* L, float* R, int n) override {
         for (int i = 0; i < n; ++i) {
@@ -257,8 +260,8 @@ private:
                 float l = a * (1.f - 0.5f * width) + b * 0.5f * width;
                 float r = a * (1.f - 0.5f * width) - b * 0.5f * width;
                 if (filtered) { l = v.filter[0].process(l); r = v.filter[1].process(r); }
-                m_mixL[size_t(i)] += l * env;
-                m_mixR[size_t(i)] += r * env;
+                m_mixL[size_t(i)] += l * env * v.left;
+                m_mixR[size_t(i)] += r * env * v.right;
             }
             if (!v.amp.active()) v.active = false;
         }

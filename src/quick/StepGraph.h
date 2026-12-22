@@ -7,7 +7,7 @@ namespace halfstar {
 class StepGraph : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(halfstar::SequencerView* view READ view WRITE setView NOTIFY viewChanged)
-    Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)     // 0 velocity, 1 pitch, 2 roll, 3 chance, 4 timing
+    Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)     // 0 velocity, 1 pitch, 2 roll, 3 chance, 4 timing, 5 turns, 6 pan, 7 fine
     Q_PROPERTY(int length READ length NOTIFY trackChanged)              // of the row, in steps; 0: no row
     Q_PROPERTY(QString track READ track NOTIFY trackChanged)
 public:

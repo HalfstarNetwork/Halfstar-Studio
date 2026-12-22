@@ -22,6 +22,8 @@ MidiInput::MidiInput() {
         m_in.reset();
     }
     m_record = QSettings().value("midi/record", false).toBool();
+    connect(&m_look, &QTimer::timeout, this, &MidiInput::look);
+    m_look.start(1000);
 }
 
 MidiInput::~MidiInput() { close(); }
@@ -59,9 +61,27 @@ void MidiInput::close() {
         try { m_in->cancelCallback(); m_in->closePort(); } catch (...) {}
     }
     m_port.clear();
+    m_lost.clear();
+    letGo();
+}
+
+void MidiInput::letGo() {
     for (const Held& h : m_held) App::get().engine().liveNote(h.track, h.key, 0.f, false);
     m_held.clear();
     m_pedal = false;
+}
+
+// A keyboard that is unplugged never says that its keys went up: they would sound for ever
+void MidiInput::look() {
+    if (m_port.isEmpty() && m_lost.isEmpty()) return;
+    const QStringList now = ports();
+    if (!m_port.isEmpty() && !now.contains(m_port)) {
+        const QString gone = m_port;
+        close();
+        m_lost = gone;
+        emit portChanged({});
+        emit App::get().statusMessage(QStringLiteral("%1 was unplugged. It will play again when it is back.").arg(gone));
+    } else if (!m_lost.isEmpty() && now.contains(m_lost)) open(QString(m_lost));
 }
 
 void MidiInput::setRecording(bool on) {
@@ -114,6 +134,7 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
         for (const Held& h : over) release(h);
         return;
     }
+    if (kind == 0xb0 && (d1 == 120 || d1 >= 123)) { letGo(); return; }      // "all notes off", the panic button of a keyboard
     if (kind == 0xb0) {     // a knob or a fader
         QMetaObject::invokeMethod(&a, [channel = status & 0x0f, d1, d2] { MidiInput::instance().controller(channel, d1, d2); }, Qt::QueuedConnection);
         return;

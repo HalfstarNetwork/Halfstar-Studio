@@ -98,7 +98,8 @@ class PluginHost {
 public:
     static bool available();                       // built with the VST3 SDK, or with VST2?
     static QStringList searchPaths();
-    static QList<PluginDescription> scan();         // installed plugins, VST3 and VST2
+    // What is in a file. Runs code of the plugin: PluginScanner does it in another process
+    static QList<PluginDescription> describe(const QString& path);
     static std::unique_ptr<PluginInstance> load(const QString& path, bool wantInstrument,
                                                 float sampleRate, int maxBlock, QString* error);
 };

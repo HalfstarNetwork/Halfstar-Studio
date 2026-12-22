@@ -70,6 +70,8 @@ class Studio : public QObject {
     Q_PROPERTY(bool playing READ playing NOTIFY transportChanged)
     Q_PROPERTY(bool looping READ looping NOTIFY transportChanged)
     Q_PROPERTY(bool metronome READ metronome NOTIFY transportChanged)
+    // { sound, volume, halves, onlyRecording, countIn }, see AudioEngine::Click
+    Q_PROPERTY(QVariantMap click READ click NOTIFY transportChanged)
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
     // Only the loop section is recorded, after some bars of the song
     Q_PROPERTY(bool punch READ punch WRITE setPunch NOTIFY transportChanged)
@@ -105,6 +107,8 @@ public:
     bool playing() const;
     bool looping() const;
     bool metronome() const;
+    QVariantMap click() const;
+    Q_INVOKABLE void setClick(const QString& what, const QVariant& value);
     bool recordArmed() const;
     bool punch() const;
     void setPunch(bool on);
@@ -136,7 +140,8 @@ public:
 
     // --- Transport ---
     Q_INVOKABLE void togglePlay();
-    Q_INVOKABLE void stop();          // twice: back to the start of the loop
+    Q_INVOKABLE void stop();
+    Q_INVOKABLE void leaveEditor();         // to choose a project: the song is silent meanwhile          // twice: back to the start of the loop
     Q_INVOKABLE void setRecordArmed(bool on);
     Q_INVOKABLE void setLooping(bool on);
     Q_INVOKABLE void setMetronome(bool on);
@@ -236,6 +241,8 @@ private:
     bool openFile(const QString& path);
     double m_shownBpm = 0;
     double m_level[2] = { 0, 0 };
+    int m_cpu = 0;
+    unsigned m_beats = 0;
     double m_input = 0;
     int m_inputClip = 0;        // ticks of the clock left
     QString m_status, m_panel;

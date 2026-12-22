@@ -102,6 +102,7 @@ class AcousticInstrument : public kit::InstrumentProcessor {
         float gain = 1, pan = 0;
         Adsr env;
         Svf filter[2];
+        float left = 1, right = 1;      // the pan of the note itself
         unsigned age = 0;
     };
     std::array<Voice, 48> m_voices;
@@ -142,6 +143,7 @@ class AcousticInstrument : public kit::InstrumentProcessor {
         v->gain = best->gain * level * (1.f - dynamics + dynamics * e.velocity * e.velocity * 1.4f);
         // low notes on the left, high notes on the right, like in front of the instrument
         v->pan = best->channels == 1 ? std::clamp((key - 60.f) / 48.f, -0.6f, 0.6f) : 0.f;
+        panGains(e.pan, v->left, v->right);
         // soft notes are darker
         const float cutoff = m_p[Tone] * std::pow(2.f, -2.5f * dynamics * (1.f - e.velocity));
         for (auto& f : v->filter) { f.reset(); f.set(m_sr, cutoff, 0.05f); }
@@ -160,7 +162,7 @@ protected:
         using namespace AcoP;
         const Zones* z = zones();
         if (!z) return;
-        const float key = float(e.key) + m_p[Octave] * 12.f;
+        const float key = e.pitch() + m_p[Octave] * 12.f;
         startVoice(*z, key, e, 1.f);
         if (m_p[Layer] > 0.01f) startVoice(*z, key + 12.f, e, m_p[Layer]);
     }
@@ -180,19 +182,20 @@ protected:
             if (!v.zone) continue;
             const Zone& z = *v.zone;
             const bool looped = z.loopEnd > z.loopStart;
-            const float gl = v.gain * volume * (1.f - std::max(0.f, v.pan * width * 0.5f)), gr = v.gain * volume * (1.f + std::min(0.f, v.pan * width * 0.5f));
+            const float gl = v.left * v.gain * volume * (1.f - std::max(0.f, v.pan * width * 0.5f)), gr = v.right * v.gain * volume * (1.f + std::min(0.f, v.pan * width * 0.5f));
             for (int i = 0; i < n; ++i) {
                 const float env = v.env.next();
                 const int f = int(v.pos);
                 if (!v.env.active() || f >= z.frames - 2) { v.zone = nullptr; v.env.kill(); break; }
                 const float t = float(v.pos - f);
                 float s[2];
-                for (int c = 0; c < 2; ++c) {
+                for (int c = 0; c < std::min(2, z.channels); ++c) {
                     // 4-point Hermite interpolation
                     const float a = z.at(std::max(0, f - 1), c), b = z.at(f, c), d = z.at(f + 1, c), e = z.at(f + 2, c);
                     const float c1 = 0.5f * (d - a), c2 = a - 2.5f * b + 2.f * d - 0.5f * e, c3 = 0.5f * (e - a) + 1.5f * (b - d);
                     s[c] = v.filter[c].process(((c3 * t + c2) * t + c1) * t + b);
                 }
+                if (z.channels == 1) s[1] = s[0];
                 const float mid = 0.5f * (s[0] + s[1]), side = 0.5f * (s[0] - s[1]) * width;
                 L[i] += (mid + side) * env * gl;
                 R[i] += (mid - side) * env * gr;

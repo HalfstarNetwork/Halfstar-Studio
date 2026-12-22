@@ -111,6 +111,7 @@ static QString fingerprint(const Project& p, const QJsonObject& json, int track)
     QJsonArray all { json["bpm"], json["tempos"] };
     // Note effects follow the key of the song
     if (std::any_of(p.tracks.begin(), p.tracks.end(), [](const Track& t) { return !t.noteEffects.empty(); })) all.append(QJsonArray { json["scaleRoot"], json["scale"] });
+    if (json.contains(QStringLiteral("tuning"))) all.append(json["tuning"]);
     describe(p, json, track, seen, all);
     return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(all).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex());
 }

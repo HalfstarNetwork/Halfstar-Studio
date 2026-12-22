@@ -344,7 +344,7 @@ T.Popup {
                     subtitle: "How the editors behave while you work."
                     Check { text: "Play sounds when clicking them in the Browser"; key: "browser/preview" }
                     Check { text: "Play notes while drawing in the Piano roll"; key: "pianoroll/audition" }
-                    Check { text: "Count one bar in before recording"; key: "recording/countIn" }
+                    Check { text: "Count in before recording"; key: "recording/countIn"; onClicked: Studio.setClick("countIn", checked ? Math.max(1, Studio.click.countIn) : 0) }
                     Check { text: "Show the editor of VST instruments in the Instrument window"; key: "plugins/editorInside"; onClicked: Prefs.pluginsInside = checked }
                     Hint { Layout.columnSpan: 2; text: "Turned off, a button opens it in a window of its own." }
                     FieldLabel { text: "Piano roll grid" }

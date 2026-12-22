@@ -13,7 +13,7 @@ T.ApplicationWindow {
     minimumWidth: 900
     minimumHeight: 560
     visible: false
-    title: (Studio.projectTitle || "Untitled") + (Studio.modified ? " •" : "") + " — Halfstar Studio"
+    title: home.visible ? "Halfstar Studio" : (Studio.projectTitle || "Untitled") + (Studio.modified ? " •" : "") + " — Halfstar Studio"
     color: Theme.window
     font.family: Theme.fontFamily
     font.pointSize: Theme.fontSize
@@ -65,13 +65,13 @@ T.ApplicationWindow {
     HintLayer {}
 
     // Transport (when no text field has the focus). The other shortcuts are in the menus
-    Shortcut { sequence: Shortcuts.keys.play; context: Qt.ApplicationShortcut; onActivated: Studio.togglePlay() }
-    Shortcut { sequence: Shortcuts.keys.stop; context: Qt.ApplicationShortcut; onActivated: Studio.stop() }
-    Shortcut { sequence: Shortcuts.keys.record; context: Qt.ApplicationShortcut; onActivated: Studio.setRecordArmed(!Studio.recordArmed) }
-    Shortcut { sequence: Shortcuts.keys.loop; context: Qt.ApplicationShortcut; onActivated: Studio.setLooping(!Studio.looping) }
-    Shortcut { sequence: Shortcuts.keys.write; context: Qt.ApplicationShortcut; onActivated: Studio.setWriting(!Studio.writing) }
-    Shortcut { sequence: Shortcuts.keys.metronome; context: Qt.ApplicationShortcut; onActivated: Studio.setMetronome(!Studio.metronome) }
-    Shortcut { sequence: Shortcuts.keys.tap; context: Qt.ApplicationShortcut; autoRepeat: false; onActivated: Studio.tapTempo() }
+    Shortcut { sequence: Shortcuts.keys.play; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.togglePlay() }
+    Shortcut { sequence: Shortcuts.keys.stop; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.stop() }
+    Shortcut { sequence: Shortcuts.keys.record; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.setRecordArmed(!Studio.recordArmed) }
+    Shortcut { sequence: Shortcuts.keys.loop; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.setLooping(!Studio.looping) }
+    Shortcut { sequence: Shortcuts.keys.write; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.setWriting(!Studio.writing) }
+    Shortcut { sequence: Shortcuts.keys.metronome; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.setMetronome(!Studio.metronome) }
+    Shortcut { sequence: Shortcuts.keys.tap; enabled: !home.visible; context: Qt.ApplicationShortcut; autoRepeat: false; onActivated: Studio.tapTempo() }
 
     ColumnLayout {
         anchors.fill: parent
@@ -82,7 +82,10 @@ T.ApplicationWindow {
             Layout.fillWidth: true
             window: win
             workspace: workspace
-            onHomeClicked: home.showProjects()
+            home: home.visible
+            canReturn: home.canReturn
+            onReturnClicked: home.closeRequested()
+            onHomeClicked: { home.entered = true; home.showProjects() }
             onSearchClicked: palette.open()
         }
 
@@ -95,6 +98,7 @@ T.ApplicationWindow {
                 anchors.fill: parent
                 window: win
                 focus: true
+                visible: !home.visible
                 enabled: !home.visible     // keys must not reach the editors behind the welcome screen
                 // computer-keyboard piano: keys that no control took
                 Keys.onPressed: (e) => { if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && Studio.pianoKey(e.key, e.nativeScanCode, true, e.isAutoRepeat)) e.accepted = true }
@@ -109,7 +113,7 @@ T.ApplicationWindow {
             }
         }
 
-        StatusBar { Layout.fillWidth: true }
+        StatusBar { visible: !home.visible; Layout.fillWidth: true }
     }
 
     Connections {
@@ -122,7 +126,7 @@ T.ApplicationWindow {
         function onDialogRequested(name) {
             if (name === "projectInfo") { projectInfoDialog.edit(""); return }
             const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
-                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds, "history": historyDialog, "account": titleBar.accountMenu }[name]
+                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds, "mixCheck": mixCheck, "history": historyDialog, "account": titleBar.accountMenu }[name]
             if (d) d.open()
         }
     }
@@ -132,7 +136,7 @@ T.ApplicationWindow {
         workspace: workspace
         x: (win.width - width) / 2
         y: 90
-        onHomeRequested: home.showProjects()
+        onHomeRequested: { home.entered = true; home.showProjects() }
     }
     ExportDialog { id: exportDialog }
     SettingsDialog { id: settingsDialog }
@@ -159,6 +163,7 @@ T.ApplicationWindow {
     VersionsDialog { id: versionsDialog }
     HistoryDialog { id: historyDialog }
     MissingSoundsDialog { id: missingSounds }
+    MixCheckDialog { id: mixCheck }
     Connections { target: ProjectFiles; function onMissingFound() { missingSounds.open() } }
     ProjectInfoDialog { id: projectInfoDialog; onSaved: home.reload() }
     InfoDialog {

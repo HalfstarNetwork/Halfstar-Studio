@@ -9,6 +9,14 @@ namespace halfstar::steps {
 // was: it goes on with its repeats, and sounds the same
 void setLength(Pattern& p, int steps);
 void fill(Pattern& p, int every, int key);           // a hit every n steps, keeping those that exist
+// What a generator wrote, on the key of the row. On drum pads the other rows are in the same pattern, and stay
+void write(Pattern& p, const std::vector<Note>& notes, int key, bool pads);
+// Hits as far as can be from each other, on cycles of `over` steps: 3 in 8, 5 in 16 (Euclidean rhythms).
+// They take the place of what the row had
+void spread(Pattern& p, int hits, int over, int key);
+// What the end of the row does before it starts again. It takes the place of what was there
+enum class Ending { Sixteenths, Roll, BuildUp, Chance, Count };     // the last beat, twice; the last bar, twice
+void ending(Pattern& p, Ending how, int key, int barTicks, unsigned seed);
 void shift(Pattern& p, int by);                      // steps, wrapping around
 void reverse(Pattern& p);
 void humanize(Pattern& p, float amount, unsigned seed);   // velocities, a little uneven

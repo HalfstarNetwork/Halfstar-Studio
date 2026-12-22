@@ -118,6 +118,8 @@ Studio::Studio(QObject* parent) : QObject(parent) {
             }
         } else m_input = m_inputClip = 0;
         if (e.punchOver()) e.stop();
+        // Three times a second, or nobody can read it, and the window is drawn again for a number
+        if (++m_beats % 20 == 0) m_cpu = int(std::lround(e.cpuLoad() * 100));
         emit tick();
         if (!App::get().project().tempos.empty() && std::abs(bpm() - m_shownBpm) > 0.04) { m_shownBpm = bpm(); emit transportChanged(); }
     });
@@ -153,6 +155,19 @@ bool Studio::modified() const { return App::get().isModified(); }
 bool Studio::playing() const { return App::get().engine().isPlaying(); }
 bool Studio::looping() const { auto& p = App::get().project(); auto g = p.lock(); return p.looping; }
 bool Studio::metronome() const { return App::get().engine().metronome(); }
+QVariantMap Studio::click() const {
+    const auto c = App::get().engine().click();
+    return { { "sound", c.sound }, { "volume", c.volume }, { "halves", c.halves }, { "onlyRecording", c.onlyRecording }, { "countIn", c.countIn } };
+}
+void Studio::setClick(const QString& what, const QVariant& value) {
+    QSettings s;
+    if (what == QLatin1String("countIn")) {
+        s.setValue("recording/countIn", value.toInt() > 0);
+        if (value.toInt() > 0) s.setValue("recording/countInBars", value);
+    } else s.setValue("metronome/" + what, value);
+    App::get().engine().setClickFromSettings();
+    emit transportChanged();
+}
 bool Studio::monitoring() const { return App::get().engine().monitoring(); }
 void Studio::setMonitoring(bool on) {
     App::get().engine().setMonitoring(on);
@@ -253,7 +268,7 @@ void Studio::setMeter(int beats, int unit) {
 }
 void Studio::commitBpm() { App::get().commit(QStringLiteral("Tempo"), true); }
 
-int Studio::cpu() const { return int(std::lround(App::get().engine().cpuLoad() * 100)); }
+int Studio::cpu() const { return m_cpu; }
 bool Studio::countingIn() const { return App::get().engine().countingIn(); }
 
 void Studio::tapTempo() {
@@ -727,6 +742,11 @@ bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRe
     m_heldKeys.insert(semi, { track, note });
     a.engine().liveNote(track, note, 0.85f, true);
     return true;
+}
+
+void Studio::leaveEditor() {
+    releaseKeys();
+    if (App::get().engine().isPlaying()) App::get().engine().stop();
 }
 
 // Another window took the keyboard: the keys that are down will never be seen going up

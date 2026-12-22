@@ -1,7 +1,9 @@
 #include "AudioEngine.h"
+#include "core/Turns.h"
 #include "core/Warp.h"
 #include "DrumPads.h"
 #include "SoundBankInstrument.h"
+#include "core/Pads.h"
 #include "core/PluginManager.h"
 #include "core/Takes.h"
 #include <limits>
@@ -21,6 +23,7 @@
 #include <cstring>
 
 #include "core/AudioCuts.h"
+#include "core/Arranging.h"
 #include "core/Automation.h"
 #include "core/Extensions.h"
 
@@ -122,6 +125,7 @@ bool AudioEngine::start(QString* error) {
     m_bufferSize = std::clamp(settings.value("audio/buffer", 256).toInt(), 64, 4096);
     const ma_uint32 rate = ma_uint32(settings.value("audio/rate", 48000).toInt());
     setCoresFromSettings();
+    setClickFromSettings();
 
     // Look up the chosen output device by name (empty = system default)
     ma_device_id chosenId {};
@@ -278,12 +282,13 @@ void AudioEngine::play() {
         }
         // The bars heard before the section are a count-in
         const bool lead = m_punching && m_recordStartTick < m_recordFrom;
-        if (!lead && QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.tempoAt(m_position.load()) * m_project.meter.barTicks() / PPQ);
+        if (!lead && m_click.countIn > 0) m_countIn = int(m_sr * 60.0 / m_project.tempoAt(m_position.load()) * m_click.countIn * m_project.meter.barTicks() / PPQ);
         else m_recording = true;
     }
     m_loudness.reset();
     m_loudShort = m_loudSong = m_loudPeak = Loudness::SILENCE;
     ++m_pass;
+    m_loops = 0;
     for (SlotGain& s : m_gains) { s.outWait = -1; s.waits.fill(-1); }       // nothing is heard yet: straight to the right delay
     m_since = m_position;
     m_looped = false;
@@ -303,6 +308,8 @@ void AudioEngine::stop() {
         if (m_punching && wasPlaying) m_position = double(m_recordFrom);    // to hear it at once
         // Second stop: back to the start of the loop section (or the song)
         if (!wasPlaying) m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
+        // and silence, whatever still rings: an echo that is held, a plugin that lost the end of a note
+        if (!wasPlaying) silence();
     }
     if (m_recording.exchange(false)) {
         finishRecording();
@@ -489,6 +496,17 @@ void AudioEngine::liveNote(int trackId, int key, float velocity, bool on) {
     using Clock = std::chrono::steady_clock;
     const double now = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
     std::lock_guard g(m_liveMutex);
+    const auto down = std::find(m_liveDown.begin(), m_liveDown.end(), std::pair(trackId, key));
+    if (on) {
+        // Struck again before it was let go (two keyboards, the mouse): it ends first
+        if (down != m_liveDown.end()) m_live.push_back({ trackId, key, 0.f, false });
+        else m_liveDown.push_back({ trackId, key });
+    } else if (down != m_liveDown.end()) m_liveDown.erase(down);
+    else if (const auto other = std::find_if(m_liveDown.begin(), m_liveDown.end(), [&](const auto& d) { return d.second == key; }); other != m_liveDown.end()) {
+        // Another track was selected while the key was down: it ends where it sounds
+        trackId = other->first;
+        m_liveDown.erase(other);
+    }
     m_live.push_back({ trackId, key, velocity, on });
     for (auto it = m_log.rbegin(); it != m_log.rend(); ++it)
         if (it->end < 0 && it->track == trackId && it->key == key) { it->end = now; break; }
@@ -885,6 +903,7 @@ void AudioEngine::syncRuntime() {
     for (const auto& t : m_project.tracks) if (const auto it = m_instruments.find(t.id); it != m_instruments.end()) {
         InstrumentRT& rt = *it->second;
         rt.notes.sync(t.noteEffects);
+        rt.drums = pads::is(t) || !arranging::drumRole(t).isEmpty();
         if (rt.notesFrom == t.notesFrom) continue;
         // The ends of the notes it plays for the other track will not come
         rt.notesFrom = t.notesFrom;
@@ -1234,6 +1253,46 @@ template <class Job> void AudioEngine::share(int count, const Job& job) {
     else for (int i = 0; i < count; ++i) timed(i);
 }
 
+// The next sample of a click, whose level and pitch are in m_metroEnv and m_metroFreq
+float AudioEngine::clickSample() {
+    const float level = float(m_metroEnv) * m_click.volume;
+    m_metroPhase += m_metroFreq / m_sr;
+    m_metroPhase -= std::floor(m_metroPhase);
+    // As long at every sample rate
+    const auto dies = [&](double seconds) { m_metroEnv *= std::exp(-1.0 / (seconds * m_sr)); };
+    switch (m_click.sound) {
+    case Click::Wood: {     // two blocks, short and hollow
+        dies(0.007);
+        const float turn = float(m_metroPhase);
+        return level * 0.6f * (dsp::fastSine(turn) + 0.45f * dsp::fastSine(turn * 2.0f) * float(m_metroEnv));
+    }
+    case Click::Tick: {     // a stick on the edge of a cymbal: brighter on the first beat
+        dies(0.0035);
+        const float noise = m_clickNoise.next(), high = noise - m_clickBefore * float(1.6 - m_metroFreq / 2000.0);
+        m_clickBefore = noise;
+        return level * 0.45f * high;
+    }
+    default:
+        dies(0.0139);
+        return level * 0.5f * float(std::sin(m_metroPhase * TWO_PI));
+    }
+}
+
+void AudioEngine::setClick(const Click& c) {
+    auto g = m_project.lock();
+    m_click = c;
+    m_click.sound = std::clamp(c.sound, 0, int(Click::SoundCount) - 1);
+    m_click.volume = std::clamp(c.volume, 0.f, 1.f);
+    m_click.countIn = std::clamp(c.countIn, 0, 4);
+}
+AudioEngine::Click AudioEngine::click() const { auto g = m_project.lock(); return m_click; }
+void AudioEngine::setClickFromSettings() {
+    const QSettings s;
+    const Click usual;
+    setClick({ s.value("metronome/sound", usual.sound).toInt(), s.value("metronome/volume", usual.volume).toFloat(), s.value("metronome/halves", usual.halves).toBool(),
+               s.value("metronome/onlyRecording", usual.onlyRecording).toBool(), s.value("recording/countIn", true).toBool() ? std::max(1, s.value("recording/countInBars", 1).toInt()) : 0 });
+}
+
 void AudioEngine::renderSub(int n, bool realtime) {
     const TempoMap& map = tempo();
     double tps = map.bpmAt(m_position.load()) * PPQ / (60.0 * m_sr);    // ticks per sample
@@ -1250,6 +1309,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
                 if (!plays(id, *rt, e.track)) continue;
                 auto& ev = rt->events;
                 const bool same = !e.on && std::any_of(ev.begin(), ev.end(), [&](const NoteEvent& o) { return o.on && o.voiceTag == -1000 - e.key; });
+                // Struck again at once: the end of the first one does not take the second one with it
+                if (e.on) for (NoteEvent& o : ev) if (!o.on && o.voiceTag == -1000 - e.key) o.offset = 0;
                 ev.push_back({ same ? n - 1 : 0, e.on, e.key, e.vel, false, -1000 - e.key, true });
             }
         }
@@ -1280,7 +1341,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         if (loop && (t0 >= end || t0 < start)) {
             // The last block stopped exactly at the end
             m_looped = t0 >= end && t0 < end + n * tps;
-            if (m_looped) { ++m_pass; if (m_recording) ++m_recordWraps; }
+            if (m_looped) { ++m_pass; ++m_loops; if (m_recording) ++m_recordWraps; }
             endSounding(0);
             m_since = start;
             t0 = start;
@@ -1298,6 +1359,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             std::map<int, std::vector<NoteEvent>> first;
             for (auto& [id, rt] : m_instruments) { first[id] = std::move(rt->events); rt->events.clear(); }
             ++m_pass;
+            ++m_loops;
             if (m_recording) ++m_recordWraps;
             const double t1b = later(start, n - split), then = map.constant() ? tps : pace(start, t1b, n - split);
             collectEvents(start, t1b, n - split, then);
@@ -1369,6 +1431,9 @@ void AudioEngine::renderSub(int n, bool realtime) {
         auto& ev = rt.events;
         NoteChain::sort(ev);
         applyNoteEffects(rt, t, clock);
+        // The tuning of the song, on top of that of the note. Not for drums, nor for slices: their keys are not pitches
+        const bool sliced = t.type == InstrumentType::Sampler && t.params.size() > size_t(SamplerP::Slices) && t.params[SamplerP::Slices] >= 0.5f;
+        if (!rt.drums && !sliced && !m_project.tuning.usual()) for (NoteEvent& e : ev) if (e.on) e.tune += m_project.tuning.offset(e.key);
         float* L = rt.bufL.data();
         float* R = rt.bufR.data();
         std::fill_n(L, n, 0.f);
@@ -1402,25 +1467,26 @@ void AudioEngine::renderSub(int n, bool realtime) {
     });
 
     // Metronome and browser preview go straight to the master
-    if (((m_metronome && running) || countIn) && !m_exporting) {
+    if (((m_metronome && running && (!m_click.onlyRecording || m_recording)) || countIn) && !m_exporting) {
         float* dl = m_bus[0][0].data();
         float* dr = m_bus[0][1].data();
         // the tracks reach the master after the delay of their plugins: so do the clicks
         const double late = m_routing.arrival(0) * tps;
         for (int i = 0; i < n; ++i) {
-            // the count-in is a bar of its own, before the start position
-            const double tick = (countIn ? m_project.meter.barTicks() - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
+            // the count-in has bars of its own, before the start position
+            const double tick = (countIn ? m_click.countIn * m_project.meter.barTicks() - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
             if (tick >= 0 && std::fmod(tick, double(m_project.meter.beatTicks())) < tps) {
                 // the first beat stands out, and in 6/8 the two others of each group of three step back
                 const bool pulse = std::fmod(tick, double(m_project.meter.pulseTicks())) < tps;
                 m_metroEnv = pulse ? 1.0 : 0.4;
                 m_metroFreq = std::fmod(tick, double(m_project.meter.barTicks())) < tps ? 1600.0 : 1000.0;
+            } else if (m_click.halves && tick >= 0 && std::fmod(tick, m_project.meter.beatTicks() / 2.0) < tps) {
+                m_metroEnv = 0.3;
+                m_metroFreq = 800.0;
             }
             if (m_metroEnv > 1e-3) {
-                m_metroPhase += m_metroFreq / m_sr;
-                const float s = float(std::sin(m_metroPhase * TWO_PI) * m_metroEnv * 0.25);
+                const float s = clickSample();
                 dl[i] += s; dr[i] += s;
-                m_metroEnv *= 0.9985;
             }
         }
     }
@@ -1558,6 +1624,13 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                 h ^= h >> 16;
                 if (float(h) * (1.f / 4294967296.f) >= note.chance) continue;
             }
+            // Whose turn it is takes some looking around: only when it matters, for the notes that begin or end here
+            int turn = -1;
+            const auto itsTurn = [&] {
+                if (note.every == 1) return true;
+                if (turn < 0) turn = turns::plays(note, m_liveOn ? rep : turns::timesBefore(m_project, c, rep, m_loops));
+                return turn == 1;
+            };
             const int rolls = std::max(1, note.roll);
             const double sub = double(note.length) / rolls;
             for (int r = 0; r < rolls; ++r) {
@@ -1572,12 +1645,12 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                     sendNote(c.track, { offset, false, key, 0.f, false, tag });
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
-                if (here(on)) {
-                    sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
+                if (here(on) && itsTurn()) {
+                    sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag, false, note.pan, note.fine / 100.f });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
-                if (here(off)) stop(sampleOf(off));
-                else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt) stop(std::max(0, n - 1));
+                if (here(off)) { if (itsTurn()) stop(sampleOf(off)); }
+                else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt && itsTurn()) stop(std::max(0, n - 1));
             }
         }
     }
@@ -1964,7 +2037,7 @@ void AudioEngine::processMixer(int n) {
             if (i < SlotGain::SENDS && !known) was.waits[i] = none;
             if (i < SlotGain::SENDS) { was.sends[i] = level; was.targets[i] = sd.target; }
         }
-        if (m_trackLoudness && size_t(slot) < m_trackLoudness->size()) (*m_trackLoudness)[size_t(slot)].process(m_slotOut[size_t(slot)][0].data(), m_slotOut[size_t(slot)][1].data(), n);
+        if (m_measures && slot > 0 && size_t(slot) < m_measures->size()) (*m_measures)[size_t(slot)].process(m_slotOut[size_t(slot)][0].data(), m_slotOut[size_t(slot)][1].data(), n);
         if (m_stemCapture && size_t(slot) * 2 + 1 < m_stemCapture->size()) {
             auto& sl = (*m_stemCapture)[size_t(slot) * 2];
             auto& sr = (*m_stemCapture)[size_t(slot) * 2 + 1];
@@ -2087,6 +2160,12 @@ void AudioEngine::allNotesOff() {
     m_sounding.clear();
 }
 
+void AudioEngine::silence() {
+    allNotesOff();
+    for (auto& [id, rt] : m_instruments) if (rt->plugin) rt->plugin->reset();
+    for (auto& [id, rt] : m_effects) if (rt->plugin) rt->plugin->reset();
+}
+
 void AudioEngine::resetAllState() {
     allNotesOff();
     for (auto& [id, rt] : m_instruments) if (rt->plugin && rt->native) rt->plugin->reset();     // no end of an earlier note, and the same draws
@@ -2150,6 +2229,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         m_exporting = true;
         m_exportingLoop = seamless;
         m_pass = 0;     // the same draw for every export of a song
+        m_loops = 0;
         m_since = m_position = startTick;
         m_looped = false;
         m_playing = true;
@@ -2165,9 +2245,9 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     std::vector<std::vector<float>> stems;
     if (!opt.stemsDir.isEmpty()) stems.resize(size_t(slotCount) * 2);
 
-    if (opt.loudness) {
-        opt.loudness->assign(size_t(slotCount), {});
-        for (Loudness& l : *opt.loudness) l.prepare(float(m_sr));
+    if (opt.measures) {
+        opt.measures->assign(size_t(slotCount), {});
+        for (TrackMeasure& t : *opt.measures) t.prepare(float(m_sr));
     }
     bool cancelled = false;
     long long done = 0, late = 0;   // late: what the plugins add before the first sample, left out below
@@ -2186,7 +2266,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
                 m_sounding.clear();
             }
             m_stemCapture = stems.empty() ? nullptr : &stems;
-            m_trackLoudness = opt.loudness;
+            m_measures = opt.measures;
             m_captureTrack = opt.track;
             m_onlyClip = opt.onlyClip;
             m_captureL = opt.trackL;
@@ -2194,11 +2274,17 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
             m_capturePlayed = opt.played;
             renderBlock(m_tmpL.data(), m_tmpR.data(), n, false);
             m_stemCapture = nullptr;
-            m_trackLoudness = nullptr;
+            m_measures = nullptr;
             m_captureL = m_captureR = nullptr;
             m_capturePlayed = nullptr;
             m_onlyClip = 0;
             late = m_routing.departure(0);
+        }
+        if (opt.measures) {         // nothing is kept: a long song would fill the memory
+            (*opt.measures)[0].process(m_tmpL.data(), m_tmpR.data(), n);
+            done += n;
+            if (progress && (done % (1024 * 32) < 1024) && !progress(double(done) / double(before + totalFrames + late))) { cancelled = true; break; }
+            continue;
         }
         outL.insert(outL.end(), m_tmpL.begin(), m_tmpL.begin() + n);
         outR.insert(outR.end(), m_tmpR.begin(), m_tmpR.begin() + n);
@@ -2218,7 +2304,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     m_offline = false;
     if (cancelled) { if (error) *error = QStringLiteral("Export cancelled."); return false; }
 
-    if (opt.loudness) return true;
+    if (opt.measures) return true;
     const auto onTime = [&](std::vector<float>& v, long long delay) {
         const long long skipped = std::min<long long>(before + delay, (long long)v.size());
         if (skipped >= 0) v.erase(v.begin(), v.begin() + std::ptrdiff_t(skipped));

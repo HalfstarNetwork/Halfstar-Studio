@@ -3,6 +3,7 @@
 #include "Instruments.h"
 #include "LiveInput.h"
 #include "Loudness.h"
+#include "TrackMeasure.h"
 #include "core/Live.h"
 #include "core/NoteEffects.h"
 #include "Routing.h"
@@ -66,6 +67,18 @@ public:
     void setPosition(double ticks);
     void setMetronome(bool on) { m_metronome = on; }
     bool metronome() const { return m_metronome; }
+    // What the metronome sounds like, and when it does (settings metronome/...). Never exported
+    struct Click {
+        enum Sound { Beep, Wood, Tick, SoundCount };
+        int sound = Beep;
+        float volume = 0.5f;        // 0..1
+        bool halves = false;        // softer clicks between the beats
+        bool onlyRecording = false;
+        int countIn = 1;            // bars before a recording, 0: none
+    };
+    void setClick(const Click& c);
+    Click click() const;
+    void setClickFromSettings();
 
     // Recording onto audio tracks, several at once: each from its own input (Track::input).
     // Without a track, one is made for the recording
@@ -184,8 +197,9 @@ public:
         int track = 0;
         std::vector<float>* trackL = nullptr;
         std::vector<float>* trackR = nullptr;
-        // How loud each track is after its fader, by its place in the mixer (0: the master). No file is written
-        std::vector<Loudness>* loudness = nullptr;
+        // What each track is like after its fader, by its place in the mixer (0: the master, before the level
+        // of the file). No file is written
+        std::vector<TrackMeasure>* measures = nullptr;
         int onlyClip = 0;           // the other clips of this track are not heard
         struct Played { double tick; bool on; int key; float velocity; };
         std::vector<Played>* played = nullptr;      // the notes that the plugin of this track plays itself
@@ -259,6 +273,7 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
+        bool drums = false;        // no other tuning for them
         int notesFrom = 0;         // a layer: the track whose notes it plays too
         NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;
@@ -344,6 +359,7 @@ private:
     void renderAudioClips(double t0, int at, int n, double ticksPerSample);
     void processMixer(int n);
     void allNotesOff();             // the project is locked
+    void silence();                 // nothing rings any more, the tails of the effects neither. The project is locked
     void applyNoteEffects(InstrumentRT& rt, const Track& t, NoteClock clock);
     std::array<NoteChain::Part, 2> m_parts {};      // of the block: two when the song loops in it
     int m_partCount = 0;
@@ -375,9 +391,14 @@ private:
     int m_loudWait = 0;
     float m_loudnessRate = 0;
     unsigned m_pass = 0;                   // times the song or its loop has started: draws the notes with a chance
+    int m_loops = 0;                       // times the loop section started again since the song plays: whose turn it is
     double m_cutAt = -1;                   // loop end while collecting the last events before a wrap
     bool m_metronome = false;
     double m_metroPhase = 0, m_metroEnv = 0, m_metroFreq = 1000;
+    Click m_click;                         // the project is locked
+    dsp::Rng m_clickNoise;
+    float m_clickBefore = 0;
+    float clickSample();
 
     std::map<int, std::unique_ptr<InstrumentRT>> m_instruments; // track id -> runtime
     std::map<int, std::unique_ptr<EffectRT>> m_effects;
@@ -391,6 +412,7 @@ private:
 
     mutable std::mutex m_liveMutex;
     std::vector<LiveEvent> m_live;
+    std::vector<std::pair<int, int>> m_liveDown;    // track and key, until the key is let go
     struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
     std::vector<LoggedNote> m_log;
     std::atomic<float> m_cpuLoad { 0.f };
@@ -488,7 +510,7 @@ private:
     void finishRecording();
 
     // Per-track capture during stem export (slot order)
-    std::vector<Loudness>* m_trackLoudness = nullptr;      // measured while an export runs
+    std::vector<TrackMeasure>* m_measures = nullptr;      // measured while an export runs
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
     // Before the fader, when a track is being frozen
     int m_captureTrack = 0;

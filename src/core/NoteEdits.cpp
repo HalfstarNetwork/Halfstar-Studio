@@ -78,6 +78,15 @@ int stepsBetween(int from, int to, int root, ScaleType scale) {
 // ---------------------------------------------------------------------------
 // Names of chords
 // ---------------------------------------------------------------------------
+QString panText(float pan) {
+    const int percent = int(std::lround(std::abs(pan) * 100));
+    return !percent ? QStringLiteral("In the middle") : pan < 0 ? QStringLiteral("%1 % left").arg(percent) : QStringLiteral("%1 % right").arg(percent);
+}
+QString fineText(float cents) {
+    const int many = int(std::lround(std::abs(cents)));
+    return !many ? QStringLiteral("In tune with its key") : cents < 0 ? QStringLiteral("%1 cents lower").arg(many) : QStringLiteral("%1 cents higher").arg(many);
+}
+
 QString chordName(const std::vector<int>& keys) {
     if (keys.empty()) return {};
     static const std::map<int, const char*> names = [] {

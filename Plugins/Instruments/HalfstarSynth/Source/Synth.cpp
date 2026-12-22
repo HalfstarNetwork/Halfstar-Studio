@@ -24,6 +24,7 @@ private:
         bool active = false;
         int tag = 0, key = 60;
         float vel = 1, curKey = 60, targetKey = 60;
+        float left = 1, right = 1;
         dsp::Osc osc1[MAX_UNI], osc2[MAX_UNI];
         float tri1[MAX_UNI] {}, tri2[MAX_UNI] {};
         dsp::Osc sub;
@@ -35,7 +36,7 @@ private:
     std::array<Voice, 16> m_voices;
     dsp::Rng m_rng;
     unsigned m_counter = 0;
-    std::vector<std::pair<int, int>> m_monoHeld;
+    std::vector<std::pair<int, float>> m_monoHeld;
     void setupEnvs(Voice& v);
 };
 
@@ -58,13 +59,14 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
     if (mono) {
         Voice& v = m_voices[0];
         bool legato = v.active && v.amp.stage != Adsr::Release && !m_monoHeld.empty();
-        m_monoHeld.push_back({ e.voiceTag, e.key });
+        m_monoHeld.push_back({ e.voiceTag, e.pitch() });
         v.tag = e.voiceTag;
         v.key = e.key;
-        v.targetKey = float(e.key);
-        if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.curKey = float(e.key);
+        v.targetKey = e.pitch();
+        if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v.curKey = e.pitch();
         if (!legato) {
             v.vel = e.velocity;
+            panGains(e.pan, v.left, v.right);
             setupEnvs(v);
             v.amp.gate(true); v.fenv.gate(true);
             v.active = true;
@@ -81,8 +83,9 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
     v.active = true;
     v.tag = e.voiceTag;
     v.key = e.key;
-    v.curKey = v.targetKey = float(e.key);
+    v.curKey = v.targetKey = e.pitch();
     v.vel = e.velocity;
+    panGains(e.pan, v.left, v.right);
     v.age = ++m_counter;
     for (int u = 0; u < MAX_UNI; ++u) {
         v.osc1[u].phase = std::abs(m_rng.next());
@@ -97,16 +100,16 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
 
 void SynthInstrument::noteOff(const kit::NoteEvent& e) {
     using namespace SynthP;
-    if (m_p && m_p[Mono] >= 0.5f) {
-        m_monoHeld.erase(std::remove_if(m_monoHeld.begin(), m_monoHeld.end(), [&](auto& h) { return h.first == e.voiceTag; }),
-                         m_monoHeld.end());
-        Voice& v = m_voices[0];
-        if (m_monoHeld.empty()) { v.amp.gate(false); v.fenv.gate(false); }
-        else { v.targetKey = float(m_monoHeld.back().second); v.key = m_monoHeld.back().second; }
-        return;
+    // Whatever Mono says now: it may have been turned, or another preset chosen, since the note began
+    std::erase_if(m_monoHeld, [&](const auto& h) { return h.first == e.voiceTag; });
+    for (auto& v : m_voices) {
+        if (!v.active || v.tag != e.voiceTag) continue;
+        if (&v == &m_voices[0] && m_p && m_p[Mono] >= 0.5f && !m_monoHeld.empty()) {       // back to the key that is still down
+            v.tag = m_monoHeld.back().first;
+            v.key = int(std::lround(m_monoHeld.back().second));
+            v.targetKey = m_monoHeld.back().second;
+        } else { v.amp.gate(false); v.fenv.gate(false); }
     }
-    for (auto& v : m_voices)
-        if (v.active && v.tag == e.voiceTag) { v.amp.gate(false); v.fenv.gate(false); }
 }
 
 void SynthInstrument::render(float* L, float* R, int n) {
@@ -131,21 +134,27 @@ void SynthInstrument::render(float* L, float* R, int n) {
 
     for (auto& v : m_voices) {
         if (!v.active) continue;
-        // Pitches are refreshed every 16 samples: inaudible, and most of the cost of a unison voice
+        // Pitches and filter are refreshed every 16 samples, when they move: inaudible, and most of the cost of a unison voice
         double dt1[MAX_UNI] = {}, dt2[MAX_UNI] = {}, dtSub = 0;
+        float lastKey = NAN, lastEnv = NAN;
         for (int i = 0; i < n; ++i) {
             v.curKey = v.targetKey + (v.curKey - v.targetKey) * glideCoef;
             if ((i & 15) == 0) {
                 const float key = v.curKey + bend();
-                for (int u = 0; u < uni; ++u) {
-                    dt1[u] = midiToHz(key + uniDet[u] / 100.f) / m_sr;
-                    dt2[u] = midiToHz(key + p[Osc2Semi] + uniDet[u] / 100.f * 0.7f + det / 200.f) / m_sr;
+                if (key != lastKey) {
+                    lastKey = key;
+                    for (int u = 0; u < uni; ++u) {
+                        dt1[u] = midiToHz(key + uniDet[u] / 100.f) / m_sr;
+                        if (mix2 > 0.f) dt2[u] = midiToHz(key + p[Osc2Semi] + uniDet[u] / 100.f * 0.7f + det / 200.f) / m_sr;
+                    }
+                    dtSub = midiToHz(key - 12) / m_sr;
                 }
-                dtSub = midiToHz(key - 12) / m_sr;
-                float fe = v.fenv.value;
-                float cut = p[Cutoff] * std::pow(2.f, p[FilterEnv] * fe * 6.f) * (0.6f + 0.4f * v.vel);
-                v.filt[0].set(m_sr, cut, p[Resonance]);
-                v.filt[1].set(m_sr, cut, p[Resonance]);
+                if (const float fe = v.fenv.value; fe != lastEnv) {
+                    lastEnv = fe;
+                    float cut = p[Cutoff] * std::pow(2.f, p[FilterEnv] * fe * 6.f) * (0.6f + 0.4f * v.vel);
+                    v.filt[0].set(m_sr, cut, p[Resonance]);
+                    v.filt[1].set(m_sr, cut, p[Resonance]);
+                }
             }
             v.fenv.next();
             float amp = v.amp.next();
@@ -164,8 +173,8 @@ void SynthInstrument::render(float* L, float* R, int n) {
             }
             if (noiseAmt > 0) { float s = m_rng.next() * noiseAmt * 0.5f; l += s; r += s; }
             float g = amp * v.vel * 0.35f;
-            L[i] += v.filt[0].process(l) * g;
-            R[i] += v.filt[1].process(r) * g;
+            L[i] += v.filt[0].process(l) * g * v.left;
+            R[i] += v.filt[1].process(r) * g * v.right;
         }
     }
 }

@@ -15,6 +15,7 @@
 #include "core/Mixes.h"
 #include "core/PluginOutputs.h"
 #include "core/Takes.h"
+#include "core/Turns.h"
 #include "core/Pads.h"
 #include "core/Modulation.h"
 #include "core/NoteEdits.h"
@@ -200,15 +201,13 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.commit(last);
         };
         switch (pick(66)) {
-        case 61: edit("layers", true, [&](Project& p) {
+        case 63: edit("layers", true, [&](Project& p) {
             const int what = pick(4), other = p.tracks.empty() ? 0 : p.tracks[size_t(pick(int(p.tracks.size())))].id;
             if (what == 0 && p.tracks.size() < 24) layers::add(p, track, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Layer"));
             else if (what == 1 && p.clips.size() < 300) layers::takeNotes(p, track, pick(2) == 1);
             else layers::follow(p, track, pick(4) ? other : 0);
         }); break;
-        case 62: edit("plugin outputs", true, [&](Project& p) { if (const Track* t = p.track(track); t && t->isInstrument() && p.tracks.size() < 24) outputs::add(p, track, 1 + pick(3), QStringLiteral("Output")); }); break;
-        case 63: edit("early or late", true, [&](Project& p) { if (Track* t = p.track(track); t && track != MASTER_ID) t->delay = pick(3) ? float(pick(201) - 100) : 0.f; }); break;
-        case 64: edit("sends before the fader", true, [&](Project& p) { if (Track* t = p.track(track)) for (Send& s : t->sends) s.pre = pick(2); }); break;
+        case 64: edit("plugin outputs", true, [&](Project& p) { if (const Track* t = p.track(track); t && t->isInstrument() && p.tracks.size() < 24) outputs::add(p, track, 1 + pick(3), QStringLiteral("Output")); }); break;
         case 65: edit("mixes", true, [&](Project& p) {
             const int what = pick(5);
             if (p.mixes.empty() || (what == 0 && p.mixes.size() < 5)) mixes::add(p);
@@ -345,6 +344,8 @@ int runStressSelfTest(int seconds, unsigned seed) {
             }
         }); break;
         case 40: edit("chances", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) n.chance = pick(2) ? 1.f : float(pick(101)) / 100.f; }); break;
+        case 61: edit("turns", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) { turns::set(n, turns::all()[size_t(pick(int(turns::all().size())))]); n.pan = float(pick(201) - 100) / 100.f; n.fine = float(pick(201) - 100); } }); break;
+        case 62: edit("track timing", true, [&](Project& p) { if (Track* t = p.track(track); t && track != MASTER_ID) { t->delay = float(pick(201) - 100); for (Send& s : t->sends) s.pre = pick(2); } }); break;
         case 41: if (!chainList.isEmpty()) { const auto effects = chains::load(chainList[pick(int(chainList.size()))]); edit("effect chain", true, [&](Project& p) { chains::apply(p, track, effects, pick(3) > 0); }); } break;
         case 42: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
         case 43: {
@@ -379,9 +380,53 @@ int runStressSelfTest(int seconds, unsigned seed) {
     }
     run = false;
     audio.join();
+    QJsonObject left;           // to be compared at the end
+    { Gestures::instance().finishAll(); auto g = a.project().lock(); left = a.project().toJson(); }
+    // Stopped, it falls silent: whatever was done to the notes that sounded, none of them stays
+    if (failure.isEmpty()) {
+        std::vector<float> out(2 * 512);
+        const auto level = [&](double secondsLeft) {
+            float most = 0;
+            const int blocks = int(secondsLeft * a.engine().sampleRate() / 512);
+            for (int i = 0; i < blocks; ++i) {
+                a.engine().audioCallback(out.data(), 512);
+                if (i >= blocks - 40) for (const float v : out) most = std::max(most, std::abs(v));
+            }
+            return most;
+        };
+        std::vector<int> ids;
+        {
+            auto g = a.project().lock();
+            for (Track& t : a.project().tracks) {
+                ids.push_back(t.id);
+                t.effects.clear();          // an echo may be held, that is what it is for
+                t.muted = t.solo = false;
+                t.volume = 0.8f;
+            }
+            a.project().master.effects.clear();
+            a.project().lfos.clear();
+        }
+        a.notifyChanged(true);
+        for (const int id : ids) for (int k = 0; k < 128; ++k) a.engine().liveNote(id, k, 0, false);
+        a.engine().stop();
+        if (const float left = level(30); left > 2e-3f) {
+            QStringList who;
+            for (const int id : ids) {
+                { auto g = a.project().lock(); for (Track& t : a.project().tracks) t.muted = t.id != id; }
+                if (level(0.6) > 1e-3f) { auto g = a.project().lock(); const Track* t = a.project().track(id); who << QStringLiteral("%1 (%2)").arg(t->name, nativeProvides(t->type)); }
+            }
+            { auto g = a.project().lock(); for (Track& t : a.project().tracks) t.muted = false; }
+            failure = QStringLiteral("half a minute after stop it still sounds: %1").arg(who.join(QStringLiteral(", ")));
+        }
+        a.engine().stop();
+        if (const float left = level(0.5); failure.isEmpty() && left > 1e-3f) failure = QStringLiteral("stop pressed twice is not silent");
+    }
     a.engine().stop();
     if (failure.isEmpty()) {
-        Gestures::instance().finishAll();
+        Project again;
+        again.fromJson(left);
+        a.project().adopt(again);
+        a.notifyChanged(true);
         const QTemporaryDir dir;
         failure = soundsDifferent(dir.path(), rng);
     }

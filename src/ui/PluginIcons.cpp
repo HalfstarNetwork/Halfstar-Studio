@@ -40,6 +40,8 @@ bool drawPlugin(QPainter& p, Id id, const QColor& c) {
     case Id::Transient: line({ { 1.5, 12.5 }, { 4, 12.5 }, { 5.5, 2.5 }, { 7.5, 8 } }); curve({ 7.5, 8 }, { { 9, 10.5 }, { 11, 12 }, { 14.5, 12.5 } }); break;
     case Id::Phaser: for (int i = 0; i < 3; ++i) curve({ 1.5, 5.0 + i * 3 }, { { 5, 1.0 + i * 3 }, { 5, 9.0 + i * 3 }, { 8, 5.0 + i * 3 }, { 11, 1.0 + i * 3 }, { 11, 9.0 + i * 3 }, { 14.5, 5.0 + i * 3 } }); break;
     case Id::Tremolo: for (int i = 0; i < 6; ++i) { static const double h[] = { 3, 8, 12, 8, 3, 8 }; bar(1.6 + i * 2.3, 8 - h[i] / 2, 1.4, h[i]); } break;
+    case Id::Repeat: bar(1.5, 3, 4.5, 10); for (int i = 0; i < 3; ++i) bar(7.5 + i * 2.7, 3, 1.5, 10 - i * 2.2); break;
+    case Id::Vinyl: p.drawEllipse(P(8, 8), 6.2, 6.2); p.drawArc(QRectF(4.4, 4.4, 7.2, 7.2), 20 * 16, 70 * 16); p.drawArc(QRectF(4.4, 4.4, 7.2, 7.2), 200 * 16, 70 * 16); dot({ 8, 8 }, 1.6); break;
     // ---- Instruments ----
     case Id::Bass: curve({ 1.5, 4 }, { { 3, 14 }, { 5, 14 }, { 6.5, 8.5 }, { 8, 3 }, { 10, 12 }, { 14.5, 12 } }); break;
     case Id::Bell: { QPainterPath b(P(3, 11.5)); b.cubicTo(5, 9.5, 3.8, 3, 8, 3); b.cubicTo(12.2, 3, 11, 9.5, 13, 11.5); b.closeSubpath(); p.drawPath(b); dot({ 8, 13.6 }, 1.1); break; }

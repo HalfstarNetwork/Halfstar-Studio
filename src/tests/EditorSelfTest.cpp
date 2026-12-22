@@ -1,11 +1,13 @@
 // Uses the editors as a hand would: mouse gestures
 #include "EditorSelfTest.h"
+#include "core/Turns.h"
 #include "core/App.h"
 #include "core/Automation.h"
 #include "core/Groups.h"
 #include "core/PluginManager.h"
 #include "core/Arranging.h"
 #include "core/Section.h"
+#include "audio/Sample.h"
 #include "core/StepTools.h"
 #include "core/Modulation.h"
 #include "core/NoteEdits.h"
@@ -260,6 +262,17 @@ int runEditorSelfTest() {
         lane.setRoll(&roll);
         drag(lane, QPointF(roll.xOf(0) - roll.scrollX, 68 * 0.9), QPointF(roll.xOf(192) - roll.scrollX, 0), Qt::ShiftModifier);
         check(std::abs(notes()[0].velocity - 0.1f) < 0.03f && std::abs(notes()[1].velocity - 0.55f) < 0.03f && notes()[2].velocity > 0.97f, "Shift+drag in the velocity lane draws a crescendo");
+        // The third and the fourth thing it shows: pan and tuning, with a middle
+        const auto spot = [&](int i, double y) { return QPointF(roll.xOf(i * 96) - roll.scrollX + 2, y); };
+        click(lane, QPointF(30, 47));
+        drag(lane, spot(0, 38), spot(0, 0));
+        drag(lane, spot(1, 38), spot(1, 57));
+        click(lane, QPointF(30, 65));
+        drag(lane, spot(2, 38), spot(2, 19));
+        check(notes()[0].pan == 1.f && std::abs(notes()[1].pan + 0.5f) < 0.03f && std::abs(notes()[2].fine - 50) < 2 && notes()[2].pan == 0.f, "each note gets its pan and its tuning in the lane");
+        send(lane, QEvent::MouseButtonPress, spot(2, 5), Qt::RightButton, Qt::NoModifier);
+        send(lane, QEvent::MouseButtonRelease, spot(2, 5), Qt::RightButton, Qt::NoModifier);
+        check(notes()[2].fine == 0.f, "a right click puts it back in tune");
     }
     // Live: a grid of clips to launch
     {
@@ -843,6 +856,15 @@ int runEditorSelfTest() {
             a.undo();       // the drag on the first step changed nothing
             a.undo();
             check(step(3) == was, "and back on the grid with undo");
+            graph.setMode(5);
+            const auto turn = [&] { Note n; view.readStep(second, 3, &n); return turns::shortName(n.every, n.turn); };
+            drag(graph, QPointF(view.stepX(3) + 4, 20), QPointF(view.stepX(3) + 4, 119));
+            const QString last = turn();
+            send(graph, QEvent::MouseButtonPress, QPointF(view.stepX(3) + 4, 60), Qt::RightButton, Qt::NoModifier);
+            send(graph, QEvent::MouseButtonRelease, QPointF(view.stepX(3) + 4, 60), Qt::RightButton, Qt::NoModifier);
+            check(last == QStringLiteral("8:8") && turn().isEmpty(), "a step waits for its turn, and a right click gives it back");
+            a.undo();
+            a.undo();
             graph.setMode(before);
         }
         // Mute, twice in a hurry
@@ -895,6 +917,75 @@ int runEditorSelfTest() {
         const bool looped = p.loopStart == 3 * TICKS_PER_BAR && p.loopEnd == 4 * TICKS_PER_BAR;
         a.undo();
         check(looped && p.loopStart != 3 * TICKS_PER_BAR, "a click on the loop is undone");
+    }
+    // Stretching a clip by its edge, and moving what is inside
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        QTemporaryDir dir;
+        std::vector<float> x(48000 * 8);
+        for (size_t i = 0; i < x.size(); ++i) x[i] = 0.3f * float(std::sin(double(i) * 0.05));
+        const QString file = dir.filePath(QStringLiteral("hum.wav"));
+        SampleCache::writeWav(file, x.data(), x.data(), int(x.size()), 48000, 16);
+        int notes, linked, sound;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.bpm = 120;
+            const int first = p.tracks[0].id, voice = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Hum")).id;
+            notes = p.addNoteClip(first, 0, 2 * TICKS_PER_BAR, 2 * TICKS_PER_BAR).id;
+            Note n;
+            n.start = TICKS_PER_BAR;
+            n.length = PPQ;
+            p.pattern(p.clip(notes)->patternId)->notes = { n };
+            linked = p.duplicateClip(notes, 8 * TICKS_PER_BAR).id;
+            Clip c;
+            c.id = sound = p.newId();
+            c.type = ClipType::Audio;
+            c.track = voice;
+            c.audioPath = file;
+            c.length = 2 * TICKS_PER_BAR;
+            c.offset = PPQ;
+            c.tempoSync = false;
+            c.fadeIn = 24;
+            p.clips.push_back(c);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        QQuickWindow window;
+        ArrangementView view(window.contentItem());
+        view.setSize(QSizeF(1200, 800));
+        const auto rowOf = [&](int clip) { const int track = p.clip(clip)->track; for (const auto& r : view.rows()) if (r.track == track) return r.y + r.h / 2.0; return 0.0; };
+        const auto edge = [&](int clip, bool right) { const Clip& c = *p.clip(clip); return QPointF(view.xOf(c.start + (right ? c.length : 0)) + (right ? -2 : 2), rowOf(clip)); };
+        const auto pull = [&](int clip, bool right, int ticks) { const QPointF from = edge(clip, right); drag(view, from, from + QPointF(ticks * view.pxPerTick, 0), Qt::AltModifier); };
+        pull(notes, true, 2 * TICKS_PER_BAR);
+        const auto& made = p.pattern(p.clip(notes)->patternId)->notes;
+        check(p.clip(notes)->length == 4 * TICKS_PER_BAR && made.size() == 1 && made[0].start == 2 * TICKS_PER_BAR && made[0].length == 2 * PPQ, "Alt on the edge of a clip stretches its notes");
+        check(p.pattern(p.clip(linked)->patternId)->notes[0].start == TICKS_PER_BAR, "not those of its copies");
+        a.undo();
+        check(p.clip(notes)->length == 2 * TICKS_PER_BAR && p.clip(notes)->patternId == p.clip(linked)->patternId, "undo: they are linked again");
+        pull(sound, true, -TICKS_PER_BAR);
+        const Clip fast = *p.clip(sound);
+        check(fast.length == TICKS_PER_BAR && fast.tempoSync && std::abs(fast.sourceBpm - 60) < 0.01 && fast.offset == PPQ / 2 && fast.fadeIn == 12, "a sound is played twice as fast, from the same moment");
+        pull(sound, true, TICKS_PER_BAR);
+        check(p.clip(sound)->length == 2 * TICKS_PER_BAR && std::abs(p.clip(sound)->sourceBpm - 120) < 0.01 && p.clip(sound)->offset == PPQ, "and as before");
+        { auto g = p.lock(); p.clip(sound)->start = 4 * TICKS_PER_BAR; }
+        a.notifyChanged(true);
+        pull(sound, false, -2 * TICKS_PER_BAR);
+        check(p.clip(sound)->start == 2 * TICKS_PER_BAR && p.clip(sound)->length == 4 * TICKS_PER_BAR, "from the other edge, its end stays where it is");
+        a.undo();
+        const auto inside = [&](int clip, int ticks) { const QPointF from = edge(clip, false) + QPointF(40, 0); drag(view, from, from + QPointF(ticks * view.pxPerTick, 0), Qt::ControlModifier | Qt::AltModifier); };
+        const Clip before = *p.clip(sound);
+        const size_t count = p.clips.size();
+        inside(sound, -TICKS_PER_BAR);
+        const int moved = p.clip(sound)->offset;
+        check(std::abs(moved - before.offset - TICKS_PER_BAR) < 10 && p.clip(sound)->start == before.start && p.clip(sound)->length == before.length && p.clips.size() == count, "Ctrl and Alt: what is inside a clip moves, the clip does not");
+        inside(sound, 6 * TICKS_PER_BAR);
+        check(p.clip(sound)->offset == 0, "not before the beginning of the sound");
+        inside(sound, -20 * TICKS_PER_BAR);
+        check(p.clip(sound)->offset == 4 * TICKS_PER_BAR - before.length, "nor after its end");
+        inside(notes, TICKS_PER_BAR);
+        check(p.clip(notes)->offset == TICKS_PER_BAR && p.clip(notes)->patternId == p.clip(linked)->patternId, "the notes go round, and stay linked");
     }
     // Without a mouse, and without a screen
     {

@@ -58,10 +58,11 @@ class FmInstrument : public kit::InstrumentProcessor {
         float env[4] = {}, last[2][2] = {};
         Adsr amp;
         Svf filter[2];
+        float side[2] = { 1, 1 };       // the pan of the note
         unsigned age = 0;
     };
     std::array<Voice, kVoices> m_voices;
-    std::vector<std::pair<int, int>> m_held;
+    std::vector<std::pair<int, float>> m_held;
     unsigned m_age = 0;
     double m_wobble = 0;
 
@@ -75,6 +76,7 @@ class FmInstrument : public kit::InstrumentProcessor {
         }
         v.active = v.held = true;
         v.velocity = e.velocity;
+        panGains(e.pan, v.side[0], v.side[1]);
         v.drop = 1;
         for (float& x : v.env) x = 1;
         v.amp.setup(m_sr, m_p[Attack], m_p[Decay], m_p[Sustain], m_p[Release]);
@@ -96,9 +98,9 @@ protected:
         Voice* v = &m_voices[0];
         if (m_p[Mono] >= 0.5f) {
             const bool legato = v->active && !m_held.empty();
-            if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.key });
-            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v->pitch = float(e.key);
-            v->target = float(e.key);
+            if (m_held.size() < m_held.capacity()) m_held.push_back({ e.voiceTag, e.pitch() });
+            if (!legato || !(m_p[Glide] > 0.002f || e.slide)) v->pitch = e.pitch();
+            v->target = e.pitch();
             v->tag = e.voiceTag;
             if (!legato) start(*v, e);
             return;
@@ -106,21 +108,21 @@ protected:
         v = nullptr;
         for (auto& c : m_voices) if (!c.active) { v = &c; break; }
         if (!v) { v = &m_voices[0]; for (auto& c : m_voices) if (c.age < v->age) v = &c; }
-        v->pitch = v->target = float(e.key);
+        v->pitch = v->target = e.pitch();
         v->tag = e.voiceTag;
         v->age = ++m_age;
         start(*v, e);
     }
     void noteOff(const kit::NoteEvent& e) override {
-        if (m_p && m_p[FmP::Mono] >= 0.5f) {
-            m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
-            Voice& v = m_voices[0];
-            if (!m_held.empty()) { v.target = float(m_held.back().second); return; }
-            v.held = false;
-            v.amp.gate(false);
-            return;
+        // Whatever Mono says now: it may have been turned, or another preset chosen, since the note began
+        std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
+        for (auto& v : m_voices) {
+            if (!v.active || !v.held || v.tag != e.voiceTag) continue;
+            if (&v == &m_voices[0] && m_p && m_p[FmP::Mono] >= 0.5f && !m_held.empty()) {       // back to the key that is still down
+                v.tag = m_held.back().first;
+                v.target = m_held.back().second;
+            } else { v.held = false; v.amp.gate(false); }
         }
-        for (auto& v : m_voices) if (v.active && v.held && v.tag == e.voiceTag) { v.held = false; v.amp.gate(false); }
     }
     void render(float* L, float* R, int n) override {
         using namespace FmP;
@@ -188,7 +190,7 @@ protected:
                     float x = out[c] * amp;
                     if (p[Drive] > 0.f) x = std::tanh(x * drive) * driveGain;
                     if (filtered) x = v.filter[c].process(x);
-                    (c ? R : L)[i] += x * volume * (0.3f + 0.7f * v.velocity);
+                    (c ? R : L)[i] += x * volume * (0.3f + 0.7f * v.velocity) * v.side[c];
                 }
                 if (!v.amp.active()) { v.active = false; break; }
             }

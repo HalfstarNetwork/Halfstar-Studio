@@ -45,6 +45,8 @@ T.Popup {
         add("Save as new project…", "Project", Shortcuts.keys.saveAs, () => Studio.saveAs())
         add("Project info…", "Project", Shortcuts.keys.projectInfo, () => Studio.editProjectInfo(""))
         add("Save as a template…", "Project", "", () => ProjectFiles.saveAsTemplate())
+        add("Check the mix…", "Mix", "", () => { if (Mixes.check()) Studio.dialogRequested("mixCheck") })
+        add("Rough mix", "Mix", "", () => Mixes.rough())
         add("Find missing sounds…", "Project", "", () => Studio.dialogRequested("missingSounds"))
         add("Versions…", "Project", "", () => Studio.showVersions())
         add("Export (WAV / FLAC / MP3 / stems)…", "Project", Shortcuts.keys.export, () => Studio.showExport())
