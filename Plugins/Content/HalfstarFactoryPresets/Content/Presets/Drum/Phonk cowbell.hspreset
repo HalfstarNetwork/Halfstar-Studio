@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Phonk cowbell",
+    "type": "Drums",
+    "values": {
+        "Drum": 8.0,
+        "Colour": 0.6,
+        "Length": 1.4,
+        "Drive": 0.45,
+        "Follow the keys": 1.0
+    }
+}

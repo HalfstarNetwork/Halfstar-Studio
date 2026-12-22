@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Wide clap",
+    "type": "Drums",
+    "values": {
+        "Drum": 2.0,
+        "Length": 1.6,
+        "Colour": 0.8,
+        "Brightness": 0.6,
+        "Width": 1.0
+    }
+}

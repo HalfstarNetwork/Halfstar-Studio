@@ -25,6 +25,8 @@ QString chordName(const std::vector<int>& keys);
 struct ChordSpan { int start, end; QString name; };
 // The chords that are heard, in time order, on the first `length` ticks
 std::vector<ChordSpan> chords(const std::vector<Note>& notes, int length);
+// The same, also in the bars where chords are played note by note
+std::vector<ChordSpan> harmony(const std::vector<Note>& notes, int bars, int barTicks);
 
 // What writes music (grooves, Songwriter, generators) counts in 4/4. These put its notes on bars of
 // another length: the end of each bar is left out, or its beginning is heard again

@@ -1,5 +1,6 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "LyricsController.h"
+#include "Sheet.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/PluginOptions.h"
@@ -8,6 +9,7 @@
 
 #include <QClipboard>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QMessageBox>
 #include <QSaveFile>
@@ -204,6 +206,7 @@ void LyricsController::finish() {
     m_rest.stop();
     if (!m_pending) return;
     m_pending = false;
+    App::get().notifyChanged(false);        // the Arrangement and the Score show them too
     App::get().commit(m_label);
 }
 
@@ -378,7 +381,7 @@ void LyricsController::stopTiming() {
 // ---------------------------------------------------------------------------
 void LyricsController::importFile() {
     const QString title = QStringLiteral("Open lyrics");
-    const QString path = QFileDialog::getOpenFileName(nullptr, title, {}, QStringLiteral("Lyrics (*.txt *.lrc)"));
+    const QString path = QFileDialog::getOpenFileName(nullptr, title, {}, QStringLiteral("Lyrics (*.txt *.lrc *.cho *.pro *.chordpro *.crd)"));
     if (path.isEmpty()) return;
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly) || f.size() > 2'000'000) { QMessageBox::warning(nullptr, title, QStringLiteral("This file could not be read.")); return; }
@@ -387,6 +390,7 @@ void LyricsController::importFile() {
     if (words.contains(QChar(QChar::ReplacementCharacter))) words = QString::fromLatin1(raw);       // files of older programs
     if (words.startsWith(QChar(QChar::ByteOrderMark))) words.remove(0, 1);
     words.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\r'), QLatin1Char('\n'));
+    if (const QString type = QFileInfo(path).suffix().toLower(); type != QLatin1String("txt") && type != QLatin1String("lrc")) words = fromChordPro(words);
     if (!m_lines.empty() && QMessageBox::question(nullptr, title, QStringLiteral("Replace the lyrics of this song? Undo brings them back.")) != QMessageBox::Yes) return;
     finish();
     change(title, [&](Project& p) { if (!fromLrc(p, words)) { p.lyrics.clear(); setText(p, words.trimmed()); } });

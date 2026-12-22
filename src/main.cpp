@@ -7,6 +7,7 @@
 #include "Words.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
+#include "tests/ChordsSelfTest.h"
 #include "tests/EditorSelfTest.h"
 #include "tests/BugSelfTest.h"
 #include "tests/EngineSelfTest.h"
@@ -380,6 +381,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
     //   --selftest-score            notes written on staves, MusicXML, the Score editor
     if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
+    //   --selftest-chords           names, voicings and rhythms of chords, the Chords tab
+    if (args.contains(QStringLiteral("--selftest-chords"))) return halfstar::runChordsSelfTest() ? 1 : 0;
     //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
     if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays

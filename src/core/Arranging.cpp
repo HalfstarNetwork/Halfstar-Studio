@@ -148,6 +148,21 @@ std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOn
     return out;
 }
 
+std::vector<noteedits::ChordSpan> songChords(const Project& p) {
+    const int bar = p.meter.barTicks(), bars = std::max(1, p.songLengthTicks() / bar);
+    std::vector<Note> all, best;
+    int most = 0;
+    for (const Track& t : p.tracks) {
+        if (!t.isInstrument() || t.muted || !drumRole(t).isEmpty() || pads::is(t)) continue;
+        auto notes = songNotes(p, t.id);
+        int covered = 0;
+        for (const auto& c : noteedits::harmony(notes, bars, bar)) covered += c.end - c.start;
+        all.insert(all.end(), notes.begin(), notes.end());
+        if (covered > most) { most = covered; best = std::move(notes); }
+    }
+    return noteedits::harmony(most >= bar ? best : all, bars, bar);
+}
+
 std::vector<Note> songNotes(const Project& p, int track) {
     std::vector<Note> out;
     for (const Clip& c : p.clips) {
@@ -174,7 +189,12 @@ std::vector<Note> songNotes(const Project& p, int track) {
 // Grooves
 // ---------------------------------------------------------------------------
 QString drumRole(const Track& t) {
-    return t.isInstrument() && t.type == InstrumentType::Sampler ? pads::role(t.name) : QString();
+    if (!t.isInstrument()) return {};
+    if (t.type == InstrumentType::Sampler) return pads::role(t.name);
+    // A synth of drums says which one it plays in its first setting (Halfstar Drum)
+    const auto& infos = instrumentParams(t.type);
+    if (infos.empty() || infos[0].name != QStringLiteral("Drum") || infos[0].kind != ParamKind::Choice || t.params.empty()) return {};
+    return pads::role(infos[0].choices.value(int(std::lround(t.params[0]))));
 }
 
 QString groovePath(const GrooveRow& row) {
@@ -262,7 +282,7 @@ void applyGroove(const Groove& groove, const GrooveOptions& options) {
                 byRole.erase(it);
                 if (options.useSounds)
                     if (const QString path = groovePath(row); !path.isEmpty())
-                        if (Track* t = p.track(targets.back().first); t && t->samplePath != path) sampling::setSound(*t, path);
+                        if (Track* t = p.track(targets.back().first); t && t->type == InstrumentType::Sampler && t->samplePath != path) sampling::setSound(*t, path);
                 continue;
             }
             Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, row.track);
