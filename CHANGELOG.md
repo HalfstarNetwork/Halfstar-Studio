@@ -9,11 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Rhymes beside the lyrics: while a line is written, the words that rhyme with the one before, in English and in French, the most common first; then those that nearly do. A click writes one
 - Arrangement: timed lyrics are shown under the bars. Click a line to play from there, drag it to move it
 - Lyrics follow the bars that are inserted, removed or duplicated, and are written together in sessions
+- Voice tab (*Sound › Correct its notes one by one*, on an audio clip): the notes that are sung, on a keyboard. Drag a wrong one, bring all of them to the key of the song, calm a vibrato; the timbre of the voice stays
+- Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
+- Smooth: lowers harsh resonances of voices, cymbals and synths, only while they ring
+- Plugin Kit: `dsp::Spectral`, to work on the spectrum of a sound
 - Tighten the timing of a recording (*Sound* menu of an audio clip): its hits go to the grid (triplets too), fully or halfway. By hand too: double-click the waveform to hold a moment, and drag its triangle
 - The launcher updates itself, with the version of the application it installs
 - Halfstar Granular: an instrument that turns any sound into a cloud of grains. Freeze a voice into a pad, go through a loop at any speed without changing its pitch, scatter, shimmer; eight presets, and a choir of its own until a sound is dropped on it
 - Plugin Kit: instruments can be given a sound, shown above their knobs
-- Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement
 - Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement. Right-click a clip or a scene to launch it with a pad of a MIDI controller
 - The whole song is exported as MIDI, and MIDI songs bring their time signature and changes of tempo
 - SoundFont instrument: plays .sf2, .sf3 and .sfz files. Drop one on a track or find it in the Browser, choose the instrument in its list; key and velocity zones, loops, envelopes, filters, sounds that take turns, articulations
@@ -95,6 +98,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard
 - Community: a plugin updated or removed while it was running could come back in its old version at the next start

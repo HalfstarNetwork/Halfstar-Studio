@@ -693,6 +693,12 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         case ClipType::Audio:
             j["audio"] = relPath(c.audioPath, baseDir); j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
             j["gain"] = c.gain; j["pitch"] = c.pitch;
+            if (std::any_of(c.voice.begin(), c.voice.end(), [](const VoiceNote& n) { return n.moved(); })) {
+                QJsonArray list;
+                const auto fine = [](double v) { return std::round(v * 1000) / 1000; };
+                for (const VoiceNote& n : c.voice) list.append(QJsonArray { fine(n.from), fine(n.to), fine(n.pitch), fine(n.target), fine(n.steady) });
+                j["voice"] = list;
+            }
             if (!c.warp.empty()) {
                 QJsonArray list;
                 for (const WarpPoint& p : c.warp) list.append(QJsonArray { p.in, p.tick });
@@ -788,6 +794,11 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.fadeOut = std::max(0, j["fadeOut"].toInt());
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
     c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
+    for (const auto& v : j["voice"].toArray()) {
+        const QJsonArray n = v.toArray();
+        const VoiceNote note { n.at(0).toDouble(), n.at(1).toDouble(), float(n.at(2).toDouble()), float(n.at(3).toDouble()), std::clamp(float(n.at(4).toDouble()), 0.f, 1.f) };
+        if (note.to > note.from && (c.voice.empty() || note.from >= c.voice.back().from)) c.voice.push_back(note);
+    }
     for (const auto& v : j["warp"].toArray()) {
         const WarpPoint p { v.toArray().at(0).toDouble(), v.toArray().at(1).toInt() };
         if (p.tick > (c.warp.empty() ? 0 : c.warp.back().tick) && p.in > (c.warp.empty() ? 0 : c.warp.back().in)) c.warp.push_back(p);

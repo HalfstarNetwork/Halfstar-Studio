@@ -507,7 +507,7 @@ void AudioEngine::syncRuntime() {
     std::vector<Load> loads;
     struct Bank { int id; QString path; int preset; soundbank::PresetPtr sounds; QString error; };   // also what is given back, freed after the lock
     std::vector<Bank> banks;
-    struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; std::vector<SampleCache::Place> by; };
+    struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; std::vector<SampleCache::Place> by; std::vector<VoiceNote> voice; };
     std::vector<ClipPrep> clipPreps;
     struct PlugReq {
         bool instrument; int id; QString path; QByteArray state; bool native; std::unique_ptr<PluginInstance> inst;
@@ -584,13 +584,13 @@ void AudioEngine::syncRuntime() {
                     for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), warp::secondsAt(c, at - from) });
                 }
             }
-            clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by) });
+            clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by), c.voice });
         }
     }
     for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
     for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
-    for (auto& c : clipPreps) c.s = c.by.empty() ? SampleCache::instance().stretched(c.path, c.ratio, c.pitch) : SampleCache::instance().warped(c.path, c.by, c.pitch);
+    for (auto& c : clipPreps) c.s = c.by.empty() ? SampleCache::instance().stretched(c.path, c.ratio, c.pitch, &c.voice) : SampleCache::instance().warped(c.path, c.by, c.pitch, &c.voice);
     for (auto& r : plugReqs) {
         QString err;
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
@@ -710,6 +710,9 @@ void AudioEngine::syncRuntime() {
     m_audioClips.clear();
     for (auto& c : clipPreps) if (c.s) m_audioClips[c.id] = c.s;
     m_syncedVersion = m_project.structureVersion;
+    g.unlock();
+    // Every tempo tried left a copy of the loops
+    SampleCache::instance().trim(size_t(1) << 30);
 }
 
 PluginInstance* AudioEngine::trackPlugin(int trackId) {

@@ -14,6 +14,8 @@
 #include "quick/Hints.h"
 #include "quick/PianoRollView.h"
 #include "../../Plugins/Tools/HalfstarLive/Source/LiveView.h"
+#include "../../Plugins/Tools/HalfstarVoice/Source/VoiceView.h"
+#include <QTemporaryDir>
 #include <QPainter>
 #include "quick/SequencerView.h"
 #include "quick/LfoItem.h"
@@ -314,6 +316,64 @@ int runEditorSelfTest() {
         check(points()[0].tick == 216, "undo");
         twice(at(216, true));
         check(points().size() == 1 && points()[0].tick == 400, "a double-click on the handle lets it go");
+    }
+    // The notes of a voice, moved with the mouse
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("voice.wav"));
+        {
+            // Three notes: A3, a C4 that is a third of a semitone low, E4
+            std::vector<float> x(3 * 48000, 0.f);
+            double phase = 0;
+            for (size_t i = 0; i < x.size(); ++i) {
+                const double t = double(i) / 48000, in = std::fmod(t, 1.0), key = t < 1 ? 57 : t < 2 ? 59.67 : 64;
+                phase += 440 * std::pow(2.0, (key - 69) / 12) / 48000;
+                const double g = in < 0.1 || in > 0.9 ? 0 : std::min({ 1.0, (in - 0.1) / 0.03, (0.9 - in) / 0.05 });
+                for (int h = 1; h < 8; ++h) x[i] += float(0.15 * g * std::sin(2 * M_PI * phase * h) / h);
+            }
+            SampleCache::writeWav(file, x.data(), x.data(), int(x.size()), 48000);
+        }
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int id;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.tracks.clear();
+            Clip c;
+            c.id = id = p.newId();
+            c.type = ClipType::Audio;
+            c.track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+            c.length = 6 * PPQ;
+            c.sourceBpm = p.bpm = 120;
+            c.audioPath = file;
+            p.clips.push_back(c);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("clip"));
+        QQuickWindow window;
+        VoiceView view(window.contentItem());
+        view.setSize(QSizeF(1200, 700));
+        a.selectClip(id);
+        view.wait();
+        check(view.notes().size() == 3 && std::abs(view.notes()[1].pitch - 59.67f) < 0.1f, "the notes of a recording are shown");
+        const auto at = [&](int i) { const VoiceNote& n = view.notes()[size_t(i)]; return QPointF(view.xOf(view.tickOf((n.from + n.to) / 2)) - view.scrollX, view.yOf(n.target) - view.scrollY); };
+        const double key = view.yOf(60) - view.yOf(61);
+        drag(view, at(1), at(1) - QPointF(0, 2 * key));
+        const auto& stored = p.clip(id)->voice;
+        check(stored.size() == 3 && stored[1].target == 62 && stored[1].pitch < 60 && !stored[0].moved(), "a note is dragged, from key to key");
+        const SamplePtr heard = SampleCache::instance().stretched(file, 1, 0, &stored);
+        const auto now = voice::contour(heard->left, heard->sampleRate);
+        check(std::abs(now.at(1.5) - 62) < 0.1f && std::abs(now.at(0.5) - 57) < 0.1f, "and heard there");
+        a.undo();
+        check(p.clip(id)->voice.empty() && !view.moved(), "undo gives it back");
+        view.selection.clear();
+        view.toKeys(1);
+        check(p.clip(id)->voice[1].target == 60 && p.clip(id)->voice[2].target == 64, "all of them go to the keys");
+        Project saved;
+        check(saved.fromJson(p.toJson()) && saved.clips[0].voice.size() == 3 && saved.clips[0].voice[1].target == 60, "they are saved");
+        view.asSung();
+        check(p.clip(id)->voice.empty(), "as it was sung: nothing is kept");
     }
     // Other time signatures
     {
