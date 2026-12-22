@@ -13,6 +13,8 @@
 #include <QTimer>
 #include <QSettings>
 #include <QWheelEvent>
+#include <map>
+#include <set>
 
 namespace halfstar {
 
@@ -209,9 +211,18 @@ void SequencerView::clearSection() {
     auto& a = App::get();
     {
         auto g = a.project().lock();
-        for (const Line& l : m_rows)
-            if (const Clip* c = a.project().noteClipAt(l.track, a.project().loopStart))
-                if (Pattern* p = a.project().pattern(c->patternId)) p->notes.clear();
+        Project& pr = a.project();
+        // Only the steps on the screen: a pattern can be longer than the section, and a section can have several clips
+        for (const Line& l : m_rows) {
+            if (!l.first) continue;
+            std::map<Pattern*, std::set<int>> shown;
+            for (int s = 0; s < steps(); ++s) {
+                const int tick = pr.loopStart + s * TICKS_PER_STEP;
+                const Clip* c = pr.noteClipAt(l.track, tick);
+                if (Pattern* p = c ? pr.pattern(c->patternId) : nullptr) shown[p].insert(localTick(*c, *p, tick));
+            }
+            for (auto& [p, places] : shown) std::erase_if(p->notes, [&, p = p](const Note& n) { return std::any_of(places.begin(), places.end(), [&](int local) { return onStep(n, local, *p); }); });
+        }
     }
     emit a.notesChanged(0);
     a.commit(QStringLiteral("Clear the section"));
@@ -279,7 +290,7 @@ int SequencerView::rowAt(double y) const {
 }
 
 bool SequencerView::setStep(int row, int step, bool on) {
-    if (row < 0 || step < 0) return false;
+    if (row < 0 || row >= int(m_rows.size()) || step < 0) return false;
     auto& a = App::get();
     const Line line = m_rows[size_t(row)];
     const int trackId = line.track;
@@ -567,6 +578,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     m_paintRow = row;
     m_paintState = isOn ? 0 : 1;
     m_changed = setStep(row, s, m_paintState == 1);
+    m_paintStep = s;
     emit stepsEdited();
     if (m_paintState == 1 && !a.engine().isPlaying()) {
         const int key = line.key < 0 ? defaultKey(trackId) : line.key;
@@ -574,6 +586,10 @@ void SequencerView::canvasPress(QMouseEvent* e) {
         QTimer::singleShot(160, &a, [trackId, key] { App::get().engine().liveNote(trackId, key, 0.f, false); });
     }
     update();
+}
+
+Qt::Orientations SequencerView::dragScrolls() const {
+    return m_reorder.track() ? Qt::Orientations(Qt::Vertical) : m_paintState >= 0 ? Qt::Orientations(Qt::Horizontal) : Qt::Orientations();
 }
 
 QString SequencerView::canvasHint(const QPointF& pos, QRectF* part) const {
@@ -634,7 +650,14 @@ void SequencerView::canvasMove(QMouseEvent* e) {
     if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
     setCursor(pos.x() < scrollX + HEADER_W || rowAt(pos.y()) < 0 ? Qt::ArrowCursor : Qt::PointingHandCursor);
     if (m_paintState < 0) return;
-    m_changed |= setStep(m_paintRow, stepAt(pos.x()), m_paintState == 1);
+    // A quick mouse jumps over steps: they are painted too
+    const int s = stepAt(pos.x());
+    if (s < 0 || s == m_paintStep) return;
+    for (int i = m_paintStep; i != s;) {
+        i += s > i ? 1 : -1;
+        m_changed |= setStep(m_paintRow, i, m_paintState == 1);
+    }
+    m_paintStep = s;
     emit stepsEdited();
     update();
 }
@@ -673,7 +696,9 @@ void SequencerView::canvasDoubleClick(QMouseEvent* e) {
         a.commit(pan ? QStringLiteral("Pan") : QStringLiteral("Volume"));
         return;
     }
-    if (row >= 0 && e->position().x() < scrollX + HEADER_W) App::get().openInstrument(m_rows[size_t(row)].track);
+    // Mute and Solo, clicked twice quickly, do not open the instrument
+    const double x = e->position().x() - scrollX;
+    if (row >= 0 && x < HEADER_W && !(m_rows[size_t(row)].first && x >= 16 && x < 60)) App::get().openInstrument(m_rows[size_t(row)].track);
 }
 
 bool SequencerView::canvasWheel(QWheelEvent* e) {
@@ -702,7 +727,7 @@ bool SequencerView::canvasWheel(QWheelEvent* e) {
     if (!changed) return false;   // scroll instead
     update();
     emit stepsEdited();
-    a.commit(QStringLiteral("Velocity"));
+    a.commit(QStringLiteral("Velocity"), true);
     return true;
 }
 
