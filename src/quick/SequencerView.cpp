@@ -461,22 +461,23 @@ void SequencerView::paintHeaders(QPainter& p) {
         // one strip for all the pads of a track
         const bool last = row + 1 >= m_rows.size() || m_rows[row + 1].first;
         p.drawRoundedRect(QRectF(r.left() + 6, r.top() + (line.first ? 6 : -1), 4, r.height() - (line.first ? 6 : -1) - (last ? 6 : 0)), 2, 2);
-        if (line.first) {
+        // Those of a pad are its own. All are lit when the whole kit is silenced, or in solo
+        const int pad = line.key < 0 ? -1 : pads::padOf(line.key);
+        const bool muted = tr->muted || pads::muted(*tr, pad), alone = tr->solo || pads::solo(*tr, pad);
         // mute
         const QRectF mute(r.left() + 16, r.center().y() - 11, 22, 22);
-        if (tr->muted) { p.setBrush(QColor(0xff, 0xb3, 0x40)); p.drawRoundedRect(mute, 5, 5); }
+        if (muted) { p.setBrush(QColor(0xff, 0xb3, 0x40)); p.drawRoundedRect(mute, 5, 5); }
         Icons::get(Icons::Id::Mute).paint(&p, mute.adjusted(4, 4, -4, -4).toRect(), Qt::AlignCenter,
-                                          tr->muted ? QIcon::Active : QIcon::Normal);
+                                          muted ? QIcon::Active : QIcon::Normal);
         // solo
         const QRectF solo(r.left() + 40, r.center().y() - 9, 18, 18);
-        if (tr->solo) { p.setPen(Qt::NoPen); p.setBrush(QColor(0x3b, 0x8d, 0xe0)); p.drawRoundedRect(solo, 5, 5); }
+        if (alone) { p.setPen(Qt::NoPen); p.setBrush(QColor(0x3b, 0x8d, 0xe0)); p.drawRoundedRect(solo, 5, 5); }
         p.setFont(Theme::uiFont(8, QFont::DemiBold));
-        p.setPen(tr->solo ? QColor(255, 255, 255) : t.textDim);
+        p.setPen(alone ? QColor(255, 255, 255) : t.textDim);
         p.drawText(solo, Qt::AlignCenter, QStringLiteral("S"));
-        }
         QFont f = Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Normal);
         p.setFont(f);
-        p.setPen(tr->muted ? t.textDim : t.text);
+        p.setPen(tr->muted || (pad >= 0 && pads::silent(*tr, pad)) ? t.textDim : t.text);
         QRectF text(r.left() + 64, r.top(), HEADER_W - 64 - 60, r.height());
         if (line.first) text.setRight(text.right() - paintTrackMarks(p, tr->id, text.right(), r.center().y()));
         p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(f).elidedText(name, Qt::ElideRight, int(text.width())));
@@ -553,11 +554,21 @@ void SequencerView::canvasPress(QMouseEvent* e) {
             if (const float* v = knobValue(trackId, line.key, k)) { m_knob = k; m_knobTrack = trackId; m_knobKey = line.key; m_knobY = pos.y(); m_knobStart = *v; }
             return;
         }
-        if (line.first && pos.x() >= scrollX + 38 && pos.x() < scrollX + 60) {
+        const bool own = line.key >= 0 && !(e->modifiers() & Qt::ShiftModifier);      // Shift: the whole kit
+        if (own && pos.x() >= scrollX + 16 && pos.x() < scrollX + 60) {
+            const bool solo = pos.x() >= scrollX + 38;
+            bool whole = false;
+            { auto g = a.project().lock(); if (const Track* t = a.project().track(trackId)) whole = solo ? t->solo : t->muted; }
+            if (whole) { if (solo) toggleSolo(trackId, false); else toggleMute(trackId); }
+            else if (solo) togglePadSolo(trackId, pads::padOf(line.key), e->modifiers() & Qt::ControlModifier);
+            else togglePadMute(trackId, pads::padOf(line.key));
+            return;
+        }
+        if (pos.x() >= scrollX + 38 && pos.x() < scrollX + 60) {
             toggleSolo(trackId, e->modifiers() & Qt::ControlModifier);
             return;
         }
-        if (line.first && pos.x() >= scrollX + 16 && pos.x() < scrollX + 38) {
+        if (pos.x() >= scrollX + 16 && pos.x() < scrollX + 38) {
             toggleMute(trackId);
             return;
         }
@@ -660,11 +671,13 @@ QString SequencerView::canvasHint(const QPointF& pos, QRectF* part) const {
     }
     const double x = pos.x() - scrollX;
     const Line& line = m_rows[size_t(row)];
-    if (line.key >= 0 && (x >= 60 || !line.first)) {
+    if (line.key >= 0 && x >= 60) {
         *part = QRectF(scrollX + 60, y, HEADER_W - 120, rowH());
         return QStringLiteral("Pad\nOne sound of the drum pads. Drop another one here. Double-click: the sixteen pads. Right-click: more actions");
     }
     *part = QRectF(scrollX + (x < 38 ? 16 : 38), y + rowH() / 2.0 - 11, 22, 22);
+    if (line.key >= 0 && x >= 16 && x < 38) return QStringLiteral("Mute\nSilences this pad. Shift+click: the whole kit");
+    if (line.key >= 0 && x >= 38 && x < 60) return QStringLiteral("Solo\nOnly the pads in solo are heard. Ctrl+click: this one alone. Shift+click: the whole kit, among the tracks");
     if (x >= 16 && x < 38) return QStringLiteral("Mute\nSilences this track");
     if (x >= 38 && x < 60) return QStringLiteral("Solo\nOnly the tracks in solo are heard");
     if (x < 60) return {};
