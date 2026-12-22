@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarBeatRepeat",
+    "FriendlyName": "Halfstar Beat Repeat",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Catches a piece of the beat and plays it again, on the grid: fills, rolls and glitches, by chance or by hand.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "repeat",
+    "Bundle": "Halfstar Beat Repeat.vst3",
+    "MenuGroup": "Rhythm",
+    "Provides": [
+        "effect:Beat Repeat"
+    ]
+}

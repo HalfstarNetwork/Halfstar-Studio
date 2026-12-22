@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vinyl",
+    "name": "Old 78",
+    "values": {
+        "Dust": 0.8,
+        "Surface": 0.8,
+        "Wear": 1,
+        "Width": 0,
+        "Speed": 2,
+        "Warp": 0.3,
+        "Unsteady": 0.3,
+        "Motor": 1,
+        "Stop time": 1,
+        "Mix": 1
+    }
+}
