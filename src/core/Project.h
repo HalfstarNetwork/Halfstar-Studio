@@ -44,6 +44,7 @@ struct TimeSignature {
 constexpr int MASTER_ID = 0;                  // id of the master strip
 constexpr int NO_OUTPUT = -2;                 // output of a track that is not heard, and only drives sidechains
 constexpr int MAX_EFFECTS_PER_TRACK = 32;
+constexpr int MAX_NOTE_EFFECTS = 8;           // per track
 
 struct Note {
     int start = 0;          // ticks from the start of the pattern
@@ -71,6 +72,14 @@ struct EffectSlot {
     QByteArray pluginState;
     std::vector<PluginParam> exposed;   // its settings that have a knob
     QString file;               // the sound given to a plugin that takes one (impulse responses)
+};
+
+// Changes the notes before the instrument hears them (see core/NoteEffects.h)
+struct NoteSlot {
+    int uid = 0;
+    QString type;               // "arpeggiator"... given by a plugin
+    bool bypass = false;
+    std::vector<float> params;
 };
 
 // Post-fader send to a bus track (e.g. a shared reverb)
@@ -108,6 +117,7 @@ struct Track {
     bool folded = false;            // a group whose tracks are hidden
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
+    std::vector<NoteSlot> noteEffects;      // instruments, in the order the notes go through them
     // Recording played instead of the instrument and the effects (core/Freeze.h), and what it was made from
     QString frozen, frozenKey;
     // Automation lanes shown under the track in the arrangement (parameter ids)
@@ -287,6 +297,7 @@ public:
     const Pattern* pattern(int id) const;
     Clip* clip(int id);
     EffectSlot* effect(int trackId, int uid);
+    NoteSlot* noteEffect(int trackId, int uid);
     int linkedCount(int patternId) const; // clips using this pattern
 
     Track& addTrack(TrackKind kind, InstrumentType type, const QString& name);
@@ -340,7 +351,7 @@ private:
 
 // --- Generic parameter access by text id (automation, knobs) ---
 // Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
-// (track id 0 = master), "macro/0/<n>", "lfo/0/<id>/<n>".
+// (track id 0 = master), "nf/<trackId>/<uid>/<n>" (note effect), "macro/0/<n>", "lfo/0/<id>/<n>".
 // VST3 plugins from elsewhere: "tr/<id>/v/<id given by the plugin>", "fx/<trackId>/<uid>/v/<...>"
 struct ParamRef {
     float* value = nullptr;
