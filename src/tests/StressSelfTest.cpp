@@ -369,7 +369,12 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 45: edit("pads", true, [&](Project& p) {
             Track* t = p.track(track);
             if (!t || !pads::is(*t)) return;
-            if (pick(3)) pads::swap(p, track, pick(pads::COUNT), pick(pads::COUNT));
+            if (pick(4) == 0) {
+                const int pad = pick(pads::COUNT);
+                pads::setSounds(*t, pad, pads::sounds(*t, pad) + pads::sounds(*t, pick(pads::COUNT)));
+                pads::setPick(*t, pad, pick(PadMore::PickCount));
+                if (p.tracks.size() < 24) outputs::add(p, track, 1 + pick(pads::COUNT), QStringLiteral("Pad"));
+            } else if (pick(3)) pads::swap(p, track, pick(pads::COUNT), pick(pads::COUNT));
             else if (const auto all = pads::kits(); !all.isEmpty()) pads::loadKit(*t, all[pick(int(all.size()))].plugin);
         }); break;
         }

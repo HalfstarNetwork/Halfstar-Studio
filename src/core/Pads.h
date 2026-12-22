@@ -7,19 +7,25 @@ namespace halfstar::pads {
 
 constexpr int COUNT = 16;
 constexpr int FIRST_KEY = 36;
+constexpr int MOST = 8;             // sounds on a pad
 
 inline bool is(const Track& t) { return t.isInstrument() && t.type == InstrumentType::DrumPads; }
 inline int keyOf(int pad) { return FIRST_KEY + pad; }
 inline int padOf(int key) { const int p = key - FIRST_KEY; return p >= 0 && p < COUNT ? p : -1; }
 inline int param(int pad, int which) { return pad * PadP::Count + which; }
 
-QString path(const Track& t, int pad);          // "" when the pad is empty
+QString path(const Track& t, int pad, int which = 0);   // "" when there is none: a pad is empty without its first sound
 QString name(const Track& t, int pad);          // "Kick Hard", or "Pad 3"
 bool empty(const Track& t);
 int firstFree(const Track& t);                  // -1 when they are all taken
 // Another sound on a pad: its settings go back to normal, except what belongs to its place
 // (volume, pan, choke group). An empty path empties the pad
 void setSound(Track& t, int pad, const QString& path);
+// Several sounds on one pad: one after the other, by chance, from the softest hit to the hardest, or together
+QStringList sounds(const Track& t, int pad);
+void setSounds(Track& t, int pad, const QStringList& paths);    // the settings of the pad stay
+int pick(const Track& t, int pad);                              // PadMore::Pick
+void setPick(Track& t, int pad, int pick);
 // Exchanges two pads, their settings and the notes that play them
 void swap(Project& p, int trackId, int a, int b);
 
