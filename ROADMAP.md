@@ -340,3 +340,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
 - [ ] What the account is for, later: to be decided
+
+# Chords of a song — the `feat/lyrics` branch
+
+- [ ] Chords tab (a plugin): the chords of the section, one card for each, read from the notes of the track
+- [ ] The chords of the key and those that surprise, with the ones that follow well; a click hears and writes them
+- [ ] Voicings that move as little as possible from one chord to the next, rhythms, bass note
+- [ ] Ready-made progressions by mood
