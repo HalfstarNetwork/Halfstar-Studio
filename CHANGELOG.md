@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Notes that wait for their turn: one time out of two, the last of four, only the first time… (*Turns*, in the graph of the Sequencer, and *Write & edit › Play these notes* in the Piano roll). One bar becomes a phrase, and linked copies count together
 - Sends taken before the fader (*Pre*, next to a send): the reverb of a track that is turned down
 - Without a mouse: Tab goes through the buttons, knobs and faders, arrows turn them, Enter presses. In the Sequencer, arrows go from step to step and Enter puts a hit; in the Arrangement and the Piano roll, they go from clip to clip and from note to note, and the status bar says where you are
 - Screen readers are told what every button, knob and fader is, its value, and what the status bar says
