@@ -19,7 +19,7 @@ class ChorusEffect : public kit::Processor {
     double ph = 0;
 public:
     void prepare(float s) override { sr = s; d[0].resize(int(sr * 0.05f)); d[1].resize(int(sr * 0.05f)); }
-    void reset() override { d[0].clear(); d[1].clear(); }
+    void reset() override { d[0].clear(); d[1].clear(); ph = 0; }
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext&, const kit::NoteEvent*, int) override {
         using namespace ChoP;
         double inc = p[Rate] / sr;

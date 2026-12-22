@@ -117,6 +117,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - The hint of a button no longer covers the menu it opens
 - The time signature and Tap, in the title bar, are clicked again: they moved the window instead
+- A song that is exported twice gives the same file: instruments and effects no longer remember what was played before, and an export never starts with the end of an earlier note
+- An export made just after opening a project could miss notes of Halfstar Acoustic, whose recordings were still loading
+- Delays, choruses and reverbs read their memory exactly, wherever they are in it
 - Grooves and drum pads: sounds called “Open hi-hat” or “HiHat Open” were taken for closed hi-hats
 - The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
 - VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again
