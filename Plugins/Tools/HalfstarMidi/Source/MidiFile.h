@@ -11,9 +11,16 @@ struct Track {
     std::vector<Note> notes; // ticks converted to Halfstar PPQ
 };
 
-// Reads every track that contains notes. bpm is set from the first tempo event.
-bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString* error);
-// Writes one or more tracks (format 1) at the given tempo
-bool write(const QString& path, const std::vector<Track>& tracks, double bpm, QString* error);
+// How the song counts and how fast it goes. bpm 0 and an invalid meter: the file does not say
+struct Time {
+    double bpm = 0;                     // at the beginning
+    std::vector<TempoPoint> tempos;     // later
+    TimeSignature meter { 0, 0 };       // the first one: a project has only one
+};
+
+// Reads every track that contains notes
+bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* error);
+// Writes one or more tracks (format 1)
+bool write(const QString& path, const std::vector<Track>& tracks, const Time& time, QString* error);
 
 } // namespace halfstar::midi

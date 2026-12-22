@@ -253,6 +253,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Time signature of the song: bars, beats, metronome, count-in, section, grid of every editor, Score, plugins
 - [x] Grooves, generators and Songwriter fit its bars
 - [x] Changes of tempo, at once or little by little: notes, voices, loops, automation, metronome, plugins, exports
+- [x] MIDI files bring theirs; the whole song goes out as MIDI
 
 ## Chapter 10 — Compare with a record
 
