@@ -23,6 +23,7 @@ set(HALFSTAR_SOURCES
     tests/SamplingSelfTest.cpp
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
+    tests/ScoreSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
