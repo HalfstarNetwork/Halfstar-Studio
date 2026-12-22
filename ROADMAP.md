@@ -312,5 +312,5 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 3 — Words and melody
 
 - [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
-- [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
+- [x] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
 - [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Lyrics tab (*Window › Lyrics*): the words of the song next to its music. Syllables and rhymes of each line as you type, in English and in French; press Enter while the song plays to time the lines, or place them on the sections of the Arrangement; a prompter in large letters to sing them, with a count-in; text, LRC and SRT files
 - Rhymes beside the lyrics: while a line is written, the words that rhyme with the one before, in English and in French, the most common first; then those that nearly do. A click writes one
 - Arrangement: timed lyrics are shown under the bars. Click a line to play from there, drag it to move it
+- Exported files say what they are: title, artist (kept for the next songs), tempo, key and lyrics, in MP3, FLAC and WAV; players show the exact length of MP3 files
 - Lyrics follow the bars that are inserted, removed or duplicated, and are written together in sessions
 - Voice tab (*Sound › Correct its notes one by one*, on an audio clip): the notes that are sung, on a keyboard. Drag a wrong one, bring all of them to the key of the song, calm a vibrato; the timbre of the voice stays
 - Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
@@ -98,6 +99,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The buttons of the window always stay on the screen: in a narrow window, or on a small laptop, *Close* was cut off. What can be found elsewhere (level meter, Tap, Capture…) leaves first, and long names of projects are shortened
 - Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard
