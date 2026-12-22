@@ -236,6 +236,8 @@ private:
     bool openFile(const QString& path);
     double m_shownBpm = 0;
     double m_level[2] = { 0, 0 };
+    int m_cpu = 0;
+    unsigned m_beats = 0;
     double m_input = 0;
     int m_inputClip = 0;        // ticks of the clock left
     QString m_status, m_panel;

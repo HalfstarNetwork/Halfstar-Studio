@@ -82,6 +82,7 @@ void Bass808Instrument::render(float* L, float* R, int n) {
     const float tone = p[Tone];
     const float clickLen = 0.006f * m_sr;
     m_lp.set(m_sr, p[Cutoff], 0.1f);
+    float note = NAN, hz = 0;       // the pitch, only computed when it moves
     for (int i = 0; i < n; ++i) {
         if (m_glidePos < 1.f) {
             m_glidePos = std::min(1.f, m_glidePos + m_glideInc);
@@ -94,15 +95,16 @@ void Bass808Instrument::render(float* L, float* R, int n) {
             float k = 1.f - std::min(1.f, m_punchT);
             punch = p[Punch] * k * k;
         }
-        float hz = midiToHz(m_curKey + p[Tune] + punch + bend());
+        if (const float now = m_curKey + p[Tune] + punch + bend(); now != note) hz = midiToHz(note = now);
         m_phase += hz / m_sr;
         if (m_phase >= 1.0) m_phase -= 1.0;
-        float ph = float(m_phase) * TWO_PI;
-        float x = std::sin(ph) + tone * (0.35f * std::sin(2 * ph) + 0.2f * std::sin(3 * ph));
+        const float ph = float(m_phase);
+        float x = fastSine(ph);
+        if (tone > 0) x += tone * (0.35f * fastSine(2 * ph) + 0.2f * fastSine(3 * ph));
         x = std::tanh(x * drive) * norm;
         if (m_clickT < clickLen) {
             float k = 1.f - m_clickT / clickLen;
-            x += p[Click] * k * k * (0.6f * m_rng.next() + 0.8f * std::sin(ph * 6.f));
+            x += p[Click] * k * k * (0.6f * m_rng.next() + 0.8f * std::sin(ph * TWO_PI * 6.f));
             m_clickT += 1;
         }
         float env = m_env.next();

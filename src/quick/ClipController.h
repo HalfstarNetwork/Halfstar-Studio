@@ -64,6 +64,10 @@ public:
     // The sound of audio clips
     Q_INVOKABLE void findTempo();
     Q_INVOKABLE void useTempoForProject();
+    // The song goes with someone who played without a metronome (core/Beats.h). Then, when it was
+    // counted in another way: "later" (the bars begin one beat later),
+    // "off" (half a beat), "half" (as fast), "twice"
+    Q_INVOKABLE void songFollows(const QString& change = {});
     Q_INVOKABLE void tuneToProject();                  // to the key of the project
     Q_INVOKABLE void useKeyForProject();
     Q_INVOKABLE void reverse();

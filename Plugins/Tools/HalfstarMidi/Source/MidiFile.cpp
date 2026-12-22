@@ -66,7 +66,7 @@ bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* 
                 r.pos += std::min(mlen, int(data.size()) - r.pos);
                 if (type == 0x51 && payload.size() == 3) {
                     const quint32 us = (quint8(payload[0]) << 16) | (quint8(payload[1]) << 8) | quint8(payload[2]);
-                    if (us) tempos[int(std::min(double(1 << 28), std::round(tick * scale)))] = 60000000.0 / us;
+                    if (us) tempos[toTicks(tick * scale)] = 60000000.0 / us;
                 } else if (type == 0x58 && payload.size() >= 2 && time && !time->meter.valid()) {
                     const TimeSignature meter { quint8(payload[0]), 1 << std::min(6, int(quint8(payload[1]))) };
                     if (meter.valid()) time->meter = meter;
@@ -91,9 +91,8 @@ bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* 
                 auto [start, vel] = it->second.front();
                 it->second.erase(it->second.begin());
                 Note n;
-                constexpr double kLongest = 1 << 28;        // ticks: far more than any song
-                n.start = int(std::min(kLongest, start * scale));
-                n.length = std::max(1, int(std::min(kLongest, (tick - start) * scale)));
+                n.start = toTicks(start * scale);
+                n.length = std::max(1, toTicks((tick - start) * scale));
                 n.key = d1;
                 n.velocity = vel;
                 channels[channel].push_back(n);

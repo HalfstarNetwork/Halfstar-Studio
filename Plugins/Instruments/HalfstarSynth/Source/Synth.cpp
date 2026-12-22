@@ -134,21 +134,27 @@ void SynthInstrument::render(float* L, float* R, int n) {
 
     for (auto& v : m_voices) {
         if (!v.active) continue;
-        // Pitches are refreshed every 16 samples: inaudible, and most of the cost of a unison voice
+        // Pitches and filter are refreshed every 16 samples, when they move: inaudible, and most of the cost of a unison voice
         double dt1[MAX_UNI] = {}, dt2[MAX_UNI] = {}, dtSub = 0;
+        float lastKey = NAN, lastEnv = NAN;
         for (int i = 0; i < n; ++i) {
             v.curKey = v.targetKey + (v.curKey - v.targetKey) * glideCoef;
             if ((i & 15) == 0) {
                 const float key = v.curKey + bend();
-                for (int u = 0; u < uni; ++u) {
-                    dt1[u] = midiToHz(key + uniDet[u] / 100.f) / m_sr;
-                    dt2[u] = midiToHz(key + p[Osc2Semi] + uniDet[u] / 100.f * 0.7f + det / 200.f) / m_sr;
+                if (key != lastKey) {
+                    lastKey = key;
+                    for (int u = 0; u < uni; ++u) {
+                        dt1[u] = midiToHz(key + uniDet[u] / 100.f) / m_sr;
+                        if (mix2 > 0.f) dt2[u] = midiToHz(key + p[Osc2Semi] + uniDet[u] / 100.f * 0.7f + det / 200.f) / m_sr;
+                    }
+                    dtSub = midiToHz(key - 12) / m_sr;
                 }
-                dtSub = midiToHz(key - 12) / m_sr;
-                float fe = v.fenv.value;
-                float cut = p[Cutoff] * std::pow(2.f, p[FilterEnv] * fe * 6.f) * (0.6f + 0.4f * v.vel);
-                v.filt[0].set(m_sr, cut, p[Resonance]);
-                v.filt[1].set(m_sr, cut, p[Resonance]);
+                if (const float fe = v.fenv.value; fe != lastEnv) {
+                    lastEnv = fe;
+                    float cut = p[Cutoff] * std::pow(2.f, p[FilterEnv] * fe * 6.f) * (0.6f + 0.4f * v.vel);
+                    v.filt[0].set(m_sr, cut, p[Resonance]);
+                    v.filt[1].set(m_sr, cut, p[Resonance]);
+                }
             }
             v.fenv.next();
             float amp = v.amp.next();

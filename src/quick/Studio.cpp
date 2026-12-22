@@ -118,6 +118,8 @@ Studio::Studio(QObject* parent) : QObject(parent) {
             }
         } else m_input = m_inputClip = 0;
         if (e.punchOver()) e.stop();
+        // Three times a second, or nobody can read it, and the window is drawn again for a number
+        if (++m_beats % 20 == 0) m_cpu = int(std::lround(e.cpuLoad() * 100));
         emit tick();
         if (!App::get().project().tempos.empty() && std::abs(bpm() - m_shownBpm) > 0.04) { m_shownBpm = bpm(); emit transportChanged(); }
     });
@@ -253,7 +255,7 @@ void Studio::setMeter(int beats, int unit) {
 }
 void Studio::commitBpm() { App::get().commit(QStringLiteral("Tempo"), true); }
 
-int Studio::cpu() const { return int(std::lround(App::get().engine().cpuLoad() * 100)); }
+int Studio::cpu() const { return m_cpu; }
 bool Studio::countingIn() const { return App::get().engine().countingIn(); }
 
 void Studio::tapTempo() {
