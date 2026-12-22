@@ -99,6 +99,16 @@ Studio::Studio(QObject* parent) : QObject(parent) {
             const double v = e.trackPeak(MASTER_ID, c);
             m_level[c] = v > m_level[c] ? v : std::max(v, m_level[c] * 0.86);
         }
+        if (auto& e = App::get().engine(); e.recordArmed()) {
+            const double v = e.inputLevel();
+            m_input = std::max(std::min(1.0, v), m_input * 0.86);
+            m_inputClip = v > 0.985 ? 60 : std::max(0, m_inputClip - 1);
+            if (e.monitorHowled()) {
+                e.setMonitoring(false);
+                emit transportChanged();
+                setStatus(QStringLiteral("The microphone was hearing the speakers: use headphones to hear yourself."), 0);
+            }
+        } else m_input = m_inputClip = 0;
         emit tick();
         if (!App::get().project().tempos.empty() && std::abs(bpm() - m_shownBpm) > 0.04) { m_shownBpm = bpm(); emit transportChanged(); }
     });
@@ -127,6 +137,14 @@ bool Studio::modified() const { return App::get().isModified(); }
 bool Studio::playing() const { return App::get().engine().isPlaying(); }
 bool Studio::looping() const { auto& p = App::get().project(); auto g = p.lock(); return p.looping; }
 bool Studio::metronome() const { return App::get().engine().metronome(); }
+bool Studio::monitoring() const { return App::get().engine().monitoring(); }
+void Studio::setMonitoring(bool on) {
+    App::get().engine().setMonitoring(on);
+    if (on) setStatus(QStringLiteral("You hear yourself, with the effects of the track. Wear headphones: speakers would howl."));
+    emit transportChanged();
+}
+bool Studio::hasInput() const { return App::get().engine().hasInput(); }
+QString Studio::monitorDelay() const { return QStringLiteral("%1 ms").arg(std::lround(App::get().engine().monitorDelayMs())); }
 bool Studio::recordArmed() const { return App::get().engine().recordArmed(); }
 bool Studio::writing() const { return Gestures::instance().writing(); }
 void Studio::setWriting(bool on) { Gestures::instance().setWriting(on); }

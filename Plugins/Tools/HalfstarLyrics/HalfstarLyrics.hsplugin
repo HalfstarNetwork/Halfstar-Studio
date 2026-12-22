@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarLyrics",
+    "FriendlyName": "Lyrics",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Write the words of your song next to the music: syllables and rhymes as you type, in English and in French, lines timed on the song, a prompter to sing them, LRC and subtitles.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "lyrics",
+    "Provides": [
+        "tool:lyrics"
+    ]
+}

@@ -130,6 +130,7 @@ bool AudioEngine::start(QString* error) {
 
 bool AudioEngine::openCapture() {
     if (m_captureDevice) return true;
+    m_input.reset();
     m_captureDevice = new ma_device;
     ma_device_config cfg = ma_device_config_init(ma_device_type_capture);
     ma_device_id chosenId {};
@@ -247,6 +248,14 @@ void AudioEngine::setRecordArmed(bool on, int trackId) {
     m_recordTrack = trackId;
     if (on) openCapture();
     else if (!m_recording) closeCapture();
+}
+
+double AudioEngine::monitorDelayMs() const {
+    double seconds = m_input.delay(m_sr);
+    if (m_device && m_device->playback.internalSampleRate > 0) seconds += double(m_device->playback.internalPeriodSizeInFrames) * m_device->playback.internalPeriods / m_device->playback.internalSampleRate;
+    if (m_captureDevice && m_captureDevice->capture.internalSampleRate > 0) seconds += double(m_captureDevice->capture.internalPeriodSizeInFrames) / m_captureDevice->capture.internalSampleRate;
+    { auto g = m_project.lock(); seconds += m_routing.departure(0) / double(m_sr); }
+    return seconds * 1000;
 }
 
 int AudioEngine::recordingDelay() const {
@@ -795,6 +804,7 @@ void AudioEngine::captureCallback(const float* in, int frames) {
     float pk = 0;
     for (int i = 0; i < frames * 2; ++i) pk = std::max(pk, std::abs(in[i]));
     m_inputPeak = std::max(pk, m_inputPeak.load() * 0.9f);
+    m_input.push(in, frames);
     if (!m_recording) return;
     std::lock_guard r(m_recMutex);
     for (int i = 0; i < frames; ++i) { m_recL.push_back(in[i * 2]); m_recR.push_back(in[i * 2 + 1]); }
@@ -1290,6 +1300,12 @@ void AudioEngine::processMixer(int n) {
             if (rt.native) rt.reduction = float(rt.plugin->outputValue(kMeterParamId) * 48.0);
         }
     };
+    // The voice of the singer, on its track; on the master when that will be made for the recording
+    if (!m_offline && m_captureDevice) {
+        int slot = 0;
+        for (int s = 1; s < slotCount; ++s) if (m_project.tracks[size_t(s - 1)].id == m_recordTrack) slot = s;
+        m_input.pull(m_bus[size_t(slot)][0].data(), m_bus[size_t(slot)][1].data(), n, m_monitoring && m_recordArmed, m_bufferSize, 256, m_sr);
+    }
     const float step = 1.f / float(n);
     std::array<float, SUB_BLOCK> lateL, lateR;
     // Adds a slot to another one, in time with what else goes there, sliding from one gain to the next

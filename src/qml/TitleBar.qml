@@ -21,11 +21,14 @@ Rectangle {
     // In a narrow window, what matters least steps back so that the window buttons never leave the
     // screen: first the menus, behind one button, then these, from the last one
     readonly property var extras: [signature, searchButton, tapButton, levelMeter]
+    readonly property bool listening: Studio.recordArmed && Studio.hasInput
     readonly property int fitting: {
         let left = width - 80       // margins, separator and the space between groups
         for (const item of [logo, menuButton, stopButton, playButton, recordButton, captureButton, positionBox, bpmField, loopButton, metronomeButton, gearButton, minBtn, maxBtn, closeBtn])
             left -= item.implicitWidth + 4
         left -= Math.min(projectButton.implicitWidth, 130)
+        if (listening) left -= inputMeter.implicitWidth + monitorButton.implicitWidth + 14
+        if (left < 0) return -1
         let n = 0
         for (const item of extras) { left -= item.implicitWidth + 8; if (left < 0) return n; ++n }
         return left >= menus.implicitWidth - menuButton.implicitWidth ? n + 1 : n
@@ -149,6 +152,28 @@ Rectangle {
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
             HIconButton { id: captureButton; filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
+            // While recording is armed: how loud the microphone is, and hearing it
+            Rectangle {
+                id: inputMeter
+                visible: bar.listening && bar.fitting >= 0
+                Layout.leftMargin: 6
+                implicitWidth: 74
+                implicitHeight: 6
+                radius: 3
+                color: Theme.field
+                // From -48 dB; the last part is too loud
+                readonly property real shown: Studio.inputLevel > 0 ? Math.max(0, 1 + 20 * Math.log(Studio.inputLevel) / Math.LN10 / 48) : 0
+                Rectangle { width: parent.width * parent.shown; height: parent.height; radius: 3; color: Studio.inputTooLoud ? "#ff453a" : parent.shown > 0.875 ? "#ffb224" : "#30b566" }
+                HoverHandler { id: overInput }
+                Tip { on: overInput.hovered; text: Studio.inputTooLoud ? "Microphone\nToo loud, it will crackle: turn it down on your sound card, or step back" : "Microphone\nThe loudest parts should reach orange, never red" }
+            }
+            HIconButton {
+                id: monitorButton
+                visible: bar.listening
+                filled: true; implicitWidth: 36; iconName: "headphones"; checkable: true; checked: Studio.monitoring
+                tip: "Hear yourself\nThe microphone goes through the effects of the track. With headphones only: speakers would howl" + (Studio.monitoring ? ". Delay: " + Studio.monitorDelay() : "")
+                onClicked: Studio.monitoring = !Studio.monitoring
+            }
             Rectangle {
                 id: positionBox
                 Layout.leftMargin: 6

@@ -189,6 +189,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Denoise: the hiss, the fan and the hum of a room go away, the voice stays
 - [x] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
 
+## Chapter 11 — In tune, and only when needed (taken by `feat/mixing-tools`)
+
+- [ ] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
+- [ ] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
+
 ## Later
 
 
@@ -287,6 +292,33 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The notes that are sung are found in a recording and shown on a keyboard
 - [x] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
+
+## Chapter 14 — Hear yourself
+
+- [x] Monitoring: the microphone goes through the effects of its track, live
+- [x] Input level before and while recording, a warning when it is too loud
+
+# Words and songwriting — the `feat/lyrics` branch
+
+## Chapter 1 — The words of the song
+
+- [x] Lyrics are a part of the project: history, sessions, bars inserted, removed and duplicated
+- [x] Lyrics tab (a plugin): one text, with headings such as [Chorus]
+- [x] Syllables and rhymes of each line, by sound, in English and in French
+- [x] Lines timed with one key while the song plays, or placed on the sections of the Arrangement
+- [x] Prompter to sing them; text, LRC and SRT files
+- [x] `--selftest-lyrics`, run by CI
+
+## Chapter 2 — Finding words
+
+- [x] Rhyme finder: words that rhyme with the line before while the next one is written, or with the word of the cursor; the most common first, by number of syllables, in English and in French
+- [x] Words that nearly rhyme
+
+## Chapter 3 — Words and melody
+
+- [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
+- [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
+- [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML
 
 # Bug hunt — the `fix/bug-hunt` branch
 

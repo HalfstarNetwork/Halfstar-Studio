@@ -4,11 +4,13 @@
 #include "MidiFile.h"
 #include "MusicTools.h"
 #include "Songwriter.h"
+#include "Words.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
 #include "tests/EditorSelfTest.h"
 #include "tests/BugSelfTest.h"
 #include "tests/EngineSelfTest.h"
+#include "tests/LyricsSelfTest.h"
 #include "tests/ModulationSelfTest.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
@@ -372,6 +374,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
     //   --selftest-score            notes written on staves, MusicXML, the Score editor
     if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
+    //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
+    if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-stress"))); i > 0)
         return halfstar::runStressSelfTest(std::max(1, args.value(i + 1, QStringLiteral("20")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt());
@@ -702,6 +706,16 @@ int main(int argc, char* argv[]) {
             { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.name == args[si + 1]) { selected = t.id; break; } }
             if (selected) a.selectTrack(selected);
             else if (args[si + 1] == QStringLiteral("Master")) a.selectTrack(halfstar::MASTER_ID);
+        }
+        // --lyrics <file.txt or .lrc>: the words of the song
+        if (const int li = int(args.indexOf(QStringLiteral("--lyrics"))); li > 0 && li + 1 < args.size()) {
+            auto& a = halfstar::App::get();
+            QFile f(args[li + 1]);
+            if (f.open(QIODevice::ReadOnly)) {
+                const QString words = QString::fromUtf8(f.readAll());
+                { auto g = a.project().lock(); if (!halfstar::lyrics::fromLrc(a.project(), words)) { halfstar::lyrics::setText(a.project(), words); halfstar::lyrics::placeOnSections(a.project()); } }
+                a.notifyChanged(false);
+            }
         }
         if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) emit studio->panelRequested(args[pi + 1]);
         // --browser <0|1|2>: page of the Browser (screenshots)

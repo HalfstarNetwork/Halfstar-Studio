@@ -80,6 +80,7 @@ void Project::clear() {
     lfos.clear();
     midiLinks.clear();
     markers.clear();
+    lyrics.clear();
     reference.clear();
     title = QStringLiteral("Untitled");
     bpm = 120.0;
@@ -728,6 +729,11 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         for (auto& m : markers) ms.append(QJsonArray { m.tick, m.name });
         o["markers"] = ms;
     }
+    if (!lyrics.empty()) {
+        QJsonArray lines;
+        for (const auto& l : lyrics) lines.append(QJsonArray { l.id, l.tick, l.text });
+        o["lyrics"] = lines;
+    }
     linksToJson(*this, o);
     return o;
 }
@@ -823,6 +829,7 @@ void Project::fixNextId() {
     for (auto& p : patterns) seen(p.id);
     for (auto& c : clips) seen(c.id);
     for (auto& l : lfos) seen(l.id);
+    for (auto& l : lyrics) seen(l.id);
     const bool kept = all || (nextId >= m_firstId && nextId <= m_lastId);
     nextId = kept ? std::max(nextId, maxId + 1) : maxId + 1;
 }
@@ -847,6 +854,10 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         looping = o["looping"].toBool(true);
         for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray().at(0).toInt()), v.toArray().at(1).toString() });
         sortMarkers();
+        for (const auto& v : o["lyrics"].toArray()) {
+            const QJsonArray l = v.toArray();
+            lyrics.push_back({ l.at(0).toInt(), std::max(-1, l.at(1).toInt(-1)), l.at(2).toString() });
+        }
         reference = o["reference"].toString().isEmpty() ? QString() : absPath(o["reference"].toString(), baseDir);
         for (auto v : o["tracks"].toArray()) {
             QJsonObject j = v.toObject();
