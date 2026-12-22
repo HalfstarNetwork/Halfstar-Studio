@@ -1,0 +1,8 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Velocity",
+    "name": "All as loud",
+    "values": {
+        "Dynamics": 0
+    }
+}

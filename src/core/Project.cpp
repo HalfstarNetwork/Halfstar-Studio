@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "NoteEffects.h"
 #include "Modulation.h"
 
 #include <QDir>
@@ -155,6 +156,12 @@ EffectSlot* Project::effect(int trackId, int uid) {
     for (auto& e : t->effects) if (e.uid == uid) return &e;
     return nullptr;
 }
+NoteSlot* Project::noteEffect(int trackId, int uid) {
+    Track* t = track(trackId);
+    if (!t) return nullptr;
+    for (auto& s : t->noteEffects) if (s.uid == uid) return &s;
+    return nullptr;
+}
 int Project::linkedCount(int patternId) const {
     int n = 0;
     for (auto& c : clips) n += c.type == ClipType::Notes && c.patternId == patternId;
@@ -272,6 +279,7 @@ void Project::pruneLinks() {
         if (at[0] == QLatin1String("live")) return at[1] == QLatin1String("clip") && !clip(at[2].toInt());
         if (at[0] == QLatin1String("tr")) return !track(at[1].toInt());
         if (at[0] == QLatin1String("fx")) return !effect(at[1].toInt(), at[2].toInt());
+        if (at[0] == QLatin1String("nf")) return !noteEffect(at[1].toInt(), at[2].toInt());
         if (at[0] == QLatin1String("lfo")) return std::none_of(lfos.begin(), lfos.end(), [&](const Lfo& l) { return l.id == at[2].toInt(); });
         return modulation::macroOf(param) < 0;
     };
@@ -482,6 +490,25 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a, const QStrin
         e.pluginState = QByteArray::fromBase64(f["pluginState"].toString().toLatin1());
         e.exposed = exposedFromJson(f);
         out.push_back(e);
+    }
+    return out;
+}
+
+static QJsonArray noteEffectsToJson(const std::vector<NoteSlot>& effects) {
+    QJsonArray a;
+    for (const NoteSlot& s : effects) a.append(QJsonObject { { "uid", s.uid }, { "type", s.type }, { "bypass", s.bypass }, { "params", floatsToJson(s.params) } });
+    return a;
+}
+static std::vector<NoteSlot> noteEffectsFromJson(const QJsonArray& a) {
+    std::vector<NoteSlot> out;
+    for (const auto v : a) {
+        const QJsonObject o = v.toObject();
+        if (o["type"].toString().isEmpty() || out.size() >= size_t(MAX_NOTE_EFFECTS)) continue;
+        NoteSlot s { o["uid"].toInt(), o["type"].toString(), o["bypass"].toBool(), {} };
+        const auto& infos = notefx::paramsOf(s.type);
+        s.params = floatsFromJson(o["params"], infos);
+        for (size_t i = 0; i < infos.size(); ++i) s.params[i] = std::clamp(s.params[i], infos[i].min, infos[i].max);
+        out.push_back(std::move(s));
     }
     return out;
 }
@@ -711,6 +738,7 @@ QJsonObject Project::write(const QString& baseDir) const {
             for (size_t i = 0; i < t.padSamples.size(); ++i)
                 if (!t.padSamples[i].isEmpty()) j[QStringLiteral("pad%1").arg(i + 1)] = relPath(t.padSamples[i], baseDir);
             if (!t.slicePoints.empty()) j["slices"] = floatsToJson(t.slicePoints);
+            if (!t.noteEffects.empty()) j["noteEffects"] = noteEffectsToJson(t.noteEffects);
             if (!t.pluginPath.isEmpty()) {
                 j["plugin"] = t.pluginPath; j["pluginName"] = t.pluginName;
                 j["pluginState"] = QString::fromLatin1(t.pluginState.toBase64());
@@ -829,6 +857,7 @@ static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDi
     if (t.type == InstrumentType::DrumPads)
         for (int i = 1; i <= 16; ++i) t.padSamples.push_back(absPath(j[QStringLiteral("pad%1").arg(i)].toString(), baseDir));
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));
+    t.noteEffects = noteEffectsFromJson(j["noteEffects"].toArray());
     t.pluginPath = j["plugin"].toString(); t.pluginName = j["pluginName"].toString();
     t.pluginState = QByteArray::fromBase64(j["pluginState"].toString().toLatin1());
     t.exposed = exposedFromJson(j);
@@ -868,7 +897,7 @@ void Project::fixNextId() {
     const bool all = m_lastId <= 0;
     int maxId = all ? 0 : m_firstId - 1;
     const auto seen = [&](int id) { if (all || (id >= m_firstId && id <= m_lastId)) maxId = std::max(maxId, id); };
-    for (auto& t : tracks) { seen(t.id); for (auto& e : t.effects) seen(e.uid); }
+    for (auto& t : tracks) { seen(t.id); for (auto& e : t.effects) seen(e.uid); for (auto& e : t.noteEffects) seen(e.uid); }
     for (auto& e : master.effects) seen(e.uid);
     for (auto& p : patterns) seen(p.id);
     for (auto& c : clips) seen(c.id);
@@ -1159,6 +1188,14 @@ ParamRef resolveParam(Project& p, const QString& id) {
         if (n < 0 || n >= int(infos.size()) || n >= int(e->params.size())) return r;
         r.value = &e->params[size_t(n)]; r.info = infos[size_t(n)];
         r.label = p.track(tid)->name + " · " + effectName(e->type) + " · " + r.info.name;
+    } else if (parts[0] == "nf" && parts.size() >= 4) {
+        const int tid = parts[1].toInt(), n = parts[3].toInt();
+        NoteSlot* s = p.noteEffect(tid, parts[2].toInt());
+        if (!s) return r;
+        const auto& infos = notefx::paramsOf(s->type);
+        if (n < 0 || n >= int(infos.size()) || n >= int(s->params.size())) return r;
+        r.value = &s->params[size_t(n)]; r.info = infos[size_t(n)];
+        r.label = p.track(tid)->name + " · " + notefx::nameOf(*s) + " · " + r.info.name;
     } else if (const int n = modulation::macroOf(id); n >= 0) {
         r.value = &p.macros[size_t(n)].value;
         r.info = modulation::macroParams().front();

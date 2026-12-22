@@ -1,6 +1,7 @@
 #pragma once
 // Built-in instruments: Sampler (with slicing), 808, Synth.
 #include "Sample.h"
+#include "core/NoteEvent.h"
 #include "core/Project.h"
 #include "halfstar/kit/Dsp.h"
 #include <array>
@@ -9,15 +10,6 @@
 #include <vector>
 
 namespace halfstar {
-
-struct NoteEvent {
-    int offset = 0;     // position inside the block (samples)
-    bool on = true;
-    int key = 60;
-    float velocity = 0.8f;
-    bool slide = false;
-    int voiceTag = 0;   // identifies the note (to match on/off)
-};
 
 class Instrument {
 public:

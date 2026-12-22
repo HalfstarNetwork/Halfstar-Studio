@@ -21,6 +21,7 @@ set(HALFSTAR_SOURCES
     tests/EditorSelfTest.cpp
     tests/BugSelfTest.cpp
     tests/EngineSelfTest.cpp
+    tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
@@ -29,6 +30,7 @@ set(HALFSTAR_SOURCES
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
     tests/LyricsSelfTest.cpp
+    tests/ChordsSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
@@ -45,6 +47,7 @@ set(HALFSTAR_SOURCES
     tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/SongPicture.cpp
     core/Pads.cpp
     core/Keymap.cpp
     core/Sampling.cpp
@@ -52,11 +55,13 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
+    core/NoteEffects.cpp
     core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
     core/Warp.cpp
     core/Takes.cpp
+    core/SongTags.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
     audio/SampleEdit.cpp
@@ -74,6 +79,8 @@ set(HALFSTAR_SOURCES
     audio/Routing.cpp
     audio/Workers.cpp
     vst/PluginHost.cpp
+    vst/Vst2Host.cpp
+    tests/Vst2SelfTest.cpp
     ui/Theme.cpp
     ui/Icons.cpp
     ui/PluginIcons.cpp
@@ -99,6 +106,7 @@ set(HALFSTAR_SOURCES
     quick/SpectrumItem.cpp
     quick/EffectGraphItem.cpp
     quick/WaveShapeItem.cpp
+    quick/SongPictureItem.cpp
     quick/SoundMapItem.cpp
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
@@ -106,6 +114,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementLyrics.cpp
     quick/ClipController.cpp
     quick/NotesController.cpp
+    quick/NoteEffectsController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/WaveformItem.cpp
@@ -207,6 +216,16 @@ target_link_libraries(HalfstarStudio PRIVATE
     miniaudio_impl
     miniz
     signalsmith-stretch)
+
+if(TARGET vst2_interface)
+    target_link_libraries(HalfstarStudio PRIVATE vst2_interface ${CMAKE_DL_LIBS})
+    target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_VST2)
+    # A small shell of two plugins, for --selftest-vst2. Not shipped
+    add_library(HsTestVst2 MODULE tests/plugin/TestVst2.cpp)
+    target_link_libraries(HsTestVst2 PRIVATE vst2_interface)
+    set_target_properties(HsTestVst2 PROPERTIES PREFIX "" AUTOMOC OFF FOLDER "Tests" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/$<0:>")
+    add_dependencies(HalfstarStudio HsTestVst2)
+endif()
 
 if(TARGET vst3host)
     target_link_libraries(HalfstarStudio PRIVATE vst3host)

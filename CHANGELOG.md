@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- VST2 plugins: instruments and effects in the older format (64-bit `.dll`, `.so` on Linux) are listed in *Browser › Plugins* with the others, with their own window, automation, sidechain and settings kept in the project. Plugins that hold many others are opened too, and one that crashes while it is looked at is left out next time
+- Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble
+- Chords tab (*Window › Chords*): the chords of the selected track as cards, read from its notes. Choose others in the key, or colours from elsewhere, with dots on those that follow well; voicings that move as little as possible, twelve rhythms, a bass note, half bars, and ready-made progressions by mood. All of it is written as notes
+- Halfstar Drum: a synth for one drum at a time. Ten of them, from kick to shaker, with the same few knobs (punch, length, colour, noise, click, drive…), played in key or not, drawn as you turn them; eighteen presets. Grooves know which drum it plays
+- Note effects, above the knobs of every instrument: Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize and Key range change the notes on their way to the instrument, while the song plays. What you wrote stays as it is, until you choose *Write to the clips*. Their settings are automated and moved like any other, with 23 presets
+- Plugins can add note effects of their own (`NoteEffectType`)
 - The tracks are shared between the cores of the processor: bigger songs play without crackles, exports are faster. The sound is the same to the last bit
 - Tuner: the note that is played, how far it is from its pitch, and its frequency; from the lowest 808 to a flute, with the A of your choice
 - Dynamic EQ: four bands that only move while their frequencies are loud, or while another track plays (room for the kick, for the voice…)
@@ -14,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Lyrics tab (*Window › Lyrics*): the words of the song next to its music. Syllables and rhymes of each line as you type, in English and in French; press Enter while the song plays to time the lines, or place them on the sections of the Arrangement; a prompter in large letters to sing them, with a count-in; text, LRC and SRT files
 - Rhymes beside the lyrics: while a line is written, the words that rhyme with the one before, in English and in French, the most common first; then those that nearly do. A click writes one
 - Arrangement: timed lyrics are shown under the bars. Click a line to play from there, drag it to move it
+- Exported files say what they are: title, artist (kept for the next songs), tempo, key and lyrics, in MP3, FLAC and WAV; players show the exact length of MP3 files
+- Score: timed lyrics are written under the notes, one syllable for each, with hyphens and held syllables; they are in the PDF and in MusicXML files too
+- Sheet (*Lyrics › Sheet*): the words on paper with the chords of the song over the syllables where they change, found in what the tracks play, and the chords of the parts without words bar by bar; a capo for guitarists; PDF and ChordPro, which is read too
 - Lyrics follow the bars that are inserted, removed or duplicated, and are written together in sessions
 - Voice tab (*Sound › Correct its notes one by one*, on an audio clip): the notes that are sung, on a keyboard. Drag a wrong one, bring all of them to the key of the song, calm a vibrato; the timbre of the voice stays
 - Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
@@ -94,6 +103,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Welcome screen: every project and template shows a picture of its song, with its tracks, clips and notes; start from a template in one click, the ones you use come first; pin projects at the top, cards or list, search with Enter to open
 - Recordings follow the tempo when it changes afterwards
 - The Sampler keeps the highs of transposed sounds
 - Launcher: the installed version opens at once if you want (Open now, Update later), and a slow or missing connection no longer keeps you waiting; the download shows its size
@@ -106,6 +116,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory
+- A song that is exported twice gives the same file: instruments and effects no longer remember what was played before, and an export never starts with the end of an earlier note
+- An export made just after opening a project could miss notes of Halfstar Acoustic, whose recordings were still loading
+- Delays, choruses and reverbs read their memory exactly, wherever they are in it
+- Grooves and drum pads: sounds called “Open hi-hat” or “HiHat Open” were taken for closed hi-hats
 - The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
 - VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again
 - VST3 plugins in mono heard nothing; plugins are told the place in the song in samples too

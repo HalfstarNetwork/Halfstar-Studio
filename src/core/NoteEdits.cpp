@@ -132,6 +132,25 @@ std::vector<ChordSpan> chords(const std::vector<Note>& notes, int length) {
     return out;
 }
 
+std::vector<ChordSpan> harmony(const std::vector<Note>& notes, int bars, int barTicks) {
+    auto spans = chords(notes, bars * barTicks);
+    // All the notes of a bar together, or each half
+    for (int bar = 0; bar < bars; ++bar) {
+        const int begin = bar * barTicks, end = begin + barTicks;
+        if (std::any_of(spans.begin(), spans.end(), [&](const ChordSpan& c) { return c.start < end && c.end > begin; })) continue;
+        const auto name = [&](int from, int to) {
+            std::vector<int> keys;
+            for (const Note& n : notes) if (!n.mute && n.start < to && n.start + n.length > from) keys.push_back(n.key);
+            const QString found = chordName(keys);
+            if (!found.isEmpty()) spans.push_back({ from, to, found });
+            return !found.isEmpty();
+        };
+        if (!name(begin, end)) { name(begin, (begin + end) / 2); name((begin + end) / 2, end); }
+    }
+    std::sort(spans.begin(), spans.end(), [](const ChordSpan& a, const ChordSpan& b) { return a.start < b.start; });
+    return spans;
+}
+
 // ---------------------------------------------------------------------------
 // Bars of another length
 // ---------------------------------------------------------------------------

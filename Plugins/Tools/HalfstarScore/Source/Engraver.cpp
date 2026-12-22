@@ -30,6 +30,19 @@ static char32_t accidentalSign(Accidental a) {
     }
 }
 
+static QFont textFont(bool bold = false, bool italic = false) {
+    QFont f;
+    f.setFamilies({ QStringLiteral("Georgia"), QStringLiteral("Times New Roman"), QStringLiteral("Liberation Serif"), QStringLiteral("DejaVu Serif") });
+    f.setStyleHint(QFont::Serif);
+    f.setPixelSize(100);        // a large size: letters keep their place whatever the zoom
+    f.setBold(bold);
+    f.setItalic(italic);
+    return f;
+}
+
+static constexpr double kWords = 1.75;      // size of the words that are sung
+static double wordWidth(const QString& text) { return QFontMetricsF(textFont()).horizontalAdvance(text) * kWords / 100; }
+
 // ---------------------------------------------------------------------------
 // Laying out
 // ---------------------------------------------------------------------------
@@ -83,6 +96,8 @@ bool Engraver::layPages(const Heading& heading) {
 
     // Width of each bar, from the notes of all its staves
     struct Measure { std::vector<Column> columns; double width; };      // x from the start of the bar
+    std::map<int, std::pair<double, bool>> sung;        // width of the words, and whether a hyphen follows
+    for (const Word& w : score.words) sung[w.tick] = { wordWidth(w.text), w.goesOn };
     std::vector<Measure> measures;
     for (int b = 0; b < score.bars; ++b) {
         std::map<int, double> ticks;       // room before the note, for accidentals and for heads side by side
@@ -100,13 +115,19 @@ bool Engraver::layPages(const Heading& heading) {
         double x = 1.3;
         const int begin = b * score.barTicks(), end = begin + score.barTicks();
         if (ticks.empty()) { m.columns = { { begin, 1.3 }, { end, 9 } }; m.width = 9; measures.push_back(m); continue; }
+        double wordsEnd = 0.2;          // words are centred under their notes, and never touch
         for (auto it = ticks.begin(); it != ticks.end(); ++it) {
             x += it->second;
+            if (const auto w = sung.find(it->first); w != sung.end()) {
+                x = std::max(x, wordsEnd + w->second.first / 2 - kHeadW / 2);
+                wordsEnd = x + kHeadW / 2 + w->second.first / 2 + (w->second.second ? 1.1 : 0.6);
+            }
             if (it == ticks.begin() && it->first > begin) m.columns.push_back({ begin, x }), x += roomFor(it->first - begin);
             m.columns.push_back({ it->first, x });
             const auto next = std::next(it);
             x += roomFor((next == ticks.end() ? end : next->first) - it->first);
         }
+        x = std::max(x, wordsEnd - 0.2);
         m.columns.push_back({ end, x });
         m.width = x;
         measures.push_back(m);
@@ -122,6 +143,18 @@ bool Engraver::layPages(const Heading& heading) {
                     for (const Head& h : e.heads) most = std::max(most, (h.marks ? 1.6 : 0) + (above ? (h.line - 8) * 0.5 + 1 + (h.line < 12 ? 2.8 : 0) : -h.line * 0.5 + 1 + (h.line > -4 ? 2.8 : 0)));
         return std::max(most, 0.0);
     };
+
+    // The words are under the lowest notes of the line, and under its dynamics
+    size_t singer = staves;
+    for (size_t i = 0; i < staves; ++i) if (m_staves[i].part == score.singer && m_staves[i].staff == 0) singer = i;
+    const auto wordsUnder = [&](size_t i, int from, int to) {
+        const int a = from * score.barTicks(), b = to * score.barTicks();
+        if (i != singer || std::none_of(score.words.begin(), score.words.end(), [&](const Word& w) { return w.tick < b && w.until >= a; })) return 0.0;
+        double low = std::max(1.0, reach(i, from, to, false));
+        for (int k = from; k < to; ++k) if (staffOf(i).bars[size_t(k)].dynamic) { low += 2.2; break; }
+        return 4 + low + 1.5;
+    };
+    const auto under = [&](size_t i, int from, int to) { return std::max(reach(i, from, to, false), wordsUnder(i, from, to) - 3); };
 
     // Lines of music, then pages
     const bool several = m_score.parts.size() > 1;
@@ -147,16 +180,17 @@ bool Engraver::layPages(const Heading& heading) {
         if (to == score.bars && stretch > 1.6 && to - b < 4) { stretch = 1.6; sys.right = start + natural * stretch; }
         double at = 0;
         for (size_t i = 0; i < staves; ++i) {
-            if (i) at += 4 + std::max(m_staves[i].part == m_staves[i - 1].part ? 6.5 : staves > 3 ? 5.0 : 8.0, reach(i - 1, b, to, false) + reach(i, b, to, true) + 1.5);
+            if (i) at += 4 + std::max(m_staves[i].part == m_staves[i - 1].part ? 6.5 : staves > 3 ? 5.0 : 8.0, under(i - 1, b, to) + reach(i, b, to, true) + 1.5);
             sys.staves.push_back(at);
         }
+        if (singer < staves) sys.words = wordsUnder(singer, b, to);
         // Names of the chords, then of the sections, over the highest notes
         const auto within = [&](const std::vector<Label>& l) { return std::any_of(l.begin(), l.end(), [&](const Label& x) { return x.tick >= b * score.barTicks() && x.tick < to * score.barTicks(); }); };
         const bool chords = within(score.chords), sections = within(score.sections);
         sys.chords = std::max(1.8, reach(0, b, to, true));
         sys.sections = (chords ? sys.chords + 2.6 : sys.chords) + 0.5;
         sys.tempo = sections ? sys.sections + 2.8 : chords ? sys.chords + 2.6 : 3.4;
-        const double above = std::max({ 3.0, reach(0, b, to, true), chords ? sys.chords + 2 : 0, sections ? sys.sections + 2.2 : 0, first ? sys.tempo + 1 : 0 }), below = std::max(4.0, reach(staves - 1, b, to, false) + 2);
+        const double above = std::max({ 3.0, reach(0, b, to, true), chords ? sys.chords + 2 : 0, sections ? sys.sections + 2.2 : 0, first ? sys.tempo + 1 : 0 }), below = std::max(4.0, under(staves - 1, b, to) + 2);
         if (above + at + 4 + below > PAGE_H - 2 * MARGIN - (first ? 9.5 * big + 4.5 : 2)) fits = false;
         if (y + above + at + 4 + below > PAGE_H - MARGIN && !m_systems.empty() && m_systems.back().page == page) { ++page; newPage(); y = MARGIN + 2; }
         sys.page = page;
@@ -249,6 +283,7 @@ bool Engraver::layPages(const Heading& heading) {
                     glyphAt(sys.page, char32_t(glyph::Time0 + value % 10), x0 + (value > 9 ? 1.4 : m_score.meter.beats > 9 ? 0.9 : 0), top + dy);
                 }
             for (const BarBox& box : sys.bars) drawBar(sys, box, i, staff, top);
+            if (i == singer && sys.words > 0) drawWords(sys, top);
         }
         // Bar lines go through the staves of a part
         for (const BarBox& box : sys.bars)
@@ -262,6 +297,40 @@ bool Engraver::layPages(const Heading& heading) {
             }
     }
     return true;
+}
+
+// The words under the notes: hyphens inside a word, and a line under the notes that hold its last syllable
+void Engraver::drawWords(const System& sys, double top) {
+    const int from = sys.bars.front().bar * m_score.barTicks(), to = (sys.bars.back().bar + 1) * m_score.barTicks();
+    const double y = top + sys.words;
+    const auto xOf = [&](int tick) {
+        for (const BarBox& b : sys.bars) if (tick < (b.bar + 1) * m_score.barTicks()) return columnX(b, tick) + kHeadW / 2;
+        return sys.right;
+    };
+    for (size_t i = 0; i < m_score.words.size(); ++i) {
+        const Word& w = m_score.words[i];
+        const Word* next = i + 1 < m_score.words.size() ? &m_score.words[i + 1] : nullptr;
+        if (w.tick >= to || w.until < from) continue;
+        double end = xOf(from) - kHeadW;            // where the word stops; the beginning of the line when it comes from the one before
+        if (w.tick >= from) {
+            Sign s { Sign::Text };
+            s.text = w.text;
+            s.a = { xOf(w.tick), y };
+            s.size = kWords;
+            s.from = w.tick;
+            s.to = next ? next->tick : w.until + PPQ;
+            sign(sys.page, s);
+            end = s.a.x() + wordWidth(w.text) / 2;
+        }
+        if (w.goesOn && next) {
+            const double stop = next->tick < to ? xOf(next->tick) - wordWidth(next->text) / 2 : sys.right;
+            const double middle = next->tick < to ? (end + stop) / 2 : std::min(end + 0.6, sys.right);
+            line(sys.page, { middle - 0.3, y - 0.45 }, { middle + 0.3, y - 0.45 }, 0.14);
+        } else if (w.until > w.tick) {
+            const double stop = w.until < to ? xOf(w.until) + kHeadW / 2 : sys.right - 0.5;
+            if (stop > end + 0.8) line(sys.page, { end + 0.25, y }, { stop, y }, 0.13);
+        }
+    }
 }
 
 void Engraver::drawBar(const System& sys, const BarBox& box, size_t, const Staff& staff, double top) {
@@ -540,13 +609,7 @@ void Engraver::paint(QPainter& p, int page, const std::set<Source>& selection, i
             break;
         }
         case Sign::Text: {
-            // Drawn as a shape too, from a large size: letters keep their place whatever the zoom
-            QFont f;
-            f.setFamilies({ QStringLiteral("Georgia"), QStringLiteral("Times New Roman"), QStringLiteral("Liberation Serif"), QStringLiteral("DejaVu Serif") });
-            f.setStyleHint(QFont::Serif);
-            f.setPixelSize(100);
-            f.setBold(s.bold);
-            f.setItalic(s.italic);
+            const QFont f = textFont(s.bold, s.italic);     // drawn as a shape too
             const double k = s.size / 100, w = QFontMetricsF(f).horizontalAdvance(s.text);
             QPainterPath shape;
             shape.addText(s.align < 0 ? 0 : s.align > 0 ? -w : -w / 2, 0, f, s.text);

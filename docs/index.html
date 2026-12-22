@@ -108,11 +108,11 @@
     <section class="block" id="first-song">
       <h2 class="sec"><span class="num">02</span> Your first song in ten minutes</h2>
       <div class="doc">
-        <p>The welcome screen lists your projects. Click <b>New project</b>, pick a template on the right (they are sorted by category: Beats, Songs, Electronic, Chill, Start — from Trap, Phonk and Amapiano to UK garage, Drum &amp; bass and Synthwave), give it a name and press <b>Create</b>.</p>
+        <p>The welcome screen shows your projects, each with a picture of its song: tracks from top to bottom, clips and notes from left to right. Pin those you are working on with the star, find the others by name, tag, key or notes, or switch to a list. To begin, pick a template at the top, or click <b>New project</b> to see them all (sorted by category: Beats, Songs, Electronic, Chill, Start — from Trap, Phonk and Amapiano to UK garage, Drum &amp; bass and Synthwave), give it a name and press <b>Create</b>.</p>
       </div>
       <figure class="shot">
-        <img class="on-light" src="images/new-project-light.webp" alt="The New project page: categories on the left, starter templates on the right" loading="lazy">
-        <img class="on-dark" src="images/new-project-dark.webp" alt="The New project page: categories on the left, starter templates on the right" loading="lazy">
+        <img class="on-light" src="images/new-project-light.webp" alt="The New project page: categories at the top, starter templates with a picture of their song" loading="lazy">
+        <img class="on-dark" src="images/new-project-dark.webp" alt="The New project page: categories at the top, starter templates with a picture of their song" loading="lazy">
         <figcaption>New project: every template comes with tracks, sounds and a tempo for its genre. <i>Basic</i> and <i>Empty</i> start from scratch.</figcaption>
       </figure>
       <div class="doc">
@@ -160,7 +160,7 @@
         <table>
           <thead><tr><th>Kind</th><th>What it plays</th><th>Typical use</th></tr></thead>
           <tbody>
-            <tr><td><b>Instrument</b></td><td>Note clips, through a sampler, a synth, the 808 or a VST3 plugin</td><td>Drums, bass, chords, melodies</td></tr>
+            <tr><td><b>Instrument</b></td><td>Note clips, through a sampler, a synth, the 808 or a plugin of yours (VST3, VST2)</td><td>Drums, bass, chords, melodies</td></tr>
             <tr><td><b>Audio</b></td><td>Audio clips (recordings, loops)</td><td>Vocals, guitar, samples stretched to the tempo</td></tr>
             <tr><td><b>Bus</b></td><td>The sound other tracks send to it</td><td>A shared reverb, a drum group</td></tr>
           </tbody>
@@ -272,7 +272,25 @@
         <dt><kbd>Enter</kbd></dt><dd>Writes with the keyboard: <kbd>A</kbd> to <kbd>G</kbd> or a MIDI keyboard for the notes, <kbd>Shift</kbd> to add to the chord, <kbd>1</kbd> to <kbd>6</kbd> for the length, <kbd>.</kbd> a dot, <kbd>T</kbd> a triplet, <kbd>+</kbd> <kbd>−</kbd> <kbd>=</kbd> sharp, flat, natural, <kbd>R</kbd> a rest, <kbd>Backspace</kbd> to go back.</dd>
         <dt>Signs</dt><dd>With notes selected: how loud they are (<i>p</i> to <i>ff</i>), <b>staccato</b> (short), <b>accent</b> (louder) and <b>tenuto</b> (held). What is written is heard.</dd>
         <dt>Show</dt><dd>The gear shows the names of the chords and the sections of the song, and writes the <b>name of each note</b> in its head: C D E, or Do Ré Mi.</dd>
+        <dt>Lyrics</dt><dd>When the lines of the <a href="#lyrics">Lyrics</a> tab have a time, their words are under the notes, one syllable for each. With all the tracks, they go to the one whose name says it sings (Vocal, Voice, Lead…), or to the selected one.</dd>
         <dt>Print and exchange</dt><dd>PDF on A4 sheets, and MusicXML to and from MuseScore, Sibelius, Finale or Dorico.</dd>
+      </dl>
+
+      <h3 id="chords">Chords</h3>
+      <div class="doc">
+        <p>The <b>Chords</b> tab (<i>Window › Chords</i>) shows the chords of the selected track, one card for each bar. They are read from its notes, whoever wrote them, and what you choose is written as notes: the Piano roll shows the same thing.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/chords-light.webp" alt="The Chords tab with four chords of a pop song and those to choose from" loading="lazy">
+        <img class="on-dark" src="images/chords-dark.webp" alt="The Chords tab with four chords of a pop song and those to choose from" loading="lazy">
+        <figcaption>The keys of the Pop template. The dots show what comes naturally after the chord before.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Choose</dt><dd>Click a card, then a chord below, or press <kbd>1</kbd> to <kbd>7</kbd>: it is written and the next bar is selected. Right-click a chord only to hear it.</dd>
+        <dt>Colours</dt><dd>Chords that are not in the key but often come to visit it: a minor fourth, the dominants of the other chords…</dd>
+        <dt>Voicing and rhythm</dt><dd><b>Smooth</b> moves the notes as little as possible from one chord to the next. The rhythm changes all the chords of the section at once.</dd>
+        <dt>Half bars</dt><dd>Right-click a card to give a chord to each half of its bar.</dd>
+        <dt>Progressions</dt><dd>Ready-made ones, by mood: Uplifting, Nostalgic, Dark, Late night…</dd>
       </dl>
 
       <h3 id="lyrics">Lyrics</h3>
@@ -289,7 +307,8 @@
         <dt>Time the lines</dt><dd>The song plays: press <kbd>Enter</kbd> when each line begins, <kbd>Backspace</kbd> to do one again. The times are then written on the left: click one to go there, turn the wheel on it to move the line.</dd>
         <dt>Place on the sections</dt><dd>When the Arrangement has named sections, shares their bars between the lines under the same heading.</dd>
         <dt>Sing</dt><dd>The words in large letters, that follow the song while you record, with the last beats before you come in.</dd>
-        <dt>Files</dt><dd>Text, LRC for players and karaoke, SRT for the subtitles of a video.</dd>
+        <dt>Sheet</dt><dd>The words on paper, with the <b>chords</b> of the song over the syllables where they change. They are found in what your tracks play; parts without words show theirs bar by bar. With a <b>capo</b>, they are written as a guitarist plays them. Save it as PDF or ChordPro.</dd>
+        <dt>Files</dt><dd>Text, LRC for players and karaoke, SRT for the subtitles of a video, ChordPro for the applications of musicians.</dd>
       </dl>
       <div class="doc"><p>Lines that have a time are also shown under the bars of the <b>Arrangement</b>: click one to play from there, drag it to move it.</p>
         <p>The words follow the song: they move with the bars you insert or remove, and a chorus that is duplicated brings its own.</p></div>
@@ -393,16 +412,32 @@
         <div class="card"><h3>Drum pads</h3><p>Sixteen sounds on one track. Choose a <b>kit</b>, or drop your sounds on the pads; drag a pad onto another to exchange them. Each pad has its volume, pan, pitch, decay, filter and <b>choke</b> group (pads of a group stop each other, like an open and a closed hi-hat). In the Sequencer every pad has its row; play them with the keyboard or a pad controller from C3.</p></div>
         <div class="card"><h3>SoundFont</h3><p>Plays <b>.sf2</b>, <b>.sf3</b> and <b>.sfz</b> files: thousands of free pianos, orchestras and drums. Drop one on a track or in the Arrangement, then choose the instrument in the list. The file is not copied into the project: keep it where it is, with the folders next to it.</p></div>
         <div class="card"><h3>Halfstar Granular</h3><p>Drop a sound on it: a voice, a chord, a loop. It plays <b>grains</b> of it, very short pieces taken around one place. Leave <b>Speed</b> at 0 to freeze the sound into a pad, turn <b>Spray</b> up for a cloud, <b>Octaves</b> for a shimmer. Click the waveform to move the place, or move it with an LFO.</p></div>
+        <div class="card"><h3>Halfstar Drum</h3><p>Makes a drum from scratch. Choose one (kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker), then turn its knobs: the middle is its natural sound, and the drawing shows the hit. <b>Punch</b> and <b>Drop time</b> shape the start of a kick, <b>Length</b> makes it short or endless. Tick <b>Follow the keys</b> to play it in tune in the Piano roll.</p></div>
         <div class="card"><h3>Halfstar Synth</h3><p>Two oscillators, sub and noise, up to 7 unison voices, a filter with its own envelope. Pads, plucks, leads and basses.</p></div>
         <div class="card"><h3>Halfstar 808</h3><p>The sub-bass of hip-hop: punch, glide between notes, drive and click.</p></div>
         <div class="card"><h3>Halfstar Acoustic</h3><p>Ten recorded instruments: piano, nylon guitar, upright bass, violins, cellos, flute, trumpet, harp, marimba and glockenspiel. <i>Wobble</i> gives them a worn-tape sound.</p></div>
         <div class="card"><h3>Halfstar FM</h3><p>Four operators: electric pianos, house organs, bells, garage basses, amapiano log drums, and dubstep basses that wobble in time.</p></div>
         <div class="card"><h3>Halfstar Wave</h3><p>Waves that change shape while they play. Drag the picture of a wave up or down to move in its table, then let a <i>Movement</i> do it: <i>From</i> an LFO, the second envelope, the velocity or chance, <i>To</i> the wave, the filter, the pitch…</p></div>
         <div class="card"><h3>Halfstar Macro</h3><p>Sixteen sound models behind four knobs: string machine, plucked strings, struck bells, wavetables, voices, chiptune, swarms…</p></div>
-        <div class="card"><h3>VST3 plugins</h3><p>Any VST3 instrument installed on your computer. <i>Open editor</i> shows the plugin's own window. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
+        <div class="card"><h3>Your plugins</h3><p>Any VST3 or VST2 instrument installed on your computer, in 64 bits. <i>Open editor</i> shows the plugin's own window. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
       </div>
       <div class="doc">
         <p>Play the selected instrument with your computer keyboard: the bottom letter row is the white keys from C, the row above the black keys, the top letter row one octave higher. It works with QWERTY, AZERTY and QWERTZ keyboards. MIDI keyboards work too (see <a href="#recording">Recording</a>).</p>
+      </div>
+      <h3 id="note-effects">Note effects</h3>
+      <div class="doc">
+        <p>The line <b>Notes</b>, above the knobs of an instrument, holds effects that change the notes before the instrument plays them. Click <b>Note effect</b> to add one; the notes go through them from left to right. What you wrote in the clips does not change: turn an effect off, and it is as before. They work with your keyboard too.</p>
+        <dl class="meta">
+          <dt>Arpeggiator</dt><dd>Hold a chord, it plays its notes one after the other. <i>Hits</i> and <i>Of steps</i> make rhythms: 3 of 8, 5 of 16…</dd>
+          <dt>Chord</dt><dd>One key plays a whole chord. <i>In the key</i>, it is always a chord of the scale of your song.</dd>
+          <dt>Strum</dt><dd>The notes of a chord follow each other quickly, as on a guitar.</dd>
+          <dt>Scale</dt><dd>Every key lands in the scale: no wrong notes. <i>Steps</i> moves the melody by thirds, fifths…</dd>
+          <dt>Note echo</dt><dd>Repeats each note, softer each time, and higher or lower with <i>Climb</i>.</dd>
+          <dt>Velocity</dt><dd>Evens out how hard the notes are played, or exaggerates it.</dd>
+          <dt>Humanize</dt><dd>A little late, a little softer, and some notes left out if you want: a loop that is never twice the same.</dd>
+          <dt>Key range</dt><dd>Lets only some keys through, to share a melody between two instruments.</dd>
+        </dl>
+        <p>Try <b>Chord</b>, then <b>Arpeggiator</b>: one long note becomes a whole part. When you like what you hear, <b>Write to the clips</b> turns it into notes that you can change one by one in the Piano roll.</p>
       </div>
     </section>
 
@@ -420,7 +455,7 @@
         <figcaption>Instruments: every preset, by style and by role.</figcaption>
       </figure>
       <div class="doc">
-        <p><b>Plugins</b> shows Halfstar's instruments and effects, then the VST3 plugins found on your computer. Filter them by kind, effects also by family. Click an instrument to hear it, drag a tile onto a track — an effect goes to the end of its chain — or double-click: an instrument makes a new track, an effect goes on the selected one. After installing a VST3 plugin, choose <b>Scan again</b> in the folder menu at the bottom.</p>
+        <p><b>Plugins</b> shows Halfstar's instruments and effects, then the VST3 and VST2 plugins found on your computer. Filter them by kind, effects also by family. Click an instrument to hear it, drag a tile onto a track — an effect goes to the end of its chain — or double-click: an instrument makes a new track, an effect goes on the selected one. After installing a VST3 plugin, choose <b>Scan again</b> in the folder menu at the bottom.</p>
       </div>
       <figure class="shot">
         <img class="on-light" src="images/browser-plugins-light.webp" alt="The Plugins page of the Browser, filtered on effects" loading="lazy">
@@ -524,7 +559,16 @@
         <h4>Graphs</h4>
         <p>The equalizers show their curve over the sound of the track, as it plays: low notes on the left, high ones on the right. Drag a point left or right for the frequency, up or down for the volume; <kbd>Shift</kbd> keeps the frequency, the wheel makes the band wider or narrower, a double-click makes it flat again. In the Parametric EQ, double-click the graph to add a band, right-click a point to change its shape or remove it.</p>
         <p>The Compressor shows its curve, with the threshold and the ratio to drag, and how much it turns the sound down. The Limiter shows this too. The point of the Filter sets its frequency and its resonance together; in the Multiband, drag the numbers for the volume of each band and the dots for where they meet.</p>
-        <p>Your own VST3 effects appear in the same menu. Effects that look ahead (Limiter, Pitch Correct, many mastering plugins) add a delay: the other tracks wait for them, so everything stays in time.</p>
+        <p>Your own effects (VST3, VST2) appear in the same menu. Effects that look ahead (Limiter, Pitch Correct, many mastering plugins) add a delay: the other tracks wait for them, so everything stays in time.</p>
+      </div>
+      <h3 id="meters">Meters</h3>
+      <div class="doc">
+        <p><b>Window › Meters</b> shows the sound of the master, or of any track.</p>
+        <dl class="meta">
+          <dt>Stereo</dt><dd>What is in the middle goes straight up, what is wide spreads out. The line under it says whether the sound survives in mono, as on a phone or in many clubs: keep it out of the red.</dd>
+          <dt>Wave</dt><dd>One step, a beat or a bar of the song, drawn at the same place each time round. Choose another track in <i>Compare with</i>: when the kick and the 808 push at the same moment, one of them should make room for the other.</dd>
+          <dt>Last seconds</dt><dd>Time goes from left to right, bass is at the bottom. Put the mouse on something to read its frequency and its note.</dd>
+        </dl>
       </div>
       <h3>Loudness</h3>
       <div class="doc">
@@ -537,6 +581,7 @@
       <h2 class="sec"><span class="num">12</span> Export</h2>
       <div class="doc">
         <p><i>File › Export</i> (<kbd>Ctrl</kbd>+<kbd>E</kbd>) renders the whole arrangement, from bar 1 to the end of the last clip, plus two seconds so reverb tails are not cut. An empty arrangement exports the loop section.</p>
+        <p>The files carry the title of the project, your name as the artist, the tempo, the key and the lyrics: players and libraries show them.</p>
         <p><b>Part</b> exports only the loop section instead, to send an idea, or as a <b>seamless loop</b>: cut to the exact length, with the end of its reverbs and echoes folded over the beginning, so that it repeats without a gap in any software.</p>
         <p><b>Level</b> raises or lowers the whole file to the loudness of streaming services (−14 LUFS), to a loud −9 LUFS, or as high as its peaks allow. Nothing is compressed: when the peaks are in the way, the export says so, and a Limiter on the Master is the answer. The loudness of the file is shown at the end.</p>
         <table>
@@ -605,7 +650,7 @@
       <dl class="meta">
         <dt>General</dt><dd>What to show at startup (welcome screen, last project, splash screen), autosave interval, number of versions kept, the guided tour.</dd>
         <dt>Audio</dt><dd>Output and input devices, buffer size (lower is more responsive, higher is safer on slow computers).</dd>
-        <dt>Appearance</dt><dd>Style (Modern, Analog, Glass, or your own); light, dark or automatic; accent colour; font (Inter or the system font); text size; <b>interface scale</b> from 80 % to 200 % — applied after a restart.</dd>
+        <dt>Appearance</dt><dd>Style (Modern, Analog, Glass, or your own); light, dark or automatic; accent colour; font (Inter or the system font); text size; <b>interface scale</b> from 80 % to 200 % — applied after a restart. <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/tree/main/examples/styles">How to make your own style</a>.</dd>
         <dt>Editing</dt><dd>Preview sounds in the Browser, play notes while drawing, default Piano roll grid.</dd>
         <dt>Folders</dt><dd>Projects library and your own sample folders.</dd>
         <dt>Halfstar account</dt><dd>Not in this window: the button at the end of the title bar, or at the bottom of the welcome screen. Sign in to <b>Halfstar</b> in your web browser and allow Halfstar Studio: your name and your picture are shown here. Halfstar Studio only reads your profile and never sees your password; sign out here, or take the access back in the settings of Halfstar. It is optional, and nothing needs it.</dd>
@@ -673,6 +718,10 @@
           <tr><td>Letter rows</td><td>Play the selected instrument (bottom row: white keys from C; row above: black keys; top row: one octave higher)</td></tr>
         </tbody>
       </table>
+      <h3>Trackpad</h3>
+      <div class="doc">
+        <p>In the Arrangement, the Piano roll and the Sequencer: scroll with two fingers in any direction, pinch (or <kbd>Ctrl</kbd> + wheel) to zoom around your fingers. <kbd>Ctrl</kbd>+<kbd>Tab</kbd> goes to the next tab.</p>
+      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -682,9 +731,9 @@
         <h3>I hear nothing</h3>
         <p>Check the output device in <i>Settings › Audio</i>, then that no track is muted or soloed by mistake. The status bar at the bottom of the window shows the audio device in use.</p>
         <h3>The sound crackles</h3>
-        <p>Raise the buffer size in <i>Settings › Audio</i>, close other audio applications, and freeze heavy VST3 plugins by exporting them as audio.</p>
-        <h3>A VST3 plugin is missing</h3>
-        <p>Install it in <code>C:\Program Files\Common Files\VST3</code>, then choose <b>Scan again</b> in the folder menu of the Browser's Plugins tab.</p>
+        <p>Raise the buffer size in <i>Settings › Audio</i>, close other audio applications, and freeze heavy plugins by exporting them as audio.</p>
+        <h3>A plugin is missing</h3>
+        <p>Choose <b>Scan again</b> in the folder menu of the Browser's Plugins tab. VST3 plugins are looked for in <code>C:\Program Files\Common Files\VST3</code>, VST2 plugins (<code>.dll</code>) in the usual folders, such as <code>C:\Program Files\VSTPlugins</code>; if yours are elsewhere, add their folder in the same menu. Only 64-bit plugins can be used. A VST2 plugin that made the application stop while it was looked at is left out from then on, until you install another version of it.</p>
         <h3>Everything is too small or too big</h3>
         <p>Change the <b>Interface scale</b> or the <b>Text size</b> in <i>Settings › Appearance</i>.</p>
         <h3>Something else</h3>

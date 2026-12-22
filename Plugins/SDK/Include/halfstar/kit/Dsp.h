@@ -236,15 +236,14 @@ struct DelayLine {
     void resize(int n) { buf.assign(size_t(std::max(n, 4)), 0.f); pos = 0; }
     inline void push(float x) { buf[size_t(pos)] = x; if (++pos >= int(buf.size())) pos = 0; }
     inline float read(float delaySamples) const {
-        float d = std::clamp(delaySamples, 1.f, float(buf.size() - 2));
-        float rp = float(pos) - d;
-        while (rp < 0) rp += float(buf.size());
-        int i0 = int(rp); float f = rp - float(i0);
-        if (i0 >= int(buf.size())) i0 = 0; // a tiny negative position plus the size can round up to the size itself
-        int i1 = i0 + 1; if (i1 >= int(buf.size())) i1 = 0;
+        const float d = std::clamp(delaySamples, 1.f, float(buf.size() - 2));
+        const int whole = int(d);
+        const float f = d - float(whole);           // exact, wherever the line is
+        int i0 = pos - whole; if (i0 < 0) i0 += int(buf.size());
+        int i1 = i0 - 1; if (i1 < 0) i1 += int(buf.size());
         return buf[size_t(i0)] + (buf[size_t(i1)] - buf[size_t(i0)]) * f;
     }
-    void clear() { std::fill(buf.begin(), buf.end(), 0.f); }
+    void clear() { std::fill(buf.begin(), buf.end(), 0.f); pos = 0; }
 };
 
 } // namespace halfstar::dsp

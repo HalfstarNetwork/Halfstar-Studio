@@ -77,6 +77,8 @@ Rectangle {
             HButton { visible: inst.type === "vst3"; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
         }
 
+        NoteEffectsBar { trackId: panel.trackId; room: panel.height; visible: inst.exists; Layout.fillWidth: true }
+
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true

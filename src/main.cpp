@@ -7,11 +7,13 @@
 #include "Words.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
+#include "tests/ChordsSelfTest.h"
 #include "tests/EditorSelfTest.h"
 #include "tests/BugSelfTest.h"
 #include "tests/EngineSelfTest.h"
 #include "tests/LyricsSelfTest.h"
 #include "tests/ModulationSelfTest.h"
+#include "tests/NoteEffectSelfTest.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
 #include "tests/ProjectFilesSelfTest.h"
@@ -19,6 +21,7 @@
 #include "tests/ScoreSelfTest.h"
 #include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
+#include "tests/Vst2SelfTest.h"
 #include "core/PluginManager.h"
 #include "net/HalfstarAccount.h"
 #include "vst/PluginHost.h"
@@ -38,6 +41,7 @@
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
 #include "quick/NotesController.h"
+#include "quick/NoteEffectsController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
 #include "quick/Controllers.h"
@@ -61,6 +65,7 @@
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
 #include "quick/PadsController.h"
+#include "quick/SongPictureItem.h"
 #include "quick/WaveShapeItem.h"
 #include "quick/SoundMapItem.h"
 #include "quick/Browser.h"
@@ -359,6 +364,8 @@ int main(int argc, char* argv[]) {
     }
     //   --selftest-engine           timing, solo, fades and delay compensation, measured on the sound
     if (args.contains(QStringLiteral("--selftest-engine"))) return halfstar::runEngineSelfTest() ? 1 : 0;
+    //   --selftest-notefx           note effects: arpeggiator, chords, echoes...
+    if (args.contains(QStringLiteral("--selftest-notefx"))) return halfstar::runNoteEffectSelfTest() ? 1 : 0;
     //   --selftest-bugs             bugs that were fixed and must not come back
     if (args.contains(QStringLiteral("--selftest-bugs"))) return halfstar::runBugSelfTest() ? 1 : 0;
     //   --selftest-editors          mouse gestures in the editors
@@ -375,6 +382,10 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
     //   --selftest-score            notes written on staves, MusicXML, the Score editor
     if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
+    //   --selftest-chords           names, voicings and rhythms of chords, the Chords tab
+    if (args.contains(QStringLiteral("--selftest-chords"))) return halfstar::runChordsSelfTest() ? 1 : 0;
+    //   --selftest-vst2 [plugin]    hosting VST2 plugins: the small ones made for this, or any other
+    if (const int i = int(args.indexOf(QStringLiteral("--selftest-vst2"))); i > 0) return halfstar::runVst2SelfTest(args.mid(i + 1)) ? 1 : 0;
     //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
     if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
@@ -400,8 +411,11 @@ int main(int argc, char* argv[]) {
         check(!ProjectStore::versions(p1).isEmpty(), "versions kept");
         const QString dup = ProjectStore::duplicateProject(p1, &err);
         check(QFileInfo::exists(dup), "duplicate");
+        ProjectStore::setPinned(QFileInfo(dup).absoluteFilePath(), true);
         QString renamed;
         check(ProjectStore::renameProject(dup, QStringLiteral("Selftest Renamed"), &renamed, &err) && QFileInfo::exists(renamed), "rename");
+        check(ProjectStore::pinned().contains(QFileInfo(renamed).absoluteFilePath()) && !ProjectStore::pinned().contains(QFileInfo(dup).absoluteFilePath()), "a project that is renamed stays pinned");
+        ProjectStore::setPinned(QFileInfo(renamed).absoluteFilePath(), false);
         int found = 0;
         for (auto& i : ProjectStore::listProjects()) found += i.title.startsWith(QStringLiteral("Selftest"));
         check(found >= 2, "list projects");
@@ -655,9 +669,11 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
+        qmlRegisterType<halfstar::NoteEffectsController>("Halfstar.Core", 1, 0, "NoteEffects");
         qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
+        qmlRegisterType<halfstar::SongPictureItem>("Halfstar.Core", 1, 0, "SongPicture");
         qmlRegisterType<halfstar::SoundMapItem>("Halfstar.Core", 1, 0, "SoundMap");
         qmlRegisterType<halfstar::PluginBrowser>("Halfstar.Core", 1, 0, "PluginBrowser");
         qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");

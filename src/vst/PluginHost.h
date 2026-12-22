@@ -1,5 +1,5 @@
 #pragma once
-// Plugin hosting interface (VST3). The engine only knows this interface, so
+// Plugin hosting interface (VST3, and VST2 in Vst2Host.h). The engine only knows this interface, so
 // the build still works without the VST3 SDK.
 #include "audio/Instruments.h"
 #include <QByteArray>
@@ -17,6 +17,7 @@ struct PluginDescription {
     QString vendor;
     QString path;
     bool instrument = false;
+    QString format = QStringLiteral("VST3");      // or "VST2"
 };
 
 struct TransportInfo {
@@ -72,9 +73,9 @@ public:
 
 class PluginHost {
 public:
-    static bool available();                       // built with the VST3 SDK?
+    static bool available();                       // built with the VST3 SDK, or with VST2?
     static QStringList searchPaths();
-    static QList<PluginDescription> scan();         // installed VST3 plugins
+    static QList<PluginDescription> scan();         // installed plugins, VST3 and VST2
     static std::unique_ptr<PluginInstance> load(const QString& path, bool wantInstrument,
                                                 float sampleRate, int maxBlock, QString* error);
 };

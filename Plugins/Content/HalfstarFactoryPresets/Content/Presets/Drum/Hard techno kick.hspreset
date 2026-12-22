@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Hard techno kick",
+    "type": "Drums",
+    "values": {
+        "Drum": 0.0,
+        "Punch": 0.8,
+        "Drop time": 0.06,
+        "Length": 1.1,
+        "Colour": 0.8,
+        "Drive": 0.75,
+        "Cutoff": 6500.0
+    }
+}

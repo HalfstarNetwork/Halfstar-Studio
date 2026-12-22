@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Chord",
+    "name": "Neo soul ninths",
+    "values": {
+        "Chord": 2,
+        "Open": 1,
+        "Added notes": 0.8
+    }
+}

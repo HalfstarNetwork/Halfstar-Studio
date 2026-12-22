@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Soft shaker",
+    "type": "Drums",
+    "values": {
+        "Drum": 9.0,
+        "Colour": 0.6,
+        "Brightness": 0.4,
+        "Variation": 0.5,
+        "Width": 0.5
+    }
+}

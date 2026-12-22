@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Trap snare",
+    "type": "Drums",
+    "values": {
+        "Drum": 1.0,
+        "Tune": 4.0,
+        "Length": 0.95,
+        "Noise": 0.75,
+        "Brightness": 0.7,
+        "Drive": 0.25,
+        "Width": 0.5
+    }
+}

@@ -1,4 +1,4 @@
-// New project: a name, then a template picked by category
+// New project: a template picked among pictures of what it holds, then a name
 import QtQuick
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
@@ -10,104 +10,89 @@ ColumnLayout {
     property var templates: Studio.templates()
     property var categories: Studio.templateCategories()
     property string category: "All"
-    property int selected: 0
-    readonly property var shown: templates.filter(t => category === "All" || t.category === category)
+    property string chosen: shown.length ? shown[0].id : ""
+    property bool named: false          // the name was typed: it stays when another template is chosen
+    readonly property var shown: category !== "All" ? templates.filter(t => t.category === category)
+        : templates.filter(t => t.category === "Start").concat(templates.filter(t => t.category !== "Start"))      // from scratch first
 
-    function create() {
-        const t = shown[selected]
-        if (t) Studio.createProject(nameField.text, t.id)
+    function choose(id) {
+        category = "All"
+        chosen = id
+        suggest()
+        nameField.forceActiveFocus()
+        nameField.selectAll()
     }
-    onShownChanged: { selected = 0; updateName() }
-    function updateName() {
-        const t = shown[selected]
-        if (t) nameField.text = t.id === "" ? "New project" : t.name + " idea"
+    function suggest() {
+        const t = templates.find(t => t.id === chosen)
+        if (t && !named) nameField.text = t.id === "" ? "New project" : t.name + " idea"
     }
-    Component.onCompleted: updateName()
-    Connections { target: ProjectFiles; function onTemplatesChanged() { page.categories = Studio.templateCategories(); page.templates = Studio.templates() } }
+    function create() { if (Studio.createProject(nameField.text, chosen)) { named = false; suggest() } }
+    Component.onCompleted: suggest()
+    Connections {
+        target: ProjectFiles
+        function onTemplatesChanged() {
+            page.categories = Studio.templateCategories()
+            page.templates = Studio.templates()
+            if (!page.templates.some(t => t.id === page.chosen)) { page.chosen = ""; page.suggest() }
+        }
+    }
 
     spacing: 12
     Item { Layout.preferredHeight: 6 }
-    RowLayout {
-        Layout.leftMargin: 24
-        Layout.rightMargin: 24
-        spacing: 10
-        Text { text: "Name"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
-        HTextField { id: nameField; Layout.fillWidth: true; onAccepted: page.create() }
-    }
-    Rectangle {
+    Flow {
         Layout.fillWidth: true
-        Layout.fillHeight: true
         Layout.leftMargin: 24
         Layout.rightMargin: 24
-        radius: 10
-        color: Theme.dark ? Qt.lighter(Theme.panel, 1.05) : "#ffffff"
-        border.width: 1
-        border.color: Theme.border
-        clip: true
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: 1
-            spacing: 0
-            HListView {
-                Layout.preferredWidth: 170
-                Layout.fillHeight: true
-                Layout.margins: 5
-                model: page.categories
-                spacing: 2
-                delegate: SideItem {
-                    width: 160
-                    text: modelData
-                    iconName: ""
-                    active: page.category === modelData
-                    onClicked: page.category = modelData
-                }
-            }
-            Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: Theme.border }
-            HListView {
-                id: templateList
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.margins: 5
-                model: page.shown
-                clip: true
-                spacing: 2
-                delegate: T.ItemDelegate {
-                    width: templateList.width
-                    implicitHeight: 54
-                    hoverEnabled: true
-                    onClicked: { page.selected = index; page.updateName() }
-                    onDoubleClicked: { page.selected = index; page.create() }
-                    background: Rectangle { radius: 7; color: index === page.selected ? Theme.selection : parent.hovered ? Theme.hover : "transparent" }
-                    HIconButton {
-                        visible: parent.hovered && ProjectFiles.isUserTemplate(modelData.id)
-                        anchors.right: parent.right
-                        anchors.rightMargin: 10
-                        anchors.verticalCenter: parent.verticalCenter
-                        z: 1
-                        iconName: "trash"
-                        tip: "Delete this template"
-                        onClicked: ProjectFiles.removeTemplate(modelData.id)
-                    }
-                    contentItem: Column {
-                        leftPadding: 12
-                        topPadding: 8
-                        spacing: 3
-                        Row {
-                            spacing: 8
-                            Text { text: modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize + 0.5; font.weight: Font.DemiBold; color: Theme.text }
-                            Text { visible: modelData.genre !== modelData.name; text: modelData.genre; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5; color: Theme.textDim; anchors.verticalCenter: parent.verticalCenter }
-                        }
-                        Text { text: modelData.description; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 0.5; color: Theme.textDim }
-                    }
-                }
+        spacing: 6
+        Repeater {
+            model: page.categories
+            FilterChip {
+                text: modelData
+                checked: page.category === modelData
+                onClicked: page.category = modelData
             }
         }
     }
+    CardGrid {
+        id: cards
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.leftMargin: 24
+        Layout.rightMargin: 12
+        model: page.shown
+        delegate: Item {
+            id: cell
+            width: cards.cellWidth
+            height: cards.cellHeight
+            readonly property var entry: modelData
+            SongCard {
+                id: card
+                width: parent.width - cards.gap
+                height: parent.height - cards.gap
+                source: cell.entry.id === "" ? "" : "template:" + cell.entry.id
+                title: cell.entry.name
+                detail: cell.entry.description
+                chosen: page.chosen === cell.entry.id
+                onClicked: { page.chosen = cell.entry.id; page.suggest() }
+                onDoubleClicked: page.create()
+                HIconButton {
+                    visible: card.hovered && ProjectFiles.isUserTemplate(cell.entry.id)
+                    iconName: "trash"
+                    tip: "Delete this template"
+                    onClicked: ProjectFiles.removeTemplate(cell.entry.id)
+                }
+                Tip { text: card.title + "\n" + card.detail; on: card.hovered && !card.down }
+            }
+        }
+    }
+    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
     RowLayout {
         Layout.leftMargin: 24
         Layout.rightMargin: 24
-        Layout.bottomMargin: 18
-        Item { Layout.fillWidth: true }
+        Layout.bottomMargin: 14
+        spacing: 10
+        Text { text: "Name"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
+        HTextField { id: nameField; Layout.fillWidth: true; onTextEdited: page.named = text !== ""; onAccepted: page.create() }
         HButton { text: "Cancel"; onClicked: page.cancel() }
         HButton { text: "Create"; primary: true; onClicked: page.create() }
     }

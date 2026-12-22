@@ -207,6 +207,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
 - [x] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
 
+## Chapter 12 — Echoes and clouds (taken by `feat/mixing-tools`)
+
+- [ ] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
+- [ ] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
+
 ## Later
 
 
@@ -230,9 +235,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 4 — Drums made from scratch (`feat/sound-tools`)
 
-- [~] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
-- [ ] Presets by style; the drum is drawn above its knobs
-- [ ] An open hi-hat stops when it is hit again; a kick is played in key
+- [x] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
+- [x] Presets by style; the drum is drawn above its knobs
+- [x] An open hi-hat stops when it is hit again; a kick is played in key
 
 # Movement and control — the `feat/modulation` branch
 
@@ -322,6 +327,19 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Several tracks recorded at once, each from its own input of the sound card, alone or in stereo
 - [x] Every input of the sound card is used as it is (from the third one they were mixed together)
 
+## Chapter 16 — The same song, the same file
+
+- [x] The same song always gives the same export
+
+## Chapter 17 — Songs from other studios (taken by `feat/modulation`)
+
+Two plugins, turned off by default. Made by looking at files and at public documentation of the
+formats; no code, sound or preset of other software.
+
+- [ ] FL Studio projects (.flp): import and export
+- [ ] Ableton Live sets (.als): import and export
+- [ ] What could not be taken over is always said
+
 # Words and songwriting — the `feat/lyrics` branch
 
 ## Chapter 1 — The words of the song
@@ -341,8 +359,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 3 — Words and melody
 
 - [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
-- [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
-- [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML
+- [x] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
+- [x] Words under the notes in the Score, one syllable for each note, and in MusicXML
+
+## Chapter 4 — A sheet to play from
+
+- [x] The chords of the song over the words, found in what its tracks play, at the syllable where they change
+- [x] Print the words (PDF), with or without their chords; a capo for guitarists
+- [x] ChordPro files, for the applications of musicians
 
 # Halfstar account — the `feat/halfstar-account` branch
 
@@ -350,6 +374,25 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
 - [ ] What the account is for, later: to be decided
+
+# Chords of a song — the `feat/lyrics` branch
+
+- [x] Chords tab (a plugin): the chords of the section, one card for each, read from the notes of the track
+- [x] The chords of the key and those that surprise, with the ones that follow well; a click hears and writes them
+- [x] Voicings that move as little as possible from one chord to the next, rhythms, bass note
+- [x] Ready-made progressions by mood
+- [x] `--selftest-chords`, run by CI
+
+
+# VST2 plugins — the `feat/vst2` branch
+
+- [x] Instruments and effects in the older format, through a free description of its interface (Steinberg's SDK cannot be given away any more)
+- [x] The same as VST3 ones: list, window, automation, latency, sidechain, settings in the project
+- [x] Files with many plugins inside (shells); 32-bit files say why they cannot be used
+- [x] A plugin that crashes while it is looked at is left out next time; others are only opened once
+- [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
+- [ ] Programs of a VST2 plugin in the list of presets
+- [ ] The other outputs of drum machines on tracks of their own (VST3 too)
 
 # Bug hunt — the `fix/bug-hunt` branch
 
@@ -363,6 +406,12 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [x] Projects: renaming, duplicating, damaged files, saving while the song plays
 - [x] A title bar that fits in a narrow window
 
+## Chapter 2 — The welcome screen (`feat/welcome`)
+
+- [x] Pictures of the songs on projects and templates
+- [x] Templates on the first page, the last ones used first; projects pinned at the top; cards or list
+- [ ] Listen to a template before choosing it
+
 ## Next
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed
@@ -370,3 +419,28 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [ ] The sound card that is unplugged
 - [ ] The thread sanitizer
 - [ ] Review of the Arrangement, the Sequencer and the Mixer
+
+# Notes that play themselves — the `feat/note-effects` branch
+
+## Chapter 1 — Note effects
+
+Effects that change the notes before the instrument hears them, while the song plays. The notes of
+the clip stay as they were written.
+
+- [x] A chain of note effects on every instrument track, saved with the project, undone, shared in sessions
+- [x] Any plugin can add one; their settings are automated and moved by LFOs, macros and controllers like the others
+- [x] Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize, Key range
+- [x] Heard while playing a keyboard, in exports, in frozen tracks and in the Live tab
+- [x] Write what they play into the clip
+- [x] `--selftest-notefx`, run by CI
+
+## Chapter 2 — Meters
+
+- [x] Meters tab (a plugin): what a track or the master looks like, next to the other tabs
+- [x] Stereo image and correlation: is it wide, does it survive in mono
+- [x] Oscilloscope that stays in time with the song, to see a kick and its 808
+- [x] Spectrogram: what happened in the last seconds, from bass to treble
+
+## Chapter 3 — Recording in the middle of a song
+
+- [ ] Punch in and out: only a part of the song is recorded again

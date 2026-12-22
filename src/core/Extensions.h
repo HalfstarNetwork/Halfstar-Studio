@@ -6,6 +6,7 @@
 // monolithic build, and is started only when its plugin is enabled in the
 // Plugins window. The core never calls module code directly: it only reads
 // what modules registered here.
+#include "NoteEffects.h"
 #include "PluginOptions.h"
 #include "Project.h"
 
@@ -126,11 +127,18 @@ struct PluginView {
     QString id {};       // when a plugin has several tabs
 };
 
+// A piece of a word, as it is sung: "ci-" and "ty"
+struct Syllable {
+    QString text;
+    bool goesOn = false;        // the word is not finished
+};
+
 class Extensions {
 public:
     static Extensions& get();
 
     QList<NoteTool> noteTools;
+    std::vector<NoteEffectType> noteEffects;    // in menu order
     QList<ChordShape> chordShapes;
     QList<PatternGenerator> generators;
     QList<Groove> grooves;
@@ -142,6 +150,8 @@ public:
     QList<PluginView> views;
     // Colours shown next to the name of a track (who is working on it)
     std::function<QList<QColor>(int track)> trackMarks;
+    // How the words of a line are cut to be sung, one piece for each note (Lyrics). The project is locked by the caller
+    std::function<std::vector<Syllable>(const Project& p, const QString& line)> syllables;
     std::vector<std::unique_ptr<ShareTarget>> shareTargets;
 
     const AudioEncoder* encoder(const QString& id) const;

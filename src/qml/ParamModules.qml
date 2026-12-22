@@ -86,7 +86,7 @@ HFlickable {
         HCheckBox {
             width: 96
             text: view.shortName(p)
-            tip: view.shortName(p) + "\n" + Params.help(p.name, p.group)
+            tip: view.shortName(p) + "\n" + p.help
             checked: Params.revision >= 0 && Params.value(p.id) >= 0.5
             onToggled: Params.setValue(p.id, checked ? 1 : 0)
         }
@@ -102,7 +102,7 @@ HFlickable {
             Text { text: source.label; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
             HComboBox {
                 implicitWidth: 130
-                tip: source.label + "\n" + Params.help(p.name, p.group)
+                tip: source.label + "\n" + p.help
                 model: source.tracks
                 textRole: "name"
                 currentIndex: {
@@ -120,7 +120,7 @@ HFlickable {
             Text { text: view.shortName(p); font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim }
             HComboBox {
                 implicitWidth: 130
-                tip: view.shortName(p) + "\n" + Params.help(p.name, p.group)
+                tip: view.shortName(p) + "\n" + p.help
                 model: p.choices
                 currentIndex: Params.revision >= 0 ? Math.round(Params.value(p.id)) : 0
                 onActivated: (i) => Params.setValue(p.id, i)

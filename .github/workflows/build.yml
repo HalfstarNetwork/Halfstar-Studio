@@ -81,7 +81,7 @@ jobs:
       - name: Online features and stress self-tests
         shell: pwsh
         run: |
-          foreach ($test in @("--selftest-bugs", "--selftest-engine", "--selftest-editors", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-lyrics", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
+          foreach ($test in @("--selftest-bugs", "--selftest-engine", "--selftest-editors", "--selftest-notefx", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-lyrics", "--selftest-chords", "--selftest-vst2", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
             $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList $test `
                                -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
             $null = $p.Handle       # or the exit code is not known afterwards
@@ -214,6 +214,9 @@ jobs:
 
       - name: Modulation self-test (macros, LFOs, MIDI controllers)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-modulation
+
+      - name: Note effects self-test (arpeggiator, chords, echoes)
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-notefx
 
       - name: Editors self-test (mouse gestures)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-editors

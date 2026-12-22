@@ -18,6 +18,7 @@ struct Options {
     StaffChoice staves = StaffChoice::Auto;
     bool chords = false;                // their names above the music
     bool sections = true;               // the markers of the Arrangement, above it too
+    int words = 0;                      // the track that sings the lyrics of the project, 0: they are not written
 };
 
 // The note of the project behind a head: a place in the pattern of a clip
@@ -67,6 +68,8 @@ struct Staff { Clef clef = Clef::Treble; std::vector<Bar> bars; };
 struct Part { int track = 0; QString name; std::vector<Staff> staves; };
 
 struct Label { int tick; QString text; };
+// What is sung on a note. until: where the last note on the same syllable begins
+struct Word { int tick = 0; QString text; bool goesOn = false; int until = 0; };
 
 struct Score {
     int start = 0;          // tick of the project where it begins
@@ -78,6 +81,8 @@ struct Score {
     bool swing = false;
     std::vector<Part> parts;
     std::vector<Label> chords, sections;
+    int singer = -1;        // the part whose first staff has the words under it
+    std::vector<Word> words;
 };
 
 // What tracks play between two bars. The project is locked by the caller

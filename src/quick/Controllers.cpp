@@ -3,6 +3,7 @@
 #include "audio/Sample.h"
 #include "core/Gestures.h"
 #include "core/Modulation.h"
+#include "core/NoteEffects.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
 #include "core/Chains.h"
@@ -42,7 +43,8 @@ static QVariantList describe(const std::vector<ParamInfo>& infos, const QString&
         const QString kind = p.kind == ParamKind::Bool ? QStringLiteral("toggle")
                            : p.kind == ParamKind::Choice ? QStringLiteral("choice") : p.unit == QStringLiteral("track") ? QStringLiteral("track") : QStringLiteral("knob");
         out << QVariantMap{ { "id", prefix + QString::number(i) }, { "name", p.name }, { "kind", kind },
-                            { "choices", p.choices }, { "group", p.group.isEmpty() ? QStringLiteral("Settings") : p.group } };
+                            { "choices", p.choices }, { "group", p.group.isEmpty() ? QStringLiteral("Settings") : p.group },
+                            { "help", p.help.isEmpty() ? paramHelp(p.name, p.group) : p.help } };
     }
     return out;
 }
@@ -72,6 +74,7 @@ QVariantList ParamBridge::instrumentParams(int type, const QString& prefix) cons
     return describe(halfstar::instrumentParams(InstrumentType(type)), prefix);
 }
 
+QVariantList ParamBridge::noteEffectParams(const QString& type, const QString& prefix) const { return describe(notefx::paramsOf(type), prefix); }
 QVariantList ParamBridge::lfoParams(const QString& prefix) const { return describe(modulation::lfoParams(), prefix); }
 
 QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
@@ -129,12 +132,16 @@ void ParamBridge::setValue(const QString& id, double v, bool commit) {
     if (commit) App::get().commit(QStringLiteral("Adjust %1").arg(name));
 }
 
-// The parameter vector behind a prefix: "fx/<track>/<uid>/" or "tr/<track>/p/"
+// The parameter vector behind a prefix: "fx/<track>/<uid>/", "nf/<track>/<uid>/" or "tr/<track>/p/"
 static std::vector<float>* paramVector(Project& p, const QString& prefix) {
     const QStringList parts = prefix.split('/', Qt::SkipEmptyParts);
     if (parts.size() >= 3 && parts[0] == QLatin1String("fx")) {
         EffectSlot* e = p.effect(parts[1].toInt(), parts[2].toInt());
         return e ? &e->params : nullptr;
+    }
+    if (parts.size() >= 3 && parts[0] == QLatin1String("nf")) {
+        NoteSlot* s = p.noteEffect(parts[1].toInt(), parts[2].toInt());
+        return s ? &s->params : nullptr;
     }
     if (parts.size() >= 3 && parts[0] == QLatin1String("tr") && parts[2] == QLatin1String("p")) {
         Track* t = p.track(parts[1].toInt());
@@ -346,18 +353,18 @@ void MixerController::showAddEffectMenu() {
     menu.setToolTipsVisible(true);
     menu.addSeparator();
     if (m_copied.uid) menu.addAction(QStringLiteral("Paste %1").arg(titleOf(m_copied)), [this] { pasteEffect(); });
-    menu.addAction(QStringLiteral("VST3 plugin…"), [this] {
+    menu.addAction(QStringLiteral("Installed plugin (VST3, VST2)…"), [this] {
         QStringList names;
         QList<PluginDescription> fxs;
-        for (auto& d : PluginHost::scan()) if (!d.instrument) { fxs << d; names << d.name; }
+        for (auto& d : PluginHost::scan()) if (!d.instrument) { fxs << d; names << (d.format == QStringLiteral("VST3") ? d.name : d.name + QStringLiteral(" (VST2)")); }
         if (fxs.isEmpty()) {
-            QMessageBox::information(nullptr, QStringLiteral("VST3 plugins"),
-                                     PluginHost::available() ? QStringLiteral("No VST3 effect found in:\n") + PluginHost::searchPaths().join("\n")
-                                                             : QStringLiteral("VST3 support is not included in this build."));
+            QMessageBox::information(nullptr, QStringLiteral("Installed plugins"),
+                                     PluginHost::available() ? QStringLiteral("No effect found in:\n") + PluginHost::searchPaths().join("\n")
+                                                             : QStringLiteral("This build cannot load plugins."));
             return;
         }
         bool ok;
-        const QString pick = QInputDialog::getItem(nullptr, QStringLiteral("VST3 effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
+        const QString pick = QInputDialog::getItem(nullptr, QStringLiteral("Installed effect"), QStringLiteral("Plugin:"), names, 0, false, &ok);
         if (!ok) return;
         const auto& d = fxs[names.indexOf(pick)];
         addEffectItem(QStringLiteral("vst3fx:%1|%2").arg(d.path, d.name));

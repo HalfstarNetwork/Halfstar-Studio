@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Lo-fi snare",
+    "type": "Drums",
+    "values": {
+        "Drum": 1.0,
+        "Tune": -3.0,
+        "Length": 1.1,
+        "Noise": 0.4,
+        "Brightness": 0.25,
+        "Drive": 0.3,
+        "Cutoff": 4800.0,
+        "Variation": 0.4
+    }
+}
