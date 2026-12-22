@@ -73,7 +73,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [ ] FLAC export
 - [ ] Time signatures other than 4/4, tempo changes
-- [ ] Track groups that fold
+- [ ] Track groups that fold (taken by `feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
 
@@ -202,3 +202,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Pitch wheel, on every instrument; pitch bend of a track, to draw, automate or move with an LFO
 - [x] Modulation wheel: vibrato, or whatever it is linked to
 - [x] Write automation by moving the knobs while the song plays
+
+## Chapter 7 — Groups of tracks
+
+- [ ] Group tracks: they go through one bus, to mix and treat them together
+- [ ] Fold a group: its tracks are hidden in the Arrangement, the Sequencer and the Mixer, and still heard
+- [ ] A track that is dragged into a group joins it
