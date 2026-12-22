@@ -1047,7 +1047,11 @@ void AudioEngine::syncRuntime() {
     m_frozen = std::move(nowFrozen);
 
     for (auto& [id, rt] : m_instruments) rt->latency = rt->plugin ? rt->plugin->latency() : 0;
-    for (auto& [uid, rt] : m_effects) rt->latency = rt->plugin ? rt->plugin->latency() : 0;
+    for (auto& [uid, rt] : m_effects) {
+        const int late = rt->plugin ? rt->plugin->latency() : 0;
+        if (late != rt->latency) rt->part.prepare(late);
+        rt->latency = late;
+    }
     if (m_loudnessRate != m_sr) { m_loudness.prepare(m_sr); m_loudnessRate = m_sr; }
     for (auto& h : more) m_history.push_back(std::move(h));
     m_taps.merge(taps);
@@ -2026,7 +2030,9 @@ void AudioEngine::processMixer(int n) {
                 }
             } else pushExposed(*rt.plugin, rt.sentExposed, e.exposed);
             if (measured) rt.loudness.enter(L, R, n, float(m_sr), turn);
+            rt.part.enter(L, R, n, e.amount, e.part, e.split, float(m_sr));
             rt.plugin->process(L, R, n, noEvents, ti, sideL, sideR);
+            rt.part.leave(L, R, n);
             if (measured) rt.loudness.leave(L, R, n, float(m_sr));
             const float trim = e.trim == 0.f ? 1.f : dsp::dbToGain(e.trim), from = rt.trim < 0 ? trim : rt.trim;
             if (trim != 1.f || from != 1.f) for (int i = 0; i < n; ++i) { const float g = from + (trim - from) * float(i + 1) / float(n); L[i] *= g; R[i] *= g; }

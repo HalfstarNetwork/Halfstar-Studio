@@ -1,6 +1,7 @@
 // Listens to the engine with a ruler: clips made of single samples and of constant levels show
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
+#include "core/Chains.h"
 #include "core/Masking.h"
 #include "core/MixCheck.h"
 #include "core/RoughMix.h"
@@ -1294,6 +1295,107 @@ int runEngineSelfTest() {
         Project again;
         b.check(again.fromJson(p.toJson()) && again.track(id) && std::abs(again.track(id)->effects[0].trim + one) < 0.01f, "and it is saved");
         e.measureLoudness(-1);
+    }
+    // A part of an effect, and an effect on a part of the sound
+    {
+        Project& p = b.fresh();
+        AudioEngine& e = b.app.engine();
+        // The two sides are not the same; a low note and a high one
+        const QString file = b.dir.filePath(QStringLiteral("two-sides.wav"));
+        {
+            std::vector<float> l(4 * 96000), r(l.size());
+            for (size_t i = 0; i < l.size(); ++i) {
+                const double t = double(i) / RATE, low = 0.2 * std::sin(2 * M_PI * 60 * t), high = 0.1 * std::sin(2 * M_PI * 3000 * t);
+                l[i] = float(low + high);
+                r[i] = float(low - 0.4 * high);
+            }
+            SampleCache::writeWav(file, l.data(), r.data(), int(l.size()), RATE, 32);
+        }
+        const int id = b.audioTrack(p, QStringLiteral("Wide"), file, 4);
+        using Heard = std::array<std::vector<float>, 2>;
+        const auto listen = [&](int frames) {
+            Heard out;
+            std::vector<float> buf(2 * BLOCK);
+            while (int(out[0].size()) < frames) {
+                e.audioCallback(buf.data(), BLOCK);
+                for (size_t i = 0; i < size_t(BLOCK); ++i) for (size_t c = 0; c < 2; ++c) out[c].push_back(buf[2 * i + c]);
+            }
+            return out;
+        };
+        const auto with = [&](EffectType type, std::initializer_list<std::pair<const char*, float>> set, float amount, EffectPart part, bool bypass = false) {
+            {
+                auto g = p.lock();
+                EffectSlot fx;
+                fx.uid = p.newId();
+                fx.type = type;
+                const auto& infos = effectParams(type);
+                fx.params = defaultValues(infos);
+                for (const auto& [name, v] : set) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QLatin1String(name)) fx.params[i] = v;
+                fx.amount = amount;
+                fx.part = part;
+                fx.split = 500;
+                fx.bypass = bypass;
+                p.track(id)->effects = { fx };
+                ++p.structureVersion;
+            }
+            b.start();
+            Heard out = listen(RATE);
+            e.stop();
+            return out;
+        };
+        // How far from each other, after the start: `late` samples are waited for by the second
+        const auto apart = [](const Heard& x, const Heard& y, int late = 0) {
+            double most = 0;
+            for (size_t c = 0; c < 2; ++c) for (size_t i = RATE / 4; i + size_t(late) < x[c].size(); ++i) most = std::max(most, double(std::abs(x[c][i] - y[c][i + size_t(late)])));
+            return most;
+        };
+        const auto strength = [](const std::vector<float>& x, double hz) {
+            double re = 0, im = 0;
+            for (size_t i = RATE / 2; i < size_t(RATE); ++i) { re += x[i] * std::cos(2 * M_PI * hz * double(i) / RATE); im += x[i] * std::sin(2 * M_PI * hz * double(i) / RATE); }
+            return std::hypot(re, im) / (RATE / 4);
+        };
+        const Heard bare = with(EffectType::Saturation, {}, 1, EffectPart::All, true);
+        const Heard full = with(EffectType::Saturation, { { "Drive", 0.8f } }, 1, EffectPart::All);
+        const Heard half = with(EffectType::Saturation, { { "Drive", 0.8f } }, 0.5f, EffectPart::All);
+        Heard middle = bare;
+        for (size_t c = 0; c < 2; ++c) for (size_t i = 0; i < middle[c].size(); ++i) middle[c][i] = (bare[c][i] + full[c][i]) / 2;
+        b.check(apart(bare, with(EffectType::Saturation, { { "Drive", 0.8f } }, 0, EffectPart::All)) < 1e-6 && apart(bare, full) > 0.05 && apart(half, middle) < 1e-5, "the amount of an effect goes from the bare sound to the effect alone");
+        // One that looks ahead: the bare part waits for it
+        const auto limiter = std::initializer_list<std::pair<const char*, float>> { { "Ceiling", 0 } };
+        const Heard late = with(EffectType::Limiter, limiter, 1, EffectPart::All);
+        double comb = 0;
+        for (const EffectPart part : { EffectPart::All, EffectPart::Middle, EffectPart::Sides })
+            for (const float amount : { 0.f, 0.5f, 1.f }) comb = std::max(comb, apart(late, with(EffectType::Limiter, limiter, amount, part)));
+        b.check(comb < 1e-5, "the sound beside an effect that looks ahead waits for it");
+        const auto quiet = std::initializer_list<std::pair<const char*, float>> { { "Low", -18 }, { "Mid", -18 }, { "Mid freq", 3000 }, { "High", -18 } };
+        const Heard sides = with(EffectType::EQ, quiet, 1, EffectPart::Sides), lows = with(EffectType::EQ, quiet, 1, EffectPart::Low), highs = with(EffectType::EQ, quiet, 1, EffectPart::High);
+        const auto wide = [&](const Heard& x) { return std::abs(strength(x[0], 3000) - strength(x[1], 3000)); };      // 0.1 and 0.04 with opposite signs
+        const double middleLeft = (0.1 - 0.04) / 2;
+        b.check(std::abs(strength(sides[0], 60) - 0.2) < 0.003 && std::abs(strength(sides[0], 3000) - middleLeft) < 0.02 && wide(sides) < wide(bare), "an effect on the sides leaves the middle as it is");
+        b.check(strength(lows[0], 60) < 0.08 && std::abs(strength(lows[0], 3000) - 0.1) < 0.003, "an effect on the low notes leaves the high ones as they are");
+        b.check(strength(highs[0], 3000) < 0.04 && std::abs(strength(highs[0], 60) - 0.2) < 0.003, "and the other way round");
+        // Changed while it plays: no click. Moved by automation, saved, and copied
+        with(EffectType::Limiter, limiter, 1, EffectPart::All);
+        const int uid = p.track(id)->effects[0].uid;
+        b.start();
+        listen(RATE / 2);
+        double click = 0;
+        for (const EffectPart part : { EffectPart::Sides, EffectPart::Low, EffectPart::High, EffectPart::Middle, EffectPart::All })
+            for (const float amount : { 0.f, 1.f }) {
+                { auto g = p.lock(); p.track(id)->effects[0].part = part; p.track(id)->effects[0].amount = amount; }
+                const Heard x = listen(RATE / 10);
+                for (size_t i = 1; i < x[0].size(); ++i) click = std::max(click, double(std::abs(x[0][i] - x[0][i - 1])));
+            }
+        e.stop();
+        fprintf(stderr, "     biggest step while the part and the amount change: %.3f (the sound itself: 0.045)\n", click);
+        b.check(click < 0.1, "changed while the song plays, without a click");
+        const ParamRef amount = resolveParam(p, QStringLiteral("fx/%1/%2/amount").arg(id).arg(uid)), split = resolveParam(p, QStringLiteral("fx/%1/%2/split").arg(id).arg(uid));
+        b.check(amount.valid() && amount.info.unit == "%" && split.valid() && split.info.unit == "Hz", "they can be automated");
+        { auto g = p.lock(); auto& fx = p.track(id)->effects[0]; fx.amount = 0.3f; fx.part = EffectPart::High; fx.split = 900; }
+        Project again;
+        const auto same = [](const EffectSlot& x) { return std::abs(x.amount - 0.3f) < 1e-4f && x.part == EffectPart::High && std::abs(x.split - 900) < 0.1f; };
+        const auto chain = chains::fromJson(chains::toJson(p.track(id)->effects, QStringLiteral("x")), nullptr);
+        b.check(again.fromJson(p.toJson()) && same(again.track(id)->effects[0]) && chain.size() == 1 && same(chain[0]), "and are saved, with the song and in a chain");
     }
     // One track covers another: it is seen, and room is made
     {

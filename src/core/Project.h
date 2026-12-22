@@ -75,11 +75,17 @@ struct Note {
     bool operator==(const Note&) const = default;
 };
 
+// What an effect works on: the rest of the sound goes beside it, untouched
+enum class EffectPart { All, Middle, Sides, Low, High };
+
 struct EffectSlot {
     int uid = 0;
     EffectType type = EffectType::EQ;
     bool bypass = false;
     float trim = 0.f;           // decibels after the effect: as loud as without it (0: as it comes)
+    float amount = 1.f;         // 0: the sound without it, 1: only the effect ("fx/<track>/<uid>/amount")
+    EffectPart part = EffectPart::All;
+    float split = 200.f;        // Hz, where Low and High meet ("fx/<track>/<uid>/split")
     std::vector<float> params;
     std::vector<float> other;   // settings to compare with (A/B), empty: none yet
     bool onB = false;           // which of the two `params` holds
@@ -439,7 +445,8 @@ private:
 };
 
 // --- Generic parameter access by text id (automation, knobs) ---
-// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/send/<bus>", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
+// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/send/<bus>", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>",
+// "fx/<trackId>/<uid>/amount", "fx/<trackId>/<uid>/split"
 // (track id 0 = master), "nf/<trackId>/<uid>/<n>" (note effect), "macro/0/<n>", "lfo/0/<id>/<n>".
 // VST3 plugins from elsewhere: "tr/<id>/v/<id given by the plugin>", "fx/<trackId>/<uid>/v/<...>"
 struct ParamRef {
@@ -454,5 +461,7 @@ ParamRef resolveParam(Project& p, const QString& id);
 ParamInfo volumeInfo();
 ParamInfo panInfo();
 ParamInfo bendInfo();
+ParamInfo amountInfo();     // of any effect
+ParamInfo splitInfo();
 
 } // namespace halfstar

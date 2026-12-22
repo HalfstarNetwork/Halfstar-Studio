@@ -1509,12 +1509,14 @@ void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
         }
         for (auto& e : t->effects) {
             if (e.type == EffectType::Vst3) {
-                if (e.exposed.empty()) continue;    // the ones that have a knob in the Mixer
-                auto* fx = m.addMenu(e.pluginName);
+                auto* fx = m.addMenu(e.pluginName);     // those that have a knob in the Mixer
+                add(fx, QStringLiteral("fx/%1/%2/amount").arg(trackId).arg(e.uid));
                 for (const auto& p : e.exposed) add(fx, QStringLiteral("fx/%1/%2/v/%3").arg(trackId).arg(e.uid).arg(p.id));
                 continue;
             }
             auto* fx = m.addMenu(effectName(e.type));
+            add(fx, QStringLiteral("fx/%1/%2/amount").arg(trackId).arg(e.uid));
+            if (e.part >= EffectPart::Low) add(fx, QStringLiteral("fx/%1/%2/split").arg(trackId).arg(e.uid));
             for (size_t i = 0; i < effectParams(e.type).size(); ++i) add(fx, QStringLiteral("fx/%1/%2/%3").arg(trackId).arg(e.uid).arg(i));
         }
     }

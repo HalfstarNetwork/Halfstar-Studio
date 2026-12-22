@@ -503,6 +503,9 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects, const QS
         if (isDynamic(e.type)) f["native"] = nativeProvides(e.type); // run-time type: stored by feature
         f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
         if (e.trim != 0.f) f["trim"] = double(e.trim);
+        if (e.amount != 1.f) f["amount"] = double(e.amount);
+        if (e.part != EffectPart::All) f["part"] = int(e.part);
+        if (e.split != splitInfo().def) f["split"] = double(e.split);
         if (!e.other.empty()) { f["other"] = floatsToJson(e.other); f["onB"] = e.onB; }
         if (!e.file.isEmpty()) f["file"] = relPath(e.file, baseDir);
         if (!e.pluginPath.isEmpty()) {
@@ -525,6 +528,9 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a, const QStrin
                                       : EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
         e.bypass = f["bypass"].toBool();
         e.trim = std::clamp(float(f["trim"].toDouble()), -36.f, 36.f);
+        e.amount = std::clamp(float(f["amount"].toDouble(1)), 0.f, 1.f);
+        e.part = EffectPart(std::clamp(f["part"].toInt(), 0, int(EffectPart::High)));
+        e.split = std::clamp(float(f["split"].toDouble(double(splitInfo().def))), splitInfo().min, splitInfo().max);
         e.file = absPath(f["file"].toString(), baseDir);
         e.params = floatsFromJson(f["params"], effectParams(e.type));
         if (f.contains("other")) { e.other = floatsFromJson(f["other"], effectParams(e.type)); e.onB = f["onB"].toBool(); }
@@ -1260,6 +1266,17 @@ ParamInfo sendInfo(const QString& bus) {
     return p;
 }
 
+ParamInfo amountInfo() {
+    ParamInfo p; p.name = QStringLiteral("Amount"); p.min = 0; p.max = 1; p.def = 1; p.unit = "%";
+    p.help = QStringLiteral("How much of the effect is heard. At 0 the sound is as it was before it, at 100% only the effect is heard. Works with every effect, VST included");
+    return p;
+}
+ParamInfo splitInfo() {
+    ParamInfo p; p.name = QStringLiteral("Split"); p.min = 40; p.max = 12000; p.def = 200; p.unit = "Hz"; p.kind = ParamKind::Log;
+    p.help = QStringLiteral("Where the low notes end and the high ones begin. Only one of the two goes through the effect");
+    return p;
+}
+
 ParamInfo panInfo() {
     ParamInfo p; p.name = QStringLiteral("Pan"); p.min = -1; p.max = 1; p.def = 0; p.unit = "%";
     return p;
@@ -1304,6 +1321,12 @@ ParamRef resolveParam(Project& p, const QString& id) {
         const int tid = parts[1].toInt();
         EffectSlot* e = p.effect(tid, parts[2].toInt());
         if (!e) return r;
+        if (const bool amount = parts[3] == "amount"; amount || parts[3] == "split") {
+            r.value = amount ? &e->amount : &e->split;
+            r.info = amount ? amountInfo() : splitInfo();
+            r.label = p.track(tid)->name + " · " + (e->type == EffectType::Vst3 ? e->pluginName : effectName(e->type)) + " · " + r.info.name;
+            return r;
+        }
         int n = parts[3].toInt();
         const auto& infos = effectParams(e->type);
         if (n < 0 || n >= int(infos.size()) || n >= int(e->params.size())) return r;
