@@ -1,4 +1,4 @@
-// Export: WAV, MP3 and stems of the whole song
+// Export: WAV, FLAC, MP3 and stems of the whole song
 import QtQuick
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
@@ -51,6 +51,12 @@ HDialog {
             HCheckBox { id: wav; text: "WAV (studio quality)"; tip: "WAV\nThe full quality, for distribution and mastering"; checked: true }
             HComboBox { id: bits; enabled: wav.checked; implicitWidth: 140; model: ["24-bit", "16-bit", "32-bit float"] }
         }
+        Item { visible: exp.flacAvailable; implicitWidth: 1 }
+        RowLayout {
+            visible: exp.flacAvailable
+            HCheckBox { id: flac; text: "FLAC (studio quality, lighter)"; tip: "FLAC\nExactly the quality of WAV in about half the size. To keep, to send, and for the stores that take it" }
+            HComboBox { id: flacBits; enabled: flac.checked; implicitWidth: 140; model: ["24-bit", "16-bit"] }
+        }
         Item { implicitWidth: 1 }
         RowLayout {
             HCheckBox {
@@ -68,7 +74,7 @@ HDialog {
             id: level
             readonly property var values: [0, -14, -9, 1]
             Layout.fillWidth: true
-            enabled: wav.checked || mp3.checked
+            enabled: wav.checked || flac.checked || mp3.checked
             model: ["As mixed", "Streaming · −14 LUFS (Spotify, YouTube…)", "Loud · −9 LUFS (clubs, beats)", "As loud as its peaks allow (−1 dB)"]
             tip: "Level\nThe file is raised or lowered as a whole, never compressed, and its peaks stay under −1 dB. Stems keep the level of the mix"
         }
@@ -124,7 +130,7 @@ HDialog {
             text: exp.busy ? "Exporting… " + Math.round(exp.progress * 100) + " %" : "Export"
             onClicked: {
                 dlg.error = exp.run(nameField.text, wav.checked, [24, 16, 32][bits.currentIndex],
-                                    mp3.checked, [320, 256, 192][kbps.currentIndex], stems.checked,
+                                    flac.checked, [24, 16][flacBits.currentIndex], mp3.checked, [320, 256, 192][kbps.currentIndex], stems.checked,
                                     part.currentIndex, level.values[level.currentIndex])
                 dlg.done = dlg.error === ""
             }

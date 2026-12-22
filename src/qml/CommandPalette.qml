@@ -47,7 +47,7 @@ T.Popup {
         add("Save as a template…", "Project", "", () => ProjectFiles.saveAsTemplate())
         add("Find missing sounds…", "Project", "", () => Studio.dialogRequested("missingSounds"))
         add("Versions…", "Project", "", () => Studio.showVersions())
-        add("Export (WAV / MP3 / stems)…", "Project", Shortcuts.keys.export, () => Studio.showExport())
+        add("Export (WAV / FLAC / MP3 / stems)…", "Project", Shortcuts.keys.export, () => Studio.showExport())
         add("Undo", "Edit", Shortcuts.keys.undo, () => Studio.undo())
         add("Redo", "Edit", Shortcuts.keys.redo, () => Studio.redo())
         add("History…", "Edit", Shortcuts.keys.history, () => Studio.dialogRequested("history"))

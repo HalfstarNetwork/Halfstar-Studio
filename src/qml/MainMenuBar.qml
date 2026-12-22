@@ -44,7 +44,7 @@ T.MenuBar {
         T.Action { text: "Find missing sounds…"; onTriggered: Studio.dialogRequested("missingSounds") }
         T.Action { text: "Show project folder"; onTriggered: Studio.showProjectFolder("") }
         HMenuSeparator {}
-        T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: Shortcuts.keys.export; onTriggered: Studio.showExport() }
+        T.Action { text: "Export (WAV / FLAC / MP3 / stems)…"; shortcut: Shortcuts.keys.export; onTriggered: Studio.showExport() }
         T.Action { text: "Back up the project online…"; onTriggered: Studio.shareRequested("", "") }
         HMenuSeparator {}
         T.Action { text: "Quit"; onTriggered: menuBar.workspace.window.close() }

@@ -1405,6 +1405,14 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         }
     }
 
+    if (!opt.flacPath.isEmpty()) {
+        const auto* enc = Extensions::get().encoder(QStringLiteral("flac"));
+        if (!enc) {
+            if (error) *error = QStringLiteral("FLAC export needs the \"FLAC Export\" plugin (Tools › Plugins).");
+            return false;
+        }
+        if (!enc->encode(opt.flacPath, outL.data(), outR.data(), size_t(frames), int(m_sr), opt.flacBits, error)) return false;
+    }
     if (!opt.mp3Path.isEmpty()) {
         // Compressed formats come from plugins (Plugins/Tools/HalfstarMp3)
         const auto* enc = Extensions::get().encoder(QStringLiteral("mp3"));
