@@ -13,6 +13,7 @@
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -26,6 +27,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QVersionNumber>
@@ -199,8 +201,9 @@ private:
         if (!zip::extract(archive, fresh, [this](int done, int total) {
                 m_bar->setValue(1000 * done / std::max(1, total));
                 QCoreApplication::processEvents();
-                return true;
+                return isVisible() || isMinimized();        // closed: the update is for another time
             }, &err)) {
+            QDir(fresh).removeRecursively();
             fail(err);
             return;
         }
@@ -248,9 +251,18 @@ int uninstall() {
         QStringLiteral("Remove Halfstar Studio from this computer?\n\nYour projects, recordings and exports in "
                        "Music\\Halfstar Studio are kept."));
     if (r != QMessageBox::Yes) return 0;
+    // While it runs, its files cannot be deleted
+    const QString base = QCoreApplication::applicationDirPath();
+    const QStringList files = install::launcherFiles(base);
+    while (QFileInfo::exists(appDir()) && !QDir().rename(appDir(), base + QStringLiteral("/app.old"))) {
+        QDir(base + QStringLiteral("/app.old")).removeRecursively();
+        if (QDir().rename(appDir(), base + QStringLiteral("/app.old"))) break;
+        if (QMessageBox::warning(nullptr, QStringLiteral("Uninstall Halfstar Studio"), QStringLiteral("Halfstar Studio is open. Close it, then click Retry."),
+                                 QMessageBox::Retry | QMessageBox::Cancel) != QMessageBox::Retry) return 0;
+    }
     install::removeShortcuts();
     install::unregisterUninstall();
-    install::scheduleFolderRemoval(QCoreApplication::applicationDirPath());
+    install::scheduleRemoval(base, files);
     QMessageBox::information(nullptr, QStringLiteral("Halfstar Studio"), QStringLiteral("Halfstar Studio has been removed."));
     return 0;
 }
@@ -307,6 +319,30 @@ int selfTest() {
     check(!QFileInfo::exists(dir.filePath(QStringLiteral("launcher.old"))) && text(QStringLiteral("Launcher.exe")) == "new program", "the one before is deleted at the next start");
     file(QStringLiteral("app/launcher/files.txt"), "../outside.txt\tQt.dll\n");
     check(!release::renewLauncher(dir.path(), &error) && !error.isEmpty() && !QFileInfo::exists(dir.filePath(QStringLiteral("../outside.txt"))), "nothing is written outside of its folder");
+    // Uninstalling: all that is ours, nothing else
+    {
+        const QString home = dir.filePath(QStringLiteral("Chosen & 100% mine"));
+        const auto put = [&](const QString& name) { QDir().mkpath(QFileInfo(home + QLatin1Char('/') + name).absolutePath()); QFile f(home + QLatin1Char('/') + name); if (f.open(QIODevice::WriteOnly)) f.write("x"); };
+        for (const char* name : { "Qt.dll", "platforms/windows.dll", "app/Halfstar.dll", "app.old/Old.dll", "My song.txt" }) put(QLatin1String(name));
+        put(install::launcherExeName());
+        put(QStringLiteral("app/launcher/files.txt"));
+        { QFile f(home + QStringLiteral("/app/launcher/files.txt")); if (f.open(QIODevice::WriteOnly)) f.write((install::launcherExeName() + QStringLiteral("\ta\nQt.dll\tb\nplatforms/windows.dll\tc\n../outside\td\n")).toUtf8()); }
+        const QStringList files = install::launcherFiles(home);
+        check(files.size() == 3, "what the launcher is made of is known");
+        const auto left = [&] { QStringList l; QDirIterator it(home, QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories); while (it.hasNext()) l << QDir(home).relativeFilePath(it.next()); return l; };
+        install::scheduleRemoval(home, files);
+        for (int i = 0; i < 100 && left().size() > 1; ++i) QThread::msleep(100);
+        check(left() == QStringList { QStringLiteral("My song.txt") }, "uninstalling leaves the files of the user");
+        QFile::remove(home + QStringLiteral("/My song.txt"));
+        put(install::launcherExeName());
+        install::scheduleRemoval(home, { install::launcherExeName() });
+        for (int i = 0; i < 100 && QFileInfo::exists(home); ++i) QThread::msleep(100);
+        check(!QFileInfo::exists(home), "and no folder when there are none");
+        QDir().mkpath(home);
+        const bool empty = install::ownFolder(home) == home;
+        put(QStringLiteral("My song.txt"));
+        check(empty && install::ownFolder(home) == home + QStringLiteral("/Halfstar Studio"), "a folder with other files is not taken over by the installer");
+    }
     // What all of this rests on
     const QString self = QCoreApplication::applicationFilePath(), aside = self + QStringLiteral(".moved");
     check(QFile::rename(self, aside) && !QFileInfo::exists(self) && QFile::rename(aside, self), "a program that runs can be moved");

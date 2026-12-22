@@ -17,6 +17,9 @@ jobs:
   windows:
     name: Windows (MSVC)
     runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      HALFSTAR_NO_CRASH_DIALOG: "1"     # nobody is there to close it
     steps:
       - uses: actions/checkout@v4
 
@@ -78,11 +81,19 @@ jobs:
       - name: Online features and stress self-tests
         shell: pwsh
         run: |
-          foreach ($test in @("--selftest-engine", "--selftest-editors", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-lyrics", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
+          foreach ($test in @("--selftest-bugs", "--selftest-engine", "--selftest-editors", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-lyrics", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
             $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList $test `
-                               -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
+                               -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
+            $null = $p.Handle       # or the exit code is not known afterwards
+            $done = $p.WaitForExit(300000)
+            if (-not $done) { $p.Kill(); $p.WaitForExit() }
             Get-Content "$env:RUNNER_TEMP/more.txt"
-            if ($p.ExitCode -ne 0) { throw "$test failed ($($p.ExitCode))" }
+            if (-not $done) { throw "$test does not end" }
+            if ($p.ExitCode -ne 0) {
+              Get-ChildItem "$env:USERPROFILE\Music\Halfstar Studio\Crash Reports\*.txt" -ErrorAction SilentlyContinue |
+                ForEach-Object { "=== $($_.Name)"; Get-Content $_ }
+              throw "$test failed ($($p.ExitCode))"
+            }
           }
 
       - name: Composition tools self-test
@@ -194,6 +205,9 @@ jobs:
 
       - name: Project library self-test
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-projects
+
+      - name: Bugs that were fixed and must not come back
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-bugs
 
       - name: Engine self-test (timing, solo, fades, delay compensation)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-engine

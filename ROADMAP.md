@@ -349,3 +349,23 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
 - [ ] What the account is for, later: to be decided
+
+# Bug hunt — the `fix/bug-hunt` branch
+
+Every bug gets a check in `--selftest-bugs` when it can be measured.
+
+## Chapter 1 — Found by reading and by listening
+
+- [x] Notes at the end of the loop, notes that swing, clips launched at once
+- [x] Exports that nothing disturbs; the microphone after a change of settings
+- [x] VST3 plugins: windows that open again, mono, their settings after an undo or in a copy
+- [x] Projects: renaming, duplicating, damaged files, saving while the song plays
+- [x] A title bar that fits in a narrow window
+
+## Next
+
+- [x] Installer and launcher: uninstalling completely, never more than what was installed
+- [ ] Online: a full disk
+- [ ] The sound card that is unplugged
+- [ ] The thread sanitizer
+- [ ] Review of the Arrangement, the Sequencer and the Mixer

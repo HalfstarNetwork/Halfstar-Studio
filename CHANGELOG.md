@@ -107,6 +107,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Grooves and drum pads: sounds called “Open hi-hat” or “HiHat Open” were taken for closed hi-hats
+- The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
+- VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again
+- VST3 plugins in mono heard nothing; plugins are told the place in the song in samples too
+- VST3 plugins: the copy of a track, and a track or an effect that comes back with an undo, have the plugin as it was, not as it was at the last save
+- When the song looped, notes held until its end could ring over the next pass, for ever at some tempos (120 BPM at 48 kHz)
+- A note that swings ends on time
+- Live: a clip launched without a grid could lose its first note
+- A sound listened to in the Browser during an export was in the file, and the transport could cut the export
+- The microphone works again after the audio settings are changed while recording is armed, and is closed when a take ends disarmed
+- Saving no longer stops the song while the sounds are copied
+- Deleting a group keeps its tracks in the group around it
+- Renaming a project to the name of another one in the same folder opened that one; only changing capitals was refused on Windows; names that Windows does not accept are changed
+- Duplicating a project that lies among other files copied all of them
+- A damaged project, with notes or section names cut short, closed the application when it was opened
+- Sessions: when one was closed, the others could take it for a lost connection and try to come back
+- Restoring a version asks what to do with unsaved changes
+- Settings: no scroll bar over the list of pages
+- Uninstalling left the program on the disk; it now removes all of it, and never the other files of the folder that was chosen
+- Installer: a folder that holds other files gets a folder of its own for Halfstar Studio
+- Launcher: closing it while an update is installed no longer opens the application
 - Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard

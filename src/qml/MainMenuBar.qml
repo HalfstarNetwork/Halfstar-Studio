@@ -8,6 +8,17 @@ T.MenuBar {
     property var workspace
     signal homeRequested()
     signal searchRequested()
+    signal done()       // the last menu was closed
+
+    // From the button that stands for the menus in a narrow window
+    function openFirst() { if (count > 0) itemAt(0).triggered() }
+    readonly property bool busy: {
+        for (let i = 0; i < count; ++i) if (menuAt(i).visible) return true
+        return false
+    }
+    onBusyChanged: if (!busy) closing.restart()
+    // (from one menu to the next, there is none for a moment)
+    Timer { id: closing; interval: 120; onTriggered: if (!menuBar.busy) menuBar.done() }
 
     font.family: Theme.fontFamily
     font.pointSize: Theme.fontSize
