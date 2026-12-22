@@ -7,6 +7,7 @@
 #include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <thread>
 #include <algorithm>
 #include <QRegularExpression>
 #include <map>
@@ -625,9 +626,56 @@ static void linksFromJson(Project& p, const QJsonObject& o) {
     p.pruneLinks();
 }
 
-QJsonObject Project::toJson(const QString& baseDir) const {
+void ProjectMutex::letSoundPass() {
+    if (!m_wanted || m_depth != 1) return;
+    m_depth = 0;
+    m_mutex.unlock();
+    while (m_wanted) std::this_thread::yield();     // it is waking up: taking the lock again now would pass before it
+    m_mutex.lock();
+    m_depth = 1;
+}
+
+void Project::copyTo(Project& to, bool withPatterns) const {
     const auto g = lock();
     const RestingValues resting(*this);
+    static_cast<ProjectData&>(to) = *this;
+    if (withPatterns) to.patterns = patterns; else to.patterns.clear();
+    to.automated.clear();
+    to.heldParams.clear();
+}
+
+void Project::adopt(Project& other) {
+    const auto g = lock();
+    std::swap(static_cast<ProjectData&>(*this), static_cast<ProjectData&>(other));
+    patterns.swap(other.patterns);
+    automated.clear();
+    heldParams.clear();
+    fixNextId();
+    ++structureVersion;
+}
+
+QJsonObject Project::toJson(const QString& baseDir) const {
+    Project copy;
+    copyTo(copy);
+    return copy.write(baseDir);
+}
+
+QJsonObject patternToJson(const Pattern& p) {
+    QJsonObject j;
+    j["id"] = p.id; j["length"] = p.length; j["swing"] = p.swing;
+    j["notes"] = notesToJson(p.notes);
+    return j;
+}
+
+Pattern patternFromJson(const QJsonObject& j) {
+    Pattern p;
+    p.id = j["id"].toInt(); p.length = std::clamp(j["length"].toInt(TICKS_PER_BAR), TICKS_PER_STEP, MAX_TICKS);
+    p.swing = std::clamp(float(j["swing"].toDouble()), 0.f, 1.f);
+    p.notes = notesFromJson(j["notes"].toArray());
+    return p;
+}
+
+QJsonObject Project::write(const QString& baseDir) const {
     QJsonObject o;
     o["format"] = "halfstar-studio";
     o["version"] = 2;
@@ -678,12 +726,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
     o["master"] = mixerToJson(master, baseDir);
 
     QJsonArray pats;
-    for (auto& p : patterns) {
-        QJsonObject j;
-        j["id"] = p.id; j["length"] = p.length; j["swing"] = p.swing;
-        j["notes"] = notesToJson(p.notes);
-        pats.append(j);
-    }
+    for (auto& p : patterns) pats.append(patternToJson(p));
     o["patterns"] = pats;
 
     QJsonArray cls;
@@ -874,14 +917,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             tracks.push_back(t);
         }
         mixerFromJson(master, o["master"].toObject(), baseDir);
-        for (auto v : o["patterns"].toArray()) {
-            QJsonObject j = v.toObject();
-            Pattern p;
-            p.id = j["id"].toInt(); p.length = std::clamp(j["length"].toInt(TICKS_PER_BAR), TICKS_PER_STEP, MAX_TICKS);
-            p.swing = std::clamp(float(j["swing"].toDouble()), 0.f, 1.f);
-            p.notes = notesFromJson(j["notes"].toArray());
-            patterns.push_back(p);
-        }
+        for (auto v : o["patterns"].toArray()) patterns.push_back(patternFromJson(v.toObject()));
         for (auto v : o["clips"].toArray()) {
             QJsonObject j = v.toObject();
             Clip c;

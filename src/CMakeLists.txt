@@ -3,6 +3,7 @@ set(HALFSTAR_SOURCES
     core/Params.cpp
     core/Project.cpp
     core/ProjectDoc.cpp
+    core/Snapshot.cpp
     core/App.cpp
     core/CrashHandler.cpp
     core/ProjectStore.cpp

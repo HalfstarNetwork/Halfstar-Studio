@@ -932,7 +932,7 @@ void AudioEngine::captureCallback(const float* in, int frames) {
 void AudioEngine::audioCallback(float* out, int frames) {
     std::memset(out, 0, sizeof(float) * size_t(frames) * 2);
     if (m_offline) return;
-    auto g = m_project.lock();
+    auto g = m_project.lockForSound();
     if (m_offline) return;      // an export began while we waited: this block would be missing from the file
     if (m_project.structureVersion != m_syncedVersion) return; // waiting for syncRuntime()
     const auto started = std::chrono::steady_clock::now();

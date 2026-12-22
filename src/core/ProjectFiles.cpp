@@ -77,7 +77,7 @@ bool saveTemplate(const Project& p, const QString& name, QString* error) {
     const QString path = pathOf(name), folder = QFileInfo(path).absolutePath();
     if (!QDir().mkpath(folder)) { if (error) *error = QStringLiteral("Could not create the folder of the template."); return false; }
     Project copy;
-    { auto g = p.lock(); copy.fromJson(p.toJson()); }
+    p.copyTo(copy);
     copy.title = QFileInfo(path).completeBaseName();
     ProjectStore::collectSamples(copy, folder);
     return copy.save(path, error);
