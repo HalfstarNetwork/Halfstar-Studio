@@ -66,7 +66,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
 - [x] The thread sanitizer: nothing found
 - [x] Review of the community packs and the launcher
-- [~] Review of the Browser (taken by `feat/sound-tools`)
+- [x] Review of the Browser
 
 ## Chapter 9 — From notes to sound
 
@@ -264,9 +264,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 6 — A Browser that knows your sounds (`feat/sound-tools`)
 
-- [~] Your own instruments in *Browser › Instruments*, heard with a click like the others; SoundFonts are heard too
-- [ ] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
-- [ ] Favourites that come from any folder can be searched
+- [x] Your own instruments in *Browser › Instruments*, heard with a click like the others; SoundFonts are heard too
+- [x] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
+- [x] Favourites that come from any folder can be searched
 
 # Movement and control — the `feat/modulation` branch
 
@@ -490,6 +490,13 @@ the clip stay as they were written.
 
 - [x] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
 
-## Chapter 6 — Tracks to keep (taken by `feat/layers`)
+## Chapter 6 — Tracks to keep
 
-- [ ] Save a track with its instrument, its effects and its note effects, and add it to any project
+- [x] Save a track with its instrument, its effects and its note effects, and add it to any project
+
+## Chapter 7 — Recordings cut and joined (taken by `feat/audio-cuts`)
+
+- [ ] A recording that is cut in two sounds as if it was not: no hole at the cut
+- [ ] Remove the silences of a recording: one clip per phrase
+- [ ] Crossfade clips that touch or overlap
+- [ ] Join clips into one: recordings, and notes

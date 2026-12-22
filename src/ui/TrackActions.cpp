@@ -10,6 +10,8 @@
 #include "core/App.h"
 #include "core/Groups.h"
 #include "core/Layers.h"
+#include "core/ProjectFiles.h"
+#include "core/TrackFiles.h"
 #include "core/NoteEdits.h"
 #include "core/Modulation.h"
 #include "core/OwnInstruments.h"
@@ -20,12 +22,14 @@
 #include "core/Sampling.h"
 
 #include <QColorDialog>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QMap>
 #include <QMenu>
+#include <QMessageBox>
 #include <QRegularExpression>
 #include <QUrl>
 
@@ -304,6 +308,52 @@ int dropOnTrack(int trackId, const QString& item) {
     return trackId;
 }
 
+void saveTrack(int trackId) {
+    auto& a = App::get();
+    QString name;
+    { auto g = a.project().lock(); if (const Track* t = a.project().track(trackId); t && trackId != MASTER_ID) name = t->name; }
+    if (name.isEmpty()) return;
+    const QString title = QStringLiteral("Save track for other songs");
+    bool ok = false;
+    name = QInputDialog::getText(nullptr, title, QStringLiteral("The instrument, the effects and their settings, without the clips.\nFind it in any song: Add track › My tracks.\n\nName:"), QLineEdit::Normal, name, &ok).trimmed();
+    if (!ok || name.isEmpty()) return;
+    if (trackfiles::exists(name) && QMessageBox::question(nullptr, title, QStringLiteral("You already have a track called “%1”. Replace it?").arg(name)) != QMessageBox::Yes) return;
+    a.engine().storePluginStates();
+    QString error;
+    if (!trackfiles::save(a.project(), trackId, name, &error)) { QMessageBox::warning(nullptr, title, error); return; }
+    emit a.statusMessage(QStringLiteral("“%1” is saved. Find it in any song: Add track › My tracks.").arg(name));
+}
+
+int addSavedTrack(const QString& name) {
+    auto& a = App::get();
+    Project from;
+    QString error;
+    if (!trackfiles::load(name, from, &error)) { emit a.statusMessage(QStringLiteral("“%1” could not be opened: %2").arg(name, error)); return 0; }
+    const auto lost = files::missing(from);
+    int id = 0;
+    { auto g = a.project().lock(); id = trackfiles::add(a.project(), from); }
+    if (!id) return 0;
+    a.notifyChanged(true);
+    a.selectTrack(id);
+    a.commit(QStringLiteral("Add %1").arg(name));
+    if (!lost.isEmpty()) emit a.statusMessage(QStringLiteral("%1 of its sounds could not be found.").arg(lost.size()));
+    return id;
+}
+
+static void addSavedTracks(QMenu* menu) {
+    const QStringList names = trackfiles::list();
+    if (names.isEmpty()) return;
+    menu->addSeparator();
+    auto* mine = menu->addMenu(QStringLiteral("My tracks"));
+    for (const QString& n : names) mine->addAction(menuText(n), [n] { addSavedTrack(n); });
+    mine->addSeparator();
+    auto* gone = mine->addMenu(QStringLiteral("Delete"));
+    for (const QString& n : names) gone->addAction(menuText(n), [n] {
+        if (QMessageBox::question(nullptr, QStringLiteral("Delete a track"), QStringLiteral("Move “%1” to the recycle bin? Songs that use it are not changed.").arg(n)) == QMessageBox::Yes) trackfiles::trash(n);
+    });
+    mine->addAction(QStringLiteral("Show the folder"), [] { QDesktopServices::openUrl(QUrl::fromLocalFile(trackfiles::folder())); });
+}
+
 void fillAddTrackMenu(QMenu* menu) {
     menu->addAction(QStringLiteral("Sampler (drop a sound on it)"), [] { addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Sampler")); });
     menu->addAction(QStringLiteral("Drum pads (sixteen sounds on one track)"), [] { addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Drums")); });
@@ -314,6 +364,7 @@ void fillAddTrackMenu(QMenu* menu) {
     menu->addSeparator();
     menu->addAction(QStringLiteral("Audio track (recording, loops)"), [] { addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Audio")); });
     menu->addAction(QStringLiteral("Bus (shared effects, groups)"), [] { addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus")); });
+    addSavedTracks(menu);
     menu->addSeparator();
     menu->addAction(QStringLiteral("Installed instrument, VST3 or VST2… (Browser › Plugins)"), [] {
         emit App::get().statusMessage(QStringLiteral("Open the Browser's \"Plugins\" tab and double-click an instrument."));
@@ -649,6 +700,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
             own->addAction(QStringLiteral("Detailed: a note out of three, three strengths"), [trackId] { sampleInstrument(trackId, true); });
         }
         m.addAction(QStringLiteral("Duplicate track"), [trackId] { duplicateTrack(trackId); });
+        m.addAction(QStringLiteral("Save track for other songs…"), [trackId] { saveTrack(trackId); });
         int above = -1, below = -1; // track to put this one before (0 = at the end, -1 = no room)
         {
             auto g = a.project().lock();

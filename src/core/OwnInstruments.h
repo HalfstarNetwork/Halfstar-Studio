@@ -28,6 +28,7 @@ QString sample(int track, const Detail& detail, const std::function<bool(double)
 QString fromRecordings(const QStringList& files, QString* error);
 
 QString folder();                       // where they are written
+QStringList list();                     // the SFZ files that are there
 
 // A loop in a held note: where it starts, once the end was melted into it. 0: too short for one.
 // The loop ends at the end of the sound
