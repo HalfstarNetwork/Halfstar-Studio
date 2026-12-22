@@ -1,6 +1,7 @@
 // Macros, LFOs and MIDI controllers: what they do to the settings, and to the sound
 #include "ModulationSelfTest.h"
 #include "ClockFollower.h"
+#include "MachinePlayer.h"
 #include "audio/SampleAnalysis.h"
 #include "core/App.h"
 #include "core/Automation.h"
@@ -277,6 +278,62 @@ int runModulationSelfTest() {
         { auto g = p.lock(); p.removeClip(clip); p.pruneLinks(); }
         a.notifyChanged(true);
         check(!midi.usesNote(9, 36), "without its clip, the pad plays again");
+    }
+    // The notes sent to machines
+    {
+        using E = MachineEvent;
+        MachinePlayer player;
+        std::vector<MachinePlayer::Message> out;
+        // "90 60 127" for each message, with its port
+        const auto said = [&] {
+            QStringList l;
+            for (const auto& m : out) l << QStringLiteral("%1:%2 %3 %4").arg(m.port).arg(int(m.bytes[0]), 0, 16).arg(int(m.bytes[1])).arg(int(m.bytes[2]));
+            out.clear();
+            return l.join(QStringLiteral(", "));
+        };
+        player.aim({ { 1, { 7, 0 } }, { 2, { 7, 9 } } }, out);
+        player.take({ E::Off, 1, 60, 5, 0, 2.0 }, out);
+        player.take({ E::On, 1, 60, 5, 1, 1.0 }, out);
+        player.take({ E::On, 2, 36, 6, 0.5f, 1.0 }, out);
+        player.take({ E::On, 3, 40, 8, 1, 1.0 }, out);
+        player.advance(0.999, out);
+        const bool early = said().isEmpty();
+        player.advance(1.0, out);
+        const QString one = said();
+        player.advance(5, out);
+        check(early && one == QStringLiteral("7:90 60 127, 7:99 36 64") && said() == QStringLiteral("7:80 60 0"), "a machine gets each note when it is heard, on its channel");
+        // The same key again before its end
+        player.take({ E::On, 1, 60, 10, 1, 6.0 }, out);
+        player.take({ E::On, 1, 60, 11, 1, 6.5 }, out);
+        player.take({ E::Off, 1, 60, 10, 0, 6.6 }, out);
+        player.advance(6.7, out);
+        const QString again = said();
+        player.take({ E::Off, 1, 60, 11, 0, 7.0 }, out);
+        player.advance(7, out);
+        check(again == QStringLiteral("7:90 60 127, 7:80 60 0, 7:90 60 127") && said() == QStringLiteral("7:80 60 0"), "a key struck again is not cut by the end of the note before");
+        player.take({ E::On, 1, 64, 12, 0.001f, E::NOW }, out);
+        const QString hand = said();
+        player.aim({ { 1, { 8, 0 } } }, out);
+        const QString moved = said();
+        player.take({ E::On, 1, 65, 13, 1, E::NOW }, out);
+        player.take({ E::On, 1, 66, 14, 1, 9 }, out);
+        said();
+        player.take({ E::Silence }, out);
+        player.advance(20, out);
+        check(hand == QStringLiteral("7:90 64 1") && moved.contains(QStringLiteral("7:80 64 0")) && moved.contains(QStringLiteral("7:89 36 0")) && said() == QStringLiteral("8:80 65 0"), "no note stays on a machine that is changed, or when the song stops");
+        player.take({ E::Bend, 1, 0, 0, 1, E::NOW }, out);
+        player.take({ E::Bend, 1, 0, 0, 0, E::NOW }, out);
+        player.take({ E::Modulation, 1, 0, 0, 0.5f, E::NOW }, out);
+        check(said() == QStringLiteral("8:e0 127 127, 8:e0 0 64, 8:b0 1 64"), "the wheels go with them");
+        // The time of the sound, from blocks that come late: 5 ms each, one in three late by 4 ms
+        MachineFeed feed;
+        double worst = 0;
+        for (int i = 0; i < 4000; ++i) {
+            feed.tell(50 + i * 0.005 + (i % 3 ? 0 : 0.004), i * 0.005);
+            if (i > 5) worst = std::max(worst, std::abs(feed.began() - 50));
+        }
+        feed.tell(75, 20);
+        check(worst < 0.0002 && std::abs(feed.began() - 55) < 1e-9, "blocks that come late do not make the notes late, a cut in the sound does");
     }
     // The clock sent to machines, as the song gives its place: by leaps of a block
     {
