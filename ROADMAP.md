@@ -283,7 +283,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Tighten the timing of a recording: its hits, notes or syllables go to the grid, all the way or halfway
 - [x] Moments of a sound that are moved by hand, the sound is stretched between them
 
-## Chapter 13 — A voice, note by note (taken by `feat/modulation`)
+## Chapter 13 — A voice, note by note
 
-- [ ] The notes that are sung are found in a recording and shown on a keyboard
-- [ ] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
+- [x] The notes that are sung are found in a recording and shown on a keyboard
+- [x] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
