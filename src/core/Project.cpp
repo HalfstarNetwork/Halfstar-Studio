@@ -608,8 +608,6 @@ static QJsonArray notesToJson(const std::vector<Note>& notes) {
     return a;
 }
 
-static constexpr int MAX_TICKS = 1 << 26;       // nearly four days at 120 BPM: sums of several of them still fit
-
 static std::vector<Note> notesFromJson(const QJsonArray& a) {
     std::vector<Note> out;
     for (auto nv : a) {

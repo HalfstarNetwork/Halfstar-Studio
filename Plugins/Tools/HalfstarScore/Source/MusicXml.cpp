@@ -259,6 +259,16 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
         const int line = int(QStringLiteral("CDEFGAB").indexOf(step)) + 7 * (octave + 1) - 37;
         return line <= 2 ? 36 : line <= 5 ? 38 : line >= 10 ? 49 : 42;
     };
+    double divisions = 1;
+    // The next text of the file is a length: in ticks, never negative
+    const auto length = [&] {
+        const double t = x.readElementText().toDouble() * PPQ / divisions;
+        return t > 0 ? std::min(t, double(MAX_TICKS)) : 0.0;
+    };
+    const auto tempo = [&](const QXmlStreamAttributes& a) {
+        const double t = a.value("tempo").toDouble();
+        if (bpm && *bpm <= 0 && t > 0 && std::isfinite(t)) *bpm = t;
+    };
     while (!x.atEnd()) {
         if (x.readNext() != QXmlStreamReader::StartElement) continue;
         if (x.name() == QLatin1String("score-timewise")) return fail(QStringLiteral("This kind of MusicXML (timewise) is not supported."));
@@ -274,7 +284,8 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
         if (x.name() != QLatin1String("part")) continue;
         NoteTrack track;
         track.name = names[x.attributes().value("id").toString()];
-        double divisions = 1, bar = 0;
+        double bar = 0;
+        divisions = 1;
         std::map<std::pair<int, int>, size_t> held;       // key and voice of the notes a tie goes on from
         while (x.readNextStartElement()) {
             if (x.name() != QLatin1String("measure")) { x.skipCurrentElement(); continue; }
@@ -297,17 +308,17 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                 } else if (x.name() == QLatin1String("backup") || x.name() == QLatin1String("forward")) {
                     const double sign = x.name() == QLatin1String("backup") ? -1 : 1;
                     while (x.readNextStartElement()) {
-                        if (x.name() == QLatin1String("duration")) at += sign * x.readElementText().toDouble() * PPQ / divisions;
+                        if (x.name() == QLatin1String("duration")) at += sign * length();
                         else x.skipCurrentElement();
                     }
                     at = std::max(at, bar);
                     longest = std::max(longest, at);
                 } else if (x.name() == QLatin1String("sound")) {
-                    if (bpm && x.attributes().hasAttribute("tempo") && *bpm <= 0) *bpm = x.attributes().value("tempo").toDouble();
+                    tempo(x.attributes());
                     x.skipCurrentElement();
                 } else if (x.name() == QLatin1String("direction")) {
                     while (x.readNextStartElement()) {
-                        if (x.name() == QLatin1String("sound") && bpm && *bpm <= 0) *bpm = x.attributes().value("tempo").toDouble();
+                        if (x.name() == QLatin1String("sound")) tempo(x.attributes());
                         x.skipCurrentElement();
                     }
                 } else if (x.name() == QLatin1String("note")) {
@@ -324,11 +335,11 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                             unpitched = n == QLatin1String("unpitched");
                             while (x.readNextStartElement()) {
                                 if (x.name().endsWith(QLatin1String("step"))) { const QString t = x.readElementText().trimmed(); if (!t.isEmpty()) step = t[0]; }
-                                else if (x.name().endsWith(QLatin1String("octave"))) octave = x.readElementText().toInt();
-                                else if (x.name() == QLatin1String("alter")) alter = x.readElementText().toDouble();
+                                else if (x.name().endsWith(QLatin1String("octave"))) octave = std::clamp(x.readElementText().toInt(), 0, 9);
+                                else if (x.name() == QLatin1String("alter")) { const double a = x.readElementText().toDouble(); alter = std::abs(a) <= 12 ? a : 0; }
                                 else x.skipCurrentElement();
                             }
-                        } else if (n == QLatin1String("duration")) duration = x.readElementText().toDouble() * PPQ / divisions;
+                        } else if (n == QLatin1String("duration")) duration = length();
                         else if (n == QLatin1String("notations")) {
                             while (x.readNextStartElement()) {
                                 if (x.name() != QLatin1String("articulations")) { x.skipCurrentElement(); continue; }
@@ -357,13 +368,14 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                         // From one bar to the next, a note may go to another voice
                         if (tieStop && (it == held.end() || !endsHere(*it))) it = std::find_if(held.begin(), held.end(), endsHere);
                         if (tieStop && it != held.end()) {
-                            track.notes[it->second].length += int(std::lround(duration));
+                            int& l = track.notes[it->second].length;
+                            l = std::min(MAX_TICKS, l + toTicks(duration));
                         } else if (duration > 0) {
                             Note note;
-                            note.start = int(std::lround(chordStart));
-                            note.length = std::max(1, int(std::lround(duration)));
+                            note.start = toTicks(chordStart);
+                            note.length = std::max(1, toTicks(duration));
                             note.key = key;
-                            note.velocity = std::clamp(float(loud), 0.05f, 1.f);
+                            note.velocity = loud > 0.05 ? std::min(float(loud), 1.f) : 0.05f;
                             note.marks = marks;
                             track.notes.push_back(note);
                             held[{ key, voice }] = track.notes.size() - 1;
