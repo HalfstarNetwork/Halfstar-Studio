@@ -1,4 +1,5 @@
 #include "TakesItem.h"
+#include "ui/Cursors.h"
 #include "ArrangementStyle.h"
 #include "Hints.h"
 #include "audio/AudioEngine.h"
@@ -56,7 +57,7 @@ void TakesItem::refresh() {
 
 void TakesItem::tick() {
     if (!isVisible()) return;
-    const double at = App::get().engine().positionTicks();
+    const double at = App::get().engine().shownTicks();
     const double x = m_clip && at >= m_passage.from && at <= m_passage.to ? std::round(xOf(at)) : -1;
     if (x != m_head) { m_head = x; update(); }
 }
@@ -284,7 +285,7 @@ void TakesItem::hoverMoveEvent(QHoverEvent* e) {
     const QPointF at = e->position();
     const int take = m_clip ? takeAt(at.y()) : -1, joint = jointAt(at);
     if (take != m_hover) { m_hover = take; update(); }
-    setCursor(joint >= 0 ? Qt::SizeHorCursor : take >= 0 ? Qt::IBeamCursor : Qt::ArrowCursor);
+    setCursor(cursors::of(joint >= 0 ? cursors::Kind::SizeH : take >= 0 ? cursors::Kind::Band : cursors::Kind::Arrow));
     if (joint >= 0) Hints::instance()->hover(this, QStringLiteral("Joint\nDrag it to where one take leaves room for the other"), QRectF(xOf(m_passage.parts[size_t(joint)].to) - 2, row(take).top(), 4, ROW_H));
     else if (take >= 0) Hints::instance()->hover(this, QStringLiteral("Take %1\nDrag across what is good in it: that is what you hear. Click: this part. Double-click: all along. Ctrl+wheel: zoom").arg(take + 1), QRectF(0, row(take).top(), LEFT_W, ROW_H));
     else Hints::instance()->leave(this);

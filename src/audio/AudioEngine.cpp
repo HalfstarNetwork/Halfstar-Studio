@@ -1315,6 +1315,7 @@ void AudioEngine::audioCallback(float* out, int frames) {
     if (!m_syncedVersion) return;           // nothing is loaded yet
     const auto started = std::chrono::steady_clock::now();
     m_machines.tell(std::chrono::duration<double>(started.time_since_epoch()).count(), m_soundAt);
+    const double from = m_position;
     int done = 0;
     while (done < frames) {
         const int n = std::min(frames - done, MAX_BLOCK);
@@ -1327,9 +1328,38 @@ void AudioEngine::audioCallback(float* out, int frames) {
         }
         done += n;
     }
+    m_blockCount.fetch_add(1, std::memory_order_acq_rel);
+    m_blockAt = std::chrono::duration<double>(started.time_since_epoch()).count();
+    m_blockTick = from;
+    m_blockLong = frames / m_sr;
+    if (const double gone = m_position - from; gone > 0) m_blockRate = gone * m_sr / frames;        // it went around: as before
+    m_blockCount.fetch_add(1, std::memory_order_acq_rel);
     const double used = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     const float load = float(used * m_sr / std::max(1, frames));
     m_cpuLoad = m_cpuLoad.load() + (load - m_cpuLoad.load()) * 0.08f;
+}
+
+double AudioEngine::shownTicks() {
+    const double at = m_position;
+    if (!m_playing || m_offline) { m_glide = -1; return at; }
+    double began = 0, tick = 0, rate = 0, length = 0;
+    for (int tries = 0; tries < 4; ++tries) {
+        const unsigned count = m_blockCount.load(std::memory_order_acquire);
+        began = m_blockAt; tick = m_blockTick; rate = m_blockRate; length = m_blockLong;
+        if (!(count & 1) && count == m_blockCount.load(std::memory_order_acquire)) break;
+    }
+    const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (rate <= 0) return at;
+    // Blocks do not come exactly on time: the head goes on at its own pace, and is only led to theirs
+    double where = tick + rate * std::clamp(now - began, 0.0, length * 2);
+    if (const int start = m_project.loopStart, end = m_project.loopEnd; m_project.looping && !m_liveOn && end > start && tick < end && where >= end) where = start + std::fmod(where - end, double(end - start));
+    if (m_glide >= 0) {
+        const double passed = std::clamp(now - m_glideAt, 0.0, 0.25), guess = m_glide + rate * passed, away = where - guess;
+        if (std::abs(away) < rate * 0.1) where = guess + away * (1 - std::exp(-passed / 0.12));
+    }
+    m_glide = where;
+    m_glideAt = now;
+    return where;
 }
 
 void AudioEngine::setClock() {
