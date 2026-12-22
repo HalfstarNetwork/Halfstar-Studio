@@ -1,4 +1,5 @@
 #include "Studio.h"
+#include "vst/PluginGuard.h"
 #include "core/Gestures.h"
 #include "core/App.h"
 #include "core/Extensions.h"
@@ -10,6 +11,7 @@
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
 
+#include <QPushButton>
 #include <QAccessible>
 #include <QApplication>
 #include <QWindow>
@@ -89,6 +91,22 @@ Studio::Studio(QObject* parent) : QObject(parent) {
         emit transportChanged();
     });
     connect(&a.engine(), &AudioEngine::outputBack, this, [this](const QString& name) { setStatus(QStringLiteral("Playing on “%1”.").arg(name)); });
+    connect(&a.engine(), &AudioEngine::pluginsHeld, this, [this](const QStringList& names) {
+        if (automation() || m_asking) return;
+        m_asking = true;
+        const QString all = names.join(QStringLiteral(", "));
+        QMessageBox box(QMessageBox::Question, QStringLiteral("A plugin was left closed"),
+                        QStringLiteral("Halfstar Studio stopped the last time that %1 was opened, so it was left closed.\n\nYour song is safe: its tracks and the settings of the plugin are kept, and it is only silent. If it needs a licence, open it once in its own application before you try again.").arg(all),
+                        QMessageBox::NoButton, dialogParent());
+        const auto* again = box.addButton(QStringLiteral("Try to open it"), QMessageBox::AcceptRole);
+        box.setDefaultButton(box.addButton(QStringLiteral("Leave it closed"), QMessageBox::RejectRole));
+        box.exec();
+        m_asking = false;
+        if (box.clickedButton() != again) return;
+        guard::release();
+        App::get().engine().retryPlugins();
+        emit App::get().projectChanged();
+    });
     connect(&a.engine(), &AudioEngine::recordingFailed, this, [this](const QString& why) { setStatus(QStringLiteral("The recording could not be written: %1").arg(why), 0); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
     connect(&a, &App::controlRequested, this, [this] { emit panelRequested(QStringLiteral("control")); });

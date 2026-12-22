@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarIdeas",
+    "FriendlyName": "Ideas",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Keep a few bars that you like, with their tracks, instruments and effects, and bring them into any other song, in its key and at its tempo.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "star",
+    "Provides": [
+        "tool:ideas"
+    ]
+}

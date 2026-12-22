@@ -25,6 +25,7 @@ T.AbstractButton {
     background: Rectangle {
         radius: Looks.glass ? height / 2 : 7
         GlassSheen { visible: Looks.glass && (control.filled || control.checked) }
+        ReliefSheen { visible: Looks.relief && (control.filled || control.checked); pressed: control.down || (control.checked && !control.filled) }
         color: control.checked ? Theme.accentSoft
              : control.down ? Theme.controlHover
              : control.hovered ? (control.filled ? Theme.controlHover : Theme.hover)

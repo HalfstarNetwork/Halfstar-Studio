@@ -15,6 +15,7 @@ T.Button {
     font.family: Theme.fontFamily
     font.pointSize: Theme.fontSize
     hoverEnabled: true
+    opacity: enabled || !primary ? 1 : 0.45        // what cannot be done yet does not call for a click
     focusPolicy: Qt.TabFocus
 
     contentItem: Item {
@@ -42,6 +43,7 @@ T.Button {
     background: Rectangle {
         radius: Looks.glass ? height / 2 : 7
         GlassSheen { visible: Looks.glass && !control.flat }
+        ReliefSheen { visible: Looks.relief && !control.flat; pressed: control.down || control.checked }
         color: control.primary ? (control.down ? Qt.darker(Theme.accent, 1.12) : control.hovered ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
              : control.flat ? (control.down ? Theme.controlHover : control.hovered ? Theme.hover : "transparent")
              : control.checked ? Theme.accentSoft

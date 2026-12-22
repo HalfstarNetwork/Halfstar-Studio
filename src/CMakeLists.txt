@@ -42,6 +42,8 @@ set(HALFSTAR_SOURCES
     tests/FeelSelfTest.cpp
     tests/TransitionSelfTest.cpp
     tests/VariationSelfTest.cpp
+    tests/KeyChangeSelfTest.cpp
+    tests/IdeaSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp
@@ -103,11 +105,13 @@ set(HALFSTAR_SOURCES
     audio/Workers.cpp
     vst/PluginHost.cpp
     vst/PluginScanner.cpp
+    vst/PluginGuard.cpp
     vst/Vst2Host.cpp
     vst/EditorWindow.cpp
     tests/Vst2SelfTest.cpp
     ui/Theme.cpp
     ui/Icons.cpp
+    ui/AnalogIcons.cpp
     ui/PluginIcons.cpp
     ui/PluginLook.cpp
     ui/TrackActions.cpp
