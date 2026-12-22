@@ -71,6 +71,9 @@ class Studio : public QObject {
     Q_PROPERTY(bool looping READ looping NOTIFY transportChanged)
     Q_PROPERTY(bool metronome READ metronome NOTIFY transportChanged)
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
+    // Only the loop section is recorded, after some bars of the song
+    Q_PROPERTY(bool punch READ punch WRITE setPunch NOTIFY transportChanged)
+    Q_PROPERTY(int punchBars READ punchBars WRITE setPunchBars NOTIFY transportChanged)
     Q_PROPERTY(bool monitoring READ monitoring WRITE setMonitoring NOTIFY transportChanged)     // the singer hears the microphone
     Q_PROPERTY(bool hasInput READ hasInput NOTIFY transportChanged)
     Q_PROPERTY(double inputLevel READ inputLevel NOTIFY tick)       // 0..1, of the microphone
@@ -103,6 +106,10 @@ public:
     bool looping() const;
     bool metronome() const;
     bool recordArmed() const;
+    bool punch() const;
+    void setPunch(bool on);
+    int punchBars() const;
+    void setPunchBars(int bars);
     bool monitoring() const;
     void setMonitoring(bool on);
     bool hasInput() const;

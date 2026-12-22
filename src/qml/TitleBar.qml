@@ -148,9 +148,22 @@ Rectangle {
             HIconButton {
                 id: recordButton
                 filled: true; implicitWidth: 36; checkable: true; checked: Studio.recordArmed
-                tip: Shortcuts.withKey("Record", Shortcuts.keys.record) + "\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument"
-                contentItem: Item { Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
+                tip: Shortcuts.withKey("Record", Shortcuts.keys.record) + "\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument. Right-click: record only the loop section again"
+                contentItem: Item {
+                    Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text }
+                    // between two bars: only the loop section
+                    Repeater { model: Studio.punch ? [-9, 7] : []; Rectangle { x: parent.width / 2 + modelData; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 14; radius: 1; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
+                }
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
+                MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: recordMenu.popup(recordButton, 0, recordButton.height + 10) }
+                HMenu {
+                    id: recordMenu
+                    T.Action { text: "Record only the loop section"; checkable: true; checked: Studio.punch; onTriggered: Studio.punch = !Studio.punch }
+                    HMenuSeparator {}
+                    T.Action { text: "Hear 1 bar before"; enabled: Studio.punch; checkable: true; checked: Studio.punchBars === 1; onTriggered: Studio.punchBars = 1 }
+                    T.Action { text: "Hear 2 bars before"; enabled: Studio.punch; checkable: true; checked: Studio.punchBars === 2; onTriggered: Studio.punchBars = 2 }
+                    T.Action { text: "Hear 4 bars before"; enabled: Studio.punch; checkable: true; checked: Studio.punchBars === 4; onTriggered: Studio.punchBars = 4 }
+                }
             }
             HIconButton { id: captureButton; filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
             // While recording is armed: how loud the microphone is, and hearing it
@@ -201,7 +214,7 @@ Rectangle {
                 text: Studio.meter
                 flat: true
                 tip: "Time signature\nHow many beats there are in a bar: 4/4 for most songs, 3/4 for a waltz, 6/8 for a ballad that sways"
-                onClicked: meters.popup()
+                onClicked: meters.popup(0, height + 10)   // under the title bar, which takes the clicks to move the window
                 HMenu {
                     id: meters
                     Instantiator {
