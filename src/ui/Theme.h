@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <memory>
 
 class QWidget;
 
@@ -98,6 +99,9 @@ signals:
 
 private:
     void loadFonts();
+    struct Fonts;
+    static const Fonts& fonts();
+    std::shared_ptr<const Fonts> m_fonts;
     QString styleSheet() const;
     ThemeColors m_colors;
     Look m_look;

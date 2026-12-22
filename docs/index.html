@@ -116,6 +116,7 @@
         <figcaption>New project: every template comes with tracks, sounds and a tempo for its genre. The play button on its card lets you hear it first. <i>Basic</i> and <i>Empty</i> start from scratch.</figcaption>
       </figure>
       <div class="doc">
+        <p>With your first project, a small card offers a <b>guided tour</b>: six things to do, one at a time. It notices when each is done, and shows where to go. Start it again whenever you like from the <b>Help</b> menu. The same steps, on paper:</p>
         <ol class="steps">
           <li><span>Press <kbd>Space</kbd> to listen. The <b>loop section</b> (the coloured band at the top of the Arrangement) plays over and over.</span></li>
           <li><span>Open the <b>Sequencer</b> (<kbd>F6</kbd>) and click cells to add or remove drum hits. Each row is a track.</span></li>
@@ -611,7 +612,7 @@
         <p>Too much for your computer? Right-click a track and choose <b>Freeze</b>: it plays a recording of itself and uses no processor. The fader, pan and sends still work; changing its notes, its effects or the tempo unfreezes it.</p>
         <p><b>Bounce to an audio track</b>, in the same menu and in the one of a clip, makes a recording to cut, reverse or stretch, on a track of its own. The original is kept, muted.</p>
         <p><b>Write the notes the plugin plays</b>, in the same menus for a VST instrument, turns its arpeggiator or its patterns into notes on a new track, to edit them or give them to another instrument. The plugin must send its notes out: many have a “MIDI out” to turn on in their window, others cannot.</p>
-        <p><b>Sample this instrument</b>, in the menu of an instrument track, records its notes one by one and makes a SoundFont track that sounds like it: lighter for the computer, and playable without the plugin. <b>Light</b> is quick; <b>Detailed</b> also records soft and medium notes. Effects are not in it. The files are in <i>Music › Halfstar Studio › Instruments</i>: check the licence of a plugin before you give them away.</p>
+        <p><b>Sample this instrument</b>, in the menu of an instrument track, records its notes one by one and makes a SoundFont track that sounds like it: lighter for the computer, and playable without the plugin. <b>Light</b> is quick; <b>Detailed</b> also records soft and medium notes. You can cancel at any time: nothing is kept. Effects are not in it. The files are in <i>Music › Halfstar Studio › Instruments</i>: check the licence of a plugin before you give them away.</p>
         <h4>Graphs</h4>
         <p>The equalizers show their curve over the sound of the track, as it plays: low notes on the left, high ones on the right. Drag a point left or right for the frequency, up or down for the volume; <kbd>Shift</kbd> keeps the frequency, the wheel makes the band wider or narrower, a double-click makes it flat again. In the Parametric EQ, double-click the graph to add a band, right-click a point to change its shape or remove it.</p>
         <p>The Compressor shows its curve, with the threshold and the ratio to drag, and how much it turns the sound down. The Limiter shows this too. The point of the Filter sets its frequency and its resonance together; in the Multiband, drag the numbers for the volume of each band and the dots for where they meet.</p>
@@ -704,7 +705,7 @@
         <figcaption>Settings › Appearance.</figcaption>
       </figure>
       <dl class="meta">
-        <dt>General</dt><dd>What to show at startup (welcome screen, last project, splash screen), autosave interval, number of versions kept, the guided tour.</dd>
+        <dt>General</dt><dd>What to show at startup (welcome screen, last project, splash screen), autosave interval, number of versions kept, the guided tour (it starts at once).</dd>
         <dt>Audio</dt><dd>Output and input devices, buffer size (lower is more responsive, higher is safer on slow computers).</dd>
         <dt>Appearance</dt><dd>Style (Modern, Analog, Glass, or your own); light, dark or automatic; accent colour; font (Inter or the system font); text size; <b>interface scale</b> from 80 % to 200 % — applied after a restart. <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/tree/main/examples/styles">How to make your own style</a>.</dd>
         <dt>Editing</dt><dd>Preview sounds in the Browser, play notes while drawing, default Piano roll grid.</dd>

@@ -78,6 +78,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The tracks are shared between the cores of the processor, the sound stays the same
 - [x] The sound does not wait for edits, saving and drawing, measured on 80 tracks and 150 000 notes
 - [x] The song goes on while something is loaded
+- [x] Loops prepared on all the cores, a window that draws two to three times faster
 
 ## Later
 
@@ -482,6 +483,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [x] Pictures of the songs on projects and templates
 - [x] Templates on the first page, the last ones used first; projects pinned at the top; cards or list
 - [x] Listen to a template before choosing it (`feat/modulation`)
+- [x] Guided tour: a first song in six things to do, that notices when they are done (`feat/modulation`)
 
 ## Next
 

@@ -35,7 +35,7 @@ public:
 
     static constexpr double BAND_H = 14;
     void frame(const QRectF& r, const ArrangementStyle::ClipColors& c, const QString& title, bool selected, double titleLeft);
-    void notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern);
+    void notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern, const QRectF& visible);
     void audio(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const std::vector<float>& peaks, double sourceTicks, const QRectF& visible);
     void warpPoints(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
     void fades(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);

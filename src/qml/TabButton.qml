@@ -9,6 +9,7 @@ T.AbstractButton {
     property string title
     property string iconName
     property bool active
+    property string place       // for the guided tour
     signal closeClicked()
     implicitHeight: 38
     implicitWidth: row.implicitWidth + 22
@@ -46,5 +47,6 @@ T.AbstractButton {
         Rectangle { visible: tab.active; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width - 16; height: 2; radius: 1; color: Theme.accent }
     }
     MiddleClose { onClosed: tab.closeClicked() }
+    GuideRing { name: tab.place; visible: on && tab.place !== "" && !tab.active; anchors.topMargin: 4; anchors.bottomMargin: 4 }
     Tip { text: tab.tip; on: tab.hovered && !tab.down }
 }

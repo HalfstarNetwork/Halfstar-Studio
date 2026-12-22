@@ -778,6 +778,13 @@ void AudioEngine::syncRuntime() {
             clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by), c.voice });
         }
     }
+    {
+        std::vector<SampleCache::Request> wanted;
+        for (const auto& f : frozen) wanted.push_back({ f.path });
+        for (const auto& l : loads) wanted.push_back({ l.path });
+        for (const auto& c : clipPreps) wanted.push_back({ c.path, c.ratio, c.pitch, &c.by, &c.voice });
+        SampleCache::instance().prepare(wanted);
+    }
     for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
     for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
