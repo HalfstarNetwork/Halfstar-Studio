@@ -52,6 +52,15 @@ QString existing(const QString& path) {
     return {};
 }
 
+// The same for every way to write the path of a file: on Windows, "LOUD.WAV" is "Loud.wav"
+QString identity(const QString& file) {
+#ifdef _WIN32
+    return file.toLower();
+#else
+    return file;
+#endif
+}
+
 class Reader {
 public:
     Text out;
@@ -294,6 +303,7 @@ std::shared_ptr<Preset> load(const QString& path, int index, QString* error) {
     std::vector<std::pair<const Opcodes*, size_t>> used;    // region -> its recording
     std::vector<WaveJob> jobs;
     QHash<QString, size_t> places;
+    QHash<QString, QString> found;
     int lost = 0;
     qint64 bytes = 0;
     for (const Opcodes& o : t.regions) {
@@ -301,12 +311,13 @@ std::shared_ptr<Preset> load(const QString& path, int index, QString* error) {
         if (const int k = key(o, "sw_last", -1); chosen >= 0 && k >= 0 && k != chosen) continue;
         const QString written = samplePath(o, folder);
         if (written.isEmpty()) continue;
-        auto it = places.constFind(written);
+        const auto seen = found.constFind(written);     // hundreds of regions share a few sounds
+        const QString file = seen != found.constEnd() ? *seen : (found[written] = existing(written)), same = identity(file.isEmpty() ? written : file);
+        auto it = places.constFind(same);
         if (it == places.constEnd()) {
-            const QString file = existing(written);
             if (file.isEmpty()) ++lost;
             bytes += file.isEmpty() ? 0 : QFileInfo(file).size();
-            it = places.insert(written, jobs.size());
+            it = places.insert(same, jobs.size());
             jobs.push_back({ file, nullptr });
         }
         used.push_back({ &o, *it });
@@ -327,9 +338,16 @@ QStringList files(const QString& path) {
     Text t;
     if (!readText(path, t, nullptr)) return {};
     const QString folder = QFileInfo(path).absolutePath();
-    std::set<QString> all(t.included.begin(), t.included.end());
-    for (const Opcodes& o : t.regions) if (const QString file = existing(samplePath(o, folder)); !file.isEmpty()) all.insert(file);
-    return QStringList(all.begin(), all.end());
+    QMap<QString, QString> all;
+    for (const QString& file : t.included) all.insert(identity(file), file);
+    QHash<QString, QString> found;      // hundreds of regions share a few sounds
+    for (const Opcodes& o : t.regions) {
+        const QString written = samplePath(o, folder);
+        if (written.isEmpty() || found.contains(written)) continue;
+        const QString file = found[written] = existing(written);
+        if (!file.isEmpty()) all.insert(identity(file), file);
+    }
+    return all.values();
 }
 
 } // namespace halfstar::soundbank::sfz
