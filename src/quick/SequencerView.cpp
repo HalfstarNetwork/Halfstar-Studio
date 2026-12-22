@@ -552,9 +552,7 @@ void SequencerView::canvasPress(QMouseEvent* e) {
             return;
         }
         if (line.first && pos.x() >= scrollX + 38 && pos.x() < scrollX + 60) {
-            { auto g = a.project().lock(); if (Track* tr = a.project().track(trackId)) tr->solo = !tr->solo; }
-            emit a.projectChanged();
-            a.commit(QStringLiteral("Solo"));
+            toggleSolo(trackId, e->modifiers() & Qt::ControlModifier);
             return;
         }
         if (line.first && pos.x() >= scrollX + 16 && pos.x() < scrollX + 38) {

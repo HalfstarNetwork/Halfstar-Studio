@@ -495,6 +495,34 @@ void bounceTrack(int trackId) {
                                      : QStringLiteral("%1 could not be bounced. %2").arg(name, error));
 }
 
+void toggleSolo(int trackId, bool only) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(trackId);
+        if (!t) return;
+        const bool alone = t->solo && std::none_of(a.project().tracks.begin(), a.project().tracks.end(), [&](const Track& o) { return o.id != trackId && o.solo; });
+        const bool on = only ? !alone : !t->solo;
+        if (only) for (Track& o : a.project().tracks) o.solo = false;
+        a.project().track(trackId)->solo = on;
+    }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Solo"));
+}
+
+void clearMutes() {
+    auto& a = App::get();
+    int count = 0;
+    {
+        auto g = a.project().lock();
+        for (Track& t : a.project().tracks) { count += t.muted || t.solo; t.muted = t.solo = false; }
+    }
+    if (!count) { emit a.statusMessage(QStringLiteral("Every track is already heard.")); return; }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Hear every track"));
+    emit a.statusMessage(QStringLiteral("Every track is heard again."));
+}
+
 void bounceClip(int clipId) {
     QString error;
     const bool ok = render(QStringLiteral("Bouncing the clip"), [&](const auto& progress) { return bounce::clip(clipId, progress, &error) != 0; });

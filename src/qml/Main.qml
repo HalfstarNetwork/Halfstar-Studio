@@ -71,6 +71,11 @@ T.ApplicationWindow {
     Shortcut { sequence: Shortcuts.keys.loop; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.setLooping(!Studio.looping) }
     Shortcut { sequence: Shortcuts.keys.write; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.setWriting(!Studio.writing) }
     Shortcut { sequence: Shortcuts.keys.metronome; enabled: !home.visible; context: Qt.ApplicationShortcut; onActivated: Studio.setMetronome(!Studio.metronome) }
+    Shortcut { sequence: Shortcuts.keys.start; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("start") }
+    Shortcut { sequence: Shortcuts.keys.end; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("end") }
+    Shortcut { sequence: Shortcuts.keys.previousPart; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("previous") }
+    Shortcut { sequence: Shortcuts.keys.nextPart; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("next") }
+    Shortcut { sequence: Shortcuts.keys.loopSelection; context: Qt.ApplicationShortcut; onActivated: Studio.loopSelection() }
     Shortcut { sequence: Shortcuts.keys.tap; enabled: !home.visible; context: Qt.ApplicationShortcut; autoRepeat: false; onActivated: Studio.tapTempo() }
 
     ColumnLayout {

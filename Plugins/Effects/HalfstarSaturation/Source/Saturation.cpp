@@ -20,7 +20,7 @@ class SaturationEffect : public kit::Processor {
     int holdCount = 0;
 public:
     void prepare(float s) override { sr = s; }
-    void reset() override { tone[0].reset(); tone[1].reset(); }
+    void reset() override { tone[0].reset(); tone[1].reset(); hold[0] = hold[1] = 0; holdCount = 0; }
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext&, const kit::NoteEvent*, int) override {
         using namespace SatP;
         int type = int(p[Type]);

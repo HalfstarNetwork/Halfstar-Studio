@@ -142,6 +142,9 @@ public:
     // --- Transport ---
     Q_INVOKABLE void togglePlay();
     Q_INVOKABLE void stop();
+    Q_INVOKABLE void goTo(const QString& where);    // "start", "end", "previous" or "next" (a part of the song, or four bars)
+    Q_INVOKABLE void loopSelection();               // the selected clips, or the whole song when there is none
+    Q_INVOKABLE void clearMutes();
     Q_INVOKABLE void leaveEditor();         // to choose a project: the song is silent meanwhile          // twice: back to the start of the loop
     Q_INVOKABLE void setRecordArmed(bool on);
     Q_INVOKABLE void setLooping(bool on);

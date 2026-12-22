@@ -43,6 +43,8 @@ void recordLive(int trackId);                // a new audio track that listens t
 QString sourceName(const Project& p, const Track& t);    // what an audio track is recorded from in the studio, empty: a microphone
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
+void toggleSolo(int trackId, bool only);    // only: the others are no longer in solo
+void clearMutes();                          // no track in mute or in solo
 void writePluginNotes(int trackId, int clipId = 0);     // the notes that a plugin plays, on a new track
 // A copy right after the track, without its clips. Returns its id
 int duplicateTrack(int trackId);
