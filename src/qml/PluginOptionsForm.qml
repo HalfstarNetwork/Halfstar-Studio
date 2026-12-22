@@ -8,12 +8,13 @@ ColumnLayout {
     id: form
     property string plugin: ""
     property var fields: []
+    property bool advanced: false
     function reload() { fields = plugin !== "" ? Plugins.options(plugin) : [] }
-    onPluginChanged: reload()
+    onPluginChanged: { advanced = false; reload() }
     spacing: 12
 
     Repeater {
-        model: form.fields
+        model: form.fields.filter(f => form.advanced || !f.advanced)
         ColumnLayout {
             id: field
             required property var modelData
@@ -52,5 +53,12 @@ ColumnLayout {
             }
             Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: field.modelData.hint; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1 }
         }
+    }
+    HButton {
+        visible: !form.advanced && form.fields.some(f => f.advanced)
+        flat: true
+        iconName: "down"
+        text: "Advanced"
+        onClicked: form.advanced = true
     }
 }
