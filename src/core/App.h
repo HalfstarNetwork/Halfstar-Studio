@@ -29,7 +29,14 @@ public:
     // --- Selection ---
     // The selected track (sequencer row, mixer strip, arrangement lane), MASTER_ID for the master
     int selectedTrack() const { return m_selectedTrack; }
-    void selectTrack(int id);
+    void selectTrack(int id);           // one of several that are picked: they stay picked
+    // Several tracks can be picked, to change them together; selectedTrack() is the last one clicked
+    std::set<int> selectedTracks() const;
+    void selectTracks(const std::set<int>& ids, int current = 0);
+    // A click on a track. add: Ctrl, more or less this one; range: Shift, all those up to this one
+    void pickTrack(int id, bool add = false, bool range = false);
+    // The tracks that a change made on this one is for: those that are picked with it, or it alone
+    std::vector<int> tracksWith(int id);
     // The pad being edited on tracks of drum pads (0..15): what the Sequencer writes on an empty row
     int selectedPad() const { return m_selectedPad; }
     void selectPad(int pad) { if (pad == m_selectedPad || pad < 0) return; m_selectedPad = pad; emit padSelected(pad); }
@@ -118,6 +125,7 @@ private:
     Project m_project;
     std::unique_ptr<AudioEngine> m_engine;
     int m_selectedTrack = 0;
+    std::set<int> m_selectedTracks;     // empty when there is only one
     int m_selectedPad = 0;
     int m_selectedClip = 0;
     std::set<int> m_selectedClips;

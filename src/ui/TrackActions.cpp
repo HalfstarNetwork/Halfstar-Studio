@@ -196,46 +196,80 @@ void setPadSounds(int trackId, int pad, const QStringList& items, const QString&
     a.commit(label);
 }
 
+// Returns the copy, 0 when it cannot be copied
+static int copyTrack(Project& p, int trackId) {
+    if (!p.track(trackId) || trackId == MASTER_ID) return 0;
+    int at = p.trackIndex(trackId) + 1;
+    const auto buses = outputs::of(p, trackId);     // the outputs of a plugin are copied after it
+    for (const int b : buses) at = std::max(at, p.trackIndex(b) + 1);
+    const auto duplicate = [&p](int trackId, int at, int from) {      // from: the instrument of a copied output
+        Track copy = *p.track(trackId);
+        copy.id = p.newId();
+        copy.name = p.uniqueTrackName(copy.name);
+        if (from) copy.outputOf = from;
+        copy.automation.clear();
+        // Where its settings are now: what moves them is copied too
+        std::vector<std::pair<QString, QString>> places { { QStringLiteral("tr/%1/").arg(trackId), QStringLiteral("tr/%1/").arg(copy.id) } };
+        for (auto& e : copy.effects) {
+            const QString from = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
+            e.uid = p.newId();
+            places.push_back({ from, QStringLiteral("fx/%1/%2/").arg(copy.id).arg(e.uid) });
+        }
+        for (auto& s : copy.noteEffects) {
+            const QString from = QStringLiteral("nf/%1/%2/").arg(trackId).arg(s.uid);
+            s.uid = p.newId();
+            places.push_back({ from, QStringLiteral("nf/%1/%2/").arg(copy.id).arg(s.uid) });
+        }
+        const int id = p.insertTrack(at, copy);
+        for (const auto& [from, to] : places) modulation::copyLinks(p, from, to);
+        return id;
+    };
+    const int id = duplicate(trackId, at, 0);
+    for (const int b : buses) duplicate(b, ++at, id);
+    return id;
+}
+
 int duplicateTrack(int trackId) {
     auto& a = App::get();
-    int id;
     a.engine().storePluginStates();     // the copy sounds as the original does now
+    int id;
+    { auto g = a.project().lock(); id = copyTrack(a.project(), trackId); }
+    if (!id) return 0;
+    a.notifyChanged(true);
+    a.selectTracks({ id }, id);
+    a.commit(QStringLiteral("Duplicate track"));
+    return id;
+}
+
+void duplicateTracks(const std::vector<int>& tracks) {
+    auto& a = App::get();
+    a.engine().storePluginStates();
+    std::set<int> made;
+    { auto g = a.project().lock(); for (const int t : tracks) if (const int id = copyTrack(a.project(), t)) made.insert(id); }
+    if (made.empty()) return;
+    a.notifyChanged(true);
+    a.selectTracks(made);
+    a.commit(QStringLiteral("Duplicate %1 tracks").arg(made.size()));
+}
+
+void deleteTracks(const std::vector<int>& tracks) {
+    auto& a = App::get();
+    int next = a.selectedTrack();
     {
         auto g = a.project().lock();
         Project& p = a.project();
-        if (!p.track(trackId) || trackId == MASTER_ID) return 0;
-        int at = p.trackIndex(trackId) + 1;
-        const auto buses = outputs::of(p, trackId);     // the outputs of a plugin are copied after it
-        for (const int b : buses) at = std::max(at, p.trackIndex(b) + 1);
-        const auto duplicate = [&p](int trackId, int at, int from) {      // from: the instrument of a copied output
-            Track copy = *p.track(trackId);
-            copy.id = p.newId();
-            copy.name = p.uniqueTrackName(copy.name);
-            if (from) copy.outputOf = from;
-            copy.automation.clear();
-            // Where its settings are now: what moves them is copied too
-            std::vector<std::pair<QString, QString>> places { { QStringLiteral("tr/%1/").arg(trackId), QStringLiteral("tr/%1/").arg(copy.id) } };
-            for (auto& e : copy.effects) {
-                const QString from = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
-                e.uid = p.newId();
-                places.push_back({ from, QStringLiteral("fx/%1/%2/").arg(copy.id).arg(e.uid) });
-            }
-            for (auto& s : copy.noteEffects) {
-                const QString from = QStringLiteral("nf/%1/%2/").arg(trackId).arg(s.uid);
-                s.uid = p.newId();
-                places.push_back({ from, QStringLiteral("nf/%1/%2/").arg(copy.id).arg(s.uid) });
-            }
-            const int id = p.insertTrack(at, copy);
-            for (const auto& [from, to] : places) modulation::copyLinks(p, from, to);
-            return id;
-        };
-        id = duplicate(trackId, at, 0);
-        for (const int b : buses) duplicate(b, ++at, id);
+        size_t at = p.tracks.size();
+        for (const int t : tracks) {
+            if (const int i = p.trackIndex(t); t == MASTER_ID || i < 0) continue;
+            else at = std::min(at, size_t(i));
+            p.removeTrack(t);
+        }
+        // The one that takes its place is selected
+        if (!p.track(next)) next = p.tracks.empty() ? MASTER_ID : p.tracks[std::min(at, p.tracks.size() - 1)].id;
     }
+    a.selectTracks({ next }, next);
     a.notifyChanged(true);
-    a.selectTrack(id);
-    a.commit(QStringLiteral("Duplicate track"));
-    return id;
+    a.commit(tracks.size() == 1 ? QStringLiteral("Delete track") : QStringLiteral("Delete %1 tracks").arg(tracks.size()));
 }
 
 int dropOnTrack(int trackId, const QString& item) {
@@ -533,17 +567,35 @@ void bounceTrack(int trackId) {
 
 void toggleSolo(int trackId, bool only) {
     auto& a = App::get();
+    const auto ids = a.tracksWith(trackId);
     {
         auto g = a.project().lock();
         Track* t = a.project().track(trackId);
         if (!t) return;
-        const bool alone = t->solo && std::none_of(a.project().tracks.begin(), a.project().tracks.end(), [&](const Track& o) { return o.id != trackId && o.solo; });
+        const auto among = [&](const Track& o) { return std::find(ids.begin(), ids.end(), o.id) != ids.end(); };
+        const bool alone = t->solo && std::none_of(a.project().tracks.begin(), a.project().tracks.end(), [&](const Track& o) { return !among(o) && o.solo; });
         const bool on = only ? !alone : !t->solo;
-        if (only) for (Track& o : a.project().tracks) o.solo = false;
-        a.project().track(trackId)->solo = on;
+        for (Track& o : a.project().tracks) {
+            if (among(o)) o.solo = on;
+            else if (only) o.solo = false;
+        }
     }
     emit a.projectChanged();
     a.commit(QStringLiteral("Solo"));
+}
+
+void setMute(int trackId, bool on) {
+    auto& a = App::get();
+    const auto ids = a.tracksWith(trackId);
+    { auto g = a.project().lock(); for (const int id : ids) if (Track* t = a.project().track(id)) t->muted = on; }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Mute"));
+}
+
+void toggleMute(int trackId) {
+    bool on;
+    { auto g = App::get().project().lock(); const Track* t = App::get().project().track(trackId); if (!t) return; on = !t->muted; }
+    setMute(trackId, on);
 }
 
 void clearMutes() {
@@ -576,12 +628,26 @@ void writePluginNotes(int trackId, int clipId) {
 
 void moveTrack(int trackId, int beforeId) {
     auto& a = App::get();
+    const auto ids = a.tracksWith(trackId);
     {
         auto g = a.project().lock();
         auto& p = a.project();
-        const int from = p.trackIndex(trackId), to = beforeId ? p.trackIndex(beforeId) : int(p.tracks.size());
-        if (from < 0 || to == from || to == from + 1) return; // already there
-        groups::move(p, trackId, beforeId);
+        if (ids.size() > 1) {
+            // In the same order, before the first one that stays. What is in a group that moves goes with it
+            const auto goes = [&](int id) {
+                const auto up = groups::parents(p, id);
+                return std::find(ids.begin(), ids.end(), id) != ids.end() || std::any_of(up.begin(), up.end(), [&](int g) { return std::find(ids.begin(), ids.end(), g) != ids.end(); });
+            };
+            for (size_t i = size_t(std::max(0, p.trackIndex(beforeId))); beforeId && goes(beforeId);) beforeId = ++i < p.tracks.size() ? p.tracks[i].id : 0;
+            for (const int id : ids) {
+                const auto up = groups::parents(p, id);
+                if (std::none_of(up.begin(), up.end(), [&](int g) { return std::find(ids.begin(), ids.end(), g) != ids.end(); })) groups::move(p, id, beforeId);
+            }
+        } else {
+            const int from = p.trackIndex(trackId), to = beforeId ? p.trackIndex(beforeId) : int(p.tracks.size());
+            if (from < 0 || to == from || to == from + 1) return; // already there
+            groups::move(p, trackId, beforeId);
+        }
     }
     a.notifyChanged(true);
     a.commit(QStringLiteral("Move track"));
@@ -596,7 +662,8 @@ static void editGroups(const QString& label, const std::function<void(Project&)>
 
 void groupTrack(int trackId) {
     int id = 0;
-    editGroups(QStringLiteral("Group tracks"), [&](Project& p) { id = groups::create(p, { trackId }); });
+    const auto ids = App::get().tracksWith(trackId);
+    editGroups(QStringLiteral("Group tracks"), [&](Project& p) { id = groups::create(p, ids); });
     if (id) App::get().selectTrack(id);
 }
 
@@ -753,7 +820,7 @@ static void addInputActions(QMenu& m, int trackId, int now, int source) {
     }
     if (others.empty()) return;
     auto* tracks = menu->addMenu(QStringLiteral("A track"));
-    for (const auto& [id, name] : others) choice(tracks, QString(name).replace(QLatin1Char('&'), QStringLiteral("&&")), now, id);
+    for (const auto& [id, name] : others) choice(tracks, menuText(name), now, id);
 }
 
 QString sourceName(const Project& p, const Track& t) {
@@ -835,7 +902,7 @@ void showOutputMenu(int trackId, const std::vector<std::pair<int, QString>>& all
         int bus;
         { auto g = a.project().lock(); bus = outputs::find(a.project(), trackId, o.first); }
         if (!bus) missing.push_back(o);
-        QAction* one = menu.addAction(QString(o.second).replace(QLatin1Char('&'), QStringLiteral("&&")));
+        QAction* one = menu.addAction(menuText(o.second));
         one->setCheckable(true);
         one->setChecked(bus != 0);
         QObject::connect(one, &QAction::triggered, [trackId, bus, o, said] {
@@ -853,8 +920,69 @@ void showOutputMenu(int trackId, const std::vector<std::pair<int, QString>>& all
     menu.exec(QCursor::pos());
 }
 
+// What can be done on several tracks at once
+static void showTracksMenu(const std::vector<int>& ids, const QPoint& globalPos) {
+    auto& a = App::get();
+    QMenu m;
+    const auto edit = [ids](const QString& label, const std::function<void(Project&, int)>& fn) {
+        editGroups(label, [&](Project& p) { for (const int id : ids) if (p.track(id)) fn(p, id); });
+    };
+    m.addAction(QStringLiteral("%1 tracks").arg(ids.size()))->setEnabled(false);
+    m.addAction(QStringLiteral("Color…"), [edit] {
+        const QColor c = QColorDialog::getColor(Qt::white, nullptr, QStringLiteral("Track color"));
+        if (c.isValid()) edit(QStringLiteral("Track color"), [c](Project& p, int id) { p.track(id)->color = c; });
+    });
+    bool frozen = false, grouped = false, thawed = false;
+    {
+        auto g = a.project().lock();
+        const Project& p = a.project();
+        QMenu* sub = m.addMenu(QStringLiteral("Group"));
+        sub->addAction(QStringLiteral("New group with these tracks\tCtrl+G"), [id = ids.front()] { groupTrack(id); });
+        QMenu* out = m.addMenu(QStringLiteral("Goes to"));
+        const auto go = [&](const QString& name, int to) { out->addAction(menuText(name), [edit, to] { edit(QStringLiteral("Output"), [to](Project& p, int id) { if (id != to && !p.leadsTo(to, id)) p.track(id)->output = to; }); }); };
+        go(QStringLiteral("Master"), MASTER_ID);
+        bool first = true;
+        for (const Track& t : p.tracks) {
+            const bool own = std::find(ids.begin(), ids.end(), t.id) != ids.end();
+            if (own) {
+                frozen |= !t.frozen.isEmpty();
+                thawed |= t.frozen.isEmpty() && t.kind != TrackKind::Bus && t.machine.isEmpty();
+                grouped |= groups::groupOf(p, t.id) != 0;
+            } else if (t.group) {
+                if (first) sub->addSeparator();
+                first = false;
+                sub->addAction(menuText(t.name), [edit, to = t.id] { edit(QStringLiteral("Move to a group"), [to](Project& p, int id) { groups::join(p, id, to); }); });
+            } else if (t.kind == TrackKind::Bus && !t.outputOf) go(t.name, t.id);
+        }
+        if (grouped) {
+            sub->addSeparator();
+            sub->addAction(QStringLiteral("Leave the group"), [edit] { edit(QStringLiteral("Leave the group"), [](Project& p, int id) { groups::leave(p, id); }); });
+        }
+    }
+    m.addSeparator();
+    if (thawed) m.addAction(QStringLiteral("Freeze (uses no processor)"), [ids] {
+        for (const int id : ids) {
+            bool can;
+            { auto g = App::get().project().lock(); const Track* t = App::get().project().track(id); can = t && t->frozen.isEmpty() && t->kind != TrackKind::Bus && t->machine.isEmpty(); }
+            if (can) freezeTrack(id);
+        }
+    });
+    if (frozen) m.addAction(QStringLiteral("Unfreeze"), [ids] {
+        for (const int id : ids) {
+            bool can;
+            { auto g = App::get().project().lock(); const Track* t = App::get().project().track(id); can = t && !t->frozen.isEmpty(); }
+            if (can) freeze::thaw(id);
+        }
+    });
+    m.addAction(QStringLiteral("Duplicate tracks"), [ids] { duplicateTracks(ids); });
+    m.addSeparator();
+    m.addAction(QStringLiteral("Delete %1 tracks").arg(ids.size()), [ids] { deleteTracks(ids); });
+    m.exec(globalPos);
+}
+
 void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
+    if (const auto ids = a.tracksWith(trackId); ids.size() > 1) { showTracksMenu(ids, globalPos); return; }
     QString name;
     bool sampled = false, outside = false;
     bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false, audio = false, plugin = false;
@@ -978,12 +1106,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         m.addAction(QStringLiteral("Move up"), [trackId, above] { moveTrack(trackId, above); })->setEnabled(above >= 0);
         m.addAction(QStringLiteral("Move down"), [trackId, below] { moveTrack(trackId, below); })->setEnabled(below >= 0);
         m.addSeparator();
-        m.addAction(QStringLiteral("Delete track"), [trackId] {
-            auto& a = App::get();
-            { auto g = a.project().lock(); a.project().removeTrack(trackId); }
-            a.notifyChanged(true);
-            a.commit(QStringLiteral("Delete track"));
-        });
+        m.addAction(QStringLiteral("Delete track"), [trackId] { deleteTracks({ trackId }); });
     } else m.addAction(QStringLiteral("Record the song, live"), [] { recordLive(MASTER_ID); });
     m.exec(globalPos);
 }

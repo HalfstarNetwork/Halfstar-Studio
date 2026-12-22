@@ -1,4 +1,5 @@
 #include "App.h"
+#include "Groups.h"
 #include "core/SaveFile.h"
 #include "ProjectDoc.h"
 #include "Section.h"
@@ -73,9 +74,52 @@ QString App::projectsDir() {
 }
 
 void App::selectTrack(int id) {
-    if (m_selectedTrack == id) return;
-    m_selectedTrack = id;
-    emit trackSelected(id);
+    selectTracks(m_selectedTracks.count(id) ? m_selectedTracks : std::set<int> { id }, id);
+}
+
+std::set<int> App::selectedTracks() const { return m_selectedTracks.empty() ? std::set<int> { m_selectedTrack } : m_selectedTracks; }
+
+void App::selectTracks(const std::set<int>& wanted, int current) {
+    std::set<int> ids = wanted;
+    if (ids.empty()) return;
+    if (!ids.count(current)) current = *ids.begin();
+    if (ids.size() == 1 || current == MASTER_ID) ids.clear();
+    ids.erase(MASTER_ID);
+    if (m_selectedTrack == current && m_selectedTracks == ids) return;
+    m_selectedTrack = current;
+    m_selectedTracks = std::move(ids);
+    emit trackSelected(current);
+}
+
+void App::pickTrack(int id, bool add, bool range) {
+    if ((!add && !range) || id == MASTER_ID || m_selectedTrack == MASTER_ID) { selectTracks({ id }, id); return; }
+    std::set<int> ids = selectedTracks();
+    if (range) {
+        auto g = m_project.lock();
+        const int here = m_project.trackIndex(m_selectedTrack), there = m_project.trackIndex(id), from = std::min(here, there), to = std::max(here, there);
+        if (!add) ids.clear();
+        for (int i = std::max(0, from); i <= to; ++i) if (const int t = m_project.tracks[size_t(i)].id; !groups::hidden(m_project, t)) ids.insert(t);
+        // It goes on from the same one the next time
+        const int first = m_selectedTrack;
+        g.unlock();
+        selectTracks(ids, first);
+        return;
+    }
+    if (ids.count(id) && ids.size() > 1) {
+        ids.erase(id);
+        selectTracks(ids, id == m_selectedTrack ? *ids.begin() : m_selectedTrack);
+    } else {
+        ids.insert(id);
+        selectTracks(ids, id);
+    }
+}
+
+std::vector<int> App::tracksWith(int id) {
+    if (!m_selectedTracks.count(id)) return { id };
+    auto g = m_project.lock();
+    std::vector<int> out;
+    for (const Track& t : m_project.tracks) if (m_selectedTracks.count(t.id)) out.push_back(t.id);
+    return out;
 }
 
 void App::selectClip(int id) {
@@ -94,6 +138,8 @@ void App::fixSelection() {
     auto g = m_project.lock();
     if (!m_project.track(m_selectedTrack))
         m_selectedTrack = m_project.tracks.empty() ? MASTER_ID : m_project.tracks.front().id;
+    std::erase_if(m_selectedTracks, [this](int id) { return !m_project.track(id); });
+    if (m_selectedTracks.size() < 2 || !m_selectedTracks.count(m_selectedTrack)) m_selectedTracks.clear();
     std::erase_if(m_selectedClips, [this](int id) { return !m_project.clip(id); });
     if (m_selectedClip && !m_project.clip(m_selectedClip)) m_selectedClip = m_selectedClips.empty() ? 0 : *m_selectedClips.begin();
 }
@@ -322,6 +368,7 @@ void App::startAgain() {
     m_path.clear();
     m_engine->setRecordingsDir(QString());
     m_selectedTrack = -1;
+    m_selectedTracks.clear();
     m_selectedClip = 0;
     m_selectedClips.clear();
     fixSelection();
@@ -348,6 +395,7 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
     attachProjectFolder();
     ProjectStore::addRecent(path);
     m_selectedTrack = -1;
+    m_selectedTracks.clear();
     m_selectedClip = 0;
     m_selectedClips.clear();
     fixSelection();
