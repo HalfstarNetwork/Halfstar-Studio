@@ -5,6 +5,7 @@
 #include "core/NativePlugins.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
+#include "audio/AudioEngine.h"
 #include "vst/PluginHost.h"
 #include "halfstar/kit/Convolver.h"
 
@@ -536,6 +537,43 @@ int runPluginSelfTest() {
             fprintf(stderr, "     whistle %.1f dB, noise alone %.2f dB\n", level(after, 1, 3) - level(before, 1, 3), level(calm, 1, 3) - level(was, 1, 3));
             verdict(level(after, 1, 3) - level(before, 1, 3) < -7 && std::abs(level(calm, 1, 3) - level(was, 1, 3)) < 0.5, "Smooth: what stands out is lowered, an even sound is left alone");
         } else verdict(false, "Smooth is there");
+        // Bands that move: nothing under the threshold, as far as the gain above it, and back
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Dynamic EQ"))) {
+            int late = 0;
+            const auto steps = [](int i) { const double t = i / double(kRate); return float((t < 1 || t > 2 ? 0.004 : 0.4) * std::sin(t * 2 * M_PI * 250)); };
+            const auto low = [](int i) { return 0.4f * float(std::sin(i * 2 * M_PI * 60 / kRate)); };
+            const std::initializer_list<std::pair<const char*, float>> set = { { "Gain 1", -6.f }, { "Type 2", 0.f } };
+            const auto out = play("effect:Dynamic EQ", set, steps, 3, &late), rest = play("effect:Dynamic EQ", set, low, 1, &late);
+            const auto change = [&](const std::vector<float>& x, const std::function<float(int)>& in, double from, double to) { std::vector<float> was(x.size()); for (size_t i = 0; i < x.size(); ++i) was[i] = in(int(i)); return level(x, from, to) - level(was, from, to); };
+            const double quiet = change(out, steps, 0.3, 0.9), loud = change(out, steps, 1.3, 1.9), after = change(out, steps, 2.95, 3);
+            fprintf(stderr, "     quiet %.2f dB, loud %.2f dB, after %.2f dB, other notes %.2f dB\n", quiet, loud, after, change(rest, low, 0.3, 0.9));
+            verdict(std::abs(quiet) < 0.15 && std::abs(loud + 6) < 0.4 && std::abs(after) < 0.3 && std::abs(change(rest, low, 0.3, 0.9)) < 0.6 && late == 0, "Dynamic EQ: a band moves while its frequencies are loud, and comes back");
+        } else verdict(false, "Dynamic EQ is there");
+        // The note goes to the editor through the meter
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Tuner"))) {
+            const auto t = effectForFeature(QStringLiteral("effect:Tuner"));
+            const auto& infos = effectParams(t);
+            QString err;
+            bool ok = true, same = true;
+            for (const double key : { 28.0, 45.2, 69.0, 81.9, 0.0 }) {       // the low E of a bass, a guitar a little high, A 440, a note too low, nothing
+                auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+                if (!plug) { ok = false; break; }
+                sendParams(*plug, infos, defaultValues(infos));
+                std::vector<float> l(kBlock), r(kBlock);
+                double phase = 0;
+                for (int b = 0; b < int(0.8 * kRate / kBlock); ++b) {
+                    for (float& v : l) { phase += 440 * std::exp2((key - 69) / 12) / kRate; v = key > 0 ? float(0.2 * std::sin(2 * M_PI * phase) + 0.1 * std::sin(4 * M_PI * phase + 1)) : 0.f; }
+                    r = l;
+                    const auto in = l;
+                    plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true });
+                    same &= l == in;
+                }
+                const double found = plug->outputValue(AudioEngine::kMeterParamId) * 48 / 0.375;
+                ok &= std::abs(found - key) < 0.01;
+            }
+            verdict(ok, "Tuner: the right note, to a hundredth of a semitone");
+            verdict(same, "Tuner: the sound goes through untouched");
+        } else verdict(false, "Tuner is there");
     }
     // A loudspeaker of one's own: one that repeats after 100 samples makes the amplifier repeat
     if (PluginManager::instance().hasFeature(QStringLiteral("effect:Amp"))) {
@@ -600,7 +638,7 @@ int runPluginSelfTest() {
     }
     for (const auto t : nativeEffects()) {
         const EffectGraph& graph = EffectGraph::of(t);
-        if (graph.kind != EffectGraph::Kind::Eq) continue;
+        if (graph.kind != EffectGraph::Kind::Eq || graph.moves) continue;
         const auto& infos = effectParams(t);
         std::vector<std::pair<QString, float>> settings;
         std::vector<float> values = defaultValues(infos);

@@ -189,6 +189,9 @@ T.Popup {
                     }
                     Item { implicitWidth: 1 }
                     Hint { text: "Lower buffer = less delay when playing live, but more risk of crackles. 256 is a good start." }
+                    Check { key: "audio/cores"; text: "Share the tracks between the cores of the processor"; onClicked: Prefs.applyCores() }
+                    Item { implicitWidth: 1 }
+                    Hint { text: "Big songs play without crackles. Turn it off only if a plugin from elsewhere does not like it." }
                     FieldLabel { text: "Microphone" }
                     HComboBox {
                         readonly property var values: Prefs.inputDevices()
