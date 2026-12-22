@@ -2,6 +2,7 @@
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
 #include "core/App.h"
+#include "core/Arranging.h"
 #include "core/Automation.h"
 #include "core/Bounce.h"
 #include "core/ClipEditing.h"
@@ -483,6 +484,36 @@ int runEngineSelfTest() {
         const size_t clips = p.clips.size();
         const int empty = p.addNoteClip(synth, 0, TICKS_PER_BAR).id;
         b.check(!bounce::clip(empty, nullptr, &err) && !err.isEmpty() && p.clips.size() == clips + 1, "nothing is made from silence");
+    }
+    // Time signatures: bars, the loop, the metronome and grooves follow
+    {
+        Project& p = b.fresh();
+        p.loopStart = 2 * TICKS_PER_BAR;
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        p.setSignature(3, 4);
+        b.check(p.barTicks() == 3 * PPQ && p.loopStart == 6 * PPQ && p.loopEnd == 12 * PPQ, "the section keeps its bars");
+        p.loopStart = 0;
+        p.loopEnd = 3 * PPQ;
+        b.app.engine().setMetronome(true);
+        const Stereo clicks = b.play(4 * 72000);
+        b.app.engine().setMetronome(false);
+        // a high click has more changes of sign than a low one: one in three
+        std::string heard;
+        for (int beat = 0; beat < 12; ++beat) {
+            int crossings = 0;
+            for (int i = beat * 24000 + 1; i < beat * 24000 + 960; ++i) crossings += (clicks[size_t(i)] > 0) != (clicks[size_t(i - 1)] > 0);
+            heard += crossings > 52 ? 'X' : crossings > 20 ? 'x' : '.';
+        }
+        b.check(heard == "XxxXxxXxxXxx", "the metronome counts three beats");
+        Project read;
+        p.setSignature(6, 8);
+        b.check(read.fromJson(p.toJson()) && read.beats == 6 && read.beatUnit == 8 && read.pulseTicks() == 144 && read.loopEnd == 288, "it is saved");
+        Pattern pat;
+        pat.length = 2 * p.barTicks();
+        arranging::writeSteps(pat, QStringLiteral("x...x...x...x..."), 0, p.barTicks());
+        std::vector<int> starts;
+        for (const Note& n : pat.notes) starts.push_back(n.start / TICKS_PER_STEP);
+        b.check(starts == std::vector<int> { 0, 4, 8, 12, 16, 20 }, "a groove begins again at each bar");
     }
     // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
     {
