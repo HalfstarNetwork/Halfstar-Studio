@@ -36,9 +36,9 @@ Rectangle {
             HButton {
                 text: "Write & edit"
                 iconName: "chord"
-                visible: roll.hasTools
+                visible: roll.hasInstrument
                 onClicked: roll.showToolsMenu()
-                tip: "Write & edit\nChords, basslines and melodies by style, arpeggiator, strum, chop, MIDI…"
+                tip: "Write & edit\nChords, basslines and melodies by style, arpeggiator, strum, split, join, MIDI…"
             }
             Item { implicitWidth: 4 }
             ToolLabel { text: "Snap"; visible: panel.roomy }
@@ -88,6 +88,7 @@ Rectangle {
                     id: options
                     T.Action { text: "Only notes of the scale"; checkable: true; checked: roll.snapToScale; onTriggered: roll.snapToScale = checked }
                     T.Action { text: "Show the notes of the other tracks"; checkable: true; checked: roll.ghostNotes; onTriggered: roll.ghostNotes = checked }
+                    T.Action { text: "Show the names of the chords"; checkable: true; checked: roll.showChords; onTriggered: roll.showChords = checked }
                 }
             }
             PluginButtons { place: "pianoroll" }
