@@ -2,7 +2,6 @@
 #include "core/App.h"
 
 #include <QSettings>
-#include <RtMidi.h>
 #include <algorithm>
 #include <chrono>
 #ifdef _WIN32
@@ -19,7 +18,6 @@ MidiClock& MidiClock::instance() {
 }
 
 MidiClock::MidiClock() {
-    try { m_out = std::make_unique<RtMidiOut>(); } catch (...) { m_out.reset(); }
     m_delay = std::clamp(QSettings().value("midi/clockDelay", 0).toInt(), 0, 200);
     m_timer.setInterval(20);
     connect(&m_timer, &QTimer::timeout, this, &MidiClock::look);
@@ -27,20 +25,10 @@ MidiClock::MidiClock() {
 
 MidiClock::~MidiClock() { close(); }
 
-QStringList MidiClock::ports() const {
-    QStringList l;
-    try {
-        RtMidiOut look;         // not the one that the thread uses
-        for (unsigned i = 0, n = look.getPortCount(); i < n; ++i) l << QString::fromStdString(look.getPortName(i));
-    } catch (...) {}
-    return l;
-}
-
 bool MidiClock::open(const QString& port) {
     close();
-    const int index = int(ports().indexOf(port));
-    if (index < 0 || !m_out) return false;
-    try { m_out->openPort(unsigned(index)); } catch (...) { return false; }
+    m_out = MidiPort::open(port);
+    if (!m_out) return false;
     m_port = port;
     look();
     m_timer.start();
@@ -53,7 +41,7 @@ void MidiClock::close() {
     m_timer.stop();
     m_on = false;
     if (m_thread.joinable()) m_thread.join();
-    if (m_out && m_out->isPortOpen()) try { m_out->closePort(); } catch (...) {}
+    m_out.reset();
     m_port.clear();
 }
 
@@ -84,7 +72,7 @@ void MidiClock::run() {
     const auto send = [&](const ClockFollower::Message& m) {
         bytes.assign(1, m.status);
         if (m.status == ClockFollower::POSITION) { bytes.push_back(m.position & 0x7f); bytes.push_back(m.position >> 7 & 0x7f); }
-        try { m_out->sendMessage(&bytes); } catch (...) {}      // unplugged
+        m_out->send(bytes.data(), bytes.size());
         if (m.status == ClockFollower::START || m.status == ClockFollower::GO_ON) running = true;
         if (m.status == ClockFollower::STOP) running = false;
     };

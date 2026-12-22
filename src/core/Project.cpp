@@ -585,6 +585,7 @@ static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
     j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
     if (t.bend != 0.f) j["bend"] = t.bend;
     if (t.delay != 0.f) j["delay"] = t.delay;
+    if (!t.machine.isEmpty()) { j["machine"] = t.machine; j["machineChannel"] = t.machineChannel; }
     if (t.group) j["group"] = true;
     if (t.outputOf) { j["outputOf"] = t.outputOf; j["outputPair"] = t.outputPair; }
     if (t.folded) j["folded"] = true;
@@ -597,6 +598,8 @@ static void mixerFromJson(Track& t, const QJsonObject& j, const QString& baseDir
     t.volume = std::clamp(float(j["volume"].toDouble(0.8)), 0.f, 1.f); t.pan = std::clamp(float(j["pan"].toDouble()), -1.f, 1.f);
     t.bend = std::clamp(float(j["bend"].toDouble()), -12.f, 12.f);
     t.delay = std::clamp(float(j["delay"].toDouble()), -Track::MAX_DELAY, Track::MAX_DELAY);
+    t.machine = j["machine"].toString();
+    t.machineChannel = std::clamp(j["machineChannel"].toInt(1), 1, 16);
     t.group = j["group"].toBool();
     t.outputOf = std::max(0, j["outputOf"].toInt());
     t.outputPair = std::max(0, j["outputPair"].toInt());

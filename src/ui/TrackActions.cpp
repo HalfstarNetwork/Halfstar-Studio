@@ -495,6 +495,34 @@ void bounceTrack(int trackId) {
                                      : QStringLiteral("%1 could not be bounced. %2").arg(name, error));
 }
 
+void toggleSolo(int trackId, bool only) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(trackId);
+        if (!t) return;
+        const bool alone = t->solo && std::none_of(a.project().tracks.begin(), a.project().tracks.end(), [&](const Track& o) { return o.id != trackId && o.solo; });
+        const bool on = only ? !alone : !t->solo;
+        if (only) for (Track& o : a.project().tracks) o.solo = false;
+        a.project().track(trackId)->solo = on;
+    }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Solo"));
+}
+
+void clearMutes() {
+    auto& a = App::get();
+    int count = 0;
+    {
+        auto g = a.project().lock();
+        for (Track& t : a.project().tracks) { count += t.muted || t.solo; t.muted = t.solo = false; }
+    }
+    if (!count) { emit a.statusMessage(QStringLiteral("Every track is already heard.")); return; }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Hear every track"));
+    emit a.statusMessage(QStringLiteral("Every track is heard again."));
+}
+
 void bounceClip(int clipId) {
     QString error;
     const bool ok = render(QStringLiteral("Bouncing the clip"), [&](const auto& progress) { return bounce::clip(clipId, progress, &error) != 0; });
@@ -626,6 +654,40 @@ void showLayerMenu(int trackId, const QPoint& globalPos) {
     if (!m.isEmpty()) m.exec(globalPos);
 }
 
+static void fillMachineMenu(QMenu& m, int trackId) {
+    QString now;
+    int channel = 1;
+    {
+        auto g = App::get().project().lock();
+        if (const Track* t = App::get().project().track(trackId)) { now = t->machine; channel = t->machineChannel; }
+    }
+    const auto entry = [&](QMenu& menu, const QString& label, const QString& port, int ch) {
+        QAction* act = menu.addAction(label, [trackId, port, ch] {
+            auto& a = App::get();
+            editTrack(trackId, QStringLiteral("Machine of the track"), [&](Track& t) { t.machine = port; t.machineChannel = ch; });
+            if (!port.isEmpty()) emit a.statusMessage(QStringLiteral("%1 plays the notes of this track. To have its sound in the song, record it on an audio track.").arg(port));
+        });
+        act->setCheckable(true);
+        act->setChecked(port == now && (port.isEmpty() || ch == channel));
+    };
+    entry(m, QStringLiteral("The instrument of the track"), {}, 1);
+    m.addSeparator();
+    QStringList ports = Extensions::get().machines ? Extensions::get().machines() : QStringList();
+    if (!now.isEmpty() && !ports.contains(now)) ports << now;       // it is not plugged in, and keeps its place
+    for (const QString& port : ports) {
+        QMenu* channels = m.addMenu(menuText(port));
+        for (int ch = 1; ch <= 16; ++ch) entry(*channels, QStringLiteral("Channel %1").arg(ch), port, ch);
+        if (port == now) channels->menuAction()->setText(QStringLiteral("%1  (channel %2)").arg(menuText(port)).arg(channel));
+    }
+    if (ports.isEmpty()) m.addAction(QStringLiteral("No synth or drum machine is plugged in"))->setEnabled(false);
+}
+
+void showMachineMenu(int trackId, const QPoint& globalPos) {
+    QMenu m;
+    fillMachineMenu(m, trackId);
+    m.exec(globalPos);
+}
+
 // Which microphone, or which input of the sound card, a track is recorded from
 static void addInputActions(QMenu& m, int trackId, int now) {
     auto* menu = m.addMenu(QStringLiteral("Record from"));
@@ -648,7 +710,7 @@ static void addInputActions(QMenu& m, int trackId, int now) {
 void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
     QString name;
-    bool sampled = false;
+    bool sampled = false, outside = false;
     bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false, audio = false, plugin = false;
     int input = 0;
     {
@@ -663,6 +725,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         plugin = instrument && t->type == InstrumentType::Vst3;
         audio = t->kind == TrackKind::Audio;
         input = t->input;
+        outside = !t->machine.isEmpty();
     }
     QMenu m;
     if (instrument) m.addAction(QStringLiteral("Open instrument"), [trackId] { App::get().openInstrument(trackId); });
@@ -677,6 +740,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
     if (audio) addInputActions(m, trackId, input);
     if (!master) addGroupActions(m, trackId);
     if (instrument) fillLayerMenu(*m.addMenu(QStringLiteral("Layers")), trackId);
+    if (instrument && Extensions::get().machines) fillMachineMenu(*m.addMenu(QStringLiteral("Played by")), trackId);
 
     // Generators and note tools from plugins (Compose Tools), applied to the clip on the loop section
     const auto& ext = Extensions::get();
@@ -741,8 +805,8 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
     if (!master) {
         m.addSeparator();
         if (frozen) m.addAction(QStringLiteral("Unfreeze"), [trackId] { freeze::thaw(trackId); });
-        else if (!bus) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
-        m.addAction(QStringLiteral("Bounce to an audio track"), [trackId] { bounceTrack(trackId); });
+        else if (!bus && !outside) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
+        if (!outside) m.addAction(QStringLiteral("Bounce to an audio track"), [trackId] { bounceTrack(trackId); });   // a machine has to be recorded
         if (plugin) m.addAction(QStringLiteral("Write the notes the plugin plays"), [trackId] { writePluginNotes(trackId); });
         if (sampled) {
             auto* own = m.addMenu(QStringLiteral("Sample this instrument"));

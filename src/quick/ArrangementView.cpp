@@ -110,6 +110,37 @@ void ArrangementView::zoomToFit() {
     setScrollX(0);
 }
 
+// The clips that are selected fill the view; again: as it was before
+void ArrangementView::zoomToSelection() {
+    auto& a = App::get();
+    if (m_zoomedFrom.on && std::abs(pxPerTick - m_zoomedFrom.now) < 1e-9) {
+        zoomBy(Qt::Horizontal, m_zoomedFrom.px / pxPerTick, HEADER_W);
+        setScrollX(m_zoomedFrom.x);
+        setScrollY(m_zoomedFrom.y);
+        m_zoomedFrom.on = false;
+        return;
+    }
+    int from, to;
+    double top = 1e9;
+    {
+        auto g = a.project().lock();
+        const auto& ids = a.selectedClips();
+        if (ids.empty()) { from = a.project().loopStart; to = a.project().loopEnd; }
+        else std::tie(from, to) = clips::range(a.project(), ids);
+        for (const int id : ids) if (const Clip* c = a.project().clip(id)) if (const QRectF r = clipRect(*c); r.isValid()) top = std::min(top, r.top());
+    }
+    if (to <= from) return;
+    m_zoomedFrom = { true, pxPerTick, 0, double(scrollX), double(scrollY) };
+    zoomBy(Qt::Horizontal, (width() - HEADER_W - 60) / (to - from) / pxPerTick, HEADER_W);
+    m_zoomedFrom.now = pxPerTick;
+    setScrollX(xOf(from) - HEADER_W - 30);
+    if (top < 1e9 && (top - scrollY < headH() || top - scrollY > height() - 60)) setScrollY(top - headH() - 20);
+}
+
+void ArrangementView::deleteAndClose() {
+    editSelection(QStringLiteral("Delete and close the gap"), [](Project& p, const clips::Ids& ids) { clips::removeAndClose(p, ids); return clips::Ids {}; });
+}
+
 double ArrangementView::playheadContentX() const { return xOf(App::get().engine().positionTicks()); }
 
 // Playing: the view turns the page when the playhead reaches the end of it
@@ -989,12 +1020,13 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         }
         const bool solo = toggleRect(row, 1, scrollX).adjusted(-1, -4, 4, 4).contains(pt);
         if (solo || toggleRect(row, 0, scrollX).adjusted(-4, -4, 1, 4).contains(pt)) {
+            if (solo) { toggleSolo(row.track, e->modifiers() & Qt::ControlModifier); return; }
             {
                 auto g = a.project().lock();
-                if (Track* t = a.project().track(row.track)) (solo ? t->solo : t->muted) = !(solo ? t->solo : t->muted);
+                if (Track* t = a.project().track(row.track)) t->muted = !t->muted;
             }
             emit a.projectChanged();
-            a.commit(solo ? QStringLiteral("Solo") : QStringLiteral("Mute"));
+            a.commit(QStringLiteral("Mute"));
             return;
         }
         m_reorder.press(row.track, pt.y());
@@ -1207,7 +1239,7 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
         for (int k = 0; k < 2; ++k)
             if (const QRectF r = toggleRect(row, k, scrollX); r.adjusted(-1, -4, 1, 4).contains(pt)) {
                 *part = r;
-                return k == 0 ? QStringLiteral("Mute\nSilences this track") : QStringLiteral("Solo\nOnly the tracks in solo are heard");
+                return k == 0 ? QStringLiteral("Mute\nSilences this track") : QStringLiteral("Solo\nOnly the tracks in solo are heard. Ctrl+click: this one alone");
             }
         return {};
     }
@@ -1615,6 +1647,7 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
     m.addAction(QStringLiteral("Paste at the playhead\tCtrl+V"), this, [this] { paste(); })->setEnabled(!m_clipboard.clips.empty());
     m.addSeparator();
     m.addAction(Icons::get(Icons::Id::Trash), QStringLiteral("Delete\tDel"), this, [this] { deleteSelected(); });
+    m.addAction(QStringLiteral("Delete and close the gap\tCtrl+Del"), this, [this] { deleteAndClose(); });
     m.exec(gpos);
 }
 

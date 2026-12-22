@@ -41,6 +41,8 @@ bool checkMix(std::vector<mixcheck::Finding>& found);      // with its progress 
 void roughMix();                             // every fader where such a track usually is (core/RoughMix.h)
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
+void toggleSolo(int trackId, bool only);    // only: the others are no longer in solo
+void clearMutes();                          // no track in mute or in solo
 void writePluginNotes(int trackId, int clipId = 0);     // the notes that a plugin plays, on a new track
 // A copy right after the track, without its clips. Returns its id
 int duplicateTrack(int trackId);
@@ -51,6 +53,7 @@ void foldGroup(int trackId, bool folded);
 int addLayer(int trackId, InstrumentType type);
 void setNotesFrom(int trackId, int from);
 void showLayerMenu(int trackId, const QPoint& globalPos);
+void showMachineMenu(int trackId, const QPoint& globalPos);     // the synth outside the computer that plays its notes
 void moveTrack(int trackId, int beforeId);   // 0 = at the end
 // Tracks kept for other songs (core/TrackFiles.h)
 void saveTrack(int trackId);
