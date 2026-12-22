@@ -453,7 +453,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [ ] Online: a full disk
 - [x] The sound card that is unplugged
 - [x] The thread sanitizer, on the stress test, the sampler and the bugs: nothing found
-- [ ] Review of the Arrangement, the Sequencer and the Mixer
+- [~] Review of the Arrangement, the Sequencer and the Mixer (taken by `feat/sound-tools`)
 
 # Notes that play themselves — the `feat/note-effects` branch
 
