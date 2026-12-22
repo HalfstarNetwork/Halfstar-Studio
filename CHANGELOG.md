@@ -148,6 +148,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent
+- The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded
 - Mixer: a send that was just added or removed is shown at once
 - Sequencer: *Clear the section* only clears the bars on the screen; it emptied the whole pattern, and only the first clip of the section
 - Sequencer: steps are no longer skipped when they are painted with a quick mouse

@@ -90,6 +90,10 @@ public:
     // let go of its notes, their releases may not come
     bool takeChanged(const std::vector<NoteSlot>& effects);
     bool active() const { return m_active; }
+    // False between a change of the list and sync()
+    bool follows(const std::vector<NoteSlot>& effects) const {
+        return std::equal(effects.begin(), effects.end(), m_links.begin(), m_links.end(), [](const NoteSlot& s, const Link& l) { return s.uid == l.uid && s.type == l.type; });
+    }
     void reset();
     // Every key goes up; what was planned (echoes) is still heard
     void releaseKeys();
