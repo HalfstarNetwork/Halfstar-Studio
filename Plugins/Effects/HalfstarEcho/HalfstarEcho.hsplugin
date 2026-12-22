@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarEcho",
+    "FriendlyName": "Halfstar Echo",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "A tape, an analog or a clean delay, with a time for each side. Its echoes can melt into a cloud, step back under a voice, or be held for as long as you like.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "delay",
+    "Bundle": "Halfstar Echo.vst3",
+    "MenuGroup": "Space",
+    "Provides": [
+        "effect:Echo"
+    ]
+}

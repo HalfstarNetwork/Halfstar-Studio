@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
+- Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 - Punch in and out (right-click the Record button › *Record only the loop section*): the song starts one, two or four bars before, only the loop section is recorded, in place of what the track had there, and everything stops by itself. What was sung before and after stays under the edges of the clip
 - VST2 plugins: instruments and effects in the older format (64-bit `.dll`, `.so` on Linux) are listed in *Browser › Plugins* with the others, with their own window, automation, sidechain and settings kept in the project. Plugins that hold many others are opened too, and one that crashes while it is looked at is left out next time
 - Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble

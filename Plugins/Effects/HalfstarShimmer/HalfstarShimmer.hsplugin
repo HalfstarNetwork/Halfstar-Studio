@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarShimmer",
+    "FriendlyName": "Halfstar Shimmer",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "A reverb whose tail climbs an octave or a fifth at each turn: pads, guitars and voices that float.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "halo",
+    "Bundle": "Halfstar Shimmer.vst3",
+    "MenuGroup": "Space",
+    "Provides": [
+        "effect:Shimmer"
+    ]
+}
