@@ -50,6 +50,7 @@
 #include "quick/ControlController.h"
 #include "quick/Controllers.h"
 #include "quick/LfoItem.h"
+#include "quick/TakesItem.h"
 #include "quick/ProjectFilesController.h"
 #include "quick/ShareController.h"
 #include "quick/ShortcutController.h"
@@ -688,6 +689,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::KnobItem>("Halfstar.Core", 1, 0, "Knob");
         qmlRegisterType<halfstar::PluginSettings>("Halfstar.Core", 1, 0, "PluginSettings");
         qmlRegisterType<halfstar::LfoItem>("Halfstar.Core", 1, 0, "LfoGraph");
+        qmlRegisterType<halfstar::TakesItem>("Halfstar.Core", 1, 0, "TakesView");
         qmlRegisterType<halfstar::FaderItem>("Halfstar.Core", 1, 0, "Fader");
         qmlRegisterType<halfstar::TrackListModel>("Halfstar.Core", 1, 0, "TrackList");
         qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");

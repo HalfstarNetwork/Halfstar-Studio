@@ -94,7 +94,8 @@ Rectangle {
                 onItemsDropped: (items, x, y) => arr.dropItems(items, x, y)
             }
         }
-        ClipBar { Layout.fillWidth: true; canvas: arr }
+        TakesPanel { Layout.fillWidth: true; visible: clipBar.showTakes && Clips.takes > 1 }
+        ClipBar { id: clipBar; Layout.fillWidth: true; canvas: arr }
         CanvasFooter { Layout.fillWidth: true; canvas: arr }
     }
 }

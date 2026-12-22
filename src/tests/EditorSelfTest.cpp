@@ -25,7 +25,9 @@
 #include "quick/SequencerView.h"
 #include "quick/LfoItem.h"
 #include "ui/TrackActions.h"
+#include "core/Takes.h"
 #include "quick/StepGraph.h"
+#include "quick/TakesItem.h"
 #include "quick/Studio.h"
 #include "quick/WaveShapeItem.h"
 #include "ui/TrackActions.h"
@@ -1069,6 +1071,88 @@ int runEditorSelfTest() {
         { auto g = p.lock(); p.track(first)->muted = p.track(second)->solo = true; }
         studio.clearMutes();
         check(both && alone && none && !p.track(first)->muted && !p.track(second)->solo, "one track alone in solo, and every track again");
+    }
+    // The best of every take
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        constexpr int LONG = 4 * TICKS_PER_BAR;
+        int track, clip;
+        // Four passes over the bars 5 to 8, each one a constant: what is heard says which one it is
+        const QString path = QDir::temp().filePath(QStringLiteral("halfstar-takes.wav"));
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.bpm = 120;
+            const int rate = 48000, pass = int(double(LONG) / PPQ * 0.5 * rate);
+            std::vector<float> sound(size_t(pass) * 4);
+            for (size_t i = 0; i < sound.size(); ++i) sound[i] = 0.1f * float(i / size_t(pass) + 1);
+            SampleCache::writeWav(path, sound.data(), sound.data(), int(sound.size()), rate, 32, nullptr);
+            track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+            clip = takes::place(p, track, { path, LONG, 4.0 * LONG, LONG, 2 * LONG, 3 });
+        }
+        a.selectClip(clip);
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        QQuickWindow window;
+        TakesItem view(window.contentItem());
+        view.setSize(QSizeF(TakesItem::LEFT_W + 8 + 800, 160));
+        const auto heard = [&] {
+            QString s;
+            auto g = p.lock();
+            for (const takes::Part& part : takes::passage(p, a.selectedClip()).parts) s += QStringLiteral("%1:%2-%3 ").arg(part.take + 1).arg(part.from - LONG).arg(part.to - LONG);
+            return s.trimmed();
+        };
+        const auto at = [&](int take, int tick) { return QPointF(view.xOf(LONG + tick), view.row(take - 1).center().y()); };
+        const QString whole = heard();
+        drag(view, at(2, 400), at(2, 800));
+        const QString one = heard();
+        drag(view, at(1, 700), at(1, 1000));
+        const QString two = heard();
+        check(whole == QStringLiteral("4:0-1536") && one == QStringLiteral("4:0-400 2:400-800 4:800-1536") && two == QStringLiteral("4:0-400 2:400-700 1:700-1000 4:1000-1536"), "drag across the takes: the best of each one is heard");
+        std::vector<float> L, R;
+        std::vector<int> all;
+        { auto g = p.lock(); for (const Clip& c : p.clips) all.push_back(c.id); }
+        a.engine().renderClips(all, LONG, 2 * LONG, L, R);
+        const auto level = [&](int tick) { return L[size_t(double(tick) / LONG * double(L.size()))]; };
+        const float k = level(200) / 0.4f;
+        bool right = k > 0.3f && std::abs(level(550) / k - 0.2f) < 0.005f && std::abs(level(850) / k - 0.1f) < 0.005f && std::abs(level(1200) / k - 0.4f) < 0.005f, holes = false, jumps = false;
+        for (size_t i = 1; i < L.size(); ++i) { holes |= L[i] / k < 0.08f && i > 2000 && i + 2000 < L.size(); jumps |= std::abs(L[i] - L[i - 1]) / k > 0.01f; }
+        check(right && !holes && !jumps, "and they melt into one another");
+        drag(view, at(2, 700), at(2, 900));
+        check(heard() == QStringLiteral("4:0-400 2:400-900 1:900-1000 4:1000-1536"), "the joint between two of them is moved");
+        click(view, at(3, 500));
+        check(heard() == QStringLiteral("4:0-400 3:400-900 1:900-1000 4:1000-1536"), "a click changes a part");
+        click(view, at(4, 500));
+        click(view, at(4, 950));
+        int count;
+        { auto g = p.lock(); count = int(p.clips.size()); }
+        check(heard() == QStringLiteral("4:0-1536") && count == 1 && p.clip(a.selectedClip())->fadeIn == 0 && p.clip(a.selectedClip())->fadeOut == 0, "the same take on both sides is one clip again");
+        for (int i = 0; i < 5; ++i) a.undo();
+        { auto g = p.lock(); clip = p.clips.front().id; }
+        a.selectClip(clip);
+        check(heard() == QStringLiteral("4:0-400 2:400-800 4:800-1536"), "each change is undone on its own");
+        view.takeApart(0);
+        {
+            auto g = p.lock();
+            const Clip& c = p.clips.back();
+            const int i = p.trackIndex(track);
+            check(c.track != track && p.tracks[size_t(i) + 1].id == c.track && c.take == 0 && c.offset == 0 && c.start == LONG && c.length == LONG, "a take on a track of its own, to double the voice");
+        }
+        // Begun late, and in a song whose tempo is not the one it was sung at
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            clip = takes::place(p, track, { path, LONG + 200, 3.2 * LONG, LONG, 2 * LONG, 3 });
+            takes::use(p, clip, LONG + 600, LONG + 700, 0, 4 * LONG);
+            const auto parts = takes::passage(p, clip).parts;
+            takes::use(p, parts[1].clip, LONG + 100, LONG + 300, 0, 4 * LONG);
+            bool sane = true;
+            for (const Clip& c : p.clips) sane &= c.length > 0 && c.start >= LONG - 6 && c.start + c.length <= 2 * LONG + 6;
+            check(parts.size() == 3 && parts[1].take == 0 && sane && takes::passage(p, parts[1].clip).parts.size() == 5, "a first pass that began late");
+        }
+        a.notifyChanged(true);
+        QFile::remove(path);
     }
     // Without a mouse, and without a screen
     {
