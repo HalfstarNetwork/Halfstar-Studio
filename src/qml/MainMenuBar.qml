@@ -11,7 +11,9 @@ T.MenuBar {
     signal done()       // the last menu was closed
 
     // From the button that stands for the menus in a narrow window
-    function openFirst() { if (count > 0) itemAt(0).triggered() }
+    function openFirst() { opening.restart() }
+    // (once the bar has its place: the menu that would be under the mouse before that opens instead)
+    Timer { id: opening; interval: 40; onTriggered: if (menuBar.visible && menuBar.count > 0) menuBar.itemAt(0).triggered() }
     readonly property bool busy: {
         for (let i = 0; i < count; ++i) if (menuAt(i).visible) return true
         return false
