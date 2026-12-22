@@ -17,7 +17,7 @@ public:
     bool isSilent() const override;
 
 protected:
-    void begin(const Track& ch) override { m_done = 0; m_p = ch.params.size() >= size_t(pads::COUNT * PadP::Count) ? ch.params.data() : nullptr; }
+    void begin(const Track& ch) override;
     void noteOn(const NoteEvent& e, const Track& ch) override;
     void noteOff(const NoteEvent&) override {}      // a drum rings out
     void render(float* L, float* R, int n) override;
@@ -41,6 +41,7 @@ private:
     std::array<Voice, 48> m_voices;
     const float* m_p = nullptr;
     unsigned m_age = 0;
+    std::array<bool, pads::COUNT> m_silent {};
     Places m_places;
     int m_done = 0;             // samples of this block
 };

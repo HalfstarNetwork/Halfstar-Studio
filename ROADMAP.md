@@ -755,3 +755,4 @@ the clip stay as they were written.
 
 - [x] A pad on a track of its own, with its fader and its effects
 - [x] Several sounds on a pad: in turn, by chance, by strength or together
+- [x] Mute and solo of each pad, in the Sequencer

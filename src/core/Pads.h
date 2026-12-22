@@ -26,6 +26,11 @@ QStringList sounds(const Track& t, int pad);
 void setSounds(Track& t, int pad, const QStringList& paths);    // the settings of the pad stay
 int pick(const Track& t, int pad);                              // PadMore::Pick
 void setPick(Track& t, int pad, int pick);
+bool muted(const Track& t, int pad);
+bool solo(const Track& t, int pad);
+bool silent(const Track& t, int pad);                           // muted, or others are in solo
+void setMuted(Track& t, int pad, bool on);
+void setSolo(Track& t, int pad, bool on, bool alone);           // alone: the others are not any more
 // Exchanges two pads, their settings and the notes that play them
 void swap(Project& p, int trackId, int a, int b);
 
