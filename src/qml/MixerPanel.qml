@@ -31,12 +31,37 @@ Rectangle {
                     contentHeight: height
                     clip: true
                     T.ScrollBar.horizontal: HScrollBar {}
+                    // A track that is chosen in another tab comes into sight
+                    property int shown: -1      // looked at once: scrolling away from it is allowed
+                    function showChosen() {
+                        for (let i = 0; i < strips.count; ++i) {
+                            const s = strips.itemAt(i)
+                            if (!s || !s.chosen || s.stripMaster) continue
+                            if (s.stripTrack === shown || width <= 0 || (i > 0 && s.x === 0)) return     // not laid out yet
+                            shown = s.stripTrack
+                            if (s.x + s.width <= contentX || s.x >= contentX + width - 84)
+                                contentX = Math.max(0, Math.min(contentWidth - width, s.x + s.width / 2 - (width - 84) / 2))
+                        }
+                    }
+                    onWidthChanged: Qt.callLater(showChosen)
+                    onContentWidthChanged: Qt.callLater(showChosen)
+                    // A strip that is dragged to an edge makes the others scroll
+                    Timer {
+                        running: stripsRow.edge !== 0
+                        repeat: true; interval: 25
+                        onTriggered: {
+                            stripsView.contentX = Math.max(0, Math.min(stripsView.contentWidth - stripsView.width, stripsView.contentX + 12 * stripsRow.edge))
+                            stripsRow.showGap(stripsView.contentX + stripsRow.dragX)
+                        }
+                    }
                     Row {
                         id: stripsRow
                         height: stripsView.height
                         spacing: 1
                         // Where a dragged strip would go: before strips.itemAt(gap)
                         property int gap: -1
+                        property int edge: 0
+                        property real dragX: 0      // in the view
                         function showGap(x) {
                             let g = 0
                             while (g < strips.count && !strips.itemAt(g).stripMaster && x > strips.itemAt(g).x + strips.itemAt(g).width / 2) ++g
@@ -55,6 +80,10 @@ Rectangle {
                             delegate: MixerStrip {
                                 id: strip
                                 height: stripsRow.height
+                                // The master stays in sight, at the right, while the others scroll under it
+                                z: model.isMaster ? 1 : 0
+                                transform: Translate { x: strip.stripMaster ? Math.min(0, stripsView.contentX + stripsView.width - strip.width - strip.x) : 0 }
+                                Rectangle { visible: strip.stripMaster; x: -1; width: 1; height: parent.height; color: Theme.border }
                                 StudioDropArea {
                                     anchors.fill: parent
                                     instruments: model.isInstrument
@@ -65,7 +94,14 @@ Rectangle {
                                 onMenuRequested: tracks.showMenu(trackId)
                                 readonly property int stripTrack: model.trackId
                                 readonly property bool stripMaster: model.isMaster
-                                onReorderMoved: (sceneX) => stripsRow.showGap(stripsRow.mapFromItem(null, sceneX, 0).x)
+                                onReorderMoved: (sceneX) => {
+                                    stripsRow.dragX = stripsView.mapFromItem(null, sceneX, 0).x
+                                    stripsRow.edge = stripsRow.dragX < 24 ? -1 : stripsRow.dragX > stripsView.width - 84 ? 1 : 0
+                                    stripsRow.showGap(stripsView.contentX + stripsRow.dragX)
+                                }
+                                onDraggingChanged: if (!dragging) stripsRow.edge = 0
+                                readonly property bool chosen: model.selected
+                                onChosenChanged: Qt.callLater(stripsView.showChosen)
                                 onReorderDropped: stripsRow.drop(model.trackId)
                                 onClicked: tracks.select(trackId)
                                 onMuteToggled: (on) => tracks.setMuted(trackId, on)
