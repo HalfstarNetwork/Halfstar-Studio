@@ -5,6 +5,7 @@
 // Slots: 0 = master, i + 1 = tracks[i]. Computed before each block, without allocating.
 #include "core/Project.h"
 #include <array>
+#include <vector>
 
 namespace halfstar {
 
@@ -12,14 +13,23 @@ class Routing {
 public:
     static constexpr int MAX_SLOTS = 256;
 
+    // An effect that listens to another track: `ahead` is what the plugins before it add in its own track
+    struct Ear { int from = 0, to = 0, ahead = 0; };
+    static constexpr int BLOCK = 128;       // the most that is mixed at once
+
     // latency: samples added by the plugins of each slot, `count` slots. shift: samples each one is
-    // wanted after the others, below 0 before them
-    void update(const Project& project, const std::array<int, MAX_SLOTS>& latency, const std::array<int, MAX_SLOTS>& shift, int count);
+    // wanted after the others, below 0 before them. An effect that listens to a track that is late waits
+    // for it, with all its track, when `canWait`
+    void update(const Project& project, const std::array<int, MAX_SLOTS>& latency, const std::array<int, MAX_SLOTS>& shift, const std::vector<Ear>& ears,
+                const std::array<bool, MAX_SLOTS>& canWait, int count);
 
     int maxRank() const { return m_maxRank; }
     int rank(int slot) const { return m_rank[size_t(slot)]; }           // buses come after what feeds them
     int output(int slot) const { return m_output[size_t(slot)]; }       // slot the track goes to, -1: nowhere
     bool muted(int slot) const { return m_muted[size_t(slot)]; }        // by itself, or with the instrument it is an output of
+    // The source is mixed before what listens to it. Otherwise its last block is the one before
+    bool ready(int from, int to) const { return to == 0 || rank(from) < rank(to) || (rank(from) == rank(to) && from < to); }
+    int held(int slot) const { return rank(slot) == 0 && slot > 0 ? m_arrival[size_t(slot)] : 0; }     // samples its input waits, for what it listens to
     // A send or an output to this slot can be heard (false: silenced by a solo elsewhere)
     bool open(int from, int to) const;
     // A signal from `from` waits this long to arrive in `to` together with the others

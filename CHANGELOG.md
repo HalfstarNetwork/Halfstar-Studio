@@ -205,6 +205,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- A compressor or a pump driven by another track ducked late, by the time that the plugins of this track need, or by a block of the sound card when it was further down or a bus: it is now exact, to the sample
 - Notes played on a MIDI keyboard were only recorded when a box was ticked in the settings, always on sixteenths, late by the delay of the sound card, and lost when the song was stopped before the key went up. Each pass over a loop is now one step for Undo
 - Nothing was selected after the selected track was deleted
 - The metronome no longer goes through the effects of the master, nor counts in the loudness of the song

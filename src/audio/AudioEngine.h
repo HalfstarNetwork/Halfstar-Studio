@@ -64,6 +64,7 @@ public:
     void stop();
     void togglePlay() { isPlaying() ? stop() : play(); }
     bool isPlaying() const { return m_playing.load(); }
+    int latencyOfMix() const { auto g = m_project.lock(); return m_routing.departure(0); }      // samples
     double positionTicks() const { return m_position.load(); }
     // The part of the song that a parameter changes now: with plugins that need time, the sound that
     // goes through a fader or an effect is a little behind. The project is locked
@@ -491,6 +492,7 @@ private:
     struct SlotGain {
         static constexpr int SENDS = 8;
         float l = -1.f, r = -1.f, out = -1.f;   // negative: nothing played yet, no slide
+        int held = -1;                          // samples, before the effects
         int outWait = -1;                       // samples, as below: from one delay to the next without a click
         std::array<int, SENDS> waits { -1, -1, -1, -1, -1, -1, -1, -1 };
         std::array<float, SENDS> sends {};
@@ -504,6 +506,8 @@ private:
     using History = std::array<std::vector<float>, 2>;
     std::vector<History> m_history;                            // empty while nothing is late
     std::map<int, History> m_taps;                             // track id -> before its fader, for the sends taken there
+    std::map<int, History> m_waiting;                          // track id -> before its effects, for those that listen to a track that is late
+    std::vector<Routing::Ear> m_ears;
     std::vector<int> m_slotTracks;                             // track of each slot
     unsigned m_historyAt = 0;
     void updateRouting(int slotCount);
