@@ -63,6 +63,7 @@ QJsonObject toJson(const std::vector<EffectSlot>& effects, const QString& name) 
             // the number of a track means nothing in another project
             if (const int i = sidechainParam(e.type); i >= 0 && i < int(infos.size())) values.remove(infos[size_t(i)].name);
             o["values"] = values;
+            if (!e.file.isEmpty()) o["file"] = e.file;      // a sound of this computer
         }
         if (e.bypass) o["bypass"] = true;
         list.append(o);
@@ -92,6 +93,7 @@ std::vector<EffectSlot> fromJson(const QJsonObject& o, QStringList* missing) {
             for (size_t i = 0; i < infos.size(); ++i)
                 if (const auto x = values.constFind(infos[i].name); x != values.constEnd()) e.params[i] = infos[i].toValue(infos[i].toNorm(float(x->toDouble())));
         }
+        if (const QString file = j["file"].toString(); QFileInfo::exists(file)) e.file = file;
         out.push_back(std::move(e));
     }
     return out;

@@ -4,9 +4,11 @@
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/Automation.h"
+#include "core/Bounce.h"
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
 #include "core/Modulation.h"
+#include "core/Pads.h"
 #include "core/ProjectFiles.h"
 #include "core/ProjectStore.h"
 #include "core/Section.h"
@@ -710,6 +712,89 @@ int runEngineSelfTest() {
         b.app.engine().stop();
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
+    }
+    // Drum pads stay frozen when saving moves their sounds into the project
+    {
+        Project& p = b.fresh();
+        const int drums = p.addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Pads")).id;
+        p.track(drums)->params = defaultValues(instrumentParams(InstrumentType::DrumPads));
+        pads::setSound(*p.track(drums), 0, b.sound(QStringLiteral("pad.wav"), 4800, [](int i) { return std::sin(float(i) * 0.05f); }));
+        Note n;
+        n.key = pads::keyOf(0);
+        p.pattern(p.addNoteClip(drums, 0, TICKS_PER_BAR).patternId)->notes = { n };
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        QString err;
+        const bool frozen = freeze::track(drums, nullptr, &err);
+        ProjectStore::collectSamples(p, b.dir.filePath(QStringLiteral("pads project")));
+        b.app.commit(QStringLiteral("saved"));
+        b.check(frozen && !p.track(drums)->frozen.isEmpty(), "drum pads stay frozen when the project is saved");
+    }
+    // A track or a clip turned into a recording sounds the same, at the same place
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        const QString hit = b.sound(QStringLiteral("hit2.wav"), 9000, [](int i) { return 0.5f * std::cos(float(i) * 0.05f) * std::exp(-float(i) / 2500.f); });
+        const int drum = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Drum")).id;
+        p.track(drum)->samplePath = hit;
+        p.track(drum)->pan = 0.3f;
+        const int clip = p.addNoteClip(drum, TICKS_PER_BAR, TICKS_PER_BAR).id;
+        const int other = p.addNoteClip(drum, 2 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        for (int i = 0; i < 4; ++i) for (const int c : { clip, other }) { Note n; n.start = i * 96; n.key = 60 + i; p.pattern(p.clip(c)->patternId)->notes.push_back(n); }
+        const int synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Pumped")).id;
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Compressor;
+        e.params = defaultValues(effectParams(e.type));
+        const size_t side = size_t(sidechainParam(e.type));
+        e.params[side] = float(p.trackIndex(drum) + 1);
+        p.track(synth)->effects.push_back(e);
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        const auto worst = [](const Stereo& x, const Stereo& y) { float w = 0; for (size_t i = 0; i < x.size(); ++i) w = std::max(w, std::abs(x[i] - y[i])); return w; };
+        const Stereo live = b.play(3 * 96000);
+        QString err;
+        int made = bounce::track(drum, nullptr, &err);
+        b.check(made && p.track(drum)->muted && p.clip(made)->start == TICKS_PER_BAR && p.track(p.clip(made)->track)->kind == TrackKind::Audio, "bounce a track: from the bar of its first sound, the original muted");
+        b.check(int(p.track(synth)->effects[0].params[side]) == p.trackIndex(p.clip(made)->track) + 1, "what listened to it listens to the recording");
+        b.check(level(live, 96000, 192000) > 0.1f && worst(live, b.play(3 * 96000)) < 1e-3f, "it sounds the same, attacks included");
+        b.app.undo();
+        b.check(!p.track(drum)->muted && !p.clip(made), "undo takes it away");
+        made = bounce::clip(clip, nullptr, &err);
+        const int second = bounce::clip(other, nullptr, &err);
+        b.check(made && second && p.clip(clip)->muted && p.clip(made)->start == TICKS_PER_BAR && p.clip(second)->start == 2 * TICKS_PER_BAR, "bounce clips");
+        b.check(p.clip(made)->track != drum && !p.track(drum)->muted, "on another track");
+        b.check(worst(live, b.play(3 * 96000)) < 2e-3f, "they sound the same, without the clips around them");
+        // Over a change of tempo
+        b.app.undo();
+        b.app.undo();
+        p.addTempo({ 2 * TICKS_PER_BAR + 96, 87, false });
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("tempo"));
+        const Stereo slower = b.play(4 * 96000);
+        b.check(bounce::track(drum, nullptr, &err) && worst(slower, b.play(4 * 96000)) < 1e-3f, "a bounced track keeps its place over a change of tempo");
+        b.app.undo();
+        b.check(freeze::track(drum, nullptr, &err) && worst(slower, b.play(4 * 96000)) < 1e-3f, "a frozen one too");
+        const size_t clips = p.clips.size();
+        const int empty = p.addNoteClip(synth, 0, TICKS_PER_BAR).id;
+        b.check(!bounce::clip(empty, nullptr, &err) && !err.isEmpty() && p.clips.size() == clips + 1, "nothing is made from silence");
+    }
+    // Time signatures: bars, the loop, the metronome and grooves follow
+    {
+        Project& p = b.fresh();
+        p.meter = { 3, 4 };
+        p.loopEnd = 3 * PPQ;
+        b.app.engine().setMetronome(true);
+        const Stereo clicks = b.play(4 * 72000);
+        b.app.engine().setMetronome(false);
+        // a high click has more changes of sign than a low one: one in three
+        std::string heard;
+        for (int beat = 0; beat < 12; ++beat) {
+            int crossings = 0;
+            for (int i = beat * 24000 + 1; i < beat * 24000 + 960; ++i) crossings += (clicks[size_t(i)] > 0) != (clicks[size_t(i - 1)] > 0);
+            heard += crossings > 52 ? 'X' : crossings > 20 ? 'x' : '.';
+        }
+        b.check(heard == "XxxXxxXxxXxx", "the metronome counts three beats");
     }
     // Files in floating point have room above 0 dB, and a file that cannot be written is said to be so
     {
