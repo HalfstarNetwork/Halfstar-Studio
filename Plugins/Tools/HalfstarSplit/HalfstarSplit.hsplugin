@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSplit",
+    "FriendlyName": "Split a Sound",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Takes a sample apart: its drums on one track and its notes on another, its bass alone, or what is in the middle of the stereo image and what is around it. Put together, the parts are the original again.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "crossfade",
+    "Provides": [
+        "tool:split"
+    ]
+}
