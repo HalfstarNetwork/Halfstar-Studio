@@ -206,6 +206,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
 - [x] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
 
+## Chapter 12 — Echoes and clouds (taken by `feat/mixing-tools`)
+
+- [ ] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
+- [ ] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
+
 ## Later
 
 
@@ -411,7 +416,10 @@ the clip stay as they were written.
 
 ## Chapter 2 — Meters
 
-- [ ] A plugin that shows the stereo image, the phase and the wave of the sound
+- [x] Meters tab (a plugin): what a track or the master looks like, next to the other tabs
+- [x] Stereo image and correlation: is it wide, does it survive in mono
+- [x] Oscilloscope that stays in time with the song, to see a kick and its 808
+- [x] Spectrogram: what happened in the last seconds, from bass to treble
 
 ## Chapter 3 — Recording in the middle of a song
 

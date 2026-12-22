@@ -18,6 +18,7 @@
 #include "core/Warp.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
+#include "WaveMeter.h"
 
 #include <QFile>
 #include <QSettings>
@@ -1155,6 +1156,29 @@ int runEngineSelfTest() {
             b.check(heard(far) == std::array { true, false, true }, "another one, while the effect is there");
             b.check(heard({}) == std::array { true, false, false }, "and none");
         }
+    }
+    // What the Meters look at: every sample once, both sides, with its place in the song
+    {
+        Project& p = b.fresh();
+        const QString click = b.sound(QStringLiteral("scope.wav"), 96000, [](int i) { return i == 24000 ? 0.5f : 0.f; });
+        const int track = b.audioTrack(p, QStringLiteral("Click"), click);
+        p.track(track)->pan = -1;
+        Scope& scope = b.app.engine().watched(0);
+        scope.watch(track);
+        const unsigned from = scope.head();
+        b.play(24480);
+        const auto hit = scope.at(from + 24000), before = scope.at(from + 23999);
+        b.check(scope.head() - from == 24480 && hit.left > 0.3f && hit.right < 0.01f && before.left == 0 && std::abs(hit.tick - 96) < 0.02f, "meters read every sample, on its side and at its place in the song");
+        WaveMeter::Wave wave {};
+        int last = -1;
+        double free = 0;
+        std::vector<Scope::Point> points;
+        for (int turn = 0; turn < 3; ++turn) for (int i = 0; i < 24000; ++i) points.push_back({ i == 6000 ? 1.f : 0.f, i == 6000 ? 1.f : 0.f, float(turn * 96 + i * 0.004) });
+        WaveMeter::add(wave, last, free, points, 96, 0.004);
+        int high = 0;
+        for (const auto& c : wave) high += c.high > 0.5f;
+        b.check(high == 1 && wave[size_t(WaveMeter::COLUMNS / 4)].high == 1, "the wave of each beat is drawn at the same place");
+        scope.watch(Scope::NOBODY);
     }
     // Two sounds with the same name and the same size stay two sounds in the project folder
     {
