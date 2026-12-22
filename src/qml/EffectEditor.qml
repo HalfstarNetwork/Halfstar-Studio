@@ -90,7 +90,7 @@ Item {
         visible: editor.effect !== null && editor.effect.vst
         HButton {
             text: "Open plugin editor"
-            tip: "Open plugin editor\nThe window of this VST3 plugin"
+            tip: "Open plugin editor\nThe window of this plugin"
             onClicked: Mixer.openPluginEditor(Mixer.currentEffect)
         }
         PluginKnobs {

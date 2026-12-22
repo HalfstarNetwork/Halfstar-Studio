@@ -107,6 +107,19 @@ if(HALFSTAR_WITH_MP3)
 endif()
 
 # ---------------------------------------------------------------------------
+# VST2 interface, described independently of Steinberg's SDK (BSD-3-Clause): VST2 plugin hosting
+# ---------------------------------------------------------------------------
+if(HALFSTAR_WITH_VST2)
+    FetchContent_Declare(vst2sdk
+        GIT_REPOSITORY https://github.com/Xaymar/vst2sdk.git
+        GIT_TAG        339d4f31590bf77c0d0d248e09a380ac6285e069
+        SOURCE_SUBDIR  _no_cmake)
+    FetchContent_MakeAvailable(vst2sdk)
+    add_library(vst2_interface INTERFACE)
+    target_include_directories(vst2_interface SYSTEM INTERFACE ${vst2sdk_SOURCE_DIR}/include)
+endif()
+
+# ---------------------------------------------------------------------------
 # VST3 SDK (MIT licensed since 3.8): VST3 plugin hosting
 # ---------------------------------------------------------------------------
 if(HALFSTAR_WITH_VST3)
