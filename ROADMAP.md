@@ -70,7 +70,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 9 — From notes to sound
 
 - [x] Bounce a track or a clip to a new audio track
-- [ ] Time signatures other than 4/4
+- [x] Time signatures other than 4/4
 
 ## Later
 
