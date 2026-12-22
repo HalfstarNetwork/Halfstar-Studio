@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "Trance gate",
+    "values": {
+        "Order": 7,
+        "Rate": 9,
+        "Length": 0.45,
+        "Hits": 10,
+        "Of steps": 16,
+        "Accent": 0.4
+    }
+}

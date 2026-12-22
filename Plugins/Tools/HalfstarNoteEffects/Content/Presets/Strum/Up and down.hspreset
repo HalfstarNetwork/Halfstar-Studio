@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Strum",
+    "name": "Up and down",
+    "values": {
+        "Between strings": 12,
+        "Direction": 2,
+        "Softer": 0.2
+    }
+}

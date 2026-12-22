@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "Classic sixteenths",
+    "values": {
+        "Order": 0,
+        "Octaves": 2,
+        "Rate": 9,
+        "Length": 0.7
+    }
+}
