@@ -495,15 +495,16 @@ int runEngineSelfTest() {
             opt.wavPath = path;
             opt.bits = 32;
             opt.tailSeconds = 0.2;
-            std::srand(1);          // some effects draw their first numbers there
             QString err;
             QFile file(path);
             return e.exportSong(opt, nullptr, &err) && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
         };
         QStringList different;
+        int tried = 0;
         const auto twice = [&](const QString& name) {
             b.app.notifyChanged(true);
             const QByteArray one = render();
+            ++tried;
             if (one.size() < 10000 || one != render()) different << name;
         };
         const auto melody = [&](Project& p, InstrumentType type, int kind) -> Track& {
@@ -518,30 +519,26 @@ int runEngineSelfTest() {
             p.clips.push_back(c);
             return t;
         };
-        std::vector<int> types;
-        for (int k = 0; k < 64; ++k) { types.push_back(k); types.push_back(NATIVE_TYPE_BASE + k); }
-        for (const int k : types) {
-            const InstrumentType type = InstrumentType(k);
-            if (!isNative(type) || instrumentParams(type).empty()) continue;
+        for (const InstrumentType type : nativeInstruments()) {
             Project& p = b.fresh();
             { auto g = p.lock(); melody(p, type, 0); }
             twice(instrumentName(type));
         }
-        for (const int k : types) {
-            if ((k >= int(EffectType::Count) && k < NATIVE_TYPE_BASE) || EffectType(k) == EffectType::Vst3 || effectParams(EffectType(k)).empty()) continue;
+        for (const EffectType type : nativeEffects()) {
             Project& p = b.fresh();
             {
                 auto g = p.lock();
                 Track& t = melody(p, InstrumentType::Synth, 0);
                 EffectSlot fx;
                 fx.uid = p.newId();
-                fx.type = EffectType(k);
+                fx.type = type;
                 fx.params = defaultValues(effectParams(fx.type));
                 t.effects.push_back(fx);
             }
-            twice(effectName(EffectType(k)));
+            twice(effectName(type));
         }
-        b.check(different.isEmpty(), qPrintable(QStringLiteral("a song that is exported again is the same file %1").arg(different.join(QLatin1String(", ")))));
+        fprintf(stderr, "     %d instruments and effects\n", tried);
+        b.check(tried > 40 && different.isEmpty(), qPrintable(QStringLiteral("a song that is exported again is the same file %1").arg(different.join(QLatin1String(", ")))));
     }
     // Tracks shared between the cores: the same sound as one after the other, to the last bit
     {
@@ -575,7 +572,6 @@ int runEngineSelfTest() {
             QElapsedTimer clock;
             clock.start();
             QString err;
-            std::srand(1);              // some effects draw their first numbers there
             if (!e.exportSong(opt, nullptr, &err)) return QByteArray();
             seconds += double(clock.nsecsElapsed()) * 1e-9;
             QFile file(path);
