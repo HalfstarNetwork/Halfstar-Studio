@@ -21,6 +21,7 @@ const QList<Keymap::Command>& Keymap::commands() {
         { "redo", "Edit", "Redo", "Ctrl+Y" },
         { "history", "Edit", "History", "Ctrl+Alt+Z" },
         { "renameTrack", "Edit", "Rename the track", "F2" },
+        { "group", "Edit", "Group the track", "Ctrl+G" },
         { "settings", "Edit", "Settings", "Ctrl+," },
         { "newProject", "Project", "New project", "Ctrl+N" },
         { "projects", "Project", "Projects", "Ctrl+Shift+O" },

@@ -82,6 +82,8 @@ struct Track {
     bool muted = false;
     bool solo = false;
     int output = MASTER_ID;         // master, a bus track id or NO_OUTPUT
+    bool group = false;             // a bus shown with the tracks that go through it (core/Groups.h)
+    bool folded = false;            // a group whose tracks are hidden
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
     // Recording played instead of the instrument and the effects (core/Freeze.h), and what it was made from
