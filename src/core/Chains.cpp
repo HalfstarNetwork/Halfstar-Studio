@@ -66,6 +66,8 @@ QJsonObject toJson(const std::vector<EffectSlot>& effects, const QString& name) 
             if (!e.file.isEmpty()) o["file"] = e.file;      // a sound of this computer
         }
         if (e.bypass) o["bypass"] = true;
+        if (e.amount != 1.f) o["amount"] = double(e.amount);
+        if (e.part != EffectPart::All) { o["part"] = int(e.part); o["split"] = double(e.split); }
         list.append(o);
     }
     return { { "format", "halfstar-chain" }, { "name", name }, { "effects", list } };
@@ -77,6 +79,9 @@ std::vector<EffectSlot> fromJson(const QJsonObject& o, QStringList* missing) {
         const QJsonObject j = v.toObject();
         EffectSlot e;
         e.bypass = j["bypass"].toBool();
+        e.amount = std::clamp(float(j["amount"].toDouble(1)), 0.f, 1.f);
+        e.part = EffectPart(std::clamp(j["part"].toInt(), 0, int(EffectPart::High)));
+        e.split = std::clamp(float(j["split"].toDouble(double(splitInfo().def))), splitInfo().min, splitInfo().max);
         if (j.contains("plugin")) {
             e.type = EffectType::Vst3;
             e.pluginPath = j["plugin"].toString();
