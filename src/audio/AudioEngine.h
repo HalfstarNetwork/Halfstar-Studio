@@ -196,6 +196,10 @@ private:
     struct LiveEvent { int track; int key; float vel; bool on; };
 
     void renderBlock(float* outL, float* outR, int n, bool realtime);
+    const TempoMap& tempo();
+    TempoMap m_tempo;
+    double m_tempoBpm = 120;
+    std::vector<TempoPoint> m_tempoPoints;
     void renderSub(int n, bool realtime);
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
     void addClipEvents(const Clip& clip, const Pattern& pat, double t0, double t1, int n, double ticksPerSample);

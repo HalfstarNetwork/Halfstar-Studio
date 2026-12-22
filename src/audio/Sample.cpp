@@ -1,5 +1,6 @@
 #include "Sample.h"
 
+#include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -124,6 +125,57 @@ SamplePtr SampleCache::stretched(const QString& path, double ratio, float semito
     st.flush(oTail, outLat);
     out->computePeaks();
 
+    std::lock_guard g(m_mutex);
+    m_stretchCache.insert(key, out);
+    return out;
+}
+
+SamplePtr SampleCache::warped(const QString& path, const std::vector<Place>& by, float semitones) {
+    SamplePtr src = get(path);
+    if (!src || by.size() < 2) return src;
+    const QByteArray bytes(reinterpret_cast<const char*>(by.data()), qsizetype(by.size() * sizeof(Place)));
+    const QString key = QStringLiteral("%1|w%2|%3").arg(path, QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex())).arg(semitones, 0, 'f', 3);
+    {
+        std::lock_guard g(m_mutex);
+        const auto it = m_stretchCache.find(key);
+        if (it != m_stretchCache.end()) return it.value();
+    }
+    // Straight lines between the places, and as before after the last one
+    const auto cross = [&](double x, bool toIn) {
+        size_t i = 1;
+        while (i + 1 < by.size() && (toIn ? by[i].out : by[i].in) < x) ++i;
+        const Place &a = by[i - 1], &b = by[i];
+        return toIn ? a.in + (x - a.out) * (b.in - a.in) / (b.out - a.out) : a.out + (x - a.in) * (b.out - a.out) / (b.in - a.in);
+    };
+    const double sr = m_sr;
+    const int inLen = src->frames(), outLen = std::max(1, int(std::lround(cross(inLen / sr, false) * sr)));
+    signalsmith::stretch::SignalsmithStretch<float> st;
+    st.presetDefault(2, m_sr);
+    st.setTransposeSemitones(semitones);
+    auto out = std::make_shared<Sample>();
+    out->path = path;
+    out->sampleRate = m_sr;
+    out->left.assign(size_t(outLen), 0.f);
+    out->right.assign(size_t(outLen), 0.f);
+    // What is given is ahead of what comes out by the delay of the stretching
+    const int ahead = st.inputLatency(), late = st.outputLatency();
+    const auto given = [&](int at) { return ahead + int(std::lround(cross((at + late) / sr, true) * sr)); };
+    std::vector<float> l = src->left, r = src->right;
+    const int most = std::max({ inLen, given(0) + 1, given(outLen) + 1 });
+    l.resize(size_t(most), 0.f);
+    r.resize(size_t(most), 0.f);
+    const float* start[2] = { l.data(), r.data() };
+    int from = given(0);
+    st.outputSeek(start, from);
+    constexpr int CHUNK = 1024;
+    for (int at = 0; at < outLen; at += CHUNK) {
+        const int n = std::min(CHUNK, outLen - at), to = std::max(from, given(at + n));
+        const float* in[2] = { l.data() + from, r.data() + from };
+        float* o[2] = { out->left.data() + at, out->right.data() + at };
+        st.process(in, to - from, o, n);
+        from = to;
+    }
+    out->computePeaks();
     std::lock_guard g(m_mutex);
     m_stretchCache.insert(key, out);
     return out;

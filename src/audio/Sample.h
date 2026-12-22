@@ -29,6 +29,9 @@ public:
     SamplePtr get(const QString& path, QString* error = nullptr);
     // Tempo-stretched / transposed version (signalsmith-stretch), cached
     SamplePtr stretched(const QString& path, double ratio, float semitones);
+    // The same with a tempo that changes: by[i] = { place in the result, place in the sound }, in seconds
+    struct Place { double out, in; };
+    SamplePtr warped(const QString& path, const std::vector<Place>& by, float semitones);
     void clear();
     static SamplePtr decodeFile(const QString& path, float targetSr, QString* error = nullptr);
     static bool writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
