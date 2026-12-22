@@ -113,6 +113,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Renaming a project to the name of another one in the same folder opened that one; only changing capitals was refused on Windows; names that Windows does not accept are changed
 - Duplicating a project that lies among other files copied all of them
 - A damaged project, with notes or section names cut short, closed the application when it was opened
+- Sessions: when one was closed, the others could take it for a lost connection and try to come back
 - Restoring a version asks what to do with unsaved changes
 - Settings: no scroll bar over the list of pages
 - Uninstalling left the program on the disk; it now removes all of it, and never the other files of the folder that was chosen

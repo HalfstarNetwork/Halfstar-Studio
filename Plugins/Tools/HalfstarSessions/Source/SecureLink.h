@@ -31,6 +31,7 @@ public:
     qint64 waiting() const { return m_socket->bytesToWrite(); }
     void close();                                           // after what is waiting is sent
     void drop();                                            // now
+    void finish(const QJsonObject& last);                   // a last message, then the other side hangs up
     QTcpSocket* socket() const { return m_socket; }
 
 signals:
@@ -47,7 +48,7 @@ private:
     QTcpSocket* m_socket;
     QByteArray m_buffer;
     Way m_in, m_out;
-    bool m_ended = false;
+    bool m_ended = false, m_dropped = false;
 };
 
 } // namespace halfstar::sessions
