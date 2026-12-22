@@ -262,10 +262,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Echoes and tails over the beats, left and right: delays, reverbs, doubler
 - [x] The volume over the beats: pump, gate, tremolo
 
-## Chapter 22 — A little of it, and only there (taken by `feat/mixing-tools`)
+## Chapter 22 — A little of it, and only there
 
-- [ ] The amount of any effect, VST included: from the bare sound to the effect alone, in time whatever its delay; automation, LFO and macros
-- [ ] The part of the sound it works on: all of it, the middle, the sides, the low or the high notes
+- [x] The amount of any effect, VST included: from the bare sound to the effect alone, in time whatever its delay; automation, LFO and macros
+- [x] The part of the sound it works on: all of it, the middle, the sides, the low or the high notes
 
 ## Later
 
