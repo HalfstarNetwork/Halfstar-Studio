@@ -211,7 +211,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
         }); break;
         case 40: edit("chances", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) n.chance = pick(2) ? 1.f : float(pick(101)) / 100.f; }); break;
         case 41: if (!chainList.isEmpty()) { const auto effects = chains::load(chainList[pick(int(chainList.size()))]); edit("effect chain", true, [&](Project& p) { chains::apply(p, track, effects, pick(3) > 0); }); } break;
-        case 42: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
+        case 42: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (pick(2)) { c->tempoSync = true; c->sourceBpm = 60 + pick(120); c->quantize = pick(4) * 24; c->quantizeAmount = float(pick(101)) / 100; return; } if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
         case 43: {
             last = QStringLiteral("freeze");
             bool frozen;
