@@ -61,11 +61,16 @@ static EffectGraph read(EffectType type) {
     } else if (kind == QStringLiteral("tuner")) {
         g.reference = param(plugin->graph, "Reference");
         g.kind = EffectGraph::Kind::Tuner;
-    } else if (kind == QStringLiteral("clip")) {
-        g.drive = param(plugin->graph, "Drive");
-        g.ceiling = param(plugin->graph, "Ceiling");
-        g.softness = param(plugin->graph, "Softness");
-        if (g.ceiling >= 0) g.kind = EffectGraph::Kind::Clip;
+    } else if (kind == QStringLiteral("shape")) {
+        g.kind = EffectGraph::Kind::Shape;
+    } else if (kind == QStringLiteral("echoes")) {
+        g.kind = EffectGraph::Kind::Echoes;
+    } else if (kind == QStringLiteral("hit")) {
+        g.kind = EffectGraph::Kind::Hit;
+    } else if (kind == QStringLiteral("level")) {
+        g.beats = std::clamp(plugin->graph.value("Beats").toDouble(4), 0.25, 16.0);
+        g.follows = plugin->graph.value("Follows").toBool();
+        g.kind = EffectGraph::Kind::Level;
     } else if (kind == QStringLiteral("reduction")) {
         g.kind = EffectGraph::Kind::Reduction;
     }

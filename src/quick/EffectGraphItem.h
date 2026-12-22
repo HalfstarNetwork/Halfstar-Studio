@@ -3,6 +3,7 @@
 // point to drag for each band, or the curve of a compressor and how much it holds back
 #include "CrispItem.h"
 #include "SpectrumAnalyser.h"
+#include "audio/EffectProbe.h"
 #include "core/EffectGraph.h"
 
 #include <array>
@@ -13,7 +14,7 @@ class EffectGraphItem : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(int effectType READ effectType WRITE setEffectType NOTIFY effectChanged)
     Q_PROPERTY(QString prefix READ prefix WRITE setPrefix NOTIFY effectChanged)     // "fx/<track>/<uid>/"
-    Q_PROPERTY(QString kind READ kind NOTIFY effectChanged)                         // "", "eq", "dynamics", "reduction", "clip", "filter" or "bands"
+    Q_PROPERTY(QString kind READ kind NOTIFY effectChanged)                         // "", "eq", "dynamics", "reduction", "filter", "bands", "decay", "tuner" or "measured"
     Q_PROPERTY(int band READ band WRITE setBand NOTIFY bandChanged)                 // the selected one, -1: none
     // Parameters shown under the graph: the group of the selected band, when each band has its own
     Q_PROPERTY(QStringList hiddenGroups READ hiddenGroups NOTIFY bandChanged)
@@ -32,6 +33,7 @@ public:
     bool canAdd() const { return freeBand() >= 0; }
     Q_INVOKABLE void addBand() { addBandAt(1000, 0); }
 
+    bool drawn() const { return !m_probe.picture().left.empty(); }    // measured: there is a picture
     void paint(QPainter* p) override;
     // Where a point is (item coordinates); none: a null point
     QPointF pointOf(int band) const;
@@ -63,10 +65,11 @@ private:
     void paintFilter(QPainter& p);
     void paintBands(QPainter& p);
     void paintEq(QPainter& p);
-    void paintClip(QPainter& p, const QRectF& r);
     void paintCurve(QPainter& p, const QRectF& r);
     void paintDecay(QPainter& p);
     void paintTuner(QPainter& p);
+    void paintMeasured(QPainter& p);
+    void measure();
     void paintReduction(QPainter& p, const QRectF& r);
     void paintPoint(QPainter& p, int band, const QColor& c);
     QRectF curveArea() const;
@@ -102,6 +105,10 @@ private:
     std::array<float, HISTORY> m_reduction {};
     int m_at = 0;
     bool m_still = true;
+    EffectProbe m_probe;
+    bool m_stale = true;                    // the picture is not the one of these settings
+    float m_less = 0;                       // dB, shape: how much is cut now
+    double m_bpm = 0, m_beat = -1;          // of the song; where it is in the picture, -1: stopped
 };
 
 } // namespace halfstar

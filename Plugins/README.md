@@ -229,7 +229,16 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 `Shape` is a shape (`Bell`, `Low shelf`, `High shelf`, `Low cut 12`, `High cut 48`, `Notch`…) or the name of a list parameter whose choices are such names, with `Off` for a band that is not used. Filter the sound with `dsp::EqBand` (`halfstar/kit/EqBand.h`): the curve is drawn with the same code. `--selftest-plugins` checks that both agree.
 
-`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, `{ "Kind": "decay", "Delay": "Pre-delay" }` how the sound of a reverb dies (its `picture` function gives the level for 0, 60 dB from top to bottom, and the length in tens of seconds for 1: see `HalfstarRooms`), `{ "Kind": "tuner", "Reference": "A is" }` the note given by the meter (its key times 0.375: see `HalfstarTuner`), `{ "Kind": "clip", "Drive": "Drive", "Ceiling": "Ceiling", "Softness": "Softness" }` a wave and what is cut from it (with `dsp::clipped`, `halfstar/kit/Clip.h`), and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, `{ "Kind": "decay", "Delay": "Pre-delay" }` how the sound of a reverb dies (its `picture` function gives the level for 0, 60 dB from top to bottom, and the length in tens of seconds for 1: see `HalfstarRooms`), `{ "Kind": "tuner", "Reference": "A is" }` the note given by the meter (its key times 0.375: see `HalfstarTuner`), and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+
+**Graph without any code**: the picture can also be measured on the effect itself. A copy of it, with the same settings, is given a sound, and what comes out is drawn again each time a knob turns. One line in the descriptor is enough:
+
+| `Graph` | What is given | What is drawn |
+|---|---|---|
+| `{ "Kind": "shape" }` | a pure note, as loud as it can be | the wave before and after: distortions, clippers |
+| `{ "Kind": "echoes" }` | a click | what comes back on the left and on the right, over the beats: delays, reverbs |
+| `{ "Kind": "hit" }` | a drum | its level before and after: transients, compressors |
+| `{ "Kind": "level", "Beats": 4, "Follows": true }` | a held note, the song playing | its volume over that many beats. `Follows`: the same at each turn, the place of the song is shown |
 
 **Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves; without it, the picture is only looked at. See `HalfstarWave`.
 

@@ -10,7 +10,6 @@
 //
 // Only what is taken away goes through the filters. A sound that stays under the ceiling comes out
 // as it came in, to the last bit.
-#include "halfstar/kit/Clip.h"
 #include "halfstar/kit/Dsp.h"
 #include "halfstar/kit/Vst3Plugin.h"
 
@@ -140,6 +139,13 @@ class Clipper : public kit::Processor {
     float sr = 48000, shown = 0;
     bool first = true;
 
+    // What the sound becomes: straight up to the knee, then bent towards the ceiling (1)
+    static float bend(float size, float knee) {
+        if (size <= knee) return size;
+        if (knee > 0.999f) return 1.f;
+        return knee + (1 - knee) * std::tanh((size - knee) / (1 - knee));
+    }
+
 public:
     void prepare(float s) override {
         sr = s;
@@ -170,7 +176,7 @@ public:
         float most = 1;
         float* const out[2] = { L, R };
         for (int i = 0; i < n; ++i) {
-            const float up = drive.next(), top = ceiling.next(), soft = softness.next(), m = mix.next();
+            const float up = drive.next(), top = ceiling.next(), knee = 1 - 0.75f * softness.next(), m = mix.next();
             for (size_t c = 0; c < 2; ++c) {
                 Side& s = sides[c];
                 s.in.push(out[c][i] * up);
@@ -178,7 +184,7 @@ public:
                 for (int k = 0; k < TIMES; ++k) {
                     // The first of the four is a sample that is already there
                     const float v = k == 0 ? x[TAPS / 2] : filtered(x, steps[size_t(k)].data(), TAPS);
-                    const float size = std::abs(v) / top, kept = clipped(size, soft);
+                    const float size = std::abs(v) / top, kept = bend(size, knee);
                     if (kept < size) {
                         most = std::max(most, size / kept);
                         s.silent = 0;

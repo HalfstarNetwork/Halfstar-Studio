@@ -13,7 +13,7 @@
     "Icon": "clip",
     "Bundle": "Halfstar Clipper.vst3",
     "MenuGroup": "Dynamics",
-    "Graph": { "Kind": "clip", "Drive": "Drive", "Ceiling": "Ceiling", "Softness": "Softness" },
+    "Graph": { "Kind": "shape" },
     "Provides": [
         "effect:Clipper"
     ]

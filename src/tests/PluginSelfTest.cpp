@@ -2,9 +2,9 @@
 #include "core/Arranging.h"
 #include "core/Chains.h"
 #include "audio/Fft.h"
+#include "audio/EffectProbe.h"
 #include "audio/Loudness.h"
 #include "core/EffectGraph.h"
-#include "halfstar/kit/Clip.h"
 #include "core/NativePlugins.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
@@ -897,9 +897,6 @@ int runPluginSelfTest() {
             double wrong = 0;
             for (size_t i = size_t(late); i < cut.size(); ++i) wrong = std::max(wrong, std::abs(double(cut[i]) + gone[i] - drum(int(i) - late)));
             verdict(wrong < 1e-5, "Clipper: what is heard and what is cut make the whole sound");
-            const auto slow = play("effect:Clipper", { { "Drive", 6 }, { "Ceiling", -3 }, { "Softness", 0.5f } }, [&](int i) { return 0.9f * wave(20, i); }, 1, &late);
-            const float ceiling = dsp::dbToGain(-3), shown = ceiling * dsp::clipped(0.9f * dsp::dbToGain(6) / ceiling, 0.5f);
-            verdict(std::abs(*std::max_element(slow.begin(), slow.end()) - shown) < 0.002f && EffectGraph::of(effectForFeature(QStringLiteral("effect:Clipper"))).kind == EffectGraph::Kind::Clip, "Clipper: its graph shows what it does");
         } else verdict(false, "Clipper is there");
         // Peaks held back: also those between two samples, which only a converter goes through
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Limiter"))) {
@@ -1086,6 +1083,40 @@ int runPluginSelfTest() {
         }
         fprintf(stderr, "     Filter: %.2f dB apart at most\n", worst);
         verdict(worst < 0.3, "the curve of the filter is what it does");
+    }
+    // Pictures measured on the effect: each has one, and it shows what is known of a few of them
+    {
+        using Test = EffectProbe::Test;
+        const auto measure = [&](EffectType t, Test test, std::initializer_list<std::pair<const char*, float>> set, double beats = 4) {
+            const auto& infos = effectParams(t);
+            EffectProbe::Request r { t, defaultValues(infos), test, 120, beats, nullptr };
+            for (const auto& [name, v] : set) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QLatin1String(name)) r.values[i] = v;
+            const auto plug = EffectProbe::load(t);
+            return plug ? EffectProbe::measure(*plug, r) : EffectProbe::Picture {};
+        };
+        bool all = true;
+        int count = 0;
+        for (const auto t : nativeEffects()) {
+            const EffectGraph& graph = EffectGraph::of(t);
+            if (!graph.isMeasured()) continue;
+            const auto test = graph.kind == EffectGraph::Kind::Shape ? Test::Shape : graph.kind == EffectGraph::Kind::Echoes ? Test::Echoes : graph.kind == EffectGraph::Kind::Hit ? Test::Hit : Test::Level;
+            const auto x = measure(t, test, {}, graph.beats);
+            float most = 0;
+            bool finite = true;
+            for (const auto* side : { &x.left, &x.right }) for (const float v : *side) { finite &= std::isfinite(v); most = std::max(most, std::abs(v)); }
+            if (!finite || most < 0.05f || most > 8 || x.seconds <= 0) { all = false; fprintf(stderr, "     no picture: %s\n", qPrintable(nativeProvides(t))); }
+            ++count;
+        }
+        verdict(all && count >= 15, "effects that are measured all have a picture");
+        const auto at = [](const std::vector<float>& x, double ms) { float v = 0; for (int i = int(ms) - 2; i <= int(ms) + 6; ++i) if (i >= 0 && size_t(i) < x.size()) v = std::max(v, x[size_t(i)]); return v; };
+        const auto delay = measure(effectForFeature(QStringLiteral("effect:Delay")), Test::Echoes, { { "Time", 1 }, { "Feedback", 0.5f }, { "Mix", 0.5f } });
+        verdict(at(delay.left, 0) > 0.1f && at(delay.left, 250) > 0.05f && at(delay.left, 125) < 0.01f, "echoes are drawn when they are heard");
+        const auto clip = measure(effectForFeature(QStringLiteral("effect:Clipper")), Test::Shape, { { "Ceiling", -6 }, { "Softness", 0 } });
+        double wrong = clip.left.empty() ? 1 : 0;
+        for (size_t i = 0; i < clip.left.size(); ++i) wrong = std::max(wrong, std::abs(double(clip.left[i]) - std::clamp(double(clip.before[i]), -0.5012, 0.5012)));
+        verdict(wrong < 0.03, "the wave of the Clipper is cut where it says, at the same place as the one before");
+        const auto pump = measure(effectForFeature(QStringLiteral("effect:Pump")), Test::Level, { { "Amount", 1 } });
+        verdict(at(pump.left, 20) < 0.3f && at(pump.left, 480) > 0.9f && at(pump.left, 1020) < 0.3f, "the pump goes down on the beats of its picture");
     }
     for (const auto t : nativeEffects()) {
         const EffectGraph& graph = EffectGraph::of(t);

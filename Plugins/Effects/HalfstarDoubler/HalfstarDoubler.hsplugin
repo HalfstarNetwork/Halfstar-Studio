@@ -13,6 +13,7 @@
     "Icon": "double",
     "Bundle": "Halfstar Doubler.vst3",
     "MenuGroup": "Space",
+    "Graph": { "Kind": "echoes" },
     "Provides": [
         "effect:Doubler"
     ]
