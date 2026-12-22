@@ -71,7 +71,7 @@ HDialog {
             }
         }
     }
-    Info { font.pointSize: Theme.fontSize - 1; text: (dlg.controller && dlg.controller.track !== "" ? "Click a note to hear it with “" + dlg.controller.track + "”. " : "Select an instrument to hear them. ") + "In cents, a hundredth of a semitone, from the keys of a piano. VST3 instruments follow when they know how to; VST2 ones stay as they are." }
+    Info { font.pointSize: Theme.fontSize - 1; text: (dlg.controller && dlg.controller.track !== "" ? "Click a note to hear it with “" + dlg.controller.track + "”. " : "Select an instrument to hear them. ") + "In cents, a hundredth of a semitone, from the keys of a piano. Plugins from elsewhere follow when they know how to." }
 
     buttons: [
         Item { Layout.fillWidth: true },

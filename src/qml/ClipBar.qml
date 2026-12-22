@@ -17,7 +17,7 @@ Rectangle {
         width: parent.width - 28
         visible: Clips.count === 0
         elide: Text.ElideRight
-        text: "Click a clip to see its settings  ·  Shift+click or the arrow tool: several  ·  Ctrl+drag: copy  ·  Ctrl+C / Ctrl+V  ·  Shift+M: mute  ·  Shift+S: split at the playhead"
+        text: "Click a clip to see its settings  ·  Shift+click or the arrow tool: several  ·  Ctrl+drag: copy  ·  Alt+edge: stretch  ·  Ctrl+C / Ctrl+V  ·  Shift+M: mute  ·  Shift+S: split at the playhead"
         color: Theme.textDim
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize - 0.5

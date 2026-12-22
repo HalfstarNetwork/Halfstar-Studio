@@ -102,6 +102,7 @@ class AcousticInstrument : public kit::InstrumentProcessor {
         float gain = 1, pan = 0;
         Adsr env;
         Svf filter[2];
+        float left = 1, right = 1;      // the pan of the note itself
         unsigned age = 0;
     };
     std::array<Voice, 48> m_voices;
@@ -142,6 +143,7 @@ class AcousticInstrument : public kit::InstrumentProcessor {
         v->gain = best->gain * level * (1.f - dynamics + dynamics * e.velocity * e.velocity * 1.4f);
         // low notes on the left, high notes on the right, like in front of the instrument
         v->pan = best->channels == 1 ? std::clamp((key - 60.f) / 48.f, -0.6f, 0.6f) : 0.f;
+        panGains(e.pan, v->left, v->right);
         // soft notes are darker
         const float cutoff = m_p[Tone] * std::pow(2.f, -2.5f * dynamics * (1.f - e.velocity));
         for (auto& f : v->filter) { f.reset(); f.set(m_sr, cutoff, 0.05f); }
@@ -160,7 +162,7 @@ protected:
         using namespace AcoP;
         const Zones* z = zones();
         if (!z) return;
-        const float key = pitchOf(e.key) + m_p[Octave] * 12.f;
+        const float key = e.pitch() + m_p[Octave] * 12.f;
         startVoice(*z, key, e, 1.f);
         if (m_p[Layer] > 0.01f) startVoice(*z, key + 12.f, e, m_p[Layer]);
     }
@@ -180,7 +182,7 @@ protected:
             if (!v.zone) continue;
             const Zone& z = *v.zone;
             const bool looped = z.loopEnd > z.loopStart;
-            const float gl = v.gain * volume * (1.f - std::max(0.f, v.pan * width * 0.5f)), gr = v.gain * volume * (1.f + std::min(0.f, v.pan * width * 0.5f));
+            const float gl = v.left * v.gain * volume * (1.f - std::max(0.f, v.pan * width * 0.5f)), gr = v.right * v.gain * volume * (1.f + std::min(0.f, v.pan * width * 0.5f));
             for (int i = 0; i < n; ++i) {
                 const float env = v.env.next();
                 const int f = int(v.pos);

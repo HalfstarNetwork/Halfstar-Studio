@@ -99,8 +99,8 @@ Rectangle {
                     width: parent.width
                     spacing: 4
                     Repeater {
-                        model: ["Velocity", "Pitch", "Roll", "Chance", "Timing", "Turns"]
-                        FilterChip { text: modelData; tip: ["Velocity\nHow loud each step is", "Pitch\nThe note of each step", "Roll\nRepeats a step quickly: hi-hat rolls and triplets", "Chance\nHow often each step plays, drawn at each repeat: a loop that never sounds quite the same", "Timing\nA step a little early (up) or late (down): snares that drag, hi-hats that push", "Turns\nSteps that wait for their turn as the loop repeats: one time out of two, the last of four, only the first time. A bar becomes a phrase"][index]; checked: graph.mode === index; onClicked: graph.mode = index }
+                        model: ["Velocity", "Pitch", "Roll", "Chance", "Timing", "Turns", "Pan", "Fine"]
+                        FilterChip { text: modelData; tip: ["Velocity\nHow loud each step is", "Pitch\nThe note of each step", "Roll\nRepeats a step quickly: hi-hat rolls and triplets", "Chance\nHow often each step plays, drawn at each repeat: a loop that never sounds quite the same", "Timing\nA step a little early (up) or late (down): snares that drag, hi-hats that push", "Turns\nSteps that wait for their turn as the loop repeats: one time out of two, the last of four, only the first time. A bar becomes a phrase", "Pan\nWhere each step is: right (up) or left (down). Hi-hats that go from one ear to the other", "Fine\nThe tuning of each step, in cents: a snare a little lower than the one before"][index]; checked: graph.mode === index; onClicked: graph.mode = index }
                     }
                 }
                 Row {

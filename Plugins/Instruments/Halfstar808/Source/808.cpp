@@ -26,7 +26,8 @@ private:
     float m_punchT = 1, m_vel = 1, m_clickT = 1;
     dsp::Svf m_lp;
     dsp::Rng m_rng;
-    std::vector<std::pair<int, int>> m_held; // (tag, key)
+    std::vector<std::pair<int, float>> m_held; // (tag, key)
+    float m_left = 1, m_right = 1;
 };
 
 void Bass808Instrument::reset() { m_env.kill(); m_held.clear(); m_rng = {}; }
@@ -37,20 +38,21 @@ void Bass808Instrument::noteOn(const kit::NoteEvent& e) {
     const int mode = int(p[GlideMode]);
     const bool sounding = m_env.active() && m_env.stage != Adsr::Release;
     const bool glide = sounding && ((mode == 0 && e.slide) || (mode == 1 && !m_held.empty()));
-    m_held.push_back({ e.voiceTag, e.key });
+    m_held.push_back({ e.voiceTag, e.pitch() });
     if (glide) {
         m_glideFrom = m_curKey;
-        m_targetKey = pitchOf(e.key);
+        m_targetKey = e.pitch();
         m_glidePos = 0;
         m_glideInc = 1.f / std::max(1.f, p[Glide] * m_sr);
         return;
     }
-    m_curKey = m_targetKey = m_glideFrom = pitchOf(e.key);
+    m_curKey = m_targetKey = m_glideFrom = e.pitch();
     m_glidePos = 1;
     m_punchT = 0;
     m_clickT = 0;
     m_phase = 0;
     m_vel = e.velocity;
+    panGains(e.pan, m_left, m_right);
     m_env.setup(m_sr, 0.0015f, p[Decay], p[Sustain], p[Release]);
     if (!m_env.active()) m_env.value = 0;
     m_env.gate(true);
@@ -61,7 +63,7 @@ void Bass808Instrument::noteOff(const kit::NoteEvent& e) {
     m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
     if (m_held.empty()) { m_env.gate(false); return; }
     // Legato: return to the last note still held
-    float back = pitchOf(m_held.back().second);
+    float back = m_held.back().second;
     if (back != m_targetKey && int(m_p[B808P::GlideMode]) != 2) {
         m_glideFrom = m_curKey;
         m_targetKey = back;
@@ -107,8 +109,8 @@ void Bass808Instrument::render(float* L, float* R, int n) {
         }
         float env = m_env.next();
         x = m_lp.process(x) * env * m_vel * 0.8f;
-        L[i] += x;
-        R[i] += x;
+        L[i] += x * m_left;
+        R[i] += x * m_right;
         if (!m_env.active()) break;
     }
 }

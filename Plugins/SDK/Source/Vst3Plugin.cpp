@@ -245,7 +245,7 @@ private:
                 n.key = e.noteOn.pitch;
                 n.velocity = e.noteOn.velocity;
                 n.slide = e.noteOn.channel == 1;
-                n.tune = e.noteOn.tuning / 100.f;       // cents
+                n.tune = e.noteOn.tuning / 100.f;
                 n.voiceTag = e.noteOn.noteId != -1 ? e.noteOn.noteId : e.noteOn.pitch;
                 if (n.key >= 0 && n.key < 128) m_tagForKey[n.key] = n.voiceTag;
             } else if (e.type == Event::kNoteOffEvent) {
@@ -254,6 +254,10 @@ private:
                 // Hosts without note IDs: release the last note started on this key
                 n.voiceTag = e.noteOff.noteId != -1 ? e.noteOff.noteId
                                                     : (n.key >= 0 && n.key < 128 ? m_tagForKey[n.key] : n.key);
+            } else if (e.type == Event::kNoteExpressionValueEvent && e.noteExpressionValue.typeId == kPanTypeID) {
+                // The place of a note, given just after it
+                for (NoteEvent& o : m_events) if (o.on && o.voiceTag == e.noteExpressionValue.noteId) o.pan = float(e.noteExpressionValue.value * 2 - 1);
+                continue;
             } else {
                 continue;
             }

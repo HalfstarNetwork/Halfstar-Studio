@@ -70,7 +70,7 @@ int runTuningSelfTest() {
         for (size_t i = 0; i < wave.size(); ++i) for (int h = 1; h < 5; ++h) wave[i] += 0.2f / float(h) * std::sin(6.2831853f * std::fmod(261.62557f * float(h) * float(i) / 48000, 1.f));
         SampleCache::writeWav(tone, wave.data(), wave.data(), int(wave.size()), 48000, 24, nullptr);
     }
-    const auto heard = [&](InstrumentType type, const QString& name, int key, const Tuning& tuning) {
+    const auto heard = [&](InstrumentType type, const QString& name, int key, const Tuning& tuning, float fine = 0) {
         int track;
         {
             auto g = p.lock();
@@ -86,7 +86,7 @@ int runTuningSelfTest() {
                 for (const char* moving : { "Vibrato", "Detune", "Wow", "Leakage", "Scatter", "Octaves", "Unison", "Spray", "Drift", "Tremolo", "Chorus" })
                     if (infos[i].name.contains(QLatin1String(moving), Qt::CaseInsensitive)) t.params[i] = infos[i].min;
             track = t.id;
-            Note n; n.key = key; n.length = 2 * TICKS_PER_BAR; n.velocity = 0.8f;
+            Note n; n.key = key; n.length = 2 * TICKS_PER_BAR; n.velocity = 0.8f; n.fine = fine;
             p.pattern(p.addNoteClip(track, 0, 2 * TICKS_PER_BAR, 2 * TICKS_PER_BAR).patternId)->notes = { n };
             ++p.structureVersion;
         }
@@ -116,6 +116,7 @@ int runTuningSelfTest() {
     }
     check(all, "every instrument plays the quarter tone");
     check(near(heard(InstrumentType::Sampler, QStringLiteral("Kick"), 64, quarter), 64, 0.06), "drums stay as they are");
+    check(near(heard(InstrumentType::Sampler, QStringLiteral("Tone"), 64, quarter, 20), 63.7, 0.06), "on top of the tuning of a note");
     {
         // Frozen: another tuning is another sound
         heard(InstrumentType::Sampler, QStringLiteral("Tone"), 64, {});

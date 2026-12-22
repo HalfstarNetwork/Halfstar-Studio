@@ -5,7 +5,6 @@
 // The kit turns it into a VST3 plugin: parameters, state, buses and events are
 // handled for you. Processors never allocate in process().
 #include <algorithm>
-#include <array>
 #include <vector>
 
 namespace halfstar::kit {
@@ -17,7 +16,9 @@ struct NoteEvent {
     float velocity = 0.8f;
     bool slide = false;   // glide into this note (sent on MIDI channel 2)
     int voiceTag = 0;     // matches note-on and note-off
-    float tune = 0.f;     // semitones to add to the key, in songs that have another tuning: see pitchOf()
+    float tune = 0.f;     // semitones, on top of the key
+    float pan = 0.f;      // of this note alone, -1..1
+    float pitch() const { return float(key) + tune; }
 };
 
 struct ProcessContext {
@@ -70,14 +71,12 @@ public:
             const NoteEvent& e = events[i];
             const int off = std::clamp(e.offset, 0, n);
             if (off > pos) { render(L + pos, R + pos, off - pos); pos = off; }
-            if (e.on) { m_tunes[size_t(e.key & 127)] = e.tune; noteOn(e); } else noteOff(e);
+            if (e.on) noteOn(e); else noteOff(e);
         }
         if (pos < n) render(L + pos, R + pos, n - pos);
     }
 
 protected:
-    // How high a key sounds, in semitones, with the tuning of the song. Use it instead of the key when a pitch is computed
-    float pitchOf(int key) const { return float(key) + m_tunes[size_t(key & 127)]; }
     // Add it to the key when a pitch is computed; at least at each render()
     float bend() const { return m_ctx ? m_ctx->bend : 0.f; }
     virtual void noteOn(const NoteEvent& e) = 0;
@@ -86,9 +85,6 @@ protected:
     float m_sr = 48000.f;
     const float* m_p = nullptr;
     const ProcessContext* m_ctx = nullptr;
-
-private:
-    std::array<float, 128> m_tunes {};      // of the last note of each key
 };
 
 } // namespace halfstar::kit

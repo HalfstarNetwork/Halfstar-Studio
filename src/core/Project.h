@@ -68,6 +68,9 @@ struct Note {
     // When it plays, as the pattern repeats (core/Turns.h): the time `turn` out of `every`, from 1.
     // every 1: always; every 0: only the first time (turn 1), or all the others (turn 2)
     int every = 1, turn = 1;
+    float pan = 0.f;        // of this note alone: -1 left, 1 right
+    float fine = 0.f;       // and its tuning, in cents, less than a semitone each way
+    static constexpr float MAX_FINE = 100.f;
     static constexpr int MAX_EVERY = 64;
     bool operator==(const Note&) const = default;
 };

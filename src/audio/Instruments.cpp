@@ -58,14 +58,14 @@ void SamplerInstrument::noteOn(const NoteEvent& e, const Track&) {
     const bool slicing = p[Slices] >= 0.5f && m_slices.size() > 1;
 
     double start = 0, end = frames;
-    float semis = p[Pitch] + p[Fine] / 100.f;
+    float semis = p[Pitch] + p[Fine] / 100.f + e.tune;
     if (slicing) {
         int idx = e.key - root;
         if (idx < 0 || idx >= int(m_slices.size())) return;
         start = m_slices[size_t(idx)] * frames;
         end = (idx + 1 < int(m_slices.size()) ? m_slices[size_t(idx) + 1] : 1.f) * frames;
     } else {
-        semis += float(e.key - root) + e.tune;
+        semis += float(e.key - root);
         end = std::max(2.0, double(p[End]) * frames);
         start = std::min(double(p[Start]) * frames, end - 2);
     }
@@ -96,6 +96,7 @@ void SamplerInstrument::noteOn(const NoteEvent& e, const Track&) {
     // The crossfade plays what is on the other side of the loop: no longer than what is there
     v.crossfade = v.loop != 1 ? 0 : std::min({ double(p[Crossfade]) * m_sample->sampleRate, end - v.loopStart, v.dir < 0 ? frames - end : v.loopStart });
     v.gain = e.velocity;
+    panGains(e.pan, v.left, v.right);
     v.fade = 1.f;
     v.fadingOut = false;
     v.env.setup(m_sr, p[Attack], p[Decay], p[Sustain], p[Release]);
@@ -175,8 +176,8 @@ void SamplerInstrument::render(float* L, float* R, int n) {
                 if (left < edge) g *= float(std::max(0.0, left / edge));
             }
             if (useFilter) { l = v.filt[0].process(l); r = v.filt[1].process(r); }
-            L[i] += l * g;
-            R[i] += r * g;
+            L[i] += l * g * v.left;
+            R[i] += r * g * v.right;
             if (!advance(v, m_bend)) { v.active = false; break; }
         }
         if (!v.active) v.sample.reset();

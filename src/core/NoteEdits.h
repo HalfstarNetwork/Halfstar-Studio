@@ -20,6 +20,10 @@ int step(int key, int by, int root, ScaleType scale);
 // How many notes of the scale there are between two keys
 int stepsBetween(int from, int to, int root, ScaleType scale);
 
+// "30 % left", "12 cents higher"
+QString panText(float pan);
+QString fineText(float cents);
+
 // "Am7", "C/E"... Empty when it is not a chord that has a name
 QString chordName(const std::vector<int>& keys);
 struct ChordSpan { int start, end; QString name; };

@@ -1332,7 +1332,9 @@ void AudioEngine::renderSub(int n, bool realtime) {
         auto& ev = rt.events;
         NoteChain::sort(ev);
         applyNoteEffects(rt, t, clock);
-        if (!rt.drums && !m_project.tuning.usual()) for (NoteEvent& e : ev) if (e.on) e.tune = m_project.tuning.offset(e.key);
+        // The tuning of the song, on top of that of the note. Not for drums, nor for slices: their keys are not pitches
+        const bool sliced = t.type == InstrumentType::Sampler && t.params.size() > size_t(SamplerP::Slices) && t.params[SamplerP::Slices] >= 0.5f;
+        if (!rt.drums && !sliced && !m_project.tuning.usual()) for (NoteEvent& e : ev) if (e.on) e.tune += m_project.tuning.offset(e.key);
         float* L = rt.bufL.data();
         float* R = rt.bufR.data();
         std::fill_n(L, n, 0.f);
@@ -1544,7 +1546,7 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
                 if (here(on) && itsTurn()) {
-                    sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
+                    sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag, false, note.pan, note.fine / 100.f });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
                 if (here(off)) { if (itsTurn()) stop(sampleOf(off)); }

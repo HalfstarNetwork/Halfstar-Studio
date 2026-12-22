@@ -413,6 +413,15 @@ public:
                 ev.noteOff.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOff.tuning = 0;
             }
             events.addEvent(ev);
+            if (e.on && e.pan != 0.f && e.voiceTag) {       // VST3 gives a note its pan just after it began
+                Event place {};
+                place.sampleOffset = e.offset;
+                place.type = Event::kNoteExpressionValueEvent;
+                place.noteExpressionValue.typeId = kPanTypeID;
+                place.noteExpressionValue.noteId = e.voiceTag;
+                place.noteExpressionValue.value = (double(e.pan) + 1) / 2;
+                events.addEvent(place);
+            }
         }
         context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid | ProcessContext::kBarPositionValid | ProcessContext::kTimeSigValid |
                         (t.playing ? ProcessContext::kPlaying : 0);

@@ -95,7 +95,7 @@ protected:
         v->model = model;
         v->age = 0;
         v->down = true;
-        v->hz = midiToHz(pitchOf(e.key));
+        v->hz = midiToHz(e.pitch());
         const float touch = m_p[Touch], hard = 1 - touch + touch * std::clamp(e.velocity, 0.02f, 1.f);
         const float high = std::clamp(float(e.key - 36) / 60, 0.f, 1.f), felt = m_p[Hammer];
         static constexpr float TINES[MODES] = { 1, 2.02f, 7.1f, 17.6f }, REEDS[MODES] = { 1, 2.01f, 6.2f, 14.9f };
