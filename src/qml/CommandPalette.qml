@@ -55,6 +55,7 @@ T.Popup {
         add("Play / pause", "Transport", Shortcuts.keys.play, () => Studio.togglePlay())
         add("Stop", "Transport", Shortcuts.keys.stop, () => Studio.stop())
         add("Loop playback", "Transport", Shortcuts.keys.loop, () => Studio.setLooping(!Studio.looping))
+        add("Write automation", "Transport", Shortcuts.keys.write, () => Studio.setWriting(!Studio.writing))
         add("Metronome", "Transport", Shortcuts.keys.metronome, () => Studio.setMetronome(!Studio.metronome))
         add("Browser", "Window", Shortcuts.keys.browser, () => ws.toggleBrowser())
         add("Arrangement", "Window", Shortcuts.keys.arrangement, () => ws.showPanel("arrangement"))

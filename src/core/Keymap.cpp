@@ -13,6 +13,7 @@ const QList<Keymap::Command>& Keymap::commands() {
         { "stop", "Transport", "Stop", "" },
         { "record", "Transport", "Record", "" },
         { "loop", "Transport", "Loop the section", "" },
+        { "write", "Transport", "Write automation", "" },
         { "metronome", "Transport", "Metronome", "" },
         { "tap", "Transport", "Tap tempo", "" },
         { "capture", "Transport", "Capture what was just played", "Ctrl+Shift+C" },

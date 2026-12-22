@@ -1,5 +1,6 @@
 #include "Items.h"
 #include "Hints.h"
+#include "core/Gestures.h"
 #include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
@@ -66,10 +67,7 @@ void KnobItem::refresh() {
 }
 
 void KnobItem::write() {
-    if (m_paramId.isEmpty()) return;
-    auto& p = App::get().project();
-    auto g = p.lock();
-    modulation::setValue(p, m_paramId, m_value);
+    if (!m_paramId.isEmpty()) Gestures::instance().set(m_paramId, m_value, m_dragging);
 }
 
 void KnobItem::setNorm(float n) {
@@ -262,6 +260,7 @@ void KnobItem::mouseReleaseEvent(QMouseEvent*) {
     if (!m_dragging) return;
     m_dragging = false;
     update();
+    Gestures::instance().release(m_paramId);
     if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Adjust %1").arg(m_label));
 }
 
@@ -347,9 +346,7 @@ void FaderItem::readGain() {
 void FaderItem::setGain(float g, bool writeIt) {
     m_gain = std::clamp(g, 0.f, 1.4125f);
     if (writeIt) {
-        auto& a = App::get();
-        auto lock = a.project().lock();
-        if (Track* t = a.project().track(m_track)) t->volume = gainToVolume(m_gain);
+        Gestures::instance().set(QStringLiteral("tr/%1/vol").arg(m_track), gainToVolume(m_gain), m_drag);
     }
     update();
     emit readoutChanged();
@@ -491,6 +488,7 @@ void FaderItem::mouseMoveEvent(QMouseEvent* e) {
 void FaderItem::mouseReleaseEvent(QMouseEvent*) {
     if (!m_drag) return;
     m_drag = false;
+    Gestures::instance().release(QStringLiteral("tr/%1/vol").arg(m_track));
     App::get().commit(QStringLiteral("Volume"));
 }
 

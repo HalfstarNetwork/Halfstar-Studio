@@ -1,4 +1,5 @@
 #include "Studio.h"
+#include "core/Gestures.h"
 #include "core/App.h"
 #include "core/Extensions.h"
 #include "core/ProjectStore.h"
@@ -68,6 +69,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     s_instance = this;
     auto& a = App::get();
     connect(&a, &App::titleChanged, this, &Studio::titleChanged);
+    connect(&Gestures::instance(), &Gestures::writingChanged, this, &Studio::transportChanged);
     connect(&a, &App::projectChanged, this, &Studio::transportChanged);
     connect(&a, &App::projectChanged, this, &Studio::titleChanged);
     connect(&a, &App::historyChanged, this, &Studio::historyChanged);
@@ -118,6 +120,8 @@ bool Studio::playing() const { return App::get().engine().isPlaying(); }
 bool Studio::looping() const { auto& p = App::get().project(); auto g = p.lock(); return p.looping; }
 bool Studio::metronome() const { return App::get().engine().metronome(); }
 bool Studio::recordArmed() const { return App::get().engine().recordArmed(); }
+bool Studio::writing() const { return Gestures::instance().writing(); }
+void Studio::setWriting(bool on) { Gestures::instance().setWriting(on); }
 double Studio::bpm() const { auto& p = App::get().project(); auto g = p.lock(); return p.bpm; }
 QString Studio::position() const {
     const double tick = App::get().engine().positionTicks();

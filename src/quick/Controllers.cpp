@@ -1,5 +1,6 @@
 #include "Controllers.h"
 #include "EffectGraphItem.h"
+#include "core/Gestures.h"
 #include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
@@ -103,10 +104,11 @@ void ParamBridge::setValue(const QString& id, double v, bool commit) {
         auto g = p.lock();
         ParamRef r = resolveParam(p, id);
         if (!r.valid()) return;
-        modulation::setValue(p, id, float(v));
+        Gestures::instance().set(id, float(v), !commit);
         name = r.info.name;
     }
     emit paramEdited(id);
+    if (commit) Gestures::instance().release(id);
     if (commit) App::get().commit(QStringLiteral("Adjust %1").arg(name));
 }
 
