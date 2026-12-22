@@ -105,7 +105,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(58)) {
+        switch (pick(59)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -135,6 +135,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
         }
         case 18: { const int id = a.clipForSection(track, false); auto g = a.project().lock(); const Clip* c = a.project().clip(id); if (Pattern* p = c ? a.project().pattern(c->patternId) : nullptr) { steps::shift(*p, pick(9) - 4); steps::humanize(*p, 0.2f, rng()); if (pick(4) == 0) p->notes.clear(); } break; }
         case 19: edit("write repeats", false, [&](Project& p) { section::SectionClip s; if (section::active(p, track, 0, &s)) if (Pattern* pat = p.pattern(s.patternId); pat && pat->notes.size() < 100) section::unroll(*pat, s.to - s.from); }); break;
+        case 58: edit("write lyrics", false, [&](Project& p) { if (p.lyrics.size() < 60) p.lyrics.insert(p.lyrics.begin() + pick(int(p.lyrics.size()) + 1), { p.newId(), pick(3) ? pick(p.songLengthTicks() + 1) : -1, pick(5) ? QStringLiteral("la la") : QStringLiteral("[Chorus]") }); else p.lyrics.clear(); }); break;
         case 20: last = QStringLiteral("undo"); for (int i = pick(6); i >= 0; --i) a.undo(); break;
         case 21: last = QStringLiteral("redo"); for (int i = pick(6); i >= 0; --i) a.redo(); break;
         case 22: a.engine().togglePlay(); if (!a.engine().isPlaying()) a.engine().play(); break;

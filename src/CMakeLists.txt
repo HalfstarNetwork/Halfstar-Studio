@@ -25,6 +25,7 @@ set(HALFSTAR_SOURCES
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
+    tests/LyricsSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
@@ -97,6 +98,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp
+    quick/ArrangementLyrics.cpp
     quick/ClipController.cpp
     quick/NotesController.cpp
     quick/PianoRollView.cpp
