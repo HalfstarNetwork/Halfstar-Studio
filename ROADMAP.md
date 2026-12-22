@@ -550,3 +550,24 @@ the clip stay as they were written.
 ## Chapter 10 — The volume of a recording
 
 - [x] A volume line drawn on an audio clip: a word up, a breath down, before the effects of the track
+
+# From a loop to a song — the `feat/song-builder` branch
+
+## Chapter 1 — Eight bars are not a song yet
+
+- [ ] Build a song (a plugin): the loop section becomes a whole arrangement, with an intro, verses, choruses and an ending; each track comes in when a track like it usually does
+- [ ] Several forms, by style and by length; what each track does can be changed on a grid before it is written; one step to undo
+- [ ] Breaths before a chorus: the drums stop for a beat, or the last bar is left to the melody
+
+## Chapter 2 — A sound taken apart
+
+- [ ] Split a sound (a plugin): the drums of a sample on one track, its notes on another
+- [ ] The middle and the sides of a stereo record, for the voice or for what is around it
+
+## Chapter 3 — The feel of a record
+
+- [ ] The timing and the accents of a recording, or of a clip, given to the notes of other tracks, all the way or halfway
+
+## Chapter 4 — Rhythms
+
+- [ ] Euclidean rhythms, flams and drum fills in the Sequencer
