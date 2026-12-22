@@ -85,6 +85,7 @@ public:
     void notifyChanged(bool structural = true);
 
 signals:
+    void finishEdits();             // about to undo, redo or save: what is still being typed is committed now
     void marksChanged();            // the colours next to the tracks (Extensions::trackMarks)
     void projectReplaced();         // another project was opened or created
     void projectChanged();          // anything may have changed (load, undo...)

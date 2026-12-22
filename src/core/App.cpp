@@ -217,12 +217,14 @@ void App::step(const QByteArray& from, const QByteArray& to) {
 }
 
 void App::undo() {
+    emit finishEdits();
     if (!canUndo()) return;
     const Edit e = m_history[size_t(m_undoIndex--)];
     step(e.after, e.before);
 }
 
 void App::redo() {
+    emit finishEdits();
     if (!canRedo()) return;
     const Edit e = m_history[size_t(++m_undoIndex)];
     step(e.before, e.after);
@@ -235,6 +237,7 @@ QStringList App::history() const {
 }
 
 void App::goTo(int index) {
+    emit finishEdits();
     index = std::clamp(index, 0, int(m_history.size()) - 1);
     if (index == m_undoIndex || m_history.empty()) return;
     if (m_shared) {     // only our own changes: one after the other, around those of the others
@@ -326,6 +329,7 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
 }
 
 bool App::saveProject(const QString& path, QString* err) {
+    emit finishEdits();
     m_engine->storePluginStates();
     const QString folder = QFileInfo(path).absolutePath();
     {
