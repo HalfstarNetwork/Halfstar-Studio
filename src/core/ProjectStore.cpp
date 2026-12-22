@@ -159,6 +159,7 @@ bool renameProject(const QString& path, const QString& newName, QString* newPath
     if (reloaded.load(newFile, error)) { reloaded.title = name; reloaded.save(newFile, error); }
     removeRecent(path);
     addRecent(newFile);
+    if (const QString now = QFileInfo(newFile).absoluteFilePath(), was = fi.absoluteFilePath(); now != was && pinned().contains(was)) { setPinned(was, false); setPinned(now, true); }
     if (newPath) *newPath = newFile;
     return true;
 }
@@ -212,6 +213,7 @@ bool trashProject(const QString& path, QString* error) {
         return false;
     }
     removeRecent(path);
+    setPinned(fi.absoluteFilePath(), false);
     return true;
 }
 
@@ -242,6 +244,15 @@ void addRecent(const QString& path) {
     r.prepend(path);
     while (r.size() > 20) r.removeLast();
     QSettings().setValue("project/recent", r);
+}
+
+QStringList pinned() { return QSettings().value("project/pinned").toStringList(); }
+
+void setPinned(const QString& path, bool on) {
+    QStringList l = pinned();
+    l.removeAll(path);
+    if (on) l << path;
+    QSettings().setValue("project/pinned", l);
 }
 
 void removeRecent(const QString& path) {

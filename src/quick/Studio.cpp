@@ -321,6 +321,8 @@ static QVariantMap projectEntry(const ProjectInfo& info) {
              { "notes", info.notes },
              { "bpm", info.bpm },
              { "autosave", info.hasAutosave },
+             { "pinned", ProjectStore::pinned().contains(info.path) },
+             { "open", !App::get().projectPath().isEmpty() && QFileInfo(info.path) == QFileInfo(App::get().projectPath()) },
              { "initials", initials.isEmpty() ? QStringLiteral("?") : initials },
              { "color", Project::paletteColor(int(qHash(info.path) % 12)) } };
 }
@@ -351,6 +353,17 @@ QVariantList Studio::templates() const {
     return out;
 }
 
+QVariantList Studio::quickTemplates(int count) const {
+    const QVariantList all = templates();
+    const QStringList used = QSettings().value("project/usedTemplates").toStringList();
+    QVariantList out;
+    const auto add = [&](const QVariant& t) { if (out.size() < count && !out.contains(t)) out << t; };
+    for (const auto& t : all) if (t.toMap()["id"].toString().isEmpty()) add(t);
+    for (const QString& id : used) for (const auto& t : all) if (t.toMap()["id"].toString() == id) add(t);
+    for (const auto& t : all) add(t);
+    return out;
+}
+
 QStringList Studio::templateCategories() const {
     QStringList c = { QStringLiteral("All") };
     for (const auto& t : Extensions::get().templates) if (!c.contains(t.category)) c << t.category;
@@ -364,6 +377,12 @@ bool Studio::createProject(const QString& name, const QString& templateId) {
     const QString path = ProjectStore::createProject(name.trimmed().isEmpty() ? QStringLiteral("New project") : name.trimmed(),
                                                      templateId, &err);
     if (path.isEmpty()) { QMessageBox::warning(dialogParent(), QStringLiteral("New project"), err); return false; }
+    if (!templateId.isEmpty()) {
+        QStringList used = QSettings().value("project/usedTemplates").toStringList();
+        used.removeAll(templateId);
+        used.prepend(templateId);
+        QSettings().setValue("project/usedTemplates", used.mid(0, 8));
+    }
     return openFile(path);
 }
 
@@ -447,6 +466,7 @@ void Studio::renameProject(const QString& path) {
     else App::get().projectMoved(path, newPath);
     emit homeRequested();
 }
+void Studio::pinProject(const QString& path, bool on) { ProjectStore::setPinned(path, on); emit homeRequested(); }
 void Studio::duplicateProject(const QString& path) {
     QString err;
     if (ProjectStore::duplicateProject(path, &err).isEmpty()) QMessageBox::warning(dialogParent(), QStringLiteral("Duplicate"), err);
