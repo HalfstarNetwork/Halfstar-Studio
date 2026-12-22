@@ -121,6 +121,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded
 - Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory
 - On Windows, Tape, Space, Console and Crusher were never exactly the same from one export to the next
 - The hint of a button no longer covers the menu it opens
