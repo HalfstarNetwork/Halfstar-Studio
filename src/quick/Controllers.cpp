@@ -84,6 +84,17 @@ QVariantList ParamBridge::sidechainTracks(const QString& prefix) const {
     return out;
 }
 
+QVariantMap ParamBridge::soundMap(int type) const {
+    const auto* plugin = type < 0 ? nullptr : PluginManager::instance().provider(nativeProvides(InstrumentType(type)));
+    if (!plugin || plugin->graph.value("Kind").toString() != QStringLiteral("sound")) return {};
+    const auto& infos = halfstar::instrumentParams(InstrumentType(type));
+    const auto number = [&](const char* role) {
+        const auto it = std::find_if(infos.begin(), infos.end(), [&](const ParamInfo& p) { return p.name == plugin->graph.value(QLatin1String(role)).toString(); });
+        return it == infos.end() ? -1 : int(it - infos.begin());
+    };
+    return { { "position", number("Position") }, { "spread", number("Spread") } };
+}
+
 QVariantList ParamBridge::waves(int type) const {
     QVariantList out;
     const auto* plugin = type < 0 ? nullptr : PluginManager::instance().provider(nativeProvides(InstrumentType(type)));

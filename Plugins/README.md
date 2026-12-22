@@ -25,7 +25,7 @@ Plugins/
 │   └── ThirdParty/         open-source DSP used by some plugins (Airwindows, Plaits)
 ├── Instruments/            native VST3 instruments
 │   ├── HalfstarSynth/  Halfstar808/  HalfstarFM/
-│   └── HalfstarAcoustic/  HalfstarMacro/  HalfstarWave/
+│   └── HalfstarAcoustic/  HalfstarMacro/  HalfstarWave/  HalfstarGranular/
 ├── Effects/                native VST3 effects
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
@@ -226,6 +226,8 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 ```json
 "File": { "Title": "Impulse response", "Param": "Place", "Choice": "Your own", "Tip": "The sound of a place, recorded" }
 ```
+
+Instruments can be given a sound in the same way (without `Param` and `Choice`). `"Graph": { "Kind": "sound", "Position": "Position", "Spread": "Spray" }` then shows it above the knobs, with the place that `Position` (0 to 1) points at, and the seconds that `Spread` covers around it. See `HalfstarGranular`.
 
 **Exports**: `ctx.offline` is true while a song is exported. What a plugin usually leaves to another thread must then be done at once, so that the file is the same each time.
 

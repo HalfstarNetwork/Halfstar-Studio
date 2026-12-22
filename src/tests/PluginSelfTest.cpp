@@ -213,6 +213,47 @@ int runPluginSelfTest() {
     }
     for (const auto t : nativeInstruments()) check(nativeProvides(t), presets::kindFor(t), instrumentParams(t), true);
     for (const auto t : nativeEffects()) check(nativeProvides(t), presets::kindFor(t), effectParams(t), false);
+    // Halfstar Granular: the place, the pitch and the speed do not depend on each other
+    if (PluginManager::instance().hasFeature(QStringLiteral("instrument:Granular"))) {
+        const auto verdict = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+        const auto type = instrumentForFeature(QStringLiteral("instrument:Granular"));
+        const auto& infos = instrumentParams(type);
+        // Two seconds: 500 Hz, then 2000 Hz
+        std::vector<float> sound(size_t(2 * kRate));
+        for (size_t i = 0; i < sound.size(); ++i) sound[i] = 0.3f * float(std::sin(2 * M_PI * (i < sound.size() / 2 ? 500 : 2000) * double(i) / kRate));
+        const auto play = [&](const std::vector<std::pair<QString, float>>& set, int key, double seconds, bool withSound = true) {
+            std::vector<float> values = defaultValues(infos), out;
+            for (const auto& [name, v] : set) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == name) values[i] = v;
+            QString err;
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(type)), true, kRate, kBlock, &err);
+            if (!plug) return out;
+            if (withSound) plug->setSound(sound.data(), sound.data(), int(sound.size()), kRate);
+            sendParams(*plug, infos, values);
+            for (int b = 0; b < int(seconds * kRate / kBlock); ++b) {
+                std::vector<float> l(kBlock), r(kBlock);
+                std::vector<NoteEvent> ev;
+                if (!b) ev.push_back({ 0, true, key, 1.f, false, 1 });
+                plug->process(l.data(), r.data(), kBlock, ev, TransportInfo { 120.0, 0.0, true });
+                out.insert(out.end(), l.begin(), l.end());
+            }
+            return out;
+        };
+        const auto energy = [](const std::vector<float>& x, double from, double to, double hz) {   // Goertzel
+            double c = 0, s = 0, all = 0;
+            for (size_t i = size_t(from * kRate); i < size_t(to * kRate) && i < x.size(); ++i) { c += x[i] * std::cos(2 * M_PI * hz * double(i) / kRate); s += x[i] * std::sin(2 * M_PI * hz * double(i) / kRate); all += x[i] * x[i]; }
+            return std::sqrt((c * c + s * s) / std::max(1e-12, all * (to - from) * kRate));     // 0.7: a pure tone
+        };
+        const auto share = [&](const std::vector<float>& x, double from, double to, double hz) { double sum = 0; for (double f = hz * 0.97; f <= hz * 1.03; f += hz * 0.002) sum = std::max(sum, energy(x, from, to, f)); return sum; };
+        const QString place = QStringLiteral("Position"), speed = QStringLiteral("Speed"), spray = QStringLiteral("Spray");
+        const auto low = play({ { place, 0.2f } }, 60, 1.5), high = play({ { place, 0.8f } }, 60, 1.5), up = play({ { place, 0.2f } }, 72, 1.5);
+        verdict(!low.empty() && share(low, 0.3, 1.5, 500) > 4 * share(low, 0.3, 1.5, 2000) && share(high, 0.3, 1.5, 2000) > 4 * share(high, 0.3, 1.5, 500), "Granular: plays the place it is given");
+        verdict(share(up, 0.3, 1.5, 1000) > 4 * share(up, 0.3, 1.5, 500), "Granular: an octave up is the same place, higher");
+        const auto travel = play({ { place, 0.1f }, { speed, 0.5f }, { spray, 0.01f } }, 60, 3);
+        verdict(share(travel, 0.3, 1.2, 500) > 4 * share(travel, 0.3, 1.2, 2000) && share(travel, 2.0, 2.9, 2000) > 4 * share(travel, 2.0, 2.9, 500), "Granular: goes through the sound at its own speed");
+        verdict(play({}, 60, 1) == play({}, 60, 1), "Granular: the same at each export");
+        const auto choir = play({}, 60, 1, false);
+        verdict(!choir.empty() && *std::max_element(choir.begin(), choir.end()) > 0.05f, "Granular: heard before a sound is chosen");
+    }
     // What the mixing helpers do to a sine on the left and silence on the right
     auto through = [&](const QString& effect, const std::vector<std::pair<QString, float>>& settings, double hz) {
         const auto t = effectForFeature(QStringLiteral("effect:") + effect);

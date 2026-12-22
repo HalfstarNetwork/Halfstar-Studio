@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Granular",
+    "name": "Shimmer",
+    "type": "Pad",
+    "values": {
+        "Position": 0.7,
+        "Spray": 0.2,
+        "Grain size": 0.16,
+        "Density": 9.0,
+        "Octaves": 0.5,
+        "Width": 1.0,
+        "Attack": 0.6,
+        "Release": 3.0
+    }
+}

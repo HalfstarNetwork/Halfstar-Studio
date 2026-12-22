@@ -241,6 +241,17 @@ int dropOnTrack(int trackId, const QString& item) {
             setPadSound(trackId, pad, sample);
             return trackId;
         }
+        // An instrument that is made of a sound takes the new one and stays
+        if (const auto* plugin = isNative(t->type) ? PluginManager::instance().provider(nativeProvides(t->type)) : nullptr;
+            plugin && !plugin->file.isEmpty() && type == InstrumentType::Sampler && !sample.isEmpty()) {
+            t->samplePath = sample;
+            ++a.project().structureVersion;
+            g.unlock();
+            a.notifyChanged(true);
+            a.selectTrack(trackId);
+            a.commit(QStringLiteral("Sound of an instrument"));
+            return trackId;
+        }
         // A name given by what the track played before changes with it ("Kick 2" counts as "Kick")
         static const QRegularExpression number(QStringLiteral("\\s+\\d+$"));
         auto automatic = [&](const QString& n) {
