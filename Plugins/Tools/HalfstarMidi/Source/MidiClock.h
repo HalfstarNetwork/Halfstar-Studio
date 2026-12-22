@@ -1,6 +1,7 @@
 #pragma once
 // Sends the MIDI clock of the song to a machine, from a thread of its own (see ClockFollower.h)
 #include "ClockFollower.h"
+#include "MidiPort.h"
 
 #include <QObject>
 #include <QStringList>
@@ -9,15 +10,13 @@
 #include <memory>
 #include <thread>
 
-class RtMidiOut;
-
 namespace halfstar {
 
 class MidiClock : public QObject {
     Q_OBJECT
 public:
     static MidiClock& instance();
-    QStringList ports() const;
+    QStringList ports() const { return MidiPort::names(); }
     QString currentPort() const { return m_port; }
     bool open(const QString& port);
     void close();                       // the machine is told to stop
@@ -30,7 +29,7 @@ private:
     ~MidiClock() override;
     void look();                        // what the thread cannot ask the project itself
     void run();
-    std::unique_ptr<RtMidiOut> m_out;
+    std::shared_ptr<MidiPort> m_out;
     QString m_port;
     std::thread m_thread;
     std::atomic<bool> m_on { false };
