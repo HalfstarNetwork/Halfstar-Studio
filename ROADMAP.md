@@ -365,6 +365,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The same song always gives the same export
 
+## Chapter 19 — Voices together
+
+- [x] A double or a choir follows the timing of the main voice, word by word
+
 ## Chapter 18 — Plugins at home
 
 - [x] The editor of VST instruments in the Instrument window, or in its own

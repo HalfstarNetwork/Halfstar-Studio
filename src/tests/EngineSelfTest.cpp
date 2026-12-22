@@ -731,6 +731,28 @@ int runEngineSelfTest() {
         const double loose = worst();
         fprintf(stderr, "     off by %.1f ms at most, %.1f ms as recorded\n", tight / 48, loose / 48);
         b.check(tight < 480 && loose > 1200, "and heard there");
+        // A double follows the voice it was sung with: early, late, a word less and a word more
+        {
+            const double lead[] = { 0.5, 0.93, 1.4, 1.95, 2.3, 2.9, 3.35, 3.8 };
+            std::vector<double> second;
+            for (int i = 0; i < 8; ++i) if (i != 3) second.push_back(lead[i] + (i % 2 ? 0.07 : -0.06));
+            second.insert(second.begin() + 5, 3.13);
+            Clip a, d;
+            a.type = d.type = ClipType::Audio;
+            a.tempoSync = d.tempoSync = false;
+            a.start = 96; a.offset = 0; a.length = 1000;
+            d.start = 120; d.offset = 24; d.length = 900;       // cut at its beginning: in the same place of the song
+            const auto guide = warp::placesOf(a, { std::begin(lead), std::end(lead) }, 120);
+            const bool done = warp::follow(d, second, guide, 120);
+            double most = 0;
+            for (int i = 0, k = 0; i < 8; ++i) if (i != 3) { if (k == 5) ++k; most = std::max(most, std::abs(warp::tickAt(d, second[size_t(k++)]) - lead[i] * 192)); }
+            fprintf(stderr, "     a double: %d words together, %.2f ticks off at most\n", int(d.warp.size()), most);
+            b.check(done && d.warp.size() == 7 && most <= 0.51, "a second voice follows the first one, word by word");
+            Clip apart = d;
+            apart.warp.clear();
+            apart.start += 5000;
+            b.check(!warp::follow(apart, second, guide, 120) && apart.warp.empty() , "nothing is moved when they are not sung together");
+        }
         Clip k;
         k.type = ClipType::Audio;
         k.sourceBpm = 120;
