@@ -15,6 +15,7 @@
 #include "core/Pads.h"
 #include "core/Modulation.h"
 #include "core/NoteEdits.h"
+#include "core/NoteEffects.h"
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/Warp.h"
@@ -105,7 +106,21 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(59)) {
+        switch (pick(61)) {
+        case 59: edit("note effects", true, [&](Project& p) {
+            Track* t = p.track(track);
+            const auto& types = Extensions::get().noteEffects;
+            if (!t || !t->isInstrument() || types.empty()) return;
+            if (!t->noteEffects.empty() && (pick(3) == 0 || t->noteEffects.size() >= size_t(MAX_NOTE_EFFECTS))) t->noteEffects.erase(t->noteEffects.begin() + pick(int(t->noteEffects.size())));
+            else t->noteEffects.insert(t->noteEffects.begin() + pick(int(t->noteEffects.size()) + 1), notefx::make(p, types[size_t(pick(int(types.size())))].id));
+            for (NoteSlot& s : t->noteEffects) {
+                s.bypass = pick(5) == 0;
+                const auto& infos = notefx::paramsOf(s.type);
+                for (size_t i = 0; i < infos.size(); ++i) if (pick(3) == 0) s.params[i] = infos[i].toValue(float(pick(101)) / 100.f);
+            }
+            p.pruneLinks();
+        }); break;
+        case 60: if (pick(3) == 0) edit("write note effects", true, [&](Project& p) { notefx::write(p, track); }); break;
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
