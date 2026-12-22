@@ -7,9 +7,13 @@
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "audio/AudioEngine.h"
+#include "core/ParamHelp.h"
 #include "vst/PluginHost.h"
 #include "halfstar/kit/Convolver.h"
 
+#include <QJsonObject>
+#include <QHash>
+#include <QDirIterator>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QFile>
@@ -552,6 +556,37 @@ int runPluginSelfTest() {
         std::vector<float> level(50), length(1);
         verdict(native::picture(nativeProvides(t), 0, defaultValues(infos), level) && native::picture(nativeProvides(t), 1, defaultValues(infos), length) && level[2] > 0.6f && level[45] < 0.25f && length[0] > 0.03f && length[0] < 0.12f, "Rooms draws how its sound dies");
     }
+    // Two plugins with one name: the second would be left out without a word
+    {
+        QHash<QString, QString> names;
+        bool alone = true;
+        QDirIterator it(PluginManager::appPluginsDir(), { QStringLiteral("*.hsplugin") }, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            if (path.contains(QStringLiteral("/Content/")) && !path.contains(QStringLiteral("/Plugins/Content/"))) continue;
+            QFile f(path);
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            const QString name = QJsonDocument::fromJson(f.readAll()).object().value(QStringLiteral("Name")).toString();
+            if (names.contains(name)) fprintf(stderr, "     %s and %s have the same name\n", qPrintable(names[name]), qPrintable(path));
+            alone &= !names.contains(name);
+            names[name] = path;
+        }
+        verdict(names.size() > 20 && alone, "every plugin has a name of its own");
+    }
+    // Every knob of ours says what it does, to somebody who has never seen one
+    {
+        QStringList silent;
+        for (const auto& d : PluginManager::instance().plugins()) {
+            if (!d.builtIn) continue;
+            for (const QString& feature : d.provides) {
+                if (!feature.startsWith(QStringLiteral("effect:")) && !feature.startsWith(QStringLiteral("instrument:"))) continue;
+                const auto& infos = feature.startsWith(QStringLiteral("effect:")) ? effectParams(effectForFeature(feature)) : instrumentParams(instrumentForFeature(feature));
+                for (const auto& i : infos) if (paramHelp(i.name, i.group).isEmpty()) silent << feature.section(QLatin1Char(':'), 1) + QStringLiteral(" / ") + i.group + QStringLiteral(" / ") + i.name;
+            }
+        }
+        for (const QString& s : silent) fprintf(stderr, "     no help: %s\n", qPrintable(s));
+        verdict(silent.isEmpty(), "every knob has an explanation");
+    }
     // Effects that work on the spectrum: late by what they say, and only what they should take is gone
     {
         const auto play = [&](const char* feature, std::initializer_list<std::pair<const char*, float>> set, const std::function<float(int)>& in, double seconds, int* late) {
@@ -635,6 +670,39 @@ int runPluginSelfTest() {
             }
             verdict(dies, "Shimmer: it always dies, whatever is turned");
         } else verdict(false, "Shimmer is there");
+        // A vowel: its notes move without its mouth, its mouth without its notes
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Singer"))) {
+            int late = 0;
+            dsp::Biquad mouth[2];
+            double turn = 0;
+            float cord = 0;
+            std::vector<float> vowel(size_t(kRate * 3));
+            mouth[0].set(dsp::Biquad::BandPass, kRate, 700, 7);
+            mouth[1].set(dsp::Biquad::BandPass, kRate, 1500, 9);
+            for (float& v : vowel) {        // 150 Hz
+                turn += 150.0 / kRate;
+                float x = 0;
+                if (turn >= 1) { turn -= 1; x = 20; }
+                cord += (x - cord) * 0.15f;
+                v = 0.8f * (mouth[0].process(cord) + 0.5f * mouth[1].process(cord));
+            }
+            const auto in = [&](int i) { return vowel[size_t(i) % vowel.size()]; };
+            const auto tone = [](const std::vector<float>& x, double hz) { double c = 0, s = 0; const size_t a = size_t(kRate), n = size_t(1.5 * kRate); for (size_t i = 0; i < n; ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10((c * c + s * s) / double(n) / double(n) * 16 + 1e-20); };
+            const auto strongest = [&](const std::vector<float>& x, double note) { int best = 1; for (int h = 1; h * note < 2500; ++h) if (tone(x, h * note) > tone(x, best * note)) best = h; return best * note; };
+            const auto same = play("effect:Singer", {}, in, 2.8, &late);
+            double wrong = 0, all = 1e-9;
+            for (size_t i = size_t(kRate); i < same.size(); ++i) { const double want = in(int(i) - late) * 0.75; wrong += (same[i] - want) * (same[i] - want); all += want * want; }     // both sides together: 1 and 0.5
+            verdict(late > 0 && wrong < all * 0.001, "Singer: untouched, it is the voice that came in");
+            const auto half = play("effect:Singer", { { "Mix", 0.5f } }, in, 2.8, &late);
+            wrong = 0;
+            for (size_t i = size_t(kRate); i < half.size(); ++i) { const double want = in(int(i) - late) * 0.875; wrong += (half[i] - want) * (half[i] - want); }
+            verdict(wrong < all * 0.001, "Singer: the voice that came in and the new one are at the same time");
+            const double fifth = 150 * std::exp2(7 / 12.0), fourth = std::exp2(5 / 12.0);
+            const auto higher = play("effect:Singer", { { "Pitch", 7.f } }, in, 2.8, &late), smaller = play("effect:Singer", { { "Formant", 5.f } }, in, 2.8, &late);
+            fprintf(stderr, "     a fifth higher: the mouth at %.0f Hz; a smaller mouth: at %.0f Hz\n", strongest(higher, fifth), strongest(smaller, 150));
+            verdict(tone(higher, fifth * 3) > tone(higher, 600) + 25 && std::abs(strongest(higher, fifth) - 700) < 150, "Singer: higher, with the same mouth");
+            verdict(tone(smaller, 900) > tone(smaller, 975) + 40 && std::abs(strongest(smaller, 150) - 700 * fourth) < 150, "Singer: a smaller mouth, on the same notes");
+        } else verdict(false, "Singer is there");
         // Bands that move: nothing under the threshold, as far as the gain above it, and back
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Dynamic EQ"))) {
             int late = 0;
