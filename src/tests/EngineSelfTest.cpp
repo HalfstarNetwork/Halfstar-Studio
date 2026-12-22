@@ -444,6 +444,41 @@ int runEngineSelfTest() {
             b.check(most < 480, "a stretched hit is on its beat");
         }
     }
+    // The microphone, heard live. Its clock is not that of the speakers
+    for (const double drift : { 1.0, 1.0004, 0.9996 }) {
+        LiveInput input;
+        const int block = 256, period = 480;
+        double given = 0, phase = 0;
+        float waits = 0;
+        std::vector<float> out;
+        for (int k = 0; k < 4000; ++k) {        // 21 seconds
+            given += block * drift;
+            while (given >= period) {
+                std::vector<float> in(size_t(period) * 2, 0.f);
+                for (int i = 0; i < period; ++i) { in[size_t(i) * 2] = 0.5f * float(std::sin(phase)); phase += 2 * 3.14159265358979 * 440 / RATE; }
+                input.push(in.data(), period);
+                given -= period;
+            }
+            std::vector<float> l(block, 0.f), r(block, 0.f);
+            input.pull(l.data(), r.data(), block, k < 3900, block, period, RATE);
+            for (int i = 0; i < block; ++i) out.push_back(r[size_t(i)]);
+            if (k < 3900) waits = std::max(waits, input.delay(RATE));
+        }
+        float jump = 0, quiet = 1;
+        for (size_t i = 48000; i < 3890 * 256; ++i) jump = std::max(jump, std::abs(out[i] - out[i - 1]));
+        for (size_t i = 48000; i + 4800 < 3890 * 256; i += 4800) { float peak = 0; for (size_t j = i; j < i + 4800; ++j) peak = std::max(peak, std::abs(out[j])); quiet = std::min(quiet, peak); }
+        fprintf(stderr, "     clock x%.4f: steps of %.4f at most, waits %.1f ms\n", drift, double(jump), double(waits) * 1000);
+        b.check(jump < 0.0315f && quiet > 0.48f, "the voice is heard without a hole or a click, on both sides");
+        b.check(waits > 0.004f && waits < 0.022f, "with little delay");
+        b.check(out.back() == 0.f && !input.howled(), "and stops softly");
+    }
+    {
+        LiveInput input;
+        std::vector<float> in(1024, 1.f), l(512), r(512);
+        bool howled = false;
+        for (int k = 0; k < 60 && !howled; ++k) { input.push(in.data(), 512); input.pull(l.data(), r.data(), 512, true, 512, 512, RATE); howled = input.howled(); }
+        b.check(howled, "a howl is cut");
+    }
     // A recording is brought to the grid
     {
         Project& p = b.fresh();

@@ -65,6 +65,7 @@ set(HALFSTAR_SOURCES
     audio/SfzFile.cpp
     audio/AudioEngine.cpp
     audio/AudioEngineLive.cpp
+    audio/LiveInput.cpp
     audio/Voice.cpp
     audio/Loudness.cpp
     audio/Routing.cpp
