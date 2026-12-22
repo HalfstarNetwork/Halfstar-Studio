@@ -65,7 +65,10 @@ int runBrowserSelfTest() {
     tone(mine + QStringLiteral("/zzqpad.wav"));
     const QString lonely = QDir(dir.path()).canonicalPath() + QStringLiteral("/Elsewhere/zzqlonely.wav");
     tone(lonely);
-    QSettings().setValue("browser/folders", QStringList { mine });
+    const QString many = QDir(dir.path()).canonicalPath() + QStringLiteral("/Many");
+    QDir().mkpath(many);
+    for (int i = 0; i < 310; ++i) { QFile f(many + QStringLiteral("/crowd %1.wav").arg(i)); f.open(QIODevice::WriteOnly); }
+    QSettings().setValue("browser/folders", QStringList { mine, many });
     QSettings().setValue("browser/favorites", QStringList { lonely });
     QSettings().setValue("browser/instrumentStyle", QString());
     BrowserModel m;
@@ -78,7 +81,7 @@ int runBrowserSelfTest() {
     m.choosePlace(placeOf(m, QStringLiteral("favorites:")));
     m.setSearch(QStringLiteral("lonely"));
     check(names(m) == QStringList { "zzqlonely" }, "favourites of any folder can be searched");
-    m.setSearch(QStringLiteral("a"));
+    m.setSearch(QStringLiteral("crowd"));
     m.choosePlace(placeOf(m, QStringLiteral("styles:")));
     check(m.rowCount() == 300 && m.more(), "a search with too many sounds says so");
     m.setSearch(QString());
