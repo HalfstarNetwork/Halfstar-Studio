@@ -259,6 +259,12 @@ int runNoteEffectSelfTest() {
         app.engine().liveNote(track, 60, 0, false);
         listen(5);
         check(heard && loud(live, 4, 5) < 1e-4, "it is heard under the hands, the song stopped");
+        edit([](Track& t) { const auto& infos = notefx::paramsOf(t.noteEffects[0].type); for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QStringLiteral("Hold")) t.noteEffects[0].params[i] = 1; });
+        app.engine().liveNote(track, 60, 0.8f, true);
+        listen(0.5);
+        app.engine().liveNote(track, 60, 0, false);
+        listen(6);
+        check(loud(live, 5, 6) < 1e-4, "Hold does not play for ever when the song is stopped");
         app.engine().liveNote(track, 60, 0.8f, true);
         listen(0.3);
         edit([](Track& t) { t.noteEffects.clear(); });

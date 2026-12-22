@@ -20,7 +20,8 @@ public:
     }
 
     void process(const std::vector<NoteEvent>& in, std::vector<NoteEvent>& out, const std::vector<float>& p, const NoteClock& clock) override {
-        const bool hold = p[Hold] >= 0.5f && !clock.ending;
+        // Held by the song only: when it is stopped, a note that is clicked to hear it would play for ever
+        const bool hold = p[Hold] >= 0.5f && !clock.ending && clock.playing;
         if (!hold && m_latched) std::erase_if(m_keys, [](const Key& k) { return !k.down; });
         m_latched = hold;
         // The song jumped: the grid goes on from where it is now
@@ -180,7 +181,7 @@ NoteEffectType arpeggiator() {
             choice(notes, QStringLiteral("Order"), { "Up", "Down", "Up and down", "Down and up", "As played", "Outside in", "Random", "Chords" }, 0, QStringLiteral("Which note comes next. Chords plays them all together, in rhythm")),
             whole(notes, QStringLiteral("Octaves"), 1, 4, 1, QStringLiteral("Goes on with the same notes higher up")),
             whole(notes, QStringLiteral("Repeat"), 1, 4, 1, QStringLiteral("How many times each note is played before the next one")),
-            toggle(notes, QStringLiteral("Hold"), QStringLiteral("Goes on when you let go of the keys, until you play others or stop the song")),
+            toggle(notes, QStringLiteral("Hold"), QStringLiteral("While the song plays, goes on when you let go of the keys, until you play others")),
             choice(time, QStringLiteral("Rate"), rateNames(), 9, QStringLiteral("Time between two notes")),
             percent(time, QStringLiteral("Length"), 0.05f, 2.f, 0.8f, QStringLiteral("Short and detached, or long enough to touch the next note")),
             percent(time, QStringLiteral("Swing"), 0, 1, 0, QStringLiteral("Delays every other note")),
