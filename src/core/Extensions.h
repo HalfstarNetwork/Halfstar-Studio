@@ -167,6 +167,8 @@ public:
     // How the words of a line are cut to be sung, one piece for each note (Lyrics). The project is locked by the caller
     std::function<std::vector<Syllable>(const Project& p, const QString& line)> syllables;
     std::vector<std::unique_ptr<ShareTarget>> shareTargets;
+    // The synths and drum machines plugged into the computer, that a track can play (Track::machine)
+    std::function<QStringList()> machines;
 
     const AudioEncoder* encoder(const QString& id) const;
     const ProjectTemplate* projectTemplate(const QString& id) const;

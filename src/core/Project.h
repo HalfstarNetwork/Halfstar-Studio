@@ -145,6 +145,10 @@ struct Track {
     // Audio tracks: the input of the sound card it is recorded from. 0: the first two, as they come,
     // n: input n alone, -n: a pair, inputs n and n + 1
     int input = 0;
+    // A synth or a drum machine outside the computer, that plays the notes instead of the instrument: its
+    // MIDI port, and the channel it listens to, 1..16. Empty: none
+    QString machine;
+    int machineChannel = 1;
     // Recording played instead of the instrument and the effects (core/Freeze.h), and what it was made from
     QString frozen, frozenKey;
     // Automation lanes shown under the track in the arrangement (parameter ids)
