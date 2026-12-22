@@ -24,11 +24,12 @@ public:
     double pageWidth() const { return SHEET_W * m_density; }
     double pageHeight() const { return SHEET_H * m_density; }
 
-    void lay(const Score& score, const Heading& heading);
+    enum class Names { None, Letters, Syllables };          // in the heads: C D E, or Do Ré Mi
+    void lay(const Score& score, const Heading& heading, Names names = Names::None);
     int pages() const { return m_pages; }
     const Score& score() const { return m_score; }
 
-    struct Ink { QColor ink { 20, 20, 24 }, selected { 0, 110, 230 }, played { 214, 62, 90 }; };
+    struct Ink { QColor ink { 20, 20, 24 }, selected { 0, 110, 230 }, played { 214, 62, 90 }, paper { 253, 251, 245 }; };
     // One page, its corner at 0, 0; the painter counts in staff spaces
     void paint(QPainter& p, int page, const std::set<Source>& selection, int playedTick, const Ink& ink) const;
 
@@ -48,7 +49,14 @@ public:
 private:
     struct Column { int tick; double x; };
     struct BarBox { int bar; double x, w; std::vector<Column> columns; };       // columns end with the bar line
-    struct System { int page; double y, left, right; std::vector<double> staves; std::vector<BarBox> bars; double bottom() const { return y + (staves.empty() ? 0 : staves.back()) + 4; } };
+    struct System {
+        int page = 0;
+        double y = 0, left = 0, right = 0;
+        double chords = 0, sections = 0, tempo = 0;     // how far above the first staff they are written
+        std::vector<double> staves;
+        std::vector<BarBox> bars;
+        double bottom() const { return y + (staves.empty() ? 0 : staves.back()) + 4; }
+    };
     struct Sign {
         enum Kind { Glyph, Line, Beam, Tie, Text } kind;
         char32_t code = 0;
@@ -57,6 +65,8 @@ private:
         QString text {};
         int align = 0;              // text: -1 left, 0 centre, 1 right
         bool bold = false, italic = false;
+        bool light = false;         // a text on a black head
+        bool boxed = false;
         Source source {};            // selected and played with it
         int from = -1, to = -1;     // ticks
     };
@@ -72,6 +82,7 @@ private:
 
     Score m_score;
     double m_density = 1;
+    Names m_names = Names::None;
     int m_pages = 0;
     std::vector<System> m_systems;
     std::vector<std::vector<Sign>> m_signs;         // of each page

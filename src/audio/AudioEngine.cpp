@@ -1040,18 +1040,18 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
             const double sub = double(note.length) / rolls;
             for (int r = 0; r < rolls; ++r) {
                 const double on = nStart + r * sub;
-                double off = on + (rolls > 1 ? sub * 0.85 : sub);
+                double off = on + (rolls > 1 ? sub * 0.85 : note.marks & Note::Staccato ? sub * 0.5 : sub);
                 if (on < clipStart || on >= clipEnd) continue;
                 off = std::min(off, double(clipEnd));
                 const int tag = int((uint32_t(c.id) * 2654435761u) ^ (uint32_t(rep) * 40503u) ^ (uint32_t(ni) << 8) ^ uint32_t(r)) & 0x7fffffff;
-                const float vel = note.velocity * (rolls > 1 ? (0.75f + 0.25f * float(r + 1) / rolls) : 1.f);
+                const float vel = note.velocity * (rolls > 1 ? (0.75f + 0.25f * float(r + 1) / rolls) : 1.f) * (note.marks & Note::Accent ? 1.25f : 1.f);
                 const int key = std::clamp(note.key + c.transpose, 0, 127);
                 auto stop = [&](int offset) {
                     ev.push_back({ offset, false, key, 0.f, false, tag });
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
                 if (here(on)) {
-                    ev.push_back({ sampleOf(on), true, key, vel, note.slide, tag });
+                    ev.push_back({ sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
                 if (here(off)) stop(sampleOf(off));

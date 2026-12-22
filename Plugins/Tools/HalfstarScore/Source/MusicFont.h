@@ -16,6 +16,7 @@ enum : char32_t {
     Flat = 0xE260, Natural = 0xE261, Sharp = 0xE262, DoubleSharp = 0xE263, DoubleFlat = 0xE264,
     Flag8Up = 0xE240, Flag8Down = 0xE241, Flag16Up = 0xE242, Flag16Down = 0xE243, Flag32Up = 0xE244, Flag32Down = 0xE245,
     RestWhole = 0xE4E3, RestHalf = 0xE4E4, RestQuarter = 0xE4E5, Rest8 = 0xE4E6, Rest16 = 0xE4E7, Rest32 = 0xE4E8,
+    AccentAbove = 0xE4A0, AccentBelow = 0xE4A1, StaccatoAbove = 0xE4A2, StaccatoBelow = 0xE4A3, TenutoAbove = 0xE4A4, TenutoBelow = 0xE4A5,
     Triplet3 = 0xE883, MetronomeQuarter = 0xECA5, NoteWhole = 0xE1D2, NoteHalf = 0xE1D3, NoteQuarter = 0xE1D5, Note8 = 0xE1D7, Note16 = 0xE1D9, Note32 = 0xE1DB,
 };
 }

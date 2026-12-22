@@ -169,7 +169,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Plugins add their own tabs: compiled, or one QML file
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
-- [ ] Words under the notes, slurs and articulations
+- [x] Articulations, chords, sections, slides; names of the notes to learn to read
+- [ ] Words under the notes, slurs
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
