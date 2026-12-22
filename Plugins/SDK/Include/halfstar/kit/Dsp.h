@@ -66,10 +66,12 @@ struct Rng {
 
 // Smoothed parameter (avoids clicks when values change)
 struct Smoothed {
-    float cur = 0.f, target = 0.f, coef = 0.999f;
+    // Counted in double: a delay of thousands of samples would stop moving a few samples too soon
+    double cur = 0.0;
+    float target = 0.f, coef = 0.999f;
     void setTime(float sr, float seconds = 0.02f) { coef = std::exp(-1.f / std::max(1.f, sr * seconds)); }
     void reset(float v) { cur = target = v; }
-    float next() { cur = target + (cur - target) * coef; return cur; }
+    float next() { cur = target + (cur - target) * double(coef); return float(cur); }
 };
 
 // Biquad (formulas from R. Bristow-Johnson's "Audio EQ Cookbook")

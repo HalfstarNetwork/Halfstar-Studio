@@ -82,6 +82,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A MIDI file cut in the middle of its tempo is no longer read past its end
 - Audio clips keep the attack of their sound: a short fade softened the first hit of drum loops
 - Folding a group, or comparing the settings of an effect, no longer unfreezes a track
+- Frozen tracks and 32-bit WAV files louder than 0 dB were cut off: they keep their peaks
+- A recording, an export or a frozen track that does not fit on the disk is reported, instead of leaving a damaged file
+- Recordings begin and end without a click
+- Delay: after a change of tempo, the echoes stopped a few samples away from their place
 - MusicXML: a note tied over a bar line stays one note when it changes voice
 - A bus could be dragged into a group that already went through it, so that the sound went round in circles
 - Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
