@@ -697,6 +697,7 @@ int runSamplingSelfTest() {
     transcription();
     drumPads();
     failures += runSoundBankSelfTest();
+    failures += runSplitSelfTest();
     failures += runBrowserSelfTest();
     stretching();
     finding();

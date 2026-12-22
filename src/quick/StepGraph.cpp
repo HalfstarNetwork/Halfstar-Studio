@@ -263,6 +263,14 @@ void StepGraph::showToolsMenu() {
     const int key = defaultKey(track);
     for (const auto& [name, every] : { std::pair("Fill every 2 steps", 2), std::pair("Fill every 4 steps", 4), std::pair("Fill every 8 steps", 8), std::pair("Fill every step", 1) })
         m.addAction(QString::fromLatin1(name), [=] { apply(QStringLiteral("Fill steps"), [=](Pattern& p) { steps::fill(p, every, key); }); });
+    QMenu* even = m.addMenu(QStringLiteral("Spread evenly"));
+    for (const auto& [hits, over] : { std::pair(3, 8), { 5, 8 }, { 3, 16 }, { 5, 16 }, { 7, 16 }, { 9, 16 }, { 11, 16 }, { 13, 16 } })
+        even->addAction(QStringLiteral("%1 hits in %2 steps").arg(hits).arg(over), [=] { apply(QStringLiteral("Spread evenly"), [=](Pattern& p) { steps::spread(p, hits, over, key); }); });
+    QMenu* ending = m.addMenu(QStringLiteral("Fill at the end"));
+    static unsigned fills = 1;
+    for (const auto& [name, how] : { std::pair("Last beat: sixteenth notes", steps::Ending::Sixteenths), { "Last beat: roll", steps::Ending::Roll },
+                                     { "Last bar: faster and faster", steps::Ending::BuildUp }, { "Last bar: by chance, another one each time", steps::Ending::Chance } })
+        ending->addAction(QString::fromLatin1(name), [=] { const int bar = barTicks(); apply(QStringLiteral("Fill at the end"), [=](Pattern& p) { steps::ending(p, how, key, bar, ++fills); }); });
     m.addSeparator();
     m.addAction(QStringLiteral("Shift left"), [=] { apply(QStringLiteral("Shift steps"), [](Pattern& p) { steps::shift(p, -1); }); });
     m.addAction(QStringLiteral("Shift right"), [=] { apply(QStringLiteral("Shift steps"), [](Pattern& p) { steps::shift(p, 1); }); });
