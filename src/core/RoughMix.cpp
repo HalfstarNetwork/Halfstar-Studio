@@ -77,17 +77,17 @@ std::map<int, float> place(const std::vector<Heard>& tracks) {
 // One listening: what the faders should be now
 static bool listen(const std::function<bool(double)>& progress, QString* error, std::map<int, float>& out) {
     auto& a = App::get();
-    std::vector<Loudness> heard;
+    std::vector<TrackMeasure> heard;
     AudioEngine::ExportOptions o;
     o.tailSeconds = 0;
-    o.loudness = &heard;
+    o.measures = &heard;
     if (!a.engine().exportSong(o, progress, error)) return false;
     auto g = a.project().lock();
     const Project& p = a.project();
     std::vector<Heard> tracks;
     for (size_t i = 0; i < p.tracks.size() && i + 1 < heard.size(); ++i) {
         const Track& t = p.tracks[i];
-        const float lufs = heard[i + 1].integrated();
+        const float lufs = heard[i + 1].loudness.integrated();
         const QString fader = QStringLiteral("tr/%1/vol").arg(t.id);
         const bool automated = std::any_of(p.clips.begin(), p.clips.end(), [&](const Clip& c) { return c.type == ClipType::Automation && c.paramId == fader; });
         // A bus carries the sum of what goes through it: its tracks are set, not itself

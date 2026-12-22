@@ -63,6 +63,34 @@ void MixesController::go(int id) {
 
 void MixesController::rough() { roughMix(); }
 
+QVariantList MixesController::findings() const {
+    QVariantList l;
+    for (size_t i = 0; i < m_findings.size(); ++i) {
+        const auto& f = m_findings[i];
+        l << QVariantMap { { "title", f.title }, { "text", f.text }, { "fix", f.fix }, { "done", bool(m_repaired[i]) }, { "track", f.track } };
+    }
+    return l;
+}
+
+bool MixesController::check() {
+    std::vector<mixcheck::Finding> found;
+    const bool ok = checkMix(found);
+    m_findings = ok ? found : std::vector<mixcheck::Finding> {};
+    m_repaired.assign(m_findings.size(), false);
+    emit checked();
+    return ok;
+}
+
+void MixesController::repair(int i) {
+    if (i < 0 || size_t(i) >= m_findings.size() || m_repaired[size_t(i)]) return;
+    if (!mixcheck::repair(m_findings[size_t(i)])) return;
+    m_repaired[size_t(i)] = true;
+    auto& a = App::get();
+    a.notifyChanged(true);
+    a.commit(m_findings[size_t(i)].fix);
+    emit checked();
+}
+
 void MixesController::next() {
     for (int i = 0; i < m_list.size(); ++i)
         if (m_list[i].toMap()["id"].toInt() == m_current) return go(m_list[(i + 1) % m_list.size()].toMap()["id"].toInt());

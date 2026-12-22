@@ -3,6 +3,7 @@
 #include "Instruments.h"
 #include "LiveInput.h"
 #include "Loudness.h"
+#include "TrackMeasure.h"
 #include "core/Live.h"
 #include "core/NoteEffects.h"
 #include "Routing.h"
@@ -181,8 +182,9 @@ public:
         int track = 0;
         std::vector<float>* trackL = nullptr;
         std::vector<float>* trackR = nullptr;
-        // How loud each track is after its fader, by its place in the mixer (0: the master). No file is written
-        std::vector<Loudness>* loudness = nullptr;
+        // What each track is like after its fader, by its place in the mixer (0: the master, before the level
+        // of the file). No file is written
+        std::vector<TrackMeasure>* measures = nullptr;
         int onlyClip = 0;           // the other clips of this track are not heard
         struct Played { double tick; bool on; int key; float velocity; };
         std::vector<Played>* played = nullptr;      // the notes that the plugin of this track plays itself
@@ -476,7 +478,7 @@ private:
     void finishRecording();
 
     // Per-track capture during stem export (slot order)
-    std::vector<Loudness>* m_trackLoudness = nullptr;      // measured while an export runs
+    std::vector<TrackMeasure>* m_measures = nullptr;      // measured while an export runs
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
     // Before the fader, when a track is being frozen
     int m_captureTrack = 0;

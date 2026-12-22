@@ -53,5 +53,12 @@ Toolbar {
         tip: "Rough mix\nListens to every track and puts its fader where such a track usually is: the voice and the drums in front, hats and pads behind. A place to start from; undo gives your faders back"
         onClicked: Mixes.rough()
     }
+    HButton {
+        flat: true
+        iconName: "search"
+        text: "Check the mix"
+        tip: "Check the mix\nListens to the whole song and says in plain words what is wrong: clipping, low notes that are not in the middle, a voice under the music… each with a button to repair it"
+        onClicked: if (Mixes.check()) Studio.dialogRequested("mixCheck")
+    }
     Item { Layout.fillWidth: true }
 }
