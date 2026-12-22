@@ -298,6 +298,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Monitoring: the microphone goes through the effects of its track, live
 - [x] Input level before and while recording, a warning when it is too loud
 
+## Chapter 15 — Record a band
+
+- [x] Several tracks recorded at once, each from its own input of the sound card, alone or in stereo
+- [x] Every input of the sound card is used as it is (from the third one they were mixed together)
+
 # Words and songwriting — the `feat/lyrics` branch
 
 ## Chapter 1 — The words of the song
