@@ -6,6 +6,7 @@
 #include "core/Live.h"
 #include "core/NoteEffects.h"
 #include "Routing.h"
+#include "Workers.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
 
@@ -39,6 +40,7 @@ public:
     // Output device choice (saved in settings under audio/device and audio/buffer)
     static QStringList outputDevices();
     static QStringList inputDevices();      // microphone: audio/input
+    int inputCount() const;                 // inputs of the sound card that is chosen, for the menus
     void inputChanged();                    // the setting changed: opens the other one if recording is armed
     bool restart(QString* error = nullptr);
     int bufferSize() const { return m_bufferSize; }
@@ -49,7 +51,7 @@ public:
     bool isRunning() const { return m_device != nullptr; }
     float sampleRate() const { return m_sr; }
     QString deviceName() const { return m_deviceName; }
-    bool hasInput() const { return m_captureDevice != nullptr; }
+    bool hasInput() const { return m_inputChannels > 0; }
 
     // Transport: always plays the arrangement; loops the loop section when looping is on
     void play();
@@ -61,17 +63,22 @@ public:
     void setMetronome(bool on) { m_metronome = on; }
     bool metronome() const { return m_metronome; }
 
-    // Recording (vocals) onto an audio track
+    // Recording onto audio tracks, several at once: each from its own input (Track::input).
+    // Without a track, one is made for the recording
     void setRecordArmed(bool on, int trackId);
+    bool recordOn(int trackId, bool on);    // one more track, or one less. false: not while recording
+    void refreshInputs() { if (m_recordArmed && !m_recording) setTakings(recordTracks()); }     // a track has another input
+    bool isRecordedOn(int trackId) const;   // when recording is armed
+    std::vector<int> recordTracks() const;
+    int recordedTracks() const { return int(m_takings.size()); }
     bool recordArmed() const { return m_recordArmed; }
-    int recordTrack() const { return m_recordTrack; }
     bool isRecording() const { return m_recording.load(); }
     float inputLevel() const { return m_inputPeak.load(); }
     // The microphone goes through the track it is recorded on, effects included, while recording is armed
     void setMonitoring(bool on) { m_monitoring = on; }
     bool monitoring() const { return m_monitoring; }
     double monitorDelayMs() const;          // from the microphone to the ears
-    bool monitorHowled() { return m_input.howled(); }       // true once: it was turned off to stop a howl
+    bool monitorHowled();                   // true once: it was turned off to stop a howl
     QString recordingsDir() const;
     void setRecordingsDir(const QString& d) { m_recordingsDir = d; } // empty = default folder
 
@@ -88,6 +95,9 @@ public:
 
     // Share of the available time used by the audio callback (0..1), smoothed
     float cpuLoad() const { return m_cpuLoad.load(); }
+    // Cores that share the tracks, at least 1. always: even when there is little to do (tests)
+    void setCores(int count, bool always = false);
+    void setCoresFromSettings();
     // One bar of clicks before a recording starts
     bool countingIn() const { return m_countIn.load() > 0; }
     // Listens to a sound. A loop can be brought to the tempo and the key of the project (ratio: how
@@ -185,7 +195,8 @@ public:
 
     // Called from the audio callbacks
     void audioCallback(float* out, int frames);
-    void captureCallback(const float* in, int frames);
+    void captureCallback(const float* in, int frames);      // interleaved, as many channels as the sound card has
+    void setInputChannels(int channels) { m_inputChannels = channels; }     // 0: no microphone
 
 signals:
     void recordingFinished(int clipId);
@@ -319,6 +330,14 @@ private:
     struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
     std::vector<LoggedNote> m_log;
     std::atomic<float> m_cpuLoad { 0.f };
+    // The tracks are shared between the cores of the processor, when they are worth it
+    Workers m_workers;
+    std::array<int, MAX_TRACKS> m_jobs {};
+    std::atomic<long long> m_busy { 0 };   // nanoseconds spent on the tracks in this block, all cores together
+    float m_heavy = 0;                     // the same as a part of the time there is, smoothed
+    bool m_sharing = false, m_alwaysShare = false;
+    template <class Job> void share(int count, const Job& job);
+    TransportInfo m_transport;             // of the block being rendered
     std::atomic<int> m_countIn { 0 };      // samples left
     void startPreview(const SamplePtr& s, bool inTime);
     SamplePtr m_preview;                    // kept until the next one: nothing is freed on the audio thread
@@ -352,7 +371,6 @@ private:
     std::vector<std::array<std::vector<float>, 2>> m_history;  // empty while no plugin adds latency
     std::vector<int> m_slotTracks;                             // track of each slot at the last sync
     unsigned m_historyAt = 0;
-    std::array<std::array<float, SUB_BLOCK>, 2> m_side {};     // delayed sidechain input
     void updateRouting(int slotCount);
     void readDelayed(int slot, int delay, int n, float* L, float* R) const;
     int recordingDelay() const;     // samples between what is played and what the microphone sends back
@@ -363,15 +381,22 @@ private:
 
     // Recording
     bool m_recordArmed = false;
-    int m_recordTrack = 0;
+    // What a track hears of the sound card. The list changes under the lock of the project and m_recMutex
+    struct Taking {
+        int track = 0, input = 0;           // see Track::input
+        std::vector<float> l, r;
+        LiveInput live;
+    };
+    std::vector<std::unique_ptr<Taking>> m_takings;
+    std::atomic<int> m_inputChannels { 0 };
+    void setTakings(std::vector<int> tracks);
+    int finishTaking(Taking& taking, const QString& name);      // the clip, 0 if there is none
     std::atomic<bool> m_recording { false };
     double m_recordStartTick = 0;
     int m_recordFrom = 0, m_recordTo = 0;   // loop section when it began
     std::atomic<int> m_recordWraps { 0 };
     std::mutex m_recMutex;
-    std::vector<float> m_recL, m_recR;
     std::atomic<float> m_inputPeak { 0.f };
-    LiveInput m_input;
     std::atomic<bool> m_monitoring { false };
     void finishRecording();
 

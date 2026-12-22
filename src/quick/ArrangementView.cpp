@@ -32,6 +32,7 @@ ArrangementView::ArrangementView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::trackSelected, this, [this] { update(); });
     connect(&a, &App::marksChanged, this, [this] { update(); });
     connect(&a, &App::clipSelected, this, [this] { update(); });
+    connect(&a.engine(), &AudioEngine::transportChanged, this, [this] { update(); });
     connect(&UiClock::instance(), &UiClock::tick, this, &ArrangementView::followPlayhead);
     laneScale = std::clamp(QSettings().value("arrangement/height", 1.0).toDouble(), 0.5, 4.0);
     m_follow = QSettings().value("arrangement/follow", true).toBool();
@@ -401,7 +402,8 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
         p.drawText(tag, Qt::AlignCenter, QString::number(a.project().trackNumber(tr->id)));
     }
     const double left = hx + 35;
-    double room = HEADER_W - 35 - 56;
+    const bool canRecord = tr->kind == TrackKind::Audio && a.engine().recordArmed();
+    double room = HEADER_W - 35 - 56 - (canRecord ? 21 : 0);
     p.setFont(Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Medium));
     p.setPen(tr->muted ? t.textDim : t.text);
     const bool fader = row.h >= FADER_MIN_H, kind = !fader ? row.h >= 38 : row.h >= 68;   // what fits (the fader is drawn by TrackLevels)
@@ -421,6 +423,17 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
         crisp::fill(p, b, states[i] ? on : t.control);
         p.setPen(states[i] ? QColor(0x15, 0x16, 0x19) : t.textDim);
         p.drawText(b, Qt::AlignCenter, labels[i]);
+    }
+    if (canRecord) {
+        const QRectF b = toggleRect(row, -1, hx);
+        const bool on = a.engine().isRecordedOn(tr->id);
+        crisp::fill(p, b, on ? QColor(0xff, 0x45, 0x3a) : t.control);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(on ? QColor(Qt::white) : t.textDim);
+        p.drawEllipse(b.center(), 3.2, 3.2);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setBrush(Qt::NoBrush);
     }
 }
 
@@ -903,9 +916,14 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
             }
             return;
         }
-        bool group = false, folded = false;
-        { auto g = a.project().lock(); if (const Track* t = a.project().track(row.track)) { group = t->group; folded = t->folded; } }
+        bool group = false, folded = false, audio = false;
+        { auto g = a.project().lock(); if (const Track* t = a.project().track(row.track)) { group = t->group; folded = t->folded; audio = t->kind == TrackKind::Audio; } }
         if (group && pt.x() < scrollX + 28) { foldGroup(row.track, !folded); return; }
+        if (audio && a.engine().recordArmed() && toggleRect(row, -1, scrollX).adjusted(-4, -4, 1, 4).contains(pt)) {
+            if (!a.engine().recordOn(row.track, !a.engine().isRecordedOn(row.track))) emit a.statusMessage(QStringLiteral("Stop the recording first."));
+            update();
+            return;
+        }
         const bool solo = toggleRect(row, 1, scrollX).adjusted(-1, -4, 4, 4).contains(pt);
         if (solo || toggleRect(row, 0, scrollX).adjusted(-4, -4, 1, 4).contains(pt)) {
             {
@@ -1073,6 +1091,14 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
             if (pt.x() <= scrollX + HEADER_W - 24) return {};
             *part = QRectF(scrollX + HEADER_W - 24, row.y, 22, row.h);
             return QStringLiteral("Remove this automation");
+        }
+        if (App::get().engine().recordArmed()) {
+            auto g = App::get().project().lock();
+            const Track* t = App::get().project().track(row.track);
+            if (const QRectF r = toggleRect(row, -1, scrollX); t && t->kind == TrackKind::Audio && r.adjusted(-1, -4, 1, 4).contains(pt)) {
+                *part = r;
+                return QStringLiteral("Record\nRecords on this track too. Right-click the track to choose its microphone");
+            }
         }
         for (int k = 0; k < 2; ++k)
             if (const QRectF r = toggleRect(row, k, scrollX); r.adjusted(-1, -4, 1, 4).contains(pt)) {

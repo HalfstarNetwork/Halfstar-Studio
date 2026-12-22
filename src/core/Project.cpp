@@ -689,6 +689,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
                 exposedToJson(j, t.exposed);
             }
         }
+        if (t.input) j["input"] = t.input;
         if (!t.frozen.isEmpty()) { j["frozen"] = relPath(t.frozen, baseDir); j["frozenKey"] = t.frozenKey; }
         if (!t.automation.isEmpty()) j["automation"] = QJsonArray::fromStringList(t.automation);
         trs.append(j);
@@ -888,6 +889,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             mixerFromJson(t, j, baseDir);
             t.frozen = absPath(j["frozen"].toString(), baseDir);
             t.frozenKey = j["frozenKey"].toString();
+            t.input = std::clamp(j["input"].toInt(), -63, 64);
             for (auto a : j["automation"].toArray()) t.automation << a.toString();
             tracks.push_back(t);
         }
