@@ -164,6 +164,7 @@ void setPadSound(int trackId, int pad, const QString& item) {
 int duplicateTrack(int trackId) {
     auto& a = App::get();
     int id;
+    a.engine().storePluginStates();     // the copy sounds as the original does now
     {
         auto g = a.project().lock();
         Project& p = a.project();
