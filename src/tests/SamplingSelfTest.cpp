@@ -11,6 +11,7 @@
 #include "core/PluginManager.h"
 #include "core/ProjectDoc.h"
 #include "core/Sampling.h"
+#include "core/Warp.h"
 
 #include <QDirIterator>
 #include <QFile>
@@ -438,11 +439,95 @@ void fileFormats() {
     }
 }
 
+// A drummer who is late and early goes back to the grid, and nothing else changes
+void timing() {
+    // 120 BPM: a beat is half a second. Eight hits, each with its own mistake, in milliseconds
+    const double late[] = { 30, -25, 40, 12, -38, 22, -15, 35 };
+    std::vector<double> played;
+    for (int i = 0; i < 8; ++i) played.push_back(0.5 + i * 0.5 + late[i] / 1000);
+    const auto drums = sound(6, [&](double t) {
+        double v = 0;
+        for (const double at : played) if (t >= at) v += 0.7 * std::sin(2 * M_PI * 180 * (t - at) + 1) * std::exp(-(t - at) * 18);
+        return v;
+    });
+    const auto found = warp::onsets(*drums);
+    double worst = found.size() == played.size() ? 0 : 1;
+    for (size_t i = 0; i < std::min(found.size(), played.size()); ++i) worst = std::max(worst, std::abs(found[i] - played[i]));
+    fprintf(stderr, "     %d hits, %.2f ms away at most\n", int(found.size()), worst * 1000);
+    check(worst < 0.002, "hits are heard at their place");
+    // Words that swell, over a hum
+    const auto voice = sound(4, [&](double t) { const double in = std::fmod(t, 1.0); return 0.01 * sine(100, t) + (in > 0.3 && in < 0.8 ? 0.4 * std::min(1.0, (in - 0.3) / 0.03) * std::min(1.0, (0.8 - in) / 0.1) * chord({ 57, 64 }, t) * 5 : 0); });
+    const auto words = warp::onsets(*voice);
+    fprintf(stderr, "     words at"); for (const double w : words) fprintf(stderr, " %.3f", w); fprintf(stderr, "\n");
+    check(words.size() == 4 && std::abs(words[1] - 1.3) < 0.02, "words are heard one by one");
+    check(warp::onsets(*sound(3, [](double t) { return 0.5 * sine(55, t) * std::min(1.0, t * 100); })).size() <= 1, "a held bass note is one hit");
+
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("late drums.wav"));
+    SampleCache::writeWav(path, drums->left.data(), drums->right.data(), drums->frames(), int(kRate), 32);
+    auto& app = App::get();
+    app.newProject(QStringLiteral("halfstar.basic"));
+    Clip c;
+    {
+        auto g = app.project().lock();
+        Project& p = app.project();
+        p.clear(); p.tracks.clear(); p.clips.clear(); p.patterns.clear(); p.master.effects.clear();
+        p.bpm = 120;
+        p.looping = false;
+        const int track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Drums")).id;
+        c.id = p.newId();
+        c.type = ClipType::Audio;
+        c.track = track;
+        c.length = 12 * PPQ;
+        c.audioPath = path;
+        c.tempoSync = true;
+        c.sourceBpm = 120;
+        warp::tighten(c, found, PPQ, 1, 120);
+        p.clips.push_back(c);
+        ++p.structureVersion;
+    }
+    app.notifyChanged(true);
+    const auto away = [&](double beat, double from, double part) {     // how far the hits of the engine are from `part` of their mistakes
+        app.engine().prepareOffline(kRate);
+        app.engine().setPosition(from * PPQ);
+        app.engine().play();
+        std::vector<float> all, buffer(960);
+        while (all.size() < size_t(6 * kRate)) { app.engine().audioCallback(buffer.data(), 480); for (int i = 0; i < 480; ++i) all.push_back(buffer[size_t(i) * 2]); }
+        app.engine().stop();
+        Sample out;
+        out.sampleRate = kRate;
+        out.left = out.right = all;
+        const auto heard = warp::onsets(out);
+        double most = 0;
+        for (int i = 0; i < 8; ++i) {
+            const double at = (1 + i - from) * beat + part * late[i] / 1000;
+            if (at < 0.05) continue;
+            double nearest = 1;
+            for (const double h : heard) nearest = std::min(nearest, std::abs(h - at));
+            most = std::max(most, nearest);
+        }
+        fprintf(stderr, "     %.1f ms away at most, %d hits\n", most * 1000, int(heard.size()));
+        return most;
+    };
+    check(away(0.5, 0, 0) < 0.006, "tightened hits are played on the beats");
+    { auto g = app.project().lock(); warp::tighten(app.project().clips[0], found, PPQ, 0.5, 120); ++app.project().structureVersion; }
+    app.notifyChanged(true);
+    check(away(0.5, 0, 0.5) < 0.006, "half way to the grid");
+    { auto g = app.project().lock(); warp::tighten(app.project().clips[0], found, PPQ, 1, 120); app.project().bpm = 90; ++app.project().structureVersion; }
+    app.notifyChanged(true);
+    check(away(60.0 / 90, 0, 0) < 0.008, "still on the beats at another tempo");
+    // Cut in two: the second part goes on as before
+    { auto g = app.project().lock(); app.project().bpm = 120; Clip& x = app.project().clips[0]; x.offset += 4 * PPQ; x.start += 4 * PPQ; x.length -= 4 * PPQ; ++app.project().structureVersion; }
+    app.notifyChanged(true);
+    check(away(0.5, 4.5, 0) < 0.006, "a clip that is cut stays in time");
+}
+
 } // namespace
 
 int runSamplingSelfTest() {
     failures = 0;
     fileFormats();
+    timing();
     hearing();
     sampler();
     editing();
