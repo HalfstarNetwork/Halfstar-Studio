@@ -1,2 +1,5 @@
 #pragma once
-namespace halfstar { int runSongSelfTest(); }
+namespace halfstar {
+int runSongSelfTest();          // --selftest-song: from a loop to a song
+int runFeelSelfTest();          // the feel of a record on other notes, a part of the one above
+}
