@@ -65,6 +65,7 @@ set(HALFSTAR_SOURCES
     audio/AudioEngineLive.cpp
     audio/Loudness.cpp
     audio/Routing.cpp
+    audio/Workers.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp

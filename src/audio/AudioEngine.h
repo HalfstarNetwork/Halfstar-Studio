@@ -4,6 +4,7 @@
 #include "Loudness.h"
 #include "core/Live.h"
 #include "Routing.h"
+#include "Workers.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
 
@@ -80,6 +81,9 @@ public:
 
     // Share of the available time used by the audio callback (0..1), smoothed
     float cpuLoad() const { return m_cpuLoad.load(); }
+    // Cores that share the tracks, at least 1. always: even when there is little to do (tests)
+    void setCores(int count, bool always = false);
+    void setCoresFromSettings();
     // One bar of clicks before a recording starts
     bool countingIn() const { return m_countIn.load() > 0; }
     void previewSample(const QString& path);
@@ -301,6 +305,14 @@ private:
     struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
     std::vector<LoggedNote> m_log;
     std::atomic<float> m_cpuLoad { 0.f };
+    // The tracks are shared between the cores of the processor, when they are worth it
+    Workers m_workers;
+    std::array<int, MAX_TRACKS> m_jobs {};
+    std::atomic<long long> m_busy { 0 };   // nanoseconds spent on the tracks in this block, all cores together
+    float m_heavy = 0;                     // the same as a part of the time there is, smoothed
+    bool m_sharing = false, m_alwaysShare = false;
+    template <class Job> void share(int count, const Job& job);
+    TransportInfo m_transport;             // of the block being rendered
     std::atomic<int> m_countIn { 0 };      // samples left
     SamplePtr m_preview;
     double m_previewPos = 0;
@@ -328,7 +340,6 @@ private:
     std::vector<std::array<std::vector<float>, 2>> m_history;  // empty while no plugin adds latency
     std::vector<int> m_slotTracks;                             // track of each slot at the last sync
     unsigned m_historyAt = 0;
-    std::array<std::array<float, SUB_BLOCK>, 2> m_side {};     // delayed sidechain input
     void updateRouting(int slotCount);
     void readDelayed(int slot, int delay, int n, float* L, float* R) const;
     int recordingDelay() const;     // samples between what is played and what the microphone sends back
