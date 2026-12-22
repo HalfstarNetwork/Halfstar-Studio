@@ -3,6 +3,7 @@
 #include "ArrangementStyle.h"
 #include "audio/SampleAnalysis.h"
 #include "core/App.h"
+#include "core/NoteEffects.h"
 #include "core/Groups.h"
 #include "core/Arranging.h"
 #include "core/Automation.h"
@@ -1301,6 +1302,11 @@ void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
             for (size_t i = 0; i < instrumentParams(t->type).size(); ++i) add(inst, base + QStringLiteral("p/%1").arg(i));
             for (const auto& p : t->exposed) add(inst, base + QStringLiteral("v/%1").arg(p.id));
             inst->setEnabled(!inst->isEmpty());
+        }
+        for (const auto& s : t->noteEffects) {
+            auto* menu = m.addMenu(notefx::nameOf(s));
+            for (size_t i = 0; i < notefx::paramsOf(s.type).size(); ++i) add(menu, QStringLiteral("nf/%1/%2/%3").arg(trackId).arg(s.uid).arg(i));
+            menu->setEnabled(!menu->isEmpty());
         }
         for (auto& e : t->effects) {
             if (e.type == EffectType::Vst3) {
