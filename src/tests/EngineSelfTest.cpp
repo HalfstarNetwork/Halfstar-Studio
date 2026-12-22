@@ -7,6 +7,9 @@
 #include "core/Bounce.h"
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
+#include "quick/ArrangementView.h"
+#include "quick/PianoRollView.h"
+#include "quick/SequencerView.h"
 #include "core/Modulation.h"
 #include "core/Pads.h"
 #include "core/ProjectFiles.h"
@@ -22,6 +25,10 @@
 #include "WaveMeter.h"
 
 #include <QFile>
+#include <QImage>
+#include <QJsonDocument>
+#include <QPainter>
+#include <QJsonObject>
 #include <QElapsedTimer>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -34,6 +41,7 @@
 #include <cstdio>
 #include <set>
 #include <string>
+#include <thread>
 
 namespace halfstar {
 
@@ -502,9 +510,11 @@ int runEngineSelfTest() {
             return e.exportSong(opt, nullptr, &err) && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
         };
         QStringList different;
+        int tried = 0;
         const auto twice = [&](const QString& name) {
             b.app.notifyChanged(true);
             const QByteArray one = render();
+            ++tried;
             if (one.size() < 10000 || one != render()) different << name;
         };
         const auto melody = [&](Project& p, InstrumentType type, int kind) -> Track& {
@@ -519,30 +529,26 @@ int runEngineSelfTest() {
             p.clips.push_back(c);
             return t;
         };
-        std::vector<int> types;
-        for (int k = 0; k < 64; ++k) { types.push_back(k); types.push_back(NATIVE_TYPE_BASE + k); }
-        for (const int k : types) {
-            const InstrumentType type = InstrumentType(k);
-            if (!isNative(type) || instrumentParams(type).empty()) continue;
+        for (const InstrumentType type : nativeInstruments()) {
             Project& p = b.fresh();
             { auto g = p.lock(); melody(p, type, 0); }
             twice(instrumentName(type));
         }
-        for (const int k : types) {
-            if ((k >= int(EffectType::Count) && k < NATIVE_TYPE_BASE) || EffectType(k) == EffectType::Vst3 || effectParams(EffectType(k)).empty()) continue;
+        for (const EffectType type : nativeEffects()) {
             Project& p = b.fresh();
             {
                 auto g = p.lock();
                 Track& t = melody(p, InstrumentType::Synth, 0);
                 EffectSlot fx;
                 fx.uid = p.newId();
-                fx.type = EffectType(k);
+                fx.type = type;
                 fx.params = defaultValues(effectParams(fx.type));
                 t.effects.push_back(fx);
             }
-            twice(effectName(EffectType(k)));
+            twice(effectName(type));
         }
-        b.check(different.isEmpty(), qPrintable(QStringLiteral("a song that is exported again is the same file %1").arg(different.join(QLatin1String(", ")))));
+        fprintf(stderr, "     %d instruments and effects\n", tried);
+        b.check(tried > 40 && different.isEmpty(), qPrintable(QStringLiteral("a song that is exported again is the same file %1").arg(different.join(QLatin1String(", ")))));
     }
     // Tracks shared between the cores: the same sound as one after the other, to the last bit
     {
@@ -983,6 +989,66 @@ int runEngineSelfTest() {
         ProjectStore::collectSamples(p, b.dir.filePath(QStringLiteral("pads project")));
         b.app.commit(QStringLiteral("saved"));
         b.check(frozen && !p.track(drums)->frozen.isEmpty(), "drum pads stay frozen when the project is saved");
+    }
+    // A big song: 80 tracks, 2400 patterns, 150 000 notes
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 64 * TICKS_PER_BAR;
+        const QString hit = b.sound(QStringLiteral("big.wav"), 4800, [](int i) { return 0.2f * std::sin(float(i) * 0.05f); });
+        {
+            auto g = p.lock();
+            for (int i = 0; i < 80; ++i) {
+                const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("T%1").arg(i)).id;
+                p.track(id)->samplePath = hit;
+                for (int k = 0; k < 2; ++k) { EffectSlot e; e.uid = p.newId(); e.type = k ? EffectType::EQ : EffectType::Compressor; e.params = defaultValues(effectParams(e.type)); p.track(id)->effects.push_back(e); }
+                for (int c = 0; c < 30; ++c) { auto& notes = p.pattern(p.addNoteClip(id, c * 4 * TICKS_PER_BAR, 4 * TICKS_PER_BAR).patternId)->notes; for (int k = 0; k < 64; ++k) { Note n; n.start = k * 24; n.key = 40 + k % 30; notes.push_back(n); } }
+            }
+        }
+        // How long the sound would wait for each action, at worst: another thread asks for the project all the time
+        const auto wait = [&](const char* what, const std::function<void()>& act) {
+            std::atomic<bool> done { false };
+            std::atomic<long long> worst { 0 };
+            std::thread sound([&] {
+                while (!done) {
+                    const auto from = std::chrono::steady_clock::now();
+                    { auto g = p.lockForSound(); }
+                    worst = std::max<long long>(worst, std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - from).count());
+                    std::this_thread::sleep_for(std::chrono::microseconds(50));
+                }
+            });
+            const auto from = std::chrono::steady_clock::now();
+            act();
+            const double all = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+            done = true;
+            sound.join();
+            fprintf(stderr, "     big song, %s: %.1f ms, the sound waits %.1f ms\n", what, all, double(worst) / 1000);
+            return double(worst) / 1000;
+        };
+        b.app.notifyChanged(true);
+        wait("first edit", [&] { b.app.commit(QStringLiteral("big")); });
+        const QByteArray whole = QJsonDocument(p.toJson()).toJson();
+        double worst = 1e9;
+        for (int i = 0; i < 4; ++i) {       // (the best of a few: the computer may be busy with something else)
+            p.patterns[size_t(i)].notes[0].key += 1;
+            p.tracks[size_t(i)].pan = 0.5f;
+            double w = wait("edit", [&] { b.app.commit(QStringLiteral("big")); });
+            w = std::max(w, wait("undo", [&] { b.app.undo(); }));
+            b.check(QJsonDocument(p.toJson()).toJson() == whole, "undo gives the same project back");
+            worst = std::min(worst, w);
+        }
+        b.check(worst < 30, "the sound does not wait for the history of a big song");
+        // Drawing it, all in the window
+        const auto draw = [&](const char* what, CanvasItem& view) {
+            QImage picture(1600, 900, QImage::Format_ARGB32_Premultiplied);
+            view.setSize(QSizeF(1600, 900));
+            double least = 1e9;
+            for (int i = 0; i < 4; ++i) least = std::min(least, wait(what, [&] { QPainter painter(&picture); view.paint(&painter); }));
+            b.check(least < 10, "nor for its drawing");
+        };
+        { ArrangementView v; draw("arrangement", v); v.pxPerTick = 1600.0 / (120 * TICKS_PER_BAR); draw("arrangement, whole song", v); }
+        { SequencerView v; draw("sequencer", v); }
+        { PianoRollView v; b.app.openPianoRoll(p.clips[3].id, 0); draw("piano roll", v); }
+        wait("save", [&] { QString error; p.save(b.dir.filePath(QStringLiteral("big.hstudio")), &error); });
     }
     // The cores of the processor share the tracks, and nothing changes in what is heard
     {
