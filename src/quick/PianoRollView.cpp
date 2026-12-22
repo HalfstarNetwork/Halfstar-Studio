@@ -4,6 +4,7 @@
 #include "core/Pads.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
+#include "core/NoteEdits.h"
 #include "core/Section.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
@@ -23,6 +24,7 @@ namespace halfstar {
 
 static bool isBlack(int key) { int k = key % 12; return k == 1 || k == 3 || k == 6 || k == 8 || k == 10; }
 static std::vector<Note> s_clipboard;
+static int s_clipboardPattern = -1;       // where it was copied from: pasted there, it goes after
 
 // What the piano roll edits: the selected track, on the section shown by the Sequencer.
 // When the track has several clips there, the one last clicked, otherwise the first.
@@ -49,6 +51,7 @@ PianoRollView::PianoRollView(QQuickItem* parent) : CanvasItem(parent) {
     auto& a = App::get();
     m_snapIndex = std::clamp(QSettings().value("pianoroll/snap", 2).toInt(), 0, 7);
     m_ghostNotes = QSettings().value("pianoroll/ghosts", true).toBool();
+    m_showChords = QSettings().value("pianoroll/chords", true).toBool();
     connect(&a, &App::projectChanged, this, &PianoRollView::follow);
     connect(&a, &App::notesChanged, this, [this] { if (!m_ownEdit) selection.clear(); follow(); emit selectionChanged(); });
     connect(&a, &App::clipSelected, this, &PianoRollView::follow);
@@ -120,6 +123,13 @@ void PianoRollView::setGhostNotes(bool on) {
     if (on == m_ghostNotes) return;
     m_ghostNotes = on;
     QSettings().setValue("pianoroll/ghosts", on);
+    emit optionsChanged();
+    refresh();
+}
+void PianoRollView::setShowChords(bool on) {
+    if (on == m_showChords) return;
+    m_showChords = on;
+    QSettings().setValue("pianoroll/chords", on);
     emit optionsChanged();
     refresh();
 }
@@ -206,12 +216,6 @@ double PianoRollView::playheadContentX() const {
     return at < 0 || at >= section::length(p) ? -1 : KEYS_W + at * pxPerTick;
 }
 
-bool PianoRollView::hasTools() const {
-    const auto& ext = Extensions::get();
-    for (const auto& t : ext.noteTools) if (!t.inSequencer) return true;
-    return !ext.noteFormats.isEmpty();
-}
-
 void PianoRollView::showToolsMenu() {
     // Tools menu, filled by plugins (Compose Tools, MIDI...)
     auto& ext = Extensions::get();
@@ -232,9 +236,15 @@ void PianoRollView::showToolsMenu() {
     auto writes = [](const NoteTool& t) { return t.menuPath.startsWith(QStringLiteral("Write ")); };
     std::stable_partition(tools.begin(), tools.end(), writes);
     bool separated = false;
+    const auto edits = [&] {
+        tm.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, &PianoRollView::splitAtPlayhead);
+        tm.addAction(QStringLiteral("Join the notes of the same key\tShift+J"), this, &PianoRollView::joinNotes);
+        tm.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, &PianoRollView::toggleMute);
+        tm.addSeparator();
+    };
     for (const auto& tool : tools) {
         if (tool.inSequencer) continue;
-        if (!separated && !writes(tool)) { separated = true; if (!tm.isEmpty()) tm.addSeparator(); }
+        if (!separated && !writes(tool)) { separated = true; if (!tm.isEmpty()) tm.addSeparator(); edits(); }
         const QStringList parts = tool.menuPath.split(QLatin1Char('/'));
         auto apply = tool.apply;
         const QString label = tool.label;
@@ -256,6 +266,7 @@ void PianoRollView::showToolsMenu() {
             editNotes(label, [apply, ctx](std::vector<Note>& n) { apply(n, ctx); });
         });
     }
+    if (!separated) { if (!tm.isEmpty()) tm.addSeparator(); edits(); }
     for (int f = 0; f < ext.noteFormats.size(); ++f) {
         if (f == 0 && !tm.isEmpty()) tm.addSeparator();
         const QString name = ext.noteFormats[f].name;
@@ -273,8 +284,8 @@ QSize PianoRollView::contentSize() const {
 
 void PianoRollView::hoverEnterEvent(QHoverEvent* e) {
     CanvasItem::hoverEnterEvent(e);
-    emit App::get().statusMessage(QStringLiteral("Click: add/move · Right edge: length · Right click: delete · Shift+drag: select · "
-                                                 "Ctrl+C/X/V/D: copy/cut/paste/duplicate · Ctrl+Q: quantize · ↑↓: transpose · Double-click: slide"));
+    emit App::get().statusMessage(QStringLiteral("Click: add/move · Edges: length · Right click: delete · Shift+drag: select · Ctrl+drag: copy · Alt: off the grid · "
+                                                 "Ctrl+Q: quantize · ↑↓: transpose · Shift+S/J/M: split, join, mute · Double-click: slide"));
 }
 
 std::vector<Note>* PianoRollView::notes() {
@@ -284,7 +295,7 @@ std::vector<Note>* PianoRollView::notes() {
     return p ? &p->notes : nullptr;
 }
 
-int PianoRollView::noteAt(const QPointF& pt, bool* nearRight) const {
+int PianoRollView::noteAt(const QPointF& pt, int* edge) const {
     auto* self = const_cast<PianoRollView*>(this);
     auto* list = self->notes();
     if (!list) return -1;
@@ -296,7 +307,8 @@ int PianoRollView::noteAt(const QPointF& pt, bool* nearRight) const {
         for (int v = s.viewOf(n.start); v < s.to; v += s.period) {   // a repeat is the same note
             const QRectF r(xOf(v), yOf(n.key), std::max(4.0, n.length * pxPerTick), keyH());
             if (!r.contains(pt)) continue;
-            if (nearRight) *nearRight = pt.x() > r.right() - std::min(8.0, r.width() / 3);
+            // (a repeat only shows the first time the note is heard: its start is moved there)
+            if (edge) *edge = pt.x() > r.right() - std::min(8.0, r.width() / 3) ? 1 : r.width() > 18 && pt.x() < r.left() + std::min(6.0, r.width() / 4) ? -1 : 0;
             return i;
         }
     }
@@ -417,6 +429,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             const double radius = std::min(3.0, keyH() * 0.2);
             p.setPen(QPen(selected ? t.text : light ? colors.band : colors.edge, selected ? 1.6 : 1));
             if (n.chance < 1.f) c.setAlphaF(0.35f + 0.65f * n.chance);     // see-through: it does not always play
+            if (n.mute) c.setAlphaF(0.16f);
             p.setBrush(c);
             p.drawRoundedRect(r, radius, radius);
             if (light) return;
@@ -425,12 +438,16 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
                 p.drawLine(QPointF(r.left() + radius, r.top() + 1), QPointF(r.right() - radius, r.top() + 1));
                 if (r.width() > 22) { p.setPen(QPen(QColor(0, 0, 0, 80), 1)); p.drawLine(QPointF(r.right() - 4, r.top() + 4), QPointF(r.right() - 4, r.bottom() - 4)); }
             }
+            if (n.mute) {       // crossed out
+                p.setPen(QPen(t.dark ? QColor(255, 255, 255, 130) : QColor(0, 0, 0, 130), 1));
+                crisp::line(p, QPointF(r.left() + 2, r.center().y()), QPointF(r.right() - 2, r.center().y()));
+            }
             const QColor ink = Theme::inkOn(c);
             if (n.slide) {
                 p.setPen(QPen(ink, 1.5));
                 crisp::line(p, QPointF(r.left() + 3, r.bottom() - 3), QPointF(r.left() + 10, r.top() + 3));
             }
-            if (r.width() > 30 && keyH() >= 12) {
+            if (r.width() > 30 && keyH() >= 12 && !n.mute) {
                 p.setPen(ink);
                 p.drawText(r.adjusted(n.slide ? 13 : 4, 0, -2, 0), Qt::AlignVCenter | Qt::AlignLeft,
                            noteName(n.key) + (n.roll > 1 ? QStringLiteral(" x%1").arg(n.roll) : QString()) + (n.chance < 1.f ? QStringLiteral("  %1 %").arg(int(std::lround(n.chance * 100))) : QString()));
@@ -523,6 +540,29 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         p.drawText(QRectF(x + 5, ry, 60, RULER_H), Qt::AlignVCenter | Qt::AlignLeft,
                    beat % 4 == 0 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % 4 + 1));
     }
+    // Names of the chords, after the number of the bar when there is one
+    if (m_showChords && ch && !pads::is(*ch)) {
+        std::vector<Note> heard;
+        for (const auto& s : places)
+            if (const Pattern* pattern = pr.pattern(s.patternId))
+                for (const Note& n : pattern->notes)
+                    if (s.shows(n)) for (int v = s.viewOf(n.start); v < s.to; v += s.period) { heard.push_back(n); heard.back().start = v; heard.back().length = std::min(n.length, s.to - v); }
+        const QFont bold = Theme::uiFont(8, QFont::DemiBold);
+        const QFontMetrics fm(bold), numbers(Theme::uiFont(8));
+        p.setFont(bold);
+        p.setPen(t.accent);
+        double free = -1e9;         // where the last name ends
+        for (const auto& c : noteedits::chords(heard, sectionLen)) {
+            const int afterBeat = c.start % (beats * PPQ);
+            const int beat = c.start / PPQ, bar = pr.loopStart / TICKS_PER_BAR + beat / 4 + 1;
+            const double after = afterBeat < TICKS_PER_STEP ? 10 + numbers.horizontalAdvance(beat % 4 == 0 || beats == 4 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % 4 + 1)) : 3;
+            const double x = std::max(xOf(c.start) + after, free), w = fm.horizontalAdvance(c.name);
+            if (x + w > xOf(c.end)) continue;       // no room for it
+            free = x + w + 6;
+            if (x > vis.right() || x + w < vis.left()) continue;
+            p.drawText(QRectF(x, ry, w + 2, RULER_H), Qt::AlignVCenter | Qt::AlignLeft, c.name);
+        }
+    }
     p.setPen(t.border);
     crisp::line(p, QPointF(vis.left(), ry + RULER_H - 0.5), QPointF(vis.right(), ry + RULER_H - 0.5));
     crisp::fill(p, QRectF(kx, ry, KEYS_W, RULER_H - 1), t.panel);
@@ -538,6 +578,8 @@ void PianoRollView::canvasPress(QMouseEvent* e) {
     const QPointF pt = e->position();
     m_pressPos = m_curPos = pt;
     m_changed = false;
+    m_unpick = -1;
+    m_copies = false;
 
     // Ruler: moves the playhead
     if (pt.y() < scrollY + RULER_H) {
@@ -568,8 +610,8 @@ void PianoRollView::canvasPress(QMouseEvent* e) {
     auto* list = notes();
     section::SectionClip place;
     if (!list || !currentPlace(&place)) return;
-    bool nearRight = false;
-    int idx = noteAt(pt, &nearRight);
+    int edge = 0;
+    int idx = noteAt(pt, &edge);
 
     if (e->button() == Qt::RightButton) {
         m_drag = Drag::Erase;
@@ -592,7 +634,8 @@ void PianoRollView::canvasPress(QMouseEvent* e) {
     if (idx < 0) {
         // New note
         Note n;
-        n.start = place.patternTickOf(std::max(place.from, (view / snapTicks()) * snapTicks()));
+        const int grid = e->modifiers() & Qt::AltModifier ? 1 : snapTicks();
+        n.start = place.patternTickOf(std::max(place.from, view / grid * grid));
         n.key = snapKey(keyAt(pt.y()));
         n.length = lastLength;
         n.slide = slideMode();
@@ -613,13 +656,15 @@ void PianoRollView::canvasPress(QMouseEvent* e) {
             }
         }
         m_changed = true;
+        m_drawn.start();
     } else if (e->modifiers() & Qt::ControlModifier) {
-        if (selection.count(idx)) selection.erase(idx); else selection.insert(idx);
+        if (selection.count(idx)) m_unpick = idx; else selection.insert(idx);
+        m_copies = true;
     } else if (!selection.count(idx)) {
         selection = { idx };
     }
     const Note& n = (*list)[size_t(idx)];
-    m_drag = nearRight ? Drag::Resize : Drag::Move;
+    m_drag = m_copies || edge == 0 ? Drag::Move : edge > 0 ? Drag::Resize : Drag::ResizeLeft;
     m_pressTick = tickAt(pt.x());
     m_pressKey = keyAt(pt.y());
     m_origNotes = *list;
@@ -634,10 +679,10 @@ void PianoRollView::canvasMove(QMouseEvent* e) {
     const QPointF pt = e->position();
     m_curPos = pt;
     if (m_drag == Drag::None) {
-        bool nearRight = false;
+        int edge = 0;
         auto g = a.project().lock();
-        int idx = noteAt(pt, &nearRight);
-        setCursor(idx >= 0 ? (nearRight ? Qt::SizeHorCursor : Qt::SizeAllCursor) : Qt::ArrowCursor);
+        int idx = noteAt(pt, &edge);
+        setCursor(idx >= 0 ? (edge ? Qt::SizeHorCursor : Qt::SizeAllCursor) : Qt::ArrowCursor);
         return;
     }
     if (m_drag == Drag::Keyboard) { preview(keyAt(pt.y()), true); refresh(); return; }
@@ -665,30 +710,51 @@ void PianoRollView::canvasMove(QMouseEvent* e) {
     }
     if (m_origNotes.size() != list->size()) return;
     const int dt = tickAt(pt.x()) - m_pressTick;
-    const int st = snapTicks();
+    const int st = e->modifiers() & Qt::AltModifier ? 1 : snapTicks();
     const int dtSnapped = (dt / st) * st;
     if (m_drag == Drag::Move) {
-        const int dk = keyAt(pt.y()) - m_pressKey;
+        const int dk = movedTogether(m_origNotes, keyAt(pt.y()) - m_pressKey);
+        if (m_copies && (dtSnapped || dk)) {        // the copies move, and the notes stay
+            m_copies = false;
+            m_unpick = -1;
+            std::set<int> copies;
+            for (int i : selection) { list->push_back(m_origNotes[size_t(i)]); copies.insert(int(list->size()) - 1); }
+            selection = copies;
+            m_origNotes = *list;
+        }
         int previewKey = -1;
         for (int i : selection) {
             Note n = m_origNotes[size_t(i)];
-            n.key = std::clamp(n.key + dk, 0, 127);
-            if (selection.size() == 1) n.key = snapKey(n.key);
+            n.key = selection.size() == 1 ? snapKey(std::clamp(n.key + dk, 0, 127)) : moved(n.key, dk);
             (*list)[size_t(i)] = n;
             previewKey = n.key;
         }
         shiftNotes(*list, m_origNotes, dtSnapped);
-        m_changed = true;
+        m_changed |= dtSnapped || dk;
         g.unlock();
         if (selection.size() == 1 && previewKey >= 0) preview(previewKey, true);
     } else if (m_drag == Drag::Resize) {
         for (int i : selection) {
             Note n = m_origNotes[size_t(i)];
-            n.length = std::max(st, n.length + dtSnapped);
+            n.length = std::max(std::min(st, n.length), n.length + dtSnapped);
             (*list)[size_t(i)] = n;
             lastLength = n.length;
         }
-        m_changed = true;
+        m_changed |= dtSnapped != 0;
+    } else if (m_drag == Drag::ResizeLeft) {
+        section::SectionClip s;
+        if (!currentPlace(&s)) return;
+        for (int i : selection) {
+            Note n = m_origNotes[size_t(i)];
+            if (!s.shows(n)) continue;
+            const int view = s.viewOf(n.start);     // the end stays where it is
+            const int by = std::clamp(dtSnapped, s.from - view, std::max(0, n.length - std::min(st, n.length)));
+            n.start = s.patternTickOf(view + by);
+            n.length -= by;
+            (*list)[size_t(i)] = n;
+            lastLength = n.length;
+        }
+        m_changed |= dtSnapped != 0;
     }
     refresh();
 }
@@ -703,6 +769,8 @@ void PianoRollView::seekTo(double x) {
 
 void PianoRollView::canvasRelease(QMouseEvent*) {
     preview(0, false);
+    if (m_unpick >= 0) selection.erase(m_unpick);
+    m_unpick = -1;
     if (m_changed) {
         App::get().commit(QStringLiteral("Piano roll"));
         notesEdited();
@@ -714,6 +782,7 @@ void PianoRollView::canvasRelease(QMouseEvent*) {
 
 void PianoRollView::canvasDoubleClick(QMouseEvent* e) {
     auto& a = App::get();
+    if (m_drawn.isValid() && m_drawn.elapsed() < 600) return;       // the first click drew the note: it is not to be changed
     {
         auto g = a.project().lock();
         auto* list = notes();
@@ -725,6 +794,61 @@ void PianoRollView::canvasDoubleClick(QMouseEvent* e) {
     refresh();
 }
 
+int PianoRollView::moved(int key, int semitones) const {
+    const auto& p = App::get().project();
+    if (!m_snapToScale || p.scale == ScaleType::None || semitones % 12 == 0) return std::clamp(key + semitones, 0, 127);
+    // A chord goes to the next chord of the scale: every note by the same number of steps
+    return noteedits::step(key, noteedits::stepsBetween(m_pressKey, m_pressKey + semitones, p.scaleRoot, p.scale), p.scaleRoot, p.scale);
+}
+
+// So that a chord keeps its shape at the ends of the keyboard
+int PianoRollView::movedTogether(const std::vector<Note>& from, int semitones) const {
+    int lo = 127, hi = 0;
+    for (int i : selection) { lo = std::min(lo, from[size_t(i)].key); hi = std::max(hi, from[size_t(i)].key); }
+    return lo > hi ? 0 : std::clamp(semitones, -lo, 127 - hi);
+}
+
+void PianoRollView::change(const QString& label, const std::function<bool(std::vector<Note>&)>& fn) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        auto* list = notes();
+        if (!list || !fn(*list)) return;
+    }
+    a.commit(label);
+    notesEdited();
+    refresh();
+}
+
+void PianoRollView::splitAtPlayhead() {
+    auto& a = App::get();
+    bool cut = false;
+    change(QStringLiteral("Split notes"), [&](std::vector<Note>& list) {
+        section::SectionClip s;
+        const int view = int(std::lround(a.engine().positionTicks())) - a.project().loopStart;
+        if (!currentPlace(&s) || view < s.from || view >= s.to) return false;
+        return cut = noteedits::split(list, selection, s.patternTickOf(view));
+    });
+    if (!cut) emit a.statusMessage(QStringLiteral("No note to split at the playhead: click the ruler to move it."));
+}
+
+void PianoRollView::joinNotes() {
+    bool joined = false;
+    change(QStringLiteral("Join notes"), [&](std::vector<Note>& list) {
+        if (selection.empty()) return false;
+        const auto now = noteedits::join(list, selection);
+        if (now.empty()) return false;
+        selection = now;
+        return joined = true;
+    });
+    if (!joined) emit App::get().statusMessage(QStringLiteral("Select two notes of the same key, or more, to join them."));
+}
+
+void PianoRollView::toggleMute() {
+    if (selection.empty()) { emit App::get().statusMessage(QStringLiteral("Select the notes to mute.")); return; }
+    change(QStringLiteral("Mute notes"), [&](std::vector<Note>& list) { noteedits::toggleMute(list, selection); return true; });
+}
+
 // Our own edits keep the notes that are selected, to go on with them
 void PianoRollView::notesEdited() {
     m_ownEdit = true;
@@ -734,6 +858,11 @@ void PianoRollView::notesEdited() {
 
 void PianoRollView::keyPressEvent(QKeyEvent* e) {
     auto& a = App::get();
+    if ((e->modifiers() & Qt::ShiftModifier) && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) && !e->isAutoRepeat()) {   // letters alone play notes
+        if (e->key() == Qt::Key_S) { splitAtPlayhead(); return; }
+        if (e->key() == Qt::Key_J) { joinNotes(); return; }
+        if (e->key() == Qt::Key_M) { toggleMute(); return; }
+    }
     bool changed = false;
     {
         auto g = a.project().lock();
@@ -753,6 +882,8 @@ void PianoRollView::keyPressEvent(QKeyEvent* e) {
         } else if (ctrl && (e->key() == Qt::Key_C || e->key() == Qt::Key_X)) {
             s_clipboard.clear();
             for (int i : selection) s_clipboard.push_back((*list)[size_t(i)]);
+            const Pattern* from = currentPattern();
+            s_clipboardPattern = e->key() == Qt::Key_C && from ? from->id : -1;     // what was cut goes back to its place
             if (e->key() == Qt::Key_X && !selection.empty()) {
                 for (auto it = selection.rbegin(); it != selection.rend(); ++it) list->erase(list->begin() + *it);
                 selection.clear();
@@ -778,6 +909,9 @@ void PianoRollView::keyPressEvent(QKeyEvent* e) {
                 for (auto& n : src) { mn = std::min(mn, n.start); mx = std::max(mx, n.start + n.length); }
                 int span = ((mx - mn + TICKS_PER_BAR / 4 - 1) / (TICKS_PER_BAR / 4)) * (TICKS_PER_BAR / 4);
                 int offset = e->key() == Qt::Key_D ? span : (mx - mn > 0 ? span : 0);
+                // In another clip, at the same place as in the first one
+                const Pattern* into = currentPattern();
+                if (e->key() == Qt::Key_V && into && into->id != s_clipboardPattern) { s_clipboardPattern = into->id; offset = 0; }
                 selection.clear();
                 section::SectionClip s;
                 currentPlace(&s);
@@ -794,9 +928,13 @@ void PianoRollView::keyPressEvent(QKeyEvent* e) {
                 if (left) emit a.statusMessage(QStringLiteral("No room for %1 notes: make the section longer, or write the repeats.").arg(left));
             }
         } else if (!selection.empty() && (e->key() == Qt::Key_Up || e->key() == Qt::Key_Down)) {
-            int d = (e->key() == Qt::Key_Up ? 1 : -1) * ((e->modifiers() & Qt::ShiftModifier) ? 12 : 1);
-            for (int i : selection) (*list)[size_t(i)].key = std::clamp((*list)[size_t(i)].key + d, 0, 127);
-            changed = true;
+            const int way = e->key() == Qt::Key_Up ? 1 : -1, d = movedTogether(*list, way * ((e->modifiers() & Qt::ShiftModifier) ? 12 : 1));
+            const Project& pr = a.project();
+            for (int i : selection) {
+                int& k = (*list)[size_t(i)].key;
+                k = m_snapToScale && std::abs(d) == 1 ? noteedits::step(k, way, pr.scaleRoot, pr.scale) : k + d;
+            }
+            changed = d != 0;
         } else if (!selection.empty() && (e->key() == Qt::Key_Left || e->key() == Qt::Key_Right)) {
             int d = (e->key() == Qt::Key_Right ? 1 : -1) * snapTicks();
             shiftNotes(*list, std::vector<Note>(*list), d);
@@ -918,6 +1056,7 @@ int PianoRollView::snapKey(int key) const {
 // ===========================================================================
 VelocityView::VelocityView(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptHoverEvents(true);
     setAntialiasing(true);
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, [this] { update(); });
@@ -965,6 +1104,7 @@ void VelocityView::paint(QPainter* pp) {
     p.setClipRect(QRect(PianoRollView::KEYS_W, 0, int(width()), int(height())));
     for (size_t i = 0; i < (*it).size(); ++i) {
         const Note& n = (*it)[i];
+        if (n.mute) continue;
         const double x = m_roll->noteX(n) - m_roll->scrollX;
         int h = int((m_mode == 1 ? n.chance : n.velocity) * (int(height()) - 8));
         QColor c = m_roll->selection.count(int(i)) ? t.text : (ch->color.isValid() ? ch->color : t.accent);
@@ -974,6 +1114,39 @@ void VelocityView::paint(QPainter* pp) {
         crisp::fill(p, QRectF(x, height() - h, w, h), body);
         crisp::fill(p, QRectF(x, height() - h, w, 3), c);
     }
+    if (m_line) {
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(t.accent, 1.5));
+        p.drawLine(m_from, m_to);
+    }
+}
+
+float VelocityView::valueAt(double y) const { return std::clamp(float(1.0 - y / (int(height()) - 8)), 0.05f, 1.f); }
+void VelocityView::set(Note& n, float v) const {
+    if (m_mode == 1) n.chance = v > 0.97f ? 1.f : std::round(v * 20) / 20;
+    else n.velocity = v;
+}
+
+// Shift: the notes between the two ends follow the line
+void VelocityView::line(QPointF from, QPointF to) {
+    if (!m_roll) return;
+    auto& a = App::get();
+    auto g = a.project().lock();
+    Pattern* pat = currentPattern();
+    if (!pat || pat->notes.size() != m_before.size()) return;
+    pat->notes = m_before;
+    if (from.x() > to.x()) std::swap(from, to);
+    for (size_t i = 0; i < pat->notes.size(); ++i) {
+        const double x = m_roll->noteX(pat->notes[i]) - m_roll->scrollX;
+        if (x < from.x() - 6 || x > to.x() + 2) continue;
+        if (!m_roll->selection.empty() && !m_roll->selection.count(int(i))) continue;
+        const double at = to.x() - from.x() < 1 ? 1 : std::clamp((x - from.x()) / (to.x() - from.x()), 0.0, 1.0);
+        set(pat->notes[i], valueAt(from.y() + (to.y() - from.y()) * at));
+        m_changed = true;
+    }
+    g.unlock();
+    update();
+    m_roll->update();
 }
 
 void VelocityView::edit(QPointF pt) {
@@ -983,14 +1156,13 @@ void VelocityView::edit(QPointF pt) {
     Pattern* pat = currentPattern();
     if (!pat) return;
     auto& list = pat->notes;
-    float v = std::clamp(float(1.0 - pt.y() / (int(height()) - 8)), 0.05f, 1.f);
+    const float v = valueAt(pt.y());
     const double tickX = pt.x() + m_roll->scrollX;
     for (size_t i = 0; i < list.size(); ++i) {
         const double x = m_roll->noteX(list[i]);
         const bool hit = tickX > x - 3 && tickX < x + std::clamp(list[i].length * m_roll->pxPerTick - 2, 4.0, 14.0) + 2;
         if (hit && (m_roll->selection.empty() || m_roll->selection.count(int(i)))) {
-            if (m_mode == 1) list[i].chance = v > 0.97f ? 1.f : std::round(v * 20) / 20;
-            else list[i].velocity = v;
+            set(list[i], v);
             m_changed = true;
         }
     }
@@ -1007,9 +1179,27 @@ void VelocityView::mousePressEvent(QMouseEvent* e) {
         for (int i = 0; i < 2; ++i) if (modeRect(i).contains(e->position()) && i != m_mode) { m_mode = i; update(); }
         return;
     }
-    edit(e->position());
+    m_line = e->modifiers() & Qt::ShiftModifier;
+    m_from = m_to = e->position();
+    if (m_line) {
+        auto g = App::get().project().lock();
+        const Pattern* pat = currentPattern();
+        m_before = pat ? pat->notes : std::vector<Note>();
+    } else edit(e->position());
 }
-void VelocityView::mouseMoveEvent(QMouseEvent* e) { if ((e->buttons() & Qt::LeftButton) && e->position().x() >= PianoRollView::KEYS_W) edit(e->position()); }
-void VelocityView::mouseReleaseEvent(QMouseEvent*) { if (m_changed) App::get().commit(m_mode == 1 ? QStringLiteral("Chance") : QStringLiteral("Velocity")); }
+void VelocityView::mouseMoveEvent(QMouseEvent* e) {
+    if (m_line) { m_to = e->position(); line(m_from, m_to); return; }
+    if ((e->buttons() & Qt::LeftButton) && e->position().x() >= PianoRollView::KEYS_W) edit(e->position());
+}
+void VelocityView::mouseReleaseEvent(QMouseEvent*) {
+    m_line = false;
+    update();
+    if (m_changed) App::get().commit(m_mode == 1 ? QStringLiteral("Chance") : QStringLiteral("Velocity"));
+}
+
+void VelocityView::hoverEnterEvent(QHoverEvent* e) {
+    CrispItem::hoverEnterEvent(e);
+    emit App::get().statusMessage(QStringLiteral("Drag: how loud each note is, or how often it plays (Chance) · Shift+drag: draw a line, for a crescendo"));
+}
 
 } // namespace halfstar

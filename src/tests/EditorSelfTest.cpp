@@ -4,6 +4,7 @@
 #include "core/Automation.h"
 #include "core/Groups.h"
 #include "core/Modulation.h"
+#include "core/NoteEdits.h"
 #include "quick/ArrangementStyle.h"
 #include "quick/ArrangementView.h"
 #include "quick/Controllers.h"
@@ -139,6 +140,92 @@ int runEditorSelfTest() {
         check(p.pattern(p.clip(clip)->patternId)->length == TICKS_PER_BAR, "a tool that moves nothing keeps the length of the pattern");
         roll.editNotes(QStringLiteral("Longer"), [](std::vector<Note>& n) { n.push_back(n[0]); n.back().start = TICKS_PER_BAR + 10; });
         check(p.pattern(p.clip(clip)->patternId)->length == 2 * TICKS_PER_BAR, "a tool that writes further makes room");
+
+        // By hand: edges, copies, off the grid
+        const auto draw = [&](std::vector<Note> list) { { auto g = p.lock(); notes() = std::move(list); } emit a.notesChanged(0); roll.selection.clear(); };
+        const auto note = [](int start, int length, int k) { Note n; n.start = start; n.length = length; n.key = k; return n; };
+        const auto grab = [&](double tick, int k) { return QPointF(roll.xOf(0) + tick * roll.pxPerTick - roll.scrollX, roll.yOf(k) + 5 - roll.scrollY); };
+        roll.setSnapIndex(2);
+        draw({ note(96, 96, 60) });
+        const double inside = 2 / roll.pxPerTick;
+        drag(roll, grab(96 + inside, 60), grab(48 + inside, 60));
+        check(notes()[0].start == 48 && notes()[0].length == 144, "the left edge moves the start, and not the end");
+        drag(roll, grab(192 - inside, 60), grab(144 - inside, 60));
+        check(notes()[0].start == 48 && notes()[0].length == 96, "the right edge moves the end");
+        drag(roll, grab(96, 60), grab(96 + 7, 62), Qt::AltModifier);
+        check(notes()[0].key == 62 && notes()[0].start % TICKS_PER_STEP != 0, "Alt: off the grid");
+        draw({ note(0, 48, 60), note(0, 48, 64) });
+        key(Qt::Key_A, Qt::ControlModifier);
+        drag(roll, grab(24, 60), grab(24 + 96, 60), Qt::ControlModifier);
+        check(notes().size() == 4 && notes()[0].start == 0 && notes()[2].start == 96 && notes()[3].start == 96 && roll.selection == std::set<int> { 2, 3 }, "Ctrl+drag copies the selection");
+        drag(roll, grab(24 + 96, 60), grab(24 + 96, 60), Qt::ControlModifier);
+        check(notes().size() == 4 && roll.selection == std::set<int> { 3 }, "Ctrl+click takes a note out of the selection");
+        draw({ note(0, 5, 60) });
+        drag(roll, grab(4, 60), grab(4, 60));
+        check(notes()[0].length == 5, "a click on a short note does not make it longer");
+        send(roll, QEvent::MouseButtonPress, grab(200, 70), Qt::LeftButton, Qt::NoModifier);
+        send(roll, QEvent::MouseButtonRelease, grab(200, 70), Qt::LeftButton, Qt::NoModifier);
+        send(roll, QEvent::MouseButtonDblClick, grab(200, 70), Qt::LeftButton, Qt::NoModifier);
+        send(roll, QEvent::MouseButtonRelease, grab(200, 70), Qt::LeftButton, Qt::NoModifier);
+        check(notes().size() == 2 && !notes()[1].slide, "two quick clicks draw a note that does not slide");
+
+        // Chords stay in the scale, and keep their shape at the end of the keyboard
+        roll.setScale(0, int(ScaleType::Major));
+        roll.setSnapToScale(true);
+        draw({ note(0, 96, 60), note(0, 96, 64), note(0, 96, 67) });
+        key(Qt::Key_A, Qt::ControlModifier);
+        key(Qt::Key_Up);
+        check(notes()[0].key == 62 && notes()[1].key == 65 && notes()[2].key == 69, "a chord goes to the next one of the scale");
+        drag(roll, grab(48, 62), grab(48, 60));
+        check(notes()[0].key == 60 && notes()[1].key == 64 && notes()[2].key == 67, "and back, with the mouse");
+        roll.setSnapToScale(false);
+        for (int i = 0; i < 7; ++i) key(Qt::Key_Up, Qt::ShiftModifier);
+        check(notes()[2].key == 127 && notes()[2].key - notes()[0].key == 7, "a chord keeps its shape at the end of the keyboard");
+
+        // Split, join, mute
+        draw({ note(0, 192, 60), note(96, 96, 64) });
+        a.engine().setPosition(48);
+        key(Qt::Key_S, Qt::ShiftModifier);
+        check(notes().size() == 3 && notes()[0].length == 48 && notes()[2].start == 48 && notes()[2].length == 144, "Shift+S cuts the note under the playhead");
+        roll.selection = { 0, 2 };
+        key(Qt::Key_J, Qt::ShiftModifier);
+        check(notes().size() == 2 && notes()[0].length == 192 && roll.selection == std::set<int> { 0 }, "Shift+J puts it back together");
+        key(Qt::Key_M, Qt::ShiftModifier);
+        check(notes()[0].mute && !notes()[1].mute, "Shift+M mutes a note");
+        Project copy;
+        check(copy.fromJson(p.toJson()) && copy.pattern(p.clip(clip)->patternId)->notes[0].mute && !copy.pattern(p.clip(clip)->patternId)->notes[1].mute, "and it is saved");
+        key(Qt::Key_M, Qt::ShiftModifier);
+        check(!notes()[0].mute, "again: it is heard");
+
+        // From a clip to another
+        const int second = [&] { auto g = p.lock(); p.loopEnd = 4 * TICKS_PER_BAR; return p.addNoteClip(track, 2 * TICKS_PER_BAR, TICKS_PER_BAR).id; }();
+        a.notifyChanged(true);
+        draw({ note(48, 48, 60) });
+        key(Qt::Key_A, Qt::ControlModifier);
+        key(Qt::Key_C, Qt::ControlModifier);
+        a.selectClip(second);
+        key(Qt::Key_V, Qt::ControlModifier);
+        const auto& there = p.pattern(p.clip(second)->patternId)->notes;
+        check(there.size() == 1 && there[0].start == 48, "notes are pasted at the same place in another clip");
+        a.selectClip(clip);
+
+        // A line in the velocity lane
+        draw({ note(0, 24, 60), note(96, 24, 60), note(192, 24, 60) });
+        VelocityView lane(window.contentItem());
+        lane.setSize(QSizeF(1200, 76));
+        lane.setRoll(&roll);
+        drag(lane, QPointF(roll.xOf(0) - roll.scrollX, 68 * 0.9), QPointF(roll.xOf(192) - roll.scrollX, 0), Qt::ShiftModifier);
+        check(std::abs(notes()[0].velocity - 0.1f) < 0.03f && std::abs(notes()[1].velocity - 0.55f) < 0.03f && notes()[2].velocity > 0.97f, "Shift+drag in the velocity lane draws a crescendo");
+    }
+    // Names of chords
+    {
+        using noteedits::chordName;
+        check(chordName({ 60, 64, 67 }) == "C" && chordName({ 57, 60, 64, 67 }) == "Am7" && chordName({ 64, 67, 72 }) == "C/E" && chordName({ 62, 65, 69, 72, 76 }) == "Dm9"
+              && chordName({ 55, 59, 62, 65 }) == "G7" && chordName({ 59, 62, 65 }) == "Bdim" && chordName({ 60, 67 }).isEmpty() && chordName({}).isEmpty(), "chords have their names");
+        std::vector<Note> list;
+        for (const auto& [start, k] : { std::pair(0, 60), { 3, 64 }, { 6, 67 }, { 96, 57 }, { 96, 60 }, { 96, 64 } }) { Note n; n.start = start; n.length = 96 - start % 96; n.key = k; list.push_back(n); }
+        const auto spans = noteedits::chords(list, 192);
+        check(spans.size() == 2 && spans[0].name == "C" && spans[1].name == "Am" && spans[1].start == 96, "strummed chords too");
     }
     // Sequencer: notes that were loosened or recorded a little off are still the step they are on
     {

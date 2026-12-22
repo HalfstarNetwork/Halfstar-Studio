@@ -13,6 +13,7 @@
 #include "core/Takes.h"
 #include "core/Pads.h"
 #include "core/Modulation.h"
+#include "core/NoteEdits.h"
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
@@ -104,7 +105,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(52)) {
+        switch (pick(53)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -150,6 +151,17 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 49: last = QStringLiteral("group"); if (a.project().tracks.size() < 24) groupTrack(track); break;
         case 50: edit("groups", true, [&](Project& p) { const int other = p.tracks[size_t(pick(int(p.tracks.size())))].id; if (pick(3) == 0) groups::leave(p, track); else if (pick(4) == 0) groups::dissolve(p, track); else groups::join(p, track, other); }); break;
         case 51: last = QStringLiteral("fold"); foldGroup(track, pick(2)); break;
+        case 52: edit("split, join, mute notes", false, [&](Project& p) {
+            const Clip* c = p.clip(clip);
+            Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
+            if (!pat) return;
+            std::set<int> some;
+            for (int i = 0; i < int(pat->notes.size()); ++i) if (pick(2)) some.insert(i);
+            const int what = pick(3);
+            if (what == 0) noteedits::split(pat->notes, some, pick(pat->length + 1));
+            else if (what == 1) noteedits::join(pat->notes, some);
+            else noteedits::toggleMute(pat->notes, some);
+        }); break;
         case 30: { last = QStringLiteral("automation"); static const char* names[] = { "vol", "pan" }; if (a.project().clips.size() < 300) a.createAutomation(QStringLiteral("tr/%1/%2").arg(track).arg(QLatin1String(names[pick(2)]))); break; }
         case 31: {
             last = QStringLiteral("save and load");

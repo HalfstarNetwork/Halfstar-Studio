@@ -1,0 +1,29 @@
+#pragma once
+// What the Piano roll does to notes, and the names of chords, without any interface.
+// `picked` holds indices into the notes; empty means all of them
+#include "Project.h"
+
+#include <set>
+#include <vector>
+
+namespace halfstar::noteedits {
+
+// Cuts the notes that are heard at a tick in two. The first parts keep their place in the list
+bool split(std::vector<Note>& notes, const std::set<int>& picked, int tick);
+// The picked notes of one key become a single one, from the start of the first to the end of the
+// last. Returns what is picked after that, or nothing when there was nothing to join
+std::set<int> join(std::vector<Note>& notes, const std::set<int>& picked);
+// They stay, but are not heard; when they all are silent, they are heard again
+void toggleMute(std::vector<Note>& notes, const std::set<int>& picked);
+// Moves a key by some notes of the scale, or semitones without one
+int step(int key, int by, int root, ScaleType scale);
+// How many notes of the scale there are between two keys
+int stepsBetween(int from, int to, int root, ScaleType scale);
+
+// "Am7", "C/E"... Empty when it is not a chord that has a name
+QString chordName(const std::vector<int>& keys);
+struct ChordSpan { int start, end; QString name; };
+// The chords that are heard, in time order, on the first `length` ticks
+std::vector<ChordSpan> chords(const std::vector<Note>& notes, int length);
+
+} // namespace halfstar::noteedits

@@ -72,7 +72,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Bounce a track or a clip to a new audio track
 
 - [x] FLAC export (`feat/modulation`)
-- [ ] Time signatures other than 4/4, tempo changes
+- [ ] Time signatures other than 4/4, tempo changes (taken by `feat/modulation`)
 - [x] Track groups that fold (`feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
@@ -222,3 +222,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Group tracks: they go through one bus, to mix and treat them together
 - [x] Fold a group: its tracks are hidden in the Arrangement and the Mixer, and still heard
 - [x] A track that is dragged into a group joins it
+
+## Chapter 8 — Faster in the Piano roll
+
+- [x] Both edges of a note, copies with Ctrl, off the grid with Alt
+- [x] Split at the playhead, join, mute notes
+- [x] Chords that stay in the scale when they move; their names above the notes
+- [x] A line in the velocity lane, for a crescendo

@@ -307,7 +307,7 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
                 for (size_t i = 0; i < pat->notes.size(); ++i) {
                     const Note& n = pat->notes[i];
                     const int at = rep + n.start;
-                    if (n.start >= period || at < c.start || at < start || at >= stop) continue;
+                    if (n.mute || n.start >= period || at < c.start || at < start || at >= stop) continue;
                     Sound s;
                     s.start = at - start;
                     s.end = std::min({ at + n.length, rep + period, stop }) - start;
