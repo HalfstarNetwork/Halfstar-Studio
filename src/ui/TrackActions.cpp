@@ -1,5 +1,6 @@
 #include "TrackActions.h"
 #include "audio/SoundBank.h"
+#include "core/RoughMix.h"
 #include "core/Bounce.h"
 #include "core/Chains.h"
 #include "core/Freeze.h"
@@ -463,6 +464,18 @@ void sampleInstrument(int trackId, bool detailed) {
     a.notifyChanged(true);
     a.commit(QStringLiteral("Sample %1").arg(name));
     emit a.statusMessage(QStringLiteral("%1 is now an instrument of its own, on a new track. Its file is in %2.").arg(name, QDir::toNativeSeparators(QFileInfo(file).absolutePath())));
+}
+
+void roughMix() {
+    auto& a = App::get();
+    QString error;
+    int moved = -1;
+    render(QStringLiteral("Listening to every track"), [&](const auto& progress) { moved = roughmix::apply(progress, &error); return moved >= 0; });
+    if (moved < 0) { emit a.statusMessage(QStringLiteral("The mix was left as it was. %1").arg(error)); return; }
+    if (!moved) { emit a.statusMessage(QStringLiteral("Nothing to move: no track is heard, or they are all in their place.")); return; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Rough mix"));
+    emit a.statusMessage(QStringLiteral("%1 faders were moved. It is a place to start from: trust your ears for the rest. Undo gives yours back.").arg(moved));
 }
 
 void bounceTrack(int trackId) {

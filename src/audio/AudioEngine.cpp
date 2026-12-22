@@ -1923,6 +1923,7 @@ void AudioEngine::processMixer(int n) {
             if (i < SlotGain::SENDS && !known) was.waits[i] = none;
             if (i < SlotGain::SENDS) { was.sends[i] = level; was.targets[i] = sd.target; }
         }
+        if (m_trackLoudness && size_t(slot) < m_trackLoudness->size()) (*m_trackLoudness)[size_t(slot)].process(m_slotOut[size_t(slot)][0].data(), m_slotOut[size_t(slot)][1].data(), n);
         if (m_stemCapture && size_t(slot) * 2 + 1 < m_stemCapture->size()) {
             auto& sl = (*m_stemCapture)[size_t(slot) * 2];
             auto& sr = (*m_stemCapture)[size_t(slot) * 2 + 1];
@@ -2122,6 +2123,10 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     std::vector<std::vector<float>> stems;
     if (!opt.stemsDir.isEmpty()) stems.resize(size_t(slotCount) * 2);
 
+    if (opt.loudness) {
+        opt.loudness->assign(size_t(slotCount), {});
+        for (Loudness& l : *opt.loudness) l.prepare(float(m_sr));
+    }
     bool cancelled = false;
     long long done = 0, late = 0;   // late: what the plugins add before the first sample, left out below
     while (done < before + totalFrames + late) {
@@ -2139,6 +2144,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
                 m_sounding.clear();
             }
             m_stemCapture = stems.empty() ? nullptr : &stems;
+            m_trackLoudness = opt.loudness;
             m_captureTrack = opt.track;
             m_onlyClip = opt.onlyClip;
             m_captureL = opt.trackL;
@@ -2146,6 +2152,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
             m_capturePlayed = opt.played;
             renderBlock(m_tmpL.data(), m_tmpR.data(), n, false);
             m_stemCapture = nullptr;
+            m_trackLoudness = nullptr;
             m_captureL = m_captureR = nullptr;
             m_capturePlayed = nullptr;
             m_onlyClip = 0;
@@ -2169,6 +2176,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     m_offline = false;
     if (cancelled) { if (error) *error = QStringLiteral("Export cancelled."); return false; }
 
+    if (opt.loudness) return true;
     const auto onTime = [&](std::vector<float>& v, long long delay) {
         const long long skipped = std::min<long long>(before + delay, (long long)v.size());
         if (skipped >= 0) v.erase(v.begin(), v.begin() + std::ptrdiff_t(skipped));

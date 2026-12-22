@@ -2,6 +2,7 @@
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
 #include "core/Masking.h"
+#include "core/RoughMix.h"
 #include "quick/SpectrumAnalyser.h"
 #include "core/App.h"
 #include "core/TrackFiles.h"
@@ -886,6 +887,37 @@ int runEngineSelfTest() {
         const auto apart = levels();
         e.stop();
         b.check(together.first < apart.first - 4 && std::abs(together.second - apart.second) < 1, "it steps back there, only while the other one plays");
+    }
+    // A mix to start from: whatever the faders were, the tracks end at the same place
+    {
+        using namespace roughmix;
+        const auto named = [](const char* n, InstrumentType type = InstrumentType::Sampler) { Track t; t.name = QString::fromUtf8(n); t.type = type; return roleOf(t); };
+        b.check(named("Lead vocal") == Role::Voice && named("Kick") == Role::Kick && named("Closed Hi-hat") == Role::Hat && named("Drums") == Role::Kit && named("808", InstrumentType::Bass808) == Role::Bass && named("Synth bass") == Role::Bass
+                    && named("Clap") == Role::Clap && named("Soft pad") == Role::Pad && named("Electric piano") == Role::Keys && named("Riser") == Role::Effect && named("Track 4") == Role::Other, "what a track is, by its name");
+        b.check(std::abs(faderDb(volumeOf(-7.f)) + 7) < 0.01f && std::abs(faderDb(1.f) - 3) < 0.01f, "faders in decibels and back");
+        std::map<int, float> ends[2];
+        float after = 0;
+        int moved = 0;
+        for (int round = 0; round < 2; ++round) {
+            b.app.newProject(QStringLiteral("halfstar.trap"));
+            Project& p = b.app.project();
+            {
+                auto g = p.lock();
+                if (round) for (size_t i = 0; i < p.tracks.size(); ++i) p.tracks[i].volume = i % 2 ? 0.95f : 0.3f;
+                p.tracks.front().muted = false;
+            }
+            b.app.notifyChanged(true);
+            QString error;
+            moved = roughmix::apply({}, &error);
+            // A bus, and a track with nothing on it, stay where they are
+            for (const Track& t : p.tracks) if (t.kind != TrackKind::Bus && std::any_of(p.clips.begin(), p.clips.end(), [&](const Clip& c) { return c.track == t.id; })) ends[round][t.id] = faderDb(t.volume);
+            for (const Track& t : p.tracks) if (round && ends[0].count(t.id)) fprintf(stderr, "     %s: %.1f dB, %.1f dB\n", qPrintable(t.name), double(ends[0][t.id]), double(faderDb(t.volume)));
+            if (round) { AudioEngine::ExportReport r; b.app.engine().exportSong({}, {}, &error, &r); after = r.lufs; }
+        }
+        float apart = 0;
+        for (const auto& [id, db] : ends[0]) apart = std::max(apart, std::abs(db - ends[1][id]));
+        fprintf(stderr, "     %.1f dB apart at the most, the song at %.1f LUFS\n", double(apart), double(after));
+        b.check(moved > 3 && ends[0].size() > 3 && apart < 1.5f, "the same mix, wherever the faders were");
     }
     // Punch in and out: a phrase in the middle of a take is sung again
     {
