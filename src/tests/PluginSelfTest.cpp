@@ -645,7 +645,7 @@ int runPluginSelfTest() {
             sendParams(*plug, infos, values);
             for (int b = 0; b < int(seconds * kRate / kBlock); ++b) {
                 for (int i = 0; i < kBlock; ++i) { l[size_t(i)] = in(b * kBlock + i); r[size_t(i)] = l[size_t(i)] * 0.5f; }
-                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true });
+                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, b * kBlock / double(kRate) * 2, true });
                 out.insert(out.end(), l.begin(), l.end());
             }
             return out;
@@ -852,6 +852,58 @@ int runPluginSelfTest() {
             for (size_t i = size_t(late); i < cut.size(); ++i) wrong = std::max(wrong, std::abs(double(cut[i]) + gone[i] - drum(int(i) - late)));
             verdict(wrong < 1e-5, "Clipper: what is heard and what is cut make the whole sound");
         } else verdict(false, "Clipper is there");
+        // A sound that says where it comes from: at 120 BPM a beat is 24000 samples
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Beat Repeat"))) {
+            int late = 0;
+            const auto where = [](int i) { return float(i) / float(1 << 20); };
+            const auto cameFrom = [&](const std::vector<float>& x, int i) { return size_t(i) < x.size() ? int(std::lround(x[size_t(i)] * float(1 << 20))) : -1; };
+            const auto end = play("effect:Beat Repeat", {}, where, 4.2, &late);
+            bool same = true, again = true;
+            for (int i = 0; i < 77000; i += 7) same &= end[size_t(i)] == where(i);
+            for (int i = 97000; i < 96000 + 77000; i += 7) same &= end[size_t(i)] == where(i);
+            for (const int bar : { 0, 96000 }) for (int turn = 1; turn < 4; ++turn) for (int k = 100; k < 5800; k += 50) again &= std::abs(cameFrom(end, bar + 72000 + turn * 6000 + k) - (bar + 72000 + k)) <= 1;
+            verdict(same && late == 0, "Beat Repeat: between two repeats, the sound is left as it is");
+            verdict(again, "Beat Repeat: the last beat of the bar is its first sixteenth, four times");
+            const auto never = play("effect:Beat Repeat", { { "Chance", 0 } }, where, 4.2, &late);
+            same = true;
+            for (size_t i = 0; i < never.size(); ++i) same &= never[i] == where(int(i));
+            verdict(same, "Beat Repeat: without a chance, nothing happens");
+            const auto held = play("effect:Beat Repeat", { { "Hold", 1 }, { "Slice", 1 } }, where, 3, &late);
+            again = true;
+            for (int turn = 1; turn < 11; ++turn) for (int k = 100; k < 11800; k += 100) again &= std::abs(cameFrom(held, turn * 12000 + k) - k) <= 1;
+            verdict(again, "Beat Repeat: held, it goes on with the same eighth");
+            const auto higher = play("effect:Beat Repeat", { { "Slice", 0 }, { "Lasts", 4 }, { "Pitch", 12 } }, [&](int i) { return 0.5f * wave(300, i); }, 2, &late);
+            verdict(line(higher, 0.1, 0.3, 300) > -8 && line(higher, 0.6, 0.3, 600) > -8 && line(higher, 1.1, 0.3, 1200) > -8, "Beat Repeat: each repeat an octave higher");
+        } else verdict(false, "Beat Repeat is there");
+        // An old record
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Vinyl"))) {
+            int late = 0;
+            const auto sine = [&](int i) { return 0.4f * wave(1000, i); };
+            const auto clean = play("effect:Vinyl", { { "Dust", 0 }, { "Surface", 0 }, { "Wear", 0 }, { "Width", 1 }, { "Warp", 0 }, { "Unsteady", 0 } }, sine, 1, &late);
+            bool same = late > 0;
+            for (size_t i = size_t(late); i < clean.size(); ++i) same &= std::abs(clean[i] - sine(int(i) - late)) < 1e-6f;
+            verdict(same, "Vinyl: a new record on a good turntable changes nothing, and comes in time");
+            const auto bent = play("effect:Vinyl", { { "Dust", 0 }, { "Surface", 0 }, { "Wear", 0 }, { "Warp", 1 }, { "Unsteady", 0 } }, sine, 8, &late);
+            // Cents, from how long a hundred waves take, and how many turns that makes
+            std::vector<double> cents;
+            double before = -1;
+            int waves = 0;
+            for (size_t i = 1000; i + 1 < bent.size(); ++i) if (bent[i] < 0 && bent[i + 1] >= 0 && waves++ % 100 == 0) {
+                const double now = double(i) + double(bent[i]) / double(bent[i] - bent[i + 1]);
+                if (before > 0) cents.push_back(1200 * std::log2(100 * 48.0 / (now - before)));
+                before = now;
+            }
+            const auto [low, high] = std::minmax_element(cents.begin(), cents.end());
+            fprintf(stderr, "     the pitch goes from %.1f to %.1f cents\n", *low, *high);
+            verdict(*low < -8 && *low > -40 && *high > 8 && *high < 40, "Vinyl: the pitch goes round with the record");
+            const auto dusty = play("effect:Vinyl", { { "Dust", 1 }, { "Surface", 0.5f } }, [](int) { return 0.f; }, 6, &late);
+            float most = 0;
+            for (const float v : dusty) most = std::max(most, std::abs(v));
+            fprintf(stderr, "     noise at %.1f dB, the loudest click at %.2f\n", level(dusty, 1, 6), most);
+            verdict(level(dusty, 1, 6) > -65 && level(dusty, 1, 6) < -30 && most > 0.02f && most < 0.7f, "Vinyl: dust and surface are heard, and are not too loud");
+            const auto stops = play("effect:Vinyl", { { "Motor", 0 }, { "Stop time", 1 }, { "Dust", 0 }, { "Surface", 0 }, { "Warp", 0 }, { "Unsteady", 0 } }, sine, 2, &late);
+            verdict(line(stops, 0.45, 0.1, 500) > line(stops, 0.45, 0.1, 1000) && level(stops, 1.1, 2) < -90, "Vinyl: the record slows down, and stops");
+        } else verdict(false, "Vinyl is there");
         // Loud words, lost words, and a breath between them
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Rider"))) {
             int late = 0;
