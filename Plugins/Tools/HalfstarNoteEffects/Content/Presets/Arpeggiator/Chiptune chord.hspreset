@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "Chiptune chord",
+    "values": {
+        "Order": 0,
+        "Rate": 12,
+        "Length": 1
+    }
+}

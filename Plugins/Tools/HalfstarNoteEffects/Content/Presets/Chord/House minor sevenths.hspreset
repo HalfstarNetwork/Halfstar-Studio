@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Chord",
+    "name": "House minor sevenths",
+    "values": {
+        "Chord": 10,
+        "Bass note": 1
+    }
+}

@@ -6,6 +6,7 @@
 // monolithic build, and is started only when its plugin is enabled in the
 // Plugins window. The core never calls module code directly: it only reads
 // what modules registered here.
+#include "NoteEffects.h"
 #include "PluginOptions.h"
 #include "Project.h"
 
@@ -131,6 +132,7 @@ public:
     static Extensions& get();
 
     QList<NoteTool> noteTools;
+    std::vector<NoteEffectType> noteEffects;    // in menu order
     QList<ChordShape> chordShapes;
     QList<PatternGenerator> generators;
     QList<Groove> grooves;

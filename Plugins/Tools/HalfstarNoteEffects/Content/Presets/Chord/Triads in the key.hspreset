@@ -1,0 +1,8 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Chord",
+    "name": "Triads in the key",
+    "values": {
+        "Chord": 0
+    }
+}
