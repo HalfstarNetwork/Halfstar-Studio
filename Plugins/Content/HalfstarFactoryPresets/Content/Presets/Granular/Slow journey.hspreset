@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Granular",
+    "name": "Slow journey",
+    "type": "Pad",
+    "values": {
+        "Position": 0.05,
+        "Speed": 0.12,
+        "Spray": 0.06,
+        "Grain size": 0.3,
+        "Density": 7.0,
+        "Width": 0.7,
+        "Attack": 0.8,
+        "Release": 2.5,
+        "Cutoff": 7000.0
+    }
+}

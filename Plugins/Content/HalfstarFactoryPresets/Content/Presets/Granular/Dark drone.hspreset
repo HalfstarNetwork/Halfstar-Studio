@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Granular",
+    "name": "Dark drone",
+    "type": "Bass",
+    "values": {
+        "Position": 0.2,
+        "Speed": 0.03,
+        "Spray": 0.3,
+        "Grain size": 0.5,
+        "Density": 8.0,
+        "Transpose": -12.0,
+        "Octaves": 0.25,
+        "Width": 0.6,
+        "Attack": 1.2,
+        "Release": 3.0,
+        "Cutoff": 1100.0,
+        "Resonance": 0.2
+    }
+}
