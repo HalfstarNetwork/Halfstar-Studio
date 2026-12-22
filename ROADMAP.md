@@ -223,6 +223,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] An instrument that plays a sound as a cloud of grains: position, size, density, spray, pitch
 - [x] Any instrument plugin can be given a sound
 
+## Chapter 4 — Drums made from scratch (`feat/sound-tools`)
+
+- [~] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
+- [ ] Presets by style; the drum is drawn above its knobs
+- [ ] An open hi-hat stops when it is hit again; a kick is played in key
+
 # Movement and control — the `feat/modulation` branch
 
 ## Chapter 1 — Everything moves
