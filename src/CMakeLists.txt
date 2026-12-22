@@ -42,6 +42,7 @@ set(HALFSTAR_SOURCES
     core/MidiLinks.cpp
     core/Gestures.cpp
     core/Groups.cpp
+    core/Layers.cpp
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp
