@@ -33,4 +33,7 @@ double note(const Sample& s);
 // length is a whole number of bars. 0: not a loop, it plays at its own speed
 double loopTempo(const Sample& s, double projectBpm);
 
+// Moments where something begins, in seconds: a hit, a word, a plucked note. Placed to the millisecond
+std::vector<double> hits(const Sample& s);
+
 } // namespace halfstar::analysis

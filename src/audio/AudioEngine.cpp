@@ -20,6 +20,7 @@
 #include <cstring>
 
 #include "core/Automation.h"
+#include "core/ClipTiming.h"
 #include "core/Extensions.h"
 
 namespace halfstar {
@@ -506,7 +507,7 @@ void AudioEngine::syncRuntime() {
     std::vector<Load> loads;
     struct Bank { int id; QString path; int preset; soundbank::PresetPtr sounds; QString error; };   // also what is given back, freed after the lock
     std::vector<Bank> banks;
-    struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; std::vector<SampleCache::Place> by; };
+    struct ClipPrep { Clip clip; TempoMap map; std::vector<TempoPoint> tempos; double ratio; SamplePtr s; };
     std::vector<ClipPrep> clipPreps;
     struct PlugReq {
         bool instrument; int id; QString path; QByteArray state; bool native; std::unique_ptr<PluginInstance> inst;
@@ -566,28 +567,18 @@ void AudioEngine::syncRuntime() {
         const TempoMap map = m_project.tempoMap();
         for (auto& c : m_project.clips) {
             if (c.type != ClipType::Audio) continue;
-            double ratio = 1.0;
-            std::vector<SampleCache::Place> by;
-            if (c.tempoSync && c.sourceBpm > 1) {
-                const double from = c.start - c.offset, to = c.start + c.length;     // from the first tick of the sound
-                ratio = c.sourceBpm / map.bpmAt(from);
-                if (!map.steady(from, to)) {
-                    std::set<double> ticks { from, std::max(to, from + 1) };
-                    for (size_t i = 0; i < m_project.tempos.size(); ++i) {
-                        const TempoPoint& t = m_project.tempos[i];
-                        const double end = t.glide && i + 1 < m_project.tempos.size() ? m_project.tempos[i + 1].tick : t.tick;
-                        for (double at = t.tick; at <= end; at += PPQ / 4) if (at > from && at < to) ticks.insert(at);
-                    }
-                    for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), (at - from) * 60.0 / (PPQ * c.sourceBpm) });
-                }
-            }
-            clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by) });
+            const double ratio = c.tempoSync && c.sourceBpm > 1 ? c.sourceBpm / map.bpmAt(c.start - c.offset) : 1.0;
+            clipPreps.push_back({ c, map, m_project.tempos, ratio, nullptr });
         }
     }
     for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
     for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
-    for (auto& c : clipPreps) c.s = c.by.empty() ? SampleCache::instance().stretched(c.path, c.ratio, c.pitch) : SampleCache::instance().warped(c.path, c.by, c.pitch);
+    for (auto& p : clipPreps) {
+        const Clip& c = p.clip;
+        const auto by = timing::stretch(c, p.map, p.tempos, timing::isQuantized(c) ? timing::hits(c.audioPath) : std::vector<double>());
+        p.s = by.empty() ? SampleCache::instance().stretched(c.audioPath, p.ratio, c.pitch) : SampleCache::instance().warped(c.audioPath, by, c.pitch);
+    }
     for (auto& r : plugReqs) {
         QString err;
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
@@ -705,7 +696,7 @@ void AudioEngine::syncRuntime() {
     m_slotTracks = std::move(slotTracks);
 
     m_audioClips.clear();
-    for (auto& c : clipPreps) if (c.s) m_audioClips[c.id] = c.s;
+    for (auto& c : clipPreps) if (c.s) m_audioClips[c.clip.id] = c.s;
     m_syncedVersion = m_project.structureVersion;
 }
 

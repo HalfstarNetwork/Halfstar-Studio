@@ -150,6 +150,8 @@ struct Clip {
     QString audioPath;
     bool tempoSync = true;  // stretch to the project tempo
     double sourceBpm = 0;   // original tempo of the loop
+    int quantize = 0;       // its hits go to this grid, in ticks; 0: they stay (see core/ClipTiming.h)
+    float quantizeAmount = 1.f; // how far they go: 1 all the way
     float gain = 1.f;
     float pitch = 0.f;      // semitones
     int fadeIn = 0, fadeOut = 0; // ticks

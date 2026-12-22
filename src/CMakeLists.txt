@@ -40,6 +40,7 @@ set(HALFSTAR_SOURCES
     quick/PluginSettings.cpp
     tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
+    core/ClipTiming.cpp
     core/Section.cpp
     core/Pads.cpp
     core/Keymap.cpp

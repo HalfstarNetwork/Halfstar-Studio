@@ -692,6 +692,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         case ClipType::Audio:
             j["audio"] = relPath(c.audioPath, baseDir); j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
             j["gain"] = c.gain; j["pitch"] = c.pitch;
+            if (c.quantize) { j["quantize"] = c.quantize; j["quantizeAmount"] = c.quantizeAmount; }
             if (c.takes > 1) { j["takes"] = c.takes; j["take"] = c.take; j["takeLength"] = c.takeLength; }
             break;
         case ClipType::Automation: {
@@ -776,6 +777,8 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.fadeIn = std::max(0, j["fadeIn"].toInt());
     c.fadeOut = std::max(0, j["fadeOut"].toInt());
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
+    c.quantize = std::clamp(j["quantize"].toInt(), 0, 4 * PPQ);
+    c.quantizeAmount = std::clamp(float(j["quantizeAmount"].toDouble(1)), 0.f, 1.f);
     c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
     c.takes = std::clamp(j["takes"].toInt(1), 1, 10000);
     c.take = std::clamp(j["take"].toInt(0), 0, c.takes - 1);

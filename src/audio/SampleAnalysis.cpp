@@ -266,4 +266,53 @@ double loopTempo(const Sample& s, double projectBpm) {
     return std::abs(guess - projectBpm) < projectBpm * 0.01 ? projectBpm : 0;
 }
 
+std::vector<double> hits(const Sample& s) {
+    const double sr = s.sampleRate;
+    const int hop = std::max(1, int(sr * 0.001)), n = s.frames(), frames = n / hop;
+    if (frames < 30) return {};
+    // Loudness of every millisecond, over the next five
+    std::vector<double> energy(size_t(frames), 0.0), level(size_t(frames), 0.0);
+    for (int f = 0; f < frames; ++f)
+        for (int i = f * hop; i < (f + 1) * hop; ++i) energy[size_t(f)] += double(s.left[size_t(i)]) * s.left[size_t(i)] + double(s.right[size_t(i)]) * s.right[size_t(i)];
+    double loudest = 0;
+    for (int f = 0; f < frames; ++f) {
+        double sum = 0;
+        for (int k = f; k < std::min(frames, f + 5); ++k) sum += energy[size_t(k)];
+        level[size_t(f)] = sum;
+        loudest = std::max(loudest, sum);
+    }
+    if (loudest < 1e-9) return {};
+    for (double& v : level) v = 10 * std::log10(v / loudest + 1e-6);     // 60 dB of room
+    // How much louder it is than just before: the mean of 5 to 35 ms ago, so that the turns of a
+    // bass note are no hits
+    std::vector<double> rise(size_t(frames), 0.0);
+    double sum = 0;
+    for (int f = 0; f < frames; ++f) {
+        if (f >= 5) sum += level[size_t(f - 5)];
+        if (f >= 35) sum -= level[size_t(f - 35)];
+        const int count = std::clamp(f - 4, 0, 30);
+        rise[size_t(f)] = level[size_t(f)] - (count ? sum / count : -60.0);
+    }
+    std::vector<double> out;
+    constexpr int APART = 70;       // ms between two hits
+    for (int f = 0; f < frames; ++f) {
+        if (rise[size_t(f)] < 9 || level[size_t(f)] < -38) continue;
+        int top = f;                // the steepest place around
+        for (int k = f; k < std::min(frames, f + 40); ++k) if (rise[size_t(k)] > rise[size_t(top)]) top = k;
+        // Back to where it begins: the first sample that comes out of what was heard before
+        const int from = std::max(0, (top - 25) * hop), to = std::min(n, (top + 6) * hop);
+        float peak = 0, before = 0;
+        for (int i = top * hop; i < to; ++i) peak = std::max(peak, std::abs(s.left[size_t(i)]) + std::abs(s.right[size_t(i)]));
+        for (int i = std::max(0, from - 10 * hop); i < from; ++i) before = std::max(before, std::abs(s.left[size_t(i)]) + std::abs(s.right[size_t(i)]));
+        const float limit = std::max(peak * 0.12f, std::min(before * 1.2f, peak * 0.8f));
+        int at = from;
+        while (at < to - 1 && std::abs(s.left[size_t(at)]) + std::abs(s.right[size_t(at)]) < limit) ++at;
+        const double second = at / sr;
+        // The start of the file is no hit: nothing was there before
+        if (second > 0.003 && (out.empty() || second - out.back() >= APART * 0.001)) out.push_back(second);
+        f = top + APART;
+    }
+    return out;
+}
+
 } // namespace halfstar::analysis
