@@ -66,6 +66,7 @@ struct EffectSlot {
     int uid = 0;
     EffectType type = EffectType::EQ;
     bool bypass = false;
+    float trim = 0.f;           // decibels after the effect: as loud as without it (0: as it comes)
     std::vector<float> params;
     std::vector<float> other;   // settings to compare with (A/B), empty: none yet
     bool onB = false;           // which of the two `params` holds
