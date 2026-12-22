@@ -402,9 +402,12 @@ private:
     static constexpr int HISTORY = 1 << 15;
     Routing m_routing;
     std::vector<std::array<std::vector<float>, 2>> m_history;  // empty while no plugin adds latency
-    std::vector<int> m_slotTracks;                             // track of each slot at the last sync
+    std::vector<int> m_slotTracks;                             // track of each slot
     unsigned m_historyAt = 0;
     void updateRouting(int slotCount);
+    void followTracks();
+    InstrumentRT* instrumentOf(const Track& t) const;
+    EffectRT* effectOf(const EffectSlot& e) const;
     void readDelayed(int slot, int delay, int n, float* L, float* R) const;
     int recordingDelay() const;     // samples between what is played and what the microphone sends back
     std::vector<float> m_tmpL, m_tmpR;

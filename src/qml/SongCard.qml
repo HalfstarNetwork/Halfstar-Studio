@@ -43,6 +43,20 @@ T.AbstractButton {
                 color: "#e5a72b"
                 Text { id: badgeText; anchors.centerIn: parent; text: card.badge; color: "#241a00"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1.5; font.weight: Font.DemiBold }
             }
+            // Hears a template
+            HIconButton {
+                id: listen
+                readonly property string template: card.source.startsWith("template:") ? card.source.slice(9) : ""
+                readonly property bool current: template !== "" && Listen.current === template
+                visible: template !== "" && (card.hovered || current)
+                anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
+                filled: true
+                iconName: current ? "stop" : "play"
+                iconSize: 14
+                tip: current ? "Stop" : "Listen\nThe first bars of this template"
+                onClicked: Listen.toggle(template)
+                opacity: current && Listen.preparing ? 0.5 : 1
+            }
             Item { id: corner; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 4; width: childrenRect.width; height: childrenRect.height }
         }
         Text {

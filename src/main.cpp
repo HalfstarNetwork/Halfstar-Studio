@@ -67,6 +67,7 @@
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
 #include "quick/PluginEditorItem.h"
+#include "quick/SongPreview.h"
 #include "quick/PadsController.h"
 #include "quick/SongPictureItem.h"
 #include "quick/WaveShapeItem.h"
@@ -645,7 +646,11 @@ int main(int argc, char* argv[]) {
         auto* plugins = new halfstar::PluginsController(studio);
         plugins->addDescriptorActions();
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Plugins", plugins);
-        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "ProjectFiles", new halfstar::ProjectFilesController(&app));
+        auto* files = new halfstar::ProjectFilesController(&app);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "ProjectFiles", files);
+        auto* listen = new halfstar::SongPreview(&app);
+        QObject::connect(files, &halfstar::ProjectFilesController::templatesChanged, listen, &halfstar::SongPreview::forget);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Listen", listen);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Shortcuts", new halfstar::ShortcutController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Share", new halfstar::ShareController(&app));
         auto* account = new halfstar::HalfstarAccount(&app);

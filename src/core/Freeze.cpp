@@ -159,6 +159,10 @@ bool track(int id, const std::function<bool(double)>& progress, QString* error) 
             if (error) *error = QStringLiteral("some of its sounds go to tracks of their own, which would be silent.");
             return false;
         }
+        if (std::any_of(a.project().tracks.begin(), a.project().tracks.end(), [id](const Track& o) { return o.outputOf == id; })) {
+            if (error) *error = QStringLiteral("Its other outputs play on tracks of their own.");      // they would be silent
+            return false;
+        }
         name = t->name;
     }
     key = fingerprint(a.project(), id);

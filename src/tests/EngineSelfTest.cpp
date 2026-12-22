@@ -27,6 +27,7 @@
 #include "quick/MixesController.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
+#include "quick/SongPreview.h"
 #include "ui/TrackActions.h"
 #include "WaveMeter.h"
 
@@ -35,7 +36,9 @@
 #include <QJsonDocument>
 #include <QPainter>
 #include <QJsonObject>
+#include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <algorithm>
@@ -635,6 +638,32 @@ int runEngineSelfTest() {
         fprintf(stderr, "     one core: %.2f s, shared: %.2f s\n", alone, shared);
         b.check(different.isEmpty(), qPrintable(QStringLiteral("tracks computed at once sound the same %1").arg(different.join(QLatin1Char(' ')))));
     }
+    // Templates are heard on the welcome screen, and the project that is open knows nothing of it
+    {
+        Project& p = b.fresh();
+        b.app.notifyChanged(true);
+        b.app.engine().prepareOffline(RATE);
+        const QJsonObject before = p.toJson();
+        SongPreview listen;
+        const auto wait = [&] { QElapsedTimer clock; clock.start(); while (clock.elapsed() < 60000 && (listen.preparing() || !b.app.engine().isPreviewing()) && !listen.current().isEmpty()) QCoreApplication::processEvents(QEventLoop::AllEvents, 20); return clock.elapsed(); };
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        const auto first = wait();
+        const float loud = level(b.listen(96000), 0, 96000);
+        b.check(listen.current() == QStringLiteral("halfstar.trap") && loud > 0.05f, "a template is heard before it is chosen");
+        b.check(p.toJson() == before && !b.app.engine().isPlaying(), "the project that is open is as it was");
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        b.check(listen.current().isEmpty() && !b.app.engine().isPreviewing(), "it stops");
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        const auto second = wait();
+        fprintf(stderr, "     heard after %lld ms, then %lld ms\n", (long long)first, (long long)second);
+        b.check(second < 200, "it is ready the second time");
+        // Another one is wanted while the first is being prepared
+        listen.toggle(QStringLiteral("halfstar.house"));
+        QTimer::singleShot(60, &listen, [&] { listen.toggle(QStringLiteral("halfstar.lofi")); });
+        wait();
+        b.check(listen.current() == QStringLiteral("halfstar.lofi") && b.app.engine().isPreviewing(), "the last one that was asked for is heard");
+        listen.stop();
+    }
     // A band: each track from its own input of the sound card
     {
         Project& p = b.fresh();
@@ -1031,6 +1060,17 @@ int runEngineSelfTest() {
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
     }
+    // A plugin that is heard on other tracks too is not frozen: they would be silent
+    {
+        Project& p = b.fresh();
+        const int synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Drums")).id;
+        Track& other = p.addTrack(TrackKind::Bus, InstrumentType::Synth, QStringLiteral("Snare"));
+        other.outputOf = synth;
+        other.outputPair = 1;
+        b.app.notifyChanged(true);
+        QString err;
+        b.check(!freeze::track(synth, nullptr, &err) && !err.isEmpty() && p.track(synth)->frozen.isEmpty(), "a plugin with other outputs is not frozen");
+    }
     // Drum pads stay frozen when saving moves their sounds into the project
     {
         Project& p = b.fresh();
@@ -1047,6 +1087,61 @@ int runEngineSelfTest() {
         ProjectStore::collectSamples(p, b.dir.filePath(QStringLiteral("pads project")));
         b.app.commit(QStringLiteral("saved"));
         b.check(frozen && !p.track(drums)->frozen.isEmpty(), "drum pads stay frozen when the project is saved");
+    }
+    // The sound goes on while something is added, moved or removed: loading a plugin takes time
+    {
+        const auto listenThrough = [&](const std::function<void(Project&, int)>& change, bool delayed) {
+            Project& p = b.fresh();
+            p.loopEnd = 4 * TICKS_PER_BAR;
+            std::vector<int> ids;
+            for (int i = 0; i < 3; ++i) {
+                const QString file = b.sound(QStringLiteral("on%1.wav").arg(i), 4 * 96000, [i](int k) { return 0.2f * std::sin(float(k) * (0.01f + 0.013f * float(i))); });
+                ids.push_back(b.audioTrack(p, QStringLiteral("On %1").arg(i), file, 4));
+            }
+            if (delayed) {      // the two others wait for this one
+                EffectSlot e;
+                e.uid = p.newId();
+                e.type = EffectType::Limiter;
+                e.params = defaultValues(effectParams(e.type));
+                p.track(ids[1])->effects.push_back(e);
+            }
+            b.app.notifyChanged(true);
+            b.start();
+            Stereo out = b.listen(48000);
+            {
+                auto g = p.lock();
+                change(p, ids[0]);
+                ++p.structureVersion;
+            }
+            const Stereo loading = b.listen(48000);     // the engine does not know yet
+            b.app.notifyChanged(true);
+            const Stereo after = b.listen(48000);
+            b.app.engine().stop();
+            out.insert(out.end(), loading.begin(), loading.end());
+            out.insert(out.end(), after.begin(), after.end());
+            return out;
+        };
+        listenThrough([](Project&, int) {}, false);     // the faders are in place from now on
+        for (const bool delayed : { false, true }) {
+            const Stereo still = listenThrough([](Project&, int) {}, delayed);
+            const auto same = [&](const Stereo& x) { float w = 0; for (size_t i = 0; i < x.size(); ++i) w = std::max(w, std::abs(x[i] - still[i])); return w < 1e-4f; };
+            b.check(level(still, 48000, 96000) > 0.1f && same(listenThrough([](Project& p, int) {
+                Track t;
+                t.id = p.newId();
+                t.kind = TrackKind::Instrument;
+                t.type = InstrumentType::Synth;
+                t.name = QStringLiteral("New");
+                EffectSlot e;
+                e.uid = p.newId();
+                e.type = EffectType::Reverb;
+                e.params = defaultValues(effectParams(e.type));
+                t.effects.push_back(e);
+                p.insertTrack(0, t);
+            }, delayed)), delayed ? "adding a track does not stop the others, that wait for each other" : "adding a track does not stop the others");
+            b.check(same(listenThrough([](Project& p, int first) { p.moveTrack(first, 0); }, delayed)), "nor does moving one");
+        }
+        const Stereo removed = listenThrough([](Project& p, int first) { p.removeTrack(first); }, false);
+        b.check(level(removed, 48100, 96000) > 0.1f && biggestStep(removed, 100) < 0.21f, "nor does removing one");
     }
     // A big song: 80 tracks, 2400 patterns, 150 000 notes
     {
