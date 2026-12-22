@@ -1,5 +1,6 @@
 #include "Instruments.h"
 #include "DrumPads.h"
+#include "SoundBankInstrument.h"
 
 #include <cmath>
 
@@ -24,6 +25,7 @@ std::unique_ptr<Instrument> createInstrument(InstrumentType t) {
     switch (t) {
     case InstrumentType::Sampler: return std::make_unique<SamplerInstrument>();
     case InstrumentType::DrumPads: return std::make_unique<DrumPadsInstrument>();
+    case InstrumentType::SoundFont: return std::make_unique<SoundBankInstrument>();
     default: return nullptr;
     }
 }

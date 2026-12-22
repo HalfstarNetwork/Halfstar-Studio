@@ -449,6 +449,7 @@ int runSamplingSelfTest() {
     project();
     transcription();
     drumPads();
+    failures += runSoundBankSelfTest();
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     return failures;
 }

@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 #include "DrumPads.h"
+#include "SoundBankInstrument.h"
 #include "core/PluginManager.h"
 #include "core/Takes.h"
 #include <limits>
@@ -485,9 +486,24 @@ PluginInstance* AudioEngine::pluginOf(const QString& id) {
 // Sync runtime objects with the project (main thread)
 // ---------------------------------------------------------------------------
 void AudioEngine::syncRuntime() {
+    // Another sample rate: instruments and effects were made for the previous one, and would play out of tune
+    if (m_runtimeRate != m_sr) {
+        m_runtimeRate = m_sr;
+        storePluginStates();
+        decltype(m_instruments) instruments;    // freed after the lock
+        decltype(m_effects) effects;
+        auto g = m_project.lock();
+        instruments.swap(m_instruments);
+        effects.swap(m_effects);
+        m_frozen.clear();
+        m_sounding.clear();
+    }
+
     // 1) Work outside the lock: load samples, stretch clips, load plugins
     struct Load { int id; QString path; SamplePtr s; int pad = -1; };
     std::vector<Load> loads;
+    struct Bank { int id; QString path; int preset; soundbank::PresetPtr sounds; QString error; };   // also what is given back, freed after the lock
+    std::vector<Bank> banks;
     struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; };
     std::vector<ClipPrep> clipPreps;
     struct PlugReq {
@@ -526,6 +542,8 @@ void AudioEngine::syncRuntime() {
                     const QString path = pads::path(t, i);
                     if (fresh ? !path.isEmpty() : path != (i < int(it->second->padSamples.size()) ? it->second->padSamples[size_t(i)] : QString())) loads.push_back({ t.id, path, nullptr, i });
                 }
+            } else if (t.type == InstrumentType::SoundFont) {
+                if (fresh || it->second->samplePath != t.samplePath || it->second->bankPreset != t.bankPreset) banks.push_back({ t.id, t.samplePath, t.bankPreset, nullptr, {} });
             } else if (t.type == InstrumentType::Vst3) {
                 if (!t.pluginPath.isEmpty() && (fresh || it->second->pluginPath != t.pluginPath || !it->second->plugin))
                     plugReqs.push_back({ true, t.id, t.pluginPath, t.pluginState, false, nullptr });
@@ -547,6 +565,7 @@ void AudioEngine::syncRuntime() {
     }
     for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
+    for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
     for (auto& c : clipPreps) c.s = SampleCache::instance().stretched(c.path, c.ratio, c.pitch);
     for (auto& r : plugReqs) {
         QString err;
@@ -585,6 +604,15 @@ void AudioEngine::syncRuntime() {
         }
         it->second->samplePath = l.path;
         if (auto* s = dynamic_cast<SamplerInstrument*>(it->second->inst.get())) s->setSample(l.s);
+    }
+
+    for (auto& b : banks) {
+        auto it = m_instruments.find(b.id);
+        if (it == m_instruments.end()) continue;
+        it->second->samplePath = b.path;
+        it->second->bankPreset = b.preset;
+        it->second->bankError = b.error;
+        if (auto* s = dynamic_cast<SoundBankInstrument*>(it->second->inst.get())) b.sounds = s->setPreset(std::move(b.sounds));
     }
 
     std::map<int, EffectType> fxSeen;
@@ -670,6 +698,11 @@ void AudioEngine::storePluginStates() {
     }
     for (auto& e : m_project.master.effects)
         if (e.type == EffectType::Vst3) if (auto* p = effectPlugin(e.uid)) e.pluginState = p->saveState();
+}
+
+QString AudioEngine::bankError(int trackId) const {
+    const auto it = m_instruments.find(trackId);
+    return it != m_instruments.end() ? it->second->bankError : QString();
 }
 
 int AudioEngine::slotOf(int trackId) const {

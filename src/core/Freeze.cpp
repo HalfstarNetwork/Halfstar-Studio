@@ -1,6 +1,7 @@
 #include "Freeze.h"
 #include "App.h"
 #include "audio/Sample.h"
+#include "audio/SoundBank.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -16,6 +17,7 @@ namespace halfstar::freeze {
 
 // The sound itself, wherever its file is: a project that is saved moves its sounds
 static QString soundKey(const QString& path) {
+    if (soundbank::isBank(path)) return QFileInfo(path).fileName();
     const SamplePtr s = SampleCache::instance().get(path);
     if (!s) return path;
     const QByteArray peaks(reinterpret_cast<const char*>(s->peaks.data()), qsizetype(s->peaks.size() * sizeof(float)));
