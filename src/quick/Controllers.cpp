@@ -587,6 +587,14 @@ void MixerController::compareEffect(int uid) {
     emit a.projectChanged();
 }
 
+QVariantList MixerController::otherTracks() const {
+    auto& a = App::get();
+    QVariantList out { QVariantMap { { "id", 0 }, { "name", QStringLiteral("Compare with…") } } };
+    auto g = a.project().lock();
+    for (const Track& t : a.project().tracks) if (t.id != a.selectedTrack()) out << QVariantMap { { "id", t.id }, { "name", QStringLiteral("Against ") + t.name } };
+    return out;
+}
+
 void MixerController::sameLoudness(int uid) {
     auto& a = App::get();
     bool set = false;

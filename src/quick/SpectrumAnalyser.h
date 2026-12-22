@@ -11,6 +11,8 @@ public:
 
     // Listens to a track; false when nothing changed since the last time (silence)
     bool update(int trackId);
+    bool updateAgainst(int trackId);        // the other track that is looked at (AudioEngine::against)
+    const std::vector<float>& now() const { return m_now; }     // decibels of this moment
     // 0..1, one per band: the level falls slowly, the peak even more slowly
     const std::vector<float>& level() const { return m_level; }
     const std::vector<float>& hold() const { return m_hold; }
@@ -22,6 +24,8 @@ public:
     static float height(float db);              // 0..1: from -78 dB to 0 dB
 
 private:
+    bool take(const std::vector<float>& in, double sampleRate);
+    std::vector<float> m_now = std::vector<float>(BANDS, -200.f);
     std::vector<float> m_level = std::vector<float>(BANDS, 0.f), m_hold = m_level;
     bool m_quiet = true;
 };

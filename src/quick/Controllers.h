@@ -59,6 +59,7 @@ class MixerController : public QObject {
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
     Q_PROPERTY(int outputIndex READ outputIndex NOTIFY changed)
     Q_PROPERTY(QVariantList sends READ sends NOTIFY changed)            // [{ target, name, level }]
+    Q_PROPERTY(QVariantList otherTracks READ otherTracks NOTIFY changed) // [{ id, name }], the first one is nobody
     Q_PROPERTY(QVariantList sendTargets READ sendTargets NOTIFY changed) // buses without a send yet
 public:
     explicit MixerController(QObject* parent = nullptr);
@@ -95,6 +96,7 @@ public:
     // The track without any of its effects, as loud as with them, until it is turned off or another one is selected
     Q_INVOKABLE void setBare(bool on);
     bool bare() const { return m_bareOn; }
+    QVariantList otherTracks() const;
     Q_INVOKABLE void removeEffect(int uid);
     Q_INVOKABLE void setEffectEnabled(int uid, bool on);
     Q_INVOKABLE void openPluginEditor(int uid);

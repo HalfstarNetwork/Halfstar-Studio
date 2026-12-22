@@ -32,10 +32,25 @@ bool SpectrumAnalyser::update(int trackId) {
     engine.setScope(trackId);
     std::vector<float> in(SIZE);
     engine.readScope(in.data(), SIZE);
+    return take(in, engine.sampleRate());
+}
+
+bool SpectrumAnalyser::updateAgainst(int trackId) {
+    auto& engine = App::get().engine();
+    Scope& scope = engine.against();
+    scope.watch(trackId);
+    std::vector<float> in(SIZE);
+    const unsigned head = scope.head();
+    for (int i = 0; i < SIZE; ++i) { const auto p = scope.at(head - unsigned(SIZE) + unsigned(i)); in[size_t(i)] = (p.left + p.right) * 0.5f; }
+    return take(in, engine.sampleRate());
+}
+
+bool SpectrumAnalyser::take(const std::vector<float>& in, double sampleRate) {
     float peak = 0;
     for (float v : in) peak = std::max(peak, std::abs(v));
-    if (peak < 1e-5f && m_quiet) return false;
-    const auto db = decibels(in, engine.sampleRate());
+    if (peak < 1e-5f && m_quiet) { std::fill(m_now.begin(), m_now.end(), -200.f); return false; }
+    m_now = decibels(in, sampleRate);
+    const auto& db = m_now;
     bool any = false;
     for (int b = 0; b < BANDS; ++b) {
         m_level[size_t(b)] = std::max(height(db[size_t(b)]), m_level[size_t(b)] - 0.03f);

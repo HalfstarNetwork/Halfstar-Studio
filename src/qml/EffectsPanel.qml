@@ -69,7 +69,31 @@ Rectangle {
         Rectangle { Layout.fillWidth: true; Layout.topMargin: 10; implicitHeight: 1; color: Theme.border; visible: !Mixer.isMaster }
 
         // equalizers and filters show it behind their curve
-        Spectrum { visible: !Mixer.effects.some(e => e.uid === Mixer.currentEffect && ["eq", "filter", "bands"].indexOf(e.graph) >= 0); Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
+        Spectrum { id: spectrum; visible: !Mixer.effects.some(e => e.uid === Mixer.currentEffect && ["eq", "filter", "bands"].indexOf(e.graph) >= 0); Layout.fillWidth: true; Layout.preferredHeight: panel.height > 620 ? 104 : 72 }
+        RowLayout {
+            visible: spectrum.visible && !Mixer.isMaster && Mixer.otherTracks.length > 1
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            spacing: 6
+            HComboBox {
+                Layout.fillWidth: true
+                model: Mixer.otherTracks
+                textRole: "name"
+                currentIndex: Math.max(0, Mixer.otherTracks.findIndex(t => t.id === spectrum.against))
+                onActivated: (i) => spectrum.against = Mixer.otherTracks[i].id
+                tip: "Another track\nIts sound is drawn over this one, dashed. Red: it covers this track there, and neither is heard well"
+            }
+            HButton {
+                visible: spectrum.against > 0
+                enabled: spectrum.crowded
+                text: "Make room"
+                tip: "Make room\nThe other track steps back in the red places, only while this one plays: a Dynamic EQ is added to it, to change as you like"
+                onClicked: spectrum.makeRoom()
+            }
+        }
         LoudnessMeter { visible: Mixer.isMaster; Layout.fillWidth: true }
         ReferenceBar { visible: Mixer.isMaster; Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 6 }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
