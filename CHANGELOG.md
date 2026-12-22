@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
+- Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
+- Punch in and out (right-click the Record button › *Record only the loop section*): the song starts one, two or four bars before, only the loop section is recorded, in place of what the track had there, and everything stops by itself. What was sung before and after stays under the edges of the clip
 - VST2 plugins: instruments and effects in the older format (64-bit `.dll`, `.so` on Linux) are listed in *Browser › Plugins* with the others, with their own window, automation, sidechain and settings kept in the project. Plugins that hold many others are opened too, and one that crashes while it is looked at is left out next time
 - Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble
 - Chords tab (*Window › Chords*): the chords of the selected track as cards, read from its notes. Choose others in the key, or colours from elsewhere, with dots on those that follow well; voicings that move as little as possible, twelve rhythms, a bass note, half bars, and ready-made progressions by mood. All of it is written as notes
@@ -117,6 +120,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Songs with Tape, Console, Space or Crusher are exported the same each time on Windows too
 - Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory
+- The hint of a button no longer covers the menu it opens
+- The time signature and Tap, in the title bar, are clicked again: they moved the window instead
 - A song that is exported twice gives the same file: instruments and effects no longer remember what was played before, and an export never starts with the end of an earlier note
 - An export made just after opening a project could miss notes of Halfstar Acoustic, whose recordings were still loading
 - Delays, choruses and reverbs read their memory exactly, wherever they are in it
