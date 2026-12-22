@@ -2081,14 +2081,17 @@ void AudioEngine::processMixer(int n) {
             dr[i] += sr[i] * g;
         }
     };
+    // One track before its fader, kept for whoever renders it
+    const auto capture = [&](const Track& tr, int slot) {
+        if (!m_captureL || tr.id != m_captureTrack) return;
+        const auto& in = m_bus[size_t(slot)];
+        m_captureL->insert(m_captureL->end(), in[0].begin(), in[0].begin() + n);
+        m_captureR->insert(m_captureR->end(), in[1].begin(), in[1].begin() + n);
+    };
     // What a track sounds like after its effects, its fader and its pan: several at the same time
     auto play = [&](Track& tr, int slot) {
         runEffects(tr, slot);
-        if (m_captureL && tr.id == m_captureTrack) {
-            const auto& in = m_bus[size_t(slot)];
-            m_captureL->insert(m_captureL->end(), in[0].begin(), in[0].begin() + n);
-            m_captureR->insert(m_captureR->end(), in[1].begin(), in[1].begin() + n);
-        }
+        capture(tr, slot);
         if (const auto tap = m_taps.find(tr.id); tap != m_taps.end()) remember(tap->second, m_bus[size_t(slot)][0].data(), m_bus[size_t(slot)][1].data(), n);
         SlotGain& was = m_gains[size_t(slot)];
         const int dest = m_routing.output(slot);
@@ -2187,6 +2190,7 @@ void AudioEngine::processMixer(int n) {
     Track& m = m_project.master;
     takeFrom(Track::THE_SONG, m_bus[0][0].data(), m_bus[0][1].data(), n);
     runEffects(m, 0);
+    capture(m, 0);
     float g = m.muted ? 0.f : faderGain(m.volume), pl, pr;
     panGains(m.pan, pl, pr);
     SlotGain& was = m_gains[0];

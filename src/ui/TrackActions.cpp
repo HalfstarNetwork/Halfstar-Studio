@@ -1,5 +1,6 @@
 #include "TrackActions.h"
 #include "audio/SoundBank.h"
+#include "core/Finish.h"
 #include "core/RoughMix.h"
 #include "core/MixCheck.h"
 #include "core/Bounce.h"
@@ -473,6 +474,18 @@ bool checkMix(std::vector<mixcheck::Finding>& found) {
     const bool ok = render(QStringLiteral("Listening to the mix"), [&](const auto& progress) { return mixcheck::run(progress, found, &error); });
     emit App::get().statusMessage(ok ? QStringLiteral("The mix was checked.") : QStringLiteral("The mix could not be checked. %1").arg(error));
     return ok;
+}
+
+bool finishSong(const finish::Goal& goal, finish::Report& report, QString& error) {
+    auto& a = App::get();
+    if (!render(QStringLiteral("Listening to the song"), [&](const auto& progress) { return finish::run(goal, progress, report, &error); })) {
+        emit a.statusMessage(QStringLiteral("The master was left as it was. %1").arg(error));
+        return false;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Finish the song"));
+    emit a.statusMessage(QStringLiteral("The song is finished: its EQ and its limiter are on the Master. Undo gives yours back."));
+    return true;
 }
 
 void roughMix() {

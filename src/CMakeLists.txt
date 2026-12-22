@@ -58,6 +58,7 @@ set(HALFSTAR_SOURCES
     core/Groups.cpp
     core/Layers.cpp
     core/Masking.cpp
+    core/Finish.cpp
     core/RoughMix.cpp
     core/MixCheck.cpp
     core/PluginOutputs.cpp

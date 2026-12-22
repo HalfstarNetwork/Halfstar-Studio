@@ -275,10 +275,16 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The amount of any effect, VST included: from the bare sound to the effect alone, in time whatever its delay; automation, LFO and macros
 - [x] The part of the sound it works on: all of it, the middle, the sides, the low or the high notes
 
-## Chapter 23 — Ready to be heard by others (taken by `feat/mixing-tools`)
+## Chapter 23 — Ready to be heard by others
 
-- [ ] Finish the song: the whole song is listened to, and the master gets an EQ and a limiter set for where it goes, streaming or a club; what was done is said in plain words, and can be changed or undone
-- [ ] The tone of a song you like, given to yours: as much of it as you want
+- [x] Finish the song: the whole song is listened to, and the master gets an EQ and a limiter set for where it goes, streaming or a club; what was done is said in plain words, and can be changed or undone
+- [x] The tone of a song you like, given to yours: as much of it as you want
+
+## Chapter 24 — Six strings (taken by `feat/mixing-tools`)
+
+- [ ] Halfstar Guitar: electric, steel, nylon and bass guitars whose strings really vibrate; the pick, the place where it hits, the pickup, the palm of the hand
+- [ ] Played like a guitar: chords that are strummed up and down, hammered and sliding notes, two guitars left and right
+- [ ] Presets and chains with the Amp: clean, crunch, funk, metal, slap, soft ballads
 
 ## Later
 
