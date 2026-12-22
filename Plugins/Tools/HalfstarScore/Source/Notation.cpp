@@ -308,21 +308,7 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
 // The chords of all the tracks, by their name in the key
 static std::vector<Label> harmony(std::vector<Note> heard, const Score& score) {
     std::sort(heard.begin(), heard.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
-    auto spans = noteedits::chords(heard, score.bars * score.barTicks());
-    // A bar where they are played note by note: all of them together, or each half
-    for (int bar = 0; bar < score.bars; ++bar) {
-        const int begin = bar * score.barTicks(), end = begin + score.barTicks();
-        if (std::any_of(spans.begin(), spans.end(), [&](const auto& c) { return c.start < end && c.end > begin; })) continue;
-        const auto name = [&](int from, int to) {
-            std::vector<int> keys;
-            for (const Note& n : heard) if (n.start < to && n.start + n.length > from) keys.push_back(n.key);
-            const QString found = noteedits::chordName(keys);
-            if (!found.isEmpty()) spans.push_back({ from, to, found });
-            return !found.isEmpty();
-        };
-        if (!name(begin, end)) { name(begin, (begin + end) / 2); name((begin + end) / 2, end); }
-    }
-    std::sort(spans.begin(), spans.end(), [](const auto& a, const auto& b) { return a.start < b.start; });
+    const auto spans = noteedits::harmony(heard, score.bars, score.barTicks());
     std::vector<Label> out;
     for (const auto& c : spans) {
         QString name = c.name;      // written with sharps: in the words of the key instead
