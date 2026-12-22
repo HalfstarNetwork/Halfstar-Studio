@@ -46,3 +46,7 @@ Copyright the Inter Project Authors, licensed under the SIL Open Font License 1.
 
 The Bravura music font (https://github.com/steinbergmedia/bravura) draws the signs of the Score plugin.
 Copyright © Steinberg Media Technologies GmbH, licensed under the SIL Open Font License 1.1 — see `Plugins/Tools/HalfstarScore/Content/Fonts/Bravura-LICENSE.txt`.
+
+## CMU Pronouncing Dictionary and SCOWL
+
+The Lyrics plugin knows how English words sound from the CMU Pronouncing Dictionary (https://github.com/cmusphinx/cmudict), Copyright © 1993-2015 Carnegie Mellon University, BSD-2-Clause, and how common they are from SCOWL (http://wordlist.aspell.net), Copyright © 2000-2011 Kevin Atkinson, permissive — see `Plugins/Tools/HalfstarLyrics/Content/Words/LICENSE.txt`.
