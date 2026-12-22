@@ -41,6 +41,7 @@ set(HALFSTAR_SOURCES
     tests/SongSelfTest.cpp
     tests/FeelSelfTest.cpp
     tests/TransitionSelfTest.cpp
+    tests/VariationSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp

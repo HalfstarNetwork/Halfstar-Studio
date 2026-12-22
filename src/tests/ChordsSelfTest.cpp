@@ -1,11 +1,15 @@
 // The Chords plugin: names of chords, those of a key, voicings, rhythms, and the tab on real clips
 #include "ChordsSelfTest.h"
 #include "ChordBoard.h"
+#include "Fitting.h"
+#include "audio/Sample.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/NoteEdits.h"
 #include "core/Section.h"
 
+#include <QTemporaryDir>
+#include <cmath>
 #include <cstdio>
 #include <set>
 
@@ -137,6 +141,83 @@ int runChordsSelfTest() {
         b.setRhythm(1);
         check(true, "and nothing happens there");
         b.setRhythm(0);
+    }
+    // Chords under a melody
+    {
+        const auto tune = [](std::initializer_list<int> keys) { std::vector<Note> out; for (const int k : keys) { Note n; n.start = int(out.size()) * PPQ; n.length = PPQ; n.key = k; out.push_back(n); } return out; };
+        const auto names = [](const std::vector<Chord>& chords) { QString t; for (const Chord& c : chords) t += c.name() + QLatin1Char(' '); return t.trimmed(); };
+        const auto major = tune({ 60, 64, 67, 64, 65, 69, 72, 69, 67, 71, 74, 71, 72, 67, 64, 60 }), minor = tune({ 69, 72, 76, 72, 65, 69, 72, 69, 67, 72, 76, 72, 67, 71, 74, 71 });
+        const Home sunny = homeOf(major), dark = homeOf(tune({ 69, 71, 72, 69, 76, 74, 72, 71, 68, 71, 69, 69 }));
+        check(sunny.root == 0 && sunny.scale == ScaleType::Major && dark.root == 9 && dark.scale == ScaleType::Minor && homeOf({}).scale == ScaleType::None, "the key of a melody");
+        check(names(under(major, 4, TICKS_PER_BAR, TICKS_PER_BAR, 0, ScaleType::Major, Kind::Triad, 0)) == "C F G C" && names(under(minor, 4, TICKS_PER_BAR, TICKS_PER_BAR, 9, ScaleType::Minor, Kind::Triad, 0)) == "Am F C G", "arpeggios find their own chords");
+        bool holds = true, inKey = true;
+        std::set<QString> kinds;
+        for (int root = 0; root < 12; ++root) for (int v = 0; v < 12; ++v) for (const int parts : { 1, 2 }) {
+            auto higher = major;
+            for (Note& n : higher) n.key += root;
+            const auto chords = under(higher, 4 * parts, TICKS_PER_BAR / parts, TICKS_PER_BAR, root, ScaleType::Major, Kind::Triad, v);
+            if (!root && parts == 1) kinds.insert(names(chords));
+            int fits = 0;
+            for (const Note& n : higher) { const Chord& c = chords[size_t(n.start / (TICKS_PER_BAR / parts))]; for (const int s : c.steps()) fits += (c.root + s) % 12 == n.key % 12; }
+            holds &= fits >= 10;
+            inKey &= chords.size() == size_t(4 * parts);
+        }
+        fprintf(stderr, "     %d ways to accompany one melody out of 12\n", int(kinds.size()));
+        check(holds && inKey && kinds.size() >= 4, "in every key, chords hold the melody, and there are several ways");
+        const auto alone = under({}, 4, TICKS_PER_BAR, TICKS_PER_BAR, 0, ScaleType::Major, Kind::Triad, 0);
+        check(alone.size() == 4 && alone[0].name() == "C" && under(major, 0, TICKS_PER_BAR, TICKS_PER_BAR, 0, ScaleType::Major, Kind::Triad, 0).empty(), "bars without a melody get chords too");
+
+        // In the tab: a melody that is written, then one that is sung
+        auto& p = a.project();
+        a.newProject(QStringLiteral("halfstar.basic"));
+        QTemporaryDir dir;
+        const QString voice = dir.filePath(QStringLiteral("Hum.wav"));
+        {
+            std::vector<float> wave(size_t(48000 * 8), 0.f);
+            double phase = 0;
+            for (size_t i = 0; i < wave.size(); ++i) {
+                const Note& n = major[i / 24000];
+                const float t = float(i % 24000) / 48000;
+                phase += 440 * std::pow(2.0, (n.key - 69) / 12.0) / 48000;
+                for (int h = 1; h < 5; ++h) wave[i] += 0.3f / float(h) * float(std::sin(6.283185307 * phase * h)) * std::min({ 1.f, t * 60, (0.5f - t) * 30 });
+            }
+            SampleCache::writeWav(voice, wave.data(), wave.data(), int(wave.size()), 48000, 24, nullptr);
+        }
+        int keys, lead, hum;
+        {
+            auto g = p.lock();
+            p.clear();
+            p.bpm = 120;
+            p.scale = ScaleType::None;
+            p.loopStart = 4 * TICKS_PER_BAR;
+            p.loopEnd = 8 * TICKS_PER_BAR;
+            keys = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Keys")).id;
+            p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Empty"));
+            lead = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Lead")).id;
+            p.pattern(p.addNoteClip(lead, 4 * TICKS_PER_BAR, 4 * TICKS_PER_BAR, 4 * TICKS_PER_BAR).patternId)->notes = major;
+            hum = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Hum")).id;
+            Clip c;
+            c.id = p.newId(); c.type = ClipType::Audio; c.track = hum; c.start = 4 * TICKS_PER_BAR; c.length = 4 * TICKS_PER_BAR; c.audioPath = voice; c.tempoSync = false;
+            p.clips.push_back(c);
+        }
+        a.notifyChanged(true);
+        a.selectTrack(keys);
+        a.commit(QStringLiteral("test"));
+        ChordBoard b;
+        b.setRhythm(0); b.setVoicing(0); b.setBass(true); b.setKind(0);
+        const auto shown = [&] { QString t; for (const auto& s : b.slotList()) t += s.toMap()["name"].toString() + QLatin1Char(' '); return t.trimmed(); };
+        check(b.melodies().size() == 2 && b.melodies()[0].toMap()["name"] == "Lead", "the tracks that have a melody");
+        const int steps = int(a.history().size());
+        b.under(lead);
+        check(shown() == "C F G C" && p.scale == ScaleType::Major && p.scaleRoot == 0 && int(a.history().size()) == steps + 1, "chords are written under it, and the song takes its key");
+        std::set<QString> others;
+        for (int i = 0; i < 8; ++i) { b.under(lead); others.insert(shown()); }
+        check(others.size() >= 3, "asked again, other ones");
+        b.under(hum);
+        fprintf(stderr, "     sung: %s\n", qPrintable(shown()));
+        check(shown() == "C F G C", "the same under a voice");
+        b.under(keys);
+        check(shown() == "C F G C", "not under themselves");
     }
     fprintf(stderr, failures ? "%d failure(s)\n" : "Chords: everything is fine\n", failures);
     App::destroy();

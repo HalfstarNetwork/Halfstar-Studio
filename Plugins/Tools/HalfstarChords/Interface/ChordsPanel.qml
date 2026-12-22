@@ -1,5 +1,6 @@
 // The Chords tab: the chords of the section above, those to choose from below
 import QtQuick
+import QtQml
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
 import Halfstar.Core
@@ -33,6 +34,24 @@ Rectangle {
             ToolLabel { text: "Key"; visible: panel.roomy }
             HComboBox { implicitWidth: 64; model: Chords.rootNames; currentIndex: Chords.scaleRoot; onActivated: (i) => Chords.setKey(i, Chords.scaleIndex); tip: "Root note\nThe note the song feels at home on" }
             HComboBox { implicitWidth: 126; model: Chords.scaleNames; currentIndex: Chords.scaleIndex; onActivated: (i) => Chords.setKey(Chords.scaleRoot, i); tip: "Scale\nMajor sounds bright, minor sounds dark. The chords below are made of its notes" }
+            HButton {
+                text: "Under a melody"
+                iconName: "mic"
+                enabled: Chords.ready
+                onClicked: { melodies.list = Chords.melodies(); melodies.popup(this, 0, height + 4) }
+                tip: melodies.visible ? "" : "Under a melody\nFinds chords for what another track plays or sings in this section: hum a tune, and accompany it. Ask again for other chords"
+                HMenu {
+                    id: melodies
+                    property var list: []
+                    Instantiator {
+                        model: melodies.list
+                        delegate: HMenuItem { text: modelData.name; onTriggered: Chords.under(modelData.track) }
+                        onObjectAdded: (i, item) => melodies.insertItem(i, item)
+                        onObjectRemoved: (i, item) => melodies.removeItem(item)
+                    }
+                    HMenuItem { visible: melodies.list.length === 0; height: visible ? implicitHeight : 0; enabled: false; text: "Record or write a melody on another track first" }
+                }
+            }
             HButton {
                 text: "Progressions"
                 iconName: "dice"
