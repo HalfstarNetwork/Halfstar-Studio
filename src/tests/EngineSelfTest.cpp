@@ -50,6 +50,7 @@
 #include <QThread>
 #include <array>
 #include <cmath>
+#include <random>
 #include <cstdio>
 #include <set>
 #include <string>
@@ -660,25 +661,67 @@ int runEngineSelfTest() {
             p.clips.push_back(c);
             return t;
         };
+        // As they come, then with their settings anywhere
+        std::mt19937 rng(7);
+        const auto turn = [&](std::vector<float>& params, const auto& infos) { for (size_t i = 0; i < params.size() && i < infos.size(); ++i) params[i] = infos[i].toValue(float(rng() % 101) / 100.f); };
+        for (int round = 0; round < 2; ++round) {
+            for (const InstrumentType type : nativeInstruments()) {
+                Project& p = b.fresh();
+                { auto g = p.lock(); Track& t = melody(p, type, 0); if (round) turn(t.params, instrumentParams(type)); }
+                twice(instrumentName(type));
+            }
+            for (const EffectType type : nativeEffects()) {
+                Project& p = b.fresh();
+                {
+                    auto g = p.lock();
+                    Track& t = melody(p, InstrumentType::Synth, 0);
+                    EffectSlot fx;
+                    fx.uid = p.newId();
+                    fx.type = type;
+                    fx.params = defaultValues(effectParams(fx.type));
+                    if (round) turn(fx.params, effectParams(fx.type));
+                    t.effects.push_back(fx);
+                }
+                twice(effectName(type));
+            }
+        }
+        fprintf(stderr, "     %d instruments and effects\n", tried);
+
+        // Sound cards ask for blocks of any size: what is heard is what is exported
+        QStringList coarse;
+        const auto heard = [&](int block) {
+            AudioEngine::ExportOptions nothing;
+            nothing.part = AudioEngine::ExportOptions::Part::Range;
+            nothing.to = 1;
+            nothing.tailSeconds = 0;
+            QString err;
+            e.exportSong(nothing, nullptr, &err);       // everything forgets what it played
+            e.setPosition(0);
+            e.play();
+            std::vector<float> all, out(size_t(block) * 2);
+            while (all.size() < 2 * 48000) { e.audioCallback(out.data(), block); all.insert(all.end(), out.begin(), out.end()); }
+            e.stop();
+            all.resize(2 * 48000);
+            return all;
+        };
+        const auto anySize = [&](const QString& name) {
+            b.app.notifyChanged(true);
+            const auto one = heard(512);
+            double loud = 1e-3;
+            for (float v : one) loud += double(v) * double(v);
+            for (const int block : { 441, 37 }) {
+                const auto other = heard(block);
+                double off = 0;
+                for (size_t i = 0; i < one.size(); ++i) off += std::pow(double(one[i]) - double(other[i]), 2);
+                if (const double part = std::sqrt(off / loud); part > 0.03) { coarse << QStringLiteral("%1 (%2: %3 %)").arg(name).arg(block).arg(part * 100, 0, 'f', 1); break; }
+            }
+        };
         for (const InstrumentType type : nativeInstruments()) {
             Project& p = b.fresh();
             { auto g = p.lock(); melody(p, type, 0); }
-            twice(instrumentName(type));
+            anySize(instrumentName(type));
         }
-        for (const EffectType type : nativeEffects()) {
-            Project& p = b.fresh();
-            {
-                auto g = p.lock();
-                Track& t = melody(p, InstrumentType::Synth, 0);
-                EffectSlot fx;
-                fx.uid = p.newId();
-                fx.type = type;
-                fx.params = defaultValues(effectParams(fx.type));
-                t.effects.push_back(fx);
-            }
-            twice(effectName(type));
-        }
-        fprintf(stderr, "     %d instruments and effects\n", tried);
+        b.check(coarse.isEmpty(), qPrintable(QStringLiteral("instruments sound the same with any size of block %1").arg(coarse.join(QLatin1String(", ")))));
         b.check(tried > 40 && different.isEmpty(), qPrintable(QStringLiteral("a song that is exported again is the same file %1").arg(different.join(QLatin1String(", ")))));
     }
     // Tracks shared between the cores: the same sound as one after the other, to the last bit
@@ -1282,6 +1325,23 @@ int runEngineSelfTest() {
         b.app.notifyChanged(true);
         QString err;
         b.check(!freeze::track(synth, nullptr, &err) && !err.isEmpty() && p.track(synth)->frozen.isEmpty(), "a plugin with other outputs is not frozen");
+    }
+    // A bus that drives a compressor is louder: the frozen track it ducks is not the same any more
+    {
+        Project& p = b.fresh();
+        const int bass = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Bass")).id;
+        const int kick = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Kick")).id;
+        const int bus = p.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Trigger")).id;
+        p.track(kick)->sends.push_back({ bus, 0.5f });
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Compressor;
+        e.params = defaultValues(effectParams(e.type));
+        e.params[size_t(sidechainParam(e.type))] = 3.f;     // the bus is the third track
+        p.track(bass)->effects.push_back(e);
+        const QString before = freeze::fingerprint(p, bass);
+        p.track(kick)->sends[0].level = 0.9f;
+        b.check(freeze::fingerprint(p, bass) != before, "a frozen track notices what is sent to the bus that ducks it");
     }
     // Drum pads stay frozen when saving moves their sounds into the project
     {
