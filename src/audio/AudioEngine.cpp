@@ -35,6 +35,10 @@ static void maCaptureCallback(ma_device* dev, void*, const void* in, ma_uint32 f
     static_cast<AudioEngine*>(dev->pUserData)->captureCallback(static_cast<const float*>(in), int(frames));
 }
 
+static void maNotification(const ma_device_notification* n) {
+    if (n->type == ma_device_notification_type_stopped) static_cast<AudioEngine*>(n->pDevice->pUserData)->outputStopped();
+}
+
 AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m_project(project) {
     m_sounding.reserve(1024);   // never grows on the audio thread
     m_project.automated.reserve(256);
@@ -47,6 +51,7 @@ AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m
     for (auto& p : m_peaks) { p[0] = 0; p[1] = 0; }
     auto* poll = new QTimer(this);
     connect(poll, &QTimer::timeout, this, &AudioEngine::pollPlugins);
+    connect(poll, &QTimer::timeout, this, &AudioEngine::watchOutput);
     poll->start(30);
 }
 
@@ -120,6 +125,7 @@ bool AudioEngine::start(QString* error) {
     ma_device_id chosenId {};
     const bool haveId = findDevice(wanted, false, &chosenId);
 
+    m_closing = m_outputLost = false;
     m_device = new ma_device;
     ma_device_config cfg = ma_device_config_init(ma_device_type_playback);
     cfg.playback.format = ma_format_f32;
@@ -128,6 +134,7 @@ bool AudioEngine::start(QString* error) {
     cfg.sampleRate = rate;
     cfg.periodSizeInFrames = ma_uint32(m_bufferSize);
     cfg.dataCallback = maPlaybackCallback;
+    cfg.notificationCallback = maNotification;
     cfg.pUserData = this;
     cfg.performanceProfile = ma_performance_profile_low_latency;
     if (ma_device_init(nullptr, &cfg, m_device) == MA_SUCCESS) {
@@ -137,6 +144,7 @@ bool AudioEngine::start(QString* error) {
         m_syncedVersion = 0;
         syncRuntime();
         if (ma_device_start(m_device) == MA_SUCCESS) return true;
+        m_closing = true;
         ma_device_uninit(m_device);
     }
     delete m_device;
@@ -205,10 +213,31 @@ void AudioEngine::prepareOffline(float sampleRate) {
 
 void AudioEngine::shutdown() {
     closeCapture();
+    m_withoutOutput = 0;
     if (!m_device) return;
+    m_closing = true;
     ma_device_uninit(m_device);
     delete m_device;
     m_device = nullptr;
+}
+
+void AudioEngine::outputStopped() { if (!m_closing) m_outputLost = true; }
+
+void AudioEngine::watchOutput() {
+    if (m_exporting) return;
+    if (m_outputLost.exchange(false)) {
+        // What was being recorded is kept, and the song goes on with the card that is there
+        const double at = m_position;
+        const bool played = m_playing && !m_recording;
+        restart();
+        if (m_device && played) { setPosition(at); play(); }
+        m_withoutOutput = m_device ? 0 : 1;
+        emit outputLost(m_device ? m_deviceName : QString());
+    } else if (m_withoutOutput > 0 && ++m_withoutOutput % 100 == 0 && !outputDevices().isEmpty()) {     // every three seconds
+        const int waited = m_withoutOutput;
+        if (restart()) emit outputBack(m_deviceName);
+        else m_withoutOutput = waited;
+    }
 }
 
 QString AudioEngine::recordingsDir() const {
@@ -709,6 +738,8 @@ void AudioEngine::syncRuntime() {
                         for (double at = t.tick; at <= end; at += PPQ / 4) if (at > from && at < to) ticks.insert(at);
                     }
                     for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), warp::secondsAt(c, at - from) });
+                    // Already in time (a track that was recorded while the tempo changed): it stays untouched
+                    if (std::all_of(by.begin(), by.end(), [](const auto& x) { return std::abs(x.out - x.in) < 0.0005; })) { by.clear(); ratio = 1; }
                 }
             }
             clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by), c.voice });

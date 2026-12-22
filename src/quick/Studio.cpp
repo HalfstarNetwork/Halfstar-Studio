@@ -2,6 +2,7 @@
 #include "core/Gestures.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/Exchange.h"
 #include "core/Section.h"
 #include "core/ProjectStore.h"
 #include "ui/SponsorDialog.h"
@@ -82,6 +83,11 @@ Studio::Studio(QObject* parent) : QObject(parent) {
         setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: choose the best one under the Arrangement.").arg(takes)
             : App::get().engine().recordedTracks() > 1 ? QStringLiteral("%1 tracks recorded.").arg(App::get().engine().recordedTracks()) : QStringLiteral("Recording added to the audio track."));
     });
+    connect(&a.engine(), &AudioEngine::outputLost, this, [this](const QString& now) {
+        setStatus(now.isEmpty() ? QStringLiteral("The sound card is gone. The sound comes back when there is one.") : QStringLiteral("The sound card is gone: playing on “%1”. Choose another one in Settings › Audio.").arg(now), 0);
+        emit transportChanged();
+    });
+    connect(&a.engine(), &AudioEngine::outputBack, this, [this](const QString& name) { setStatus(QStringLiteral("Playing on “%1”.").arg(name)); });
     connect(&a.engine(), &AudioEngine::recordingFailed, this, [this](const QString& why) { setStatus(QStringLiteral("The recording could not be written: %1").arg(why), 0); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
     connect(&a, &App::controlRequested, this, [this] { emit panelRequested(QStringLiteral("control")); });
@@ -398,6 +404,7 @@ bool Studio::createProject(const QString& name, const QString& templateId) {
 bool Studio::openProject(const QString& path) {
     if (path == App::get().projectPath()) { emit projectOpened(); return true; }
     if (!maybeSave()) return false;
+    if (const auto* format = exchange::formatOf(path)) { exchange::openWith(format->id, path); emit projectOpened(); return true; }
     return openFile(path);
 }
 
@@ -423,8 +430,9 @@ bool Studio::openFile(const QString& path) {
 }
 
 void Studio::openFileDialog() {
-    const QString f = QFileDialog::getOpenFileName(dialogParent(), QStringLiteral("Open project"), App::projectsDir(),
-                                                   QStringLiteral("Halfstar Studio projects (*.hstudio)"));
+    QStringList filters { QStringLiteral("Halfstar Studio projects (*.hstudio)") };
+    for (const auto& format : Extensions::get().projectFormats) filters << format.filter;
+    const QString f = QFileDialog::getOpenFileName(dialogParent(), QStringLiteral("Open project"), App::projectsDir(), filters.join(QStringLiteral(";;")));
     if (!f.isEmpty()) openProject(f);
 }
 

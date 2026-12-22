@@ -84,6 +84,18 @@ struct NoteFileFormat {
     std::function<bool(const QString& path, const std::vector<NoteTrack>& tracks, double bpm, QString* error)> write;
 };
 
+// A project of another studio, opened and written by a plugin (core/Exchange.h). notes: what could not
+// be taken over, one plain sentence each, shown to the user
+namespace exchange { struct Song; }
+struct ProjectFormat {
+    QString id;         // "flp"
+    QString name;       // "an FL Studio project"
+    QString filter;     // "FL Studio projects (*.flp)"
+    QString extension;  // "flp"
+    std::function<bool(const QString& path, Project& p, QStringList* notes, QString* error)> read;
+    std::function<bool(const QString& path, const exchange::Song& song, QStringList* notes, QString* error)> write;
+};
+
 // Compressed audio export (MP3...)
 struct AudioEncoder {
     QString id;         // "mp3"
@@ -143,6 +155,7 @@ public:
     QList<PatternGenerator> generators;
     QList<Groove> grooves;
     QList<NoteFileFormat> noteFormats;
+    QList<ProjectFormat> projectFormats;
     QList<AudioEncoder> encoders;
     QList<ProjectTemplate> templates;
     QList<SettingsPageSpec> settingsPages;

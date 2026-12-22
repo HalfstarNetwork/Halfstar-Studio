@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Singer: a voice higher or lower with the same singer, or another singer on the same notes, live; two more voices at an interval, a robot, a whisper
 - Resonator: strings, tubes or metal bars that ring with any sound, tuned to a chord in the key of the song
 - An effect with a key and a scale takes those of the song when it is added, whoever made it
+- FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
+- ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
+- What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
 - Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
 - Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 - Punch in and out (right-click the Record button › *Record only the loop section*): the song starts one, two or four bars before, only the loop section is recorded, in place of what the track had there, and everything stops by itself. What was sung before and after stays under the edges of the clip
@@ -145,6 +148,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A damaged project, with notes or section names cut short, closed the application when it was opened
 - Sessions: when one was closed, the others could take it for a lost connection and try to come back
 - Restoring a version asks what to do with unsaved changes
+- A sound card that is unplugged is replaced by the one that is there, and the song goes on; without any, the sound comes back when there is one. What was being recorded is kept
 - Settings: no scroll bar over the list of pages
 - Uninstalling left the program on the disk; it now removes all of it, and never the other files of the folder that was chosen
 - Installer: a folder that holds other files gets a folder of its own for Halfstar Studio
