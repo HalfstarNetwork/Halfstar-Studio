@@ -7,5 +7,6 @@ int runKeyChangeSelfTest();     // a song in another key
 int runIdeaSelfTest();          // a few bars in another song
 int runChopSelfTest();          // a syllable that becomes an instrument
 int runChoirSelfTest();         // a voice that sings along with itself
+int runEarSelfTest();           // the form of a finished song
 int runTransitionSelfTest();    // what leads to the next part, another one
 }
