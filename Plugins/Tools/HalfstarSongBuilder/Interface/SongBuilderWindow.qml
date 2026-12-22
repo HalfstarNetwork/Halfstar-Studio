@@ -167,10 +167,10 @@ HDialog {
         Text { text: "Before a chorus or a drop"; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
         HComboBox {
             implicitWidth: 230
-            model: ["Everything goes on", "The drums stop for a beat", "Drums and bass stop for a bar"]
+            model: ["Everything goes on", "The drums stop for a beat", "Drums and bass stop for a bar", "A drum fill leads to it"]
             currentIndex: dlg.controller ? dlg.controller.breath : 1
             onActivated: (i) => dlg.controller.breath = i
-            tip: "Breath\nA short silence makes what comes after it land harder"
+            tip: "Before a chorus or a drop\nA short silence, or a snare that plays faster and faster, makes what comes after it land harder"
         }
         Item { Layout.fillWidth: true }
         HCheckBox {

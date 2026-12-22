@@ -52,7 +52,9 @@ std::vector<int> cellsFor(const std::vector<Row>& rows, const Section& section);
 // Is there something in the Arrangement besides the loop section? It would be lost
 bool hasMore(const Project& p);
 
-enum class Breath { None, Beat, Bar };
+// What leads to a chorus or a drop: nothing, the drums that stop for a beat, drums and bass for a bar, or a
+// snare that plays faster and faster
+enum class Breath { None, Beat, Bar, Fill };
 struct Options {
     Breath breath = Breath::Beat;
     bool after = false;         // after what is in the Arrangement, instead of in its place
