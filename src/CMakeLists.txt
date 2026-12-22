@@ -52,6 +52,7 @@ set(HALFSTAR_SOURCES
     core/Keymap.cpp
     core/Sampling.cpp
     core/Bounce.cpp
+    core/OwnInstruments.cpp
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
