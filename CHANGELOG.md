@@ -131,6 +131,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A damaged project, with notes or section names cut short, closed the application when it was opened
 - Sessions: when one was closed, the others could take it for a lost connection and try to come back
 - Restoring a version asks what to do with unsaved changes
+- A sound card that is unplugged is replaced by the one that is there, and the song goes on; without any, the sound comes back when there is one. What was being recorded is kept
 - Settings: no scroll bar over the list of pages
 - Uninstalling left the program on the disk; it now removes all of it, and never the other files of the folder that was chosen
 - Installer: a folder that holds other files gets a folder of its own for Halfstar Studio
