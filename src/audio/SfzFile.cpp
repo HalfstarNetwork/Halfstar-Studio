@@ -13,6 +13,7 @@
 #include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 
 namespace halfstar::soundbank::sfz {
@@ -327,9 +328,14 @@ QStringList files(const QString& path) {
     Text t;
     if (!readText(path, t, nullptr)) return {};
     const QString folder = QFileInfo(path).absolutePath();
-    std::set<QString> all(t.included.begin(), t.included.end());
-    for (const Opcodes& o : t.regions) if (const QString file = existing(samplePath(o, folder)); !file.isEmpty()) all.insert(file);
-    return QStringList(all.begin(), all.end());
+    // Once each, also where "Kick.wav" and "KICK.WAV" are the same file
+    std::map<QString, QString> all;
+    const auto add = [&](const QString& file) { all.try_emplace(QFileInfo(file).canonicalFilePath(), file); };
+    for (const QString& file : t.included) add(file);
+    for (const Opcodes& o : t.regions) if (const QString file = existing(samplePath(o, folder)); !file.isEmpty()) add(file);
+    QStringList out;
+    for (const auto& [place, file] : all) out << file;
+    return out;
 }
 
 } // namespace halfstar::soundbank::sfz
