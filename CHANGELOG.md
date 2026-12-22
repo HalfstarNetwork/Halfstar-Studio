@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- Pressure of the keys (aftertouch): press harder to turn a macro or any setting, learned as a knob is; plugins from elsewhere receive it too
 - Recordings cut and joined (Arrangement): *Remove the silences* leaves one clip per phrase; *Crossfade* (Shift+X) melts clips that touch or overlap; *Join* (Shift+J) makes one clip of several, recordings or notes
 - Tracks for other songs (right-click a track › *Save track for other songs*): the instrument, its sounds, note effects, effects, LFOs, layers and the buses it is sent to, one click away in *Add track › My tracks*
 - Several mixes of a song (*Try another mix*, in the Mixer): keep the one you have, change what you like in a copy, and go from one to the other while the song plays. Volumes, pans, mutes, sends and effects, plugins included

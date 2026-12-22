@@ -236,6 +236,28 @@ int runModulationSelfTest() {
         check(saved.midiLinks.size() == 1 && MidiLinks::describe(saved, id) == QStringLiteral("CC 21, channel 1"), "controllers are saved");
         midi.forget(id);
         check(p.midiLinks.empty(), "and forgotten");
+        // The pressure of the keys moves a setting up, and lets go of it
+        const QString macro = QStringLiteral("macro/0/0");
+        for (const QString& id : { id, macro }) {
+            { auto g = p.lock(); p.track(track)->volume = 0.6f; }
+            const ParamRef ref = resolveParam(p, id);
+            if (!ref.valid()) { check(false, "a setting to press"); continue; }
+            const float rest = *ref.value, from = ref.norm();
+            a.commit(QStringLiteral("test"));
+            midi.learn(id);
+            midi.pressure(0, 12);
+            check(!midi.learning().isEmpty(), "a light touch is not learned");
+            midi.pressure(0, 80);
+            check(midi.learning().isEmpty() && *ref.value == rest && MidiLinks::describe(p, id).startsWith(QStringLiteral("Pressure")), "the pressure of the keys is learned");
+            midi.pressure(0, 0);
+            midi.pressure(0, 64);
+            check(close(ref.norm(), from + (1 - from) * 64 / 127.f), "it moves the setting up from where it rests");
+            midi.pressure(0, 127);
+            check(close(ref.norm(), 1), "to the end");
+            midi.pressure(0, 0);
+            check(*ref.value == rest, "and gives it back");
+            midi.forget(id);
+        }
         // A pad launches a clip, and is not played
         int clip;
         { auto g = p.lock(); clip = p.addNoteClip(p.tracks.front().id, 0, TICKS_PER_BAR).id; }

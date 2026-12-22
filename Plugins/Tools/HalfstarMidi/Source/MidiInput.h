@@ -24,6 +24,7 @@ public:
     // On the main thread
     void controller(int channel, int number, int value);
     void bend(float amount);    // -1..1
+    void pressure(int channel, int value);      // 0..127
 
 signals:
     void portChanged(const QString& name);
@@ -38,10 +39,12 @@ private:
     QString m_port;
     bool m_record = false;
     // Notes that sound, on the track they were started on (another one may be selected meanwhile)
-    struct Held { int key; double startTick; float vel; int track; bool recorded; bool down; };
+    struct Held { int key; double startTick; float vel; int track; bool recorded; bool down; int pressure = 0; };
     std::vector<Held> m_held;
     bool m_pedal = false;       // sustain: notes last until it goes up
     void release(const Held& h);
+    int m_pressure = 0;         // of the keys that are held down
+    void press(int channel, int value);
 };
 
 } // namespace halfstar

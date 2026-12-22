@@ -256,6 +256,8 @@ struct MidiLink {
     int control = 0;                // number of the controller (CC); NOTE + key: a key or a pad
     QString param;                  // a setting, or what a pad launches (see core/Live.h)
     static constexpr int NOTE = 128;
+    static constexpr int PRESSURE = 256;    // how hard the keys are held down (aftertouch)
+    bool isNote() const { return control >= NOTE && control < PRESSURE; }
 };
 
 enum class ScaleType { None = 0, Minor, Major, HarmonicMinor, Phrygian, Dorian, MinorPentatonic, Count };

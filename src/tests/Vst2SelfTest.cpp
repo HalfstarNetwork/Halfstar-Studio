@@ -149,7 +149,7 @@ int runVst2SelfTest(const QStringList& others) {
         play({});
         check(peak(l) == 0.f, "all the notes are stopped");
         check(p->outputs() == QStringList { QStringLiteral("Ring") }, "the names of its other outputs");
-        check(p->controllerParameter(129) >= 0 && p->controllerParameter(1) >= 0 && p->controllerParameter(7) < 0, "the wheels of a keyboard");
+        check(p->controllerParameter(129) >= 0 && p->controllerParameter(1) >= 0 && p->controllerParameter(128) >= 0 && p->controllerParameter(7) < 0, "the wheels of a keyboard, and its pressure");
         p->setParameter(p->controllerParameter(129), 1.0);
         play({});
         p->setParameter(0, 0.9);

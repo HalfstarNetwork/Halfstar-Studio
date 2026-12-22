@@ -93,6 +93,7 @@ public:
     // unless the plugin does something else with it
     void setLiveBend(int trackId, float semitones) { m_wheelTrack = trackId; m_wheelBend = semitones; }
     void setLiveModulation(int trackId, float amount) { m_wheelTrack = trackId; m_wheelModulation = amount; }
+    void setLivePressure(int trackId, float amount) { m_wheelTrack = trackId; m_wheelPressure = amount; }     // for plugins that know what to do with it
     // What was just played live on a track, even without recording: the last take, up to a
     // silence of a few seconds. Notes start at tick 0; empty if nothing was played.
     std::vector<Note> capturedNotes(int trackId) const;
@@ -122,7 +123,7 @@ public:
     static void warmUp(PluginInstance& plugin, const std::vector<float>& params, const std::vector<ParamInfo>& infos);
     static constexpr int kMeterParamId = 9000; // kit::kMeterParamId
     static constexpr int kBendParamId = 9001;  // kit::kBendParamId
-    static constexpr int kModulationWheel = 1, kPitchWheel = 129;  // controllers, as VST3 numbers them
+    static constexpr int kModulationWheel = 1, kPressure = 128, kPitchWheel = 129;  // controllers, as VST3 numbers them
     // Plugins (main thread)
     PluginInstance* trackPlugin(int trackId);
     PluginInstance* effectPlugin(int uid);
@@ -243,13 +244,13 @@ private:
         NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;
         int latency = 0;           // samples
-        float sentBend = 0.f, sentModulation = 0.f;
+        float sentBend = 0.f, sentModulation = 0.f, sentPressure = 0.f;
     };
     bool plays(int id, const InstrumentRT& rt, int track) const;
     void sendNote(int track, const NoteEvent& e);      // to its instrument and to its layers
     void applyBend(InstrumentRT& rt, const Track& t);
     std::atomic<int> m_wheelTrack { 0 };
-    std::atomic<float> m_wheelBend { 0.f }, m_wheelModulation { 0.f };
+    std::atomic<float> m_wheelBend { 0.f }, m_wheelModulation { 0.f }, m_wheelPressure { 0.f };
     double m_vibrato = 0;          // place in the vibrato, 0..1
     struct EffectRT {
         EffectType type = EffectType::EQ;
