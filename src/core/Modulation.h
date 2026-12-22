@@ -48,6 +48,6 @@ void copyLinks(Project& p, const QString& from, const QString& to);
 // --- While the song plays, called by automation::apply() ---
 // entry(param): place of the parameter in Project::automated, added when needed; -1 when it is gone
 using Entry = std::function<int(const QString&)>;
-void apply(Project& p, double tick, const Entry& entry);
+void apply(Project& p, const Entry& entry);
 
 } // namespace halfstar::modulation

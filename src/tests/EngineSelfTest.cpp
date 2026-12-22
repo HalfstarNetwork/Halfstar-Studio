@@ -1326,6 +1326,75 @@ int runEngineSelfTest() {
         QString err;
         b.check(!freeze::track(synth, nullptr, &err) && !err.isEmpty() && p.track(synth)->frozen.isEmpty(), "a plugin with other outputs is not frozen");
     }
+    // Automation waits for the sound it changes, when a plugin needs time: on the track itself, on
+    // another one, and when the loop comes back
+    {
+        const auto heard = [&](int where, bool looped) {
+            Project& p = b.fresh();
+            const QString file = b.sound(QStringLiteral("steady.wav"), 4 * 96000, [](int i) { return 0.5f * std::sin(float(i) * 0.05f); });
+            const int steady = b.audioTrack(p, QStringLiteral("Steady"), file, 2), other = b.bus(p, QStringLiteral("Other"));
+            EffectSlot e;
+            e.uid = p.newId();
+            for (const EffectType type : nativeEffects()) if (effectName(type) == QStringLiteral("Singer")) e.type = type;     // two hundredths of a second and more
+            e.params = defaultValues(effectParams(e.type));
+            for (size_t i = 0; i < e.params.size(); ++i) if (effectParams(e.type)[i].name == QStringLiteral("Mix")) e.params[i] = 0;
+            if (where) p.track(where == 1 ? steady : other)->effects.push_back(e);
+            Clip c;
+            c.id = p.newId();
+            c.type = ClipType::Automation;
+            c.track = steady;
+            c.paramId = QStringLiteral("tr/%1/vol").arg(steady);
+            c.length = TICKS_PER_BAR;
+            c.points = { { 0, 0.f, 0, true }, { 96, Bench::unity(), 0, true }, { 288, 0.f, 0, true } };
+            p.clips.push_back(c);
+            p.loopEnd = TICKS_PER_BAR;
+            b.app.notifyChanged(true);
+            std::vector<float> L, R;
+            if (looped) {
+                b.start();
+                const Stereo all = b.listen(3 * 96000);
+                b.app.engine().stop();
+                return std::vector<float>(all.begin(), all.end());
+            }
+            AudioEngine::ExportOptions o;
+            o.part = AudioEngine::ExportOptions::Part::Section;
+            o.bits = 32;
+            o.tailSeconds = 0.1;
+            o.wavPath = b.dir.filePath(QStringLiteral("late.wav"));
+            QString err;
+            b.app.engine().exportSong(o, nullptr, &err);
+            QFile f(o.wavPath);
+            f.open(QIODevice::ReadOnly);
+            const QByteArray raw = f.readAll().mid(44);
+            std::vector<float> out(size_t(raw.size()) / sizeof(float));
+            std::memcpy(out.data(), raw.constData(), out.size() * sizeof(float));
+            for (size_t i = 0; i * 2 < out.size(); ++i) out[i] = out[i * 2];
+            out.resize(out.size() / 2);
+            return out;
+        };
+        // Where it is heard, a few samples more or less: the gains slide within a block
+        const auto places = [](const std::vector<float>& x) {
+            std::vector<int> at;
+            bool loud = false;
+            for (size_t i = 0; i + 256 < x.size(); i += 32) {
+                float m = 0;
+                for (size_t k = i; k < i + 256; ++k) m = std::max(m, std::abs(x[k]));
+                if (loud != (m > 0.25f)) { loud = !loud; at.push_back(int(i)); }
+            }
+            return at;
+        };
+        const auto same = [](const std::vector<int>& a, const std::vector<int>& b, int shift) {
+            if (a.size() != b.size() || a.size() < 2) return false;
+            for (size_t i = 0; i < a.size(); ++i) if (std::abs(a[i] + shift - b[i]) > 300) return false;
+            return true;
+        };
+        const auto alone = places(heard(0, false)), itself = places(heard(1, false)), beside = places(heard(2, false));
+        fprintf(stderr, "     from %d to %d, %d to %d, %d to %d\n", alone.empty() ? 0 : alone[0], alone.empty() ? 0 : alone.back(), itself.empty() ? 0 : itself[0], itself.empty() ? 0 : itself.back(), beside.empty() ? 0 : beside[0], beside.empty() ? 0 : beside.back());
+        b.check(same(alone, itself, 0) && same(alone, beside, 0), "automation waits for the sound of a plugin that needs time");
+        const auto live = places(heard(0, true)), lateLive = places(heard(1, true));
+        const int wait = live.empty() || lateLive.empty() ? 0 : lateLive[0] - live[0];
+        b.check(wait > 900 && live.size() == 6 && same(live, lateLive, wait), "each time the loop comes back");
+    }
     // A bus that drives a compressor is louder: the frozen track it ducks is not the same any more
     {
         Project& p = b.fresh();
