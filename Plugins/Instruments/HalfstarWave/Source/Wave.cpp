@@ -91,7 +91,9 @@ public:
         for (auto& v : m_voices) v = {};
         m_held.clear();
         m_held.reserve(128);
-        m_beats = 0;
+        m_beats = m_time = 0;
+        m_block = -1;
+        m_count = 0;
         m_rng = {};
     }
 
