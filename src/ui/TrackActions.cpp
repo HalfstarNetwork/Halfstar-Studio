@@ -29,6 +29,7 @@
 #include <QLineEdit>
 #include <QMap>
 #include <QMenu>
+#include <QProgressDialog>
 #include <QMessageBox>
 #include <QRegularExpression>
 #include <QUrl>
@@ -432,8 +433,20 @@ void freezeTrack(int trackId) {
 void sampleInstrument(int trackId, bool detailed) {
     const QString name = trackName(trackId);
     QString error, file;
-    render(QStringLiteral("Sampling %1").arg(name), [&](const auto& progress) { file = own::sample(trackId, detailed ? own::detailed() : own::light(), progress, &error); return !file.isEmpty(); });
+    // It can take a minute with a heavy plugin: it says how far it is, and can be given up
+    QProgressDialog dialog(QStringLiteral("Recording the notes of %1…").arg(name), QStringLiteral("Cancel"), 0, 100, QApplication::activeWindow());
+    dialog.setWindowTitle(QStringLiteral("Sample this instrument"));
+    dialog.setWindowModality(Qt::ApplicationModal);
+    dialog.setMinimumDuration(600);
+    file = own::sample(trackId, detailed ? own::detailed() : own::light(), [&](double done) {
+        dialog.setValue(std::min(99, int(done * 100)));
+        QCoreApplication::processEvents();
+        return !dialog.wasCanceled();
+    }, &error);
+    const bool cancelled = dialog.wasCanceled();
+    dialog.reset();
     auto& a = App::get();
+    if (cancelled && file.isEmpty()) { emit a.statusMessage(QStringLiteral("%1 was not sampled: nothing was kept.").arg(name)); return; }
     if (file.isEmpty()) { emit a.statusMessage(QStringLiteral("%1 could not be sampled. %2").arg(name, error)); return; }
     {
         auto g = a.project().lock();
