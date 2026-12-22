@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rooms",
+    "name": "Ghostly tunnel",
+    "values": {
+        "Place": 6.0,
+        "Size": 1.0,
+        "Decay": 1.0,
+        "Distance": 0.9,
+        "Brightness": 0.35,
+        "Pre-delay": 40.0,
+        "Low cut": 250.0,
+        "High cut": 6000.0,
+        "Width": 1.0,
+        "Duck": 0.5,
+        "Mix": 0.45
+    }
+}

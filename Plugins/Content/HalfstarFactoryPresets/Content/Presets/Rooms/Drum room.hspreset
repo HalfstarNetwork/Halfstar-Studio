@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rooms",
+    "name": "Drum room",
+    "values": {
+        "Place": 3.0,
+        "Size": 1.0,
+        "Decay": 1.0,
+        "Distance": 0.35,
+        "Brightness": 0.55,
+        "Pre-delay": 0.0,
+        "Low cut": 60.0,
+        "High cut": 14000.0,
+        "Width": 1.0,
+        "Duck": 0.0,
+        "Mix": 0.3
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rooms",
+    "name": "Cathedral pad",
+    "values": {
+        "Place": 8.0,
+        "Size": 1.2,
+        "Decay": 1.2,
+        "Distance": 0.9,
+        "Brightness": 0.45,
+        "Pre-delay": 20.0,
+        "Low cut": 180.0,
+        "High cut": 14000.0,
+        "Width": 1.0,
+        "Duck": 0.0,
+        "Mix": 0.5
+    }
+}

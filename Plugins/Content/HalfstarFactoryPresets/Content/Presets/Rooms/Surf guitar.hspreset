@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rooms",
+    "name": "Surf guitar",
+    "values": {
+        "Place": 10.0,
+        "Size": 1.0,
+        "Decay": 1.0,
+        "Distance": 0.5,
+        "Brightness": 0.6,
+        "Pre-delay": 0.0,
+        "Low cut": 150.0,
+        "High cut": 7000.0,
+        "Width": 1.0,
+        "Duck": 0.0,
+        "Mix": 0.35
+    }
+}

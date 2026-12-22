@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rooms",
+    "name": "Piano hall",
+    "values": {
+        "Place": 7.0,
+        "Size": 1.0,
+        "Decay": 1.0,
+        "Distance": 0.6,
+        "Brightness": 0.5,
+        "Pre-delay": 15.0,
+        "Low cut": 100.0,
+        "High cut": 11000.0,
+        "Width": 1.0,
+        "Duck": 0.0,
+        "Mix": 0.28
+    }
+}
