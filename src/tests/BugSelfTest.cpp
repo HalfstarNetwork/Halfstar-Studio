@@ -5,6 +5,7 @@
 #include "core/ProjectStore.h"
 #include "ui/TrackActions.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -195,6 +196,26 @@ void exports(Bench& b) {
     b.check(s && level(s->left, BAR * 3 / 4, BAR * 7 / 8) > 0.24f && s->frames() >= BAR, "playing or stopping during an export does not cut the file");
 }
 
+void soundCard(Bench& b) {
+    Project& p = b.fresh();
+    p.addNoteClip(p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("A")).id, 0, TICKS_PER_BAR);
+    b.app.notifyChanged(true);
+    if (!b.engine.start()) return;      // a computer without sound
+    b.engine.play();
+    int lost = 0;
+    const auto heard = QObject::connect(&b.engine, &AudioEngine::outputLost, [&](const QString& now) { lost += !now.isEmpty(); });
+    b.engine.outputStopped();
+    QElapsedTimer t;
+    for (t.start(); !lost && t.elapsed() < 5000;) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    b.check(lost == 1 && b.engine.isRunning() && b.engine.isPlaying(), "a sound card that is unplugged is replaced by another one, and the song goes on");
+    for (t.start(); t.elapsed() < 300;) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    b.engine.stop();
+    b.engine.shutdown();
+    for (t.start(); t.elapsed() < 300;) QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+    b.check(lost == 1 && !b.engine.isRunning(), "one that is closed on purpose is not taken for one that is gone");
+    QObject::disconnect(heard);
+}
+
 void plugins(Bench& b) {
     // One of ours stands for a plugin from elsewhere
     const QString path = PluginManager::instance().nativeBundle(QStringLiteral("effect:Utility"));
@@ -314,6 +335,7 @@ int runBugSelfTest() {
     Bench b;
     notes(b);
     exports(b);
+    soundCard(b);
     plugins(b);
     projects(b);
     b.app.newProject(QString());
