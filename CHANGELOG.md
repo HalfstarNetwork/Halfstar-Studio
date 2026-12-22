@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- Layers: several instruments on the notes of one track (*Layer*, in the instrument tab, or right-click a track › *Layers*). The notes are written once; each layer is a track with its own mix, effects and note effects, and can take its own copy of the notes
 - Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
 - Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 - Punch in and out (right-click the Record button › *Record only the loop section*): the song starts one, two or four bars before, only the loop section is recorded, in place of what the track had there, and everything stops by itself. What was sung before and after stays under the edges of the clip

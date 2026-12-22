@@ -456,11 +456,11 @@ the clip stay as they were written.
 
 - [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept
 
-## Chapter 4 — Layers (taken by `feat/layers`)
+## Chapter 4 — Layers
 
-- [ ] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
-- [ ] *Add a layer* in the instrument tab; splits of the keyboard with Key range
-- [ ] Heard live, in exports, in the Live tab, and when the first track is frozen
+- [x] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
+- [x] *Layer* in the instrument tab and in the menu of a track; splits of the keyboard with Key range
+- [x] Heard live, in exports, in the Live tab, and when the first track is frozen; FL Studio and Live projects get the notes
 
 ## Chapter 5 — Mixes to compare (taken by `feat/layers`)
 
