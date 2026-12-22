@@ -10,6 +10,7 @@
 #include "core/NoteEffects.h"
 #include "Routing.h"
 #include "Scope.h"
+#include "Tape.h"
 #include "Workers.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
@@ -83,14 +84,16 @@ public:
     Click click() const;
     void setClickFromSettings();
 
-    // Recording onto audio tracks, several at once: each from its own input (Track::input).
+    // Recording onto audio tracks, several at once: each from its own input (Track::input), or from
+    // what the studio plays itself (Track::source). Such a track is not heard while it is recorded.
     // Without a track, one is made for the recording
     void setRecordArmed(bool on, int trackId);
     // Punch in and out (setting recording/punch): the song starts a few bars before the loop section,
     // only the section is recorded, and playing can stop when this is true
     bool punchOver() const { return m_punchOver; }
     bool recordOn(int trackId, bool on);    // one more track, or one less. false: not while recording
-    void refreshInputs() { if (m_recordArmed && !m_recording) setTakings(recordTracks()); }     // a track has another input
+    void refreshInputs();                   // a track has another input
+    bool canRecord() const;                 // there is a microphone, or none is needed
     bool isRecordedOn(int trackId) const;   // when recording is armed
     std::vector<int> recordTracks() const;
     int recordedTracks() const { return int(m_takings.size()); }
@@ -503,15 +506,20 @@ private:
     std::atomic<bool> m_punchOver { false };
     // What a track hears of the sound card. The list changes under the lock of the project and m_recMutex
     struct Taking {
-        int track = 0, input = 0;           // see Track::input
-        std::vector<float> l, r;
+        int track = 0, input = 0, source = 0;       // see Track::input and Track::source
+        Tape l, r;
         LiveInput live;
     };
     std::vector<std::unique_ptr<Taking>> m_takings;
     std::atomic<int> m_inputChannels { 0 };
     void setTakings(std::vector<int> tracks);
     int finishTaking(Taking& taking, const QString& name);      // the clip, 0 if there is none
+    bool needsMicrophone() const;
+    void takeFrom(int source, const float* L, const float* R, int n);   // writes this on the tracks that are recorded from there
+    int lateness(const Taking& taking) const;       // samples from where a sound is in the song to where it is in the recording
+    bool isTaping(int trackId) const;               // records the studio, now
     std::atomic<bool> m_recording { false };
+    bool m_taping = false;                  // this block is recorded, from its first sample
     double m_recordStartTick = 0;
     int m_recordFrom = 0, m_recordTo = 0;   // loop section when it began
     std::atomic<int> m_recordWraps { 0 };

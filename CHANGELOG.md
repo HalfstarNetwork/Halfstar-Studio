@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - *Finish the song* (Mixer): the whole song is listened to, and its Master gets an EQ and a limiter set for streaming, for a loud song or for a club. Low and high notes come nearer to what finished songs share, or to the tone of a song you like. It says what it did in plain words, never crushes a song to make it louder, and one undo gives the master back
+- *Sound › Make a vocal chop…*, on an audio clip: the syllables that hold a note are found, and the one you choose becomes an instrument in tune, that sings a melody over the chords of the song
+- Takes: the passes of a recording made over a loop are shown one above the other, under the Arrangement. Drag across the best of each: the joints melt into one another. A take can also go on a track of its own, to double a voice
 - *Amount*, on every effect, VST included: a little of it, or all of it, with automation, LFO and macros; and *On*: the effect works on everything, only the middle, the sides, the low or the high notes. What goes beside an effect waits for it, to the sample
 - Getting around a big song: go to the next or the previous part, loop the selected clips (Ctrl+L), zoom on them and back (Alt+Z), delete clips and close the gap (Ctrl+Delete), one track alone in solo (Ctrl+click), and every track heard again (Ctrl+Shift+M)
 - Sixteen more effects show what they do, above their knobs: the wave before and after a distortion, the echoes of a delay and the tail of a reverb over the beats, the volume that the Pump, the Gate and the Tremolo move. It is measured on the effect itself, and a plugin gets it with one line in its descriptor
@@ -17,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus, or lead to it with a fill
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Record the studio itself: *Record what it plays, live*, on a track or on the Master, keeps as sound what you do with the knobs while the song plays. *Record from*, on an audio track, has the other tracks and the song too
 - Machines: a track can play a synth or a drum machine plugged into the computer instead of its instrument (*Machine*, on the page of the instrument, or *Played by* in the menu of the track), on any of its sixteen channels, in time with what is heard, with its note effects, its timing and the wheels of your keyboard
 - Metronome (right-click its button): beep, wood or tick, its volume, clicks between the beats, only while recording, and one or two bars counted before a recording
 - Pan and tuning of each note (*Pan* and *Fine*, in the graph of the Sequencer and in the lane of the Piano roll), with the sampler, the drum pads, SoundFonts, the Halfstar instruments, and the plugins that know them
@@ -193,6 +196,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The metronome no longer goes through the effects of the master, nor counts in the loudness of the song
+- Two recordings made in the same second no longer have the same file
 - Automation and LFOs of faders and effects came too early, up to some hundredths of a second, when a plugin of the track needs time to work
 - Wave (free LFOs), Drum (cymbals), Macro (FM) and Saturation (crusher) did not sound quite the same from one export to the next
 - Wave, Granular and Keys: their random part depended on the buffer of the sound card, and an export differed from what was heard

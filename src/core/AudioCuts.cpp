@@ -117,7 +117,7 @@ int crossfade(Project& p, const clips::Ids& ids, const std::map<int, int>& sound
             // Each gives half of it, or the other one gives more
             const int wanted = SHORT - (endA - b.start);
             const auto length = soundLengths.find(a.id);
-            const int right = length == soundLengths.end() ? 0 : std::max(0, length->second - a.offset - a.length), left = std::min(b.offset, b.start);
+            const int right = length == soundLengths.end() ? 0 : std::max(0, length->second - a.offset - a.length), left = std::max(0, std::min(b.offset, b.start));
             int give = std::min(left, wanted / 2);
             const int take = std::min(right, wanted - give);
             give = std::min(left, wanted - take);

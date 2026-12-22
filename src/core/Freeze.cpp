@@ -42,7 +42,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     // What is only shown, and the mix: it is applied after the recording. The mix of the tracks that
     // drive a sidechain counts
     const bool root = seen.size() == 1;
-    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded", "input", "written" };
+    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded", "input", "source", "written" };
     if (root) leftOut << "delay";      // of those that drive a sidechain, it is heard
     if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
     for (const QString& k : leftOut) own.remove(k);

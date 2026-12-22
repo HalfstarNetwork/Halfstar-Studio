@@ -271,6 +271,7 @@ void Project::removeTrack(int id) {
     for (auto& t : tracks) {
         if (t.output == id) t.output = out;
         if (t.notesFrom == id) t.notesFrom = 0;
+        if (t.source == id) t.source = 0;
         t.sends.erase(std::remove_if(t.sends.begin(), t.sends.end(), [id](const Send& s) { return s.target == id; }), t.sends.end());
     }
     for (Mix& m : mixes) {
@@ -856,6 +857,7 @@ QJsonObject Project::write(const QString& baseDir) const {
             }
         }
         if (t.input) j["input"] = t.input;
+        if (t.source) j["source"] = t.source;
         if (!t.frozen.isEmpty()) { j["frozen"] = relPath(t.frozen, baseDir); j["frozenKey"] = t.frozenKey; }
         if (!t.automation.isEmpty()) j["automation"] = QJsonArray::fromStringList(t.automation);
         trs.append(j);
@@ -1059,6 +1061,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             t.frozen = absPath(j["frozen"].toString(), baseDir);
             t.frozenKey = j["frozenKey"].toString();
             t.input = std::clamp(j["input"].toInt(), -63, 64);
+            t.source = std::max(j["source"].toInt(), Track::THE_MASTER);
             for (auto a : j["automation"].toArray()) t.automation << a.toString();
             tracks.push_back(t);
         }

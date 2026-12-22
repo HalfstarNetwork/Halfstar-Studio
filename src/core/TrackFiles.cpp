@@ -122,6 +122,7 @@ int add(Project& p, const Project& from, Moved* moved) {
         for (Send& s : t.sends) s.target = now(s.target);
         std::erase_if(t.sends, [](const Send& s) { return !s.target; });
         t.notesFrom = now(t.notesFrom);
+        if (t.source > 0) t.source = now(t.source);
         t.outputOf = now(t.outputOf);
         // A sidechain is the number of a track
         for (EffectSlot& e : t.effects) {

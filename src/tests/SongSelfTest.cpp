@@ -251,6 +251,7 @@ int runSongSelfTest() {
     failures += runVariationSelfTest();
     failures += runKeyChangeSelfTest();
     failures += runIdeaSelfTest();
+    failures += runChopSelfTest();
     fprintf(stderr, failures ? "%d failed\n" : "All good\n", failures);
     return failures;
 }

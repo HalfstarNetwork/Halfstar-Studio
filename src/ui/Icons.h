@@ -17,7 +17,8 @@ enum class Id {
     Headphones, Mic, Crossfade,
     Repeat, Vinyl,
     Amp, Vocoder, Clip, Ride, Drum, Echo, Shimmer, Double, Shift, Room,
-    Rotor, Fork, Trim, Denoise, DynEq, ParEq, Smooth, Needle, Drawbars, Grains
+    Rotor, Fork, Trim, Denoise, DynEq, ParEq, Smooth, Needle, Drawbars, Grains,
+    Takes
 };
 
 // Two-state icon (normal / active) matching the current theme

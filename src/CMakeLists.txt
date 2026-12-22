@@ -44,6 +44,7 @@ set(HALFSTAR_SOURCES
     tests/VariationSelfTest.cpp
     tests/KeyChangeSelfTest.cpp
     tests/IdeaSelfTest.cpp
+    tests/ChopSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp
@@ -64,6 +65,7 @@ set(HALFSTAR_SOURCES
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp
+    quick/TakesItem.cpp
     quick/PluginSettings.cpp
     tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
