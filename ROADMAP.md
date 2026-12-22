@@ -80,6 +80,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The song goes on while something is loaded
 - [x] Loops prepared on all the cores, a window that draws two to three times faster
 
+## Chapter 11 — What is heard is what is exported
+
+- [x] Random songs are compared to the last bit: exported twice, on one core or several, saved and opened, frozen
+- [x] Every instrument and effect with its settings anywhere: an export is always the same file
+- [x] Instruments that play the same whatever the sound card asks for
+- [x] Automation, LFOs and written gestures in time with the sound, when a plugin needs time
+- [ ] The same for a compressor driven by a track whose plugins need time: it ducks a little late
+
 ## Later
 
 - [x] FLAC export (`feat/modulation`)
@@ -262,10 +270,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Echoes and tails over the beats, left and right: delays, reverbs, doubler
 - [x] The volume over the beats: pump, gate, tremolo
 
-## Chapter 22 — A little of it, and only there (taken by `feat/mixing-tools`)
+## Chapter 22 — A little of it, and only there
 
-- [ ] The amount of any effect, VST included: from the bare sound to the effect alone, in time whatever its delay; automation, LFO and macros
-- [ ] The part of the sound it works on: all of it, the middle, the sides, the low or the high notes
+- [x] The amount of any effect, VST included: from the bare sound to the effect alone, in time whatever its delay; automation, LFO and macros
+- [x] The part of the sound it works on: all of it, the middle, the sides, the low or the high notes
+
+## Chapter 23 — Ready to be heard by others (taken by `feat/mixing-tools`)
+
+- [ ] Finish the song: the whole song is listened to, and the master gets an EQ and a limiter set for where it goes, streaming or a club; what was done is said in plain words, and can be changed or undone
+- [ ] The tone of a song you like, given to yours: as much of it as you want
 
 ## Later
 
@@ -415,6 +428,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
+
+## Chapter 24 — Around a big song
+
+- [x] From part to part, loop and zoom on the selection, gaps closed, one track alone in solo
 
 ## Chapter 23 — Plugins that misbehave
 

@@ -2,6 +2,8 @@
 // Automation: the shape of the curves, and the parameters they move while the song plays.
 #include "Project.h"
 
+#include <functional>
+
 namespace halfstar::automation {
 
 constexpr float MAX_CURVE = 6.f;    // bend of a segment at curve = 1
@@ -18,7 +20,9 @@ void split(std::vector<AutoPoint>& left, std::vector<AutoPoint>& right, int tick
 // Moves every automated parameter to its value at this tick of the song. Between two clips a
 // parameter keeps the end of the last one; before the first clip it has its resting value.
 // Macros and LFOs move on top of that (core/Modulation.h).
-void apply(Project& p, double tick, bool curves = true);      // false: LFOs and macros only
+// place(param): where the song is for this parameter, when what it changes is heard late; empty: at `tick`
+using Place = std::function<double(const QString&)>;
+void apply(Project& p, double tick, bool curves = true, const Place& place = {});     // false: LFOs and macros only
 // Back to the resting values, when the song stops
 void release(Project& p);
 

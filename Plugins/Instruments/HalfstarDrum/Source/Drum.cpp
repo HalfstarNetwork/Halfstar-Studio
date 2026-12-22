@@ -222,10 +222,12 @@ class DrumInstrument : public kit::InstrumentProcessor {
     std::array<Hit, 8> m_hits;
     Rng m_chance;
     Output m_output;
+    unsigned m_next = 0;
 
 public:
     void reset() override {
         for (Hit& h : m_hits) h.stop();
+        m_next = 0;
         m_chance = {};
         m_output = {};
     }
@@ -244,7 +246,6 @@ protected:
         for (Hit& h : m_hits) for (int i = 0; i < n && h.active(); ++i) h.next(bend(), L[i], R[i]);
         m_output.process(m_p, m_sr, L, R, n);
     }
-    unsigned m_next = 0;
 };
 
 // The hit as it will be heard, from its start to where it has died away

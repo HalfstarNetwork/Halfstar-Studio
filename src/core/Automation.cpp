@@ -49,7 +49,7 @@ void split(std::vector<AutoPoint>& left, std::vector<AutoPoint>& right, int tick
     left.push_back({ tick, cut.value });
 }
 
-void apply(Project& p, double tick, bool curves) {
+void apply(Project& p, double tick, bool curves, const Place& place) {
     auto& all = p.automated;
     // Place of a parameter in the list, added with the value it has now; -1 when it is gone
     const auto entry = [&](const QString& param) {
@@ -57,12 +57,12 @@ void apply(Project& p, double tick, bool curves) {
         if (it == all.end()) {
             const ParamRef ref = resolveParam(p, param);
             if (!ref.valid()) return -1;
-            all.push_back({ param, *ref.value, *ref.value });
+            all.push_back({ param, *ref.value, *ref.value, place ? place(param) : tick });
             it = all.end() - 1;
         }
         return int(it - all.begin());
     };
-    for (auto& a : all) { a.clip = -1; a.before = -1; }
+    for (auto& a : all) { a.clip = -1; a.before = -1; a.tick = place ? place(a.param) : tick; }
     for (int i = 0; curves && i < int(p.clips.size()); ++i) {
         const Clip& c = p.clips[size_t(i)];
         if (c.type != ClipType::Automation || c.muted || c.points.empty()) continue;
@@ -70,8 +70,8 @@ void apply(Project& p, double tick, bool curves) {
         if (at < 0) continue;
         auto* it = &all[size_t(at)];
         const int end = c.start + c.length;
-        if (tick >= c.start && tick < end) it->clip = i;
-        else if (tick >= end && (it->before < 0 || end >= p.clips[size_t(it->before)].start + p.clips[size_t(it->before)].length)) it->before = i;
+        if (it->tick >= c.start && it->tick < end) it->clip = i;
+        else if (it->tick >= end && (it->before < 0 || end >= p.clips[size_t(it->before)].start + p.clips[size_t(it->before)].length)) it->before = i;
     }
     for (auto& a : all) {
         const ParamRef ref = resolveParam(p, a.param);
@@ -79,12 +79,12 @@ void apply(Project& p, double tick, bool curves) {
         if (*ref.value != a.last) a.resting = *ref.value;     // moved by hand meanwhile
         if (a.clip >= 0 || a.before >= 0) {
             const Clip& c = p.clips[size_t(a.clip >= 0 ? a.clip : a.before)];
-            ref.setNorm(valueAt(c.points, (a.clip >= 0 ? tick - c.start : double(c.length)) + c.offset));
+            ref.setNorm(valueAt(c.points, (a.clip >= 0 ? a.tick - c.start : double(c.length)) + c.offset));
         } else {
             *ref.value = a.resting;
         }
     }
-    modulation::apply(p, tick, entry);      // on top of the curves
+    modulation::apply(p, entry);      // on top of the curves
     for (auto& a : all) if (const ParamRef ref = resolveParam(p, a.param); ref.valid()) a.last = *ref.value;
 }
 

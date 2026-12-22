@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - *Sound › Make a vocal chop…*, on an audio clip: the syllables that hold a note are found, and the one you choose becomes an instrument in tune, that sings a melody over the chords of the song
+- *Amount*, on every effect, VST included: a little of it, or all of it, with automation, LFO and macros; and *On*: the effect works on everything, only the middle, the sides, the low or the high notes. What goes beside an effect waits for it, to the sample
+- Getting around a big song: go to the next or the previous part, loop the selected clips (Ctrl+L), zoom on them and back (Alt+Z), delete clips and close the gap (Ctrl+Delete), one track alone in solo (Ctrl+click), and every track heard again (Ctrl+Shift+M)
 - Sixteen more effects show what they do, above their knobs: the wave before and after a distortion, the echoes of a delay and the tail of a reverb over the beats, the volume that the Pump, the Gate and the Tremolo move. It is measured on the effect itself, and a plugin gets it with one line in its descriptor
 - Analog style: icons drawn as objects of a studio (a wooden metronome, a pencil, a reel of tape, lamps behind coloured glass…) and buttons in relief. Styles of your own choose them with `icons: "analog"`
 - Analog style: buttons in relief, signs engraved in metal, and lamps, knobs, reels and jacks for what is a machine. Styles of your own choose them with `icons: "analog"`
@@ -191,6 +193,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Automation and LFOs of faders and effects came too early, up to some hundredths of a second, when a plugin of the track needs time to work
+- Wave (free LFOs), Drum (cymbals), Macro (FM) and Saturation (crusher) did not sound quite the same from one export to the next
+- Wave, Granular and Keys: their random part depended on the buffer of the sound card, and an export differed from what was heard
+- A frozen track ducked by a bus is recorded again when another track sends more or less to this bus
 - The main button of a window looked ready when it could not be clicked yet
 - The Limiter lets nothing above its ceiling, even between two samples (true peaks): songs no longer clip on phones, on converters or once they are MP3s. It also turns the peaks down without cutting them, which sounds cleaner
 - The application froze when *Plugins* was clicked in the Browser: every installed plugin was opened, one after the other, and one that waits (for its licence, for example) stopped everything. They are now looked at in the background, by another process, and remembered; those that cannot be opened are named, with the reason

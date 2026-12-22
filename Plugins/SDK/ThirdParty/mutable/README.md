@@ -7,6 +7,7 @@ are names of the original author's products; Halfstar Macro is not affiliated wi
 
 Only the engines Halfstar Macro uses are here. The sources are unmodified, except
 `plaits/resources.cc`, without the FM patch banks, the speech table and an empty array
-(which MSVC rejects) that those engines do not need, and `stmlib/utils/random`, whose state is one
-per thread: several tracks are played at the same time.
+(which MSVC rejects) that those engines do not need, `stmlib/utils/random`, whose state is one
+per thread: several tracks are played at the same time, and `FMEngine::Init`, which left the memory
+of its filters as it found it.
 Build with `TEST` defined: it selects the portable C++ code instead of ARM assembly.

@@ -13,6 +13,8 @@ int split(Project& p, int id, int tick);
 // Copies the clips `by` ticks later; note clips stay linked, or get their own notes. Returns the copies.
 Ids duplicate(Project& p, const Ids& ids, int by, bool linked);
 void remove(Project& p, const Ids& ids);
+// Removes them, and brings what follows on their tracks to where they began
+void removeAndClose(Project& p, const Ids& ids);
 // Moves clips in time and across tracks of the same kind (rows: tracks down). All or nothing.
 void move(Project& p, const std::vector<Clip>& from, int ticks, int rows);
 // Makes a clip play faster or slower so that it lasts length ticks: a sound keeps its pitch, notes and

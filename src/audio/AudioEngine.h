@@ -3,6 +3,7 @@
 #include "Instruments.h"
 #include "LiveInput.h"
 #include "Loudness.h"
+#include "PartOfSound.h"
 #include "MachineFeed.h"
 #include "TrackMeasure.h"
 #include "core/Live.h"
@@ -63,6 +64,9 @@ public:
     void togglePlay() { isPlaying() ? stop() : play(); }
     bool isPlaying() const { return m_playing.load(); }
     double positionTicks() const { return m_position.load(); }
+    // The part of the song that a parameter changes now: with plugins that need time, the sound that
+    // goes through a fader or an effect is a little behind. The project is locked
+    double positionOf(const QString& param) const { return heardAt(param, m_position.load()); }
     void setPosition(double ticks);
     void setMetronome(bool on) { m_metronome = on; }
     bool metronome() const { return m_metronome; }
@@ -319,6 +323,7 @@ private:
         std::atomic<float> reduction { 0.f };
         int latency = 0;
         Compared loudness;
+        PartOfSound part;          // how much of it is heard, and what goes through it
         float trim = -1.f;         // gain after it, now; below 0: not played yet
     };
     Compared m_chain;                           // all the effects of the track that is looked at
@@ -481,6 +486,10 @@ private:
     EffectRT* effectOf(const EffectSlot& e) const;
     void readDelayed(const History& h, int delay, int n, float* L, float* R) const;
     void remember(History& h, const float* L, const float* R, int n) const;
+    int lateness(const QString& param) const;       // samples
+    double heardAt(const QString& param, double tick) const;
+    double m_since = 0;             // the song plays without a jump since this tick...
+    bool m_looped = false;          // ... that the loop came back to
     int recordingDelay() const;     // samples between what is played and what the microphone sends back
     std::vector<float> m_tmpL, m_tmpR;
     float* m_outL = nullptr;
