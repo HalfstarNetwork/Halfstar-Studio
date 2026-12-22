@@ -10,6 +10,7 @@
 #include "tests/ChordsSelfTest.h"
 #include "tests/EditorSelfTest.h"
 #include "tests/BugSelfTest.h"
+#include "tests/DamageSelfTest.h"
 #include "tests/EngineSelfTest.h"
 #include "tests/LyricsSelfTest.h"
 #include "tests/ModulationSelfTest.h"
@@ -393,6 +394,9 @@ int main(int argc, char* argv[]) {
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-vst2"))); i > 0) return halfstar::runVst2SelfTest(args.mid(i + 1)) ? 1 : 0;
     //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
     if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
+    //   --selftest-damage [count] [seed]     files damaged at random, of every kind that is read
+    if (const int i = int(args.indexOf(QStringLiteral("--selftest-damage"))); i > 0)
+        return halfstar::runDamageSelfTest(std::max(1, args.value(i + 1, QStringLiteral("200")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt()) ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-stress"))); i > 0)
         return halfstar::runStressSelfTest(std::max(1, args.value(i + 1, QStringLiteral("20")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt());
