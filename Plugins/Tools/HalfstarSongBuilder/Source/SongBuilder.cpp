@@ -1,8 +1,15 @@
 #include "SongBuilder.h"
+#include "SongEar.h"
+#include "audio/Sample.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "quick/Studio.h"
 
+#include <QCursor>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QSettings>
 #include <algorithm>
 #include <cmath>
 
@@ -13,6 +20,7 @@ using namespace songform;
 QVariantList SongBuilder::forms() const {
     QVariantList out;
     for (const Form& f : songform::forms()) out << QVariantMap { { "name", f.name }, { "hint", f.hint } };
+    if (!m_heard.sections.empty()) out << QVariantMap { { "name", m_heard.name }, { "hint", m_heard.hint } };
     return out;
 }
 
@@ -40,15 +48,54 @@ QString SongBuilder::length() const {
     return QStringLiteral("%1:%2  ·  %3 bars").arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0')).arg(bars);
 }
 
+const Form& SongBuilder::formNow() const {
+    const auto& all = songform::forms();
+    return m_form < int(all.size()) ? all[size_t(m_form)] : m_heard;
+}
+
 void SongBuilder::replan() {
-    m_plan = plan(m_plan.rows, songform::forms()[size_t(m_form)], m_shorter);
+    m_plan = plan(m_plan.rows, formNow(), m_shorter);
     emit changed();
 }
 
 void SongBuilder::setForm(int i) {
-    if (i < 0 || i >= int(songform::forms().size())) return;
+    if (i < 0 || i >= int(songform::forms().size()) + (m_heard.sections.empty() ? 0 : 1)) return;
     m_form = i;
     replan();
+}
+
+void SongBuilder::chooseSong() {
+    // The finished song that the mix is compared with, then the last one that was heard
+    QString before;
+    { auto& p = App::get().project(); auto g = p.lock(); before = p.reference; }
+    if (before.isEmpty()) before = QSettings().value(QStringLiteral("songbuilder/like")).toString();
+    const QString file = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Choose a finished song"), before, QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
+    if (!file.isEmpty()) like(file);
+}
+
+bool SongBuilder::like(const QString& file) {
+    auto& a = App::get();
+    double bpm;
+    int beats;
+    { auto g = a.project().lock(); bpm = a.project().tempoAt(a.project().loopStart); beats = a.project().meter.barTicks() == 3 * PPQ ? 3 : 4; }
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    QString error;
+    const SamplePtr sound = SampleCache::decodeFile(file, 44100, &error);
+    Form heard = sound ? listen(*sound, bpm, beats) : Form {};
+    QGuiApplication::restoreOverrideCursor();
+    m_problem = !sound ? QStringLiteral("This file cannot be read as a sound.")
+              : heard.sections.size() < 2 ? QStringLiteral("No parts were heard in this sound: it has no regular beat, or it is the same from beginning to end.") : QString();
+    if (m_problem.isEmpty()) {
+        const QString title = QFileInfo(file).completeBaseName();
+        heard.name = QStringLiteral("Like “%1”").arg(title.size() > 18 ? title.left(17).trimmed() + QChar(0x2026) : title);
+        heard.hint = QStringLiteral("The parts that were heard in %1. Names and lengths can be corrected: click the top of a part").arg(title);
+        m_heard = std::move(heard);
+        m_form = int(songform::forms().size());
+        m_shorter = false;
+        QSettings().setValue(QStringLiteral("songbuilder/like"), file);
+    }
+    replan();
+    return m_problem.isEmpty();
 }
 
 void SongBuilder::setShorter(bool on) { if (on != m_shorter) { m_shorter = on; replan(); } }
@@ -68,6 +115,7 @@ void SongBuilder::start() {
         emit a.statusMessage(QStringLiteral("Nothing plays in the loop section yet. Make a few bars that you like, then build a song from them."));
         return;
     }
+    m_problem.clear();
     m_options.after = m_more;       // what is already arranged is never lost unless it is asked for
     replan();
     emit openRequested();
