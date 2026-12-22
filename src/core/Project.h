@@ -56,8 +56,8 @@ struct Note {
     bool slide = false;     // glide from the previous note (808, mono synth)
     float chance = 1.f;     // how often it plays: 1 always, 0.5 one time out of two, drawn at each repeat
     bool mute = false;      // it stays but is not heard
-    // How it is played, as signs on a score (added up): short, louder, held
-    enum Mark { Staccato = 1, Accent = 2, Tenuto = 4 };
+    // How it is played, as signs on a score (added up): short, louder, held, in one breath with the next one
+    enum Mark { Staccato = 1, Accent = 2, Tenuto = 4, Slur = 8, AllMarks = 15 };
     int marks = 0;
     bool operator==(const Note&) const = default;
 };
@@ -120,6 +120,7 @@ struct Track {
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
     std::vector<NoteSlot> noteEffects;      // instruments, in the order the notes go through them
+    int written = 0;                // instruments: semitones from what is heard to what is written on its score (a clarinet: 2)
     int notesFrom = 0;              // an instrument that also plays the notes of this track (core/Layers.h)
     // Audio tracks: the input of the sound card it is recorded from. 0: the first two, as they come,
     // n: input n alone, -n: a pair, inputs n and n + 1

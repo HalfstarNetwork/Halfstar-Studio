@@ -11,7 +11,9 @@
 #include <QXmlStreamWriter>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
+#include <set>
 
 namespace halfstar::score {
 
@@ -20,8 +22,8 @@ static QString typeName(int base) {
     return QString::fromLatin1(names.at(base));
 }
 
-static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, const Staff& staff, int voice, int staffNumber, bool percussion,
-                       const Word* word = nullptr, bool begins = true) {
+static void writeEvent(QXmlStreamWriter& x, const Event& e, const Part& part, int voice, int staffNumber, bool percussion,
+                       const Word* word = nullptr, bool begins = true, bool slurEnds = false, bool slurBegins = false) {
     const auto number = [&](const char* name, int v) { x.writeTextElement(QString::fromLatin1(name), QString::number(v)); };
     const auto common = [&](const Head* h) {
         number("duration", e.end() - e.tick);
@@ -38,11 +40,14 @@ static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, cons
         }
         if (h && h->cross) x.writeTextElement("notehead", "x");
         number("staff", staffNumber);
-        const int marks = h && !h->tieIn ? h->marks : 0;
-        if (h && (h->tieIn || h->tieOut || marks)) {
+        const int marks = h && !h->tieIn ? h->marks & ~Note::Slur : 0;
+        const bool lowest = h && h == e.heads.data(), ends = lowest && slurEnds, starts = lowest && slurBegins;
+        if (h && (h->tieIn || h->tieOut || marks || ends || starts)) {
             x.writeStartElement("notations");
             if (h->tieIn) { x.writeEmptyElement("tied"); x.writeAttribute("type", "stop"); }
             if (h->tieOut) { x.writeEmptyElement("tied"); x.writeAttribute("type", "start"); }
+            if (ends) { x.writeEmptyElement("slur"); x.writeAttribute("type", "stop"); x.writeAttribute("number", "1"); }
+            if (starts) { x.writeEmptyElement("slur"); x.writeAttribute("type", "start"); x.writeAttribute("number", "1"); }
             if (marks) {
                 x.writeStartElement("articulations");
                 if (marks & Note::Accent) x.writeEmptyElement("accent");
@@ -74,7 +79,7 @@ static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, cons
             number("display-octave", d / 7 - 1);
             x.writeEndElement();
         } else {
-            const Spelling n = spell(h.key, s.fifths);
+            const Spelling n = spell(h.key + part.written, part.fifths);
             x.writeStartElement("pitch");
             x.writeTextElement("step", QString(QLatin1Char(letters[((n.diatonic % 7) + 7) % 7])));
             if (n.alter) number("alter", n.alter);
@@ -91,7 +96,6 @@ static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, cons
         }
         x.writeEndElement();
     }
-    (void)staff;
 }
 
 // "B♭m7/F"
@@ -162,7 +166,7 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                 x.writeStartElement("attributes");
                 number("divisions", PPQ);
                 x.writeStartElement("key");
-                number("fifths", s.fifths);
+                number("fifths", part.fifths);
                 x.writeEndElement();
                 x.writeStartElement("time");
                 number("beats", s.meter.beats);
@@ -177,6 +181,14 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                     x.writeTextElement("sign", c == Clef::Percussion ? "percussion" : low ? "F" : "G");
                     if (c != Clef::Percussion) number("line", low ? 4 : 2);
                     if (c == Clef::BassDown || c == Clef::TrebleUp) number("clef-octave-change", c == Clef::BassDown ? -1 : 1);
+                    x.writeEndElement();
+                }
+                if (part.written) {         // from what is written to what is heard
+                    const int octaves = -part.written / 12, rest = -part.written - octaves * 12;
+                    x.writeStartElement("transpose");
+                    number("diatonic", spell(60 + rest, rest == -9 || rest == -2 ? -3 : 0).diatonic - 35);
+                    number("chromatic", rest);
+                    if (octaves) number("octave-change", octaves);
                     x.writeEndElement();
                 }
                 x.writeEndElement();
@@ -207,6 +219,35 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                 x.writeEndElement();
             }
             for (const Label& l : s.chords) if (here(l)) writeHarmony(x, l, begin);
+            const auto direct = [&](size_t staff, int tick, const std::function<void()>& what) {
+                x.writeStartElement("direction");
+                x.writeAttribute("placement", "below");
+                x.writeStartElement("direction-type");
+                what();
+                x.writeEndElement();
+                if (tick > begin) number("offset", tick - begin);
+                number("staff", int(staff) + 1);
+                x.writeEndElement();
+            };
+            for (size_t k = 0; k < part.staves.size(); ++k) {
+                const Bar& bar = part.staves[k].bars[size_t(b)];
+                if (bar.dynamic) {
+                    int first = begin + s.barTicks();
+                    for (const Voice& v : bar.voices) for (const Event& e : v.events) if (!e.rest()) first = std::min(first, e.tick);
+                    static const char* const names[] = { "", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff" };
+                    direct(k, first, [&] { x.writeStartElement("dynamics"); x.writeEmptyElement(QLatin1String(names[bar.dynamic])); x.writeEndElement(); });
+                }
+                for (const Swell& w : part.staves[k].swells) {
+                    const auto wedge = [&](int tick, const char* type) { if (tick >= begin && tick < begin + s.barTicks()) direct(k, tick, [&] { x.writeEmptyElement("wedge"); x.writeAttribute("type", QLatin1String(type)); }); };
+                    wedge(w.from, w.louder ? "crescendo" : "diminuendo");
+                    wedge(w.to, "stop");
+                }
+            }
+            const auto bow = [&](size_t staff, const Event& e, bool begins) {
+                return !e.rest() && !e.heads.front().tieIn && std::any_of(part.staves[staff].slurs.begin(), part.staves[staff].slurs.end(), [&](const Slur& l) {
+                    return (begins ? l.from : l.to) == e.tick && std::any_of(e.heads.begin(), e.heads.end(), [&](const Head& h) { return h.source == (begins ? l.first : l.last); });
+                });
+            };
             const auto go = [&](int to) {
                 if (to == at) return;
                 x.writeStartElement(to < at ? "backup" : "forward");
@@ -219,8 +260,8 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                     for (const Event& e : part.staves[k].bars[size_t(b)].voices[size_t(v)].events) {
                         go(e.tick);
                         const bool sings = int(i) == s.singer && k == 0 && word < s.words.size() && s.words[word].tick == e.tick && !e.rest();
-                        writeEvent(x, e, s, part.staves[k], int(k) * 4 + v + 1, int(k) + 1, part.staves[k].clef == Clef::Percussion,
-                                   sings ? &s.words[word] : nullptr, word == 0 || !s.words[word - 1].goesOn);
+                        writeEvent(x, e, part, int(k) * 4 + v + 1, int(k) + 1, part.staves[k].clef == Clef::Percussion,
+                                   sings ? &s.words[word] : nullptr, word == 0 || !s.words[word - 1].goesOn, bow(k, e, false), bow(k, e, true));
                         if (sings) ++word;
                         at = e.end();
                     }
@@ -275,6 +316,12 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
         NoteTrack track;
         track.name = names[x.attributes().value("id").toString()];
         double divisions = 1, bar = 0;
+        int heard = 0;                  // from what is written to what is heard: a clarinet, a saxophone
+        std::set<std::pair<int, int>> bows;               // slurs that are open: their number and their voice
+        // What is said between the notes about how loud they are; silent: the notes that do not say it themselves
+        struct Said { double tick; int what; double level; };     // 0 a level, 1 louder and louder, -1 softer and softer, 2 the end of it
+        std::vector<Said> said;
+        std::vector<size_t> silent;
         std::map<std::pair<int, int>, size_t> held;       // key and voice of the notes a tie goes on from
         while (x.readNextStartElement()) {
             if (x.name() != QLatin1String("measure")) { x.skipCurrentElement(); continue; }
@@ -283,6 +330,16 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                 if (x.name() == QLatin1String("attributes")) {
                     while (x.readNextStartElement()) {
                         if (x.name() == QLatin1String("divisions")) divisions = std::max(1e-6, x.readElementText().toDouble());
+                        else if (x.name() == QLatin1String("transpose")) {
+                            heard = 0;
+                            while (x.readNextStartElement()) {
+                                if (x.name() == QLatin1String("chromatic")) heard += int(std::lround(x.readElementText().toDouble()));
+                                else if (x.name() == QLatin1String("octave-change")) heard += 12 * x.readElementText().toInt();
+                                else x.skipCurrentElement();
+                            }
+                            heard = std::clamp(heard, -36, 36);
+                            track.written = -heard;
+                        }
                         else if (x.name() == QLatin1String("time")) {
                             TimeSignature found { 0, 0 };
                             while (x.readNextStartElement()) {
@@ -306,14 +363,31 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                     if (bpm && x.attributes().hasAttribute("tempo") && *bpm <= 0) *bpm = x.attributes().value("tempo").toDouble();
                     x.skipCurrentElement();
                 } else if (x.name() == QLatin1String("direction")) {
+                    const size_t before = said.size();
                     while (x.readNextStartElement()) {
                         if (x.name() == QLatin1String("sound") && bpm && *bpm <= 0) *bpm = x.attributes().value("tempo").toDouble();
-                        x.skipCurrentElement();
+                        if (x.name() == QLatin1String("offset")) { const double by = x.readElementText().toDouble() * PPQ / divisions; for (size_t i = before; i < said.size(); ++i) said[i].tick += by; continue; }
+                        if (x.name() != QLatin1String("direction-type")) { x.skipCurrentElement(); continue; }
+                        while (x.readNextStartElement()) {
+                            if (x.name() == QLatin1String("wedge")) {
+                                const auto type = x.attributes().value("type");
+                                if (const int what = type == QLatin1String("crescendo") ? 1 : type == QLatin1String("diminuendo") ? -1 : type == QLatin1String("stop") ? 2 : 0) said.push_back({ at, what, 0 });
+                                x.skipCurrentElement();
+                            } else if (x.name() == QLatin1String("dynamics")) {
+                                static const std::map<QString, double> levels = { { "pppp", 0.08 }, { "ppp", 0.12 }, { "pp", 0.2 }, { "p", 0.35 }, { "mp", 0.5 }, { "mf", 0.65 }, { "f", 0.8 }, { "ff", 0.92 }, { "fff", 1 }, { "ffff", 1 } };
+                                while (x.readNextStartElement()) {
+                                    if (const auto l = levels.find(x.name().toString()); l != levels.end()) said.push_back({ at, 0, l->second });
+                                    x.skipCurrentElement();
+                                }
+                            } else x.skipCurrentElement();
+                        }
                     }
                 } else if (x.name() == QLatin1String("note")) {
                     double duration = 0;
                     const double loud = x.attributes().hasAttribute("dynamics") ? x.attributes().value("dynamics").toDouble() * 0.9 / 127 : 0.8;
+                    const bool says = x.attributes().hasAttribute("dynamics");
                     int marks = 0;
+                    std::vector<int> bowEnds, bowBegins;
                     bool chord = false, rest = false, grace = false, tieStop = false, unpitched = false;
                     int octave = 4, voice = 1;
                     double alter = 0;
@@ -331,6 +405,11 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                         } else if (n == QLatin1String("duration")) duration = x.readElementText().toDouble() * PPQ / divisions;
                         else if (n == QLatin1String("notations")) {
                             while (x.readNextStartElement()) {
+                                if (x.name() == QLatin1String("slur")) {
+                                    const int number = std::max(1, x.attributes().value("number").toInt());
+                                    if (x.attributes().value("type") == QLatin1String("stop")) bowEnds.push_back(number);
+                                    if (x.attributes().value("type") == QLatin1String("start")) bowBegins.push_back(number);
+                                }
                                 if (x.name() != QLatin1String("articulations")) { x.skipCurrentElement(); continue; }
                                 while (x.readNextStartElement()) {
                                     marks |= x.name() == QLatin1String("staccato") || x.name() == QLatin1String("staccatissimo") ? Note::Staccato : x.name().endsWith(QLatin1String("accent")) ? Note::Accent : x.name() == QLatin1String("tenuto") ? Note::Tenuto : 0;
@@ -349,15 +428,21 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                     }
                     if (grace) continue;
                     if (!chord) chordStart = at;
+                    // A slur may end in another voice than its own
+                    for (const int number : bowEnds) if (!bows.erase({ number, voice })) if (const auto o = std::find_if(bows.begin(), bows.end(), [&](const auto& b) { return b.first == number; }); o != bows.end()) bows.erase(o);
+                    for (const int number : bowBegins) bows.insert({ number, voice });
+                    if (!rest && std::any_of(bows.begin(), bows.end(), [&](const auto& b) { return b.second == voice; })) marks |= Note::Slur;
                     if (!rest) {
                         const int letter = int(QStringLiteral("CDEFGAB").indexOf(step.toUpper()));
-                        const int key = unpitched ? percussion(step, octave) : std::clamp(soundOf((octave + 1) * 7 + std::max(0, letter), int(std::lround(alter))), 0, 127);
+                        const int key = unpitched ? percussion(step, octave) : std::clamp(soundOf((octave + 1) * 7 + std::max(0, letter), int(std::lround(alter))) + heard, 0, 127);
                         const auto endsHere = [&](const auto& h) { return h.first.first == key && std::abs(track.notes[h.second].start + track.notes[h.second].length - chordStart) < 3; };
                         auto it = held.find({ key, voice });
                         // From one bar to the next, a note may go to another voice
                         if (tieStop && (it == held.end() || !endsHere(*it))) it = std::find_if(held.begin(), held.end(), endsHere);
                         if (tieStop && it != held.end()) {
                             track.notes[it->second].length += int(std::lround(duration));
+                            // The end of a slur is written on the last of the notes that are tied
+                            if (!(marks & Note::Slur) && !bowEnds.empty()) track.notes[it->second].marks &= ~Note::Slur;
                         } else if (duration > 0) {
                             Note note;
                             note.start = int(std::lround(chordStart));
@@ -366,6 +451,7 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                             note.velocity = std::clamp(float(loud), 0.05f, 1.f);
                             note.marks = marks;
                             track.notes.push_back(note);
+                            if (!says) silent.push_back(track.notes.size() - 1);
                             held[{ key, voice }] = track.notes.size() - 1;
                         }
                     }
@@ -377,6 +463,29 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
             }
             bar = longest;
         }
+        // The letters and the hairpins, for the notes that do not say how loud they are
+        std::stable_sort(said.begin(), said.end(), [](const Said& a, const Said& b) { return a.tick < b.tick; });
+        const auto loudness = [&](double tick) {
+            double level = 0.8, from = 0, begin = 0;
+            int way = 0;
+            for (size_t i = 0; i < said.size(); ++i) {
+                const Said& s = said[i];
+                if (s.tick > tick + 1) {
+                    if (!way || s.what == way) break;
+                    if (s.what == 1 || s.what == -1) break;
+                    // In a hairpin: on the way to its end, and to the letter that is written there
+                    double to = std::clamp(from + way * 0.2, 0.1, 1.0);
+                    for (size_t k = i; k < said.size() && said[k].tick <= s.tick + PPQ; ++k) if (said[k].what == 0) { to = said[k].level; break; }
+                    return from + (to - from) * std::clamp((tick - begin) / std::max(1.0, s.tick - begin), 0.0, 1.0);
+                }
+                if (s.what == 0) { level = s.level; if (way && s.tick > begin + 1) way = 0; else from = level; }
+                else if (s.what == 2) { if (way) level = std::clamp(from + way * 0.2, 0.1, 1.0); way = 0; }
+                else { way = s.what; from = level; begin = s.tick; }
+            }
+            return level;
+        };
+        if (!said.empty()) for (const size_t i : silent) track.notes[i].velocity = float(loudness(track.notes[i].start));
+        breathe(track.notes);
         tracks.push_back(std::move(track));
     }
     if (x.hasError()) return fail(QStringLiteral("The file is damaged: %1").arg(x.errorString()));
@@ -395,6 +504,7 @@ Score fromNotes(const std::vector<NoteTrack>& tracks, double bpm, const TimeSign
     const int bars = p.meter.roundUp(end) / p.meter.barTicks();
     for (const NoteTrack& t : tracks) {
         const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, t.name).id;
+        p.track(id)->written = t.written;
         p.pattern(p.addNoteClip(id, 0, bars * p.meter.barTicks(), bars * p.meter.barTicks()).patternId)->notes = t.notes;
         ids.push_back(id);
     }

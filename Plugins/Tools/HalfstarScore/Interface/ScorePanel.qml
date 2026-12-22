@@ -83,6 +83,11 @@ Rectangle {
                 model: [[1, 0xE4A2, "Staccato", "Short: half of its length is heard"], [2, 0xE4A0, "Accent", "A little louder than the others"], [4, 0xE4A4, "Tenuto", "Held for all its length: a sign for the players"]]
                 ScoreButton { sign: modelData[1]; signSize: 7; enabled: score.selected > 0; opacity: enabled ? 1 : 0.4; checked: (score.marks & modelData[0]) !== 0; tip: modelData[2] + "\n" + modelData[3]; onClicked: score.toggleMark(modelData[0]) }
             }
+            ScoreButton { sign: 1; signSize: 7; enabled: score.selected > 0; opacity: enabled ? 1 : 0.4; checked: (score.marks & 8) !== 0; tip: "Slur (S)\nThe selected notes in one breath: each lasts until the next one"; onClicked: score.slur() }
+            Repeater {
+                model: [[2, 1, "Louder and louder", "The selected notes swell, from the first to the last"], [3, -1, "Softer and softer", "The selected notes fade, from the first to the last"]]
+                ScoreButton { sign: modelData[0]; signSize: 7; enabled: score.selected > 1; opacity: enabled ? 1 : 0.4; tip: modelData[2] + "\n" + modelData[3]; onClicked: score.swell(modelData[1]) }
+            }
             Rectangle { implicitWidth: 1; implicitHeight: 22; color: Theme.border }
             HCheckBox {
                 text: "Keyboard"
