@@ -203,7 +203,7 @@ static std::vector<Note> heard(const Project& p, const std::vector<NoteSlot>& ef
             const float velocity = std::min(1.f, n.velocity * (rolls > 1 ? 0.75f + 0.25f * float(r + 1) / float(rolls) : 1.f) * (n.marks & Note::Accent ? 1.25f : 1.f));
             const int key = std::clamp(n.key + transpose, 0, 127);
             if (on >= length) continue;
-            all.push_back({ on, { 0, true, key, velocity, n.slide, tag } });
+            all.push_back({ on, { 0, true, key, velocity, n.slide, tag, false, n.pan, n.fine / 100.f } });
             all.push_back({ std::min(off, double(length)), { 0, false, key, 0.f, false, tag } });
         }
     }
@@ -241,6 +241,8 @@ static std::vector<Note> heard(const Project& p, const std::vector<NoteSlot>& ef
                 n.key = e.key;
                 n.velocity = std::clamp(e.velocity, 0.01f, 1.f);
                 n.slide = e.slide;
+                n.pan = e.pan;
+                n.fine = std::clamp(e.tune * 100.f, -Note::MAX_FINE, Note::MAX_FINE);
                 open[e.voiceTag] = out.size();
                 out.push_back(n);
             } else if (const auto it = open.find(e.voiceTag); !e.on && it != open.end()) {

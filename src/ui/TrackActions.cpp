@@ -19,6 +19,7 @@
 #include "core/OwnInstruments.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
+#include "core/StepTools.h"
 #include "core/Pads.h"
 #include "core/Presets.h"
 #include "core/Sampling.h"
@@ -706,8 +707,13 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
                     target = subs[parts.first()];
                 }
                 auto generate = g.generate;
-                target->addAction(parts.last(), [applyToSection, generate] {
-                    applyToSection(QStringLiteral("Generate"), [generate](Pattern& p, int steps) { const int bar = barTicks(); p.notes = noteedits::fromFour(generate(noteedits::lengthInFour(steps * TICKS_PER_STEP, bar) / TICKS_PER_STEP, ++seed), bar); });
+                target->addAction(parts.last(), [applyToSection, generate, trackId] {
+                    applyToSection(QStringLiteral("Generate"), [generate, trackId](Pattern& p, int count) {
+                        const int bar = barTicks();
+                        const Track* t = App::get().project().track(trackId);
+                        const auto notes = noteedits::fromFour(generate(noteedits::lengthInFour(count * TICKS_PER_STEP, bar) / TICKS_PER_STEP, ++seed), bar);
+                        steps::write(p, notes, defaultKey(trackId), t && pads::is(*t));
+                    });
                 });
             }
         }

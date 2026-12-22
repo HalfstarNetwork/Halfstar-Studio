@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Pan and tuning of each note (*Pan* and *Fine*, in the graph of the Sequencer and in the lane of the Piano roll), with the sampler, the drum pads, SoundFonts, the Halfstar instruments, and the plugins that know them
 - Beat Repeat: the end of a bar caught and played again on the grid, for fills, rolls and glitches; by chance, backwards, higher or lower each time, or for as long as you hold it
 - Vinyl: an old record on an old turntable, with its dust, its wear, a pitch that goes round, and a motor that can be stopped
 - Notes that wait for their turn: one time out of two, the last of four, only the first time… (*Turns*, in the graph of the Sequencer, and *Write & edit › Play these notes* in the Piano roll). One bar becomes a phrase, and linked copies count together
@@ -129,6 +130,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- Transitions (Arrangement): a rising noise or tone, a fall, an impact, or the reversed echo of a track, made to the exact length, in the key and the tempo of the song. Before one chorus, or all of them at once
+- Feel (Sequencer, or *Sound › Play my notes like it* on an audio clip): your notes take the timing and the accents of a swing, of another track or of a record, all the way or halfway, heard while you choose. A feel can be kept for other songs
+- Sequencer, *Row tools*: *Spread evenly* (3 hits in 8 steps, 5 in 16…: Euclidean rhythms) and *Fill at the end* (sixteenth notes, a roll, faster and faster, or by chance)
+- Split a sound (*Sound* menu of an audio clip): its drums on one track and its notes on another, its bass alone, a voice in the middle of a song, or the middle and the sides. It works in the background, and the parts put together are the original
 - Audio to Notes plugin: hum a melody or play a bass and get its notes, beatbox and get a kick, a snare and a hi-hat (Sound menu of audio clips)
 - Plugins can add entries to the Sound menu of audio clips
 - Missing sounds: a project looks for the ones that moved when it opens, and says which are nowhere; search for them in a folder (File › Find missing sounds)
@@ -156,6 +161,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- The lane under the Piano roll says the value under the mouse, and a right click puts it back
 - Welcome screen: every project and template shows a picture of its song, with its tracks, clips and notes; start from a template in one click, the ones you use come first; pin projects at the top, cards or list, search with Enter to open
 - Recordings follow the tempo when it changes afterwards
 - The Sampler keeps the highs of transposed sounds
@@ -170,6 +176,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Notes that never ended: when a preset or Mono was changed while they sounded, when the song was started or another track selected with a key down in the Piano roll, when the Score was closed, and slides and repeated keys in plugins from elsewhere
 - Stop pressed twice silences everything at once: held echoes, tails, and plugins that lost the end of a note
+- *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
+- Sequencer: *Fill every…* put a second hit on steps that are a little late or early
 - The application rests when nothing moves: the window was drawn again all the time, even with nothing playing
 - Songs use much less of the processor: the Limiter, the Compressor, Halfstar Synth, 808 and Acoustic do the same work in about half the time, and exports are faster
 - Reduced to the taskbar, the application updates its meters and knobs six times less often

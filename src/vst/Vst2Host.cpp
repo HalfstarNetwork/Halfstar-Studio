@@ -558,7 +558,7 @@ private:
         }
         t_byHost = false;
     }
-    void addMidi(int status, int a, int b, int offset) {
+    void addMidi(int status, int a, int b, int offset, int cents = 0) {
         if (m_midiCount >= kMaxEvents) return;
         vst_event_midi_t& e = m_midi[size_t(m_midiCount++)];
         std::memset(&e, 0, sizeof e);
@@ -568,6 +568,7 @@ private:
         e.midi.data[0] = char(status);
         e.midi.data[1] = char(a);
         e.midi.data[2] = char(b);
+        e.midi.tune = int8_t(cents);
     }
     // MIDI knows one note for each key: when two overlap, the first ends where the second begins, and
     // the key is released with the last one
@@ -576,7 +577,7 @@ private:
         int& count = m_sounding[size_t(key)];
         if (e.on) {
             if (count++ > 0) addMidi(0x80, key, 0, offset);
-            addMidi(0x90, key, std::clamp(int(std::lround(e.velocity * 127)), 1, 127), offset);
+            addMidi(0x90, key, std::clamp(int(std::lround(e.velocity * 127)), 1, 127), offset, std::clamp(int(std::lround(e.tune * 100)), -64, 63));
         } else if (count > 0 && --count == 0) addMidi(0x80, key, 0, offset);
     }
 

@@ -1,5 +1,6 @@
 #include "StepGraph.h"
 #include "core/App.h"
+#include "core/NoteEdits.h"
 #include "core/Pads.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
@@ -18,7 +19,7 @@ static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
 StepGraph::StepGraph(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAntialiasing(true);
-    m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 5);
+    m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 7);
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, [this] { update(); emit trackChanged(); });
     connect(&a, &App::notesChanged, this, [this] { update(); emit trackChanged(); });
@@ -63,6 +64,8 @@ double StepGraph::valueOf(const Note& n, int root) const {
     if (m_mode == 3) return n.chance;
     if (m_mode == 4) return 0.5 - steps::offsetOf(n) / (2.0 * steps::MOST_OFF);      // late is down: behind the beat
     if (m_mode == 5) return 1.0 - turns::indexOf(n) / double(turns::all().size() - 1);
+    if (m_mode == 6) return 0.5 + n.pan / 2.0;
+    if (m_mode == 7) return 0.5 + n.fine / (2.0 * Note::MAX_FINE);
     return n.velocity;
 }
 
@@ -78,7 +81,7 @@ void StepGraph::paint(QPainter* pp) {
     if (!tr || !tr->isInstrument()) return;
     p.setClipRect(QRectF(left, 0, width() - left, height()));
     const double top = 8, h = height() - 14;
-    const bool centred = m_mode == 1 || m_mode == 4;
+    const bool centred = m_mode == 1 || m_mode == 4 || m_mode >= 6;
     const double ticksPerMs = a.project().tempoAt(a.project().loopStart) / 60000.0 * PPQ;
     if (centred) crisp::hline(p, top + h / 2, left, width(), t.gridMajor);
     else for (int i = 1; i < 4; ++i) crisp::hline(p, top + h * i / 4, left, width(), t.gridMinor);
@@ -100,7 +103,8 @@ void StepGraph::paint(QPainter* pp) {
         crisp::fill(p, bar, body);
         crisp::fill(p, QRectF(x, y - 1.5, w, 3), tr->color);
         const int ms = m_mode == 4 ? int(std::lround(steps::offsetOf(n) / ticksPerMs)) : 0;
-        const QString label = m_mode == 5 ? turns::shortName(n.every, n.turn) : m_mode == 4 ? (ms ? QStringLiteral("%1%2").arg(ms > 0 ? QStringLiteral("+") : QString()).arg(ms) : QString()) : m_mode == 1 ? noteName(n.key) : m_mode == 2 ? (n.roll > 1 ? QStringLiteral("×%1").arg(n.roll) : QString())
+        const auto whole = [](float v) { const int i = int(std::lround(v)); return i ? QStringLiteral("%1%2").arg(i > 0 ? QStringLiteral("+") : QString()).arg(i) : QString(); };
+        const QString label = m_mode == 6 ? (n.pan == 0 ? QString() : QString::number(int(std::lround(std::abs(n.pan) * 100))) + (n.pan < 0 ? QStringLiteral(" L") : QStringLiteral(" R"))) : m_mode == 7 ? whole(n.fine) : m_mode == 5 ? turns::shortName(n.every, n.turn) : m_mode == 4 ? (ms ? QStringLiteral("%1%2").arg(ms > 0 ? QStringLiteral("+") : QString()).arg(ms) : QString()) : m_mode == 1 ? noteName(n.key) : m_mode == 2 ? (n.roll > 1 ? QStringLiteral("×%1").arg(n.roll) : QString())
                             : m_mode == 3 && n.chance < 1.f && w > 14 ? QString::number(int(std::lround(n.chance * 100))) : QString();
         if (!label.isEmpty()) {
             p.setPen(t.text);
@@ -142,6 +146,10 @@ void StepGraph::edit(const QPointF& pt, bool reset) {
             const auto& t = list[reset ? 0 : size_t(std::lround((1 - v) * double(list.size() - 1)))];
             turns::set(n, t);
             text = turns::name(t.every, t.turn);
+        } else if (m_mode >= 6) {
+            const float at = reset || std::abs(v - 0.5) < 0.03 ? 0.f : float(v * 2 - 1);
+            if (m_mode == 6) { n.pan = std::round(at * 50) / 50; text = noteedits::panText(n.pan); }
+            else { n.fine = std::round(at * Note::MAX_FINE); text = noteedits::fineText(n.fine); }
         } else {
             n.velocity = reset ? 0.8f : std::max(0.05f, float(v));
             text = QStringLiteral("Velocity %1 %").arg(int(n.velocity * 100));
@@ -160,7 +168,7 @@ void StepGraph::mouseReleaseEvent(QMouseEvent*) {
     if (!m_changed) return;
     m_changed = false;
     emit App::get().notesChanged(0);
-    App::get().commit(m_mode == 1 ? QStringLiteral("Step pitch") : m_mode == 2 ? QStringLiteral("Step rolls") : m_mode == 3 ? QStringLiteral("Chance") : m_mode == 4 ? QStringLiteral("Step timing") : m_mode == 5 ? QStringLiteral("Turns") : QStringLiteral("Velocity"));
+    App::get().commit(m_mode == 1 ? QStringLiteral("Step pitch") : m_mode == 2 ? QStringLiteral("Step rolls") : m_mode == 3 ? QStringLiteral("Chance") : m_mode == 4 ? QStringLiteral("Step timing") : m_mode == 5 ? QStringLiteral("Turns") : m_mode == 6 ? QStringLiteral("Step pan") : m_mode == 7 ? QStringLiteral("Step tuning") : QStringLiteral("Velocity"));
 }
 
 // Edits of the whole row
@@ -255,6 +263,14 @@ void StepGraph::showToolsMenu() {
     const int key = defaultKey(track);
     for (const auto& [name, every] : { std::pair("Fill every 2 steps", 2), std::pair("Fill every 4 steps", 4), std::pair("Fill every 8 steps", 8), std::pair("Fill every step", 1) })
         m.addAction(QString::fromLatin1(name), [=] { apply(QStringLiteral("Fill steps"), [=](Pattern& p) { steps::fill(p, every, key); }); });
+    QMenu* even = m.addMenu(QStringLiteral("Spread evenly"));
+    for (const auto& [hits, over] : { std::pair(3, 8), { 5, 8 }, { 3, 16 }, { 5, 16 }, { 7, 16 }, { 9, 16 }, { 11, 16 }, { 13, 16 } })
+        even->addAction(QStringLiteral("%1 hits in %2 steps").arg(hits).arg(over), [=] { apply(QStringLiteral("Spread evenly"), [=](Pattern& p) { steps::spread(p, hits, over, key); }); });
+    QMenu* ending = m.addMenu(QStringLiteral("Fill at the end"));
+    static unsigned fills = 1;
+    for (const auto& [name, how] : { std::pair("Last beat: sixteenth notes", steps::Ending::Sixteenths), { "Last beat: roll", steps::Ending::Roll },
+                                     { "Last bar: faster and faster", steps::Ending::BuildUp }, { "Last bar: by chance, another one each time", steps::Ending::Chance } })
+        ending->addAction(QString::fromLatin1(name), [=] { const int bar = barTicks(); apply(QStringLiteral("Fill at the end"), [=](Pattern& p) { steps::ending(p, how, key, bar, ++fills); }); });
     m.addSeparator();
     m.addAction(QStringLiteral("Shift left"), [=] { apply(QStringLiteral("Shift steps"), [](Pattern& p) { steps::shift(p, -1); }); });
     m.addAction(QStringLiteral("Shift right"), [=] { apply(QStringLiteral("Shift steps"), [](Pattern& p) { steps::shift(p, 1); }); });

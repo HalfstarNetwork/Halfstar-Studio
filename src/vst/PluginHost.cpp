@@ -420,13 +420,22 @@ public:
                 ev.type = Event::kNoteOnEvent;
                 // Slides go to MIDI channel 2 (Halfstar convention, understood by the native 808)
                 ev.noteOn.channel = e.slide ? 1 : 0; ev.noteOn.pitch = int16(e.key); ev.noteOn.velocity = e.velocity;
-                ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = 0;
+                ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = e.tune * 100.f;
             } else {
                 ev.type = Event::kNoteOffEvent;
                 ev.noteOff.channel = int16(channel); ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;
                 ev.noteOff.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOff.tuning = 0;
             }
             events.addEvent(ev);
+            if (e.on && e.pan != 0.f && e.voiceTag) {       // VST3 gives a note its pan just after it began
+                Event place {};
+                place.sampleOffset = e.offset;
+                place.type = Event::kNoteExpressionValueEvent;
+                place.noteExpressionValue.typeId = kPanTypeID;
+                place.noteExpressionValue.noteId = e.voiceTag;
+                place.noteExpressionValue.value = (double(e.pan) + 1) / 2;
+                events.addEvent(place);
+            }
         }
         context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid | ProcessContext::kBarPositionValid | ProcessContext::kTimeSigValid |
                         (t.playing ? ProcessContext::kPlaying : 0);

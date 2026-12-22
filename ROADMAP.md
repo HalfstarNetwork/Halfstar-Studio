@@ -587,16 +587,27 @@ the clip stay as they were written.
 
 ## Chapter 2 — A sound taken apart
 
-- [ ] Split a sound (a plugin): the drums of a sample on one track, its notes on another
-- [ ] The middle and the sides of a stereo record, for the voice or for what is around it
+- [x] Split a sound (a plugin): the drums of a sample on one track, its notes on another, its bass alone
+- [x] The middle and the sides of a stereo record, for the voice or for what is around it
 
 ## Chapter 3 — The feel of a record
 
-- [ ] The timing and the accents of a recording, or of a clip, given to the notes of other tracks, all the way or halfway
+- [x] The timing and the accents of a recording, or of a clip, given to the notes of other tracks, all the way or halfway
+- [x] Swings and feels that come with it, and those that you keep
 
 ## Chapter 4 — Rhythms
 
-- [ ] Euclidean rhythms, flams and drum fills in the Sequencer
+- [x] Hits spread evenly (Euclidean rhythms) and fills at the end of a row, in the Sequencer
+
+## Chapter 5 — Into the next part
+
+- [x] Transitions (a plugin): rising noises and tones, falls and impacts, made to the length, the tempo and the key of the song; before one chorus, or all of them
+- [x] The reversed echo of a track, that leads to what it plays next
+
+## Chapter 6 — Before you share it
+
+- [ ] A song is listened to before it is exported: what is too loud, what disappears in mono, silences and tracks that were forgotten, each with what to do about it
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean
@@ -616,3 +627,7 @@ the clip stay as they were written.
 
 - [x] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
 - [x] Vinyl: the dust, the wear and the unsteady motor of an old record
+
+## Chapter 5 — Each note its own
+
+- [x] Pan and tuning of a note, on top of those of its track: in the Sequencer and the Piano roll, with every instrument that can

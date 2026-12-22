@@ -239,7 +239,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             }
         }); break;
         case 40: edit("chances", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) n.chance = pick(2) ? 1.f : float(pick(101)) / 100.f; }); break;
-        case 61: edit("turns", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) turns::set(n, turns::all()[size_t(pick(int(turns::all().size())))]); }); break;
+        case 61: edit("turns", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) { turns::set(n, turns::all()[size_t(pick(int(turns::all().size())))]); n.pan = float(pick(201) - 100) / 100.f; n.fine = float(pick(201) - 100); } }); break;
         case 62: edit("track timing", true, [&](Project& p) { if (Track* t = p.track(track); t && track != MASTER_ID) { t->delay = float(pick(201) - 100); for (Send& s : t->sends) s.pre = pick(2); } }); break;
         case 41: if (!chainList.isEmpty()) { const auto effects = chains::load(chainList[pick(int(chainList.size()))]); edit("effect chain", true, [&](Project& p) { chains::apply(p, track, effects, pick(3) > 0); }); } break;
         case 42: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
