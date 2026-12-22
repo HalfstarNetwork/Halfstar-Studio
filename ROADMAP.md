@@ -409,6 +409,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 23 — Plugins that misbehave
+
+- [x] Installed plugins looked at by another process, in the background, and remembered
+- [x] A song opens even when one of its plugins freezes or crashes the application
+
 ## Chapter 22 — Hands on the clips
 
 - [x] A clip stretched by its edge, its sound, its notes or its automation
@@ -630,6 +635,11 @@ the clip stay as they were written.
 
 - [x] Chords that hold a melody, written or sung, in the Chords tab; asked again, other ones
 - [x] A second voice in the scale: thirds, fourths and sixths
+
+## Chapter 9 — A key that suits the voice
+
+- [x] Change the key (a plugin): the whole song higher, lower or in another scale, with its recordings and the effects that hold a key; drums stay
+- [x] Only some bars: a last chorus a tone higher
 
 # The craft of a beat — the `feat/beat-craft` branch
 

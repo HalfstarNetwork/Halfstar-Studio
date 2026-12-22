@@ -7,6 +7,7 @@
 #include "core/Project.h"
 #include "vst/EditorWindow.h"
 #include "ui/TrackActions.h"
+#include "vst/PluginGuard.h"
 #include "vst/PluginScanner.h"
 #include "vst/Vst2Host.h"
 
@@ -345,6 +346,35 @@ int runVst2SelfTest(const QStringList& others) {
             check(!bounce::notes(track, 0, nullptr, &why) && !why.isEmpty() && p.tracks.size() == before, "one that plays nothing says so, and nothing changes");
             { auto g = p.lock(); p.clip(clip)->muted = false; }
             a.notifyChanged(true);
+        }
+        // The application stopped while it was being opened: the song opens all the same
+        {
+            QSettings s;
+            const QVariant heldBefore = s.value("plugins/held");
+            const QByteArray saved = p.track(track)->pluginState;
+            const QJsonObject song = p.toJson();
+            s.setValue("plugins/opening", QVariantMap { { "path", found[1].path }, { "process", 0 } });
+            guard::begin();
+            check(guard::isHeld(found[1].path) && !guard::isHeld(found[0].path) && !s.contains("plugins/opening"), "a plugin that stopped the application is remembered");
+            QStringList told;
+            const auto heard = QObject::connect(&a.engine(), &AudioEngine::pluginsHeld, [&](const QStringList& names) { told = names; });
+            a.newProject(QString());
+            { auto g = p.lock(); p.fromJson(song); }
+            a.notifyChanged(true);
+            QCoreApplication::processEvents();
+            a.engine().storePluginStates();
+            check(!a.engine().trackPlugin(track) && told.size() == 1 && p.track(track) && p.track(track)->pluginState == saved && !saved.isEmpty(), "the song opens without it, says so, and keeps its settings");
+            guard::release();
+            a.engine().retryPlugins();
+            check(a.engine().trackPlugin(track) && render() > 0.05f && !s.contains("plugins/opening"), "it is opened again when it is wanted, and heard");
+            // Another window of the application that is opening one now is not a crash
+            s.setValue("plugins/opening", QVariantMap { { "path", found[1].path }, { "process", QCoreApplication::applicationPid() } });
+            guard::begin();
+            check(guard::isHeld(found[1].path), "a mark that this very process could not have left is an old one");
+            guard::release();
+            s.remove("plugins/opening");
+            if (heldBefore.isValid()) s.setValue("plugins/held", heldBefore);
+            QObject::disconnect(heard);
         }
         // Its other output on a track of its own
         const auto level = [&](int id) { return std::max(a.engine().trackPeak(id, 0), a.engine().trackPeak(id, 1)); };

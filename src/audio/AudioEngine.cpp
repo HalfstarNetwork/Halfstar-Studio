@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "vst/PluginGuard.h"
 #include "core/Turns.h"
 #include "core/Warp.h"
 #include "DrumPads.h"
@@ -12,6 +13,7 @@
 
 #include <chrono>
 
+#include <QFileInfo>
 #include <QDateTime>
 #include <QSettings>
 #include <set>
@@ -808,14 +810,25 @@ void AudioEngine::syncRuntime() {
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
     for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
     for (auto& c : clipPreps) c.s = c.by.empty() ? SampleCache::instance().stretched(c.path, c.ratio, c.pitch, &c.voice) : SampleCache::instance().warped(c.path, c.by, c.pitch, &c.voice);
+    QStringList held;
     for (auto& r : plugReqs) {
         QString err;
+        if (!r.native && guard::isHeld(r.path)) {
+            const QString name = QFileInfo(r.path).completeBaseName();
+            m_lastError = QStringLiteral("Halfstar Studio stopped the last time that %1 was opened.").arg(name);
+            if (!held.contains(name)) held << name;
+            continue;
+        }
+        const auto opening = r.native ? nullptr : std::make_unique<guard::Opening>(r.path);
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
         if (r.inst && !r.state.isEmpty()) r.inst->loadState(r.state);
         if (!r.inst) m_lastError = err;
         if (r.inst && !r.file.isEmpty()) if (const auto s = SampleCache::instance().get(r.file)) r.inst->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate);
         if (r.inst && r.native && r.infos) warmUp(*r.inst, r.params, *r.infos);
     }
+
+    // Not from here: the answer can change the project
+    if (!held.isEmpty()) QMetaObject::invokeMethod(this, [this, held] { emit pluginsHeld(held); }, Qt::QueuedConnection);
 
     // The plugin copies the sound, and goes on playing meanwhile
     for (const auto& [instrument, id, file] : given) {
@@ -985,6 +998,15 @@ PluginInstance* AudioEngine::trackPlugin(int trackId) {
 PluginInstance* AudioEngine::effectPlugin(int uid) {
     auto it = m_effects.find(uid);
     return it != m_effects.end() ? it->second->plugin.get() : nullptr;
+}
+
+void AudioEngine::retryPlugins() {
+    {
+        auto g = m_project.lock();
+        for (auto& [id, rt] : m_instruments) if (!rt->plugin) rt->pluginPath.clear();
+        for (auto& [uid, rt] : m_effects) if (!rt->plugin) rt->pluginPath.clear();
+    }
+    syncRuntime();
 }
 
 void AudioEngine::storePluginStates() {

@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarKeyChange",
+    "FriendlyName": "Change the Key",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "A whole song higher or lower, to suit a voice, or from minor to major: notes, recordings and the effects that follow the key. Or only some bars, for a last chorus a tone higher. Drums stay as they are.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "tune",
+    "Provides": [
+        "tool:keychange"
+    ]
+}

@@ -153,6 +153,7 @@ public:
     struct PluginState { int id; QString path; QByteArray state; };     // id: of the track or of the effect
     std::vector<PluginState> leavingPlugins();
     QString lastError() const { return m_lastError; }
+    void retryPlugins();        // those that could not be opened
 
     // Metering (track id, MASTER_ID for the master)
     float trackPeak(int trackId, int side) const;
@@ -246,6 +247,7 @@ public:
 
 signals:
     void recordingFinished(int clipId);
+    void pluginsHeld(const QStringList& names);     // left closed: the application stopped while they were opened (vst/PluginGuard.h)
     void recordingFailed(const QString& error);     // the file could not be written
     // The sound card went away: another one plays instead (its name), or none (empty)
     void outputLost(const QString& now);

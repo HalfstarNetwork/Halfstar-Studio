@@ -249,6 +249,7 @@ int runSongSelfTest() {
     failures += runFeelSelfTest();
     failures += runTransitionSelfTest();
     failures += runVariationSelfTest();
+    failures += runKeyChangeSelfTest();
     fprintf(stderr, failures ? "%d failed\n" : "All good\n", failures);
     return failures;
 }
