@@ -15,13 +15,16 @@ enum class Id {
     Eq, Filter, Tune, Stereo, Compress, Limit, Bands, Drive, Crush, Tape, Console, Reverb, Delay, Chorus, Gate, Pump, Speed, Halo, DeEss, Transient, Phaser, Tremolo,
     Bass, Bell, Strings, Macro, Saw, Score, Lyrics,
     Headphones, Mic, Crossfade,
-    Repeat, Vinyl
+    Repeat, Vinyl,
+    Amp, Vocoder, Clip, Ride, Drum, Echo, Shimmer, Double, Shift, Room,
+    Rotor, Fork, Trim, Denoise, DynEq, ParEq, Smooth, Needle, Drawbars, Grains
 };
 
 // Two-state icon (normal / active) matching the current theme
 QIcon get(Id id);
 // The icon in one colour, px pixels square (Qt Quick image provider)
-QImage render(Id id, const QColor& color, int px);
+// fine: thin lines and nothing else, whatever the style (plugins in lists)
+QImage render(Id id, const QColor& color, int px, bool fine = false);
 // "play" -> Id::Play; false when unknown
 bool fromName(const QString& name, Id* id);
 

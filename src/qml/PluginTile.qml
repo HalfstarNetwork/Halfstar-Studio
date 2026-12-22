@@ -20,14 +20,7 @@ Rectangle {
 
     HoverHandler { id: hover; cursorShape: area.drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
 
-    // Icon on the colour of its family
-    Rectangle {
-        x: 7; y: 7
-        width: 24; height: 24
-        radius: 4
-        color: tile.tint
-        Icon { anchors.centerIn: parent; name: tile.plugin.icon; size: 16; color: "#ffffff" }
-    }
+    PluginIcon { x: 8; y: 8; size: 22; name: tile.plugin.icon; tint: tile.tint }
     Text {
         x: 8
         anchors.bottom: parent.bottom

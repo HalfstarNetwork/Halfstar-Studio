@@ -13,9 +13,9 @@ namespace halfstar::Icons {
 namespace {
 
 // Draws the icon in a 16x16 logical square
-void draw(QPainter& p, Id id, const QColor& c) {
+void draw(QPainter& p, Id id, const QColor& c, double width = 1.5) {
     p.setRenderHint(QPainter::Antialiasing);
-    QPen pen(c, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    QPen pen(c, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     p.setPen(pen);
     p.setBrush(Qt::NoBrush);
     auto fill = [&] { p.setPen(Qt::NoPen); p.setBrush(c); };
@@ -138,7 +138,7 @@ void draw(QPainter& p, Id id, const QColor& c) {
         p.drawRoundedRect(QRectF(10.5, 7, 3, 2), 0.8, 0.8);
         break;
     case Id::Grid:
-        fill();
+        if (width >= 1.5) fill();
         for (int y = 0; y < 3; ++y)
             for (int x = 0; x < 3; ++x) p.drawRoundedRect(QRectF(2.5 + x * 4, 2.5 + y * 4, 3, 3), 0.7, 0.7);
         break;
@@ -323,16 +323,17 @@ private:
 
 QIcon get(Id id) { return QIcon(new Engine(id)); }
 
-static QImage flat(Id id, const QColor& color, int px) {
+static QImage flat(Id id, const QColor& color, int px, double width = 1.5) {
     QImage img(px, px, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::transparent);
     QPainter p(&img);
     p.scale(px / 16.0, px / 16.0);
-    draw(p, id, color);
+    draw(p, id, color, width);
     return img;
 }
 
-QImage render(Id id, const QColor& color, int px) {
+QImage render(Id id, const QColor& color, int px, bool fine) {
+    if (fine) return flat(id, color, px, 1.05);
     if (!Theme::look().analogIcons()) return flat(id, color, px);
     // White is for what lies on a colour: a tile of the Browser, a main button
     QImage img(px, px, QImage::Format_ARGB32_Premultiplied);
@@ -368,7 +369,8 @@ bool fromName(const QString& name, Id* id) {
                                    "eq", "filter", "tune", "stereo", "compress", "limit", "bands", "drive", "crush", "tape", "console",
                                    "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "deess", "transient", "phaser", "tremolo", "bass", "bell", "strings", "macro", "saw", "score", "lyrics",
                                    "headphones", "mic", "crossfade",
-                                   "repeat", "vinyl" };
+                                   "repeat", "vinyl",
+                                   "amp", "vocoder", "clip", "ride", "drum", "echo", "shimmer", "double", "shift", "room", "rotor", "fork", "trim", "denoise", "dyn-eq", "par-eq", "smooth", "needle", "drawbars", "grains" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
         if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
     return false;

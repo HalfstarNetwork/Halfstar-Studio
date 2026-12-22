@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "console",
+    "Icon": "trim",
     "Bundle": "Halfstar Utility.vst3",
     "MenuGroup": "Tone",
     "Provides": [

@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "tune",
+    "Icon": "needle",
     "Bundle": "Halfstar Tuner.vst3",
     "MenuGroup": "Tone",
     "Graph": {
