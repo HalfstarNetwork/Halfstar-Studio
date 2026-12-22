@@ -59,7 +59,7 @@ class Singer : public kit::Processor {
     bool sung = false;
     std::array<Mark, 128> marks;    // the middle of each burst
     int markCount = 0;
-    std::array<double, VOICES> next {};
+    std::array<double, VOICES> next {}, laid {};     // where the next burst goes, where the last one went
     std::array<Grain, GRAINS> grains;
     std::array<Smoothed, VOICES> level;
     Smoothed mix;
@@ -163,6 +163,7 @@ public:
         period = sr * 0.006f;
         sung = false;
         next.fill(0);
+        laid.fill(0);
         grains.fill({});
         rng = {};
         first = true;
@@ -197,8 +198,9 @@ public:
             const double heard = double(now - 1 - late);        // the moment that is played
             for (size_t v = 0; v < VOICES; ++v) {
                 if (level[v].target <= 0 && level[v].cur < 1e-4) { next[v] = heard; continue; }
-                if (next[v] < heard - double(longest)) next[v] = heard;
-                while (true) {
+                if (!(next[v] >= heard - double(longest))) next[v] = heard;
+                // Each turn goes forward by eight samples at least: it ends
+                for (int tries = 0; tries < 512; ++tries) {
                     // The burst that is the closest to this moment
                     int back = 0;
                     while (back + 1 < std::min(markCount, int(marks.size())) && std::abs(mark(back + 1).at - next[v]) <= std::abs(mark(back).at - next[v])) ++back;
@@ -206,7 +208,9 @@ public:
                     const float half = std::min(m.period / mouth, float(longest) * 1.2f);
                     if (next[v] - double(half) > heard) break;      // it does not begin yet
                     const bool still = m.sung && !robot && std::abs(speed[v] - 1) < 1e-4f;     // it stays on its bursts
-                    if (still) next[v] = m.at;
+                    // Never back to the one before, when the next burst is still far away
+                    if (still && m.at > laid[v] + 4) next[v] = m.at;
+                    laid[v] = next[v];
                     const float every = !m.sung ? m.period : robot ? tone / speed[v] : m.period / speed[v];
                     Grain* g = nullptr;
                     for (auto& c : grains) if (c.voice < 0) { g = &c; break; }
