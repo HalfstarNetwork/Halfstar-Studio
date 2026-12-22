@@ -287,3 +287,26 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [ ] The notes that are sung are found in a recording and shown on a keyboard
 - [ ] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
+
+# Notes that play themselves — the `feat/note-effects` branch
+
+## Chapter 1 — Note effects (taken by `feat/note-effects`)
+
+Effects that change the notes before the instrument hears them, while the song plays. The notes of
+the clip stay as they were written.
+
+- [ ] A chain of note effects on every instrument track, saved with the project, undone, shared in sessions
+- [ ] Any plugin can add one; their settings are automated and moved by LFOs, macros and controllers like the others
+- [ ] Arpeggiator, Chord, Scale, Note echo, Velocity, Humanize
+- [ ] Heard while playing a keyboard, in exports, in frozen tracks and in the Live tab
+- [ ] Write what they play into the clip
+- [ ] `--selftest-notefx`, run by CI
+
+## Chapter 2 — Meters
+
+- [ ] A plugin that shows the stereo image, the phase and the wave of the sound
+
+## Chapter 3 — Recording in the middle of a song
+
+- [ ] Punch in and out: only a part of the song is recorded again
+- [ ] Hear yourself through the effects of the track while recording
