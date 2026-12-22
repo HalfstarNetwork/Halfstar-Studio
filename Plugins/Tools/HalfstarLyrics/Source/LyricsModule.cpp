@@ -18,6 +18,7 @@ public:
         // Made when the interface needs it: the rest of the application is ready by then
         qmlRegisterSingletonType<lyrics::LyricsController>("Halfstar.Lyrics", 1, 0, "Lyrics", [](QQmlEngine* e, QJSEngine*) -> QObject* { return new lyrics::LyricsController(e); });
         auto& x = Extensions::get();
+        x.syllables = [](const Project& p, const QString& line) { return lyrics::cut(line, lyrics::languageOf(p)); };
         PluginView tab { name, QStringLiteral("tab"), QStringLiteral("LyricsPanel.qml") };
         tab.title = QStringLiteral("Lyrics");
         tab.icon = QStringLiteral("lyrics");

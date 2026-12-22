@@ -4,6 +4,7 @@
 
 #include <QMap>
 #include <QRegularExpression>
+#include <QSettings>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -13,6 +14,32 @@ namespace halfstar::lyrics {
 bool isHeading(const QString& line) { return LyricLine { 0, -1, line }.heading(); }
 
 QString headingName(const QString& line) { return isHeading(line) ? line.trimmed().mid(1).chopped(1).trimmed() : QString(); }
+
+Language languageOf(const Project& p) {
+    const QString chosen = QSettings().value(QStringLiteral("lyrics/language")).toString();
+    return chosen == QLatin1String("English") ? Language::English : chosen == QLatin1String("French") ? Language::French : chosen == QLatin1String("Other") ? Language::Other : guessLanguage(text(p));
+}
+
+std::vector<Syllable> cut(const QString& line, Language l) {
+    std::vector<Syllable> out;
+    static const QRegularExpression spaces(QStringLiteral("\\s+"));
+    for (const QString& token : line.split(spaces, Qt::SkipEmptyParts)) {
+        // The signs around a word stay with it; "rendez-vous" is two words that hold together
+        const QStringList words = token.split(QLatin1Char('-'), Qt::SkipEmptyParts);
+        for (int i = 0; i < words.size(); ++i) {
+            const QString& w = words[i];
+            int a = 0, b = int(w.size());
+            while (a < b && !w[a].isLetterOrNumber()) ++a;
+            while (b > a && !w[b - 1].isLetterOrNumber()) --b;
+            if (a == b) { if (!out.empty()) out.back().text += QLatin1Char(' ') + w; continue; }      // a sign alone: "wait !"
+            QStringList pieces = Speech::get().split(w.mid(a, b - a), l);
+            pieces.front().prepend(w.left(a));
+            pieces.back().append(w.mid(b));
+            for (int k = 0; k < pieces.size(); ++k) out.push_back({ pieces[k], k + 1 < pieces.size() || i + 1 < words.size() });
+        }
+    }
+    return out;
+}
 
 QString text(const Project& p) {
     QStringList l;

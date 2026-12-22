@@ -204,6 +204,7 @@ void LyricsController::finish() {
     m_rest.stop();
     if (!m_pending) return;
     m_pending = false;
+    App::get().notifyChanged(false);        // the Arrangement and the Score show them too
     App::get().commit(m_label);
 }
 
