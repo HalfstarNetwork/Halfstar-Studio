@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
+- Smooth: lowers harsh resonances of voices, cymbals and synths, only while they ring
+- Plugin Kit: `dsp::Spectral`, to work on the spectrum of a sound
 - Tighten the timing of a recording (*Sound* menu of an audio clip): its hits go to the grid, fully or halfway. By hand too: double-click the waveform to hold a moment, and drag its triangle
 - The launcher updates itself, with the version of the application it installs
 - Halfstar Granular: an instrument that turns any sound into a cloud of grains. Freeze a voice into a pad, go through a loop at any speed without changing its pitch, scatter, shimmer; eight presets, and a choir of its own until a sound is dropped on it
