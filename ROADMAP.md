@@ -224,6 +224,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
 - [x] Rider: a hand on the fader of a voice, that keeps it above the music
 
+## Chapter 15 — Music that breathes (taken by `feat/mixing-tools`)
+
+- [ ] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
+- [ ] Music that swells and fades, written with its hairpins
+- [ ] Parts for a clarinet, a saxophone or a horn, written in their own key
+
 ## Later
 
 
