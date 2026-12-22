@@ -124,6 +124,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- Split a sound (*Sound* menu of an audio clip): its drums on one track and its notes on another, its bass alone, a voice in the middle of a song, or the middle and the sides. It works in the background, and the parts put together are the original
 - Audio to Notes plugin: hum a melody or play a bass and get its notes, beatbox and get a kick, a snare and a hi-hat (Sound menu of audio clips)
 - Plugins can add entries to the Sound menu of audio clips
 - Missing sounds: a project looks for the ones that moved when it opens, and says which are nowhere; search for them in a folder (File › Find missing sounds)

@@ -571,8 +571,8 @@ the clip stay as they were written.
 
 ## Chapter 2 — A sound taken apart
 
-- [ ] Split a sound (a plugin): the drums of a sample on one track, its notes on another
-- [ ] The middle and the sides of a stereo record, for the voice or for what is around it
+- [x] Split a sound (a plugin): the drums of a sample on one track, its notes on another, its bass alone
+- [x] The middle and the sides of a stereo record, for the voice or for what is around it
 
 ## Chapter 3 — The feel of a record
 
