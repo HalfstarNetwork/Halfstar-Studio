@@ -2,6 +2,7 @@
 // Application-wide context: current project, audio engine, undo history and
 // selection. Panels subscribe to its signals.
 #include "Project.h"
+#include "Snapshot.h"
 #include "audio/AudioEngine.h"
 
 #include <QByteArray>
@@ -120,12 +121,12 @@ private:
     std::set<int> m_selectedClips;
     void fixSelection();
     void thawChanged();             // frozen tracks that were edited
-    QByteArray snapshot() const;
-    void step(const QByteArray& from, const QByteArray& to);
+    Snapshots m_snapshots;
+    void step(const Snapshot& from, const Snapshot& to);
     void bringPluginsBack();
-    struct Edit { QString label; QByteArray before, after; };
+    struct Edit { QString label; Snapshot before, after; };
     std::vector<Edit> m_history;        // the first one is the project as it was opened
-    QByteArray m_base;                  // the project after the last edit, ours or not
+    Snapshot m_base;                  // the project after the last edit, ours or not
     QHash<int, std::pair<QString, QByteArray>> m_unloaded;  // file and state of the plugins that were removed
     bool m_shared = false;
     int m_undoIndex = -1;

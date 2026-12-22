@@ -18,6 +18,7 @@
 #include "Tempo.h"
 #include <array>
 #include <functional>
+#include <atomic>
 #include <mutex>
 #include <vector>
 
@@ -58,6 +59,7 @@ struct Note {
     // How it is played, as signs on a score (added up): short, louder, held
     enum Mark { Staccato = 1, Accent = 2, Tenuto = 4 };
     int marks = 0;
+    bool operator==(const Note&) const = default;
 };
 
 struct EffectSlot {
@@ -135,7 +137,10 @@ struct Pattern {
     int length = TICKS_PER_BAR;     // loops inside longer clips
     float swing = 0.f;              // 0..1
     std::vector<Note> notes;
+    bool operator==(const Pattern&) const = default;
 };
+QJsonObject patternToJson(const Pattern& p);
+Pattern patternFromJson(const QJsonObject& o);
 
 enum class ClipType { Notes = 0, Audio = 1, Automation = 2 };
 
@@ -240,13 +245,8 @@ QString scaleName(ScaleType s);
 bool noteInScale(int key, int root, ScaleType s);
 QString noteName(int key);
 
-class Project {
-public:
-    Project();
-
-    std::unique_lock<std::recursive_mutex> lock() const { return std::unique_lock(m_mutex); }
-
-    // --- data ---
+// All that a project is made of, but its patterns: they are nearly all of its weight
+struct ProjectData {
     QString title = QStringLiteral("Untitled");
     QStringList tags;
     QString notes;
@@ -255,8 +255,6 @@ public:
     std::vector<TempoPoint> tempos; // changes on the way, sorted; bpm: until the first one
     TempoMap tempoMap() const { return TempoMap(bpm, tempos); }
     double tempoAt(double tick) const { return tempoMap().bpmAt(tick); }
-    void setTempo(int tick, double bpm);        // of the part of the song that is there
-    void addTempo(TempoPoint t);                // instead of the one at this place
     TimeSignature meter;
     int scaleRoot = 0;
     ScaleType scale = ScaleType::None;
@@ -265,16 +263,46 @@ public:
     bool looping = true;
     std::vector<Track> tracks;
     Track master;
-    std::vector<Pattern> patterns;
     std::vector<Clip> clips;
     std::vector<Marker> markers;    // sorted by tick
-    void sortMarkers();             // and drops doubles
     std::vector<LyricLine> lyrics;  // in the order they are written
     std::array<Macro, MACRO_COUNT> macros;
     std::vector<Lfo> lfos;
     std::vector<MidiLink> midiLinks;
     int nextId = 1;
     QString reference;              // a finished song to compare the mix with: never a part of the project
+};
+
+// A lock that knows how many times its owner took it, and whether the sound waits for it
+class ProjectMutex {
+public:
+    void lock() { m_mutex.lock(); ++m_depth; }
+    bool try_lock() { if (!m_mutex.try_lock()) return false; ++m_depth; return true; }
+    void unlock() { --m_depth; m_mutex.unlock(); }
+    void lockForSound() { m_wanted = true; lock(); m_wanted = false; }
+    void letSoundPass();
+
+private:
+    std::recursive_mutex m_mutex;
+    int m_depth = 0;                    // read by the owner only
+    std::atomic<bool> m_wanted { false };
+};
+
+class Project : public ProjectData {
+public:
+    Project();
+
+    using Lock = std::unique_lock<ProjectMutex>;
+    Lock lock() const { return Lock(m_mutex); }
+    // The audio thread asks for the project a few hundred times per second, and must have it at once.
+    // What holds the lock for long to read, as drawing a whole song, calls letSoundPass() between two
+    // things it reads: the sound only changes the values that automation moves, and the lists stay as
+    // they are (all that adds or removes something is in the thread of the window)
+    Lock lockForSound() const { m_mutex.lockForSound(); return Lock(m_mutex, std::adopt_lock); }
+    void letSoundPass() const { m_mutex.letSoundPass(); }
+
+    // --- data ---
+    std::vector<Pattern> patterns;
 
     // Parameters moved by automation while the song plays, with the value they rest at. Not a
     // part of the project: toJson() writes the resting values (see core/Automation.h)
@@ -286,6 +314,9 @@ public:
     unsigned structureVersion = 1;
 
     // --- helpers ---
+    void setTempo(int tick, double bpm);        // of the part of the song that is there
+    void addTempo(TempoPoint t);                // instead of the one at this place
+    void sortMarkers();             // and drops doubles
     int newId() { return nextId++; }
     // Several people editing the same project take their new ids from different ranges.
     // 0, 0: the whole range, the usual case
@@ -335,6 +366,10 @@ public:
     // baseDir: project folder; paths inside it are stored relative ("./Audio/x.wav")
     QJsonObject toJson(const QString& baseDir = {}) const;
     bool fromJson(const QJsonObject& o, const QString& baseDir = {});
+    // The project as it is saved: what automation moves is at the value it rests at. The sound waits
+    // only for the copy, so that what takes time (writing, reading) is done on it
+    void copyTo(Project& to, bool withPatterns = true) const;
+    void adopt(Project& other);     // takes what is in it, at once; the other is left with the old one
     QStringList referencedFiles() const; // samples and audio clips
     void replaceFile(const QString& from, const QString& to);
     bool save(const QString& path, QString* err = nullptr) const;
@@ -348,8 +383,9 @@ private:
     template <class F> void editTrackList(F edit);
     bool fromJsonV1(const QJsonObject& o, const QString& baseDir); // projects saved before tracks existed
     void fixNextId();
+    QJsonObject write(const QString& baseDir) const;
     int m_firstId = 0, m_lastId = 0;
-    mutable std::recursive_mutex m_mutex;
+    mutable ProjectMutex m_mutex;
 };
 
 // --- Generic parameter access by text id (automation, knobs) ---
