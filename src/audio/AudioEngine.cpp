@@ -123,6 +123,7 @@ bool AudioEngine::start(QString* error) {
     m_bufferSize = std::clamp(settings.value("audio/buffer", 256).toInt(), 64, 4096);
     const ma_uint32 rate = ma_uint32(settings.value("audio/rate", 48000).toInt());
     setCoresFromSettings();
+    setClickFromSettings();
 
     // Look up the chosen output device by name (empty = system default)
     ma_device_id chosenId {};
@@ -279,7 +280,7 @@ void AudioEngine::play() {
         }
         // The bars heard before the section are a count-in
         const bool lead = m_punching && m_recordStartTick < m_recordFrom;
-        if (!lead && QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.tempoAt(m_position.load()) * m_project.meter.barTicks() / PPQ);
+        if (!lead && m_click.countIn > 0) m_countIn = int(m_sr * 60.0 / m_project.tempoAt(m_position.load()) * m_click.countIn * m_project.meter.barTicks() / PPQ);
         else m_recording = true;
     }
     m_loudness.reset();
@@ -1200,6 +1201,46 @@ template <class Job> void AudioEngine::share(int count, const Job& job) {
     else for (int i = 0; i < count; ++i) timed(i);
 }
 
+// The next sample of a click, whose level and pitch are in m_metroEnv and m_metroFreq
+float AudioEngine::clickSample() {
+    const float level = float(m_metroEnv) * m_click.volume;
+    m_metroPhase += m_metroFreq / m_sr;
+    m_metroPhase -= std::floor(m_metroPhase);
+    // As long at every sample rate
+    const auto dies = [&](double seconds) { m_metroEnv *= std::exp(-1.0 / (seconds * m_sr)); };
+    switch (m_click.sound) {
+    case Click::Wood: {     // two blocks, short and hollow
+        dies(0.007);
+        const float turn = float(m_metroPhase);
+        return level * 0.6f * (dsp::fastSine(turn) + 0.45f * dsp::fastSine(turn * 2.0f) * float(m_metroEnv));
+    }
+    case Click::Tick: {     // a stick on the edge of a cymbal: brighter on the first beat
+        dies(0.0035);
+        const float noise = m_clickNoise.next(), high = noise - m_clickBefore * float(1.6 - m_metroFreq / 2000.0);
+        m_clickBefore = noise;
+        return level * 0.45f * high;
+    }
+    default:
+        dies(0.0139);
+        return level * 0.5f * float(std::sin(m_metroPhase * TWO_PI));
+    }
+}
+
+void AudioEngine::setClick(const Click& c) {
+    auto g = m_project.lock();
+    m_click = c;
+    m_click.sound = std::clamp(c.sound, 0, int(Click::SoundCount) - 1);
+    m_click.volume = std::clamp(c.volume, 0.f, 1.f);
+    m_click.countIn = std::clamp(c.countIn, 0, 4);
+}
+AudioEngine::Click AudioEngine::click() const { auto g = m_project.lock(); return m_click; }
+void AudioEngine::setClickFromSettings() {
+    const QSettings s;
+    const Click usual;
+    setClick({ s.value("metronome/sound", usual.sound).toInt(), s.value("metronome/volume", usual.volume).toFloat(), s.value("metronome/halves", usual.halves).toBool(),
+               s.value("metronome/onlyRecording", usual.onlyRecording).toBool(), s.value("recording/countIn", true).toBool() ? std::max(1, s.value("recording/countInBars", 1).toInt()) : 0 });
+}
+
 void AudioEngine::renderSub(int n, bool realtime) {
     const TempoMap& map = tempo();
     double tps = map.bpmAt(m_position.load()) * PPQ / (60.0 * m_sr);    // ticks per sample
@@ -1362,25 +1403,26 @@ void AudioEngine::renderSub(int n, bool realtime) {
     });
 
     // Metronome and browser preview go straight to the master
-    if (((m_metronome && running) || countIn) && !m_exporting) {
+    if (((m_metronome && running && (!m_click.onlyRecording || m_recording)) || countIn) && !m_exporting) {
         float* dl = m_bus[0][0].data();
         float* dr = m_bus[0][1].data();
         // the tracks reach the master after the delay of their plugins: so do the clicks
         const double late = m_routing.arrival(0) * tps;
         for (int i = 0; i < n; ++i) {
-            // the count-in is a bar of its own, before the start position
-            const double tick = (countIn ? m_project.meter.barTicks() - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
+            // the count-in has bars of its own, before the start position
+            const double tick = (countIn ? m_click.countIn * m_project.meter.barTicks() - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
             if (tick >= 0 && std::fmod(tick, double(m_project.meter.beatTicks())) < tps) {
                 // the first beat stands out, and in 6/8 the two others of each group of three step back
                 const bool pulse = std::fmod(tick, double(m_project.meter.pulseTicks())) < tps;
                 m_metroEnv = pulse ? 1.0 : 0.4;
                 m_metroFreq = std::fmod(tick, double(m_project.meter.barTicks())) < tps ? 1600.0 : 1000.0;
+            } else if (m_click.halves && tick >= 0 && std::fmod(tick, m_project.meter.beatTicks() / 2.0) < tps) {
+                m_metroEnv = 0.3;
+                m_metroFreq = 800.0;
             }
             if (m_metroEnv > 1e-3) {
-                m_metroPhase += m_metroFreq / m_sr;
-                const float s = float(std::sin(m_metroPhase * TWO_PI) * m_metroEnv * 0.25);
+                const float s = clickSample();
                 dl[i] += s; dr[i] += s;
-                m_metroEnv *= 0.9985;
             }
         }
     }
