@@ -164,6 +164,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Notes that never ended: when a preset or Mono was changed while they sounded, when the song was started or another track selected with a key down in the Piano roll, when the Score was closed, and slides and repeated keys in plugins from elsewhere
+- Stop pressed twice silences everything at once: held echoes, tails, and plugins that lost the end of a note
 - Everything is drawn faster: the settings and the list of the fonts of the computer were read again for each text
 - Songs with many loops open faster: their sounds are read and stretched on all the cores
 - On Windows, listening to a template before choosing it closed the application
