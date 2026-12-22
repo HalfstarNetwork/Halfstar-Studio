@@ -255,6 +255,13 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Check the mix: clipping, low notes that are not in the middle, a voice under the music, rumble, tracks nobody hears; in plain words, each with its repair
 
+## Chapter 21 — Seen as well as heard (taken by `feat/mixing-tools`)
+
+- [ ] What an effect does, measured on the effect itself and drawn above its knobs, for any plugin that asks for it
+- [ ] The wave before and after: saturation, clipper, crusher, tape, console, amplifier
+- [ ] Echoes and tails over the beats, left and right: delays, reverbs, doubler
+- [ ] The volume over the beats: pump, gate, tremolo
+
 ## Later
 
 
@@ -401,6 +408,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
+
+## Chapter 23 — Plugins that misbehave
+
+- [x] Installed plugins looked at by another process, in the background, and remembered
+- [x] A song opens even when one of its plugins freezes or crashes the application
 
 ## Chapter 22 — Hands on the clips
 
@@ -623,6 +635,11 @@ the clip stay as they were written.
 
 - [x] Chords that hold a melody, written or sung, in the Chords tab; asked again, other ones
 - [x] A second voice in the scale: thirds, fourths and sixths
+
+## Chapter 9 — A key that suits the voice
+
+- [x] Change the key (a plugin): the whole song higher, lower or in another scale, with its recordings and the effects that hold a key; drums stay
+- [x] Only some bars: a last chorus a tone higher
 
 # The craft of a beat — the `feat/beat-craft` branch
 

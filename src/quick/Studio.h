@@ -119,6 +119,7 @@ public:
     bool hasInput() const;
     double inputLevel() const { return m_input; }
     std::vector<int> m_recordedTogether;
+    bool m_asking = false;      // about plugins that were left closed
     bool inputTooLoud() const { return m_inputClip > 0; }
     Q_INVOKABLE QString monitorDelay() const;       // "12 ms"
     bool writing() const;
