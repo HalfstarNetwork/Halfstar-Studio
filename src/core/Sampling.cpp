@@ -60,6 +60,7 @@ void reverseClip(Clip& c, const QString& path, double seconds, double projectBpm
     c.offset = std::max(0, sourceTicks(c, seconds, projectBpm) - c.offset - c.length);
     c.audioPath = path;
     c.warp.clear();
+    c.voice.clear();
     c.takes = 1;            // backwards, only the take that was chosen is left
     c.take = c.takeLength = 0;
     std::swap(c.fadeIn, c.fadeOut);

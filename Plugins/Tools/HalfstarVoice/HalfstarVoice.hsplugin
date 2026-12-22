@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarVoice",
+    "FriendlyName": "Voice Editor",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Shows the notes that are sung in a recording, and moves them one by one: a wrong note, a vibrato, a harmony. The timbre of the voice stays.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "tune",
+    "Provides": [
+        "tool:voice"
+    ]
+}
