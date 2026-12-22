@@ -383,9 +383,28 @@ public:
                 std::transform(m_out[0].begin(), m_out[0].begin() + m, L + done, safe);
                 const auto& right = m_out[m_out.size() > 1 ? 1 : 0];
                 std::transform(right.begin(), right.begin() + m, R + done, safe);
+                for (const Listener& to : m_listeners) {
+                    const size_t c = size_t(to.pair) * 2;
+                    if (to.pair < 1 || c >= m_out.size()) continue;
+                    const auto& l = m_out[c];
+                    const auto& r = m_out[c + 1 < m_out.size() ? c + 1 : c];
+                    for (int i = 0; i < m; ++i) { to.left[done + i] += safe(l[size_t(i)]); to.right[done + i] += safe(r[size_t(i)]); }
+                }
             }
             done += m;
         }
+    }
+    QStringList outputs() override {
+        QStringList out;
+        if (!m_instrument) return out;
+        for (int c = 2; c < std::min(m_effect->num_outputs, 128); c += 2) {
+            vst_stream_properties_t about[2] {};         // some write more than one
+            const bool told = call(VST_EFFECT_OPCODE_OUTPUT_GET_PROPERTIES, c, 0, about) == 1;
+            about[0].name[sizeof about[0].name - 1] = 0;
+            const QString name = told ? QString::fromUtf8(about[0].name).trimmed() : QString();
+            out << (!name.isEmpty() ? name : c + 1 < m_effect->num_outputs ? QStringLiteral("Outputs %1 and %2").arg(c + 1).arg(c + 2) : QStringLiteral("Output %1").arg(c + 1));
+        }
+        return out;
     }
     int latency() const override { return std::clamp(m_effect->delay, 0, 1 << 20); }
 

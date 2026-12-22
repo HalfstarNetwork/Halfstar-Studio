@@ -1,5 +1,6 @@
 #include "Project.h"
 #include "Layers.h"
+#include "PluginOutputs.h"
 #include "NoteEffects.h"
 #include "Modulation.h"
 
@@ -256,6 +257,7 @@ void Project::moveTrack(int id, int beforeId) {
 }
 
 void Project::removeTrack(int id) {
+    for (const int bus : outputs::of(*this, id)) removeTrack(bus);      // nothing would fill them
     // What went through a bus goes where the bus went: the group around it, or the master
     const Track* gone = track(id);
     const Track* next = gone && gone->output > 0 ? track(gone->output) : nullptr;
@@ -546,6 +548,7 @@ static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
     j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
     if (t.bend != 0.f) j["bend"] = t.bend;
     if (t.group) j["group"] = true;
+    if (t.outputOf) { j["outputOf"] = t.outputOf; j["outputPair"] = t.outputPair; }
     if (t.folded) j["folded"] = true;
     if (!t.sends.empty()) j["sends"] = sendsToJson(t.sends);
     j["effects"] = effectsToJson(t.effects, baseDir);
@@ -556,6 +559,8 @@ static void mixerFromJson(Track& t, const QJsonObject& j, const QString& baseDir
     t.volume = std::clamp(float(j["volume"].toDouble(0.8)), 0.f, 1.f); t.pan = std::clamp(float(j["pan"].toDouble()), -1.f, 1.f);
     t.bend = std::clamp(float(j["bend"].toDouble()), -12.f, 12.f);
     t.group = j["group"].toBool();
+    t.outputOf = std::max(0, j["outputOf"].toInt());
+    t.outputPair = std::max(0, j["outputPair"].toInt());
     t.folded = t.group && j["folded"].toBool();
     t.written = std::clamp(j["written"].toInt(), -36, 36);
     t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt(MASTER_ID);
@@ -1019,6 +1024,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         }
     }
     layers::repair(*this);
+    outputs::repair(*this);
     master.id = MASTER_ID;
     master.kind = TrackKind::Bus;
     master.name = QStringLiteral("Master");

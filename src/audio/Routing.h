@@ -18,6 +18,7 @@ public:
     int maxRank() const { return m_maxRank; }
     int rank(int slot) const { return m_rank[size_t(slot)]; }           // buses come after what feeds them
     int output(int slot) const { return m_output[size_t(slot)]; }       // slot the track goes to, -1: nowhere
+    bool muted(int slot) const { return m_muted[size_t(slot)]; }        // by itself, or with the instrument it is an output of
     // A send or an output to this slot can be heard (false: silenced by a solo elsewhere)
     bool open(int from, int to) const;
     // A signal from `from` waits this long to arrive in `to` together with the others
@@ -30,7 +31,7 @@ public:
 
 private:
     std::array<int, MAX_SLOTS> m_rank {}, m_output {}, m_latency {}, m_arrival {};
-    std::array<bool, MAX_SLOTS> m_solo {}, m_fromSolo {}, m_toSolo {};
+    std::array<bool, MAX_SLOTS> m_solo {}, m_fromSolo {}, m_toSolo {}, m_muted {};
     bool m_anySolo = false;
     int m_maxRank = 0;
 };
