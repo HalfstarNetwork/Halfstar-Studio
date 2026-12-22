@@ -230,6 +230,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Music that swells and fades, written with its hairpins
 - [x] Parts for a clarinet, a saxophone or a horn, written in their own key
 
+## Chapter 16 — Keyboards of the stage
+
+- [x] Organ: drawbars, wheels, percussion, key click; made for the Rotary
+- [x] Keys: electric pianos with tines, reeds and strings, heard by their pickups
+
 ## Later
 
 

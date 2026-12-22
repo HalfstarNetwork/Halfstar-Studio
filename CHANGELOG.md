@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Organ: nine drawbars, wheels that never stop, percussion, key click and chorus; two chains with the Rotary
+- Keys: electric pianos with tines, reeds or strings, that bark when they are hit hard
 - Score: slurs that are heard, crescendos and diminuendos with their hairpins, and parts written for a clarinet, a saxophone, a horn…
 - MusicXML: slurs, dynamics and hairpins, in and out; the scores of transposing instruments are heard at the right pitch
 - An effect with a key and a scale takes those of the song when it is added, whoever made it
