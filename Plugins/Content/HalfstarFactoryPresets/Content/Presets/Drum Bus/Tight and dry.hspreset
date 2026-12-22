@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum Bus",
+    "name": "Tight and dry",
+    "values": {
+        "Weight": 0,
+        "Tuned to the kick": 1,
+        "Low note": 33,
+        "Length": 0.7,
+        "Snap": -0.1,
+        "Drive": 0.1,
+        "Crunch": 0,
+        "Damp": 20000,
+        "Glue": 0.2,
+        "Output": 0,
+        "Mix": 1
+    }
+}

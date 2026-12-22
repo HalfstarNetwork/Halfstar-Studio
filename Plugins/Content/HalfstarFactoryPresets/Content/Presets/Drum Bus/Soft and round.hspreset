@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum Bus",
+    "name": "Soft and round",
+    "values": {
+        "Weight": 0.3,
+        "Tuned to the kick": 1,
+        "Low note": 33,
+        "Length": 0.7,
+        "Snap": -0.5,
+        "Drive": 0.25,
+        "Crunch": 0,
+        "Damp": 9000,
+        "Glue": 0.3,
+        "Output": 0,
+        "Mix": 1
+    }
+}
