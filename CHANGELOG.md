@@ -134,6 +134,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- My ideas (Arrangement › *Tools*): keep the bars of the loop section with their tracks, instruments and effects, listen to them later, and bring them into any other song, in its key and at its tempo
 - Change the key (Arrangement and Piano roll › *Tools*): the whole song higher or lower to suit a voice, or from minor to major; or only the loop section, for a last chorus a tone higher. Notes, recordings and the effects that follow the key move, drums stay
 - Chords under a melody (Chords tab): hum a tune on an audio track, or write one, and get chords that hold its notes; ask again for other ones. A song without a key takes the one of the melody
 - Variation (Arrangement and Piano roll › *Tools*): a few notes of the loop section change, in the key and over the chords, and nowhere else. From a little to a lot, one version after the other, heard while you choose
