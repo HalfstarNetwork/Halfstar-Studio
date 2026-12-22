@@ -174,7 +174,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
 - [x] Articulations, chords, sections, slides; names of the notes to learn to read
-- [ ] Words under the notes, slurs
+- [ ] Slurs (words under the notes: another branch)
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
@@ -182,6 +182,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Convolution in the Plugin Kit, without latency
 - [x] Rooms: thirteen places computed from their size and their walls, with a graph
 - [x] Impulse responses of your own, in Rooms and in the Amp
+
+## Chapter 10 — Clean recordings (taken by `feat/mixing-tools`)
+
+- [ ] Work on the spectrum in the Plugin Kit, for the two below
+- [ ] Noise reduction: the hiss, the fan and the hum of a room go away, the voice stays
+- [ ] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
 
 ## Later
 
