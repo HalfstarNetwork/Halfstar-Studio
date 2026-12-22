@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarAls",
+    "FriendlyName": "ALS projects",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Opens sets saved by Ableton Live (.als) and exports songs in this format: clips, notes, samples and their warping, tempo, mixer levels, groups and returns. An independent plugin, not made or approved by Ableton; Ableton and Live are their trademarks.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": false,
+    "Type": "Module",
+    "Icon": "grid",
+    "Provides": [
+        "format:als"
+    ]
+}

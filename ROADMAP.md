@@ -330,14 +330,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The same song always gives the same export
 
-## Chapter 17 — Songs from other studios (taken by `feat/modulation`)
+## Chapter 17 — Songs from other studios
 
 Two plugins, turned off by default. Made by looking at files and at public documentation of the
 formats; no code, sound or preset of other software.
 
-- [ ] FL Studio projects (.flp): import and export
-- [ ] Ableton Live sets (.als): import and export
-- [ ] What could not be taken over is always said
+- [x] FL Studio projects (.flp): import and export
+- [x] Ableton Live sets (.als): import and export
+- [x] What could not be taken over is always said
+- [ ] Exported files opened in FL Studio and in Live themselves; automation of FL Studio
 
 # Words and songwriting — the `feat/lyrics` branch
 

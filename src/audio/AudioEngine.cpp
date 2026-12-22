@@ -695,6 +695,8 @@ void AudioEngine::syncRuntime() {
                         for (double at = t.tick; at <= end; at += PPQ / 4) if (at > from && at < to) ticks.insert(at);
                     }
                     for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), warp::secondsAt(c, at - from) });
+                    // Already in time (a track that was recorded while the tempo changed): it stays untouched
+                    if (std::all_of(by.begin(), by.end(), [](const auto& x) { return std::abs(x.out - x.in) < 0.0005; })) { by.clear(); ratio = 1; }
                 }
             }
             clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by), c.voice });

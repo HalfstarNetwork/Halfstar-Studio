@@ -44,6 +44,13 @@ void SampleCache::clear() {
     m_stretchCache.clear();
 }
 
+void SampleCache::forget(const QString& path) {
+    std::lock_guard g(m_mutex);
+    m_cache.remove(path);
+    const QString before = path + QLatin1Char('|');
+    for (auto it = m_stretchCache.begin(); it != m_stretchCache.end();) it = it.key().startsWith(before) ? m_stretchCache.erase(it) : std::next(it);
+}
+
 void SampleCache::copied(const QString& from, const QString& to) {
     std::lock_guard g(m_mutex);
     if (const SamplePtr s = m_cache.value(from)) m_cache.insert(to, s);

@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarFlp",
+    "FriendlyName": "FLP projects",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Opens projects saved by FL Studio (.flp) and exports songs in this format: notes, patterns, playlist, samples, tempo, mixer levels. An independent plugin, not made or approved by Image-Line; FL Studio is their trademark.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": false,
+    "Type": "Module",
+    "Icon": "pattern",
+    "Provides": [
+        "format:flp"
+    ]
+}

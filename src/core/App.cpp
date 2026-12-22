@@ -304,6 +304,19 @@ void App::newProject(const QString& templateId) {
         buildFromTemplate(m_project, templateId.isEmpty() ? defaultTemplateId() : templateId);
         m_project.title = QStringLiteral("Untitled");
     }
+    startAgain();
+}
+
+void App::takeProject(const Project& p) {
+    m_engine->stop();
+    const QJsonObject json = p.toJson();
+    { auto g = m_project.lock(); m_project.fromJson(json); }
+    startAgain();
+    markModified();
+}
+
+// The project was replaced by one that has no file yet
+void App::startAgain() {
     m_path.clear();
     m_engine->setRecordingsDir(QString());
     m_selectedTrack = -1;
