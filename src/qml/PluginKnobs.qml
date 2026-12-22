@@ -7,8 +7,6 @@ import Halfstar.Core
 ColumnLayout {
     id: root
     property alias prefix: settings.prefix
-    property bool above: false          // the editor of the plugin is over it
-    readonly property bool hasKnobs: settings.knobs.length > 0
     spacing: 10
     PluginSettings { id: settings }
 
@@ -112,8 +110,7 @@ ColumnLayout {
         visible: settings.knobs.length === 0
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: root.above ? "To automate a setting of this plugin, or to move it with an LFO, a macro or a MIDI controller: turn its knob, then add it here."
-                        : "The controls of this plugin are in its own window. Give a knob here to the ones you want to automate, or to move with an LFO, a macro or a MIDI controller: turn it in the window, then add it."
+        text: "The controls of this plugin are in its own window. Give a knob here to the ones you want to automate, or to move with an LFO, a macro or a MIDI controller: turn it in the window, then add it."
         color: Theme.textDim
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize
@@ -124,5 +121,5 @@ ColumnLayout {
         Layout.fillHeight: true
         params: settings.knobs
     }
-    Item { visible: settings.knobs.length === 0 && !root.above; Layout.fillHeight: true }
+    Item { visible: settings.knobs.length === 0; Layout.fillHeight: true }
 }

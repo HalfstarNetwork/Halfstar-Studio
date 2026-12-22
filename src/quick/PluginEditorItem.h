@@ -18,6 +18,7 @@ class PluginEditorItem : public QQuickPaintedItem {
     Q_PROPERTY(bool wanted READ wanted WRITE setWanted NOTIFY wantedChanged)        // turned on in the settings
     Q_PROPERTY(bool shown READ shown NOTIFY shownChanged)           // it is here: not in its own window, and it has one
     Q_PROPERTY(bool apart READ apart NOTIFY shownChanged)           // it is in its own window
+    Q_PROPERTY(bool failed READ failed NOTIFY shownChanged)         // it could not open here
     Q_PROPERTY(QQuickItem* frame READ frame WRITE setFrame NOTIFY frameChanged)     // what is outside of it is cut
 public:
     explicit PluginEditorItem(QQuickItem* parent = nullptr);
@@ -28,6 +29,7 @@ public:
     void setWanted(bool on);
     bool shown() const { return m_shown; }
     bool apart() const { return m_apart; }
+    bool failed() const { return m_failed; }
     QQuickItem* frame() const { return m_frame; }
     void setFrame(QQuickItem* f);
     Q_INVOKABLE void openApart();
@@ -58,6 +60,8 @@ private:
     QPointer<QWidget> m_editor;
     QImage m_picture;
     QTimer m_clock;
+    QSize m_room, m_filled;                 // that there is, and that it was told about
+    int m_steady = 0;                       // turns of the clock since the room changed
     int m_hidden = 0;                       // turns of the clock since it was last seen
 };
 
