@@ -1870,8 +1870,68 @@ int runEngineSelfTest() {
         Project back;
         back.fromJson(p.toJson());
         b.check(back.clips.back().takes == 4 && back.clips.back().take == 2 && back.clips.back().offset == p.clip(right)->offset, "takes are saved");
-        const int once = takes::place(p, track, { file, 10, 5000, 0, TICKS_PER_BAR, 0 });
+        const int other = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Other")).id;
+        const int once = takes::place(p, other, { file, 10, 5000, 0, TICKS_PER_BAR, 0 });
         b.check(p.clip(once)->takes == 1 && p.clip(once)->start == 10 && p.clip(once)->length == 5000, "a recording without a loop is one clip");
+    }
+    // Sung again at the same place: another take, in another file
+    {
+        Project& p = b.fresh();
+        p.looping = false;
+        const int track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+        p.track(track)->volume = Bench::unity();
+        const auto flat = [&](const char* name, float bars, float value) { return b.sound(QString::fromLatin1(name), int(bars * 96000), [value](int) { return value; }); };
+        const QString first = flat("again1.wav", 4, 0.1f), second = flat("again2.wav", 2, 0.2f), third = flat("again3.wav", 3, 0.3f);
+        const auto heard = [&] {
+            const Stereo x = b.play(6 * 96000);
+            QString s;
+            for (int i = 0; i < 6; ++i) s += QString::number(int(std::lround(level(x, size_t((i + 0.3) * 96000), size_t((i + 0.7) * 96000)) * 10)));
+            return s;
+        };
+        const int one = takes::place(p, track, { first, 0, 4.0 * TICKS_PER_BAR, 0, 0, 0 });
+        const bool alone = p.clip(one)->takes == 1 && p.clip(one)->sung.empty();
+        const QString before = heard();
+        const int two = takes::place(p, track, { second, TICKS_PER_BAR, 2.0 * TICKS_PER_BAR, 0, 0, 0 });
+        const QString middle = heard();
+        b.check(alone && before == QStringLiteral("111100") && middle == QStringLiteral("122100") && p.clip(two)->takes == 2, "sung again: the new one is heard, and only it");
+        const Stereo joint = b.play(6 * 96000);
+        float least = 1, most = 0;
+        for (size_t i = 9600; i < 4 * 96000 - 9600; ++i) { least = std::min(least, joint[i]); most = std::max(most, joint[i]); }
+        b.check(least > 0.08f && most < 0.23f, "without a hole or a bump at the joints");
+        const int three = takes::place(p, track, { third, 2 * TICKS_PER_BAR, 3.0 * TICKS_PER_BAR, 0, 0, 0 });
+        const auto all = takes::passage(p, three);
+        b.check(heard() == QStringLiteral("123330") && all.count == 3 && all.from == 0 && all.to == 5 * TICKS_PER_BAR, "a third time, longer: the passage goes on");
+        // The first one again, everywhere it was sung, then a bar of the third
+        const auto length = [&](const Clip& c) { return int(std::lround(SampleCache::instance().get(c.audioPath)->seconds() * 2 * PPQ)); };
+        const int back = takes::use(p, three, 0, 5 * TICKS_PER_BAR, 0, length);
+        const QString old = heard();
+        p.clip(back)->voice = { { 0, 1, 60, 61, 0 } };
+        const int last = takes::use(p, back, 3 * TICKS_PER_BAR, 4 * TICKS_PER_BAR, 2, length);
+        b.check(old == QStringLiteral("111100") && heard() == QStringLiteral("111300") && p.clip(last)->audioPath == third && p.clip(last)->voice.empty(), "every take can be heard again, what was corrected in one stays with it");
+        takes::choose(*p.clip(last), 0);
+        b.check(p.clip(last)->audioPath == first && p.clip(last)->voice.size() == 1, "and comes back with it");
+        takes::choose(*p.clip(last), 1);
+        Project copy;
+        copy.fromJson(p.toJson());
+        const Clip *a1 = p.clip(last), *b1 = copy.clip(last);
+        b.check(b1 && b1->takes == 3 && b1->take == 1 && b1->sung.size() == 3 && b1->audioPath == second && b1->offset == a1->offset && b1->sung[0].voice.size() == 1 && copy.referencedFiles().contains(third), "they are saved, with their files");
+        // Two phrases, and one long take over both
+        p.clips.clear();
+        takes::place(p, track, { second, 0, 2.0 * TICKS_PER_BAR, 0, 0, 0 });
+        takes::place(p, track, { third, 3 * TICKS_PER_BAR, 3.0 * TICKS_PER_BAR, 0, 0, 0 });
+        const QString phrases = heard();
+        const int over = takes::place(p, track, { first, TICKS_PER_BAR, 4.0 * TICKS_PER_BAR, 0, 0, 0 });
+        const QString covered = heard();
+        takes::use(p, over, 3 * TICKS_PER_BAR, 5 * TICKS_PER_BAR, 1, length);
+        b.check(phrases == QStringLiteral("220333") && covered == QStringLiteral("211113") && heard() == QStringLiteral("211333"), "over two phrases: each of them comes back where it was");
+        // Passes over a loop, twice
+        p.clips.clear();
+        const QString passes = b.sound(QStringLiteral("again4.wav"), 3 * 96000, [](int i) { return 0.1f * float(1 + i / 96000); });
+        takes::place(p, track, { passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
+        const int again = takes::place(p, track, { passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
+        b.check(p.clips.size() == 1 && p.clip(again)->takes == 6 && p.clip(again)->take == 5 && heard() == QStringLiteral("300000"), "a loop recorded again: all of the passes are takes");
+        for (int i = 0; i < 80; ++i) takes::place(p, track, { QFileInfo(passes).path() + QStringLiteral("/./").repeated(i + 1) + QFileInfo(passes).fileName(), 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
+        b.check(p.clips.size() == 1 && p.clips.front().takes == 64 && heard() == QStringLiteral("300000"), "there is an end to it");
     }
     // A key hit and released at once (a click on a step) does not ring for ever
     {

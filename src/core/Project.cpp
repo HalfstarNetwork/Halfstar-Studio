@@ -447,7 +447,10 @@ QStringList Project::referencedFiles() const {
     for (auto& t : tracks) given(t);
     given(master);
     for (auto& m : mixes) for (auto& s : m.strips) given(s);
-    for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
+    for (auto& c : clips) if (c.type == ClipType::Audio) {
+        if (!c.audioPath.isEmpty()) l << c.audioPath;
+        for (auto& t : c.sung) l << t.path;
+    }
     l.removeDuplicates();
     return l;
 }
@@ -463,8 +466,37 @@ void Project::replaceFile(const QString& from, const QString& to) {
     }
     for (auto& e : master.effects) if (e.file == from) e.file = to;
     for (auto& m : mixes) for (auto& s : m.strips) for (auto& e : s.effects) if (e.file == from) e.file = to;
-    for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
+    for (auto& c : clips) {
+        if (c.audioPath == from) c.audioPath = to;
+        for (auto& t : c.sung) if (t.path == from) t.path = to;
+    }
     ++structureVersion;
+}
+
+// What was changed in a recording: the notes of the voice, and the timing
+static void correctionsToJson(QJsonObject& j, const std::vector<VoiceNote>& voice, const std::vector<WarpPoint>& warp) {
+    if (std::any_of(voice.begin(), voice.end(), [](const VoiceNote& n) { return n.moved(); })) {
+        QJsonArray list;
+        const auto fine = [](double v) { return std::round(v * 1000) / 1000; };
+        for (const VoiceNote& n : voice) list.append(QJsonArray { fine(n.from), fine(n.to), fine(n.pitch), fine(n.target), fine(n.steady) });
+        j["voice"] = list;
+    }
+    if (!warp.empty()) {
+        QJsonArray list;
+        for (const WarpPoint& p : warp) list.append(QJsonArray { p.in, p.tick });
+        j["warp"] = list;
+    }
+}
+static void correctionsFromJson(const QJsonObject& j, std::vector<VoiceNote>& voice, std::vector<WarpPoint>& warp) {
+    for (const auto& v : j["voice"].toArray()) {
+        const QJsonArray n = v.toArray();
+        const VoiceNote note { n.at(0).toDouble(), n.at(1).toDouble(), float(n.at(2).toDouble()), float(n.at(3).toDouble()), std::clamp(float(n.at(4).toDouble()), 0.f, 1.f) };
+        if (note.to > note.from && (voice.empty() || note.from >= voice.back().from)) voice.push_back(note);
+    }
+    for (const auto& v : j["warp"].toArray()) {
+        const WarpPoint p { v.toArray().at(0).toDouble(), v.toArray().at(1).toInt() };
+        if (p.tick > (warp.empty() ? 0 : warp.back().tick) && p.in > (warp.empty() ? 0 : warp.back().in)) warp.push_back(p);
+    }
 }
 
 static QJsonArray floatsToJson(const std::vector<float>& v) {
@@ -896,19 +928,18 @@ QJsonObject Project::write(const QString& baseDir) const {
         case ClipType::Audio:
             j["audio"] = relPath(c.audioPath, baseDir); j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
             j["gain"] = c.gain; j["pitch"] = c.pitch;
-            if (std::any_of(c.voice.begin(), c.voice.end(), [](const VoiceNote& n) { return n.moved(); })) {
-                QJsonArray list;
-                const auto fine = [](double v) { return std::round(v * 1000) / 1000; };
-                for (const VoiceNote& n : c.voice) list.append(QJsonArray { fine(n.from), fine(n.to), fine(n.pitch), fine(n.target), fine(n.steady) });
-                j["voice"] = list;
-            }
-            if (!c.warp.empty()) {
-                QJsonArray list;
-                for (const WarpPoint& p : c.warp) list.append(QJsonArray { p.in, p.tick });
-                j["warp"] = list;
-            }
+            correctionsToJson(j, c.voice, c.warp);
             if (!c.points.empty()) j["points"] = pointsToJson(c.points);
             if (c.takes > 1) { j["takes"] = c.takes; j["take"] = c.take; j["takeLength"] = c.takeLength; }
+            if (c.takes > 1 && !c.sung.empty()) {
+                QJsonArray list;
+                for (const SungTake& t : c.sung) {
+                    QJsonObject o { { "audio", relPath(t.path, baseDir) }, { "shift", t.shift }, { "tempoSync", t.tempoSync }, { "sourceBpm", t.sourceBpm } };
+                    correctionsToJson(o, t.voice, t.warp);
+                    list.append(o);
+                }
+                j["sung"] = list;
+            }
             break;
         case ClipType::Automation: {
             j["param"] = c.paramId;
@@ -1008,18 +1039,21 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
     c.sourceBpm = std::clamp(j["sourceBpm"].toDouble(), 0.0, 1000.0); c.gain = std::clamp(float(j["gain"].toDouble(1)), 0.f, 4.f);
     c.pitch = std::clamp(float(j["pitch"].toDouble()), -48.f, 48.f);
-    for (const auto& v : j["voice"].toArray()) {
-        const QJsonArray n = v.toArray();
-        const VoiceNote note { n.at(0).toDouble(), n.at(1).toDouble(), float(n.at(2).toDouble()), float(n.at(3).toDouble()), std::clamp(float(n.at(4).toDouble()), 0.f, 1.f) };
-        if (note.to > note.from && (c.voice.empty() || note.from >= c.voice.back().from)) c.voice.push_back(note);
-    }
-    for (const auto& v : j["warp"].toArray()) {
-        const WarpPoint p { v.toArray().at(0).toDouble(), v.toArray().at(1).toInt() };
-        if (p.tick > (c.warp.empty() ? 0 : c.warp.back().tick) && p.in > (c.warp.empty() ? 0 : c.warp.back().in)) c.warp.push_back(p);
-    }
+    correctionsFromJson(j, c.voice, c.warp);
     c.takes = std::clamp(j["takes"].toInt(1), 1, 10000);
     c.take = std::clamp(j["take"].toInt(0), 0, c.takes - 1);
     c.takeLength = std::max(0, j["takeLength"].toInt(0));
+    for (const auto& v : j["sung"].toArray()) {
+        const QJsonObject o = v.toObject();
+        SungTake t;
+        t.path = absPath(o["audio"].toString(), baseDir);
+        t.shift = std::clamp(o["shift"].toInt(), -MAX_TICKS, MAX_TICKS);
+        t.tempoSync = o["tempoSync"].toBool(true);
+        t.sourceBpm = std::clamp(o["sourceBpm"].toDouble(), 0.0, 1000.0);
+        correctionsFromJson(o, t.voice, t.warp);
+        c.sung.push_back(std::move(t));
+    }
+    if (!c.sung.empty() && int(c.sung.size()) != c.takes) { c.sung.clear(); c.takes = 1; c.take = c.takeLength = 0; }    // a damaged file: what was heard stays
     c.paramId = j["param"].toString();
     c.points = pointsFromJson(j["points"]);
 }

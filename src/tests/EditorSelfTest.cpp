@@ -1148,9 +1148,10 @@ int runEditorSelfTest() {
             auto g = p.lock();
             p.clips.clear();
             clip = takes::place(p, track, { path, LONG + 200, 3.2 * LONG, LONG, 2 * LONG, 3 });
-            takes::use(p, clip, LONG + 600, LONG + 700, 0, 4 * LONG);
+            const auto whole = [](const Clip&) { return 4 * LONG; };
+            takes::use(p, clip, LONG + 600, LONG + 700, 0, whole);
             const auto parts = takes::passage(p, clip).parts;
-            takes::use(p, parts[1].clip, LONG + 100, LONG + 300, 0, 4 * LONG);
+            takes::use(p, parts[1].clip, LONG + 100, LONG + 300, 0, whole);
             bool sane = true;
             for (const Clip& c : p.clips) sane &= c.length > 0 && c.start >= LONG - 6 && c.start + c.length <= 2 * LONG + 6;
             check(parts.size() == 3 && parts[1].take == 0 && sane && takes::passage(p, parts[1].clip).parts.size() == 5, "a first pass that began late");

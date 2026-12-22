@@ -1,8 +1,10 @@
 #pragma once
-// Recording over a loop: every pass is kept as a take, in one file. A clip shows one take at a
-// time; cutting it and choosing another take for each part builds the best performance.
+// Recording over a loop: every pass is kept as a take, in one file. What is sung again at the same
+// place is a take too, in its own file (Clip::sung). A clip shows one take at a time; cutting it and
+// choosing another take for each part builds the best performance.
 #include "Project.h"
 
+#include <functional>
 #include <vector>
 
 namespace halfstar::takes {
@@ -15,7 +17,8 @@ struct Recording {
     int wraps = 0;              // times the loop started again meanwhile
 };
 
-// Adds the clip of a recording to an audio track. Returns its id.
+// Adds the clip of a recording to an audio track. What the track had there makes room, and goes on as
+// other takes. Returns its id
 int place(Project& p, int track, const Recording& r);
 // Only the loop section was to be recorded: what the track had there makes room, and the rest of the
 // file, sung before and after, stays under the edges of the clip. 0 when the section was not reached
@@ -34,8 +37,9 @@ struct Passage {
 };
 Passage passage(Project& p, int clip);        // no parts: not a clip with takes
 // This take is heard from one tick to the other. The joints melt into one another; neighbours that play
-// the same take become one clip. soundLength: of the whole file, in ticks. Returns the clip that plays it
-int use(Project& p, int clip, int from, int to, int take, int soundLength);
+// the same take become one clip. soundLength: of the whole file that a clip plays, in ticks. Returns the
+// clip that plays the take
+int use(Project& p, int clip, int from, int to, int take, const std::function<int(const Clip&)>& soundLength);
 // One take, whole, on an audio track of its own right after this one: a voice that is doubled. Returns the track
 int apart(Project& p, int clip, int take);
 

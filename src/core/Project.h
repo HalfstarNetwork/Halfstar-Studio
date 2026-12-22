@@ -213,6 +213,16 @@ struct VoiceNote {
     bool moved() const { return target != pitch || steady > 0; }
 };
 
+// A take that has a file of its own: what a clip becomes when it plays it (core/Takes.h)
+struct SungTake {
+    QString path;
+    int shift = 0;          // ticks: where the passage begins in the file
+    bool tempoSync = true;
+    double sourceBpm = 0;
+    std::vector<VoiceNote> voice;
+    std::vector<WarpPoint> warp;
+};
+
 struct Clip {
     int id = 0;
     ClipType type = ClipType::Notes;
@@ -237,6 +247,8 @@ struct Clip {
     int fadeIn = 0, fadeOut = 0; // ticks
     // Recorded over a loop (core/Takes.h): the passes follow each other in the file, takeLength ticks apart
     int takes = 1, take = 0, takeLength = 0;
+    // Sung again at the same place: one for each take, wherever they are. Empty: they are all in the file above
+    std::vector<SungTake> sung;
     // Automation. Audio clips have points without a parameter: their volume line
     QString paramId;
     std::vector<AutoPoint> points;
