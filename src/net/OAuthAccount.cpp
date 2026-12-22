@@ -100,6 +100,8 @@ void OAuthAccount::finishSignIn(bool ok, const QString& error) {
     if (Done done = std::exchange(m_signIn, nullptr)) done(ok, error);
 }
 
+void OAuthAccount::cancelSignIn() { finishSignIn(false, {}); }
+
 void OAuthAccount::exchange(const QUrlQuery& given, Done done) {
     QUrlQuery form = given;
     form.addQueryItem(QStringLiteral("client_id"), QString::fromLatin1(QUrl::toPercentEncoding(m_config.clientId())));
@@ -109,8 +111,9 @@ void OAuthAccount::exchange(const QUrlQuery& given, Done done) {
     r.setRawHeader("Accept", "application/json; charset=utf-8");
     r.setTransferTimeout(30000);
     QNetworkReply* reply = m_network->post(r, form.toString(QUrl::FullyEncoded).toLatin1());
-    connect(reply, &QNetworkReply::finished, this, [this, reply, done] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, done, session = m_session] {
         reply->deleteLater();
+        if (session != m_session) { done(false, tr("You signed out.")); return; }
         const QByteArray body = reply->readAll();
         const QJsonObject o = QJsonDocument::fromJson(body).object();
         const QString token = o["access_token"].toString();
@@ -136,13 +139,18 @@ void OAuthAccount::withToken(QNetworkRequest request, std::function<void(QNetwor
     if (!m_token.isEmpty() && QDateTime::currentDateTimeUtc() < m_expires) { go(); return; }
     const QString refresh = secret("refresh");
     if (refresh.isEmpty()) { failed(false, tr("Connect your account first.")); return; }
+    m_waiting.push_back([go, failed](bool ok, const QString& error) mutable { if (ok) go(); else failed(false, error); });
+    if (m_waiting.size() > 1) return;
     QUrlQuery form;
     form.addQueryItem(QStringLiteral("grant_type"), QStringLiteral("refresh_token"));
     form.addQueryItem(QStringLiteral("refresh_token"), QString::fromLatin1(QUrl::toPercentEncoding(refresh)));
-    exchange(form, [go, failed](bool ok, const QString& error) mutable { if (ok) go(); else failed(false, error); });
+    exchange(form, [this](bool ok, const QString& error) {
+        for (const Done& done : std::exchange(m_waiting, {})) done(ok, error);
+    });
 }
 
 void OAuthAccount::signOut() {
+    ++m_session;
     if (const QString refresh = secret("refresh"); !refresh.isEmpty() && m_config.revokeUrl.isValid()) {
         QNetworkRequest r(m_config.revokeUrl);
         r.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
