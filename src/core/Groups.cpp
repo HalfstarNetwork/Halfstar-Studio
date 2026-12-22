@@ -25,13 +25,6 @@ static bool within(const Project& p, int id, int group) {
     return std::find(up.begin(), up.end(), group) != up.end();
 }
 
-// What a track plays goes through another one, group or not
-static bool reaches(const Project& p, int id, int through) {
-    int hops = 0;
-    for (const Track* t = p.track(id); t && t->output > 0 && hops < 64; t = p.track(t->output), ++hops) if (t->output == through) return true;
-    return false;
-}
-
 std::vector<int> members(const Project& p, int group) {
     std::vector<int> out;
     for (const Track& t : p.tracks) if (within(p, t.id, group)) out.push_back(t.id);
@@ -82,7 +75,7 @@ int create(Project& p, const std::vector<int>& wanted, const QString& name) {
 }
 
 void join(Project& p, int id, int group) {
-    if (id == group || !p.track(id) || !isGroup(p, group) || reaches(p, group, id)) return;
+    if (id == group || !p.track(id) || !isGroup(p, group) || p.leadsTo(group, id)) return;
     if (groupOf(p, id) != group) {
         const int before = after(p, group);
         if (before != id) moveWhole(p, id, before);
@@ -122,7 +115,7 @@ void move(Project& p, int id, int before) {
         auto up = parents(p, above);
         for (auto it = up.rbegin(); it != up.rend() && !group; ++it) if (*it == own || within(p, below, *it)) group = *it;
     }
-    if (group == id || (group && reaches(p, group, id))) return;
+    if (group && p.leadsTo(group, id)) return;
     p.track(id)->output = group ? group : MASTER_ID;
     ++p.structureVersion;
 }

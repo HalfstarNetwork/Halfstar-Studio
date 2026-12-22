@@ -261,19 +261,12 @@ void MixerController::rebuild() {
             }
             if (track != MASTER_ID) {
                 // Outputs and sends: the master, or any bus that does not already lead back here
-                std::function<bool(int, int)> leadsHere = [&](int from, int depth) {
-                    if (from == track) return true;
-                    const Track* b = depth > 0 && from != MASTER_ID ? a.project().track(from) : nullptr;
-                    if (!b) return false;
-                    return leadsHere(b->output, depth - 1) ||
-                           std::any_of(b->sends.begin(), b->sends.end(), [&](const Send& s) { return leadsHere(s.target, depth - 1); });
-                };
                 QMap<int, QString> names;
                 m_outputs << QVariantMap{ { "id", 0 }, { "name", QStringLiteral("Master") } };
                 for (size_t i = 0; i < a.project().tracks.size(); ++i) {
                     const Track& o = a.project().tracks[i];
                     names[o.id] = o.name;
-                    if (o.kind == TrackKind::Bus && !leadsHere(o.id, 8)) {
+                    if (o.kind == TrackKind::Bus && !a.project().leadsTo(o.id, track)) {
                         const QString label = QStringLiteral("%1 · %2").arg(i + 1).arg(o.name);
                         if (o.id == t->output) m_outputIndex = int(m_outputs.size());
                         m_outputs << QVariantMap{ { "id", o.id }, { "name", label } };
