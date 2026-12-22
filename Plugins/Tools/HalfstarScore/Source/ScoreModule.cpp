@@ -6,6 +6,7 @@
 #include "ScoreView.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/Section.h"
 #include "core/PluginManager.h"
 #include "quick/Studio.h"
 
@@ -23,8 +24,9 @@ void importScore() {
     if (path.isEmpty()) return;
     std::vector<NoteTrack> tracks;
     double bpm = 0;
+    TimeSignature meter { 0, 0 };
     QString error;
-    if (!readXml(path, tracks, &bpm, &error)) { QMessageBox::warning(nullptr, title, error); return; }
+    if (!readXml(path, tracks, &bpm, &error, &meter)) { QMessageBox::warning(nullptr, title, error); return; }
     std::erase_if(tracks, [](const NoteTrack& t) { return t.notes.empty(); });
     if (tracks.empty()) { QMessageBox::information(nullptr, title, QStringLiteral("This score contains no notes.")); return; }
     auto& a = App::get();
@@ -33,14 +35,15 @@ void importScore() {
         auto g = a.project().lock();
         Project& p = a.project();
         if (p.clips.empty() && bpm >= 20 && bpm <= 400) p.bpm = bpm;        // an empty project takes the tempo of the score
+        if (p.clips.empty() && meter.valid()) section::setMeter(p, meter);
         for (const auto& t : tracks) {
             const QString name = t.name.trimmed().isEmpty() ? QFileInfo(path).completeBaseName() : t.name.trimmed();
             Track& track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, name.left(24));
             track.params = defaultValues(instrumentParams(InstrumentType::Synth));
             if (!first) first = track.id;
-            int end = TICKS_PER_BAR;
+            int end = p.meter.barTicks();
             for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
-            end = (end + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR;
+            end = p.meter.roundUp(end);
             p.pattern(p.addNoteClip(track.id, 0, end, end).patternId)->notes = t.notes;
         }
         ++p.structureVersion;
@@ -73,7 +76,7 @@ public:
         f.name = QStringLiteral("MusicXML score");
         f.filter = QStringLiteral("MusicXML (*.musicxml *.xml)");
         f.extension = QStringLiteral("musicxml");
-        f.read = score::readXml;
+        f.read = [](const QString& path, std::vector<NoteTrack>& tracks, double* bpm, QString* error) { return score::readXml(path, tracks, bpm, error); };
         f.write = [](const QString& path, const std::vector<NoteTrack>& tracks, double bpm, QString* error) {
             return score::writeXml(path, score::fromNotes(tracks, bpm), tracks.empty() ? QString() : tracks.front().name, {}, error);
         };

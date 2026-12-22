@@ -3,6 +3,7 @@
 // Piano roll's Tools menu.
 #include "Songwriter.h"
 #include "core/Extensions.h"
+#include "core/NoteEdits.h"
 
 namespace halfstar {
 
@@ -14,8 +15,19 @@ public:
         auto add = [&tools](const QString& path, const QString& label, std::function<void(std::vector<Note>&, const NoteToolContext&)> fn) {
             tools.push_back({ path, label, false, std::move(fn) });
         };
+        // It counts in 4/4, whatever the song does
+        auto write = [&add](const QString& path, const QString& label, std::function<void(std::vector<Note>&, const NoteToolContext&)> fn) {
+            add(path, label, [fn = std::move(fn)](std::vector<Note>& n, const NoteToolContext& song) {
+                NoteToolContext c = song;
+                c.lengthTicks = noteedits::lengthInFour(song.lengthTicks, song.barTicks);
+                c.harmony = noteedits::toFour(song.harmony, song.barTicks);
+                n = noteedits::toFour(n, song.barTicks);
+                fn(n, c);
+                n = noteedits::fromFour(n, song.barTicks);
+            });
+        };
         for (const auto& p : progressions())
-            add(QStringLiteral("Write chords/%1/%2").arg(QString::fromUtf8(p.style), QString::fromUtf8(p.name)), QStringLiteral("Write chords"),
+            write(QStringLiteral("Write chords/%1/%2").arg(QString::fromUtf8(p.style), QString::fromUtf8(p.name)), QStringLiteral("Write chords"),
                 [&p](std::vector<Note>& n, const NoteToolContext& c) { n = writeProgression(p, c.scaleRoot, c.scale); });
 
         // Chords to follow: those of the other tracks, or the notes already in this clip
@@ -29,12 +41,12 @@ public:
             return chords;
         };
         for (int i = 0; i < int(BassStyle::Count); ++i)
-            add(QStringLiteral("Write a bassline/") + bassStyleName(BassStyle(i)), QStringLiteral("Write a bassline"),
+            write(QStringLiteral("Write a bassline/") + bassStyleName(BassStyle(i)), QStringLiteral("Write a bassline"),
                 [i, chordsFor](std::vector<Note>& n, const NoteToolContext& c) {
                     n = writeBass(BassStyle(i), chordsFor(n, c), Key(c.scaleRoot, c.scale, true), c.seed);
                 });
         for (int i = 0; i < int(MelodyStyle::Count); ++i)
-            add(QStringLiteral("Write a melody/") + melodyStyleName(MelodyStyle(i)), QStringLiteral("Write a melody"),
+            write(QStringLiteral("Write a melody/") + melodyStyleName(MelodyStyle(i)), QStringLiteral("Write a melody"),
                 [i, chordsFor](std::vector<Note>& n, const NoteToolContext& c) {
                     n = writeMelody(MelodyStyle(i), chordsFor(n, c), Key(c.scaleRoot, c.scale, true), c.lengthTicks, c.seed);
                 });

@@ -50,11 +50,11 @@ struct Value {
 struct Event {
     int tick = 0;           // from the start of the score
     Value value;
-    bool fullBar = false;   // a rest for the whole bar, written in its middle
+    int fullBar = 0;        // ticks of the bar: a rest for the whole bar, written in its middle
     std::vector<Head> heads;    // from the lowest to the highest; empty: a rest
     int beam = -1;          // events of a voice under the same beam share a number
     bool rest() const { return heads.empty(); }
-    int end() const { return tick + (fullBar ? TICKS_PER_BAR : value.ticks()); }
+    int end() const { return tick + (fullBar ? fullBar : value.ticks()); }
 };
 
 struct Voice { std::vector<Event> events; int stems = 0; };     // stems: 1 up, -1 down, 0 as each chord likes
@@ -67,6 +67,8 @@ struct Score {
     int bars = 0;
     int fifths = 0;         // key signature: sharps when positive, flats when negative
     double bpm = 120;
+    TimeSignature meter;
+    int barTicks() const { return meter.barTicks(); }
     bool swing = false;
     std::vector<Part> parts;
 };
@@ -76,9 +78,9 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
 
 int keySignature(int root, ScaleType scale);
 // Values that add up to a length, as a musician would count them from this place in the bar.
-// triplet(beat): this beat of the bar is counted in three
-struct Piece { int tick; Value value; };
-std::vector<Piece> split(int from, int to, bool rest, const std::vector<bool>& tripletBeats);
+// triplet(beat): this beat of the bar is counted in three. fullBar: a rest that fills its bar
+struct Piece { int tick; Value value; int fullBar = 0; };
+std::vector<Piece> split(int from, int to, bool rest, const std::vector<bool>& tripletBeats, const TimeSignature& meter = {});
 
 // Name of a sound in a key. diatonic: 7 per octave, 35 is middle C; alter: -2..2 semitones
 struct Spelling { int diatonic, alter; };
