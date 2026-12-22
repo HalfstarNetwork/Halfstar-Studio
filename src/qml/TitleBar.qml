@@ -168,7 +168,8 @@ Rectangle {
                 filled: true; implicitWidth: 36; checkable: true; checked: Studio.recordArmed
                 tip: Shortcuts.withKey("Record", Shortcuts.keys.record) + "\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument. Right-click: record only the loop section again"
                 contentItem: Item {
-                    Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text }
+                    Icon { visible: Looks.relief; anchors.centerIn: parent; name: "record"; color: Studio.recordArmed ? Theme.accent : Theme.text }
+                    Rectangle { visible: !Looks.relief; anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text }
                     // between two bars: only the loop section
                     Repeater { model: Studio.punch ? [-9, 7] : []; Rectangle { x: parent.width / 2 + modelData; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 14; radius: 1; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
                 }

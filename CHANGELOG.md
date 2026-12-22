@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Analog style: icons drawn as objects of a studio (a wooden metronome, a pencil, a reel of tape, lamps behind coloured glass…) and buttons in relief. Styles of your own choose them with `icons: "analog"`
 - A song with a plugin that freezes or crashes the application can always be opened again: that plugin is left closed the next time, its settings are kept, and you choose when to try it again
 - Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip
 - *Sound › The song follows it*, on an audio clip: the bars, the metronome and the tempo of the song go with someone who plays without a metronome, or with an old record. What was recorded together stays together, and the bars are moved by a beat, or counted twice as fast or slow, in one click
@@ -136,6 +137,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- My ideas (Arrangement › *Tools*): keep the bars of the loop section with their tracks, instruments and effects, listen to them later, and bring them into any other song, in its key and at its tempo
 - Change the key (Arrangement and Piano roll › *Tools*): the whole song higher or lower to suit a voice, or from minor to major; or only the loop section, for a last chorus a tone higher. Notes, recordings and the effects that follow the key move, drums stay
 - Chords under a melody (Chords tab): hum a tune on an audio track, or write one, and get chords that hold its notes; ask again for other ones. A song without a key takes the one of the melody
 - Variation (Arrangement and Piano roll › *Tools*): a few notes of the loop section change, in the key and over the chords, and nowhere else. From a little to a lot, one version after the other, heard while you choose

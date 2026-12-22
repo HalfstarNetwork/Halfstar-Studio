@@ -1,4 +1,5 @@
 #include "Icons.h"
+#include "AnalogIcons.h"
 #include "PluginIcons.h"
 #include "Theme.h"
 
@@ -288,6 +289,12 @@ public:
         if (mode == QIcon::Disabled) c = t.textDim;
         if (m_id == Id::Record && state == QIcon::Off) c = QColor("#e5484d");
         if (m_id == Id::Record && state == QIcon::On) c = QColor("#ff6369");
+        if (Theme::look().analogIcons()) {
+            if (m_id == Id::Mute && mode == QIcon::Active) c = t.accent;
+            const int px = std::min(rect.width(), rect.height());
+            p->drawImage(rect.x() + (rect.width() - px) / 2, rect.y() + (rect.height() - px) / 2, render(m_id, c, px));
+            return;
+        }
         p->save();
         const qreal s = std::min(rect.width(), rect.height()) / 16.0;
         p->translate(rect.x() + (rect.width() - 16 * s) / 2, rect.y() + (rect.height() - 16 * s) / 2);
@@ -316,13 +323,40 @@ private:
 
 QIcon get(Id id) { return QIcon(new Engine(id)); }
 
-QImage render(Id id, const QColor& color, int px) {
+static QImage flat(Id id, const QColor& color, int px) {
     QImage img(px, px, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::transparent);
     QPainter p(&img);
     p.scale(px / 16.0, px / 16.0);
     draw(p, id, color);
     return img;
+}
+
+QImage render(Id id, const QColor& color, int px) {
+    if (!Theme::look().analogIcons()) return flat(id, color, px);
+    // White is for what lies on a colour: a tile of the Browser, a main button
+    QImage img(px, px, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    const bool onColour = color.rgb() == qRgb(255, 255, 255);
+    if (!onColour) {
+        // Lit from behind when it is on; further away when it does not matter now
+        if (color.rgb() == Theme::c().accent.rgb()) {
+            QRadialGradient glow(QPointF(px / 2.0, px / 2.0), px / 2.0);
+            glow.setColorAt(0, QColor(color.red(), color.green(), color.blue(), 170));
+            glow.setColorAt(1, QColor(color.red(), color.green(), color.blue(), 0));
+            p.fillRect(img.rect(), glow);
+        }
+        if (color.rgb() == Theme::c().textDim.rgb()) p.setOpacity(0.72);
+        p.save();
+        p.scale(px / 16.0, px / 16.0);
+        const bool there = drawObject(p, id, color);
+        p.restore();
+        if (there) return img;
+        p.setOpacity(1);
+    }
+    p.end();
+    return engrave(flat(id, color, px), color);
 }
 
 bool fromName(const QString& name, Id* id) {

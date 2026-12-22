@@ -338,6 +338,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The mascot: icon, start-up screen, launcher, installer, documentation
 - [x] Glass style, in the spirit of macOS 26
+- [x] Analog style: icons with materials and a light, buttons in relief
 
 ## Chapter 6 — Hands on the song
 
@@ -640,6 +641,10 @@ the clip stay as they were written.
 
 - [x] Change the key (a plugin): the whole song higher, lower or in another scale, with its recordings and the effects that hold a key; drums stay
 - [x] Only some bars: a last chorus a tone higher
+
+## Chapter 10 — Ideas that are not lost
+
+- [x] My ideas (a plugin): the loop section kept with its tracks, and brought into any other song, in its key and at its tempo
 
 # The craft of a beat — the `feat/beat-craft` branch
 

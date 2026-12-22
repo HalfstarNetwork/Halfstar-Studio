@@ -24,6 +24,7 @@ class StyleSpec : public QObject {
     Q_PROPERTY(QString knob MEMBER knob)          // "flat" | "analog"
     Q_PROPERTY(QString fader MEMBER fader)
     Q_PROPERTY(QString slider MEMBER slider)
+    Q_PROPERTY(QString icons MEMBER icons)        // and the relief of the buttons. Not said: as the knobs
     Q_PROPERTY(QString knobCap MEMBER knobCap)
     Q_PROPERTY(QString knobSkirt MEMBER knobSkirt)
     Q_PROPERTY(QString knobIndicator MEMBER knobIndicator)
@@ -45,6 +46,7 @@ public:
     QString name, description;
     QString knob = QStringLiteral("flat"), fader = QStringLiteral("flat"), slider = QStringLiteral("flat");
     // colours are written as text ("#ff9f1a", "orange"): style files need no other import
+    QString icons;
     QString knobCap, knobSkirt, knobIndicator, faderCap;
     bool glass = false;
     QString accent, window, panel, panelAlt, field, border, text, textDim, control, menu;
@@ -56,12 +58,14 @@ class LookManager : public QObject {
     Q_PROPERTY(QString current READ current NOTIFY changed)
     Q_PROPERTY(QString slider READ slider NOTIFY changed)          // how HSlider draws: "flat" | "analog"
     Q_PROPERTY(bool glass READ glass NOTIFY changed)
+    Q_PROPERTY(bool relief READ relief NOTIFY changed)             // icons and buttons of the Analog style
     Q_PROPERTY(QVariantList styles READ styles NOTIFY listChanged)  // [{name, description, file, builtIn}]
 public:
     explicit LookManager(QObject* parent = nullptr);
     QString current() const;
     QString slider() const;
     bool glass() const;
+    bool relief() const;
     QVariantList styles() const { return m_styles; }
 
     static QString stylesDir();
