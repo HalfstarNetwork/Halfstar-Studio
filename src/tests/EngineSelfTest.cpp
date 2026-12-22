@@ -5,6 +5,7 @@
 #include "core/TrackFiles.h"
 #include "quick/Controllers.h"
 #include "core/Arranging.h"
+#include "core/AudioCuts.h"
 #include "core/Automation.h"
 #include "core/Bounce.h"
 #include "core/ClipEditing.h"
@@ -22,6 +23,7 @@
 #include "core/Sampling.h"
 #include "core/Takes.h"
 #include "core/Warp.h"
+#include "quick/ClipController.h"
 #include "quick/MixesController.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
@@ -1219,6 +1221,121 @@ int runEngineSelfTest() {
         const int empty = p.addNoteClip(synth, 0, TICKS_PER_BAR).id;
         b.check(!bounce::clip(empty, nullptr, &err) && !err.isEmpty() && p.clips.size() == clips + 1, "nothing is made from silence");
     }
+    // Recordings cut and joined
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        // Four words of half a second in the noise of a room, one second apart
+        unsigned seed = 1;
+        const QString words = b.sound(QStringLiteral("words.wav"), 4 * RATE + 20000, [&](int i) {
+            seed = seed * 1664525u + 1013904223u;
+            const float room = (float(seed >> 16) / 65536.f - 0.5f) * 0.004f;
+            const int in = i % RATE;
+            return room + (in > 12000 && in < 36000 && i < 4 * RATE ? 0.4f * std::sin(float(i) * 0.03f) * std::min(1.f, float(36000 - in) / 4000.f) : 0.f);
+        });
+        const int voice = b.audioTrack(p, QStringLiteral("Voice"), words, 3);
+        const int whole = p.clips.back().id;
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        const auto worst = [](const Stereo& x, const Stereo& y) { float w = 0; for (size_t i = 0; i < std::min(x.size(), y.size()); ++i) w = std::max(w, std::abs(x[i] - y[i])); return w; };
+        const Stereo uncut = b.play(5 * RATE);
+        for (const double bpm : { 120.0, 97.3 }) {
+            p.bpm = bpm;
+            b.app.notifyChanged(true);
+            const Stereo before = b.play(5 * RATE);
+            clips::Ids pieces { whole };
+            for (const int at : { 60, 61, 100, 133, 250 }) for (const int id : clips::Ids(pieces)) if (const int right = clips::split(p, id, at)) pieces.insert(right);
+            b.app.notifyChanged(true);
+            b.check(pieces.size() == 6 && worst(before, b.play(5 * RATE)) == 0, "a recording cut in pieces sounds as before, to the last bit");
+            b.app.engine().prepareOffline(RATE);
+            p.clips.erase(p.clips.begin() + 1, p.clips.end());
+            p.clips[0].length = 3 * TICKS_PER_BAR;
+        }
+        p.bpm = 120;
+        b.app.notifyChanged(true);
+        // One clip per word
+        b.app.selectClip(whole);
+        ClipController::removeSilences();
+        std::vector<Clip> now = p.clips;
+        std::sort(now.begin(), now.end(), [](const Clip& x, const Clip& y) { return x.start < y.start; });
+        bool placed = now.size() == 4;
+        for (size_t i = 0; placed && i < now.size(); ++i) {
+            const double from = now[i].start * 250.0 - (double(i) * RATE + 12000), to = (now[i].start + now[i].length) * 250.0 - (double(i) * RATE + 36000);
+            placed = from < 0 && from > -4000 && to > -2500 && to < 12000 && now[i].start == now[i].offset;
+        }
+        b.check(placed && b.app.selectedClips().size() == 4, "a clip per word, a little before and after it, at their place");
+        const Stereo clean = b.play(5 * RATE);
+        b.check(level(clean, 0, 9000) == 0 && level(clean, 45000, 57000) == 0 && worst(Stereo(clean.begin() + 12000, clean.begin() + 34000), Stereo(uncut.begin() + 12000, uncut.begin() + 34000)) < 1e-6f, "the room is gone between them, the words are untouched");
+        // Joined again: one recording, that sounds the same
+        ClipController::join();
+        b.check(p.clips.size() == 1 && p.clips[0].start == now[0].start && p.clips[0].track == voice && worst(clean, b.play(5 * RATE)) < 1e-3f, "clips joined into one sound the same");
+        b.app.undo();
+        b.check(p.clips.size() == 4, "undo gives them back");
+        b.app.undo();
+        b.check(p.clips.size() == 1 && p.clips[0].length == 3 * TICKS_PER_BAR && worst(uncut, b.play(5 * RATE)) < 1e-3f, "and the recording as it was");
+        b.app.selectClip(whole);
+        { auto g = p.lock(); Clip& c = p.clips[0]; c.offset = c.start = 60; c.length = 60; }
+        ClipController::removeSilences();
+        b.check(p.clips.size() == 1, "one word has no silence to lose");
+
+        // Two sounds that follow each other melt: constant levels, with nothing to give or with some
+        for (const int spare : { 0, 24 }) {
+            p.clips.clear();
+            p.patterns.clear();
+            const QString flat = b.sound(QStringLiteral("flat%1.wav").arg(spare), 96000 + spare * 250, [](int) { return 0.4f; });
+            const QString other = b.sound(QStringLiteral("other%1.wav").arg(spare), 200000, [](int) { return 0.4f; });
+            for (int i = 0; i < 2; ++i) {
+                Clip c;
+                c.id = p.newId();
+                c.type = ClipType::Audio;
+                c.track = voice;
+                c.start = i * TICKS_PER_BAR;
+                c.length = TICKS_PER_BAR;
+                c.offset = i * spare;
+                c.audioPath = i ? other : flat;
+                c.tempoSync = false;
+                p.clips.push_back(c);
+            }
+            b.app.selectClips({ p.clips[0].id, p.clips[1].id });
+            b.app.notifyChanged(true);
+            b.app.commit(QStringLiteral("test"));
+            const Stereo hole = b.play(3 * RATE);
+            ClipController::crossfade();
+            const Clip &x = p.clips[0], &y = p.clips[1];
+            const int over = x.start + x.length - y.start;
+            if (!spare) { b.check(over <= 0 && x.fadeOut == 0 && y.fadeIn == 0, "no crossfade without a sound to overlap"); continue; }
+            const Stereo melted = b.play(3 * RATE);
+            float low = 1, high = 0;
+            for (int i = 94000; i < 98000; ++i) { low = std::min(low, melted[size_t(i)]); high = std::max(high, melted[size_t(i)]); }
+            b.check(over == 6 && x.fadeOut == 6 && y.fadeIn == 6 && y.start - y.offset == TICKS_PER_BAR - spare, "what was cut away comes back for the crossfade, at the same place");
+            b.check(level(hole, 95990, 96010) > 0 && low > 0.38f && high < 0.6f && biggestStep(Stereo(melted.begin() + 90000, melted.begin() + 100000), 0) < 0.002f, "no hole and no click at the joint");
+            // Overlaps are taken as they are; a second time changes nothing
+            { auto g = p.lock(); p.clips[1].start -= 90; }
+            ClipController::crossfade();
+            const int once = p.clips[0].fadeOut;
+            ClipController::crossfade();
+            b.check(once == 96 && p.clips[0].fadeOut == 96 && p.clips[1].fadeIn == 96, "an overlap is the length of its crossfade");
+        }
+
+        // Note clips: their repeats, their transposition and their swing become notes
+        p.clips.clear();
+        const int keys = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Keys")).id;
+        p.track(keys)->samplePath = b.sound(QStringLiteral("key.wav"), 20000, [](int i) { return 0.3f * std::sin(float(i) * 0.03f) * std::exp(-float(i) / 4000.f); });
+        Clip& loop = p.addNoteClip(keys, 0, TICKS_PER_BAR, 96);
+        const int first = loop.id;
+        p.pattern(loop.patternId)->notes = { { 0, 24, 60 }, { 24, 200, 64 } };
+        p.pattern(loop.patternId)->swing = 8.f / (TICKS_PER_STEP * 0.66f);      // eight ticks
+        const int copy = p.duplicateClip(first, TICKS_PER_BAR + 96, true).id;
+        p.clip(copy)->transpose = 7;
+        b.app.selectClips({ first, copy });
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        const Stereo two = b.play(6 * RATE);
+        ClipController::join();
+        const Pattern* one = p.clips.size() == 1 ? p.pattern(p.clips[0].patternId) : nullptr;
+        b.check(one && one->length == 2 * TICKS_PER_BAR + 96 && one->notes.size() == 16 && one->notes[1].start == 32 && one->notes[8].start == TICKS_PER_BAR + 96 && one->notes[8].key == 67 && p.patterns.size() == 1, "note clips joined into one");
+        b.check(level(two, 0, RATE) > 0.01f && worst(two, b.play(6 * RATE)) < 1e-3f, "which sounds the same");
+    }
     // Time signatures: bars, the loop, the metronome and grooves follow
     {
         Project& p = b.fresh();
@@ -1504,11 +1621,11 @@ int runEngineSelfTest() {
         const float quiet = loud();
         b.check(quiet < first * 0.2f, "it changes by itself");
         mixes.go(one);
-        const Track& t = *p.track(voice);
-        b.check(std::abs(loud() - first) < 1e-3f && t.sends.empty(), "the first one is as it was, plugins too");
-        b.check(t.effects.size() == 2 && t.effects[1].uid == added.uid && t.effects[1].bypass && p.lfos.size() == 1, "an effect it did not have is off, and keeps what moves it");
+        const auto now = [&]() -> const Track& { return *p.track(voice); };     // an undo gives other tracks
+        b.check(std::abs(loud() - first) < 1e-3f && now().sends.empty(), "the first one is as it was, plugins too");
+        b.check(now().effects.size() == 2 && now().effects[1].uid == added.uid && now().effects[1].bypass && p.lfos.size() == 1, "an effect it did not have is off, and keeps what moves it");
         mixes.go(two);
-        b.check(std::abs(loud() - quiet) < 1e-3f && p.track(voice)->sends.size() == 1 && !p.track(voice)->effects[1].bypass, "and back");
+        b.check(std::abs(loud() - quiet) < 1e-3f && now().sends.size() == 1 && !now().effects[1].bypass, "and back");
         b.app.undo();
         b.check(p.mix == one && std::abs(loud() - first) < 1e-3f, "undo goes back too, with the settings of the plugins");
         b.app.redo();
@@ -1526,7 +1643,7 @@ int runEngineSelfTest() {
             c.points = { { 0, 0.1f }, { TICKS_PER_BAR, 0.1f } };
             p.clips.push_back(c);
         }
-        const float rest = p.track(voice)->volume;     // undo and redo made new tracks
+        const float rest = now().volume;
         b.start();
         b.listen(24000);
         mixes.next();
@@ -1534,7 +1651,7 @@ int runEngineSelfTest() {
         mixes.next();
         b.listen(24000);
         b.app.engine().stop();
-        b.check(p.mix == two && std::abs(p.track(voice)->volume - rest) < 1e-5f, "changed while the song plays, a mix keeps its faders and not what moves them");
+        b.check(p.mix == two && std::abs(now().volume - rest) < 1e-5f, "changed while the song plays, a mix keeps its faders and not what moves them");
         { auto g = p.lock(); std::erase_if(p.clips, [](const Clip& c) { return c.type == ClipType::Automation; }); }
         // Tracks that move, come and go
         {

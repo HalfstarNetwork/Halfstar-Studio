@@ -35,6 +35,8 @@ void only(const Project& p, int id, Project& out) {
     for (const int t : groups::members(p, id)) kept.insert(t);
     for (const int t : std::set<int>(kept)) for (const int l : layers::of(p, t)) kept.insert(l);
     for (const int t : std::set<int>(kept)) if (const Track* track = p.track(t)) for (const Send& s : track->sends) kept.insert(s.target);
+    // The other outputs of an instrument go with it
+    for (const Track& t : p.tracks) if (t.outputOf && kept.count(t.outputOf)) kept.insert(t.id);
     out.clips.clear();
     out.mixes.clear();
     out.mix = 0;
@@ -76,8 +78,8 @@ int add(Project& p, const Project& from) {
     std::vector<int> added;
     std::vector<std::pair<QString, QString>> places;       // where a setting was, where it is now
     for (const Track& t : from.tracks) {
-        if (t.kind == TrackKind::Bus && !t.group && !onlyBuses) {
-            const auto same = std::find_if(p.tracks.begin(), p.tracks.end(), [&](const Track& o) { return o.kind == TrackKind::Bus && !o.group && o.name.compare(t.name, Qt::CaseInsensitive) == 0; });
+        if (t.kind == TrackKind::Bus && !t.group && !t.outputOf && !onlyBuses) {
+            const auto same = std::find_if(p.tracks.begin(), p.tracks.end(), [&](const Track& o) { return o.kind == TrackKind::Bus && !o.group && !o.outputOf && o.name.compare(t.name, Qt::CaseInsensitive) == 0; });
             if (same != p.tracks.end()) { ids[t.id] = same->id; continue; }
         }
         Track copy = t;
@@ -106,6 +108,7 @@ int add(Project& p, const Project& from) {
         for (Send& s : t.sends) s.target = now(s.target);
         std::erase_if(t.sends, [](const Send& s) { return !s.target; });
         t.notesFrom = now(t.notesFrom);
+        t.outputOf = now(t.outputOf);
         // A sidechain is the number of a track
         for (EffectSlot& e : t.effects) {
             const int i = sidechainParam(e.type);
