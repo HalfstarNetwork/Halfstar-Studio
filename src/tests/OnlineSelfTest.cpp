@@ -1,6 +1,7 @@
 #include "OnlineSelfTest.h"
 #include "net/Archive.h"
 #include "net/OAuthAccount.h"
+#include "core/PluginManager.h"
 #include "net/Registry.h"
 #include "net/SecretStore.h"
 
@@ -133,6 +134,14 @@ int runOnlineSelfTest() {
     e.sha256 = fingerprint(zip);
     check(Registry::installArchive(e, zip, plugins, &error) && QFile(plugins + QStringLiteral("/TestPack/Content/Sounds/Clé été.wav")).size() == big.size(), "install a pack");
     check(Registry::installArchive(e, zip, plugins, &error) && QDir(plugins).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size() == 1, "install it again over the first, leaving nothing behind");
+    // What was in use during an update or a removal goes away at the next start
+    QDir().mkpath(plugins + QStringLiteral("/TestPack.replaced/Content"));
+    QDir().mkpath(plugins + QStringLiteral("/Gone.removed/Binaries"));
+    PluginManager::tidy(plugins);
+    check(QDir(plugins).entryList(QDir::Dirs | QDir::NoDotAndDotDot) == QStringList { QStringLiteral("TestPack") }, "what is left of a plugin is tidied");
+    QDir(plugins).rename(QStringLiteral("TestPack"), QStringLiteral("TestPack.replaced"));
+    PluginManager::tidy(plugins);
+    check(QFileInfo::exists(plugins + QStringLiteral("/TestPack/TestPack.hsplugin")), "an update that was cut short puts the version before it back");
     RegistryEntry other = e;
     other.sha256 = QString(64, QLatin1Char('0'));
     check(!Registry::installArchive(other, zip, plugins, &error), "refuse a file that is not the one reviewed");

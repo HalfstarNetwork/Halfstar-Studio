@@ -5,6 +5,7 @@
 
 #include <QCryptographicHash>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -24,6 +25,13 @@ static QString soundKey(const QString& path) {
     return QString::number(s->frames()) + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(peaks, QCryptographicHash::Md5).toHex());
 }
 
+// A SoundFont is known by its size and its beginning: it can weigh a gigabyte
+static QString bankKey(const QString& path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return path;
+    return QString::number(f.size()) + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(f.read(1 << 16), QCryptographicHash::Md5).toHex());
+}
+
 static void describe(const Project& p, const QJsonObject& json, int id, std::set<int>& seen, QJsonArray& out) {
     if (!seen.insert(id).second) return;
     const Track* t = p.track(id);
@@ -33,15 +41,21 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     // What is only shown, and the mix: it is applied after the recording. The mix of the tracks that
     // drive a sidechain counts
     const bool root = seen.size() == 1;
-    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends" };
+    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded" };
     if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
     for (const QString& k : leftOut) own.remove(k);
-    if (!t->samplePath.isEmpty()) own["sample"] = soundKey(t->samplePath);
-    if (QJsonArray effects = own["effects"].toArray(); !effects.isEmpty()) {
-        for (qsizetype i = 0; i < effects.size() && i < qsizetype(t->effects.size()); ++i)
-            if (QJsonObject e = effects[i].toObject(); e.contains("file")) { e["file"] = soundKey(t->effects[size_t(i)].file); effects[i] = e; }
-        own["effects"] = effects;
+    // The settings an effect is compared with are not heard; the sound given to it is
+    QJsonArray effects = own["effects"].toArray();
+    for (qsizetype i = 0; i < effects.size(); ++i) {
+        QJsonObject e = effects[i].toObject();
+        e.remove(QStringLiteral("other"));
+        e.remove(QStringLiteral("onB"));
+        if (e.contains("file") && i < qsizetype(t->effects.size())) e["file"] = soundKey(t->effects[size_t(i)].file);
+        effects[i] = e;
     }
+    own["effects"] = effects;
+    if (!t->samplePath.isEmpty()) own["sample"] = t->type == InstrumentType::SoundFont ? bankKey(t->samplePath) : soundKey(t->samplePath);
+    for (size_t i = 0; i < t->padSamples.size(); ++i) if (!t->padSamples[i].isEmpty()) own[QStringLiteral("pad%1").arg(i + 1)] = soundKey(t->padSamples[i]);
     out.append(own);
 
     std::set<int> patterns;

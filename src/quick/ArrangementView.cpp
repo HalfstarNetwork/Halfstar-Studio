@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "core/Warp.h"
 #include "ArrangementStyle.h"
 #include "audio/SampleAnalysis.h"
 #include "core/App.h"
@@ -260,6 +261,17 @@ void ArrangementView::drawPointValue(QPainter& p, const Clip& c, size_t point) c
 }
 
 // 1 = fade in, 2 = fade out, 0 = none
+// The handles are at the bottom of the clip
+int ArrangementView::warpPointAt(const Clip& c, const QPointF& pt) const {
+    const QRectF r = clipRect(c);
+    if (c.type != ClipType::Audio || !c.tempoSync || !r.isValid() || pt.y() < r.bottom() - 10) return -1;
+    int best = -1;
+    double nearest = 6;
+    for (size_t i = 0; i < c.warp.size(); ++i)
+        if (const double d = std::abs(xOf(c.start + c.warp[i].tick - c.offset) - pt.x()); d < nearest) { nearest = d; best = int(i); }
+    return best;
+}
+
 int ArrangementView::fadeHandleAt(const Clip& c, const QPointF& pt) const {
     const QRectF r = clipRect(c);
     if (!r.isValid() || r.width() < 24 || std::abs(pt.y() - (r.top() + ClipPainter::BAND_H + 4)) > 7) return 0;
@@ -335,6 +347,7 @@ void ArrangementView::drawClip(QPainter& p, const ArrangementStyle& style, const
         if (const Pattern* pat = pr.pattern(c.patternId)) painter.notes(r, colors, c, *pat);
     } else if (c.type == ClipType::Audio) {
         if (const SamplePtr sample = SampleCache::instance().get(c.audioPath)) painter.audio(r, colors, c, sample->peaks, sourceLengthTicks(c), vis);
+        painter.warpPoints(r, colors, c, selected || c.id == m_hoverClip);
         painter.fades(r, colors, c, selected || c.id == m_hoverClip);
     } else {
         painter.automation(r, colors, c, selected || c.id == m_hoverClip);
@@ -943,7 +956,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         return;
     }
     const Clip* under = id >= 0 ? pr.clip(id) : nullptr;
-    const bool onPoint = under && under->type == ClipType::Automation && pointAt(*under, pt) >= 0;
+    const bool onPoint = under && (under->type == ClipType::Automation ? pointAt(*under, pt) : warpPointAt(*under, pt)) >= 0;
     if (id >= 0 && more && !onPoint && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
         // Shift+click: adds a clip to the selection, or takes it out
         g.unlock();
@@ -988,7 +1001,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     // A clip of the selection takes the others along
     std::set<int> picked = !m_changed && a.selectedClips().count(id) ? a.selectedClips() : std::set<int> { id };
     // Ctrl/Alt + drag: drag linked copies
-    if (!m_changed && (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
+    if (!m_changed && warpPointAt(*c, pt) < 0 && (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
         const bool linked = !(e->modifiers() & Qt::ShiftModifier);
         const int track = c->track, start = c->start, pattern = c->patternId;
         picked = clips::duplicate(pr, picked, 0, linked);
@@ -1035,6 +1048,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     }
     m_drag = nearRight ? Drag::Resize : nearLeft ? Drag::Trim : Drag::Move;
     if (c->type == ClipType::Audio && !m_changed) if (const int f = fadeHandleAt(*c, pt)) m_drag = f == 1 ? Drag::FadeIn : Drag::FadeOut;
+    if (const int w = m_changed ? -1 : warpPointAt(*c, pt); w >= 0) { m_drag = Drag::Warp; m_dragPoint = w; }
     const int track = c->track;
     g.unlock();
     a.selectTrack(track);
@@ -1093,7 +1107,7 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         bool nr = false, nl = false;
         const int id = clipAt(pt, &nr, &nl);
         if (id != m_hoverClip) { m_hoverClip = id; update(); }
-        if (const Clip* c = id >= 0 ? a.project().clip(id) : nullptr; c && c->type == ClipType::Audio && fadeHandleAt(*c, pt)) { setCursor(Qt::PointingHandCursor); return; }
+        if (const Clip* c = id >= 0 ? a.project().clip(id) : nullptr; c && c->type == ClipType::Audio && (fadeHandleAt(*c, pt) || warpPointAt(*c, pt) >= 0)) { setCursor(Qt::PointingHandCursor); return; }
         if (const Clip* c = id >= 0 && m_tool != Tool::Scissors ? a.project().clip(id) : nullptr; c && c->type == ClipType::Automation) {
             const bool point = pointAt(*c, pt) >= 0;
             if (point || bendAt(*c, pt) >= 0) { setCursor(point ? Qt::PointingHandCursor : Qt::SizeVerCursor); return; }
@@ -1159,6 +1173,10 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         const int at = std::clamp(int(tickAt(pt.x())) - c->start, 0, c->length);
         if (m_drag == Drag::FadeIn) c->fadeIn = std::min(at, c->length - c->fadeOut);
         else c->fadeOut = std::min(c->length - at, c->length - c->fadeIn);
+    } else if (m_drag == Drag::Warp && m_dragPoint >= 0) {
+        // On the grid, except with Alt
+        const double at = tickAt(pt.x());
+        warp::move(*c, size_t(m_dragPoint), (e->modifiers() & Qt::AltModifier ? int(std::lround(at)) : snap(at + snapTicks() / 2.0)) - c->start + c->offset);
     } else if (m_drag == Drag::AutoPoint && m_dragPoint >= 0 && m_dragPoint < int(c->points.size())) {
         const QRectF r = clipRect(*c);
         auto& ap = c->points[size_t(m_dragPoint)];
@@ -1224,7 +1242,23 @@ void ArrangementView::canvasDoubleClick(QMouseEvent* e) {
         id = clipAt(pt);
         if (Clip* c = a.project().clip(id)) type = c->type;
     }
-    if (id >= 0 && type == ClipType::Notes) a.openPianoRoll(id, int(tickAt(pt.x())));
+    if (id >= 0 && type == ClipType::Notes) { a.openPianoRoll(id, int(tickAt(pt.x()))); return; }
+    if (id < 0 || type != ClipType::Audio) return;
+    // On a sound: holds this moment, to drag it; again on the handle: lets it go
+    bool changed = false;
+    {
+        auto g = a.project().lock();
+        Clip* c = a.project().clip(id);
+        if (c && c->tempoSync && c->sourceBpm > 1) {
+            const size_t count = c->warp.size();
+            if (const int w = warpPointAt(*c, pt); w >= 0) warp::remove(*c, size_t(w));
+            else warp::add(*c, int(std::lround(tickAt(pt.x()))) - c->start + c->offset);
+            changed = c->warp.size() != count;
+        }
+    }
+    if (!changed) { emit a.statusMessage(QStringLiteral("To move a part of this sound, turn on “Follow tempo” first.")); return; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Stretch a part of a clip"));
 }
 
 void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
@@ -1375,6 +1409,7 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         emit a.projectChanged();
         a.commit(QStringLiteral("Loop section"));
     });
+    if (type != ClipType::Automation) m.addAction(QStringLiteral("Bounce to an audio track"), this, [id] { bounceClip(id); });
     m.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, [this] { toggleMute(); });
     m.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, [this] { splitAtPlayhead(); });
     m.addSeparator();

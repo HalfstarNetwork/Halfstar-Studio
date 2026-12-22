@@ -700,6 +700,11 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         case ClipType::Audio:
             j["audio"] = relPath(c.audioPath, baseDir); j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
             j["gain"] = c.gain; j["pitch"] = c.pitch;
+            if (!c.warp.empty()) {
+                QJsonArray list;
+                for (const WarpPoint& p : c.warp) list.append(QJsonArray { p.in, p.tick });
+                j["warp"] = list;
+            }
             if (c.takes > 1) { j["takes"] = c.takes; j["take"] = c.take; j["takeLength"] = c.takeLength; }
             break;
         case ClipType::Automation: {
@@ -786,6 +791,10 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
     c.sourceBpm = std::clamp(j["sourceBpm"].toDouble(), 0.0, 1000.0); c.gain = std::clamp(float(j["gain"].toDouble(1)), 0.f, 4.f);
     c.pitch = std::clamp(float(j["pitch"].toDouble()), -48.f, 48.f);
+    for (const auto& v : j["warp"].toArray()) {
+        const WarpPoint p { v.toArray().at(0).toDouble(), v.toArray().at(1).toInt() };
+        if (p.tick > (c.warp.empty() ? 0 : c.warp.back().tick) && p.in > (c.warp.empty() ? 0 : c.warp.back().in)) c.warp.push_back(p);
+    }
     c.takes = std::clamp(j["takes"].toInt(1), 1, 10000);
     c.take = std::clamp(j["take"].toInt(0), 0, c.takes - 1);
     c.takeLength = std::max(0, j["takeLength"].toInt(0));

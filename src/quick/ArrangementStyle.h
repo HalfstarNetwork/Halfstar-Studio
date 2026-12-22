@@ -37,6 +37,7 @@ public:
     void frame(const QRectF& r, const ArrangementStyle::ClipColors& c, const QString& title, bool selected, double titleLeft);
     void notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern);
     void audio(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const std::vector<float>& peaks, double sourceTicks, const QRectF& visible);
+    void warpPoints(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
     void fades(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
     void automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
     // Where the points of an automation clip are, and the handles that bend the segments

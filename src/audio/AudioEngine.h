@@ -124,16 +124,18 @@ public:
         int flacBits = 24;
         int mp3Kbps = 320;
         double tailSeconds = 2.0;
-        enum class Part { Song, Section, SeamlessSection };
+        enum class Part { Song, Section, SeamlessSection, Range };
         Part part = Part::Song;     // SeamlessSection: ends as it begins, tails included, to be looped
         // Level of the file (not of the stems): as mixed, the highest peak at -1 dB, or a loudness in LUFS
         enum class Level { AsMixed, Peak, Loudness };
         Level level = Level::AsMixed;
         float lufs = -14.f;
-        // One track only, before its fader, to these buffers (freezing)
+        int from = 0, to = 0;       // Range, in ticks
+        // One track only, before its fader, to these buffers (freezing, bouncing)
         int track = 0;
         std::vector<float>* trackL = nullptr;
         std::vector<float>* trackR = nullptr;
+        int onlyClip = 0;           // the other clips of this track are not heard
     };
     struct ExportReport {           // about the exported file
         float lufs = Loudness::SILENCE, truePeak = Loudness::SILENCE;
@@ -251,6 +253,9 @@ private:
     void endMissedNotes(double t0);
     void endSounding(int offset);
     void renderSub(int n, bool realtime);
+    int untilTempoChange(int n);
+    // A clip that is bounced alone is heard even when it was muted
+    bool isPlayed(const Clip& c) const { return m_onlyClip && c.track == m_captureTrack ? c.id == m_onlyClip : !c.muted; }
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
     void addClipEvents(const Clip& clip, const Pattern& pat, double t0, double t1, int n, double ticksPerSample);
     // Adds the audio clips heard from tick t0, for n samples, at a position of the block
@@ -352,6 +357,7 @@ private:
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
     // Before the fader, when a track is being frozen
     int m_captureTrack = 0;
+    int m_onlyClip = 0;                     // the only one heard on m_captureTrack, 0: all of them
     std::vector<float>* m_captureL = nullptr;
     std::vector<float>* m_captureR = nullptr;
 };

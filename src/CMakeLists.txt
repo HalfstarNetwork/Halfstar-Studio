@@ -45,11 +45,13 @@ set(HALFSTAR_SOURCES
     core/Pads.cpp
     core/Keymap.cpp
     core/Sampling.cpp
+    core/Bounce.cpp
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
     core/StepTools.cpp
     core/Tempo.cpp
+    core/Warp.cpp
     core/Takes.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp

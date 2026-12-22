@@ -64,12 +64,16 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Every self-test with the memory and undefined behaviour sanitizers: nothing found
 - [x] The stress test also freezes, bends automation, draws chances, changes takes and effect chains
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
-- [ ] The thread sanitizer
-- [ ] Review of the Browser, the community packs and the launcher
+- [x] The thread sanitizer: nothing found
+- [x] Review of the community packs and the launcher
+- [ ] Review of the Browser
+
+## Chapter 9 — From notes to sound
+
+- [x] Bounce a track or a clip to a new audio track
+- [x] Time signatures other than 4/4
 
 ## Later
-
-- [ ] Bounce a track or a clip to a new audio track
 
 - [x] FLAC export (`feat/modulation`)
 - [x] Tempo changes (`feat/modulation`)
@@ -170,7 +174,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
 - [x] Articulations, chords, sections, slides; names of the notes to learn to read
-- [ ] Words under the notes, slurs
+- [ ] Slurs (words under the notes: another branch)
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
@@ -178,6 +182,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Convolution in the Plugin Kit, without latency
 - [x] Rooms: thirteen places computed from their size and their walls, with a graph
 - [x] Impulse responses of your own, in Rooms and in the Amp
+
+## Chapter 10 — Clean recordings (taken by `feat/mixing-tools`)
+
+- [ ] Work on the spectrum in the Plugin Kit, for the two below
+- [ ] Noise reduction: the hiss, the fan and the hum of a room go away, the voice stays
+- [ ] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
 
 ## Later
 
@@ -267,6 +277,16 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Live tab (a plugin): the clips of the song in a grid, launched by hand in time; whole scenes; sounds and notes repeat
 - [x] What was played is kept in the Arrangement
 - [x] Launch clips and scenes from a MIDI pad controller
+
+## Chapter 12 — Recordings in time
+
+- [x] Tighten the timing of a recording: its hits, notes or syllables go to the grid, all the way or halfway
+- [x] Moments of a sound that are moved by hand, the sound is stretched between them
+
+## Chapter 13 — A voice, note by note (taken by `feat/modulation`)
+
+- [ ] The notes that are sung are found in a recording and shown on a keyboard
+- [ ] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
 
 # Bug hunt — the `fix/bug-hunt` branch
 

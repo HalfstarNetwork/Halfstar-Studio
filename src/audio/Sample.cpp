@@ -123,15 +123,26 @@ SamplePtr SampleCache::stretched(const QString& path, double ratio, float semito
     out->left.assign(size_t(outLen), 0.f);
     out->right.assign(size_t(outLen), 0.f);
 
-    const int inLat = std::min(st.inputLatency(), inLen);
-    const int outLat = std::min(st.outputLatency(), outLen);
+    // exact() takes the delay of the stretching away: a hit stays on its beat. It needs a minimum of
+    // sound to begin with: short ones are followed by silence
+    const int needed = int(st.outputSeekLength(float(1.0 / ratio))) + 1, more = std::max(0, needed - inLen);
+    std::vector<float> l, r;
     const float* in[2] = { src->left.data(), src->right.data() };
-    st.seek(in, inLat, 1.0 / ratio);
-    const float* inRest[2] = { src->left.data() + inLat, src->right.data() + inLat };
+    if (more > 0) {
+        l = src->left;
+        r = src->right;
+        l.resize(size_t(inLen + more), 0.f);
+        r.resize(size_t(inLen + more), 0.f);
+        in[0] = l.data();
+        in[1] = r.data();
+    }
+    const int total = std::max(outLen, int(std::round((inLen + more) * ratio)));
+    out->left.resize(size_t(total), 0.f);
+    out->right.resize(size_t(total), 0.f);
     float* o[2] = { out->left.data(), out->right.data() };
-    st.process(inRest, inLen - inLat, o, outLen - outLat);
-    float* oTail[2] = { out->left.data() + (outLen - outLat), out->right.data() + (outLen - outLat) };
-    st.flush(oTail, outLat);
+    st.exact(in, inLen + more, o, total);
+    out->left.resize(size_t(outLen));
+    out->right.resize(size_t(outLen));
     out->computePeaks();
 
     std::lock_guard g(m_mutex);
@@ -188,6 +199,20 @@ SamplePtr SampleCache::warped(const QString& path, const std::vector<Place>& by,
     std::lock_guard g(m_mutex);
     m_stretchCache.insert(key, out);
     return out;
+}
+
+void SampleCache::trim(size_t bytes) {
+    std::lock_guard g(m_mutex);
+    const auto size = [](const SamplePtr& s) { return (s->left.size() + s->right.size()) * sizeof(float); };
+    size_t all = 0;
+    for (const auto& s : m_cache) all += size(s);
+    for (const auto& s : m_stretchCache) all += size(s);
+    for (auto* cache : { &m_stretchCache, &m_cache })
+        for (auto it = cache->begin(); it != cache->end() && all > bytes;) {
+            if (it.value().use_count() > 1) { ++it; continue; }
+            all -= size(it.value());
+            it = cache->erase(it);
+        }
 }
 
 static void put16(QByteArray& b, uint16_t v) { b.append(char(v & 0xff)); b.append(char(v >> 8)); }
