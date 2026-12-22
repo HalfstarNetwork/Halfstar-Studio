@@ -189,10 +189,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Denoise: the hiss, the fan and the hum of a room go away, the voice stays
 - [x] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
 
-## Chapter 11 — In tune, and only when needed (taken by `feat/mixing-tools`)
+## Chapter 11 — In tune, and only when needed
 
-- [ ] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
-- [ ] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
+- [x] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
+- [x] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
 
 ## Later
 
