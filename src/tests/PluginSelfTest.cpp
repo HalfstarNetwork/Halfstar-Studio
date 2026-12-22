@@ -702,6 +702,17 @@ int runPluginSelfTest() {
             fprintf(stderr, "     a fifth higher: the mouth at %.0f Hz; a smaller mouth: at %.0f Hz\n", strongest(higher, fifth), strongest(smaller, 150));
             verdict(tone(higher, fifth * 3) > tone(higher, 600) + 25 && std::abs(strongest(higher, fifth) - 700) < 150, "Singer: higher, with the same mouth");
             verdict(tone(smaller, 900) > tone(smaller, 975) + 40 && std::abs(strongest(smaller, 150) - 700 * fourth) < 150, "Singer: a smaller mouth, on the same notes");
+            // A voice that jumps, stops and breaks: it always comes to the end of its work
+            double glide = 0;
+            dsp::Rng rng;
+            const auto broken = [&](int i) {
+                const double t = double(i) / kRate;
+                glide += (std::fmod(t, 0.7) < 0.35 ? 110 : 330) * std::exp2(1.5 * std::sin(t * 7)) / kRate;
+                const float x = std::fmod(t, 0.46) < 0.23 ? 0.4f * std::sin(float(2 * M_PI * (glide - std::floor(glide)))) : 0.f;
+                return int(t) % 3 == 1 ? x + 0.1f * rng.next() : int(t) % 3 == 2 && x != 0 ? std::copysign(0.5f, x) : x;
+            };
+            const auto end = play("effect:Singer", {}, broken, 30, &late);
+            verdict(end.size() > size_t(kRate * 29) && level(end, 1, 29) > -40, "Singer: a broken voice does not stop it");
         } else verdict(false, "Singer is there");
         // A hit on strings, tubes and bars: they ring in tune, for as long as it says
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Resonator"))) {
