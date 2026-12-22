@@ -35,6 +35,7 @@ bool isEffectItem(const QString& item);
 // Asks for a new name (F2). Names are unique: a taken one gets a number.
 void renameTrack(int trackId);
 void freezeTrack(int trackId);               // records it, showing the progress
+void sampleInstrument(int trackId, bool detailed);   // to an SFZ file, on a new track (core/OwnInstruments.h)
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
 // A copy right after the track, without its clips. Returns its id
