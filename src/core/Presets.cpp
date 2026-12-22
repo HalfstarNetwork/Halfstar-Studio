@@ -1,4 +1,5 @@
 #include "Presets.h"
+#include "core/SaveFile.h"
 #include "App.h"
 #include "Extensions.h"
 #include "PluginManager.h"
@@ -96,10 +97,7 @@ bool save(const QString& kind, const QString& name, const std::vector<float>& pa
     QJsonArray a;
     for (float v : params) a.append(double(v));
     QJsonObject o { { "format", "halfstar-preset" }, { "kind", kind }, { "name", clean }, { "params", a } };
-    QFile f(QDir(folder(kind)).filePath(clean + QStringLiteral(".hspreset")));
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) { if (error) *error = f.errorString(); return false; }
-    f.write(QJsonDocument(o).toJson());
-    return true;
+    return saveFile(QDir(folder(kind)).filePath(clean + QStringLiteral(".hspreset")), QJsonDocument(o).toJson(), error);
 }
 
 bool remove(const Preset& p) {
