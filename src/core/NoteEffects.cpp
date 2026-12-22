@@ -128,6 +128,16 @@ void NoteChain::process(std::vector<NoteEvent>& events, const std::vector<NoteSl
                 m_in.push_back(e);
                 m_in.back().offset = std::min(e.offset - part.at, part.frames - 1);
             }
+        // Begun and ended on the same sample: put in order, its end would come first and it would never end
+        for (size_t i = 0; i < m_in.size(); ++i) {
+            if (m_in[i].on) continue;
+            for (size_t k = 0; k < i; ++k)
+                if (m_in[k].on && m_in[k].voiceTag == m_in[i].voiceTag && m_in[k].offset == m_in[i].offset) {
+                    if (m_in[i].offset + 1 < part.frames) ++m_in[i].offset;
+                    else if (m_in[k].offset > 0) --m_in[k].offset;
+                    else m_in[k].on = false;
+                }
+        }
         for (size_t l = 0; l < std::min(effects.size(), m_links.size()); ++l) {
             if (!m_links[l].on || !m_links[l].processor || effects[l].params.size() < m_links[l].params) continue;
             sort(m_in);

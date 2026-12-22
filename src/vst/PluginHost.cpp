@@ -217,7 +217,8 @@ public:
     IPtr<IAudioProcessor> processor;
     HostProcessData data;
     EventList events { 1024 };     // the default (50) loses notes
-    std::vector<std::pair<int, int>> sounding;   // key, tag of the notes that were started
+    struct Sounding { int key, tag, channel; };
+    std::vector<Sounding> sounding;         // the notes that were begun and not ended
     EventList played { 1024 };
     ParameterChanges inChanges, outChanges;
     ProcessContext context {};
@@ -397,8 +398,21 @@ public:
         }
         events.clear();
         for (auto& e : evs) {
-            if (e.on) sounding.push_back({ e.key, e.voiceTag });
-            else std::erase_if(sounding, [&](const auto& s) { return s.first == e.key && s.second == e.voiceTag; });
+            const auto same = std::find_if(sounding.begin(), sounding.end(), [&](const Sounding& s) { return s.key == e.key && s.tag == e.voiceTag; });
+            // The end goes to the channel where the note began: plugins from elsewhere look there
+            const int channel = same != sounding.end() ? same->channel : 0;
+            if (same != sounding.end()) {
+                if (e.on) {             // begun twice, it would only be ended once
+                    Event end {};
+                    end.sampleOffset = e.offset;
+                    end.type = Event::kNoteOffEvent;
+                    end.noteOff.channel = int16(channel); end.noteOff.pitch = int16(e.key);
+                    end.noteOff.noteId = e.voiceTag ? e.voiceTag : -1;
+                    events.addEvent(end);
+                }
+                sounding.erase(same);
+            }
+            if (e.on) sounding.push_back({ e.key, e.voiceTag, e.slide ? 1 : 0 });
             Event ev {};
             ev.busIndex = 0;
             ev.sampleOffset = e.offset;
@@ -409,7 +423,7 @@ public:
                 ev.noteOn.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOn.length = 0; ev.noteOn.tuning = e.tune * 100.f;
             } else {
                 ev.type = Event::kNoteOffEvent;
-                ev.noteOff.channel = 0; ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;
+                ev.noteOff.channel = int16(channel); ev.noteOff.pitch = int16(e.key); ev.noteOff.velocity = 0;
                 ev.noteOff.noteId = e.voiceTag ? e.voiceTag : -1; ev.noteOff.tuning = 0;
             }
             events.addEvent(ev);
@@ -513,6 +527,7 @@ public:
     // A plugin only fills the outputs it was told about, and only hears of them while it is stopped
     void useOutputs(const std::vector<int>& pairs) override {
         if (!component || !processor || pairs == usedOutputs) return;
+        allNotesOff();
         processor->setProcessing(false);
         component->setActive(false);
         for (const int p : usedOutputs) if (!std::binary_search(pairs.begin(), pairs.end(), p)) component->activateBus(kAudio, kOutput, p, false);
@@ -529,15 +544,17 @@ public:
         if (!processor || !m_instrument) return;
         std::vector<NoteEvent> offs;
         // exactly the notes that sound: plugins match them by their tag
-        for (const auto& [key, tag] : sounding) offs.push_back({ 0, false, key, 0.f, false, tag });
+        for (const Sounding& s : sounding) offs.push_back({ 0, false, s.key, 0.f, false, s.tag });
         if (offs.empty()) return;
         std::vector<float> l(64), r(64);
         TransportInfo t;
         process(l.data(), r.data(), 64, offs, t, nullptr, nullptr);
+        sounding.clear();
     }
 
     void reset() override {
         if (!processor || !component) return;
+        allNotesOff();          // it forgets its notes: each has its end before
         processor->setProcessing(false);
         component->setActive(false);
         component->setActive(true);

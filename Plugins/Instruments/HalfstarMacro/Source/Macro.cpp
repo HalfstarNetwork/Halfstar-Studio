@@ -199,15 +199,16 @@ protected:
         start(*v, e, true);
     }
     void noteOff(const kit::NoteEvent& e) override {
-        if (m_p && m_p[MacroP::Mono] >= 0.5f) {
-            m_held.erase(std::remove_if(m_held.begin(), m_held.end(), [&](auto& h) { return h.first == e.voiceTag; }), m_held.end());
-            Voice& v = m_voices[0];
-            if (!m_held.empty()) { v.target = m_held.back().second; v.key = int(std::lround(v.target)); return; }
-            v.held = false;
-            v.amp.gate(false);
-            return;
+        // Whatever Mono says now: it may have been turned, or another preset chosen, since the note began
+        std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
+        for (auto& v : m_voices) {
+            if (!v.active || !v.held || v.tag != e.voiceTag) continue;
+            if (&v == &m_voices[0] && m_p && m_p[MacroP::Mono] >= 0.5f && !m_held.empty()) {       // back to the key that is still down
+                v.tag = m_held.back().first;
+                v.key = int(std::lround(m_held.back().second));
+                v.target = m_held.back().second;
+            } else { v.held = false; v.amp.gate(false); }
         }
-        for (auto& v : m_voices) if (v.active && v.held && v.tag == e.voiceTag) { v.held = false; v.amp.gate(false); }
     }
     void render(float* L, float* R, int n) override {
         for (int i = 0; i < n; ++i) {

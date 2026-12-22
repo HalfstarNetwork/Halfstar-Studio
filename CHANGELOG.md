@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Choosing a project and working on it are two different screens: no transport, menus or shortcuts of the editor behind the projects, and one button to go back to the song
 - Check the mix: what is wrong in a song, in plain words, with a button to repair each: clipping, wide bass, a voice under the music, rumble
 - Rough mix: listens to every track and puts its fader where such a track usually is, for a mix to start from
 - Make room: the mixer shows where another track covers the selected one, and has it step back there while this one plays
@@ -178,6 +179,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Notes that never ended: when a preset or Mono was changed while they sounded, when the song was started or another track selected with a key down in the Piano roll, when the Score was closed, and slides and repeated keys in plugins from elsewhere
+- Stop pressed twice silences everything at once: held echoes, tails, and plugins that lost the end of a note
 - With a full disk, a small project could be replaced by the beginning of itself, without a word. Projects, presets, effect chains, MIDI files, scores and lyrics are now written whole or not at all, and an autosave that fails is said
 - *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
 - Sequencer: *Fill every…* put a second hit on steps that are a little late or early

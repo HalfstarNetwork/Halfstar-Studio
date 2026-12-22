@@ -616,6 +616,50 @@ int runPluginSelfTest() {
             verdict(barks, "Keys: hit harder, it is not only louder");
         } else verdict(false, "Keys is there");
     }
+    // Whatever is turned while a note is held, it ends when the key is let go
+    for (const InstrumentType t : nativeInstruments()) {
+        const auto& infos = instrumentParams(t);
+        QString err;
+        auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), true, kRate, kBlock, &err);
+        if (!plug || infos.empty()) continue;
+        const std::vector<float> usual = defaultValues(infos);
+        std::vector<float> l(kBlock), r(kBlock);
+        QStringList stuck;
+        const auto run = [&](std::vector<NoteEvent> ev, int blocks) {
+            float most = 0;
+            for (int b = 0; b < blocks; ++b) {
+                std::fill(l.begin(), l.end(), 0.f);
+                std::fill(r.begin(), r.end(), 0.f);
+                plug->process(l.data(), r.data(), kBlock, ev, TransportInfo { 120.0, 0.0, false });
+                ev.clear();
+                most = 0;
+                for (int i = 0; i < kBlock; ++i) most = std::max(most, std::abs(l[size_t(i)]));
+            }
+            return most;
+        };
+        for (size_t i = 0; i < infos.size(); ++i)
+            for (const float to : { infos[i].min, infos[i].max }) {
+                if (to == usual[i]) continue;
+                std::vector<float> turned = usual;
+                turned[i] = to;
+                // Turned while two keys are down, turned back once one of them is up; and the other way round
+                for (const bool first : { false, true }) {
+                    sendParams(*plug, infos, first ? turned : usual);
+                    run({ { 0, true, 60, 0.9f, false, 1 }, { 40, true, 67, 0.9f, false, 2 } }, 8);
+                    sendParams(*plug, infos, first ? usual : turned);
+                    run({ { 0, false, 60, 0.f, false, 1 } }, 4);
+                    run({ { 0, true, 64, 0.9f, false, 3 } }, 4);
+                    sendParams(*plug, infos, first ? turned : usual);
+                    run({ { 0, false, 67, 0.f, false, 2 } }, 4);
+                    run({ { 0, false, 64, 0.f, false, 3 } }, 4);
+                    sendParams(*plug, infos, usual);
+                    if (run({}, int((infos[i].unit == QStringLiteral("s") ? 8 + 3 * infos[i].max : 8) * kRate / kBlock)) > 2e-3f) { stuck << infos[i].name; plug->reset(); }
+                }
+            }
+        stuck.removeDuplicates();
+        if (!stuck.isEmpty()) fprintf(stderr, "     %s never ends after: %s\n", qPrintable(nativeProvides(t)), qPrintable(stuck.join(QStringLiteral(", "))));
+        verdict(stuck.isEmpty(), qPrintable(nativeProvides(t) + QStringLiteral(": no note stays, whatever is turned while it sounds")));
+    }
     // Every knob of ours says what it does, to somebody who has never seen one
     {
         QStringList silent;
