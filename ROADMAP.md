@@ -296,8 +296,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 2 — Finding words
 
-- [ ] Rhyme finder: words that rhyme with the one under the cursor, the most common first, by number of syllables
-- [ ] Words that nearly rhyme
+- [x] Rhyme finder: words that rhyme with the line before while the next one is written, or with the word of the cursor; the most common first, by number of syllables, in English and in French
+- [x] Words that nearly rhyme
 
 ## Chapter 3 — Words and melody
 
