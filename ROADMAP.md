@@ -343,7 +343,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 # Chords of a song — the `feat/lyrics` branch
 
-- [ ] Chords tab (a plugin): the chords of the section, one card for each, read from the notes of the track
-- [ ] The chords of the key and those that surprise, with the ones that follow well; a click hears and writes them
-- [ ] Voicings that move as little as possible from one chord to the next, rhythms, bass note
-- [ ] Ready-made progressions by mood
+- [x] Chords tab (a plugin): the chords of the section, one card for each, read from the notes of the track
+- [x] The chords of the key and those that surprise, with the ones that follow well; a click hears and writes them
+- [x] Voicings that move as little as possible from one chord to the next, rhythms, bass note
+- [x] Ready-made progressions by mood
+- [x] `--selftest-chords`, run by CI
