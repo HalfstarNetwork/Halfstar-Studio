@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Punch in and out (right-click the Record button › *Record only the loop section*): the song starts one, two or four bars before, only the loop section is recorded, in place of what the track had there, and everything stops by itself. What was sung before and after stays under the edges of the clip
 - Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble
 - Chords tab (*Window › Chords*): the chords of the selected track as cards, read from its notes. Choose others in the key, or colours from elsewhere, with dots on those that follow well; voicings that move as little as possible, twelve rhythms, a bass note, half bars, and ready-made progressions by mood. All of it is written as notes
 - Halfstar Drum: a synth for one drum at a time. Ten of them, from kick to shaker, with the same few knobs (punch, length, colour, noise, click, drive…), played in key or not, drawn as you turn them; eighteen presets. Grooves know which drum it plays
@@ -113,6 +114,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The hint of a button no longer covers the menu it opens
+- The time signature and Tap, in the title bar, are clicked again: they moved the window instead
 - Grooves and drum pads: sounds called “Open hi-hat” or “HiHat Open” were taken for closed hi-hats
 - The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
 - VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again

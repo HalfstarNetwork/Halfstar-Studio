@@ -410,6 +410,6 @@ the clip stay as they were written.
 - [x] Oscilloscope that stays in time with the song, to see a kick and its 808
 - [x] Spectrogram: what happened in the last seconds, from bass to treble
 
-## Chapter 3 — Recording in the middle of a song (taken by `feat/punch`)
+## Chapter 3 — Recording in the middle of a song
 
-- [ ] Punch in and out: only a part of the song is recorded again
+- [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept
