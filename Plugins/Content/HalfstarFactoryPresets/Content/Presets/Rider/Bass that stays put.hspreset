@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rider",
+    "name": "Bass that stays put",
+    "values": {
+        "Level": -22,
+        "Silence": -45,
+        "Most up": 5,
+        "Most down": 7,
+        "Speed": 180,
+        "Above it": 3,
+        "Output": 0
+    }
+}

@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Singer: a voice higher or lower with the same singer, or another singer on the same notes, live; two more voices at an interval, a robot, a whisper
+- Resonator: strings, tubes or metal bars that ring with any sound, tuned to a chord in the key of the song
+- Rotary: the turning speaker of an organ, whose horn and drum speed up and slow down each at their own pace
+- Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
+- Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
+- Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- An effect with a key and a scale takes those of the song when it is added, whoever made it
 - The editor of VST instruments is shown in the Instrument window. *Own window* takes it out, and it comes back when that window is closed (*Settings › Editing* to always have a window of its own, as before)
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als

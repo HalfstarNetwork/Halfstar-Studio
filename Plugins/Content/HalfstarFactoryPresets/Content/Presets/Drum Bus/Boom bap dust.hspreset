@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum Bus",
+    "name": "Boom bap dust",
+    "values": {
+        "Weight": 0.35,
+        "Tuned to the kick": 1,
+        "Low note": 33,
+        "Length": 0.7,
+        "Snap": 0.15,
+        "Drive": 0.5,
+        "Crunch": 0.15,
+        "Damp": 7000,
+        "Glue": 0.5,
+        "Output": 0,
+        "Mix": 1
+    }
+}

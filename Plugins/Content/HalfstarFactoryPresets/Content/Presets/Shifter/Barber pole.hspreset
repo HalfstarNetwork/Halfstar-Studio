@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Shifter",
+    "name": "Barber pole",
+    "values": {
+        "Way": 0,
+        "Shift": 0.25,
+        "Time": 2,
+        "Feedback": 0.75,
+        "Tone": 12000,
+        "Output": 0,
+        "Mix": 0.5
+    }
+}

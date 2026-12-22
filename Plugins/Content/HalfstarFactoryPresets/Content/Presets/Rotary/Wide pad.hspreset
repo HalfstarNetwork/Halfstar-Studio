@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rotary",
+    "name": "Wide pad",
+    "values": {
+        "Speed": 1,
+        "Slow": 0.3,
+        "Fast": 6.7,
+        "Weight": 0.5,
+        "Drive": 0,
+        "Horn": 0.5,
+        "Closeness": 0.7,
+        "Width": 1,
+        "Output": 0,
+        "Mix": 1
+    }
+}

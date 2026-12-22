@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum Bus",
+    "name": "Glue the kit",
+    "values": {
+        "Weight": 0.15,
+        "Tuned to the kick": 1,
+        "Low note": 33,
+        "Length": 0.7,
+        "Snap": 0.15,
+        "Drive": 0.12,
+        "Crunch": 0,
+        "Damp": 20000,
+        "Glue": 0.55,
+        "Output": 0,
+        "Mix": 1
+    }
+}

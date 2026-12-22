@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum Bus",
+    "name": "Heavy trap",
+    "values": {
+        "Weight": 0.7,
+        "Tuned to the kick": 1,
+        "Low note": 33,
+        "Length": 1.1,
+        "Snap": 0.25,
+        "Drive": 0.35,
+        "Crunch": 0,
+        "Damp": 20000,
+        "Glue": 0.3,
+        "Output": -2,
+        "Mix": 1
+    }
+}

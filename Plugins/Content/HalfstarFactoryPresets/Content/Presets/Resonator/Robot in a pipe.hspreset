@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Resonator",
+    "name": "Robot in a pipe",
+    "values": {
+        "Body": 1,
+        "Decay": 0.35,
+        "Brightness": 0.8,
+        "Struck at": 0.4,
+        "Hits only": 0,
+        "Notes": 0,
+        "Step": 1,
+        "Octave": 3,
+        "Glide": 0.04,
+        "Detune": 0,
+        "Spread": 0.7,
+        "Output": 0,
+        "Mix": 1
+    }
+}

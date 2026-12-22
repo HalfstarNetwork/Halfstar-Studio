@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDrumBus",
+    "FriendlyName": "Halfstar Drum Bus",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Weight, bite and glue for a whole drum kit. It hears the note of the kick and makes it ring longer and lower.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "pump",
+    "Bundle": "Halfstar Drum Bus.vst3",
+    "MenuGroup": "Dynamics",
+    "Graph": { "Kind": "reduction" },
+    "Provides": [
+        "effect:Drum Bus"
+    ]
+}

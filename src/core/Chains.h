@@ -24,11 +24,12 @@ bool save(const QString& name, const std::vector<EffectSlot>& effects, QString* 
 bool exists(const QString& name);       // among the user's
 bool remove(const Chain& c);            // to the recycle bin
 
-// Puts effects on a track: instead of its own, or after them. Pitch Correct takes the key of the
+// Puts effects on a track: instead of its own, or after them. Those with a key take the one of the
 // project. Returns how many were added (a track has room for 32)
 int apply(Project& p, int track, std::vector<EffectSlot> effects, bool replace);
 
-// Pitch Correct in the key and scale of the project
+// Any effect with a "Key" and a "Scale" (Pitch Correct, Resonator, one of somebody else) in those
+// of the project
 void tuneToProject(EffectSlot& e, const Project& p);
 
 } // namespace halfstar::chains
