@@ -47,6 +47,8 @@ std::vector<Note> writeMelody(MelodyStyle style, const std::vector<ChordSpan>& c
 void strum(std::vector<Note>& notes, int ticksPerNote);
 void chop(std::vector<Note>& notes, int gridTicks);
 void addOctave(std::vector<Note>& notes, int semitones);
+// A second voice, so many notes of the scale higher or lower: 2 is a third, -3 a fourth below
+void addVoice(std::vector<Note>& notes, const Key& key, int degrees);
 void mirror(std::vector<Note>& notes, const Key& key);
 void reverse(std::vector<Note>& notes);
 void stretch(std::vector<Note>& notes, double factor);
