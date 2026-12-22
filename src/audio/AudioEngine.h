@@ -104,6 +104,7 @@ public:
     void setCores(int count, bool always = false);
     void setCoresFromSettings();
     // One bar of clicks before a recording starts
+    bool isExporting() const { return m_offline.load(); }
     bool countingIn() const { return m_countIn.load() > 0; }
     // Listens to a sound. A loop can be brought to the tempo and the key of the project (ratio: how
     // much longer it gets); while the song plays, it then falls on the same beats

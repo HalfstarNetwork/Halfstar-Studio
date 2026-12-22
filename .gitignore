@@ -15,3 +15,6 @@ CMakeUserPresets.json
 .DS_Store
 Thumbs.db
 .ccache/
+
+# Identifiers of online services (Plugins/README.md)
+/secrets/

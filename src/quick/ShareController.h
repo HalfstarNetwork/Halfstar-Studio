@@ -29,6 +29,7 @@ public:
 
     Q_INVOKABLE void reset();
     Q_INVOKABLE void connectAccount(const QString& id);
+    Q_INVOKABLE void cancelConnect(const QString& id);
     Q_INVOKABLE void disconnectAccount(const QString& id);
     Q_INVOKABLE void sendFile(const QString& id, const QString& file, const QString& title, const QString& description, const QString& genre, bool isPrivate);
     Q_INVOKABLE void sendProject(const QString& id);        // zipped with its sounds

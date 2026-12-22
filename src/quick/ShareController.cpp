@@ -52,6 +52,10 @@ void ShareController::connectAccount(const QString& id) {
     });
 }
 
+void ShareController::cancelConnect(const QString& id) {
+    if (ShareTarget* t = find(id); t && m_connecting) t->cancelConnect();
+}
+
 void ShareController::disconnectAccount(const QString& id) {
     if (ShareTarget* t = find(id)) t->disconnectAccount();
     emit changed();

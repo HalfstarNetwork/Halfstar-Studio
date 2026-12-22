@@ -23,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- MIDI clock (*Settings › MIDI*): a drum machine or a synth starts, stops and keeps the tempo with the song, changes of tempo and loops included
+- Google Drive and SoundCloud: one button, and you sign in in your browser. The fields for developers are behind *Advanced*, and a sign-in can be cancelled
 - Pressure of the keys (aftertouch): press harder to turn a macro or any setting, learned as a knob is; plugins from elsewhere receive it too
 - Recordings cut and joined (Arrangement): *Remove the silences* leaves one clip per phrase; *Crossfade* (Shift+X) melts clips that touch or overlap; *Join* (Shift+J) makes one clip of several, recordings or notes
 - Tracks for other songs (right-click a track › *Save track for other songs*): the instrument, its sounds, note effects, effects, LFOs, layers and the buses it is sent to, one click away in *Add track › My tracks*
