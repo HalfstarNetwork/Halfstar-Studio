@@ -66,6 +66,7 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
+    core/Turns.cpp
     core/NoteEffects.cpp
     core/SoundIndex.cpp
     core/StepTools.cpp
