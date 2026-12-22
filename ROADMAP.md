@@ -259,3 +259,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Reference song: heard in place of the mix with one click, as loud as it, never exported
 - [x] Loudness and tone of both, side by side
+
+## Chapter 11 — Play live
+
+- [x] Live tab (a plugin): the clips of the song in a grid, launched by hand in time; whole scenes; sounds and notes repeat
+- [x] What was played is kept in the Arrangement
+- [ ] Launch clips and scenes from a MIDI pad controller
