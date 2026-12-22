@@ -15,6 +15,11 @@ MidiLinks& MidiLinks::instance() {
     return links;
 }
 
+static QString nameOf(int control) {
+    if (control == MidiLink::PRESSURE) return QStringLiteral("Pressure of the keys");
+    return control >= MidiLink::NOTE ? QStringLiteral("Pad %1").arg(noteName(control - MidiLink::NOTE)) : QStringLiteral("CC %1").arg(control);
+}
+
 MidiLinks::MidiLinks() {
     m_rest.setSingleShot(true);
     m_rest.setInterval(600);
@@ -35,7 +40,7 @@ void MidiLinks::listen() {
     auto g = p.lock();
     m_waitsNote = live::isParam(m_learning);
     std::vector<bool> on(m_notes.size(), false);
-    for (const MidiLink& l : p.midiLinks) if (l.control >= MidiLink::NOTE) on[size_t(l.channel * 128 + l.control - MidiLink::NOTE)] = true;
+    for (const MidiLink& l : p.midiLinks) if (l.isNote()) on[size_t(l.channel * 128 + l.control - MidiLink::NOTE)] = true;
     for (size_t i = 0; i < on.size(); ++i) m_notes[i] = on[i];
 }
 
@@ -46,6 +51,12 @@ QString MidiLinks::label(const Project& p, const QString& id) {
 }
 
 void MidiLinks::note(int channel, int key) { control(channel, MidiLink::NOTE + key, 127); }
+
+void MidiLinks::pressure(int channel, int value) {
+    // It launches nothing, and a light touch is not enough to learn it: a key is pressed for other reasons
+    if (live::isParam(m_learning) || (!m_learning.isEmpty() && value < 40)) return;
+    control(channel, MidiLink::PRESSURE, value);
+}
 
 void MidiLinks::learn(const QString& id) {
     if (id == m_learning) return;
@@ -64,7 +75,7 @@ void MidiLinks::forget(const QString& id) {
 
 QString MidiLinks::describe(const Project& p, const QString& id) {
     for (const MidiLink& l : p.midiLinks)
-        if (l.param == id) return (l.control >= MidiLink::NOTE ? QStringLiteral("Pad %1").arg(noteName(l.control - MidiLink::NOTE)) : QStringLiteral("CC %1").arg(l.control)) + QStringLiteral(", channel %1").arg(l.channel + 1);
+        if (l.param == id) return nameOf(l.control) + QStringLiteral(", channel %1").arg(l.channel + 1);
     return {};
 }
 
@@ -91,9 +102,9 @@ void MidiLinks::control(int channel, int number, int value) {
             if (!label.isEmpty()) links.push_back({ channel, number, id });
         }
         if (!label.isEmpty()) {
-            m_holds[id] = { at };
+            if (number != MidiLink::PRESSURE) m_holds[id] = { at };
             a.commit(QStringLiteral("Learn a controller"));
-            emit a.statusMessage((number >= MidiLink::NOTE ? QStringLiteral("Pad %1").arg(noteName(number - MidiLink::NOTE)) : QStringLiteral("CC %1").arg(number)) + (live::isParam(id) ? QStringLiteral(" now launches “%1”.") : QStringLiteral(" now moves “%1”.")).arg(label));
+            emit a.statusMessage(nameOf(number) + (live::isParam(id) ? QStringLiteral(" now launches “%1”.") : QStringLiteral(" now moves “%1”.")).arg(label));
         }
         emit a.projectChanged();
         emit changed();
@@ -115,6 +126,18 @@ void MidiLinks::control(int channel, int number, int value) {
             const ParamRef ref = resolveParam(p, l.param);
             if (!ref.valid()) continue;
             Hold& h = m_holds[l.param];
+            if (number == MidiLink::PRESSURE) {
+                if (h.rest < 0) {
+                    if (at <= 0) continue;
+                    h.before = *ref.value;
+                    for (const auto& m : p.automated) if (m.param == l.param && *ref.value == m.last) h.before = m.resting;
+                    h.rest = ref.info.toNorm(h.before);
+                }
+                moves.push_back({ l.param, at > 0 ? ref.info.toValue(h.rest + (1.f - h.rest) * at) : h.before });
+                m_moved = ref.label;
+                if (at <= 0) { h.rest = -1.f; moved = true; }       // let go: it is where it was
+                continue;
+            }
             // While the song plays the value may be moving: what counts is where it rests
             float now = ref.norm();
             for (const auto& m : p.automated) if (m.param == l.param && *ref.value == m.last) now = ref.info.toNorm(m.resting);

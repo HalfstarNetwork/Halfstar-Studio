@@ -70,14 +70,21 @@ void MidiInput::setRecording(bool on) {
 }
 
 void MidiInput::callback(double, std::vector<unsigned char>* msg, void* user) {
-    if (!msg || msg->size() < 3) return;
-    static_cast<MidiInput*>(user)->handle((*msg)[0], (*msg)[1], (*msg)[2]);
+    if (!msg || msg->size() < 2) return;
+    static_cast<MidiInput*>(user)->handle((*msg)[0], (*msg)[1], msg->size() > 2 ? (*msg)[2] : 0);
 }
 
 void MidiInput::controller(int channel, int number, int value) {
     auto& a = App::get();
     if (number == AudioEngine::kModulationWheel && !MidiLinks::instance().uses(channel, number)) a.engine().setLiveModulation(a.selectedTrack(), float(value) / 127.f);
     else MidiLinks::instance().control(channel, number, value);
+}
+
+void MidiInput::pressure(int channel, int value) {
+    auto& a = App::get();
+    auto& links = MidiLinks::instance();
+    if (links.uses(channel, MidiLink::PRESSURE)) links.pressure(channel, value);
+    else a.engine().setLivePressure(a.selectedTrack(), float(value) / 127.f);
 }
 
 void MidiInput::bend(float amount) {
@@ -111,6 +118,18 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
         QMetaObject::invokeMethod(&a, [channel = status & 0x0f, d1, d2] { MidiInput::instance().controller(channel, d1, d2); }, Qt::QueuedConnection);
         return;
     }
+    if (kind == 0xd0 || kind == 0xa0) {     // how hard the keys are held down: all of them, or each
+        int value = d1;
+        if (kind == 0xa0) {
+            const auto held = std::find_if(m_held.begin(), m_held.end(), [&](const Held& h) { return h.key == d1; });
+            if (held == m_held.end()) return;
+            held->pressure = d2;
+            value = 0;
+            for (const Held& h : m_held) value = std::max(value, h.pressure);
+        }
+        press(status & 0x0f, value);
+        return;
+    }
     if (kind == 0xe0) {     // the pitch wheel, 14 bits, 8192 in the middle
         const int wheel = (int(d2) << 7 | d1) - 8192;
         QMetaObject::invokeMethod(&a, [wheel] { MidiInput::instance().bend(float(wheel) / (wheel > 0 ? 8191.f : 8192.f)); }, Qt::QueuedConnection);
@@ -137,10 +156,20 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
         return;
     }
     if (it == m_held.end()) return;
-    if (m_pedal) { it->down = false; return; }
+    it->pressure = 0;
+    it->down = false;
+    // Some keyboards do not say that nothing presses any more
+    if (std::none_of(m_held.begin(), m_held.end(), [](const Held& h) { return h.down; })) press(status & 0x0f, 0);
+    if (m_pedal) return;
     const Held h = *it;
     m_held.erase(it);
     release(h);
+}
+
+void MidiInput::press(int channel, int value) {
+    if (value == m_pressure) return;
+    m_pressure = value;
+    QMetaObject::invokeMethod(&App::get(), [channel, value] { MidiInput::instance().pressure(channel, value); }, Qt::QueuedConnection);
 }
 
 // The end of a note: silences it and, when recording, writes it
