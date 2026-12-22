@@ -270,8 +270,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 7 — Throws (`feat/sound-tools`)
 
-- [~] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
-- [ ] A track that is muted by automation
+- [x] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
 
 # Movement and control — the `feat/modulation` branch
 
