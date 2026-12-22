@@ -1,4 +1,5 @@
 #include "ProjectStore.h"
+#include "audio/SoundBank.h"
 #include "ProjectFiles.h"
 #include "Extensions.h"
 #include "App.h"
@@ -266,6 +267,8 @@ int collectSamples(Project& p, const QString& projectFolder) {
     for (const QString& file : p.referencedFiles()) {
         if (QDir::cleanPath(file).startsWith(folder, Qt::CaseInsensitive)) continue; // already inside
         if (!QFileInfo::exists(file)) continue;
+        // Hundreds of megabytes, or a file that needs its folder: they stay where they are
+        if (soundbank::isBank(file)) continue;
         QString target = QDir(audioDir).filePath(QFileInfo(file).fileName());
         for (int i = 2; QFileInfo::exists(target); ++i) {
             if (sameContent(target, file)) break; // already collected

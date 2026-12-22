@@ -23,7 +23,7 @@ Halfstar Studio uses the following components. Those in this table are downloade
 | VSCO 2: Community Edition (Versilian Studios) | Halfstar Acoustic | CC0 1.0 (public domain) | https://github.com/sgossner/VSCO-2-CE |
 
 Halfstar Studio is not affiliated with these authors. “Mutable Instruments” and “Plaits” are names of the original author's products.
-stb_vorbis (public domain, Sean Barrett), used by Halfstar Acoustic, is downloaded with miniaudio.
+stb_vorbis (public domain, Sean Barrett), which reads the OGG files, is downloaded with miniaudio.
 
 ## LGPL libraries
 

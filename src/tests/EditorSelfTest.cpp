@@ -13,6 +13,8 @@
 #include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
 #include "quick/PianoRollView.h"
+#include "../../Plugins/Tools/HalfstarLive/Source/LiveView.h"
+#include <QPainter>
 #include "quick/SequencerView.h"
 #include "quick/LfoItem.h"
 #include "ui/TrackActions.h"
@@ -218,6 +220,28 @@ int runEditorSelfTest() {
         lane.setRoll(&roll);
         drag(lane, QPointF(roll.xOf(0) - roll.scrollX, 68 * 0.9), QPointF(roll.xOf(192) - roll.scrollX, 0), Qt::ShiftModifier);
         check(std::abs(notes()[0].velocity - 0.1f) < 0.03f && std::abs(notes()[1].velocity - 0.55f) < 0.03f && notes()[2].velocity > 0.97f, "Shift+drag in the velocity lane draws a crescendo");
+    }
+    // Live: a grid of clips to launch
+    {
+        a.newProject(QStringLiteral("halfstar.lofi"));
+        QQuickWindow window;
+        LiveView view(window.contentItem());
+        view.setSize(QSizeF(1600, 900));
+        check(!view.empty() && view.rows() >= 1 && view.columns() >= 3, "the clips of a song are shown in a grid");
+        auto& e = a.engine();
+        int column = 0;
+        while (column < view.columns() && !view.clip(0, column)) ++column;
+        click(view, view.cell(0, column).center());
+        check(e.isLive() && e.launched().size() == 1 && e.launched().begin()->second.next == view.clip(0, column), "a click launches a clip");
+        std::vector<float> out(2 * 4096);
+        e.audioCallback(out.data(), 4096);
+        check(e.launched().begin()->second.clip == view.clip(0, column), "it plays");
+        click(view, QPointF(20, view.cell(0, 0).center().y()));
+        check(int(e.launched().size()) >= view.columns() - 1, "a click on a scene launches its row");
+        QImage picture(1600, 900, QImage::Format_ARGB32_Premultiplied);
+        { QPainter p(&picture); view.paint(&p); }
+        view.keep();
+        check(!e.isLive() && a.canUndo(), "what was played is kept");
     }
     // Other time signatures
     {

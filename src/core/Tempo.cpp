@@ -28,9 +28,8 @@ TempoMap::TempoMap(double bpm, const std::vector<TempoPoint>& points) {
 }
 
 const TempoMap::Part& TempoMap::partAt(double tick) const {
-    size_t i = m_parts.size() - 1;
-    while (i > 0 && m_parts[i].tick > tick) --i;
-    return m_parts[i];
+    const auto next = std::upper_bound(m_parts.begin() + 1, m_parts.end(), tick, [](double t, const Part& p) { return t < p.tick; });
+    return *std::prev(next);
 }
 
 bool TempoMap::steady(double from, double to) const {
@@ -50,9 +49,7 @@ double TempoMap::secondsAt(double tick) const {
 }
 
 double TempoMap::tickAt(double seconds) const {
-    size_t i = m_parts.size() - 1;
-    while (i > 0 && m_parts[i].seconds > seconds) --i;
-    const Part& p = m_parts[i];
+    const Part& p = *std::prev(std::upper_bound(m_parts.begin() + 1, m_parts.end(), seconds, [](double t, const Part& o) { return t < o.seconds; }));
     const double s = seconds - p.seconds;
     if (p.slope == 0 || s < 0) return p.tick + s * PPQ * p.bpm / 60.0;
     return p.tick + p.bpm / p.slope * std::expm1(s * p.slope * PPQ / 60.0);

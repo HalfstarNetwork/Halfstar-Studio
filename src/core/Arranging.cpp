@@ -134,6 +134,28 @@ std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOn
     return out;
 }
 
+std::vector<Note> songNotes(const Project& p, int track) {
+    std::vector<Note> out;
+    for (const Clip& c : p.clips) {
+        const Pattern* pat = c.type == ClipType::Notes && c.track == track && !c.muted ? p.pattern(c.patternId) : nullptr;
+        if (!pat) continue;
+        const int period = std::max(TICKS_PER_STEP, pat->length), end = c.start + c.length;
+        const int swing = int(std::lround(pat->swing * TICKS_PER_STEP * 0.66));
+        for (int rep = c.start - c.offset; rep < end; rep += period)
+            for (Note n : pat->notes) {
+                if (n.mute || n.start >= period) continue;
+                const int late = n.start % (2 * TICKS_PER_STEP) == TICKS_PER_STEP ? swing : 0, at = rep + n.start + late;
+                if (at < c.start || at >= end) continue;
+                n.length = std::max(1, std::min(rep + std::min(n.start + n.length, period), end) - at);
+                n.start = at;
+                n.key = std::clamp(n.key + c.transpose, 0, 127);
+                out.push_back(n);
+            }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
+    return out;
+}
+
 // ---------------------------------------------------------------------------
 // Grooves
 // ---------------------------------------------------------------------------

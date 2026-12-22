@@ -16,6 +16,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <functional>
 #include <set>
@@ -402,16 +403,53 @@ void drumPads() {
     }
 }
 
+// Every kind of file that the Browser shows can be read, to its end
+void fileFormats() {
+    QString recording;
+    if (const auto* d = PluginManager::instance().find(QStringLiteral("HalfstarAcoustic"))) {
+        QDirIterator it(d->dir, { QStringLiteral("036.ogg") }, QDir::Files, QDirIterator::Subdirectories);
+        if (it.hasNext()) recording = it.next();
+    }
+    QFile f(recording);
+    if (f.open(QIODevice::ReadOnly)) {
+        // The last page of an OGG file says how many frames there are
+        const QByteArray all = f.readAll();
+        const qsizetype page = all.lastIndexOf("OggS");
+        qint64 frames = 0;
+        std::memcpy(&frames, all.constData() + page + 6, 8);
+        qint32 rate = 0;
+        std::memcpy(&rate, all.constData() + all.indexOf("vorbis") + 6 + 5, 4);
+        const SamplePtr s = SampleCache::decodeFile(recording, float(rate));
+        check(s && std::abs(s->frames() - frames) <= 2048 && s->frames() > rate / 2, "OGG files are read to their end");
+    }
+    QTemporaryDir dir;
+    QFile aiff(dir.filePath(QStringLiteral("tone.aif")));
+    if (aiff.open(QIODevice::WriteOnly)) {
+        const auto be = [&](quint32 v, int bytes) { for (int i = bytes - 1; i >= 0; --i) aiff.putChar(char(v >> (8 * i))); };
+        constexpr int N = 24000;
+        aiff.write("FORM"); be(4 + 26 + 16 + N * 2, 4); aiff.write("AIFF");
+        aiff.write("COMM"); be(18, 4); be(1, 2); be(N, 4); be(16, 2);
+        aiff.write(QByteArray::fromHex("400ebb80000000000000"));     // 48000, in 80 bits
+        aiff.write("SSND"); be(8 + N * 2, 4); be(0, 4); be(0, 4);
+        for (int i = 0; i < N; ++i) be(quint16(qint16(std::lround(16000 * sine(440, i / double(kRate))))), 2);
+        aiff.close();
+        const SamplePtr s = SampleCache::decodeFile(aiff.fileName(), kRate);
+        check(s && s->frames() == 24000 && std::abs(s->left[27] - 0.488f) < 0.01f, "AIFF files are read");
+    }
+}
+
 } // namespace
 
 int runSamplingSelfTest() {
     failures = 0;
+    fileFormats();
     hearing();
     sampler();
     editing();
     project();
     transcription();
     drumPads();
+    failures += runSoundBankSelfTest();
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     return failures;
 }

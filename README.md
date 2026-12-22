@@ -43,6 +43,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Score** | The same notes on staves, as on paper: write with the mouse, the letters or a MIDI keyboard; chords, two voices, triplets, drums, dynamics, piano and full scores; PDF and MusicXML (MuseScore, Sibelius, Dorico…) |
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords and their names, split, join and mute, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes with curves and steps, or written by moving the knobs while the song plays, loop section, named song sections, duplicate or insert bars on every track |
+| **Live** | The clips of the song in a grid, launched by hand and always in time, alone or by whole scenes; what you play can be kept in the Arrangement |
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, a reference song to compare with, plugin delay compensation |
 | **Control** | Eight macros that move several settings at once, LFOs in time with the song on any knob, knobs of MIDI controllers |
 | **Instruments** | Each instrument opens in its own tab |
@@ -55,6 +56,8 @@ Every panel is a tab of the same window, can be closed and brought back from the
 **Sampler** (core): one-shot, sustained or looped (forward, back and forth, with a crossfade), reverse, filter, envelope, "cut itself" for hi-hats, slices in 4/8/16 parts, by transient detection or by hand, start, end and loop on a waveform that zooms, tuning to the note it hears.
 
 **Drum pads** (core): sixteen sounds on one track with their own settings and choke groups, kits from every sound pack, one row per pad in the Sequencer, playable with a pad controller.
+
+**SoundFont** (core): plays SoundFont (`.sf2`, `.sf3`) and SFZ files, with their key and velocity zones, loops, envelopes, filters, round robins and articulations.
 
 **Loops**: the tempo and the key of a sound are heard in the sound itself; tune it to the project, reverse it, or slice it to a sampler track.
 

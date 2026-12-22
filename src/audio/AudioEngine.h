@@ -2,6 +2,7 @@
 // Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
 #include "Loudness.h"
+#include "core/Live.h"
 #include "Routing.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
@@ -98,6 +99,7 @@ public:
     // Plugins (main thread)
     PluginInstance* trackPlugin(int trackId);
     PluginInstance* effectPlugin(int uid);
+    QString bankError(int trackId) const;   // what is wrong with the SoundFont of a track (main thread)
     // The plugin behind a setting: "tr/<id>/..." or "fx/<track>/<uid>/..."
     PluginInstance* pluginOf(const QString& paramId);
     // What was done in the windows of the plugins since the last time (called by a timer)
@@ -142,6 +144,20 @@ public:
     struct LoudnessNow { float shortTerm, integrated, truePeak; };
     LoudnessNow loudness() const { return { m_loudShort.load(), m_loudSong.load(), m_loudPeak.load() }; }
 
+    // Clips launched by hand. The first launch silences the song; stop() and leaveLive() give it back
+    struct Launched {
+        int clip = 0;           // heard now, 0: nothing
+        double from = 0;        // since this tick
+        int next = -1;          // waiting: a clip, 0 to stop, -1 for nothing
+        double at = 0;          // until this tick
+    };
+    // what: { track, clip }, clip 0 to stop. They begin on the next multiple of grid ticks (0: at once)
+    void launch(const std::vector<std::pair<int, int>>& what, int grid);
+    void leaveLive();
+    bool isLive() const { return m_liveOn; }
+    std::map<int, Launched> launched() const;           // by track
+    std::vector<live::Heard> heardLive() const;         // the last time, up to now
+
     // A finished song heard in place of the mix, to compare them; never in an export. It goes on by
     // itself, whether the song plays or not
     void setReference(SamplePtr s, float lufs, float peak);
@@ -174,6 +190,8 @@ private:
         QString pluginPath;
         QString samplePath;
         std::vector<QString> padSamples;
+        int bankPreset = 0;
+        QString bankError;
         bool native = false;       // native VST3 plugin driven by the project's parameters
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
@@ -219,6 +237,16 @@ private:
     TempoMap m_tempo;
     double m_tempoBpm = 120;
     std::vector<TempoPoint> m_tempoPoints;
+    std::atomic<bool> m_liveOn { false };
+    std::atomic<double> m_liveFrom { 0 };   // the song is heard until then
+    double m_liveBack = 0;                  // where the song goes on afterwards
+    TempoMap m_liveMap;                     // clips are out of place: one tempo for all
+    std::map<int, Launched> m_launched;
+    std::vector<live::Heard> m_heard;
+    void endLive();
+    void renderLaunched(double t0, double t1, int n, double ticksPerSample);
+    void renderAudioClip(const Clip& c, double t0, int at, int n, double ticksPerSample);
+    void endMissedNotes(double t0);
     void renderSub(int n, bool realtime);
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
     void addClipEvents(const Clip& clip, const Pattern& pat, double t0, double t1, int n, double ticksPerSample);
@@ -261,6 +289,7 @@ private:
     void renderFrozen(double t0, int at, int n, double ticksPerSample, bool playing);
     std::map<int, SamplePtr> m_audioClips; // clip id -> ready (stretched) buffer
     unsigned m_syncedVersion = 0;
+    float m_runtimeRate = 0;               // sample rate of the instruments and effects that are loaded
 
     mutable std::mutex m_liveMutex;
     std::vector<LiveEvent> m_live;

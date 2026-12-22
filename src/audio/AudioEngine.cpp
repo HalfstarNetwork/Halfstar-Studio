@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 #include "DrumPads.h"
+#include "SoundBankInstrument.h"
 #include "core/PluginManager.h"
 #include "core/Takes.h"
 #include <limits>
@@ -191,7 +192,7 @@ void AudioEngine::play() {
     if (m_playing) return;
     auto g = m_project.lock();
     // Start inside the loop section when looping
-    if (m_project.looping && (m_position < m_project.loopStart || m_position >= m_project.loopEnd))
+    if (!m_liveOn && m_project.looping && (m_position < m_project.loopStart || m_position >= m_project.loopEnd))
         m_position = double(m_project.loopStart);
     if (m_recordArmed && m_captureDevice) {
         std::lock_guard r(m_recMutex);
@@ -221,6 +222,7 @@ void AudioEngine::stop() {
             if (rt->plugin) rt->plugin->allNotesOff();
         }
         automation::release(m_project);
+        endLive();
         // Second stop: back to the start of the loop section (or the song)
         if (!wasPlaying) m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
     }
@@ -230,6 +232,7 @@ void AudioEngine::stop() {
 
 void AudioEngine::setPosition(double ticks) {
     auto g = m_project.lock();
+    endLive();
     m_position = std::max(0.0, ticks);
     for (auto& [id, rt] : m_instruments) {
         if (rt->inst) rt->inst->allNotesOff();
@@ -485,9 +488,24 @@ PluginInstance* AudioEngine::pluginOf(const QString& id) {
 // Sync runtime objects with the project (main thread)
 // ---------------------------------------------------------------------------
 void AudioEngine::syncRuntime() {
+    // Another sample rate: instruments and effects were made for the previous one, and would play out of tune
+    if (m_runtimeRate != m_sr) {
+        m_runtimeRate = m_sr;
+        storePluginStates();
+        decltype(m_instruments) instruments;    // freed after the lock
+        decltype(m_effects) effects;
+        auto g = m_project.lock();
+        instruments.swap(m_instruments);
+        effects.swap(m_effects);
+        m_frozen.clear();
+        m_sounding.clear();
+    }
+
     // 1) Work outside the lock: load samples, stretch clips, load plugins
     struct Load { int id; QString path; SamplePtr s; int pad = -1; };
     std::vector<Load> loads;
+    struct Bank { int id; QString path; int preset; soundbank::PresetPtr sounds; QString error; };   // also what is given back, freed after the lock
+    std::vector<Bank> banks;
     struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; std::vector<SampleCache::Place> by; };
     std::vector<ClipPrep> clipPreps;
     struct PlugReq {
@@ -529,6 +547,8 @@ void AudioEngine::syncRuntime() {
                     const QString path = pads::path(t, i);
                     if (fresh ? !path.isEmpty() : path != (i < int(it->second->padSamples.size()) ? it->second->padSamples[size_t(i)] : QString())) loads.push_back({ t.id, path, nullptr, i });
                 }
+            } else if (t.type == InstrumentType::SoundFont) {
+                if (fresh || it->second->samplePath != t.samplePath || it->second->bankPreset != t.bankPreset) banks.push_back({ t.id, t.samplePath, t.bankPreset, nullptr, {} });
             } else if (t.type == InstrumentType::Vst3) {
                 if (!t.pluginPath.isEmpty() && (fresh || it->second->pluginPath != t.pluginPath || !it->second->plugin))
                     plugReqs.push_back({ true, t.id, t.pluginPath, t.pluginState, false, nullptr });
@@ -564,6 +584,7 @@ void AudioEngine::syncRuntime() {
     }
     for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
+    for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
     for (auto& c : clipPreps) c.s = c.by.empty() ? SampleCache::instance().stretched(c.path, c.ratio, c.pitch) : SampleCache::instance().warped(c.path, c.by, c.pitch);
     for (auto& r : plugReqs) {
         QString err;
@@ -611,6 +632,15 @@ void AudioEngine::syncRuntime() {
         }
         it->second->samplePath = l.path;
         if (auto* s = dynamic_cast<SamplerInstrument*>(it->second->inst.get())) s->setSample(l.s);
+    }
+
+    for (auto& b : banks) {
+        auto it = m_instruments.find(b.id);
+        if (it == m_instruments.end()) continue;
+        it->second->samplePath = b.path;
+        it->second->bankPreset = b.preset;
+        it->second->bankError = b.error;
+        if (auto* s = dynamic_cast<SoundBankInstrument*>(it->second->inst.get())) b.sounds = s->setPreset(std::move(b.sounds));
     }
 
     std::map<int, EffectType> fxSeen;
@@ -699,6 +729,11 @@ void AudioEngine::storePluginStates() {
         if (e.type == EffectType::Vst3) if (auto* p = effectPlugin(e.uid)) e.pluginState = p->saveState();
 }
 
+QString AudioEngine::bankError(int trackId) const {
+    const auto it = m_instruments.find(trackId);
+    return it != m_instruments.end() ? it->second->bankError : QString();
+}
+
 int AudioEngine::slotOf(int trackId) const {
     if (trackId == MASTER_ID) return 0;
     const int i = m_project.trackIndex(trackId);
@@ -775,6 +810,7 @@ void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
 
 // Built again when the tempo was changed. The project is locked
 const TempoMap& AudioEngine::tempo() {
+    if (m_liveOn && m_position >= m_liveFrom) return m_liveMap;
     if (m_tempoBpm != m_project.bpm || m_tempoPoints != m_project.tempos) {
         m_tempoBpm = m_project.bpm;
         m_tempoPoints = m_project.tempos;
@@ -816,7 +852,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     const bool running = m_playing && !countIn;
     if (running) {
         // The loop section is at least a bar long: no runaway looping
-        const bool loop = m_exporting ? m_exportingLoop : m_project.looping;
+        const bool loop = m_exporting ? m_exportingLoop : m_project.looping && !m_liveOn;
         const double start = double(m_project.loopStart);
         const double end = std::max(start + m_project.meter.barTicks(), double(m_project.loopEnd));
         if (loop && (t0 >= end || t0 < start)) t0 = start;
@@ -846,6 +882,20 @@ void AudioEngine::renderSub(int n, bool realtime) {
             renderFrozen(t0, 0, split, before, true);
             renderFrozen(start, split, n - split, then, true);
             m_position = t1b;
+        } else if (m_liveOn) {
+            const double until = m_liveFrom;
+            const int split = std::clamp(int((until - t0) / tps + 0.48), 0, n);
+            automation::apply(m_project, t0, t0 < until);
+            if (t0 < until) {       // the song, up to the first clip
+                if (t1 > until) m_cutAt = until;
+                collectEvents(t0, std::min(t1, until), n, tps);
+                m_cutAt = -1;
+                renderAudioClips(t0, 0, split, tps);
+            }
+            renderFrozen(t0, 0, n, tps, t1 <= until);
+            renderLaunched(t0, t1, n, tps);
+            endMissedNotes(t0);
+            m_position = t1;
         } else {
             automation::apply(m_project, t0);
             collectEvents(t0, t1, n, tps);
@@ -959,6 +1009,10 @@ void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
         const Pattern* p = m_project.pattern(c.patternId);
         if (p) addClipEvents(c, *p, t0, t1, n, tps);
     }
+    endMissedNotes(t0);
+}
+
+void AudioEngine::endMissedNotes(double t0) {
     // Notes whose end was missed (their clip was deleted, muted or moved meanwhile) stop on time
     std::erase_if(m_sounding, [&](const SoundingNote& s) {
         if (s.off >= t0 - 0.001) return false;
@@ -1030,42 +1084,44 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
 
 void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     if (n <= 0) return;
+    for (const Clip& c : m_project.clips) if (c.type == ClipType::Audio && !c.muted) renderAudioClip(c, t0, at, n, tps);
+}
+
+void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, double tps) {
+    if (n <= 0) return;
     const TempoMap& map = tempo();
     const auto samples = [&](double from, double to) { return map.constant() ? (to - from) * (1.0 / tps) : map.secondsBetween(from, to) * m_sr; };
     const int fade = std::max(1, int(m_sr * 0.003f));
     const double t1 = t0 + n * tps;
-    for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Audio || c.muted) continue;
-        if (c.start >= t1 || c.start + c.length <= t0) continue;
-        const int slot = slotOf(c.track);
-        if (slot <= 0 || m_frozen.count(c.track)) continue;
-        auto it = m_audioClips.find(c.id);
-        if (it == m_audioClips.end()) continue;
-        const Sample& s = *it->second;
-        float* dl = m_bus[size_t(slot)][0].data() + at;
-        float* dr = m_bus[size_t(slot)][1].data() + at;
-        const double clipLenSamples = samples(c.start, c.start + c.length);
-        // Counted in whole samples from the block's first one: rounding each position by itself
-        // would now and then play a sample twice, or skip one. (0.48: far from the halves that
-        // round tempos give, so that a tiny error never changes the result from block to block)
-        const long long first = (long long)(std::floor(samples(c.start, t0) + 0.48));
-        const long long skipped = std::llround(samples(c.start - c.offset, c.start));
-        for (int i = 0; i < n; ++i) {
-            const long long rel = first + i, idx = rel + skipped;
-            if (rel < 0) continue;
-            if (double(rel) >= clipLenSamples || idx >= s.frames()) break;
-            if (idx < 0) continue;
-            float g = c.gain;
-            if (rel < fade) g *= float(rel) / float(fade);
-            const double remain = clipLenSamples - double(rel);
-            if (remain < fade) g *= float(remain / fade);
-            // equal-power curves: overlapping fades keep the level
-            const double in = map.constant() ? double(rel) * tps : t0 - c.start + i * tps, left = c.length - in;
-            if (c.fadeIn > 0 && in < c.fadeIn) g *= float(std::sin(in / c.fadeIn * TWO_PI / 4));
-            if (c.fadeOut > 0 && left < c.fadeOut) g *= float(std::sin(left / c.fadeOut * TWO_PI / 4));
-            dl[i] += s.left[size_t(idx)] * g;
-            dr[i] += s.right[size_t(idx)] * g;
-        }
+    if (c.start >= t1 || c.start + c.length <= t0) return;
+    const int slot = slotOf(c.track);
+    if (slot <= 0 || m_frozen.count(c.track)) return;
+    auto it = m_audioClips.find(c.id);
+    if (it == m_audioClips.end()) return;
+    const Sample& s = *it->second;
+    float* dl = m_bus[size_t(slot)][0].data() + at;
+    float* dr = m_bus[size_t(slot)][1].data() + at;
+    const double clipLenSamples = samples(c.start, c.start + c.length);
+    // Counted in whole samples from the block's first one: rounding each position by itself
+    // would now and then play a sample twice, or skip one. (0.48: far from the halves that
+    // round tempos give, so that a tiny error never changes the result from block to block)
+    const long long first = (long long)(std::floor(samples(c.start, t0) + 0.48));
+    const long long skipped = std::llround(samples(c.start - c.offset, c.start));
+    for (int i = 0; i < n; ++i) {
+        const long long rel = first + i, idx = rel + skipped;
+        if (rel < 0) continue;
+        if (double(rel) >= clipLenSamples || idx >= s.frames()) break;
+        if (idx < 0) continue;
+        float g = c.gain;
+        if (rel < fade) g *= float(rel) / float(fade);
+        const double remain = clipLenSamples - double(rel);
+        if (remain < fade) g *= float(remain / fade);
+        // equal-power curves: overlapping fades keep the level
+        const double in = map.constant() ? double(rel) * tps : t0 - c.start + i * tps, left = c.length - in;
+        if (c.fadeIn > 0 && in < c.fadeIn) g *= float(std::sin(in / c.fadeIn * TWO_PI / 4));
+        if (c.fadeOut > 0 && left < c.fadeOut) g *= float(std::sin(left / c.fadeOut * TWO_PI / 4));
+        dl[i] += s.left[size_t(idx)] * g;
+        dr[i] += s.right[size_t(idx)] * g;
     }
 }
 

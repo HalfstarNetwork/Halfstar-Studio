@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarLive",
+    "FriendlyName": "Live",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Play the clips of your song by hand, out of order: they start in time, repeat, and give way to one another. What you played can be kept in the Arrangement.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "grid",
+    "Provides": [
+        "tool:live"
+    ]
+}

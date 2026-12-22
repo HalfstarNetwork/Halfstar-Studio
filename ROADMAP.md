@@ -190,10 +190,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 2 — SoundFonts
 
-- [ ] An instrument that plays SoundFont (.sf2) and SFZ files: thousands of free instruments
-- [ ] Choose the preset by name; key and velocity zones, loops, envelopes, filter
-- [ ] Drop a file on a track, find them in the Browser; projects keep them
-- [ ] A self-test, run by CI
+- [x] An instrument that plays SoundFont (.sf2) and SFZ files: thousands of free instruments
+- [x] Choose the preset by name; key and velocity zones, loops, envelopes, filter
+- [x] Drop a file on a track, find them in the Browser; projects keep them
+- [x] Self-tests, damaged files included, in `--selftest-sampling`
 
 ## Chapter 3 — Granular
 
@@ -254,8 +254,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Time signature of the song: bars, beats, metronome, count-in, section, grid of every editor, Score, plugins
 - [x] Grooves, generators and Songwriter fit its bars
 - [x] Changes of tempo, at once or little by little: notes, voices, loops, automation, metronome, plugins, exports
+- [x] MIDI files bring theirs; the whole song goes out as MIDI
 
 ## Chapter 10 — Compare with a record
 
 - [x] Reference song: heard in place of the mix with one click, as loud as it, never exported
 - [x] Loudness and tone of both, side by side
+
+## Chapter 11 — Play live
+
+- [x] Live tab (a plugin): the clips of the song in a grid, launched by hand in time; whole scenes; sounds and notes repeat
+- [x] What was played is kept in the Arrangement
+- [ ] Launch clips and scenes from a MIDI pad controller
