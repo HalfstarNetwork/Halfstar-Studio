@@ -73,7 +73,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [ ] FLAC export
 - [ ] Time signatures other than 4/4, tempo changes
-- [ ] Track groups that fold (taken by `feat/modulation`)
+- [x] Track groups that fold (`feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
 
@@ -205,6 +205,6 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 7 — Groups of tracks
 
-- [ ] Group tracks: they go through one bus, to mix and treat them together
-- [ ] Fold a group: its tracks are hidden in the Arrangement, the Sequencer and the Mixer, and still heard
-- [ ] A track that is dragged into a group joins it
+- [x] Group tracks: they go through one bus, to mix and treat them together
+- [x] Fold a group: its tracks are hidden in the Arrangement and the Mixer, and still heard
+- [x] A track that is dragged into a group joins it
