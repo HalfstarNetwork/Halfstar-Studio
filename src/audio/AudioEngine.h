@@ -6,6 +6,7 @@
 #include "core/Live.h"
 #include "core/NoteEffects.h"
 #include "Routing.h"
+#include "Scope.h"
 #include "Workers.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
@@ -136,8 +137,11 @@ public:
     float effectReduction(int uid) const;
     // Signal of one track for the analyser (mono), the last SCOPE_SIZE samples at most
     static constexpr int SCOPE_SIZE = 8192;
-    void setScope(int trackId) { m_scopeTrack = trackId; }
+    void setScope(int trackId) { m_scopes[0].watch(trackId); }
     void readScope(float* out, int n) const;
+    // Two other tracks that can be looked at in detail, sample by sample (Meters tab)
+    static constexpr int WATCHED = 2;
+    Scope& watched(int i) { return m_scopes[size_t(1 + i)]; }
 
     // Offline export of the whole song. Non-empty stemsDir => one WAV per track.
     struct ExportOptions {
@@ -246,9 +250,7 @@ private:
     };
     // Notes of clips being heard, with the tick where they end
     void writeScope(int trackId, const float* L, const float* R, int n);
-    std::atomic<int> m_scopeTrack { MASTER_ID };
-    std::atomic<unsigned> m_scopeAt { 0 };
-    std::array<std::atomic<float>, SCOPE_SIZE> m_scope {};
+    std::array<Scope, 1 + WATCHED> m_scopes;
     struct SoundingNote { int track, key, tag; double off; };
     std::vector<SoundingNote> m_sounding;
     struct LiveEvent { int track; int key; float vel; bool on; };
