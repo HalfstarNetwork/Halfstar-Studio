@@ -130,7 +130,9 @@ public:
     PluginInstance* pluginOf(const QString& paramId);
     // What was done in the windows of the plugins since the last time (called by a timer)
     void pollPlugins();
-    void storePluginStates(); // copies plugin states into the project (before saving)
+    void storePluginStates();
+    // Back to the settings kept for effects that are loaded, by uid
+    void restoreEffectStates(const std::map<int, QByteArray>& states); // copies plugin states into the project (before saving)
     // Plugins from elsewhere that are not in the project any more, as they are before syncRuntime() unloads them
     struct PluginState { int id; QString path; QByteArray state; };     // id: of the track or of the effect
     std::vector<PluginState> leavingPlugins();

@@ -42,6 +42,7 @@
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
 #include "quick/NotesController.h"
+#include "quick/MixesController.h"
 #include "quick/NoteEffectsController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
@@ -637,6 +638,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Control", new halfstar::ControlController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixes", new halfstar::MixesController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Reference", new halfstar::ReferenceController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
         auto* plugins = new halfstar::PluginsController(studio);
