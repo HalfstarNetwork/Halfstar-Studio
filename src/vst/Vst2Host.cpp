@@ -1,4 +1,5 @@
 #include "Vst2Host.h"
+#include "EditorWindow.h"
 
 #ifndef HALFSTAR_HAS_VST2
 
@@ -61,6 +62,7 @@ struct TimeInfo {
 enum TimeFlag { TransportChanged = 1, Playing = 1 << 1, PpqValid = 1 << 9, TempoValid = 1 << 10, BarsValid = 1 << 11, TimeSigValid = 1 << 13 };
 constexpr int kGetTime = 0x07;      // asked by the plugin
 constexpr int kWantMidi = 0x06;
+constexpr int kProgramNameOf = 0x1d;    // asked by the host: the name of any program
 
 constexpr int kMaxEvents = 512;
 struct Events {                     // the pointers follow the counter, in the same block
@@ -159,56 +161,39 @@ bool isInstrumentEffect(vst_effect_t* e) { return (e->flags & VST_EFFECT_FLAG_IN
 
 class Vst2Instance;
 
-// The window of a plugin. Its editor lives as long as it is open, as for VST3
-class Vst2Window : public QWidget {
+// Where a plugin draws its editor
+class Vst2Window : public EditorWindow {
 public:
-    Vst2Window(vst_effect_t* effect, const QString& title) : QWidget(nullptr, Qt::Window), m_effect(effect) {
-        setWindowTitle(title + QStringLiteral(" — Halfstar Studio"));
-        setAttribute(Qt::WA_NativeWindow);
-        setAttribute(Qt::WA_DeleteOnClose, false);
+    Vst2Window(vst_effect_t* effect, const QString& title) : EditorWindow(title), m_effect(effect) {
         m_idle.setInterval(33);
-        connect(&m_idle, &QTimer::timeout, this, [this] { if (m_open) m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, nullptr, 0.f); });
+        connect(&m_idle, &QTimer::timeout, this, [this] { if (isOpen()) m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, nullptr, 0.f); });
     }
     ~Vst2Window() override { closeEditor(); }
 
-    bool open() {
-        if (!m_open) {
-            fitToPlugin();
-            show();     // it is attached to a window that is there
-            m_open = true;
-            m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_OPEN, 0, 0, reinterpret_cast<void*>(winId()), 0.f);
-            fitToPlugin();      // many only know their size now
-            m_idle.start();
-        }
-        if (isMinimized()) showNormal(); else show();
-        raise();
-        activateWindow();
-        return true;
-    }
     void fit(int w, int h) {        // in pixels of the screen
         if (w < 1 || h < 1 || w > 16000 || h > 16000) return;
         setFixedSize(int(std::ceil(std::max(120, w) / devicePixelRatioF())), int(std::ceil(std::max(60, h) / devicePixelRatioF())));
     }
 
 protected:
-    void closeEvent(QCloseEvent* e) override {
-        closeEditor();
-        QWidget::closeEvent(e);
+    bool attach() override {
+        m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_OPEN, 0, 0, reinterpret_cast<void*>(winId()), 0.f);
+        m_idle.start();
+        return true;
     }
-
-private:
-    void fitToPlugin() {
+    void detach() override {
+        m_idle.stop();
+        m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, nullptr, 0.f);
+    }
+    void fitToPlugin() override {
         vst_rect_t* r = nullptr;
         m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_GET_RECT, 0, 0, &r, 0.f);
         if (r) fit(r->right - r->left, r->bottom - r->top);
     }
-    void closeEditor() {
-        m_idle.stop();
-        if (std::exchange(m_open, false)) m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, nullptr, 0.f);
-    }
+
+private:
     vst_effect_t* m_effect;
     QTimer m_idle;
-    bool m_open = false;
 };
 
 class Vst2Instance : public PluginInstance {
@@ -290,6 +275,29 @@ public:
     }
     float parameterValue(const PluginParam& p) override {
         return m_effect->get_parameter && int(p.id) < m_effect->num_params ? p.info().toValue(std::clamp(m_effect->get_parameter(m_effect, p.id), 0.f, 1.f)) : p.value;
+    }
+    QStringList programs() override {
+        if (m_effect->num_programs < 2) return {};
+        if (m_programs.isEmpty())
+            for (int i = 0; i < std::min(m_effect->num_programs, 8192); ++i) {
+                const QString name = ask(m_effect, kProgramNameOf, i);
+                m_programs << (name.isEmpty() ? QStringLiteral("Program %1").arg(i + 1) : name);
+            }
+        // Some only tell the name of the one they play
+        if (const int now = program(); now >= 0 && now < m_programs.size())
+            if (const QString name = ask(m_effect, VST_EFFECT_OPCODE_GET_PROGRAM_NAME); !name.isEmpty()) m_programs[now] = name;
+        return m_programs;
+    }
+    int program() override { return m_effect->num_programs < 2 ? -1 : int(call(VST_EFFECT_OPCODE_GET_PROGRAM)); }
+    void setProgram(int index) override {
+        if (index < 0 || index >= m_effect->num_programs) return;
+        {
+            const std::lock_guard g(m_busy);
+            changeProgram(index);
+        }
+        const std::lock_guard g(m_exchange);
+        m_pending.clear();          // moves meant for the sound before
+        m_feedback.valuesChanged = true;
     }
     // Only the text of the value it has now can be asked
     QString parameterText(unsigned id, double normalized) override {
@@ -408,7 +416,7 @@ public:
             const intptr_t size = call(VST_EFFECT_OPCODE_GET_CHUNK_DATA, 0, 0, &data);
             if (data && size > 0 && size < (intptr_t(1) << 30)) chunk = QByteArray(static_cast<const char*>(data), qsizetype(size));
         }
-        if (chunk.isEmpty() && m_effect->get_parameter) for (int i = 0; i < m_effect->num_params; ++i) values << m_effect->get_parameter(m_effect, uint32_t(i));
+        if (m_effect->get_parameter) for (int i = 0; i < m_effect->num_params; ++i) values << m_effect->get_parameter(m_effect, uint32_t(i));
         QByteArray out;
         QDataStream s(&out, QIODevice::WriteOnly);
         s.setVersion(QDataStream::Qt_6_0);
@@ -429,20 +437,26 @@ public:
         const std::lock_guard g(m_busy);
         t_byHost = true;
         if (program >= 0 && program < m_effect->num_programs) {
-            call(VST_EFFECT_OPCODE_PROGRAM_SET_BEGIN);
-            call(VST_EFFECT_OPCODE_SET_PROGRAM, 0, program);
-            call(VST_EFFECT_OPCODE_PROGRAM_SET_END);
+            changeProgram(program);
+            t_byHost = true;
         }
         if (!chunk.isEmpty() && (m_effect->flags & VST_EFFECT_FLAG_CHUNKS)) call(VST_EFFECT_OPCODE_SET_CHUNK_DATA, 0, chunk.size(), chunk.data());
-        else if (m_effect->set_parameter) for (int i = 0; i < std::min(m_effect->num_params, int32_t(values.size())); ++i) m_effect->set_parameter(m_effect, uint32_t(i), values[i]);
+        // Without data of its own; or for a setting that it did not take back from them (amsynth, when its
+        // sound has no name)
+        if (m_effect->set_parameter && m_effect->get_parameter)
+            for (int i = 0; i < std::min(m_effect->num_params, int32_t(values.size())); ++i)
+                if (chunk.isEmpty() || std::abs(m_effect->get_parameter(m_effect, uint32_t(i)) - values[i]) > 1e-3f) m_effect->set_parameter(m_effect, uint32_t(i), values[i]);
         t_byHost = false;
     }
 
     bool hasEditor() const override { return m_effect->flags & VST_EFFECT_FLAG_EDITOR; }
     void showEditor() override {
         if (!hasEditor()) { QMessageBox::information(nullptr, m_name, QStringLiteral("This plugin has no window of its own: its settings are in Halfstar Studio.")); return; }
-        if (!m_window) m_window = std::make_unique<Vst2Window>(m_effect, m_name);
-        m_window->open();
+        editorWindow()->open();
+    }
+    EditorWindow* editorWindow() override {
+        if (!m_window && hasEditor()) m_window = std::make_unique<Vst2Window>(m_effect, m_name);
+        return m_window.get();
     }
 
     // What the plugin asks, or tells, on any thread
@@ -475,6 +489,13 @@ private:
     static constexpr quint32 kMagic = 0x48535632;       // "HSV2"
 
     intptr_t call(int32_t opcode, int32_t index = 0, intptr_t value = 0, void* ptr = nullptr, float opt = 0.f) { return m_effect->control(m_effect, opcode, index, value, ptr, opt); }
+    void changeProgram(int index) {
+        t_byHost = true;
+        call(VST_EFFECT_OPCODE_PROGRAM_SET_BEGIN);
+        call(VST_EFFECT_OPCODE_SET_PROGRAM, 0, index);
+        call(VST_EFFECT_OPCODE_PROGRAM_SET_END);
+        t_byHost = false;
+    }
     void resume() { call(VST_EFFECT_OPCODE_SUSPEND_RESUME, 0, 1); call(VST_EFFECT_OPCODE_PROCESS_BEGIN); }
     void suspend() { call(VST_EFFECT_OPCODE_PROCESS_END); call(VST_EFFECT_OPCODE_SUSPEND_RESUME, 0, 0); }
     bool held(unsigned id) const { return std::find(m_held.begin(), m_held.end(), id) != m_held.end(); }
@@ -527,6 +548,7 @@ private:
     std::vector<std::vector<float>> m_in, m_out;
     std::vector<float*> m_inputs, m_outputs;
     std::vector<float> m_defaults;
+    QStringList m_programs;         // main thread
     Events m_events;
     std::array<vst_event_midi_t, kMaxEvents> m_midi {};
     int m_midiCount = 0;

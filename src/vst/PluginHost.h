@@ -5,6 +5,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <memory>
 #include <vector>
 
@@ -27,6 +28,8 @@ struct TransportInfo {
     bool offline = false;      // an export
     int beats = 4, unit = 4;   // 4/4
 };
+
+class EditorWindow;
 
 class PluginInstance {
 public:
@@ -55,6 +58,10 @@ public:
     // --- Settings of plugins from elsewhere, on the main thread ---
     virtual std::vector<PluginParam> parameters() { return {}; }        // the ones that can be automated, with their value
     virtual float parameterValue(const PluginParam& p) { return p.value; }
+    // The sounds it came with, for those that leave the choice to the host. Empty when there is only one
+    virtual QStringList programs() { return {}; }
+    virtual int program() { return -1; }
+    virtual void setProgram(int index) { (void)index; }     // its settings are then told by takeFeedback()
     virtual QString parameterText(unsigned id, double normalized) { (void)id; (void)normalized; return {}; } // "1.2 kHz"
     // What happened since the last call. Its window is also told about the values set by the host
     struct Edit { unsigned id = 0; double value = 0; bool done = false; };
@@ -69,6 +76,7 @@ public:
 
     virtual bool hasEditor() const = 0;
     virtual void showEditor() = 0;
+    virtual EditorWindow* editorWindow() { return nullptr; }    // made when it is first asked for
 };
 
 class PluginHost {
