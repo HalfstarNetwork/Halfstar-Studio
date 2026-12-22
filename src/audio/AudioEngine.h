@@ -372,6 +372,7 @@ private:
     int m_loudWait = 0;
     float m_loudnessRate = 0;
     unsigned m_pass = 0;                   // times the song or its loop has started: draws the notes with a chance
+    int m_loops = 0;                       // times the loop section started again since the song plays: whose turn it is
     double m_cutAt = -1;                   // loop end while collecting the last events before a wrap
     bool m_metronome = false;
     double m_metroPhase = 0, m_metroEnv = 0, m_metroFreq = 1000;
