@@ -110,7 +110,7 @@ std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOn
         for (int rep = c.offset / plen; c.start - c.offset + rep * plen < std::min(to, c.start + c.length); ++rep)
             for (Note n : pat->notes) {
                 const int at = c.start - c.offset + rep * plen + n.start;
-                if (n.start >= plen || at < c.start || at >= c.start + c.length || at >= to || at + n.length <= from) continue;
+                if (n.mute || n.start >= plen || at < c.start || at >= c.start + c.length || at >= to || at + n.length <= from) continue;
                 n.start = at - clip.start + clip.offset;
                 out.push_back(n);
             }

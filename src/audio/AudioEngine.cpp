@@ -937,7 +937,7 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
         const double repBase = double(clipStart) - c.offset + double(rep) * plen;
         for (size_t ni = 0; ni < pat.notes.size(); ++ni) {
             const Note& note = pat.notes[ni];
-            if (note.start >= plen) continue;
+            if (note.start >= plen || note.mute) continue;
             double nStart = repBase + note.start;
             if (swingTicks > 0 && note.start % (2 * TICKS_PER_STEP) == TICKS_PER_STEP) nStart += swingTicks;
             const double nEnd = repBase + std::min(note.start + note.length, plen);

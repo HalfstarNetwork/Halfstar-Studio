@@ -341,7 +341,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                 pa.setPen(Qt::NoPen);
                 if (on) {
                     QColor cc = col;
-                    cc.setAlphaF(0.5 + 0.5 * on->velocity);
+                    cc.setAlphaF(on->mute ? 0.2 : 0.5 + 0.5 * on->velocity);
                     pa.setBrush(cc);
                 } else {
                     QColor off = (s / 4) % 2 == 0 ? t.stepOffAlt : t.stepOff;

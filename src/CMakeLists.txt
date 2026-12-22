@@ -43,6 +43,7 @@ set(HALFSTAR_SOURCES
     core/Keymap.cpp
     core/Sampling.cpp
     core/Freeze.cpp
+    core/NoteEdits.cpp
     core/StepTools.cpp
     core/Takes.cpp
     audio/Sample.cpp

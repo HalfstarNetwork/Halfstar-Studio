@@ -135,6 +135,7 @@ bool write(const QString& path, const std::vector<Track>& tracks, double bpm, QS
         struct Ev { quint32 tick; bool on; int key; int vel; };
         std::vector<Ev> evs;
         for (const Note& n : tracks[ti].notes) {
+            if (n.mute) continue;
             const int rolls = std::max(1, n.roll);
             const int sub = std::max(1, n.length / rolls);
             for (int r = 0; r < rolls; ++r) {
