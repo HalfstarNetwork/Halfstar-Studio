@@ -97,11 +97,12 @@ static int run(int trackId, int clipId, const std::function<bool(double)>& progr
     while (end > 0 && silent(end - 1)) --end;
     if (!end) { if (error) *error = QStringLiteral("Nothing is heard there."); return 0; }
     while (silent(first)) ++first;
-    const double samplesPerTick = 60.0 * a.engine().sampleRate() / (a.project().bpm * PPQ);
-    const int bars = clipId ? 0 : int(double(first) / samplesPerTick) / barTicks() * barTicks();
-    const size_t cut = size_t(std::min<long long>(std::llround(bars * samplesPerTick), (long long)first));
+    const double rate = a.engine().sampleRate();
+    const TempoMap tempo = [&] { auto g = a.project().lock(); return a.project().tempoMap(); }();
+    const int start = clipId ? opt.from : int(tempo.tickAt(double(first) / rate) + 0.01) / barTicks() * barTicks();
+    const size_t cut = size_t(std::clamp<long long>(std::llround(tempo.secondsBetween(opt.from, start) * rate), 0, (long long)first));
     const QString path = newFile(name);
-    if (!SampleCache::writeWav(path, L.data() + cut, R.data() + cut, int(end - cut), int(a.engine().sampleRate()), 32, error)) return 0;
+    if (!SampleCache::writeWav(path, L.data() + cut, R.data() + cut, int(end - cut), int(rate), 32, error)) return 0;
 
     int made;
     {
@@ -112,12 +113,14 @@ static int run(int trackId, int clipId, const std::function<bool(double)>& progr
         Clip c;
         c.id = p.newId();
         c.type = ClipType::Audio;
-        c.start = opt.from + bars;
-        c.length = std::max(1, int(std::ceil(double(end - cut) / samplesPerTick)));
+        c.start = start;
+        // (with room for the short fade that ends every clip)
+        c.length = std::max(1, int(std::ceil(tempo.after(start, double(end - cut) / rate + 0.004) - start)));
         c.audioPath = path;
         c.name = name;
-        c.tempoSync = true;
-        c.sourceBpm = p.bpm;
+        // It follows the tempo when it changes afterwards; over a change of tempo, it is right as it is
+        c.tempoSync = tempo.steady(c.start, c.start + c.length);
+        c.sourceBpm = tempo.bpmAt(c.start);
         const Track* under = clipId ? audioUnder(p, *t, c.start, c.start + c.length) : nullptr;
         c.track = under ? under->id : addAudioTrack(p, *t);
         made = c.id;

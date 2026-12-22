@@ -584,6 +584,16 @@ int runEngineSelfTest() {
         b.check(made && second && p.clip(clip)->muted && p.clip(made)->start == TICKS_PER_BAR && p.clip(second)->start == 2 * TICKS_PER_BAR, "bounce clips");
         b.check(p.clip(made)->track != drum && !p.track(drum)->muted, "on another track");
         b.check(worst(live, b.play(3 * 96000)) < 2e-3f, "they sound the same, without the clips around them");
+        // Over a change of tempo
+        b.app.undo();
+        b.app.undo();
+        p.addTempo({ 2 * TICKS_PER_BAR + 96, 87, false });
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("tempo"));
+        const Stereo slower = b.play(4 * 96000);
+        b.check(bounce::track(drum, nullptr, &err) && worst(slower, b.play(4 * 96000)) < 1e-3f, "a bounced track keeps its place over a change of tempo");
+        b.app.undo();
+        b.check(freeze::track(drum, nullptr, &err) && worst(slower, b.play(4 * 96000)) < 1e-3f, "a frozen one too");
         const size_t clips = p.clips.size();
         const int empty = p.addNoteClip(synth, 0, TICKS_PER_BAR).id;
         b.check(!bounce::clip(empty, nullptr, &err) && !err.isEmpty() && p.clips.size() == clips + 1, "nothing is made from silence");
