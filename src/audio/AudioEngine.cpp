@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/AudioCuts.h"
 #include "core/Automation.h"
 #include "core/Extensions.h"
 
@@ -1470,6 +1471,41 @@ void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     }
 }
 
+const Clip* AudioEngine::joint(const Clip& c, bool after) const {
+    // A clip launched by hand is a copy, somewhere else in time
+    const auto& all = m_project.clips;
+    if (all.empty() || &c < &all.front() || &c > &all.back()) return nullptr;
+    for (const Clip& o : all)
+        if (o.track == c.track && (after ? cuts::seamless(c, o) : cuts::seamless(o, c)) && isPlayed(o)) return &o;
+    return nullptr;
+}
+
+void AudioEngine::renderClips(const std::vector<int>& ids, int from, int to, std::vector<float>& L, std::vector<float>& R) {
+    if (m_project.structureVersion != m_syncedVersion) syncRuntime();
+    long long total;
+    { auto g = m_project.lock(); total = std::llround(m_project.tempoMap().secondsBetween(from, to) * m_sr); }
+    L.assign(size_t(std::max(0ll, total)), 0.f);
+    R = L;
+    for (long long done = 0; done < total;) {
+        const int n = int(std::min<long long>(SUB_BLOCK, total - done));
+        auto g = m_project.lock();          // between two blocks of the song
+        const TempoMap& map = tempo();
+        const double t0 = map.constant() ? from + double(done) * map.bpmAt(from) * PPQ / (60.0 * m_sr) : map.after(from, double(done) / m_sr);
+        const double tps = map.bpmAt(t0) * PPQ / (60.0 * m_sr);
+        for (const int id : ids) {
+            const Clip* c = m_project.clip(id);
+            const int slot = c ? slotOf(c->track) : 0;
+            if (slot <= 0) continue;
+            auto& bus = m_bus[size_t(slot)];
+            std::fill_n(bus[0].begin(), n, 0.f);
+            std::fill_n(bus[1].begin(), n, 0.f);
+            renderAudioClip(*c, t0, 0, n, tps);
+            for (int i = 0; i < n; ++i) { L[size_t(done + i)] += bus[0][size_t(i)]; R[size_t(done + i)] += bus[1][size_t(i)]; }
+        }
+        done += n;
+    }
+}
+
 void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, double tps) {
     if (n <= 0) return;
     const TempoMap& map = tempo();
@@ -1489,16 +1525,22 @@ void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, doubl
     // would now and then play a sample twice, or skip one. (0.48: far from the halves that
     // round tempos give, so that a tiny error never changes the result from block to block)
     const long long first = (long long)(std::floor(samples(c.start, t0) + 0.48));
-    const long long skipped = std::llround(samples(c.start - c.offset, c.start));
+    // The place in the sound, from where it would begin: the same for all the parts it is cut into
+    const long long origin = (long long)(std::floor(samples(c.start - c.offset, t0) + 0.48));
+    const bool skipped = c.offset > 0;
+    // Cut in two, a sound is still the same sound: no fade at the joint, and not a sample twice
+    const bool begins = skipped && first < fade && first + n > 0 && !joint(c, false);
+    const Clip* next = clipLenSamples - double(first + n) < fade ? joint(c, true) : nullptr;
+    const long long over = next ? (long long)(std::floor(samples(next->start, t0) + 0.48)) : 0;
     for (int i = 0; i < n; ++i) {
-        const long long rel = first + i, idx = rel + skipped;
+        const long long rel = first + i, idx = origin + i;
         if (rel < 0) continue;
-        if (double(rel) >= clipLenSamples || idx >= s.frames()) break;
+        if ((next ? over + i >= 0 : double(rel) >= clipLenSamples) || idx >= s.frames()) break;
         if (idx < 0) continue;
         float g = c.gain;
-        if (rel < fade && skipped > 0) g *= float(rel) / float(fade);     // the start of the sound itself keeps its attack
+        if (begins && rel < fade) g *= float(rel) / float(fade);     // the start of the sound itself keeps its attack
         const double remain = clipLenSamples - double(rel);
-        if (remain < fade) g *= float(remain / fade);
+        if (!next && remain < fade) g *= float(remain / fade);
         // equal-power curves: overlapping fades keep the level
         const double in = map.constant() ? double(rel) * tps : t0 - c.start + i * tps, left = c.length - in;
         if (c.fadeIn > 0 && in < c.fadeIn) g *= float(std::sin(in / c.fadeIn * TWO_PI / 4));

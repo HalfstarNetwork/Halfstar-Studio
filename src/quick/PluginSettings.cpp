@@ -145,4 +145,11 @@ void PluginSettings::removeOutput(int bus, const QString& name) {
 
 void PluginSettings::addLastMoved() { add(m_last); }
 
+void PluginSettings::automateLastMoved() {
+    const QString id = m_last;
+    if (id.isEmpty()) return;
+    add(id);
+    App::get().createAutomation(m_prefix + id);
+}
+
 } // namespace halfstar

@@ -420,7 +420,7 @@
         <div class="card"><h3>Halfstar FM</h3><p>Four operators: electric pianos, house organs, bells, garage basses, amapiano log drums, and dubstep basses that wobble in time.</p></div>
         <div class="card"><h3>Halfstar Wave</h3><p>Waves that change shape while they play. Drag the picture of a wave up or down to move in its table, then let a <i>Movement</i> do it: <i>From</i> an LFO, the second envelope, the velocity or chance, <i>To</i> the wave, the filter, the pitch…</p></div>
         <div class="card"><h3>Halfstar Macro</h3><p>Sixteen sound models behind four knobs: string machine, plucked strings, struck bells, wavetables, voices, chiptune, swarms…</p></div>
-        <div class="card"><h3>Your plugins</h3><p>Any VST3 or VST2 instrument installed on your computer, in 64 bits. When it leaves the choice of its sounds to the application, they are listed above its knobs. <i>Outputs</i> gives a sound of a drum machine a track of its own: choose the output there, then send the sound to it in the window of the plugin. Its editor is shown in the Instrument window; <i>Own window</i> takes it out, and <i>Settings › Editing</i> decides where it opens. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
+        <div class="card"><h3>Your plugins</h3><p>Any VST3 or VST2 instrument installed on your computer, in 64 bits. When it leaves the choice of its sounds to the application, they are listed above its knobs. <i>Outputs</i> gives a sound of a drum machine a track of its own: choose the output there, then send the sound to it in the window of the plugin. Its editor fills the Instrument window; <i>Own window</i> takes it out, and <i>Settings › Editing</i> decides where it opens. To automate one of its knobs, turn it there, then click <i>Automate</i> above it: it gets a lane in the Arrangement. When the editor has its own window, the page shows the knobs you chose.</p></div>
       </div>
       <div class="doc">
         <p>Play the selected instrument with your computer keyboard: the bottom letter row is the white keys from C, the row above the black keys, the top letter row one octave higher. It works with QWERTY, AZERTY and QWERTZ keyboards. MIDI keyboards work too (see <a href="#recording">Recording</a>).</p>
@@ -499,6 +499,14 @@
       <div class="doc">
         <p>The take is good, except for one line? Set the <b>loop section</b> on it, right-click the <b>Record</b> button and choose <b>Record only the loop section</b>. Press Record, then Play: the song starts a little before, you sing along, and only the section is replaced. Everything stops by itself; press Play to listen.</p>
         <p>If a breath or a first word was cut, drag the edge of the new clip: what you sang before and after is still there.</p>
+      </div>
+      <h3 id="cuts">Clean up and put together</h3>
+      <div class="doc">
+        <dl class="meta">
+          <dt>Remove the silences</dt><dd>Right-click a recording: one clip per phrase is left, and the noise of the room between them is gone. A word was cut? Drag the edge of its clip.</dd>
+          <dt>Crossfade <kbd>Shift</kbd>+<kbd>X</kbd></dt><dd>Select clips that overlap or touch: each one melts into the next, without a click. For two takes, let them overlap on a breath.</dd>
+          <dt>Join <kbd>Shift</kbd>+<kbd>J</kbd></dt><dd>Makes one clip of the selected ones. Recordings become a single file, before the effects of the track; note clips become one, with their repeats.</dd>
+        </dl>
       </div>
       <h3>MIDI keyboards</h3>
       <div class="doc">
@@ -749,6 +757,7 @@
           <tr><td><kbd>Ctrl</kbd>+wheel · <kbd>Alt</kbd>+wheel</td><td>Zoom the width · the height</td></tr>
           <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd> <kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd></td><td>Select all, copy, cut, paste (clips, notes)</td></tr>
           <tr><td><kbd>Shift</kbd>+<kbd>M</kbd> · <kbd>Shift</kbd>+<kbd>S</kbd> · <kbd>←</kbd> <kbd>→</kbd></td><td>Mute, split at the playhead, move the selected clips (Arrangement)</td></tr>
+          <tr><td><kbd>Shift</kbd>+<kbd>J</kbd> · <kbd>Shift</kbd>+<kbd>X</kbd></td><td>Join, crossfade the selected clips (Arrangement)</td></tr>
           <tr><td><kbd>Alt</kbd>+<kbd>1</kbd> … <kbd>4</kbd></td><td>Arrow, pencil, scissors, eraser (Arrangement)</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>Delete the selected clip or notes</td></tr>
           <tr><td><kbd>F1</kbd></td><td>Getting started and shortcuts, inside the app</td></tr>

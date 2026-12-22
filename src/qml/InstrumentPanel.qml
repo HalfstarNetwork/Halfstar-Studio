@@ -15,6 +15,8 @@ Rectangle {
     PluginEditor {
         id: editor
         parent: place.contentItem
+        x: Math.round(Math.max(0, (place.width - width) / 2))
+        y: Math.round(Math.max(0, (place.height - height) / 2))
         width: implicitWidth
         height: implicitHeight
         trackId: panel.trackId
@@ -22,6 +24,7 @@ Rectangle {
         wanted: inst.exists && inst.type === "vst3" && panel.inside
     }
     property bool inside: Prefs.pluginsInside
+    PluginSettings { id: vst; prefix: editor.shown ? "tr/" + panel.trackId + "/v/" : "" }
     InstrumentController { id: inst; trackId: panel.trackId; onExistsChanged: if (!exists) panel.removed() }
     Connections { target: Params; function onParamEdited(id) { inst.onParamEdited(id); wave.update() } }
 
@@ -87,6 +90,21 @@ Rectangle {
             HButton { visible: inst.type === "soundfont"; primary: inst.bankPresets.length === 0; text: "Load a file…"; tip: "Load a SoundFont\nPlays the instruments of an .sf2, .sf3 or .sfz file"; onClicked: inst.loadBankDialog() }
             HButton { visible: inst.type === "soundfont"; text: "From recordings…"; tip: "Make an instrument from recordings\nChoose sounds that each play one note: it is heard, and they are spread on the keyboard. Drums get one key each"; onClicked: inst.makeBank() }
             HButton { visible: inst.type === "vst3" && !editor.shown; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
+            // What the page of a plugin offers besides its editor
+            HIconButton { visible: vstPrograms.visible; iconName: "left"; tip: "Previous sound"; enabled: vst.program > 0; onClicked: vst.program = vst.program - 1 }
+            HComboBox {
+                id: vstPrograms
+                visible: editor.shown && vst.programs.length > 1
+                Layout.preferredWidth: 220
+                tip: "Sounds of the plugin\nThe ones it came with. Its settings are replaced"
+                model: vst.programs
+                currentIndex: vst.program
+                onModelChanged: currentIndex = Qt.binding(() => vst.program)
+                onActivated: (i) => vst.program = i
+            }
+            HIconButton { visible: vstPrograms.visible; iconName: "right"; tip: "Next sound"; enabled: vst.program + 1 < vst.programs.length; onClicked: vst.program = vst.program + 1 }
+            HButton { visible: editor.shown && vst.lastMoved !== ""; text: "Automate “" + (vst.lastMoved.length > 20 ? vst.lastMoved.slice(0, 19) + "…" : vst.lastMoved) + "”"; tip: "Automate the last knob you moved\nIt gets a lane under the track, in the Arrangement"; onClicked: vst.automateLastMoved() }
+            HButton { visible: editor.shown && vst.outputs > 0; text: "Outputs"; iconName: "mixer"; tip: "Outputs\nGive a sound of this plugin a track of its own, with its fader and its effects: the snare of a drum machine, for example"; onClicked: vst.showOutputs() }
             HButton { visible: editor.shown; text: "Own window"; tip: "In its own window\nThe editor of the plugin leaves this page, and comes back when its window is closed"; onClicked: editor.openApart() }
         }
 
@@ -95,7 +113,7 @@ Rectangle {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 12
+            Layout.margins: stage.visible ? 0 : 12
             spacing: 10
             WaveformItem {
                 id: wave
@@ -156,38 +174,32 @@ Rectangle {
                 Layout.fillHeight: true
                 params: inst.exists && inst.type !== "vst3" && inst.type !== "pads" ? Params.instrumentParams(inst.typeIndex, inst.prefix) : []
             }
+            // Nothing but the plugin: as large as it can be, with its own proportions
             Item {
                 id: stage
-                readonly property bool tall: editor.implicitHeight > height + 1
-                readonly property bool wide: editor.implicitWidth > width + 1
-                visible: editor.wanted && !editor.apart
-                Layout.alignment: Qt.AlignHCenter
+                visible: editor.wanted && !editor.apart && !editor.failed
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredHeight: editor.implicitHeight
-                Layout.maximumWidth: Math.max(1, editor.implicitWidth + (tall ? 12 : 0))
-                Layout.maximumHeight: Math.max(1, editor.implicitHeight + (wide ? 12 : 0))
-                // What the plugin draws is above everything: the scroll bars are beside it
                 Flickable {
                     id: place
-                    anchors { fill: parent; rightMargin: stage.tall ? 12 : 0; bottomMargin: stage.wide ? 12 : 0 }
-                    contentWidth: editor.implicitWidth
-                    contentHeight: editor.implicitHeight
+                    readonly property bool tall: editor.implicitHeight > stage.height + 1       // one that cannot be made smaller
+                    readonly property bool wide: editor.implicitWidth > stage.width + 1
+                    // What the plugin draws is above everything: the scroll bars are beside it
+                    anchors { fill: parent; rightMargin: tall ? 12 : 0; bottomMargin: wide ? 12 : 0 }
+                    contentWidth: Math.max(width, editor.implicitWidth)
+                    contentHeight: Math.max(height, editor.implicitHeight)
                     boundsBehavior: Flickable.StopAtBounds
                     interactive: false
-                    T.ScrollBar.vertical: HScrollBar { parent: stage; anchors { right: parent.right; top: parent.top; bottom: place.bottom } visible: stage.tall }
-                    T.ScrollBar.horizontal: HScrollBar { parent: stage; anchors { left: parent.left; right: place.right; bottom: parent.bottom } visible: stage.wide }
+                    T.ScrollBar.vertical: HScrollBar { parent: stage; anchors { right: parent.right; top: parent.top; bottom: place.bottom } visible: place.tall }
+                    T.ScrollBar.horizontal: HScrollBar { parent: stage; anchors { left: parent.left; right: place.right; bottom: parent.bottom } visible: place.wide }
                 }
             }
             PluginKnobs {
-                visible: inst.type === "vst3"
-                above: editor.shown
+                visible: inst.type === "vst3" && !stage.visible
                 Layout.fillWidth: true
-                Layout.fillHeight: !editor.shown
-                Layout.preferredHeight: editor.shown ? (hasKnobs ? Math.max(150, panel.height * 0.3) : implicitHeight) : -1
+                Layout.fillHeight: true
                 prefix: inst.exists && inst.type === "vst3" ? "tr/" + panel.trackId + "/v/" : ""
             }
-            Item { visible: editor.shown; Layout.fillHeight: true; Layout.preferredHeight: 1 }
         }
     }
     DropArea {
