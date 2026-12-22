@@ -1,5 +1,6 @@
 #include "TrackActions.h"
 #include "core/Chains.h"
+#include "audio/SoundBank.h"
 #include "core/Extensions.h"
 #include "core/Freeze.h"
 
@@ -98,8 +99,10 @@ bool isSoundItem(const QString& item) {
     return ext.contains(QFileInfo(localPath(item)).suffix().toLower());
 }
 
+bool isBankItem(const QString& item) { return soundbank::isBank(localPath(item)); }
+
 bool isInstrumentItem(const QString& item) {
-    return item.startsWith(QStringLiteral("native:")) || item.startsWith(QStringLiteral("preset:")) || item.startsWith(QStringLiteral("vst3:"));
+    return isBankItem(item) || item.startsWith(QStringLiteral("native:")) || item.startsWith(QStringLiteral("preset:")) || item.startsWith(QStringLiteral("vst3:"));
 }
 
 bool isEffectItem(const QString& item) { return item.startsWith(QStringLiteral("effect:")) || item.startsWith(QStringLiteral("vst3fx:")); }
@@ -195,6 +198,13 @@ int dropOnTrack(int trackId, const QString& item) {
     if (isSoundItem(item)) {
         sample = localPath(item);
         name = QFileInfo(sample).completeBaseName().left(24);
+    } else if (isBankItem(item)) {
+        sample = localPath(item);
+        type = InstrumentType::SoundFont;
+        name = QFileInfo(sample).completeBaseName().left(24);
+    } else if (item == QStringLiteral("native:SoundFont")) {
+        type = InstrumentType::SoundFont;
+        name = instrumentName(type);
     } else if (item.startsWith(QStringLiteral("preset:"))) {
         // "preset:<instrument>|<preset>"
         const QString kind = item.mid(7).section(QLatin1Char('|'), 0, 0);
@@ -225,7 +235,7 @@ int dropOnTrack(int trackId, const QString& item) {
         Track* t = a.project().track(trackId);
         if (!t || !t->isInstrument()) return 0;
         // A sound goes on a pad: the first free one, or the one being edited
-        if (pads::is(*t) && !sample.isEmpty()) {
+        if (pads::is(*t) && type == InstrumentType::Sampler && !sample.isEmpty()) {
             const int free = pads::firstFree(*t), pad = free < 0 ? a.selectedPad() : free;
             g.unlock();
             setPadSound(trackId, pad, sample);
@@ -253,6 +263,7 @@ int dropOnTrack(int trackId, const QString& item) {
             presets::apply(*preset, t->params);
         }
         sampling::setSound(*t, sample);
+        t->bankPreset = 0;
         t->pluginPath = plugin;
         t->pluginName = plugin.isEmpty() ? QString() : name;
         if (!keepName) t->name = a.project().uniqueTrackName(name, trackId);
@@ -267,6 +278,7 @@ int dropOnTrack(int trackId, const QString& item) {
 void fillAddTrackMenu(QMenu* menu) {
     menu->addAction(QStringLiteral("Sampler (drop a sound on it)"), [] { addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Sampler")); });
     menu->addAction(QStringLiteral("Drum pads (sixteen sounds on one track)"), [] { addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Drums")); });
+    menu->addAction(QStringLiteral("SoundFont (.sf2 and .sfz files)"), [] { addTrack(TrackKind::Instrument, InstrumentType::SoundFont, QStringLiteral("SoundFont")); });
     // Every native instrument, from the enabled plugins
     for (const InstrumentType t : nativeInstruments())
         menu->addAction(QStringLiteral("Halfstar ") + instrumentName(t), [t] { addTrack(TrackKind::Instrument, t, instrumentName(t)); });

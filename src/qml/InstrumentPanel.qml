@@ -53,6 +53,19 @@ Rectangle {
                 onClicked: inst.slicesToLoop()
                 tip: "Slices to loop\nWrites the notes that play the slices into the clip on the loop section: a loop keeps its rhythm, other sounds get one slice per step"
             }
+            HIconButton { visible: presets.visible; iconName: "left"; tip: "Previous preset"; enabled: inst.bankPreset > 0; onClicked: inst.bankPreset = inst.bankPreset - 1 }
+            HComboBox {
+                id: presets
+                visible: inst.type === "soundfont" && inst.bankPresets.length > 1
+                Layout.preferredWidth: 280
+                tip: "Preset\nThe instruments that this file holds"
+                model: visible ? inst.bankPresets : []
+                currentIndex: inst.bankPreset
+                onModelChanged: currentIndex = Qt.binding(() => inst.bankPreset)
+                onActivated: (i) => inst.bankPreset = i
+            }
+            HIconButton { visible: presets.visible; iconName: "right"; tip: "Next preset"; enabled: inst.bankPreset + 1 < inst.bankPresets.length; onClicked: inst.bankPreset = inst.bankPreset + 1 }
+            HButton { visible: inst.type === "soundfont"; primary: inst.bankPresets.length === 0; text: "Load a file…"; tip: "Load a SoundFont\nPlays the instruments of an .sf2, .sf3 or .sfz file"; onClicked: inst.loadBankDialog() }
             HButton { visible: inst.type === "vst3"; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
         }
 
@@ -120,8 +133,12 @@ Rectangle {
     }
     DropArea {
         anchors.fill: parent
-        enabled: inst.type === "sampler"
+        enabled: inst.type === "sampler" || inst.type === "soundfont"
         keys: ["text/uri-list"]
-        onDropped: (drop) => { if (drop.urls.length) inst.loadSample(drop.urls[0].toString()); drop.accept() }
+        onDropped: (drop) => {
+            if (drop.urls.length && inst.type === "sampler") inst.loadSample(drop.urls[0].toString())
+            else if (drop.urls.length) inst.loadBank(drop.urls[0].toString())
+            drop.accept()
+        }
     }
 }

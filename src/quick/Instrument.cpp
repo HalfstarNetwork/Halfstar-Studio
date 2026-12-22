@@ -2,6 +2,7 @@
 #include "core/App.h"
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
+#include "audio/SoundBank.h"
 #include "core/Presets.h"
 #include "core/Sampling.h"
 #include "ui/TrackActions.h"
@@ -9,6 +10,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMessageBox>
+#include <QSettings>
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
@@ -62,6 +64,7 @@ QString InstrumentController::type() const {
     case InstrumentType::Synth: return QStringLiteral("synth");
     case InstrumentType::Vst3: return QStringLiteral("vst3");
     case InstrumentType::DrumPads: return QStringLiteral("pads");
+    case InstrumentType::SoundFont: return QStringLiteral("soundfont");
     }
     return QStringLiteral("native");
 }
@@ -73,7 +76,7 @@ QString InstrumentController::pluginName() const {
 QString InstrumentController::presetKind() const {
     auto g = App::get().project().lock();
     const Track* t = App::get().project().track(m_track);
-    return t && t->type != InstrumentType::Vst3 && t->type != InstrumentType::DrumPads ? presets::kindFor(t->type) : QString();
+    return t && t->type != InstrumentType::Vst3 && t->type != InstrumentType::DrumPads && t->type != InstrumentType::SoundFont ? presets::kindFor(t->type) : QString();
 }
 QString InstrumentController::hint() const {
     auto g = App::get().project().lock();
@@ -83,7 +86,65 @@ QString InstrumentController::hint() const {
         return QStringLiteral("Tip: enable “Slide” in the Piano roll (or double-click a note) to make the 808 glide into the next note.");
     if (t->type == InstrumentType::Sampler)
         return QStringLiteral("Click the waveform to hear it, turn the wheel to zoom. With slices, slice 1 plays on the root note, slice 2 on the next note up, and so on.");
+    if (t->type == InstrumentType::SoundFont) {
+        if (t->samplePath.isEmpty()) return QStringLiteral("Load a SoundFont (.sf2, .sf3) or an SFZ file, or drop it here. Many are free: pianos, orchestras, drums, old synths…");
+        return App::get().engine().bankError(m_track);
+    }
     return {};
+}
+
+QString InstrumentController::bankPath() const {
+    auto g = App::get().project().lock();
+    const Track* t = App::get().project().track(m_track);
+    return t && t->type == InstrumentType::SoundFont ? t->samplePath : QString();
+}
+QStringList InstrumentController::bankPresets() const {
+    const QString path = bankPath();
+    return path.isEmpty() ? QStringList() : soundbank::presets(path);
+}
+int InstrumentController::bankPreset() const {
+    auto g = App::get().project().lock();
+    const Track* t = App::get().project().track(m_track);
+    return t ? t->bankPreset : 0;
+}
+void InstrumentController::setBankPreset(int preset) {
+    const QStringList names = bankPresets();
+    if (preset < 0 || preset >= names.size() || preset == bankPreset()) return;
+    editBank(QStringLiteral("Preset: %1").arg(names[preset]), [&](Track& t) { t.bankPreset = preset; });
+}
+void InstrumentController::loadBankDialog() {
+    const QString now = bankPath();
+    const QString folder = now.isEmpty() ? QSettings().value(QStringLiteral("soundfont/folder")).toString() : QFileInfo(now).absolutePath();
+    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Choose a SoundFont"), folder, QStringLiteral("Instruments (*.sf2 *.sf3 *.sfz)"));
+    if (!f.isEmpty()) loadBank(f);
+}
+void InstrumentController::loadBank(const QString& pathOrUrl) {
+    const QString path = pathOrUrl.startsWith(QStringLiteral("file:")) ? QUrl(pathOrUrl).toLocalFile() : pathOrUrl;
+    QString error;
+    if (!soundbank::isBank(path) || soundbank::presets(path, &error).isEmpty()) {
+        QMessageBox::warning(nullptr, QStringLiteral("SoundFont"), error.isEmpty() ? QStringLiteral("This is not a SoundFont or an SFZ file.") : error);
+        return;
+    }
+    QSettings().setValue(QStringLiteral("soundfont/folder"), QFileInfo(path).absolutePath());
+    editBank(QStringLiteral("Load SoundFont"), [&](Track& t) {
+        auto& p = App::get().project();
+        if (t.name.startsWith(QStringLiteral("SoundFont")) || t.name.startsWith(QFileInfo(t.samplePath).completeBaseName().left(24)))
+            t.name = p.uniqueTrackName(QFileInfo(path).completeBaseName().left(24), t.id);
+        t.samplePath = path;
+        t.bankPreset = 0;
+    });
+}
+void InstrumentController::editBank(const QString& label, const std::function<void(Track&)>& change) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(m_track);
+        if (!t || t->type != InstrumentType::SoundFont) return;
+        change(*t);
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(label);
 }
 
 void InstrumentController::loadSampleDialog() {
