@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble
 - Note effects, above the knobs of every instrument: Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize and Key range change the notes on their way to the instrument, while the song plays. What you wrote stays as it is, until you choose *Write to the clips*. Their settings are automated and moved like any other, with 23 presets
 - Plugins can add note effects of their own (`NoteEffectType`)
 - The tracks are shared between the cores of the processor: bigger songs play without crackles, exports are faster. The sound is the same to the last bit
