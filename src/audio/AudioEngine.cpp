@@ -114,6 +114,7 @@ bool AudioEngine::start(QString* error) {
     const QString wanted = settings.value("audio/device").toString();
     m_bufferSize = std::clamp(settings.value("audio/buffer", 256).toInt(), 64, 4096);
     const ma_uint32 rate = ma_uint32(settings.value("audio/rate", 48000).toInt());
+    setCoresFromSettings();
 
     // Look up the chosen output device by name (empty = system default)
     ma_device_id chosenId {};
@@ -184,6 +185,14 @@ bool AudioEngine::restart(QString* error) {
     shutdown();
     return start(error);
 }
+
+void AudioEngine::setCores(int count, bool always) {
+    auto g = m_project.lock();      // no block is being rendered
+    m_workers.resize(std::max(1, count) - 1);
+    m_alwaysShare = always;
+}
+
+void AudioEngine::setCoresFromSettings() { setCores(QSettings().value("audio/cores", true).toBool() ? Workers::recommended() + 1 : 1); }
 
 void AudioEngine::prepareOffline(float sampleRate) {
     m_sr = sampleRate;
@@ -928,11 +937,17 @@ void AudioEngine::audioCallback(float* out, int frames) {
 }
 
 void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
+    const NoDenormals fast;
     m_outL = outL; m_outR = outR; m_outPos = 0;
     int done = 0;
     while (done < n) {
         const int m = untilTempoChange(std::min(SUB_BLOCK, n - done));
+        m_busy = 0;
         renderSub(m, realtime);
+        // Waking the other cores has a price: they come when the tracks take a tenth of the time there is
+        const float busy = float(m_busy.load()) * 1e-9f * m_sr / float(m);
+        m_heavy += (busy - m_heavy) * 0.1f;
+        m_sharing = m_offline || m_alwaysShare || m_heavy > (m_sharing ? 0.07f : 0.1f);
         done += m;
         m_outPos += m;
     }
@@ -961,6 +976,16 @@ int AudioEngine::untilTempoChange(int n) {
         return samples >= 1 && samples < n ? int(samples) : n;
     }
     return n;
+}
+
+template <class Job> void AudioEngine::share(int count, const Job& job) {
+    const auto timed = [&](int i) {
+        const auto from = std::chrono::steady_clock::now();
+        job(i);
+        m_busy.fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - from).count(), std::memory_order_relaxed);
+    };
+    if (m_sharing) m_workers.run(count, timed);
+    else for (int i = 0; i < count; ++i) timed(i);
 }
 
 void AudioEngine::renderSub(int n, bool realtime) {
@@ -1055,12 +1080,14 @@ void AudioEngine::renderSub(int n, bool realtime) {
 
     // Instruments: each track renders into its own mixer slot
     TransportInfo ti { map.bpmAt(t0), t0 / PPQ, running, m_offline, m_project.meter.beats, m_project.meter.unit };
-    for (int i = 0; i + 1 < slotCount; ++i) {
+    m_transport = ti;
+    int jobs = 0;
+    for (int i = 0; i + 1 < slotCount; ++i)
+        if (const Track& t = m_project.tracks[size_t(i)]; t.isInstrument() && m_instruments.count(t.id)) m_jobs[size_t(jobs++)] = i;
+    share(jobs, [&](int job) {
+        const int i = m_jobs[size_t(job)];
         const Track& t = m_project.tracks[size_t(i)];
-        if (!t.isInstrument()) continue;
-        auto it = m_instruments.find(t.id);
-        if (it == m_instruments.end()) continue;
-        InstrumentRT& rt = *it->second;
+        InstrumentRT& rt = *m_instruments.find(t.id)->second;
         auto& ev = rt.events;
         std::stable_sort(ev.begin(), ev.end(), [](const NoteEvent& a, const NoteEvent& b) {
             return a.offset < b.offset || (a.offset == b.offset && !a.on && b.on);
@@ -1071,17 +1098,17 @@ void AudioEngine::renderSub(int n, bool realtime) {
         std::fill_n(R, n, 0.f);
         applyBend(rt, t);
         if (rt.inst) {
-            if (ev.empty() && rt.inst->isSilent()) continue;
+            if (ev.empty() && rt.inst->isSilent()) return;
             rt.inst->process(L, R, n, ev, t);
         } else if (rt.plugin) {
             if (rt.native) pushParams(*rt.plugin, rt.sent, t.params, instrumentParams(t.type));
             else pushExposed(*rt.plugin, rt.sentExposed, t.exposed);
             rt.plugin->process(L, R, n, ev, ti);
-        } else continue;
+        } else return;
         float* dl = m_bus[size_t(i + 1)][0].data();
         float* dr = m_bus[size_t(i + 1)][1].data();
         for (int k = 0; k < n; ++k) { dl[k] += L[k]; dr[k] += R[k]; }
-    }
+    });
 
     // Metronome and browser preview go straight to the master
     if (((m_metronome && running) || countIn) && !m_exporting) {
@@ -1352,12 +1379,13 @@ void AudioEngine::processMixer(int n) {
     updateRouting(slotCount);
     const bool history = int(m_history.size()) >= slotCount;
 
-    TransportInfo ti { tempo().bpmAt(m_position.load()), m_position.load() / PPQ, m_playing.load(), m_offline, m_project.meter.beats, m_project.meter.unit };
-    std::vector<NoteEvent> noEvents;
+    const TransportInfo& ti = m_transport;
+    static const std::vector<NoteEvent> noEvents;
     auto runEffects = [&](Track& tr, int slot) {
         float* L = m_bus[size_t(slot)][0].data();
         float* R = m_bus[size_t(slot)][1].data();
         if (!tr.frozen.isEmpty()) return;       // they are in the recording
+        std::array<std::array<float, SUB_BLOCK>, 2> side;
         int now = m_routing.departure(slot);    // delay of the signal at each point of the chain
         for (const auto& e : tr.effects)
             if (!e.bypass) if (const auto it = m_effects.find(e.uid); it != m_effects.end()) now -= it->second->latency;
@@ -1378,9 +1406,9 @@ void AudioEngine::processMixer(int n) {
                         sideR = m_slotOut[size_t(src)][1].data();
                         const bool mixed = slot == 0 || m_routing.rank(src) < m_routing.rank(slot) || (m_routing.rank(src) == m_routing.rank(slot) && src < slot);
                         if (const int wait = now - m_routing.departure(src); wait > 0 && mixed && history) {
-                            readDelayed(src, wait, n, m_side[0].data(), m_side[1].data());
-                            sideL = m_side[0].data();
-                            sideR = m_side[1].data();
+                            readDelayed(src, wait, n, side[0].data(), side[1].data());
+                            sideL = side[0].data();
+                            sideR = side[1].data();
                         }
                     }
                 }
@@ -1416,7 +1444,8 @@ void AudioEngine::processMixer(int n) {
             dr[i] += sr[i] * g;
         }
     };
-    auto finish = [&](Track& tr, int slot) {
+    // What a track sounds like after its effects, its fader and its pan: several at the same time
+    auto play = [&](Track& tr, int slot) {
         runEffects(tr, slot);
         if (m_captureL && tr.id == m_captureTrack) {
             const auto& in = m_bus[size_t(slot)];
@@ -1458,7 +1487,14 @@ void AudioEngine::processMixer(int n) {
             }
         }
         writeScope(tr.id, oL, oR, n);
-
+        m_peaks[size_t(slot)][0] = std::max(pkL, m_peaks[size_t(slot)][0].load() * 0.92f);
+        m_peaks[size_t(slot)][1] = std::max(pkR, m_peaks[size_t(slot)][1].load() * 0.92f);
+    };
+    // Then where it goes: one after the other, always in the same order
+    auto send = [&](Track& tr, int slot) {
+        SlotGain& was = m_gains[size_t(slot)];
+        const int dest = m_routing.output(slot);
+        const bool direct = dest >= 0 && m_routing.open(slot, dest);
         const float out = direct ? 1.f : 0.f;
         feed(slot, std::max(0, dest), was.out < 0 ? out : was.out, out);
         was.out = out;
@@ -1471,18 +1507,43 @@ void AudioEngine::processMixer(int n) {
             feed(slot, d, known ? was.sends[i] : level, level);
             if (i < SlotGain::SENDS) { was.sends[i] = level; was.targets[i] = sd.target; }
         }
-        m_peaks[size_t(slot)][0] = std::max(pkL, m_peaks[size_t(slot)][0].load() * 0.92f);
-        m_peaks[size_t(slot)][1] = std::max(pkR, m_peaks[size_t(slot)][1].load() * 0.92f);
         if (m_stemCapture && size_t(slot) * 2 + 1 < m_stemCapture->size()) {
             auto& sl = (*m_stemCapture)[size_t(slot) * 2];
             auto& sr = (*m_stemCapture)[size_t(slot) * 2 + 1];
-            sl.insert(sl.end(), oL, oL + n);
-            sr.insert(sr.end(), oR, oR + n);
+            const auto& now = m_slotOut[size_t(slot)];
+            sl.insert(sl.end(), now[0].begin(), now[0].begin() + n);
+            sr.insert(sr.end(), now[1].begin(), now[1].begin() + n);
         }
     };
-    for (int r = 0; r <= m_routing.maxRank(); ++r)
-        for (int s = 1; s < slotCount; ++s)
-            if (m_routing.rank(s) == r) finish(m_project.tracks[size_t(s - 1)], s);
+    const auto track = [&](int slot) -> Track& { return m_project.tracks[size_t(slot - 1)]; };
+    for (int r = 0; r <= m_routing.maxRank(); ++r) {
+        // Tracks of the same rank do not feed each other, but a sidechain may read one of them. Each
+        // gets a turn, so that who reads and who is read are never played together, and what is
+        // heard is the same as when they are played one by one, in the order of the list
+        std::array<int, MAX_TRACKS> turn {};
+        int last = 0;
+        for (int s = 1; s < slotCount; ++s) {
+            if (m_routing.rank(s) != r) continue;
+            int later[MAX_EFFECTS_PER_TRACK], count = 0;
+            for (const auto& e : track(s).effects) {
+                if (e.bypass) continue;
+                const auto it = m_effects.find(e.uid);
+                if (it == m_effects.end() || it->second->sidechain < 0 || size_t(it->second->sidechain) >= e.params.size()) continue;
+                const int src = int(e.params[size_t(it->second->sidechain)]);
+                if (src <= 0 || src >= slotCount || src == s || m_routing.rank(src) != r) continue;
+                if (src < s) turn[size_t(s)] = std::max(turn[size_t(s)], turn[size_t(src)] + 1);
+                else if (count < MAX_EFFECTS_PER_TRACK) later[count++] = src;
+            }
+            for (int i = 0; i < count; ++i) turn[size_t(later[i])] = std::max(turn[size_t(later[i])], turn[size_t(s)] + 1);
+            last = std::max(last, turn[size_t(s)]);
+        }
+        for (int now = 0; now <= last; ++now) {
+            int jobs = 0;
+            for (int s = 1; s < slotCount; ++s) if (m_routing.rank(s) == r && turn[size_t(s)] == now) m_jobs[size_t(jobs++)] = s;
+            share(jobs, [&](int job) { const int s = m_jobs[size_t(job)]; play(track(s), s); });
+        }
+        for (int s = 1; s < slotCount; ++s) if (m_routing.rank(s) == r) send(track(s), s);
+    }
 
     // Master
     Track& m = m_project.master;

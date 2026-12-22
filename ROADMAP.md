@@ -73,6 +73,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Bounce a track or a clip to a new audio track
 - [x] Time signatures other than 4/4
 
+## Chapter 10 — Big songs
+
+- [x] The tracks are shared between the cores of the processor, the sound stays the same
+
 ## Later
 
 - [x] FLAC export (`feat/modulation`)
