@@ -1,4 +1,5 @@
 #include "ArrangementStyle.h"
+#include "core/AudioCuts.h"
 #include "core/Warp.h"
 #include "core/Automation.h"
 #include "CrispItem.h"
@@ -132,7 +133,7 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
         const size_t b = std::clamp(size_t(place(next) * double(peaks.size())), a + 1, std::max(peaks.size(), a + 1));
         float v = 0;
         for (size_t i = a; i < b && i < peaks.size(); ++i) v = std::max(v, peaks[i]);
-        const double y = std::min(h, v * h * clip.gain);
+        const double y = std::min(h, v * h * clip.gain * (clip.points.empty() ? 1.f : cuts::lineGain(automation::valueAt(clip.points, tick))));
         crisp::line(m_p, QPointF(x, mid - y), QPointF(x, mid + y));
     }
 }
@@ -183,7 +184,7 @@ void ClipPainter::fades(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     m_p.restore();
 }
 
-void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles) {
+void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles, bool volume) {
     const QRectF in = automationArea(r);
     if (clip.points.empty()) return;
     const auto at = [&](double tick, float value) { return QPointF(m_xOf(clip.start + tick - clip.offset), in.bottom() - value * in.height()); };
@@ -204,6 +205,7 @@ void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors
     }
     // the first and the last values last until the edges of the clip
     const double left = std::min(r.left(), line.elementAt(0).x), right = std::max(r.right(), place(clip.points.back()).x());
+    const QPainterPath edge = line;
     QPainterPath area(QPointF(left, r.bottom()));
     area.lineTo(left, line.elementAt(0).y);
     area.connectPath(line);
@@ -215,7 +217,15 @@ void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors
     m_p.setRenderHint(QPainter::Antialiasing);
     QColor fill = c.content;
     fill.setAlpha(50);
-    m_p.fillPath(area, fill);
+    if (volume) {       // it stands out from the waveform, on a light body or a dark one
+        line = QPainterPath();
+        line.moveTo(left, area.elementAt(1).y);
+        line.connectPath(edge);
+        line.lineTo(right, place(clip.points.back()).y());
+        m_p.setBrush(Qt::NoBrush);
+        m_p.setPen(QPen(c.body, 3.5));
+        m_p.drawPath(line);
+    } else m_p.fillPath(area, fill);
     m_p.setBrush(Qt::NoBrush);
     m_p.setPen(QPen(c.content, 1.5));
     m_p.drawPath(line);
@@ -226,7 +236,7 @@ void ClipPainter::automation(const QRectF& r, const ArrangementStyle::ClipColors
     }
     m_p.setPen(QPen(c.edge, 1));
     m_p.setBrush(c.content);
-    for (const auto& a : clip.points) m_p.drawEllipse(place(a), 3.2, 3.2);
+    if (!volume || handles) for (const auto& a : clip.points) m_p.drawEllipse(place(a), 3.2, 3.2);
     m_p.restore();
 }
 
