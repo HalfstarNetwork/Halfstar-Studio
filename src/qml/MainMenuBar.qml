@@ -56,6 +56,7 @@ T.MenuBar {
         T.Action { text: "History…"; shortcut: Shortcuts.keys.history; onTriggered: Studio.dialogRequested("history") }
         HMenuSeparator {}
         T.Action { text: "Rename track…"; shortcut: Shortcuts.keys.renameTrack; onTriggered: Studio.renameTrack() }
+        T.Action { text: "Group track"; shortcut: Shortcuts.keys.group; onTriggered: Studio.groupTrack() }
         T.Action { text: "Capture what I just played"; shortcut: Shortcuts.keys.capture; onTriggered: Studio.capture() }
         HMenuSeparator {}
         T.Action { text: "Settings…"; shortcut: Shortcuts.keys.settings; onTriggered: Studio.showSettings() }

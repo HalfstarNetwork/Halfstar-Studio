@@ -241,6 +241,7 @@ void Studio::capture() {
     a.openPianoRoll(clipId);
 }
 
+void Studio::groupTrack() { if (const int id = App::get().selectedTrack(); id != MASTER_ID) halfstar::groupTrack(id); }
 void Studio::renameTrack() { halfstar::renameTrack(App::get().selectedTrack()); }
 QStringList Studio::history() const { return App::get().history(); }
 int Studio::historyIndex() const { return App::get().historyIndex(); }

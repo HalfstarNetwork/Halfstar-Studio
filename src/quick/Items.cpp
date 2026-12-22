@@ -1,6 +1,7 @@
 #include "Items.h"
 #include "Hints.h"
 #include "core/Gestures.h"
+#include "core/Groups.h"
 #include "core/Modulation.h"
 #include "core/ParamHelp.h"
 #include "core/App.h"
@@ -508,6 +509,7 @@ void FaderItem::wheelEvent(QWheelEvent* e) {
 // TrackListModel
 // ===========================================================================
 TrackListModel::TrackListModel(QObject* parent) : QAbstractListModel(parent) {
+    connect(this, &TrackListModel::includeMasterChanged, this, &TrackListModel::reload);
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, &TrackListModel::reload);
     connect(&a, &App::trackSelected, this, [this] {
@@ -522,8 +524,17 @@ void TrackListModel::reload() {
         auto& p = App::get().project();
         auto g = p.lock();
         int n = 0;
-        for (auto& t : p.tracks)
-            rows.push_back({ t.id, t.name, t.color, int(t.kind), t.output == NO_OUTPUT ? QStringLiteral("Not heard") : trackKindLabel(t), ++n, t.muted, t.solo, false, t.isInstrument() });
+        for (auto& t : p.tracks) {
+            ++n;
+            if (m_fold && groups::hidden(p, t.id)) continue;
+            const int inside = t.group ? int(groups::members(p, t.id).size()) : 0;
+            rows.push_back({ t.id, t.name, t.color, int(t.kind), t.output == NO_OUTPUT ? QStringLiteral("Not heard") : trackKindLabel(t), n, t.muted, t.solo, false, t.isInstrument() });
+            Row& row = rows.back();
+            row.group = t.group;
+            row.folded = t.folded;
+            if (t.group) row.kindLabel = inside == 1 ? QStringLiteral("1 track") : QStringLiteral("%1 tracks").arg(inside);
+            for (const int g : groups::parents(p, t.id)) row.groups << p.track(g)->color;
+        }
         if (m_master)
             rows.push_back({ MASTER_ID, QStringLiteral("Master"), QColor(), int(TrackKind::Bus), QStringLiteral("Master"), 0,
                              p.master.muted, false, true, false });
@@ -557,6 +568,9 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
     case SelectedRole: return App::get().selectedTrack() == r.id;
     case IsMasterRole: return r.master;
     case IsInstrumentRole: return r.instrument;
+    case IsGroupRole: return r.group;
+    case FoldedRole: return r.folded;
+    case GroupColorsRole: return r.groups;
     default: return {};
     }
 }
@@ -564,7 +578,8 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> TrackListModel::roleNames() const {
     return { { IdRole, "trackId" }, { NameRole, "name" }, { ColorRole, "trackColor" }, { KindRole, "kind" },
              { KindLabelRole, "kindLabel" }, { NumberRole, "number" }, { MutedRole, "muted" }, { SoloRole, "solo" },
-             { SelectedRole, "selected" }, { IsMasterRole, "isMaster" }, { IsInstrumentRole, "isInstrument" } };
+             { SelectedRole, "selected" }, { IsMasterRole, "isMaster" }, { IsInstrumentRole, "isInstrument" },
+             { IsGroupRole, "isGroup" }, { FoldedRole, "folded" }, { GroupColorsRole, "groupColors" } };
 }
 
 void TrackListModel::select(int id) { App::get().selectTrack(id); }
@@ -579,6 +594,7 @@ void TrackListModel::setSolo(int id, bool on) {
     { auto g = a.project().lock(); if (Track* t = a.project().track(id)) t->solo = on; }
     a.commit(QStringLiteral("Solo"));
 }
+void TrackListModel::fold(int id, bool folded) { foldGroup(id, folded); }
 void TrackListModel::move(int id, int beforeId) { moveTrack(id, beforeId); }
 void TrackListModel::showMenu(int id) { showTrackMenu(id, QCursor::pos()); }
 void TrackListModel::dropOn(int trackId, const QStringList& items) {
