@@ -2,6 +2,7 @@
 #include "EditorSelfTest.h"
 #include "core/App.h"
 #include "core/Automation.h"
+#include "core/Groups.h"
 #include "core/Modulation.h"
 #include "quick/ArrangementStyle.h"
 #include "quick/ArrangementView.h"
@@ -11,6 +12,7 @@
 #include "quick/PianoRollView.h"
 #include "quick/SequencerView.h"
 #include "quick/LfoItem.h"
+#include "ui/TrackActions.h"
 #include "quick/StepGraph.h"
 #include "quick/WaveShapeItem.h"
 #include "ui/TrackActions.h"
@@ -175,6 +177,48 @@ int runEditorSelfTest() {
             m->close();
         }
         check(ok, "the corners of menus are transparent");
+    }
+
+    // Groups of tracks
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int t[5];
+        {
+            auto g = p.lock();
+            p.clear();
+            for (int i = 0; i < 5; ++i) t[i] = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("T%1").arg(i)).id;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        const auto order = [&] { QString s; for (const auto& x : p.tracks) s += x.group ? QStringLiteral("G") : x.name.mid(1); return s; };
+        int drums;
+        { auto g = p.lock(); drums = groups::create(p, { t[1], t[3] }, QStringLiteral("Drums")); }
+        check(order() == QStringLiteral("0G1324") && groups::groupOf(p, t[3]) == drums && groups::members(p, drums).size() == 2, "tracks are grouped where the first one was");
+        moveTrack(t[4], t[3]);
+        check(order() == QStringLiteral("0G1432") && groups::groupOf(p, t[4]) == drums, "a track dragged between those of a group joins it");
+        moveTrack(t[4], 0);
+        check(order() == QStringLiteral("0G1324") && !groups::groupOf(p, t[4]) && p.track(t[4])->output == MASTER_ID, "and leaves it when it is dragged out");
+        moveTrack(drums, 0);
+        check(order() == QStringLiteral("024G13"), "a group takes its tracks along");
+        int inner;
+        { auto g = p.lock(); inner = groups::create(p, { t[3] }, QStringLiteral("Hats")); groups::join(p, drums, inner); }
+        check(groups::parents(p, t[3]) == std::vector<int>({ drums, inner }) && !groups::groupOf(p, drums), "a group can be in a group, not in itself");
+        foldGroup(drums, true);
+        check(groups::hidden(p, t[3]) && groups::hidden(p, inner) && !groups::hidden(p, drums), "a folded group hides all it contains");
+        QQuickWindow window;
+        ArrangementView view(window.contentItem());
+        view.setSize(QSizeF(1200, 800));
+        check(view.rows().size() == 4, "the Arrangement shows its name only");
+        click(view, QPointF(12, view.rows().back().y + 10));
+        check(view.rows().size() == 7 && !p.track(drums)->folded, "a click on its arrow opens it");
+        moveTrack(t[0], 0);
+        check(!groups::groupOf(p, t[0]), "the end of the list is out of the group");
+        Project saved;
+        saved.fromJson(p.toJson());
+        check(saved.toJson() == p.toJson() && saved.track(drums)->group, "groups are saved");
+        { auto g = p.lock(); groups::dissolve(p, drums); }
+        check(!p.track(drums) && p.track(inner)->output == MASTER_ID && p.tracks.size() == 6, "ungrouping keeps the tracks");
     }
 
     // The history: any step, back and forth
