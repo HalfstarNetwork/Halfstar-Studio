@@ -1158,6 +1158,94 @@ int runEngineSelfTest() {
         Project again;
         b.check(again.fromJson(p.toJson()) && again.track(ids[1]) && again.track(ids[1])->input == -3, "the input of a track is saved");
     }
+    // The studio records itself: what is recorded sounds as what was heard, to the sample
+    {
+        AudioEngine& e = b.app.engine();
+        const auto usual = e.click();
+        auto noCount = usual;
+        noCount.countIn = 0;
+        e.setClick(noCount);
+        const QString wave = b.sound(QStringLiteral("live-wave.wav"), 4 * 96000, [](int i) { return float(0.4 * std::sin(double(i) * i * 1e-7)); });
+        int drums = 0, bass = 0, tape = 0;
+        const auto song = [&](int source) -> Project& {
+            Project& p = b.fresh();
+            e.setRecordingsDir(b.dir.path());
+            p.looping = false;
+            drums = b.audioTrack(p, QStringLiteral("Drums"), wave, 4);
+            bass = b.audioTrack(p, QStringLiteral("Bass"), flat, 4);
+            tape = b.audioTrack(p, QStringLiteral("Tape"), tick, 4);     // what it plays already is not in the recording
+            auto g = p.lock();
+            b.addLimiter(p, *p.track(bass));
+            b.addLimiter(p, p.master);
+            p.master.volume = 0.6f;
+            p.track(drums)->volume = 0.5f;
+            p.track(drums)->pan = -0.4f;
+            p.track(tape)->source = source == 1 ? drums : source;
+            return p;
+        };
+        const auto play = [&](int frames) { e.stop(); b.listen(9600); return b.play(frames); };       // nothing rings from before
+        // Records two seconds, and gives what was heard meanwhile
+        const auto record = [&] {
+            e.setRecordArmed(true, tape);
+            e.setMetronome(true);
+            e.shutdown();
+            const bool ready = e.canRecord() && !e.hasInput();
+            play(96000);
+            e.setMetronome(false);
+            e.setRecordArmed(false, 0);
+            return ready;
+        };
+        const auto apart = [](const Stereo& x, const Stereo& y, size_t from) { float m = 0; for (size_t i = from; i < 90000; ++i) m = std::max(m, std::abs(x[i] - y[i])); return m; };
+        const auto only = [&](Project& p, std::vector<int> ids) { auto g = p.lock(); for (Track& t : p.tracks) t.muted = std::find(ids.begin(), ids.end(), t.id) == ids.end(); };
+        for (const float early : { 0.f, -20.f, 15.f }) {
+            Project& p = song(1);
+            { auto g = p.lock(); p.track(drums)->delay = early; }
+            const bool ready = record();
+            only(p, { drums });
+            const Stereo first = play(90000);
+            only(p, { tape });
+            { auto g = p.lock(); std::erase_if(p.clips, [&](const Clip& c) { return c.track == tape && c.audioPath == tick; }); }
+            const Stereo again = play(90000);
+            // What is wanted before the song begins is on no recording of it
+            const float off = apart(first, again, early < 0 ? 1500 : 0);
+            fprintf(stderr, "     timing %g ms: %g apart, level %g\n", double(early), double(off), double(level(first, 0, 90000)));
+            b.check(ready && level(first, 0, 90000) > 0.02f && off < 1e-4f, "a track recorded live sounds as it did, without a microphone");
+        }
+        {
+            Project& p = song(Track::THE_SONG);
+            record();
+            only(p, { drums, bass });
+            const Stereo first = play(90000);
+            only(p, { tape });
+            { auto g = p.lock(); std::erase_if(p.clips, [&](const Clip& c) { return c.track == tape && c.audioPath == tick; }); }
+            const float off = apart(first, play(90000), 0);
+            fprintf(stderr, "     the song: %g apart\n", double(off));
+            b.check(off < 1e-4f, "the song recorded live sounds as it did, without the metronome");
+        }
+        {
+            Project& p = song(Track::THE_MASTER);
+            record();
+            only(p, { drums, bass });
+            const Stereo first = play(90000);
+            int late = 0;
+            SamplePtr s;
+            for (const Clip& c : p.clips) if (c.track == tape && c.audioPath != tick) s = SampleCache::instance().get(c.audioPath);
+            // What comes out is late by the delay of the plugins, which the recording has not
+            float off = 1;
+            for (int d = 0; s && d < 2000 && off > 1e-4f; ++d) { late = d; off = 0; for (size_t i = 0; i < 40000 && off <= 1e-4f; ++i) off = std::max(off, std::abs(first[i + size_t(d)] - s->left[i])); }
+            fprintf(stderr, "     the master: %g apart, %d samples late\n", double(off), late);
+            b.check(off < 1e-4f && late > 0, "the song recorded with the effects of the master is what comes out");
+            Project again;
+            b.check(again.fromJson(p.toJson()) && again.track(tape)->source == Track::THE_MASTER, "what a track is recorded from is saved");
+        }
+        {
+            Project& p = song(1);
+            { auto g = p.lock(); p.removeTrack(drums); }
+            b.check(p.track(tape)->source == 0, "a track recorded from one that is gone listens to the microphone again");
+        }
+        e.setRecordingsDir({});
+        e.setClick(usual);
+    }
     // An effect as loud as the sound without it, measured while it plays
     {
         Project& p = b.fresh();
@@ -1710,6 +1798,16 @@ int runEngineSelfTest() {
         const float quiet = level(b.play(48000), 0, 48000);
         e.setMetronome(false);
         b.check(quiet == 0, "a metronome that waits for a recording");
+        // Over the song, not in it: the master does nothing to it, and its meters do not see it
+        {
+            Project& p = b.fresh();
+            { auto g = p.lock(); p.master.volume = 0; }
+            e.setClick({ 0, 0.5f, false, false, 1 });
+            e.setMetronome(true);
+            const Stereo over = b.play(48000);
+            e.setMetronome(false);
+            b.check(level(over, 0, 400) > 0.1f && e.trackPeak(MASTER_ID, 0) == 0, "the metronome is not part of the mix");
+        }
         e.setClick(usual);
     }
     // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
