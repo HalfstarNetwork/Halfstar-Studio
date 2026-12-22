@@ -11,15 +11,6 @@
 #include <cstdlib>
 #include <cstring>
 
-// Where the dither of the left and of the right side starts. The plugins ask rand() for it when they
-// are made: with numbers that are always the same, so is an export, whatever thread makes them
-inline int halfstarDitherSeed() {
-    static thread_local bool right = false;
-    right = !right;
-    return right ? 1804289383 : 846930886;
-}
-#define rand() halfstarDitherSeed()
-
 using VstInt32 = int32_t;
 using audioMasterCallback = void*;
 enum VstPlugCategory { kPlugCategEffect = 1 };
@@ -39,6 +30,12 @@ public:
     void setSampleRate(float sr) { m_sampleRate = sr; }
 
 protected:
+    // These effects draw the first numbers of their dither when they are made. Here they are always the
+    // same ones, so that a song exported twice gives the same file (found before the rand() of C)
+    int rand() {
+        m_drawn = m_drawn * 1103515245u + 12345u;
+        return int(m_drawn >> 1);
+    }
     void setNumInputs(int) {}
     void setNumOutputs(int) {}
     void setUniqueID(unsigned long) {}
@@ -51,6 +48,7 @@ protected:
 
 private:
     float m_sampleRate = 44100.f;
+    uint32_t m_drawn = 1;
 };
 
 #endif

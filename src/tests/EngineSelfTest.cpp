@@ -503,6 +503,8 @@ int runEngineSelfTest() {
             opt.wavPath = path;
             opt.bits = 32;
             opt.tailSeconds = 0.2;
+            static unsigned drawn = 1;
+            std::srand(++drawn);    // what plugins draw by themselves is never the same
             QString err;
             QFile file(path);
             return e.exportSong(opt, nullptr, &err) && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -582,6 +584,8 @@ int runEngineSelfTest() {
             QElapsedTimer clock;
             clock.start();
             QString err;
+            static unsigned drawn = 1;
+            std::srand(++drawn);    // what plugins draw by themselves is never the same
             if (!e.exportSong(opt, nullptr, &err)) return QByteArray();
             seconds += double(clock.nsecsElapsed()) * 1e-9;
             QFile file(path);
