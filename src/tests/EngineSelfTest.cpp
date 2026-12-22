@@ -1278,7 +1278,10 @@ int runEngineSelfTest() {
         { SequencerView v; draw("sequencer", v); }
         { PianoRollView v; b.app.openPianoRoll(p.clips[3].id, 0); draw("piano roll", v); }
         // Many clips removed at once
-        wait("remove 600 clips", [&] { auto g = p.lock(); for (int i = 0; i < 600; ++i) p.removeClip(p.clips.back().id); });
+        std::set<int> many;
+        for (size_t i = 0; i < 600; ++i) many.insert(p.clips[i * 3].id);
+        wait("remove 600 clips", [&] { auto g = p.lock(); clips::remove(p, many); });
+        b.check(p.clips.size() == p.patterns.size(), "their patterns go with them");
         b.app.commit(QStringLiteral("remove"));
         b.app.undo();
         wait("save", [&] { QString error; p.save(b.dir.filePath(QStringLiteral("big.hstudio")), &error); });
