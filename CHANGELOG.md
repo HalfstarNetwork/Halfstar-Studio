@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- Recordings cut and joined (Arrangement): *Remove the silences* leaves one clip per phrase; *Crossfade* (Shift+X) melts clips that touch or overlap; *Join* (Shift+J) makes one clip of several, recordings or notes
 - Tracks for other songs (right-click a track › *Save track for other songs*): the instrument, its sounds, note effects, effects, LFOs, layers and the buses it is sent to, one click away in *Add track › My tracks*
 - Several mixes of a song (*Try another mix*, in the Mixer): keep the one you have, change what you like in a copy, and go from one to the other while the song plays. Volumes, pans, mutes, sends and effects, plugins included
 - Layers: several instruments on the notes of one track (*Layer*, in the instrument tab, or right-click a track › *Layers*). The notes are written once; each layer is a track with its own mix, effects and note effects, and can take its own copy of the notes
@@ -138,6 +139,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- A recording that is cut in two sounds as if it was not: each cut left a tiny hole
 - Browser: favourites that are not in a sound pack are found by the search; a search with more than 300 sounds says that there are others
 - Closing the application also closes the windows of plugins: it went on running behind them
 - Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory

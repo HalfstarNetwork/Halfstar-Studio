@@ -71,6 +71,10 @@ public:
     Q_INVOKABLE void follow(int track);
     Q_INVOKABLE void normalize();                      // with the gain of the clip
     Q_INVOKABLE void sliceToSampler();
+    // Cut and put together (core/AudioCuts.h). Several clips, also of several tracks
+    Q_INVOKABLE static void removeSilences();
+    Q_INVOKABLE static void crossfade();
+    Q_INVOKABLE static void join();
     Q_INVOKABLE void open();                           // in the piano roll
 
 signals:
@@ -79,7 +83,7 @@ signals:
 private:
     // The picked audio clips with their sounds, read outside the lock of the project
     struct Heard { Clip clip; SamplePtr sound; };
-    std::vector<Heard> heard() const;
+    static std::vector<Heard> heard();
     void edit(const QString& label, bool commit, bool structural, const std::function<void(Clip&)>& fn);
     template <class T> T read(T none, const std::function<T(const Clip&)>& fn) const;
 };

@@ -68,6 +68,13 @@ void draw(QPainter& p, Id id, const QColor& c) {
         p.drawRoundedRect(QRectF(10.8, 9, 3, 4.6), 1, 1);
         break;
     }
+    case Id::Crossfade: {
+        QPainterPath path;
+        path.moveTo(2, 4); path.cubicTo(8, 4, 11, 7, 14, 12.5);
+        path.moveTo(14, 4); path.cubicTo(8, 4, 5, 7, 2, 12.5);
+        p.drawPath(path);
+        break;
+    }
     case Id::Mic: {
         p.drawRoundedRect(QRectF(6, 2, 4, 7), 2, 2);
         QPainterPath path;
@@ -326,7 +333,7 @@ bool fromName(const QString& name, Id* id) {
                                    "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow", "cloud", "community", "people", "person",
                                    "eq", "filter", "tune", "stereo", "compress", "limit", "bands", "drive", "crush", "tape", "console",
                                    "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "deess", "transient", "phaser", "tremolo", "bass", "bell", "strings", "macro", "saw", "score", "lyrics",
-                                   "headphones", "mic" };
+                                   "headphones", "mic", "crossfade" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
         if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
     return false;

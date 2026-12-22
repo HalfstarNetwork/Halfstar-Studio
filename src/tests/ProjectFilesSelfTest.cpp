@@ -152,6 +152,18 @@ int runProjectFilesSelfTest() {
         bool alone = true;
         for (const Track& x : empty.tracks) { alone &= ids.insert(x.id).second; for (const auto& e : x.effects) alone &= ids.insert(e.uid).second; }
         check(alone, "every copy has its own ids");
+        Project drums, twice;
+        drums.tracks.clear();
+        twice.tracks.clear();
+        const int plugin = drums.addTrack(TrackKind::Instrument, InstrumentType::Vst3, QStringLiteral("Machine")).id;
+        const int snare = drums.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Snare")).id;
+        drums.track(snare)->outputOf = plugin;
+        drums.track(snare)->outputPair = 1;
+        Project machine;
+        trackfiles::only(drums, plugin, machine);
+        trackfiles::add(twice, machine);
+        trackfiles::add(twice, machine);
+        check(twice.tracks.size() == 4 && twice.tracks[1].outputOf == twice.tracks[0].id && twice.tracks[3].outputOf == twice.tracks[2].id, "the outputs of an instrument stay with it");
         Project group;
         trackfiles::only(s, part, group);
         check(group.tracks.size() == 2 && group.track(first)->output == part, "a group is kept with its tracks");

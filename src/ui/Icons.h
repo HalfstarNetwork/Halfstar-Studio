@@ -14,7 +14,7 @@ enum class Id {
     // Plugins (PluginIcons.cpp)
     Eq, Filter, Tune, Stereo, Compress, Limit, Bands, Drive, Crush, Tape, Console, Reverb, Delay, Chorus, Gate, Pump, Speed, Halo, DeEss, Transient, Phaser, Tremolo,
     Bass, Bell, Strings, Macro, Saw, Score, Lyrics,
-    Headphones, Mic
+    Headphones, Mic, Crossfade
 };
 
 // Two-state icon (normal / active) matching the current theme

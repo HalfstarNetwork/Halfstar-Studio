@@ -504,9 +504,9 @@ the clip stay as they were written.
 
 - [x] Save a track with its instrument, its effects and its note effects, and add it to any project
 
-## Chapter 7 — Recordings cut and joined (taken by `feat/audio-cuts`)
+## Chapter 7 — Recordings cut and joined
 
-- [ ] A recording that is cut in two sounds as if it was not: no hole at the cut
-- [ ] Remove the silences of a recording: one clip per phrase
-- [ ] Crossfade clips that touch or overlap
-- [ ] Join clips into one: recordings, and notes
+- [x] A recording that is cut in two sounds as if it was not: no hole at the cut
+- [x] Remove the silences of a recording: one clip per phrase
+- [x] Crossfade clips that touch or overlap
+- [x] Join clips into one: recordings, and notes
