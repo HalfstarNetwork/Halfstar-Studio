@@ -34,6 +34,7 @@ set(HALFSTAR_SOURCES
     tests/LyricsSelfTest.cpp
     tests/ChordsSelfTest.cpp
     tests/SessionSelfTest.cpp
+    tests/SongSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp
