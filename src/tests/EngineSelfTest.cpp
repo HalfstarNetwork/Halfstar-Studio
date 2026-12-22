@@ -2308,6 +2308,7 @@ int runEngineSelfTest() {
         b.check(p.save(path, &err) && p.save(path, &err) && Project().load(path, &err), "a project is saved over itself");
         b.check(!p.save(b.dir.filePath(QStringLiteral("missing/Project.hstudio")), &err) && !err.isEmpty(), "a save that fails says so");
     }
+    b.failures += runTuningSelfTest();
     fprintf(stderr, b.failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     b.app.engine().shutdown();
     return b.failures;
