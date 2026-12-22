@@ -36,7 +36,7 @@ ArrangementView::ArrangementView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::marksChanged, this, [this] { update(); });
     connect(&a, &App::clipSelected, this, [this] { update(); });
     connect(&a.engine(), &AudioEngine::transportChanged, this, [this] { update(); });
-    connect(&UiClock::instance(), &UiClock::tick, this, &ArrangementView::followPlayhead);
+    connect(&UiClock::instance(), &UiClock::frame, this, &ArrangementView::followPlayhead);
     laneScale = std::clamp(QSettings().value("arrangement/height", 1.0).toDouble(), 0.5, 4.0);
     m_follow = QSettings().value("arrangement/follow", true).toBool();
     rebuildRows();
@@ -141,7 +141,7 @@ void ArrangementView::deleteAndClose() {
     editSelection(QStringLiteral("Delete and close the gap"), [](Project& p, const clips::Ids& ids) { clips::removeAndClose(p, ids); return clips::Ids {}; });
 }
 
-double ArrangementView::playheadContentX() const { return xOf(App::get().engine().positionTicks()); }
+double ArrangementView::playheadContentX() const { return xOf(App::get().engine().shownTicks()); }
 
 // Playing: the view turns the page when the playhead reaches the end of it
 void ArrangementView::followPlayhead() {
@@ -937,7 +937,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
     m_pressPos = pt;
-    m_changed = false;
+    m_changed = m_copying = false;
 
     // Ruler: playhead (top) or loop section (bottom band, or Shift+drag)
     if (pt.y() < scrollY + SECTION_H && pt.x() > scrollX + HEADER_W) {
@@ -1147,6 +1147,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         const bool linked = !(e->modifiers() & Qt::ShiftModifier);
         const int track = c->track, start = c->start, pattern = c->patternId;
         picked = clips::duplicate(pr, picked, 0, linked);
+        m_copying = true;
         for (const int copy : picked) if (const Clip* k = pr.clip(copy); k && k->track == track && k->start == start && (!linked || k->patternId == pattern)) id = copy;
         if (!picked.count(id)) id = *picked.begin();
         c = pr.clip(id);
@@ -1261,31 +1262,72 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
     return QStringLiteral("Playhead\nClick to play from here. Right-click: change the tempo from this bar");
 }
 
+std::optional<cursors::Kind> ArrangementView::cursorAt(const QPointF& pt, Qt::KeyboardModifiers modifiers) const {
+    using cursors::Kind;
+    if (m_reorder.active()) return Kind::Grabbing;
+    switch (m_drag) {
+    case Drag::Move: return m_copying ? Kind::Copy : Kind::Grabbing;
+    case Drag::Resize: case Drag::Trim: case Drag::Words: return Kind::SizeH;
+    case Drag::FadeIn: case Drag::FadeOut: return Kind::Fade;
+    case Drag::Band: return Kind::Band;
+    case Drag::Seek: return Kind::Seek;
+    case Drag::Loop: return Kind::Loop;
+    case Drag::AutoPoint: case Drag::Warp: return Kind::Point;
+    case Drag::AutoBend: return Kind::Bend;
+    case Drag::StretchEnd: case Drag::StretchStart: return Kind::Stretch;
+    case Drag::Slip: return Kind::Slip;
+    case Drag::None: break;
+    }
+    const bool shift = modifiers & Qt::ShiftModifier;
+    if (pt.x() < scrollX + HEADER_W) {
+        if (m_hoverAdd) return Kind::Pointer;
+        const int row = pt.y() < scrollY + headH() ? -1 : rowAt(pt.y());
+        if (row < 0) return Kind::Arrow;
+        const Row& r = m_rows[size_t(row)];
+        if (!r.param.isEmpty()) return pt.x() > scrollX + HEADER_W - 24 ? Kind::Pointer : Kind::Arrow;
+        for (const int button : { -1, 0, 1 }) if (toggleRect(r, button, scrollX).adjusted(-1, -4, 1, 4).contains(pt)) return Kind::Pointer;
+        return Kind::Grab;
+    }
+    if (pt.y() < scrollY + SECTION_H) return Kind::Pointer;
+    if (pt.y() < scrollY + RULER_H) return shift || pt.y() > scrollY + RULER_H - 11 ? Kind::Loop : Kind::Seek;
+    if (pt.y() < scrollY + headH()) return Kind::Pointer;
+    auto g = App::get().project().lock();
+    bool right = false, left = false;
+    const int id = clipAt(pt, &right, &left);
+    const Clip* c = id >= 0 ? App::get().project().clip(id) : nullptr;
+    if (m_tool == Tool::Eraser) return Kind::Eraser;
+    if (m_tool == Tool::Scissors) return Kind::Scissors;
+    const auto mods = modifiers & (Qt::ControlModifier | Qt::AltModifier);
+    if (!c) return m_tool == Tool::Pencil && !shift && !(mods & Qt::ControlModifier) && rowAt(pt.y()) >= 0 ? Kind::Pencil : Kind::Band;
+    if (c->type == ClipType::Automation || onLine(*c, pt)) {
+        if (pointAt(*c, pt) >= 0) return Kind::Point;
+        if (bendAt(*c, pt) >= 0) return Kind::Bend;
+        if (onLine(*c, pt) || (!right && pt.y() > clipRect(*c).top() + 16)) return Kind::Pencil;     // a click there adds a point
+    }
+    if (c->type == ClipType::Audio) {
+        if (warpPointAt(*c, pt) >= 0) return Kind::Point;
+        if (fadeHandleAt(*c, pt)) return Kind::Fade;
+    }
+    if (mods == (Qt::ControlModifier | Qt::AltModifier) && c->type != ClipType::Automation) return Kind::Slip;
+    if (right || left) return mods == Qt::AltModifier ? Kind::Stretch : mods ? Kind::Copy : Kind::SizeH;
+    return mods ? Kind::Copy : Kind::Grab;
+}
+
 void ArrangementView::canvasMove(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
     if (m_reorder.track()) {
-        if (m_reorder.move(pt.y(), trackPlaces())) setCursor(Qt::ClosedHandCursor);
+        m_reorder.move(pt.y(), trackPlaces());
         update();
         return;
     }
     if (m_drag == Drag::None) {
         const bool overAdd = pt.x() < scrollX + HEADER_W && pt.y() >= rowsBottom() && pt.y() < rowsBottom() + ADD_H;
         if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
-        if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
+        if (overAdd) return;
         auto g = a.project().lock();
-        bool nr = false, nl = false;
-        const int id = clipAt(pt, &nr, &nl);
+        const int id = clipAt(pt);
         if (id != m_hoverClip) { m_hoverClip = id; update(); }
-        if (const Clip* c = id >= 0 ? a.project().clip(id) : nullptr; c && c->type == ClipType::Audio && (fadeHandleAt(*c, pt) || warpPointAt(*c, pt) >= 0 || onLine(*c, pt))) { setCursor(Qt::PointingHandCursor); return; }
-        if (const Clip* c = id >= 0 && m_tool != Tool::Scissors ? a.project().clip(id) : nullptr; c && c->type == ClipType::Automation) {
-            const bool point = pointAt(*c, pt) >= 0;
-            if (point || bendAt(*c, pt) >= 0) { setCursor(point ? Qt::PointingHandCursor : Qt::SizeVerCursor); return; }
-        }
-        if (pt.y() < scrollY + headH()) setCursor(Qt::PointingHandCursor);
-        else if (id >= 0 && (nr || nl) && m_tool != Tool::Scissors && (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) == Qt::AltModifier) setCursor(Qt::SplitHCursor);
-        else setCursor(id >= 0 ? (nr || (nl && m_tool != Tool::Scissors) ? Qt::SizeHorCursor : (m_tool == Tool::Scissors ? Qt::IBeamCursor : Qt::OpenHandCursor))
-                               : Qt::ArrowCursor);
         return;
     }
     if (m_drag == Drag::Seek) {
@@ -1397,7 +1439,6 @@ void ArrangementView::canvasRelease(QMouseEvent*) {
     if (m_reorder.track()) {
         // A click on one of several: only this one stays picked
         if (const int track = m_reorder.track(); !m_reorder.release(trackPlaces())) a.pickTrack(track);
-        setCursor(Qt::ArrowCursor);
         update();
         return;
     }

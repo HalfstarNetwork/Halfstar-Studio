@@ -1,4 +1,5 @@
 #include "SoundMapItem.h"
+#include "ui/Cursors.h"
 #include "Hints.h"
 #include "audio/Sample.h"
 #include "core/App.h"
@@ -16,7 +17,7 @@ static constexpr double MARGIN = 8;
 SoundMapItem::SoundMapItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAcceptHoverEvents(true);
-    setCursor(Qt::SizeHorCursor);
+    setCursor(cursors::of(cursors::Kind::SizeH));
     connect(this, &SoundMapItem::sourceChanged, this, [this] { m_valid = false; refresh(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) refresh(); });    // knobs, automation, undo
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });

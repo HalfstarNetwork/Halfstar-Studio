@@ -16,7 +16,7 @@ Row {
             width: 18; height: 18; radius: 9
             color: modelData.color
             Text { anchors.centerIn: parent; text: modelData.initial; textFormat: Text.PlainText; color: "#ffffff"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 2; font.weight: Font.Bold }
-            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.controller.openRequested() }
+            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; Component.onCompleted: Pointers.use(this, "pointer"); onClicked: bar.controller.openRequested() }
             Tip { on: area.containsMouse; text: modelData.name + (modelData.me ? " (you)" : "") + "\n" + (modelData.where !== "" ? modelData.where : "In the session") }
         }
     }

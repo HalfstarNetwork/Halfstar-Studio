@@ -616,6 +616,34 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     update();
 }
 
+std::optional<cursors::Kind> SequencerView::cursorAt(const QPointF& pos, Qt::KeyboardModifiers) const {
+    using cursors::Kind;
+    if (m_reorder.active()) return Kind::Grabbing;
+    if (m_knob >= 0) return Kind::SizeV;
+    if (m_paintState >= 0) return m_paintState ? Kind::Pencil : Kind::Eraser;
+    const int row = rowAt(pos.y());
+    if (pos.x() < scrollX + HEADER_W) {
+        if (m_hoverAdd) return Kind::Pointer;
+        if (row < 0) return Kind::Arrow;
+        int knobRow = -1;
+        if (knobAt(pos, &knobRow) >= 0) return Kind::SizeV;
+        const double x = pos.x() - scrollX;
+        return m_rows[size_t(row)].first && x >= 16 && x < 60 ? Kind::Pointer : Kind::Grab;
+    }
+    const int s = row < 0 ? -1 : stepAt(pos.x());
+    if (s < 0) return Kind::Arrow;
+    // A step that is on is taken away by a click
+    auto& p = App::get().project();
+    auto g = p.lock();
+    const Line& line = m_rows[size_t(row)];
+    const int tick = p.loopStart + s * TICKS_PER_STEP;
+    const Clip* c = p.noteClipAt(line.track, tick);
+    const Pattern* pattern = c ? p.pattern(c->patternId) : nullptr;
+    if (!pattern) return Kind::Pencil;
+    const int local = localTick(*c, *pattern, tick);
+    return std::any_of(pattern->notes.begin(), pattern->notes.end(), [&](const Note& n) { return onStep(n, local, *pattern) && plays(line, n); }) ? Kind::Eraser : Kind::Pencil;
+}
+
 Qt::Orientations SequencerView::dragScrolls() const {
     return m_reorder.track() ? Qt::Orientations(Qt::Vertical) : m_paintState >= 0 ? Qt::Orientations(Qt::Horizontal) : Qt::Orientations();
 }
@@ -668,15 +696,14 @@ void SequencerView::canvasMove(QMouseEvent* e) {
         return;
     }
     if (m_reorder.track()) {
-        if (m_reorder.move(pos.y(), trackPlaces())) setCursor(Qt::ClosedHandCursor);
+        m_reorder.move(pos.y(), trackPlaces());
         update();
         return;
     }
     const double addTop = RULER_H + m_rows.size() * rowH();
     const bool overAdd = pos.y() >= addTop && pos.y() < addTop + rowH() && pos.x() < scrollX + HEADER_W;
     if (overAdd != m_hoverAdd) { m_hoverAdd = overAdd; update(); }
-    if (overAdd) { setCursor(Qt::PointingHandCursor); return; }
-    setCursor(pos.x() < scrollX + HEADER_W || rowAt(pos.y()) < 0 ? Qt::ArrowCursor : Qt::PointingHandCursor);
+    if (overAdd) return;
     if (m_paintState < 0) return;
     // A quick mouse jumps over steps: they are painted too
     const int s = stepAt(pos.x());
@@ -762,7 +789,6 @@ void SequencerView::canvasRelease(QMouseEvent*) {
     }
     if (m_reorder.track()) {
         if (const int track = m_reorder.track(); !m_reorder.release(trackPlaces())) App::get().pickTrack(track);
-        setCursor(Qt::ArrowCursor);
         update();
         return;
     }

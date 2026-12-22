@@ -17,7 +17,7 @@ CanvasItem::CanvasItem(QQuickItem* parent) : CrispItem(parent) {
     setFlag(ItemIsFocusScope, false);
     setActiveFocusOnTab(true);
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
-    connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) updatePlayhead(); });
+    connect(&UiClock::instance(), &UiClock::frame, this, [this] { if (isVisible()) updatePlayhead(); });
     connect(this, &CanvasItem::scrollChanged, this, &CanvasItem::updatePlayhead);
     m_edge.setInterval(25);
     connect(&m_edge, &QTimer::timeout, this, &CanvasItem::scrollAtEdge);
@@ -111,6 +111,7 @@ void CanvasItem::mousePressEvent(QMouseEvent* e) {
     m_held = { true, e->position(), e->globalPosition(), e->buttons(), e->modifiers() };
     QMouseEvent t = translated(e);
     canvasPress(&t);
+    point(t.position(), e->modifiers());
     // the right button also opens the editor's context menu, if it has one
     if (e->button() == Qt::RightButton) canvasContextMenu(t.position().toPoint(), e->globalPosition().toPoint());
     e->accept();
@@ -122,6 +123,7 @@ void CanvasItem::mouseMoveEvent(QMouseEvent* e) {
     m_held.modifiers = e->modifiers();
     QMouseEvent t = translated(e);
     canvasMove(&t);
+    point(t.position(), e->modifiers());
     if (!m_held.on || pastEdge().isNull()) m_edge.stop();
     else if (!m_edge.isActive()) m_edge.start();
 }
@@ -130,6 +132,13 @@ void CanvasItem::mouseReleaseEvent(QMouseEvent* e) {
     m_edge.stop();
     QMouseEvent t = translated(e);
     canvasRelease(&t);
+    point(t.position(), e->modifiers());
+}
+void CanvasItem::point(const QPointF& pos, Qt::KeyboardModifiers mods) {
+    const auto kind = cursorAt(pos, mods);
+    if (!kind || int(*kind) == m_cursor) return;
+    m_cursor = int(*kind);
+    setCursor(cursors::of(*kind));
 }
 // The button was let go somewhere else (another window came in front): what was dragged stays there
 void CanvasItem::mouseUngrabEvent() {
@@ -165,6 +174,7 @@ void CanvasItem::hoverMoveEvent(QHoverEvent* e) {
     const QPointF pos = e->position() + QPointF(scrollX, scrollY);
     QMouseEvent t(QEvent::MouseMove, pos, pos, mapToGlobal(e->position()), Qt::NoButton, Qt::NoButton, e->modifiers());
     canvasMove(&t);
+    point(pos, e->modifiers());
     QRectF part;
     const QString hint = canvasHint(pos, &part);
     Hints::instance()->hover(this, hint, part.translated(-scrollX, -scrollY));

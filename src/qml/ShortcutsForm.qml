@@ -95,7 +95,7 @@ ColumnLayout {
                         id: area
                         anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        Component.onCompleted: Pointers.use(this, "pointer")
                         onClicked: { form.message = ""; field.forceActiveFocus(); form.waiting = line.modelData.id }
                     }
                 }

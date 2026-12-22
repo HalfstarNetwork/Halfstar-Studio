@@ -71,7 +71,7 @@ Item {
                 spacing: 8
                 Repeater { model: line.waits ? Lyrics.beatsLeft : 0; Rectangle { width: 9; height: 9; radius: 4.5; color: Theme.accent } }
             }
-            MouseArea { anchors.fill: parent; enabled: !Lyrics.timing && model.hasTime; cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: { Lyrics.goTo(index); prompter.forceActiveFocus() } }
+            MouseArea { anchors.fill: parent; enabled: !Lyrics.timing && model.hasTime; Component.onCompleted: Pointers.use(this, "pointer"); onClicked: { Lyrics.goTo(index); prompter.forceActiveFocus() } }
         }
     }
     onShownChanged: list.centre(true)
