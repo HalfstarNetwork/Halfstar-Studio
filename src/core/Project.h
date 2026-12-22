@@ -351,7 +351,7 @@ public:
 
     // Parameters moved by automation while the song plays, with the value they rest at. Not a
     // part of the project: toJson() writes the resting values (see core/Automation.h)
-    struct Automated { QString param; float resting, last; int clip = -1, before = -1; };
+    struct Automated { QString param; float resting, last; double tick = 0; int clip = -1, before = -1; };
     std::vector<Automated> automated;
     QStringList heldParams;         // under a hand that writes automation: nothing else moves them
 

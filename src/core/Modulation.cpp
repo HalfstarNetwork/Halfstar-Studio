@@ -213,12 +213,14 @@ void copyLinks(Project& p, const QString& from, const QString& to) {
 // ---------------------------------------------------------------------------
 // While the song plays
 // ---------------------------------------------------------------------------
-void apply(Project& p, double tick, const Entry& entry) {
+void apply(Project& p, const Entry& entry) {
     const auto move = [&](bool macros) {
         for (const Lfo& l : p.lfos) {
-            if (!l.on || p.heldParams.contains(l.param) || (macroOf(l.param) >= 0) != macros || l.values.size() < LfoP::Count || entry(l.param) < 0) continue;
+            if (!l.on || p.heldParams.contains(l.param) || (macroOf(l.param) >= 0) != macros || l.values.size() < LfoP::Count) continue;
+            const int i = entry(l.param);
+            if (i < 0) continue;
             const ParamRef ref = resolveParam(p, l.param);
-            ref.setNorm(std::clamp(ref.norm() + lfoOffset(l, tick), 0.f, 1.f));
+            ref.setNorm(std::clamp(ref.norm() + lfoOffset(l, p.automated[size_t(i)].tick), 0.f, 1.f));
         }
     };
     move(true);

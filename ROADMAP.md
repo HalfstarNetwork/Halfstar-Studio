@@ -80,6 +80,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The song goes on while something is loaded
 - [x] Loops prepared on all the cores, a window that draws two to three times faster
 
+## Chapter 11 — What is heard is what is exported
+
+- [x] Random songs are compared to the last bit: exported twice, on one core or several, saved and opened, frozen
+- [x] Every instrument and effect with its settings anywhere: an export is always the same file
+- [x] Instruments that play the same whatever the sound card asks for
+- [x] Automation, LFOs and written gestures in time with the sound, when a plugin needs time
+- [ ] The same for a compressor driven by a track whose plugins need time: it ducks a little late
+
 ## Later
 
 - [x] FLAC export (`feat/modulation`)

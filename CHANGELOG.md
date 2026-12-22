@@ -192,6 +192,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Automation and LFOs of faders and effects came too early, up to some hundredths of a second, when a plugin of the track needs time to work
+- Wave (free LFOs), Drum (cymbals), Macro (FM) and Saturation (crusher) did not sound quite the same from one export to the next
+- Wave, Granular and Keys: their random part depended on the buffer of the sound card, and an export differed from what was heard
+- A frozen track ducked by a bus is recorded again when another track sends more or less to this bus
 - The main button of a window looked ready when it could not be clicked yet
 - The Limiter lets nothing above its ceiling, even between two samples (true peaks): songs no longer clip on phones, on converters or once they are MP3s. It also turns the peaks down without cutting them, which sounds cleaner
 - The application froze when *Plugins* was clicked in the Browser: every installed plugin was opened, one after the other, and one that waits (for its licence, for example) stopped everything. They are now looked at in the background, by another process, and remembered; those that cannot be opened are named, with the reason

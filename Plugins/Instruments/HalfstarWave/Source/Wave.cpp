@@ -91,7 +91,9 @@ public:
         for (auto& v : m_voices) v = {};
         m_held.clear();
         m_held.reserve(128);
-        m_beats = 0;
+        m_beats = m_time = 0;
+        m_block = -1;
+        m_count = 0;
         m_rng = {};
     }
 
@@ -111,6 +113,7 @@ protected:
         // where the moves are; they slide from one reading to the next
         float positionA = -1, positionB = 0, gainL = 0, gainR = 0, levelA = 0, levelB = 0;
         unsigned age = 0;
+        Rng random;                     // its own: the other notes and the size of the blocks change nothing
     };
 
     void noteOn(const kit::NoteEvent& e) override {
@@ -174,6 +177,7 @@ private:
         v.velocity = e.velocity;
         panGains(e.pan, v.left, v.right);
         v.chance = m_rng.next();
+        v.random.fork(m_rng);
         v.age = ++m_count;
         v.seconds = v.beats = 0;
         v.volume.setup(m_sr, m_p[Attack], m_p[Decay], m_p[Sustain], m_p[Release]);
@@ -314,7 +318,7 @@ private:
                     if (v.sub >= 1.f) v.sub -= 1.f;
                 }
             }
-            if (p[Noise] > 0) for (int i = 0; i < m; ++i) { l[i] += m_rng.next() * p[Noise] * 0.25f; r[i] += m_rng.next() * p[Noise] * 0.25f; }
+            if (p[Noise] > 0) for (int i = 0; i < m; ++i) { l[i] += v.random.next() * p[Noise] * 0.25f; r[i] += v.random.next() * p[Noise] * 0.25f; }
 
             const int mode = type == 2 ? 1 : type == 3 ? 2 : 0;
             const float dl = (gl - v.gainL) / float(m), dr = (gr - v.gainR) / float(m);

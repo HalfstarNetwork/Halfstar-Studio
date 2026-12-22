@@ -53,6 +53,7 @@ class Keys : public kit::InstrumentProcessor {
         int at = 0;
         float low = 0;
         float before = 0, dc = 0;
+        Rng random;
     };
     std::array<Voice, VOICES> voices;
     float trem = 0;
@@ -110,6 +111,7 @@ protected:
         v->much = { hard * 0.9f, hard * bright * 0.12f, bright * bell * (model == 0 ? 0.32f : 0.16f) * (1 - 0.4f * high), bright * bell * 0.12f * (1 - high) };
         // The hammer pushes the metal: its speed, not its place. A soft hammer stays longer
         for (size_t m = 0; m < MODES; ++m) v->im[m] += v->much[m];
+        v->random.fork(rng);
         v->knock = m_p[Mechanics] * (0.05f + 0.35f * hard);
         v->knockKeep = std::exp(-1 / (0.006f * m_sr));
         v->knockLow = 0;
@@ -123,7 +125,7 @@ protected:
             const float k = std::clamp(0.12f + 0.8f * bright, 0.05f, 0.98f);
             for (int i = 0; i < n + 4; ++i) {
                 const float place = float(i) / float(n);
-                const float x = (place < strike ? place / strike : (1 - place) / (1 - strike)) - 0.5f + 0.25f * bright * rng.next() * (place < strike ? 1.f : 0.2f);
+                const float x = (place < strike ? place / strike : (1 - place) / (1 - strike)) - 0.5f + 0.25f * bright * v->random.next() * (place < strike ? 1.f : 0.2f);
                 soft += (x - soft) * k;
                 v->line[size_t((v->at - n - 3 + i) & (LINE - 1))] += soft * hard;
             }
@@ -212,7 +214,7 @@ protected:
                     }
                 }
                 if (v.knock > 1e-5f) for (int i = 0; i < many; ++i) {      // wood, felt and keys
-                    v.knockLow += (rng.next() * v.knock - v.knockLow) * 0.12f;
+                    v.knockLow += (v.random.next() * v.knock - v.knockLow) * 0.12f;
                     v.knock *= v.knockKeep;
                     mix[size_t(i)] += v.knockLow * 0.8f;
                 }
