@@ -266,3 +266,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Live tab (a plugin): the clips of the song in a grid, launched by hand in time; whole scenes; sounds and notes repeat
 - [x] What was played is kept in the Arrangement
 - [x] Launch clips and scenes from a MIDI pad controller
+
+## Chapter 12 — Recordings in time
+
+- [x] Tighten the timing of a recording: its hits, notes or syllables go to the grid, all the way or halfway
+- [x] Moments of a sound that are moved by hand, the sound is stretched between them
