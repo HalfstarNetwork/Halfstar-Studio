@@ -1,5 +1,6 @@
 #include "MidiLinks.h"
 #include "App.h"
+#include "Gestures.h"
 #include "Modulation.h"
 
 #include <algorithm>
@@ -46,6 +47,13 @@ QString MidiLinks::describe(const Project& p, const QString& id) {
     return {};
 }
 
+bool MidiLinks::uses(int channel, int number) const {
+    if (!m_learning.isEmpty()) return true;
+    auto& p = App::get().project();
+    auto g = p.lock();
+    return std::any_of(p.midiLinks.begin(), p.midiLinks.end(), [&](const MidiLink& l) { return l.channel == channel && l.control == number; });
+}
+
 void MidiLinks::control(int channel, int number, int value) {
     auto& a = App::get();
     const float at = std::clamp(value, 0, 127) / 127.f;
@@ -69,6 +77,7 @@ void MidiLinks::control(int channel, int number, int value) {
         return;
     }
     bool moved = false;
+    std::vector<std::pair<QString, float>> moves;
     {
         auto g = a.project().lock();
         Project& p = a.project();
@@ -85,13 +94,14 @@ void MidiLinks::control(int channel, int number, int value) {
             if (!h.held) h.held = std::abs(at - now) < 0.03f || (before >= 0 && (before - now) * (at - now) <= 0);
             if (!h.held) continue;
             const float v = ref.info.toValue(at);
-            modulation::setValue(p, l.param, v);
+            moves.push_back({ l.param, v });
             h.written = ref.info.toNorm(v);
             m_moved = ref.label;
             moved = true;
         }
     }
-    if (moved) m_rest.start();
+    for (const auto& [id, v] : moves) Gestures::instance().set(id, v, false);
+    if (moved && !Gestures::instance().writing()) m_rest.start();
 }
 
 void MidiLinks::finish() { App::get().commit(QStringLiteral("Adjust %1").arg(m_moved)); }

@@ -60,6 +60,7 @@ QString paramHelp(const QString& full, const QString& group) {
         { "Smooth", "Softens the edges" },
         { "Soften", "Takes the harshness out of the highs" },
         // pitch
+        { "Pitch bend", "Slides every note up or down, like the wheel of a keyboard" },
         { "Pitch", "Moves the sound up or down, in semitones" },
         { "Tune", "Moves the sound up or down" },
         { "Fine tune", "Very small changes of pitch, to match another sound" },

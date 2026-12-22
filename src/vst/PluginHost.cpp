@@ -17,6 +17,7 @@
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
@@ -278,6 +279,8 @@ public:
         performEdit(id, normalized);
         endEdit(id);
     }
+    int wheelParam = -1, modulationParam = -1;
+    int controllerParameter(int c) const override { return c == kPitchBend ? wheelParam : c == kCtrlModWheel ? modulationParam : -1; }
     double outputValue(int id) const override {
         for (auto& o : outputs) if (o.first == id) return o.second;
         return 0.0;
@@ -520,6 +523,11 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
     inst->pendingParams.reserve(256);
     inst->forController.reserve(256);
     if (inst->controller) inst->controller->setComponentHandler(inst.get());
+    if (FUnknownPtr<IMidiMapping> midi(inst->controller); midi) {
+        ParamID id = 0;
+        if (midi->getMidiControllerAssignment(0, 0, kPitchBend, id) == kResultTrue) inst->wheelParam = int(id);
+        if (midi->getMidiControllerAssignment(0, 0, kCtrlModWheel, id) == kResultTrue) inst->modulationParam = int(id);
+    }
     inst->outputs.reserve(16);
     inst->inL.assign(size_t(setup.maxSamplesPerBlock), 0.f);
     inst->inR.assign(size_t(setup.maxSamplesPerBlock), 0.f);

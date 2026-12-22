@@ -571,6 +571,7 @@ void AudioEngine::syncRuntime() {
             it->second->native = r.native;
             it->second->sent.clear();
             it->second->sentExposed.clear();
+            it->second->sentBend = it->second->sentModulation = 0.f;
         } else {
             if (!fxSeen.count(r.id)) continue;
             auto& slot = m_effects[r.id];
@@ -761,6 +762,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
         }
     }
 
+    m_vibrato += 5.5 * n / m_sr;
+    m_vibrato -= std::floor(m_vibrato);
     // Instruments: each track renders into its own mixer slot
     TransportInfo ti { m_project.bpm, t0 / PPQ, running };
     for (int i = 0; i + 1 < slotCount; ++i) {
@@ -777,6 +780,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         float* R = rt.bufR.data();
         std::fill_n(L, n, 0.f);
         std::fill_n(R, n, 0.f);
+        applyBend(rt, t);
         if (rt.inst) {
             if (ev.empty() && rt.inst->isSilent()) continue;
             rt.inst->process(L, R, n, ev, t);
@@ -828,6 +832,26 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (!m_exporting) renderInstrumentPreview(n);
 
     processMixer(n);
+}
+
+// Pitch bend of the track, plus the wheels of the keyboard that plays it
+void AudioEngine::applyBend(InstrumentRT& rt, const Track& t) {
+    const bool played = !m_exporting && m_wheelTrack.load() == t.id;
+    const float modulation = played ? m_wheelModulation.load() : 0.f;
+    float bend = t.bend + (played ? m_wheelBend.load() : 0.f);
+    const int own = rt.plugin && !rt.native ? rt.plugin->controllerParameter(kModulationWheel) : -1;
+    if (own >= 0) {
+        if (modulation != rt.sentModulation) { rt.sentModulation = modulation; rt.plugin->setParameter(own, modulation); }
+    } else if (modulation > 0.f) {
+        bend += 0.5f * modulation * float(std::sin(m_vibrato * TWO_PI));
+    }
+    if (rt.inst) { rt.inst->setBend(bend); return; }
+    if (!rt.plugin || bend == rt.sentBend) return;
+    // Plugins from elsewhere choose what the end of the wheel is: two semitones for nearly all of them
+    const int id = rt.native ? kBendParamId : rt.plugin->controllerParameter(kPitchWheel);
+    const float range = rt.native ? 12.f : 2.f;
+    if (id >= 0) rt.plugin->setParameter(id, std::clamp(0.5f + bend / (2 * range), 0.f, 1.f));
+    rt.sentBend = bend;
 }
 
 void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {

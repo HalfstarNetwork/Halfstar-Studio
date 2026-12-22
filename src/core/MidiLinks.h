@@ -20,6 +20,8 @@ public:
     void forget(const QString& paramId);
     static QString describe(const Project& p, const QString& paramId);  // "CC 21, channel 1", or empty
 
+    // Is this controller linked, or waited for?
+    bool uses(int channel, int number) const;
     // A controller moved, on the main thread. value: 0..127
     void control(int channel, int number, int value);
 

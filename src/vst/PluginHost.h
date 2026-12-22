@@ -36,6 +36,9 @@ public:
                          const float* sideL = nullptr, const float* sideR = nullptr) = 0;
     // Queues a parameter change (normalized 0..1) for the next process() call
     virtual void setParameter(int id, double normalized) { (void)id; (void)normalized; }
+    // The parameter that a plugin gives to a controller of a keyboard (CC, or 129: the pitch
+    // wheel), -1 when it has none
+    virtual int controllerParameter(int controller) const { (void)controller; return -1; }
     // Last value (normalized) the plugin reported for a read-only output parameter (meters)
     virtual double outputValue(int id) const { (void)id; return 0.0; }
     // Samples between the input of the plugin and its output (look-ahead, spectral effects...)

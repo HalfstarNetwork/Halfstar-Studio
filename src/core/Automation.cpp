@@ -75,7 +75,7 @@ void apply(Project& p, double tick) {
     }
     for (auto& a : all) {
         const ParamRef ref = resolveParam(p, a.param);
-        if (!ref.valid()) continue;
+        if (!ref.valid() || p.heldParams.contains(a.param)) continue;
         if (*ref.value != a.last) a.resting = *ref.value;     // moved by hand meanwhile
         if (a.clip >= 0 || a.before >= 0) {
             const Clip& c = p.clips[size_t(a.clip >= 0 ? a.clip : a.before)];

@@ -75,6 +75,7 @@ Project::Project() { clear(); }
 
 void Project::clear() {
     automated.clear();
+    heldParams.clear();
     macros = {};
     lfos.clear();
     midiLinks.clear();
@@ -451,6 +452,7 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
 static QJsonObject mixerToJson(const Track& t) {
     QJsonObject j;
     j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
+    if (t.bend != 0.f) j["bend"] = t.bend;
     if (!t.sends.empty()) {
         QJsonArray sends;
         for (auto& sd : t.sends) sends.append(QJsonObject { { "target", sd.target }, { "level", sd.level } });
@@ -462,6 +464,7 @@ static QJsonObject mixerToJson(const Track& t) {
 
 static void mixerFromJson(Track& t, const QJsonObject& j) {
     t.volume = float(j["volume"].toDouble(0.8)); t.pan = float(j["pan"].toDouble());
+    t.bend = std::clamp(float(j["bend"].toDouble()), -12.f, 12.f);
     t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt(MASTER_ID);
     for (auto sv : j["sends"].toArray())
         t.sends.push_back({ sv.toObject()["target"].toInt(), float(sv.toObject()["level"].toDouble(0.5)) });
@@ -950,6 +953,10 @@ ParamInfo volumeInfo() {
     ParamInfo p; p.name = QStringLiteral("Volume"); p.min = 0; p.max = 1; p.def = 0.8f; p.unit = "%";
     return p;
 }
+ParamInfo bendInfo() {
+    ParamInfo p; p.name = QStringLiteral("Pitch bend"); p.min = -12; p.max = 12; p.def = 0; p.unit = "st";
+    return p;
+}
 ParamInfo panInfo() {
     ParamInfo p; p.name = QStringLiteral("Pan"); p.min = -1; p.max = 1; p.def = 0; p.unit = "%";
     return p;
@@ -975,6 +982,7 @@ ParamRef resolveParam(Project& p, const QString& id) {
         if (!t) return r;
         if (parts[2] == "vol") { r.value = &t->volume; r.info = volumeInfo(); }
         else if (parts[2] == "pan") { r.value = &t->pan; r.info = panInfo(); }
+        else if (parts[2] == "bend" && t->isInstrument()) { r.value = &t->bend; r.info = bendInfo(); }
         else if (parts[2] == "p" && parts.size() >= 4 && t->isInstrument()) {
             int n = parts[3].toInt();
             const auto& infos = instrumentParams(t->type);

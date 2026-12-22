@@ -1,5 +1,6 @@
 #include "MidiInput.h"
 #include "core/App.h"
+#include "core/Gestures.h"
 #include "core/MidiLinks.h"
 
 #include <QMetaObject>
@@ -71,13 +72,37 @@ void MidiInput::callback(double, std::vector<unsigned char>* msg, void* user) {
     static_cast<MidiInput*>(user)->handle((*msg)[0], (*msg)[1], (*msg)[2]);
 }
 
+void MidiInput::controller(int channel, int number, int value) {
+    auto& a = App::get();
+    if (number == AudioEngine::kModulationWheel && !MidiLinks::instance().uses(channel, number)) a.engine().setLiveModulation(a.selectedTrack(), float(value) / 127.f);
+    else MidiLinks::instance().control(channel, number, value);
+}
+
+void MidiInput::bend(float amount) {
+    auto& a = App::get();
+    const float semitones = amount * float(bendRange());
+    if (Gestures::instance().writing() && a.engine().isPlaying()) {
+        a.engine().setLiveBend(a.selectedTrack(), 0.f);
+        Gestures::instance().set(QStringLiteral("tr/%1/bend").arg(a.selectedTrack()), semitones, false);
+    } else {
+        a.engine().setLiveBend(a.selectedTrack(), semitones);
+    }
+}
+
+int MidiInput::bendRange() const { return std::clamp(QSettings().value("midi/bendRange", 2).toInt(), 1, 12); }
+
 // Runs on the RtMidi thread: playback goes straight to the engine (thread-safe
 // queue); pattern edits are posted to the UI thread.
 void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2) {
     auto& a = App::get();
     const int kind = status & 0xf0;
     if (kind == 0xb0) {     // a knob or a fader
-        QMetaObject::invokeMethod(&a, [channel = status & 0x0f, d1, d2] { MidiLinks::instance().control(channel, d1, d2); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(&a, [channel = status & 0x0f, d1, d2] { MidiInput::instance().controller(channel, d1, d2); }, Qt::QueuedConnection);
+        return;
+    }
+    if (kind == 0xe0) {     // the pitch wheel, 14 bits, 8192 in the middle
+        const int wheel = (int(d2) << 7 | d1) - 8192;
+        QMetaObject::invokeMethod(&a, [wheel] { MidiInput::instance().bend(float(wheel) / (wheel > 0 ? 8191.f : 8192.f)); }, Qt::QueuedConnection);
         return;
     }
     const bool on = kind == 0x90 && d2 > 0;

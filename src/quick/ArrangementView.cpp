@@ -1131,6 +1131,7 @@ void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
         const QString base = QStringLiteral("tr/%1/").arg(trackId);
         add(&m, base + QStringLiteral("vol"));
         add(&m, base + QStringLiteral("pan"));
+        add(&m, base + QStringLiteral("bend"));
         if (t->isInstrument()) {
             auto* inst = m.addMenu(QStringLiteral("Instrument"));
             for (size_t i = 0; i < instrumentParams(t->type).size(); ++i) add(inst, base + QStringLiteral("p/%1").arg(i));

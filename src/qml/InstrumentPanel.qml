@@ -23,6 +23,8 @@ Rectangle {
             Rectangle { implicitWidth: 4; implicitHeight: 18; radius: 2; color: inst.color }
             Text { text: inst.name; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize + 0.5; font.weight: Font.DemiBold }
             ToolLabel { text: inst.subtitle }
+            Knob { Layout.leftMargin: 8; compact: true; visible: inst.exists; paramId: inst.exists ? "tr/" + panel.trackId + "/bend" : ""; label: "Pitch bend" }
+            ToolLabel { visible: inst.exists; text: "Bend" }
             Item { Layout.fillWidth: true }
             PresetPicker {
                 visible: inst.presetKind !== ""

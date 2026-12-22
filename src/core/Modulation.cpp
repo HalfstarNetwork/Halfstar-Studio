@@ -216,7 +216,7 @@ void copyLinks(Project& p, const QString& from, const QString& to) {
 void apply(Project& p, double tick, const Entry& entry) {
     const auto move = [&](bool macros) {
         for (const Lfo& l : p.lfos) {
-            if (!l.on || (macroOf(l.param) >= 0) != macros || l.values.size() < LfoP::Count || entry(l.param) < 0) continue;
+            if (!l.on || p.heldParams.contains(l.param) || (macroOf(l.param) >= 0) != macros || l.values.size() < LfoP::Count || entry(l.param) < 0) continue;
             const ParamRef ref = resolveParam(p, l.param);
             ref.setNorm(std::clamp(ref.norm() + lfoOffset(l, tick), 0.f, 1.f));
         }
@@ -232,7 +232,7 @@ void apply(Project& p, double tick, const Entry& entry) {
         if (!moving) continue;
         for (const auto& t : m.targets) {
             const int i = entry(t.param);
-            if (i < 0 || p.automated[size_t(i)].clip >= 0 || p.automated[size_t(i)].before >= 0) continue;
+            if (i < 0 || p.heldParams.contains(t.param) || p.automated[size_t(i)].clip >= 0 || p.automated[size_t(i)].before >= 0) continue;
             resolveParam(p, t.param).setNorm(targetNorm(t, m.value));
         }
     }
