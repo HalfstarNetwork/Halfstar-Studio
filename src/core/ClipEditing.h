@@ -15,6 +15,12 @@ Ids duplicate(Project& p, const Ids& ids, int by, bool linked);
 void remove(Project& p, const Ids& ids);
 // Moves clips in time and across tracks of the same kind (rows: tracks down). All or nothing.
 void move(Project& p, const std::vector<Clip>& from, int ticks, int rows);
+// Makes a clip play faster or slower so that it lasts length ticks: a sound keeps its pitch, notes and
+// automation come closer or go apart. from: the clip as it was, with its notes. One that is linked to
+// others must have been made unique. right: its end stays where it is. Returns how much longer it is
+double stretch(Project& p, const Clip& from, const Pattern* notes, int length, bool right);
+// What is in a clip moves by some ticks, its edges do not. most: the length of a sound, in ticks
+void slip(Project& p, const Clip& from, int ticks, int most);
 // Start of the first one and end of the last one
 std::pair<int, int> range(const Project& p, const Ids& ids);
 

@@ -1088,6 +1088,31 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     if (!c) return;
     // A clip of the selection takes the others along
     std::set<int> picked = !m_changed && a.selectedClips().count(id) ? a.selectedClips() : std::set<int> { id };
+    // Alt on an edge stretches; Ctrl and Alt together move what is inside. The clip is the only one to change
+    const auto mods = e->modifiers() & (Qt::ControlModifier | Qt::AltModifier);
+    const bool slips = mods == (Qt::ControlModifier | Qt::AltModifier) && c->type != ClipType::Automation;
+    if (!m_changed && !onPoint && !onLine(*c, pt) && ((mods == Qt::AltModifier && (nearLeft || nearRight)) || slips)) {
+        m_origs.clear();
+        m_origNotes.clear();
+        for (const int k : picked) {
+            if (!slips) pr.makeUnique(k);
+            const Clip* one = pr.clip(k);
+            if (!one) continue;
+            m_origs.push_back(*one);
+            const Pattern* notes = one->type == ClipType::Notes ? pr.pattern(one->patternId) : nullptr;
+            m_origNotes.push_back(notes ? *notes : Pattern {});
+        }
+        c = pr.clip(id);
+        m_dragClip = id;
+        m_orig = *c;
+        m_drag = slips ? Drag::Slip : nearRight ? Drag::StretchEnd : Drag::StretchStart;
+        const int track = c->track;
+        g.unlock();
+        a.selectTrack(track);
+        a.selectClips(picked, id);
+        update();
+        return;
+    }
     // Ctrl/Alt + drag: drag linked copies
     if (!m_changed && warpPointAt(*c, pt) < 0 && !onLine(*c, pt) && (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier))) {
         const bool linked = !(e->modifiers() & Qt::ShiftModifier);
@@ -1229,6 +1254,7 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
             if (point || bendAt(*c, pt) >= 0) { setCursor(point ? Qt::PointingHandCursor : Qt::SizeVerCursor); return; }
         }
         if (pt.y() < scrollY + headH()) setCursor(Qt::PointingHandCursor);
+        else if (id >= 0 && (nr || nl) && m_tool != Tool::Scissors && (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) == Qt::AltModifier) setCursor(Qt::SplitHCursor);
         else setCursor(id >= 0 ? (nr || (nl && m_tool != Tool::Scissors) ? Qt::SizeHorCursor : (m_tool == Tool::Scissors ? Qt::IBeamCursor : Qt::OpenHandCursor))
                                : Qt::ArrowCursor);
         return;
@@ -1274,6 +1300,26 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
     } else if (m_drag == Drag::Resize) {
         const int by = snap(m_orig.start + m_orig.length + dt + snapTicks() / 2) - m_orig.start - m_orig.length;
         for (const Clip& o : m_origs) if (Clip* k = a.project().clip(o.id)) k->length = std::max(std::min(o.length, snapTicks()), o.length + by);
+    } else if (m_drag == Drag::StretchEnd || m_drag == Drag::StretchStart) {
+        const bool right = m_drag == Drag::StretchStart;
+        if (std::abs(dt) * pxPerTick < 3 && !m_changed) return;
+        const int edge = snap((right ? m_orig.start : m_orig.start + m_orig.length) + dt + snapTicks() / 2);
+        const int wanted = std::max(std::min(m_orig.length, TICKS_PER_STEP), right ? m_orig.start + m_orig.length - edge : edge - m_orig.start);
+        // All of them by as much
+        double by = 1;
+        for (size_t i = 0; i < m_origs.size(); ++i) {
+            const double k = clips::stretch(a.project(), m_origs[i], m_origs[i].type == ClipType::Notes ? &m_origNotes[i] : nullptr, int(std::lround(double(m_origs[i].length) * wanted / m_orig.length)), right);
+            if (m_origs[i].id == m_dragClip) by = k;
+        }
+        g.unlock();
+        emit a.statusMessage(QStringLiteral("%1 % of its length: %2").arg(int(std::lround(by * 100))).arg(by > 1.001 ? QStringLiteral("slower") : by < 0.999 ? QStringLiteral("faster") : QStringLiteral("as it was")));
+        m_changed = true;
+        update();
+        return;
+    } else if (m_drag == Drag::Slip) {
+        if (std::abs(dt) * pxPerTick < 3 && !m_changed) return;
+        // Notes stay on the grid; a sound is placed by ear
+        for (const Clip& o : m_origs) clips::slip(a.project(), o, o.type == ClipType::Notes ? int(std::lround(double(dt) / TICKS_PER_STEP)) * TICKS_PER_STEP : dt, o.type == ClipType::Audio ? sourceLengthTicks(o) : 0);
     } else if (m_drag == Drag::Trim) {
         // The left edge moves, what is heard stays where it is
         const int by = snap(m_orig.start + dt + snapTicks() / 2) - m_orig.start;
@@ -1328,7 +1374,7 @@ void ArrangementView::canvasRelease(QMouseEvent*) {
     if (m_drag == Drag::Band) update();
     if (m_changed) {
         a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::AutoBend && m_drag != Drag::Loop && m_drag != Drag::Words);
-        a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : m_drag == Drag::Words ? QStringLiteral("Move a line") : QStringLiteral("Arrangement"));
+        a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : m_drag == Drag::Words ? QStringLiteral("Move a line") : m_drag == Drag::StretchEnd || m_drag == Drag::StretchStart ? QStringLiteral("Stretch") : m_drag == Drag::Slip ? QStringLiteral("Move inside the clip") : QStringLiteral("Arrangement"));
     }
     // A click on one clip of several, without moving them: only this one stays selected
     else if (m_drag == Drag::Move && m_origs.size() > 1) a.selectClip(m_dragClip);
