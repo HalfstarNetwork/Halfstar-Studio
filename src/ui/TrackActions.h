@@ -39,6 +39,8 @@ void sampleInstrument(int trackId, bool detailed);   // to an SFZ file, on a new
 namespace mixcheck { struct Finding; }
 bool checkMix(std::vector<mixcheck::Finding>& found);      // with its progress in the status bar
 void roughMix();                             // every fader where such a track usually is (core/RoughMix.h)
+void recordLive(int trackId);                // a new audio track that listens to it, armed
+QString sourceName(const Project& p, const Track& t);    // what an audio track is recorded from in the studio, empty: a microphone
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
 void writePluginNotes(int trackId, int clipId = 0);     // the notes that a plugin plays, on a new track

@@ -427,6 +427,7 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     p.setPen(t.textDim);
     QString what = trackKindLabel(*tr);
     if (const int from = layers::source(a.project(), tr->id)) if (const Track* s = a.project().track(from)) what = QStringLiteral("Notes of %1").arg(s->name);
+    if (const QString from = sourceName(a.project(), *tr); !from.isEmpty()) what = QStringLiteral("Records %1").arg(from);
     if (kind) p.drawText(QRectF(left, nameY + 17, room, 15), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(what, Qt::ElideRight, int(room)));
     // M and S buttons
     const QString labels[] = { QStringLiteral("M"), QStringLiteral("S") };
@@ -1201,7 +1202,7 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
             const Track* t = App::get().project().track(row.track);
             if (const QRectF r = toggleRect(row, -1, scrollX); t && t->kind == TrackKind::Audio && r.adjusted(-1, -4, 1, 4).contains(pt)) {
                 *part = r;
-                return QStringLiteral("Record\nRecords on this track too. Right-click the track to choose its microphone");
+                return QStringLiteral("Record\nRecords on this track too. Right-click the track to choose its microphone, or what the studio plays");
             }
         }
         for (int k = 0; k < 2; ++k)

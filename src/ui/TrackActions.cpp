@@ -660,23 +660,81 @@ void showMachineMenu(int trackId, const QPoint& globalPos) {
     m.exec(globalPos);
 }
 
-// Which microphone, or which input of the sound card, a track is recorded from
-static void addInputActions(QMenu& m, int trackId, int now) {
+// What a track is recorded from: a microphone, an input of the sound card, or what the studio plays itself
+static void addInputActions(QMenu& m, int trackId, int now, int source) {
     auto* menu = m.addMenu(QStringLiteral("Record from"));
-    const auto entry = [&](const QString& label, int input) {
-        auto* act = menu->addAction(label, [trackId, input] {
-            editTrack(trackId, QStringLiteral("Input of the track"), [input](Track& t) { t.input = input; });
+    const auto choice = [&](QMenu* menu, const QString& label, int input, int from) {
+        auto* act = menu->addAction(label, [trackId, input, from] {
+            editTrack(trackId, QStringLiteral("Input of the track"), [input, from](Track& t) { t.input = input; t.source = from; });
             App::get().engine().refreshInputs();
         });
         act->setCheckable(true);
-        act->setChecked(input == now);
+        act->setChecked(from == source && (from || input == now));
     };
+    const auto entry = [&](const QString& label, int input) { choice(menu, label, input, 0); };
     entry(QStringLiteral("The microphone"), 0);
     menu->addSeparator();
     const int count = std::max(App::get().engine().inputCount(), now > 0 ? now : now < 0 ? 1 - now : 0);
     for (int i = 1; i <= count; ++i) entry(QStringLiteral("Input %1").arg(i), i);
     menu->addSeparator();
     for (int i = 1; i < count; i += 2) entry(QStringLiteral("Inputs %1 and %2, in stereo").arg(i).arg(i + 1), -i);
+    menu->addSeparator();
+    choice(menu, QStringLiteral("The song, as it plays"), now, Track::THE_SONG);
+    choice(menu, QStringLiteral("The song, with the effects of the master"), now, Track::THE_MASTER);
+    std::vector<std::pair<int, QString>> others;
+    {
+        auto& p = App::get().project();
+        auto g = p.lock();
+        for (const Track& t : p.tracks) if (t.id != trackId && t.machine.isEmpty()) others.push_back({ t.id, t.name });
+    }
+    if (others.empty()) return;
+    auto* tracks = menu->addMenu(QStringLiteral("A track"));
+    for (const auto& [id, name] : others) choice(tracks, QString(name).replace(QLatin1Char('&'), QStringLiteral("&&")), now, id);
+}
+
+QString sourceName(const Project& p, const Track& t) {
+    if (t.source == Track::THE_SONG || t.source == Track::THE_MASTER) return QStringLiteral("the song");
+    const Track* from = t.source > 0 ? p.track(t.source) : nullptr;
+    return from ? from->name : QString();
+}
+
+// An audio track that listens to this one, ready to be recorded: what is played by hand meanwhile is in it
+void recordLive(int trackId) {
+    auto& a = App::get();
+    auto& e = a.engine();
+    if (e.isRecording() || e.countingIn()) return;
+    int id;
+    QString name;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        const Track* from = p.track(trackId);
+        if (!from) return;
+        name = trackId == MASTER_ID ? QStringLiteral("the song") : from->name;
+        Track n;
+        n.id = p.newId();
+        n.kind = TrackKind::Audio;
+        n.name = p.uniqueTrackName(trackId == MASTER_ID ? QStringLiteral("Song live") : from->name + QStringLiteral(" live"));
+        n.color = from->color;
+        n.volume = roughmix::volumeOf(0);       // sounds as what it was made from
+        n.source = trackId == MASTER_ID ? int(Track::THE_SONG) : trackId;
+        int at = int(p.tracks.size());
+        if (trackId != MASTER_ID) {
+            if (from->output != NO_OUTPUT) n.output = from->output;        // in the same group
+            at = p.trackIndex(trackId) + 1;
+            for (const auto& own : { groups::members(p, trackId), outputs::of(p, trackId) })
+                for (const int t : own) at = std::max(at, p.trackIndex(t) + 1);
+        }
+        id = p.insertTrack(at, n);
+        ++p.structureVersion;
+    }
+    a.notifyChanged(true);
+    a.selectTrack(id);
+    a.commit(QStringLiteral("Record live"));
+    if (e.recordArmed()) e.recordOn(id, true);
+    else e.setRecordArmed(true, id);
+    emit e.transportChanged();
+    emit a.statusMessage(QStringLiteral("Press Play: %1 is recorded as you hear it, with every knob you turn. Stop when you are done.").arg(name));
 }
 
 void showTrackMenu(int trackId, const QPoint& globalPos) {
@@ -684,7 +742,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
     QString name;
     bool sampled = false, outside = false;
     bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false, audio = false, plugin = false;
-    int input = 0;
+    int input = 0, source = 0;
     {
         auto g = a.project().lock();
         const Track* t = a.project().track(trackId);
@@ -697,6 +755,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         plugin = instrument && t->type == InstrumentType::Vst3;
         audio = t->kind == TrackKind::Audio;
         input = t->input;
+        source = t->source;
         outside = !t->machine.isEmpty();
     }
     QMenu m;
@@ -709,7 +768,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         });
     }
 
-    if (audio) addInputActions(m, trackId, input);
+    if (audio) addInputActions(m, trackId, input, source);
     if (!master) addGroupActions(m, trackId);
     if (instrument) fillLayerMenu(*m.addMenu(QStringLiteral("Layers")), trackId);
     if (instrument && Extensions::get().machines) fillMachineMenu(*m.addMenu(QStringLiteral("Played by")), trackId);
@@ -779,6 +838,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         if (frozen) m.addAction(QStringLiteral("Unfreeze"), [trackId] { freeze::thaw(trackId); });
         else if (!bus && !outside) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
         if (!outside) m.addAction(QStringLiteral("Bounce to an audio track"), [trackId] { bounceTrack(trackId); });   // a machine has to be recorded
+        if (!outside) m.addAction(QStringLiteral("Record what it plays, live"), [trackId] { recordLive(trackId); });
         if (plugin) m.addAction(QStringLiteral("Write the notes the plugin plays"), [trackId] { writePluginNotes(trackId); });
         if (sampled) {
             auto* own = m.addMenu(QStringLiteral("Sample this instrument"));
@@ -808,7 +868,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
             a.notifyChanged(true);
             a.commit(QStringLiteral("Delete track"));
         });
-    }
+    } else m.addAction(QStringLiteral("Record the song, live"), [] { recordLive(MASTER_ID); });
     m.exec(globalPos);
 }
 
