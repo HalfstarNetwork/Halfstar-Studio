@@ -915,6 +915,10 @@ void AudioEngine::storePluginStates() {
         if (e.type == EffectType::Vst3) if (auto* p = effectPlugin(e.uid)) e.pluginState = p->saveState();
 }
 
+void AudioEngine::restoreEffectStates(const std::map<int, QByteArray>& states) {
+    for (const auto& [uid, state] : states) if (auto* p = state.isEmpty() ? nullptr : effectPlugin(uid); p && p->saveState() != state) p->loadState(state);
+}
+
 std::vector<AudioEngine::PluginState> AudioEngine::leavingPlugins() {
     std::vector<PluginState> out;
     auto g = m_project.lock();

@@ -6,10 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Outputs of a plugin: the snare, the kick or the hats of a drum machine (VST3 or VST2) each on a track of their own, with its fader, effects and sends. Click *Outputs* above the knobs of the plugin. They are muted, soloed, copied and removed with their instrument
+- Singer: a voice higher or lower with the same singer, or another singer on the same notes, live; two more voices at an interval, a robot, a whisper
+- Resonator: strings, tubes or metal bars that ring with any sound, tuned to a chord in the key of the song
+- Rotary: the turning speaker of an organ, whose horn and drum speed up and slow down each at their own pace
+- Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
+- Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
+- Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- An effect with a key and a scale takes those of the song when it is added, whoever made it
 - The editor of VST instruments is shown in the Instrument window. *Own window* takes it out, and it comes back when that window is closed (*Settings › Editing* to always have a window of its own, as before)
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- Several mixes of a song (*Try another mix*, in the Mixer): keep the one you have, change what you like in a copy, and go from one to the other while the song plays. Volumes, pans, mutes, sends and effects, plugins included
 - Layers: several instruments on the notes of one track (*Layer*, in the instrument tab, or right-click a track › *Layers*). The notes are written once; each layer is a track with its own mix, effects and note effects, and can take its own copy of the notes
 - Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
 - Shimmer: a reverb whose tail climbs, an octave or a fifth at a time

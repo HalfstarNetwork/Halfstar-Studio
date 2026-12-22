@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum Bus",
+    "name": "Phonk smash",
+    "values": {
+        "Weight": 0.5,
+        "Tuned to the kick": 1,
+        "Low note": 33,
+        "Length": 0.7,
+        "Snap": 0.15,
+        "Drive": 0.8,
+        "Crunch": 0.35,
+        "Damp": 20000,
+        "Glue": 0.6,
+        "Output": -2,
+        "Mix": 1
+    }
+}

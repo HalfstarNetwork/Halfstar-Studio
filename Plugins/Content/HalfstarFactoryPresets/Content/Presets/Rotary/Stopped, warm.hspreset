@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rotary",
+    "name": "Stopped, warm",
+    "values": {
+        "Speed": 0,
+        "Slow": 0.8,
+        "Fast": 6.7,
+        "Weight": 0.5,
+        "Drive": 0.45,
+        "Horn": 0.5,
+        "Closeness": 0.6,
+        "Width": 0.8,
+        "Output": 0,
+        "Mix": 1
+    }
+}

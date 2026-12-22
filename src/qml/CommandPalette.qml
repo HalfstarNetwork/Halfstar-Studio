@@ -57,6 +57,8 @@ T.Popup {
         add("Stop", "Transport", Shortcuts.keys.stop, () => Studio.stop())
         add("Loop playback", "Transport", Shortcuts.keys.loop, () => Studio.setLooping(!Studio.looping))
         add("Write automation", "Transport", Shortcuts.keys.write, () => Studio.setWriting(!Studio.writing))
+        add("Try another mix (keeps this one)", "Mixer", "", () => Mixes.add())
+        if (Mixes.list.length > 1) add("Go to the next mix", "Mixer", "", () => Mixes.next())
         add("Metronome", "Transport", Shortcuts.keys.metronome, () => Studio.setMetronome(!Studio.metronome))
         add("Browser", "Window", Shortcuts.keys.browser, () => ws.toggleBrowser())
         for (const v of Plugins.views("tab")) add(v.title, "Window", "", () => ws.showPanel(v.key))

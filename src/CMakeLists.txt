@@ -44,6 +44,7 @@ set(HALFSTAR_SOURCES
     core/Groups.cpp
     core/Layers.cpp
     core/PluginOutputs.cpp
+    core/Mixes.cpp
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp
@@ -104,6 +105,7 @@ set(HALFSTAR_SOURCES
     quick/CrispItem.cpp
     quick/CanvasItem.cpp
     quick/ReferenceController.cpp
+    quick/MixesController.cpp
     quick/SectionController.cpp
     quick/TrackReorder.cpp
     quick/SequencerView.cpp

@@ -12,6 +12,7 @@
 #include "quick/SequencerView.h"
 #include "core/Modulation.h"
 #include "core/Pads.h"
+#include "core/PluginManager.h"
 #include "core/ProjectFiles.h"
 #include "core/ProjectStore.h"
 #include "core/Section.h"
@@ -19,6 +20,7 @@
 #include "core/Sampling.h"
 #include "core/Takes.h"
 #include "core/Warp.h"
+#include "quick/MixesController.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
 #include "ui/TrackActions.h"
@@ -1401,6 +1403,110 @@ int runEngineSelfTest() {
         for (const auto& c : wave) high += c.high > 0.5f;
         b.check(high == 1 && wave[size_t(WaveMeter::COLUMNS / 4)].high == 1, "the wave of each beat is drawn at the same place");
         scope.watch(Scope::NOBODY);
+    }
+    // Several mixes of a song: each keeps its volumes, sends and effects, and nothing is lost on the way
+    {
+        Project& p = b.fresh();
+        const QString tone = b.sound(QStringLiteral("mixes.wav"), 96000, [](int i) { return 0.25f * std::sin(float(i) * 0.05f); });
+        const int voice = b.audioTrack(p, QStringLiteral("Voice"), tone), other = b.audioTrack(p, QStringLiteral("Other"), tone), room = b.bus(p, QStringLiteral("Room"));
+        p.track(other)->muted = true;
+        const auto slot = [&](EffectType type) { EffectSlot e; e.uid = p.newId(); e.type = type; e.params = defaultValues(effectParams(type)); return e; };
+        // One of ours, loaded as if it came from elsewhere: its settings are its own
+        EffectSlot foreign = slot(EffectType::Vst3);
+        foreign.pluginPath = PluginManager::instance().nativeBundle(QStringLiteral("effect:Utility"));
+        foreign.pluginName = QStringLiteral("Utility");
+        EffectSlot follower = slot(EffectType::Compressor);
+        const size_t side = size_t(sidechainParam(EffectType::Compressor));
+        follower.params[side] = float(p.trackNumber(other));
+        p.track(voice)->effects = { foreign };
+        p.track(room)->effects = { follower };
+        MixesController mixes;
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        const auto loud = [&] { return level(b.play(96000), 48000, 96000); };
+        const auto turn = [&](double gain) {
+            auto* plugin = b.app.engine().effectPlugin(foreign.uid);
+            if (!plugin) return;
+            for (const PluginParam& x : plugin->parameters()) if (x.name == QStringLiteral("Gain")) plugin->editLikeWindow(x.id, gain < 0 ? x.info().toNorm(x.value) : gain);
+        };
+        const float first = loud();
+        b.check(mixes.list().isEmpty(), "a song has a single mix");
+        mixes.add();
+        b.check(mixes.list().size() == 2 && mixes.current() == mixes.list()[1].toMap()["id"].toInt() && std::abs(loud() - first) < 1e-3f, "another mix begins as a copy");
+        const int one = mixes.list()[0].toMap()["id"].toInt(), two = mixes.current();
+        const EffectSlot added = slot(EffectType::Chorus);
+        {
+            auto g = p.lock();
+            Track& t = *p.track(voice);
+            t.volume *= 0.5f;       // four times softer: the fader is quadratic
+            t.sends = { { room, 0.7f } };
+            t.effects.push_back(added);
+            modulation::addLfo(p, QStringLiteral("fx/%1/%2/0").arg(voice).arg(added.uid));
+            ++p.structureVersion;
+        }
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        turn(0.0);
+        const float quiet = loud();
+        b.check(quiet < first * 0.2f, "it changes by itself");
+        mixes.go(one);
+        const Track& t = *p.track(voice);
+        b.check(std::abs(loud() - first) < 1e-3f && t.sends.empty(), "the first one is as it was, plugins too");
+        b.check(t.effects.size() == 2 && t.effects[1].uid == added.uid && t.effects[1].bypass && p.lfos.size() == 1, "an effect it did not have is off, and keeps what moves it");
+        mixes.go(two);
+        b.check(std::abs(loud() - quiet) < 1e-3f && t.sends.size() == 1 && !t.effects[1].bypass, "and back");
+        b.app.undo();
+        b.check(p.mix == one && std::abs(loud() - first) < 1e-3f, "undo goes back too, with the settings of the plugins");
+        b.app.redo();
+        b.check(p.mix == two && std::abs(loud() - quiet) < 1e-3f, "and redo");
+        // While the song plays, automation moves the fader: the mix keeps its resting value
+        {
+            auto g = p.lock();
+            Clip c;
+            c.id = p.newId();
+            c.type = ClipType::Automation;
+            c.track = voice;
+            c.start = 0;
+            c.length = TICKS_PER_BAR;
+            c.paramId = QStringLiteral("tr/%1/vol").arg(voice);
+            c.points = { { 0, 0.1f }, { TICKS_PER_BAR, 0.1f } };
+            p.clips.push_back(c);
+        }
+        const float rest = t.volume;
+        b.start();
+        b.listen(24000);
+        mixes.next();
+        b.listen(24000);
+        mixes.next();
+        b.listen(24000);
+        b.app.engine().stop();
+        b.check(p.mix == two && std::abs(t.volume - rest) < 1e-5f, "changed while the song plays, a mix keeps its faders and not what moves them");
+        { auto g = p.lock(); std::erase_if(p.clips, [](const Clip& c) { return c.type == ClipType::Automation; }); }
+        // Tracks that move, come and go
+        {
+            auto g = p.lock();
+            p.moveTrack(other, voice);
+        }
+        b.app.notifyChanged(true);
+        mixes.go(one);
+        b.check(int(p.track(room)->effects[0].params[side]) == p.trackNumber(other), "a sidechain follows its track in every mix");
+        const int late = b.audioTrack(p, QStringLiteral("Late"), tone);
+        p.track(late)->volume = 0.3f;
+        mixes.go(two);
+        b.check(std::abs(p.track(late)->volume - 0.3f) < 1e-5f, "a track that a mix does not know stays as it is");
+        Project read;
+        b.check(read.fromJson(p.toJson()) && read.mixes.size() == 2 && read.mix == two && read.toJson() == p.toJson() && read.nextId > added.uid, "mixes are saved");
+        { auto g = p.lock(); p.removeTrack(room); }
+        b.app.notifyChanged(true);
+        mixes.go(one);
+        mixes.go(two);
+        b.check(p.track(voice)->sends.empty(), "a bus that is gone is gone from every mix");
+        const float volume = p.track(voice)->volume;
+        mixes.remove(one);
+        b.check(mixes.list().isEmpty() && p.mix == 0 && p.track(voice)->volume == volume, "with a single one left, there is nothing to compare");
+        mixes.add();
+        mixes.remove(mixes.current());
+        b.check(mixes.list().isEmpty() && p.track(voice)->volume == volume, "the one being worked on can be deleted");
     }
     // Two sounds with the same name and the same size stay two sounds in the project folder
     {

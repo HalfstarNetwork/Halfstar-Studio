@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Shifter",
+    "name": "Falling into the deep",
+    "values": {
+        "Way": 1,
+        "Shift": 22,
+        "Time": 180,
+        "Feedback": 0.8,
+        "Tone": 5000,
+        "Output": 0,
+        "Mix": 0.55
+    }
+}

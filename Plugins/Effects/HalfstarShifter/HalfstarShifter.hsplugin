@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarShifter",
+    "FriendlyName": "Halfstar Shifter",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Moves every frequency by the same number of hertz: a slow swirl without an end, a note out of tune with itself, a bell, a robot.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "phaser",
+    "Bundle": "Halfstar Shifter.vst3",
+    "MenuGroup": "Space",
+    "Provides": [
+        "effect:Shifter"
+    ]
+}

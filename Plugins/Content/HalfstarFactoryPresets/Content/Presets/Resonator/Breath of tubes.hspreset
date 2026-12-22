@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Resonator",
+    "name": "Breath of tubes",
+    "values": {
+        "Body": 1,
+        "Decay": 1.8,
+        "Brightness": 0.4,
+        "Struck at": 0.4,
+        "Hits only": 0,
+        "Notes": 2,
+        "Step": 1,
+        "Octave": 4,
+        "Glide": 0.04,
+        "Detune": 0.25,
+        "Spread": 0.7,
+        "Output": 0,
+        "Mix": 0.6
+    }
+}

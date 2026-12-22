@@ -203,6 +203,20 @@ struct Clip {
 // Start of a song section (Intro, Verse, Drop...), shown in the arrangement ruler
 struct Marker { int tick = 0; QString name; };
 
+// What a mix says about one track, or about the master, and the mixes of the song (core/Mixes.h)
+struct MixStrip {
+    int track = 0;
+    float volume = 0.8f, pan = 0.f;
+    bool muted = false;
+    std::vector<Send> sends;
+    std::vector<EffectSlot> effects;
+};
+struct Mix {
+    int id = 0;
+    QString name;
+    std::vector<MixStrip> strips;   // of the one being worked on: as it was when it was last left
+};
+
 // A line of the words of the song. "[Chorus]" names the part that follows, and an empty line leaves
 // a space between two verses
 struct LyricLine {
@@ -270,6 +284,8 @@ struct ProjectData {
     std::vector<Clip> clips;
     std::vector<Marker> markers;    // sorted by tick
     std::vector<LyricLine> lyrics;  // in the order they are written
+    std::vector<Mix> mixes;         // to compare; empty: the only one is what the tracks hold
+    int mix = 0;                    // the one being worked on
     std::array<Macro, MACRO_COUNT> macros;
     std::vector<Lfo> lfos;
     std::vector<MidiLink> midiLinks;

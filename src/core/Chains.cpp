@@ -134,17 +134,19 @@ int apply(Project& p, int track, std::vector<EffectSlot> effects, bool replace) 
 }
 
 void tuneToProject(EffectSlot& e, const Project& p) {
-    if (e.type != EffectType::PitchCorrect || e.params.size() <= PitchP::Scale) return;
-    e.params[PitchP::Key] = float(p.scaleRoot);
-    switch (p.scale) {
-    case ScaleType::Major: e.params[PitchP::Scale] = 1; break;
-    case ScaleType::Minor: e.params[PitchP::Scale] = 2; break;
-    case ScaleType::HarmonicMinor: e.params[PitchP::Scale] = 3; break;
-    case ScaleType::MinorPentatonic: e.params[PitchP::Scale] = 5; break;
-    case ScaleType::Dorian: e.params[PitchP::Scale] = 6; break;
-    case ScaleType::Phrygian: e.params[PitchP::Scale] = 7; break;
-    default: e.params[PitchP::Scale] = 0; break;
+    const auto& infos = effectParams(e.type);
+    int key = -1, scale = -1;
+    for (int i = 0; i < int(std::min(infos.size(), e.params.size())); ++i) {
+        const ParamInfo& info = infos[size_t(i)];
+        if (info.name == QStringLiteral("Key") && info.choices.size() == 12) key = i;
+        if (info.name == QStringLiteral("Scale") && !info.choices.isEmpty()) scale = i;
     }
+    if (key < 0 || scale < 0) return;
+    // No key: every note, where the effect knows how; its own chord otherwise
+    const auto at = infos[size_t(scale)].choices.indexOf(p.scale == ScaleType::None ? QStringLiteral("Chromatic") : scaleName(p.scale));
+    if (at < 0) return;
+    e.params[size_t(key)] = float(p.scaleRoot);
+    e.params[size_t(scale)] = float(at);
 }
 
 } // namespace halfstar::chains
