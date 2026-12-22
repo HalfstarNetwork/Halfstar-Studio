@@ -69,6 +69,14 @@ void draw(QPainter& p, Id id, const QColor& c, double width = 1.5) {
         p.drawRoundedRect(QRectF(10.8, 9, 3, 4.6), 1, 1);
         break;
     }
+    case Id::Takes:     // the best part of each one
+        for (int i = 0; i < 3; ++i) {
+            const double y = 3.5 + 4.5 * i, x = 2 + 4 * i;
+            if (i > 0) p.drawLine(QPointF(2, y), QPointF(x - 1.2, y));
+            if (i < 2) p.drawLine(QPointF(x + 5.2, y), QPointF(14, y));
+            p.drawRoundedRect(QRectF(x, y - 1.4, 4, 2.8), 0.8, 0.8);
+        }
+        break;
     case Id::Crossfade: {
         QPainterPath path;
         path.moveTo(2, 4); path.cubicTo(8, 4, 11, 7, 14, 12.5);
@@ -370,7 +378,8 @@ bool fromName(const QString& name, Id* id) {
                                    "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "deess", "transient", "phaser", "tremolo", "bass", "bell", "strings", "macro", "saw", "score", "lyrics",
                                    "headphones", "mic", "crossfade",
                                    "repeat", "vinyl",
-                                   "amp", "vocoder", "clip", "ride", "drum", "echo", "shimmer", "double", "shift", "room", "rotor", "fork", "trim", "denoise", "dyn-eq", "par-eq", "smooth", "needle", "drawbars", "grains" };
+                                   "amp", "vocoder", "clip", "ride", "drum", "echo", "shimmer", "double", "shift", "room", "rotor", "fork", "trim", "denoise", "dyn-eq", "par-eq", "smooth", "needle", "drawbars", "grains",
+                                   "takes" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
         if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
     return false;

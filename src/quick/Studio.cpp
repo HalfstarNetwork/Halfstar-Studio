@@ -84,7 +84,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this](int clip) {
         int takes = 1;
         { auto g = App::get().project().lock(); if (const Clip* c = App::get().project().clip(clip)) takes = c->takes; }
-        setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: choose the best one under the Arrangement.").arg(takes)
+        setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: drag across the best of each, under the Arrangement.").arg(takes)
             : App::get().engine().recordedTracks() > 1 ? QStringLiteral("%1 tracks recorded.").arg(App::get().engine().recordedTracks()) : QStringLiteral("Recording added to the audio track."));
     });
     connect(&a.engine(), &AudioEngine::outputLost, this, [this](const QString& now) {

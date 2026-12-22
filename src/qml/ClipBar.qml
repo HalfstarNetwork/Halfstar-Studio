@@ -7,6 +7,7 @@ import Halfstar.Core
 Rectangle {
     id: bar
     property var canvas
+    property bool showTakes: true         // one above the other, over this bar
     implicitHeight: 52
     color: Theme.panel
     Rectangle { width: parent.width; height: 1; color: Theme.border }
@@ -72,13 +73,14 @@ Rectangle {
 
         ValueBox { visible: Clips.type === "notes"; label: "Transpose"; tip: "Moves every note, in semitones. 12 = one octave"; value: Clips.transpose; from: -48; to: 48; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("transpose", v, done) }
         HComboBox {
-            visible: Clips.takes > 1
+            visible: Clips.takes > 1 && !bar.showTakes
             implicitWidth: 124
             model: Array.from({ length: Clips.takes }, (_, i) => "Take " + (i + 1) + " / " + Clips.takes)
             currentIndex: Clips.take
             onActivated: (i) => { Clips.take = i; bar.canvas.forceActiveFocus() }
-            tip: "Take\nEach pass of the loop while you recorded. Cut the clip (Shift+S) and choose another take for each part to keep the best of all"
+            tip: "Take\nEach pass of the loop while you recorded"
         }
+        HIconButton { visible: Clips.takes > 1; iconName: "takes"; checkable: true; checked: bar.showTakes; tip: "Takes\nAll of them, one above the other: drag across the best of each"; onClicked: bar.showTakes = checked }
         // In a narrow window, what can also be done on the clip or in the Sound menu makes room
         ValueBox { visible: Clips.type === "audio"; label: "Gain"; tip: "Volume of this clip only"; value: Clips.gain; from: -60; to: 12; step: 0.5; decimals: 1; signed: true; suffix: " dB"; onEdited: (v, done) => Clips.set("gain", v, done) }
         ValueBox { visible: Clips.type === "audio"; label: "Pitch"; tip: "Changes the pitch without changing the length"; value: Clips.pitch; from: -24; to: 24; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("pitch", v, done) }
