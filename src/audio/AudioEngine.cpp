@@ -1452,31 +1452,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         for (int k = 0; k < n; ++k) { dl[k] += L[k]; dr[k] += R[k]; }
     });
 
-    // Metronome and browser preview go straight to the master
-    if (((m_metronome && running && (!m_click.onlyRecording || m_recording)) || countIn) && !m_exporting) {
-        float* dl = m_bus[0][0].data();
-        float* dr = m_bus[0][1].data();
-        // the tracks reach the master after the delay of their plugins: so do the clicks
-        const double late = m_routing.arrival(0) * tps;
-        for (int i = 0; i < n; ++i) {
-            // the count-in has bars of its own, before the start position
-            const double tick = (countIn ? m_click.countIn * m_project.meter.barTicks() - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
-            if (tick >= 0 && std::fmod(tick, double(m_project.meter.beatTicks())) < tps) {
-                // the first beat stands out, and in 6/8 the two others of each group of three step back
-                const bool pulse = std::fmod(tick, double(m_project.meter.pulseTicks())) < tps;
-                m_metroEnv = pulse ? 1.0 : 0.4;
-                m_metroFreq = std::fmod(tick, double(m_project.meter.barTicks())) < tps ? 1600.0 : 1000.0;
-            } else if (m_click.halves && tick >= 0 && std::fmod(tick, m_project.meter.beatTicks() / 2.0) < tps) {
-                m_metroEnv = 0.3;
-                m_metroFreq = 800.0;
-            }
-            if (m_metroEnv > 1e-3) {
-                const float s = clickSample();
-                dl[i] += s; dr[i] += s;
-            }
-        }
-    }
-    if (countIn && (m_countIn -= n) <= 0) { m_countIn = 0; m_recording = true; }
+    // The browser preview goes straight to the master
     if (m_previewLeft > 0 && !m_exporting) {
         const Sample& s = *m_preview;
         const int frames = s.frames(), fade = std::min(frames / 2, int(m_sr * 0.004f));
@@ -1510,6 +1486,31 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (!m_exporting) renderInstrumentPreview(n);
 
     processMixer(n);
+
+    // The metronome is over the song, not in it: neither changed nor measured by the master
+    if (((m_metronome && running && (!m_click.onlyRecording || m_recording)) || countIn) && !m_exporting) {
+        // the song is late by the delay of its plugins: so are the clicks
+        const double late = m_routing.departure(0) * tps;
+        for (int i = 0; i < n; ++i) {
+            // the count-in has bars of its own, before the start position
+            const double tick = (countIn ? m_click.countIn * m_project.meter.barTicks() - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
+            if (tick >= 0 && std::fmod(tick, double(m_project.meter.beatTicks())) < tps) {
+                // the first beat stands out, and in 6/8 the two others of each group of three step back
+                const bool pulse = std::fmod(tick, double(m_project.meter.pulseTicks())) < tps;
+                m_metroEnv = pulse ? 1.0 : 0.4;
+                m_metroFreq = std::fmod(tick, double(m_project.meter.barTicks())) < tps ? 1600.0 : 1000.0;
+            } else if (m_click.halves && tick >= 0 && std::fmod(tick, m_project.meter.beatTicks() / 2.0) < tps) {
+                m_metroEnv = 0.3;
+                m_metroFreq = 800.0;
+            }
+            if (m_metroEnv > 1e-3) {
+                const float s = clickSample();
+                m_outL[m_outPos + i] += s;
+                m_outR[m_outPos + i] += s;
+            }
+        }
+    }
+    if (countIn && (m_countIn -= n) <= 0) { m_countIn = 0; m_recording = true; }
 }
 
 // The notes of this block, for the machine of the track. They leave when the rest of the block is heard

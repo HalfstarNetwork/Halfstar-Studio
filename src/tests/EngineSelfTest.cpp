@@ -1565,6 +1565,16 @@ int runEngineSelfTest() {
         const float quiet = level(b.play(48000), 0, 48000);
         e.setMetronome(false);
         b.check(quiet == 0, "a metronome that waits for a recording");
+        // Over the song, not in it: the master does nothing to it, and its meters do not see it
+        {
+            Project& p = b.fresh();
+            { auto g = p.lock(); p.master.volume = 0; }
+            e.setClick({ 0, 0.5f, false, false, 1 });
+            e.setMetronome(true);
+            const Stereo over = b.play(48000);
+            e.setMetronome(false);
+            b.check(level(over, 0, 400) > 0.1f && e.trackPeak(MASTER_ID, 0) == 0, "the metronome is not part of the mix");
+        }
         e.setClick(usual);
     }
     // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
