@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Clipper",
+    "name": "Before the limiter",
+    "values": {
+        "Drive": 2,
+        "Ceiling": -0.5,
+        "Softness": 0.3,
+        "Mix": 1,
+        "Cut only": 0
+    }
+}

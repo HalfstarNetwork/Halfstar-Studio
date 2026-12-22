@@ -429,6 +429,8 @@ private:
     struct SlotGain {
         static constexpr int SENDS = 8;
         float l = -1.f, r = -1.f, out = -1.f;   // negative: nothing played yet, no slide
+        int outWait = -1;                       // samples, as below: from one delay to the next without a click
+        std::array<int, SENDS> waits { -1, -1, -1, -1, -1, -1, -1, -1 };
         std::array<float, SENDS> sends {};
         std::array<int, SENDS> targets {};
     };
@@ -437,14 +439,17 @@ private:
     // Plugin delay compensation: the last samples of each slot, read later by what they feed
     static constexpr int HISTORY = 1 << 15;
     Routing m_routing;
-    std::vector<std::array<std::vector<float>, 2>> m_history;  // empty while no plugin adds latency
+    using History = std::array<std::vector<float>, 2>;
+    std::vector<History> m_history;                            // empty while nothing is late
+    std::map<int, History> m_taps;                             // track id -> before its fader, for the sends taken there
     std::vector<int> m_slotTracks;                             // track of each slot
     unsigned m_historyAt = 0;
     void updateRouting(int slotCount);
     void followTracks();
     InstrumentRT* instrumentOf(const Track& t) const;
     EffectRT* effectOf(const EffectSlot& e) const;
-    void readDelayed(int slot, int delay, int n, float* L, float* R) const;
+    void readDelayed(const History& h, int delay, int n, float* L, float* R) const;
+    void remember(History& h, const float* L, const float* R, int n) const;
     int recordingDelay() const;     // samples between what is played and what the microphone sends back
     std::vector<float> m_tmpL, m_tmpR;
     float* m_outL = nullptr;

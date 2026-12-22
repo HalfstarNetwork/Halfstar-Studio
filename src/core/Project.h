@@ -90,10 +90,11 @@ struct NoteSlot {
     std::vector<float> params;
 };
 
-// Post-fader send to a bus track (e.g. a shared reverb)
+// Send to a bus track (e.g. a shared reverb)
 struct Send {
     int target = 0;         // bus track id
     float level = 0.5f;
+    bool pre = false;       // taken before the fader and the pan: the fader down, the reverb is still heard
 };
 
 enum class TrackKind { Instrument = 0, Audio = 1, Bus = 2 };
@@ -118,6 +119,8 @@ struct Track {
     float volume = 0.8f;            // 0..1 (quadratic fader curve)
     float pan = 0.f;                // -1..1
     float bend = 0.f;               // instruments: pitch bend, in semitones
+    float delay = 0.f;              // milliseconds after the others, below 0: before them
+    static constexpr float MAX_DELAY = 100.f;
     bool muted = false;
     bool solo = false;
     int output = MASTER_ID;         // master, a bus track id or NO_OUTPUT

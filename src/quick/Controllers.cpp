@@ -274,6 +274,7 @@ void MixerController::rebuild() {
     m_sends.clear();
     m_sendTargets.clear();
     m_outputIndex = 0;
+    m_delay = 0;
     bool currentFound = false;
     {
         auto g = a.project().lock();
@@ -312,7 +313,8 @@ void MixerController::rebuild() {
                 m_outputs << QVariantMap{ { "id", NO_OUTPUT }, { "name", QStringLiteral("Nowhere (sidechain only)") } };
                 for (auto& s : t->sends)
                     m_sends << QVariantMap{ { "target", s.target }, { "name", names.value(s.target, QString::number(s.target)) },
-                                            { "param", QStringLiteral("tr/%1/send/%2").arg(track).arg(s.target) } };
+                                            { "param", QStringLiteral("tr/%1/send/%2").arg(track).arg(s.target) }, { "pre", s.pre } };
+                m_delay = double(t->delay);
             }
         }
     }
@@ -705,6 +707,32 @@ void MixerController::removeSend(int busId) {
     { auto g = a.project().lock(); a.project().removeSend(a.selectedTrack(), busId); }
     a.notifyChanged(false);
     a.commit(QStringLiteral("Remove send"));
+}
+
+void MixerController::setSendBeforeFader(int busId, bool on) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        if (Track* t = a.project().track(a.selectedTrack())) for (Send& s : t->sends) if (s.target == busId) s.pre = on;
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(on ? QStringLiteral("Send before the fader") : QStringLiteral("Send after the fader"));
+}
+
+void MixerController::setDelay(double ms, bool done) {
+    auto& a = App::get();
+    bool first = false;     // the engine then has to keep the last moments of the tracks
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(a.selectedTrack());
+        if (!t || a.selectedTrack() == MASTER_ID) return;
+        first = t->delay == 0.f;
+        t->delay = std::clamp(float(ms), -Track::MAX_DELAY, Track::MAX_DELAY);
+        if (first) ++a.project().structureVersion;
+    }
+    a.notifyChanged(first);
+    if (done) a.commit(QStringLiteral("Delay of a track"));
 }
 
 } // namespace halfstar
