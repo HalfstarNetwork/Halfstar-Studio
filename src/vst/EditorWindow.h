@@ -11,6 +11,8 @@ public:
 
     bool open();                        // in its own window; false: it has nothing to show
     bool openIn(QWidget* place);        // at the top left of place
+    // As large as it can be in this room, with its own proportions. Does nothing for a plugin that has one size
+    void fill(QSize room) { if (isInside() && room.width() > 50 && room.height() > 50) grow(room); }
     void closeEditor();                 // the plugin forgets it. Always called before the plugin goes
     bool isOpen() const { return m_open; }
     bool isInside() const { return m_open && parentWidget(); }
@@ -20,6 +22,7 @@ protected:
     virtual bool attach() = 0;
     virtual void detach() = 0;
     virtual void fitToPlugin() = 0;
+    virtual void grow(QSize room) { (void)room; }
     void closeEvent(QCloseEvent* e) override;
 
 private:
