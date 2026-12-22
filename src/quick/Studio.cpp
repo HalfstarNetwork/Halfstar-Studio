@@ -518,6 +518,7 @@ QVariantList Studio::versions() const {
 bool Studio::hasProjectFile() const { return !App::get().projectPath().isEmpty(); }
 
 void Studio::restoreVersion(const QString& version) {
+    if (!maybeSave()) return;
     QString err;
     const QString path = App::get().projectPath();
     if (!App::get().openProject(path, &err, version)) QMessageBox::warning(dialogParent(), QStringLiteral("Versions"), err);
