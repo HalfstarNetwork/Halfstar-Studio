@@ -187,12 +187,13 @@ protected:
                 if (!v.env.active() || f >= z.frames - 2) { v.zone = nullptr; v.env.kill(); break; }
                 const float t = float(v.pos - f);
                 float s[2];
-                for (int c = 0; c < 2; ++c) {
+                for (int c = 0; c < std::min(2, z.channels); ++c) {
                     // 4-point Hermite interpolation
                     const float a = z.at(std::max(0, f - 1), c), b = z.at(f, c), d = z.at(f + 1, c), e = z.at(f + 2, c);
                     const float c1 = 0.5f * (d - a), c2 = a - 2.5f * b + 2.f * d - 0.5f * e, c3 = 0.5f * (e - a) + 1.5f * (b - d);
                     s[c] = v.filter[c].process(((c3 * t + c2) * t + c1) * t + b);
                 }
+                if (z.channels == 1) s[1] = s[0];
                 const float mid = 0.5f * (s[0] + s[1]), side = 0.5f * (s[0] - s[1]) * width;
                 L[i] += (mid + side) * env * gl;
                 R[i] += (mid - side) * env * gr;
