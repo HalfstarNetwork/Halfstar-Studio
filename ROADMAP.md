@@ -435,6 +435,13 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 27 — What you play is written
+
+- [x] Record on an instrument, whatever it is played with; each pass over a loop is a step of its own for Undo
+- [x] Tidied up to a grid, triplets too, halfway, or as it was played; without the delay of the sound card
+- [x] Only the loop section again, for notes too
+- [ ] Tried with a real keyboard and a real sound card
+
 ## Chapter 26 — Several tracks at once
 
 - [x] Picked with Ctrl or Shift in the three views; faders, pans, mutes and solos that move together

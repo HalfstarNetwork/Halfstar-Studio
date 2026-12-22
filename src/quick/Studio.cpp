@@ -81,6 +81,15 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a, &App::historyChanged, this, &Studio::historyChanged);
     connect(&a, &App::statusMessage, this, [this](const QString& m) { setStatus(m, 8000); });
     connect(&a.engine(), &AudioEngine::transportChanged, this, &Studio::transportChanged);
+    connect(&a.engine(), &AudioEngine::transportChanged, this, [this] { m_notes.follow(); });
+    connect(&UiClock::instance(), &UiClock::tick, this, [this] { m_notes.follow(); });
+    // Another track is chosen before Play: it is the one to record
+    connect(&a, &App::trackSelected, this, [this](int id) {
+        auto& e = App::get().engine();
+        if (!e.recordArmed() || e.isPlaying() || e.recordedTracks() > 1 || e.isRecordedOn(id)) return;
+        const auto kind = [&] { auto g = App::get().project().lock(); const Track* t = App::get().project().track(id); return !t || id == MASTER_ID ? TrackKind::Bus : t->kind; }();
+        if (kind != TrackKind::Bus) armFor(id);
+    });
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this](int clip) {
         int takes = 1;
         QString from;
@@ -244,22 +253,43 @@ void Studio::stop() {
 }
 void Studio::setRecordArmed(bool on) {
     auto& a = App::get();
-    int track = 0;
-    if (on) {
-        auto g = a.project().lock();
-        const Track* t = a.project().track(a.selectedTrack());
-        if (t && t->kind == TrackKind::Audio) track = t->id;
-        else for (auto& o : a.project().tracks) if (o.kind == TrackKind::Audio) { track = o.id; break; }
-    }
+    if (on) { armFor(a.selectedTrack()); return; }
     // Tracks that were recorded together are again, when one of them is chosen
-    if (!on && a.engine().recordedTracks() > 0) m_recordedTogether = a.engine().recordTracks();
-    a.engine().setRecordArmed(on, track);
-    if (on && std::find(m_recordedTogether.begin(), m_recordedTogether.end(), track) != m_recordedTogether.end())
-        for (const int id : m_recordedTogether) if (id != track) a.engine().recordOn(id, true);
-    if (on) setStatus(a.engine().canRecord() ? QStringLiteral("Recording armed: press Play to record on the audio track.")
-                                            : QStringLiteral("No microphone found."));
+    if (a.engine().recordedTracks() > 0) m_recordedTogether = a.engine().recordTracks();
+    a.engine().setRecordArmed(false, 0);
     emit transportChanged();
 }
+
+void Studio::recordVoice() { armFor(0); }
+
+// An instrument: what is played on it. An audio track: its input. Anything else: the first audio track
+void Studio::armFor(int id) {
+    auto& a = App::get();
+    int track = 0;
+    QString instrument;
+    {
+        auto g = a.project().lock();
+        const Track* t = id == MASTER_ID ? nullptr : a.project().track(id);
+        if (t && t->kind == TrackKind::Audio) track = t->id;
+        else if (t && t->isInstrument()) { track = t->id; instrument = t->name; }
+        else for (auto& o : a.project().tracks) if (o.kind == TrackKind::Audio) { track = o.id; break; }
+    }
+    a.engine().setRecordArmed(true, track);
+    if (std::find(m_recordedTogether.begin(), m_recordedTogether.end(), track) != m_recordedTogether.end())
+        for (const int other : m_recordedTogether) if (other != track) a.engine().recordOn(other, true);
+    setStatus(!instrument.isEmpty() ? QStringLiteral("Press Play: what you play on “%1” is written down. For your voice, select an audio track.").arg(instrument)
+              : a.engine().canRecord() ? QStringLiteral("Recording armed: press Play to record on the audio track.") : QStringLiteral("No microphone found."));
+    emit transportChanged();
+}
+
+bool Studio::recordsNotes() const { return App::get().engine().recordArmed() && App::get().engine().recordsNotes(); }
+int Studio::noteGrid() const { return NoteRecorder::timing().grid; }
+bool Studio::noteHalfway() const { return NoteRecorder::timing().halfway; }
+void Studio::setNoteTiming(int grid, bool halfway) {
+    NoteRecorder::setTiming({ grid, halfway });
+    emit transportChanged();
+}
+
 void Studio::setLooping(bool on) {
     auto& a = App::get();
     { auto g = a.project().lock(); if (a.project().looping == on) return; a.project().looping = on; }
@@ -819,7 +849,7 @@ bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRe
     { auto g = a.project().lock(); base = (defaultKey(track) / 12) * 12; }
     const int note = std::clamp(base + semi, 0, 127);
     m_heldKeys.insert(semi, { track, note });
-    a.engine().liveNote(track, note, 0.85f, true);
+    a.engine().liveNote(track, note, 0.85f, true, true);
     return true;
 }
 

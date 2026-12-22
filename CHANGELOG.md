@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Record writes what you play on the selected instrument, with a MIDI keyboard, the computer keyboard, the pads or the keys on the screen. Right-click it for the timing of the notes: sixteenths, triplets, halfway to keep your feel, or as you play them
 - Build a song *Like a song…*: choose a finished song that you like; its intro, verses, choruses and bridge are heard, and yours takes the same form, to be corrected before it is written
 - Several tracks at once: Ctrl+click or Shift+click their names, in the Mixer, the Arrangement or the Sequencer. Their faders, pans, mutes and solos then move together, and they are moved, grouped, coloured, frozen, copied and deleted together
 - *Finish the song* (Mixer): the whole song is listened to, and its Master gets an EQ and a limiter set for streaming, for a loud song or for a club. Low and high notes come nearer to what finished songs share, or to the tone of a song you like. It says what it did in plain words, never crushes a song to make it louder, and one undo gives the master back
@@ -200,6 +201,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - A compressor or a pump driven by another track ducked late, by the time that the plugins of this track need, or by a block of the sound card when it was further down or a bus: it is now exact, to the sample
+- Notes played on a MIDI keyboard were only recorded when a box was ticked in the settings, always on sixteenths, late by the delay of the sound card, and lost when the song was stopped before the key went up. Each pass over a loop is now one step for Undo
+- Nothing was selected after the selected track was deleted
 - The metronome no longer goes through the effects of the master, nor counts in the loudness of the song
 - Two recordings made in the same second no longer have the same file
 - Automation and LFOs of faders and effects came too early, up to some hundredths of a second, when a plugin of the track needs time to work

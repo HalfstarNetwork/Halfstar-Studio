@@ -116,7 +116,7 @@ void NotesController::remove(int index) {
 void NotesController::commit(const QString& label) { App::get().commit(label); }
 
 void NotesController::play(int key, bool on, double velocity) {
-    if (const int t = track()) App::get().engine().liveNote(t, std::clamp(key, 0, 127), float(velocity), on);
+    if (const int t = track()) App::get().engine().liveNote(t, std::clamp(key, 0, 127), float(velocity), on, true);
 }
 
 } // namespace halfstar

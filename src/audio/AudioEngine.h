@@ -110,7 +110,15 @@ public:
     void setRecordingsDir(const QString& d) { m_recordingsDir = d; } // empty = default folder
 
     // Live playing (keyboard, clicks in the piano roll)
-    void liveNote(int trackId, int key, float velocity, bool on);
+    // played: by somebody, on a keyboard or on pads. It can be recorded; what an editor lets hear is not
+    void liveNote(int trackId, int key, float velocity, bool on, bool played = false);
+    // What is played while the song is recorded, where it was heard. Ticks of the song; the end goes on
+    // counting when the loop starts again. pass: how many times it did
+    struct PlayedNote { int track = 0, key = 60; float velocity = 0.8f; double start = 0, end = -1; int pass = 0; };
+    std::vector<PlayedNote> takePlayed(bool all);   // those that are over, once. all: the others end now
+    void setNotesRecorded(bool always) { m_notesAlways = always; }      // even when recording is not armed
+    bool recordsNotes() const { return m_notesArmed; }                  // armed for an instrument, not for a microphone
+    bool isPunching() const { return m_punching; }
     void allLiveNotesOff();
     // The wheels of a keyboard, on the track it plays. bend: semitones; modulation: 0..1, a vibrato
     // unless the plugin does something else with it
@@ -430,6 +438,21 @@ private:
     std::vector<std::pair<int, int>> m_liveDown;    // track and key, until the key is let go
     struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
     std::vector<LoggedNote> m_log;
+    // Where the song was when the last sound was asked for, to know what somebody hears now (m_liveMutex)
+    struct {
+        double wall = -1, tick = 0, perSecond = 0;      // seconds; ticks
+        double before = 0;                              // ticks that are still to be counted
+        double loopStart = 0, loopLength = 0;           // 0: no loop
+        double late = 0;                                // seconds to the ears
+        double from = 0;                                // where the song was started
+        int loops = 0;
+    } m_clock;
+    struct Heard { double tick = 0; int loops = 0; bool early = false; };
+    Heard heardNow(double wall) const;
+    void setClock();
+    double m_ahead = 0;                                 // seconds of sound already made in this callback
+    std::vector<PlayedNote> m_played;
+    std::atomic<bool> m_notesAlways { false }, m_notesArmed { false };
     std::atomic<float> m_cpuLoad { 0.f };
     // The tracks are shared between the cores of the processor, when they are worth it
     Workers m_workers;
@@ -504,9 +527,10 @@ private:
     int m_outPos = 0;
 
     // Recording
-    bool m_recordArmed = false;
+    std::atomic<bool> m_recordArmed { false };
     bool m_punching = false;                // the project is locked when it changes
     std::vector<int> m_punchTracks;
+    int m_notesTrack = 0;                   // the instrument that recording was armed for
     std::atomic<bool> m_punchOver { false };
     // What a track hears of the sound card. The list changes under the lock of the project and m_recMutex
     struct Taking {
