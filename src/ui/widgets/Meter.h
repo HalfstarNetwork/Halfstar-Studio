@@ -4,7 +4,7 @@
 
 namespace halfstar {
 
-// Shared UI refresh clock (~30 fps)
+// Shared UI refresh clock (~60 fps, ten times slower while every window is reduced)
 class UiClock : public QObject {
     Q_OBJECT
 public:

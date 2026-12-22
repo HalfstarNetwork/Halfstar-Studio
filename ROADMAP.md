@@ -492,6 +492,13 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [x] Listen to a template before choosing it (`feat/modulation`)
 - [x] Guided tour: a first song in six things to do, that notices when they are done (`feat/modulation`)
 
+## Chapter 3 — Damaged files, and a lighter application
+
+- [x] `--selftest-damage`: thousands of projects, FL Studio, Live, MIDI and MusicXML files, sounds and archives damaged at random, also with the memory sanitizers
+- [x] Nothing is drawn while nothing moves: the window was drawn again 48 times a second
+- [x] Limiter, Compressor, Synth, 808 and Acoustic: the same sound for about half of the processor
+- [x] The clock of the interface slows down while the window is reduced
+
 ## Next
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed
@@ -581,6 +588,7 @@ the clip stay as they were written.
 ## Chapter 4 — Rhythms
 
 - [ ] Euclidean rhythms, flams and drum fills in the Sequencer
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean

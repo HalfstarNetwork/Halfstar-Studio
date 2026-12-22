@@ -70,7 +70,7 @@ bool read(const QString& path, Project& p, QStringList* notes, QString* error) {
     File file;
     if (!load(path, file, error)) return false;
     const QString folder = QFileInfo(path).absolutePath();
-    const auto ticks = [&](double t) { return int(std::lround(t * PPQ / file.ppq)); };
+    const auto ticks = [&](double t) { return toTicks(t * PPQ / file.ppq); };
     const auto tell = [&](const QString& s) { if (notes) *notes << s; };
 
     QVersionNumber version;
@@ -194,7 +194,7 @@ bool read(const QString& path, Project& p, QStringList* notes, QString* error) {
     if (std::none_of(items.begin(), items.end(), [&](const Item& i) { return i.what <= PATTERN_BASE || (patterns.count(i.what - PATTERN_BASE) && !patterns[i.what - PATTERN_BASE].notes.empty()); })) {
         items.clear();
         int at = 0;
-        for (const auto& [id, x] : patterns) if (!x.notes.empty()) { items.push_back({ at, PATTERN_BASE + id, endOf(x), LAST_TRACK, 0, false }); at += endOf(x); }
+        for (const auto& [id, x] : patterns) if (!x.notes.empty()) { items.push_back({ at, PATTERN_BASE + id, endOf(x), LAST_TRACK, 0, false }); at = std::min(MAX_TICKS, at + endOf(x)); }
         if (items.size() > 1) tell(QStringLiteral("The playlist is empty: the patterns are placed one after the other."));
     }
     for (const Item& i : items) if (i.what > PATTERN_BASE) { auto& x = patterns[i.what - PATTERN_BASE]; x.length = std::max({ x.length, i.from + i.length, endOf(x) }); }
@@ -225,7 +225,7 @@ bool read(const QString& path, Project& p, QStringList* notes, QString* error) {
         const Insert mix = inserts.count(c.insert) && c.insert > 0 ? inserts[c.insert] : Insert {};
         const bool shared = sharing[c.insert] > 1;
         t.volume = fader(float(c.level) / FULL * (shared ? 1.f : float(mix.level) / FULL));
-        t.pan = std::clamp(float(c.pan - FULL / 2) / (FULL / 2) + (shared ? 0.f : float(mix.pan) / (FULL / 2)), -1.f, 1.f);
+        t.pan = std::clamp((float(c.pan) - FULL / 2) / (FULL / 2) + (shared ? 0.f : float(mix.pan) / (FULL / 2)), -1.f, 1.f);
         if (!c.sample.isEmpty()) {
             bool factory = false;
             QString sound = soundAt(c.sample, folder, &factory);

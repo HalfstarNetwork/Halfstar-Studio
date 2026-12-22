@@ -104,7 +104,7 @@ std::unique_ptr<Node> parse(const QByteArray& xml) {
 }
 
 // ---------------------------------------------------------------------------
-int ticks(double beats) { return int(std::lround(std::clamp(beats, -1e6, 1e6) * PPQ)); }
+int ticks(double beats) { return toTicks(beats * PPQ); }
 float faderOf(double gain) { return float(std::clamp(std::sqrt(std::max(0.0, gain) / 1.4125), 0.0, 1.0)); }
 
 // What is heard of a clip: moments of its content, one after the other
