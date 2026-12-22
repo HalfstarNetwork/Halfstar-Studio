@@ -166,7 +166,7 @@ Rectangle {
             HIconButton {
                 id: recordButton
                 filled: true; implicitWidth: 36; checkable: true; checked: Studio.recordArmed
-                tip: Shortcuts.withKey("Record", Shortcuts.keys.record) + "\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument. Right-click: record only the loop section again"
+                tip: Shortcuts.withKey("Record", Shortcuts.keys.record) + "\nPress it, then Play: records what you play on the selected instrument, or the microphone on an audio track. Right-click: the timing of the notes, and more"
                 contentItem: Item {
                     Icon { visible: Looks.relief; anchors.centerIn: parent; name: "record"; color: Studio.recordArmed ? Theme.accent : Theme.text }
                     Rectangle { visible: !Looks.relief; anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text }
@@ -177,6 +177,26 @@ Rectangle {
                 MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: recordMenu.popup(recordButton, 0, recordButton.height + 10) }
                 HMenu {
                     id: recordMenu
+                    component TimingChoice: HMenuItem {
+                        property int grid
+                        checkable: true
+                        checked: Studio.noteGrid === grid
+                        onTriggered: Studio.setNoteTiming(grid, Studio.noteHalfway)
+                    }
+                    HMenu {
+                        title: "Timing of the notes"
+                        TimingChoice { text: "As I play them"; grid: 0 }
+                        HMenuSeparator {}
+                        TimingChoice { text: "To sixteenths"; grid: 24 }
+                        TimingChoice { text: "To sixteenth triplets"; grid: 16 }
+                        TimingChoice { text: "To eighths"; grid: 48 }
+                        TimingChoice { text: "To eighth triplets"; grid: 32 }
+                        TimingChoice { text: "To beats"; grid: 96 }
+                        HMenuSeparator {}
+                        HMenuItem { text: "Only halfway (keeps your feel)"; enabled: Studio.noteGrid > 0; checkable: true; checked: Studio.noteHalfway; onTriggered: Studio.setNoteTiming(Studio.noteGrid, !Studio.noteHalfway) }
+                    }
+                    T.Action { text: "Record the microphone"; enabled: !Studio.playing; onTriggered: Studio.recordVoice() }
+                    HMenuSeparator {}
                     T.Action { text: "Record only the loop section"; checkable: true; checked: Studio.punch; onTriggered: Studio.punch = !Studio.punch }
                     HMenuSeparator {}
                     T.Action { text: "Hear 1 bar before"; enabled: Studio.punch; checkable: true; checked: Studio.punchBars === 1; onTriggered: Studio.punchBars = 1 }

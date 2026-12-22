@@ -2,6 +2,8 @@
 // Bridge between the application (App, AudioEngine, project library) and the
 // Qt Quick interface. Registered in QML as the singleton "Studio".
 #include <QColor>
+#include "core/NoteRecorder.h"
+
 #include <QObject>
 #include <QHash>
 #include <QString>
@@ -73,6 +75,9 @@ class Studio : public QObject {
     // { sound, volume, halves, onlyRecording, countIn }, see AudioEngine::Click
     Q_PROPERTY(QVariantMap click READ click NOTIFY transportChanged)
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
+    Q_PROPERTY(bool recordsNotes READ recordsNotes NOTIFY transportChanged)     // what is played on an instrument, not a microphone
+    Q_PROPERTY(int noteGrid READ noteGrid NOTIFY transportChanged)              // ticks, 0: as they are played (core/NoteRecorder.h)
+    Q_PROPERTY(bool noteHalfway READ noteHalfway NOTIFY transportChanged)
     // Only the loop section is recorded, after some bars of the song
     Q_PROPERTY(bool punch READ punch WRITE setPunch NOTIFY transportChanged)
     Q_PROPERTY(int punchBars READ punchBars WRITE setPunchBars NOTIFY transportChanged)
@@ -110,6 +115,9 @@ public:
     QVariantMap click() const;
     Q_INVOKABLE void setClick(const QString& what, const QVariant& value);
     bool recordArmed() const;
+    bool recordsNotes() const;
+    int noteGrid() const;
+    bool noteHalfway() const;
     bool punch() const;
     void setPunch(bool on);
     int punchBars() const;
@@ -147,6 +155,8 @@ public:
     Q_INVOKABLE void clearMutes();
     Q_INVOKABLE void leaveEditor();         // to choose a project: the song is silent meanwhile          // twice: back to the start of the loop
     Q_INVOKABLE void setRecordArmed(bool on);
+    Q_INVOKABLE void recordVoice();     // the microphone, whatever is selected
+    Q_INVOKABLE void setNoteTiming(int grid, bool halfway);
     Q_INVOKABLE void setLooping(bool on);
     Q_INVOKABLE void setMetronome(bool on);
     Q_INVOKABLE void setBpm(double bpm);
@@ -240,6 +250,8 @@ signals:
     void projectOpened();
 
 private:
+    void armFor(int track);
+    NoteRecorder m_notes;
     void setStatus(const QString& s, int ms = 6000);
     bool openFile(const QString& path);
     double m_shownBpm = 0;

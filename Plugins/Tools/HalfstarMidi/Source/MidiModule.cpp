@@ -56,7 +56,7 @@ static void startMidiInput() {
         return QVariantList {
             QVariantMap { { "id", "port" }, { "kind", "choice" }, { "label", QStringLiteral("MIDI keyboard") },
                           { "options", ports }, { "value", cur } },
-            QVariantMap { { "id", "record" }, { "kind", "check" }, { "label", QStringLiteral("Record notes into the clip while playing") },
+            QVariantMap { { "id", "record" }, { "kind", "check" }, { "label", QStringLiteral("Record what I play every time the song plays, without the Record button") },
                           { "value", midi.recording() } },
             QVariantMap { { "id", "bend" }, { "kind", "choice" }, { "label", QStringLiteral("Pitch wheel") },
                           { "options", bendNames() }, { "value", bendNames().value(int(std::find(kBends.begin(), kBends.end(), midi.bendRange()) - kBends.begin())) } },
@@ -69,7 +69,7 @@ static void startMidiInput() {
             QVariantMap { { "id", "tip" }, { "kind", "hint" },
                           { "label", midi.ports().isEmpty()
                                 ? QStringLiteral("No MIDI keyboard detected. Plug it in, then reopen Settings.")
-                                : QStringLiteral("The keyboard plays the selected instrument. Recorded notes snap to the 16th grid and loop with the clip.") } },
+                                : QStringLiteral("The keyboard plays the selected instrument. Press Record, then Play, to write what you play. Right-click Record to choose how the timing is tidied up.") } },
         };
     };
     page.set = [](const QString& id, const QVariant& v) {

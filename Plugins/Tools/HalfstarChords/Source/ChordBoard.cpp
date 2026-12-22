@@ -158,7 +158,7 @@ void ChordBoard::sound(const std::vector<int>& keys, int bass) {
     m_soundingTrack = m_track;
     m_sounding = keys;
     if (bass >= 0) m_sounding.push_back(bass);
-    for (const int k : m_sounding) e.liveNote(m_track, k, 0.72f, true);
+    for (const int k : m_sounding) e.liveNote(m_track, k, 0.72f, true, true);
     m_release.start(900);
 }
 
