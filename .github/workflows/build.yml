@@ -11,7 +11,8 @@ on:
 # A new push replaces the build of the previous one
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  # On main, a run goes to its end: when somebody pushes meanwhile, the next one waits
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   windows:
@@ -81,7 +82,7 @@ jobs:
       - name: Online features and stress self-tests
         shell: pwsh
         run: |
-          foreach ($test in @("--selftest-bugs", "--selftest-engine", "--selftest-editors", "--selftest-notefx", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-lyrics", "--selftest-chords", "--selftest-vst2", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
+          foreach ($test in @("--selftest-bugs", "--selftest-engine", "--selftest-editors", "--selftest-notefx", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-exchange", "--selftest-lyrics", "--selftest-chords", "--selftest-vst2", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
             $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList $test `
                                -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
             $null = $p.Handle       # or the exit code is not known afterwards
@@ -235,6 +236,9 @@ jobs:
 
       - name: Score self-test (staves, MusicXML, the Score editor)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-score
+
+      - name: Exchange self-test (projects of other studios)
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-exchange
 
       - name: Online features self-test (no internet needed)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-online
