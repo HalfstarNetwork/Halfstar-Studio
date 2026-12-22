@@ -40,6 +40,18 @@ int runLyricsSelfTest() {
         check(count("Bésame mucho", other, 5) & count("te quiero", other, 3) && rhymes("corazón", "canción", other), "other languages, as they are written");
         check(guessLanguage(QStringLiteral("I know that you want it all")) == en && guessLanguage(QStringLiteral("Je sais que tu m'aimes, mon amour")) == fr && guessLanguage(QStringLiteral("la vida es un carnaval, hay que vivir cantando")) == other, "the language of the words is recognized");
     }
+    // Words cut to be sung
+    {
+        const auto pieces = [](const char* line, Language l) { QString s; for (const auto& x : cut(QString::fromUtf8(line), l)) s += x.text + (x.goesOn ? QLatin1Char('-') : QLatin1Char(' ')); return s.trimmed(); };
+        check(pieces("City lights, burning quietly tonight!", Language::English) == QStringLiteral("Ci-ty lights, burn-ing qui-et-ly to-night!"), "English words are cut in syllables");
+        check(pieces("Aujourd'hui, l'amour voyage", Language::French) == QString::fromUtf8("Au-jour-d'hui, l'a-mour vo-yage") && pieces("travailler ? oublier", Language::French) == QStringLiteral("tra-vail-ler ? ou-bli-er"), "French words too");
+        check(pieces("rendez-vous  là-bas", Language::French) == QString::fromUtf8("ren-dez-vous là-bas") && cut(QStringLiteral("  - "), Language::English).empty(), "compound words, and signs alone");
+        const QString line = QStringLiteral("Every little window holding something beautiful");
+        QString whole;
+        const auto all = cut(line, Language::English);
+        for (const auto& x : all) whole += x.text + (x.goesOn ? QString() : QStringLiteral(" "));
+        check(whole.trimmed() == line && int(all.size()) == speech.syllables(line, Language::English), "no letter is lost, and there are as many pieces as syllables");
+    }
     // Finding rhymes
     {
         const auto all = [&](const char* word, Language l, int syllables = 0) { return speech.rhymes(QString::fromUtf8(word), l, syllables); };
