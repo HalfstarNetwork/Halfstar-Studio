@@ -145,6 +145,10 @@ struct Track {
     // Audio tracks: the input of the sound card it is recorded from. 0: the first two, as they come,
     // n: input n alone, -n: a pair, inputs n and n + 1
     int input = 0;
+    // What it is recorded from instead of the sound card, live: a track of the song, by its id, or
+    // the song itself, before or after the effects of the master. 0: the sound card
+    int source = 0;
+    static constexpr int THE_SONG = -1, THE_MASTER = -2;
     // A synth or a drum machine outside the computer, that plays the notes instead of the instrument: its
     // MIDI port, and the channel it listens to, 1..16. Empty: none
     QString machine;

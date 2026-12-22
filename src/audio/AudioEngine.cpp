@@ -114,7 +114,7 @@ int AudioEngine::inputCount() const {
 void AudioEngine::inputChanged() {
     if (!m_recordArmed || m_recording) return;
     closeCapture();
-    openCapture();
+    if (needsMicrophone()) openCapture();
 }
 
 bool AudioEngine::start(QString* error) {
@@ -200,7 +200,7 @@ bool AudioEngine::restart(QString* error) {
     if (wasPlaying) stop();
     shutdown();
     const bool ok = start(error);
-    if (m_recordArmed) openCapture();       // the microphone was closed too
+    if (m_recordArmed && needsMicrophone()) openCapture();       // the microphone was closed too
     return ok;
 }
 
@@ -266,9 +266,9 @@ void AudioEngine::play() {
     // Start inside the loop section when looping
     if (!m_liveOn && m_project.looping && (m_position < m_project.loopStart || m_position >= m_project.loopEnd))
         m_position = double(m_project.loopStart);
-    if (m_recordArmed && hasInput()) {
+    if (m_recordArmed && canRecord()) {
         std::lock_guard r(m_recMutex);
-        for (auto& t : m_takings) for (auto* side : { &t->l, &t->r }) { side->clear(); side->reserve(size_t(m_sr * 60)); }
+        for (auto& t : m_takings) for (auto* side : { &t->l, &t->r }) side->clear();
         m_recordStartTick = m_position.load();
         m_recordFrom = m_project.loopStart;
         m_recordTo = std::max(m_project.loopStart + m_project.meter.barTicks(), m_project.loopEnd);
@@ -331,9 +331,20 @@ void AudioEngine::setPosition(double ticks) {
 void AudioEngine::setRecordArmed(bool on, int trackId) {
     m_recordArmed = on;
     if (!m_recording) setTakings(on ? std::vector<int> { trackId } : std::vector<int> {});
-    if (on) openCapture();
+    if (on && needsMicrophone()) openCapture();
     else if (!m_recording) closeCapture();
 }
+
+void AudioEngine::refreshInputs() {
+    if (!m_recordArmed || m_recording) return;
+    const bool needed = needsMicrophone();
+    setTakings(recordTracks());
+    if (needsMicrophone() == needed) return;
+    if (needed) closeCapture(); else openCapture();
+}
+
+bool AudioEngine::needsMicrophone() const { return std::any_of(m_takings.begin(), m_takings.end(), [](const auto& t) { return !t->source; }); }
+bool AudioEngine::canRecord() const { return hasInput() || std::any_of(m_takings.begin(), m_takings.end(), [](const auto& t) { return t->source; }); }
 
 std::vector<int> AudioEngine::recordTracks() const {
     std::vector<int> ids;
@@ -349,8 +360,13 @@ bool AudioEngine::recordOn(int trackId, bool on) {
     if (!m_recordArmed || m_recording || countingIn()) return false;
     auto ids = recordTracks();
     std::erase(ids, trackId);
-    if (on) ids.push_back(trackId);
+    if (on) {
+        std::erase(ids, 0);     // no other one has to be made
+        ids.push_back(trackId);
+    }
+    const bool needed = needsMicrophone();
     setTakings(std::move(ids));
+    if (needsMicrophone() != needed) { if (needed) closeCapture(); else openCapture(); }
     return true;
 }
 
@@ -367,6 +383,7 @@ void AudioEngine::setTakings(std::vector<int> tracks) {
         if (old != m_takings.end()) taking = std::move(*old);
         taking->track = id;
         taking->input = t ? t->input : 0;
+        taking->source = t && t->source != id && (t->source < 0 || m_project.track(t->source)) ? t->source : 0;
         next.push_back(std::move(taking));
         if (old != m_takings.end()) m_takings.erase(old);
     }
@@ -399,12 +416,26 @@ int AudioEngine::recordingDelay() const {
     return int(std::clamp(samples, 0.0, double(m_sr)));
 }
 
+int AudioEngine::lateness(const Taking& taking) const {
+    if (!taking.source) return recordingDelay();
+    auto g = m_project.lock();
+    return taking.source == Track::THE_SONG ? m_routing.arrival(0) : m_routing.departure(taking.source == Track::THE_MASTER ? 0 : std::max(0, slotOf(taking.source)));
+}
+
+bool AudioEngine::isTaping(int trackId) const {
+    return m_taping && std::any_of(m_takings.begin(), m_takings.end(), [&](const auto& t) { return t->source && t->track == trackId; });
+}
+
+void AudioEngine::takeFrom(int source, const float* L, const float* R, int n) {
+    if (m_taping) for (auto& t : m_takings) if (t->source == source) { t->l.write(L, n); t->r.write(R, n); }
+}
+
 void AudioEngine::finishRecording() {
     const QString when = QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss");
     int first = 0;
     for (auto& taking : m_takings) {
         QString name = QStringLiteral("Vocal");
-        if (m_takings.size() > 1) {
+        if (m_takings.size() > 1 || taking->source) {
             auto g = m_project.lock();
             // Tracks may have the same name
             if (const Track* t = m_project.track(taking->track)) name = QStringLiteral("%1 %2").arg(m_project.trackNumber(t->id)).arg(QString(t->name).replace(QRegularExpression(QStringLiteral("[^\\w -]"), QRegularExpression::UseUnicodePropertiesOption), QStringLiteral("_")).left(60));
@@ -421,7 +452,8 @@ int AudioEngine::finishTaking(Taking& taking, const QString& name) {
     std::vector<float> L, R;
     {
         std::lock_guard r(m_recMutex);
-        L.swap(taking.l); R.swap(taking.r);
+        L = taking.l.take();
+        R = taking.r.take();
     }
     TempoMap map;
     { auto g = m_project.lock(); map = m_project.tempoMap(); }
@@ -429,22 +461,32 @@ int AudioEngine::finishTaking(Taking& taking, const QString& name) {
     // its own delay: without them the take falls where it was sung. The clip then starts on a
     // whole tick, to the sample.
     const double startTick = std::ceil(m_recordStartTick - 1e-6);
-    const size_t late = std::min(L.size(), size_t(recordingDelay() + std::lround(std::max(0.0, map.secondsBetween(m_recordStartTick, startTick)) * m_sr)));
-    L.erase(L.begin(), L.begin() + std::ptrdiff_t(late));
-    R.erase(R.begin(), R.begin() + std::ptrdiff_t(late));
+    // A track that is wanted before the others is recorded before them: `late` is then below zero
+    const long late = lateness(taking) + std::lround(std::max(0.0, map.secondsBetween(m_recordStartTick, startTick)) * m_sr);
+    for (auto* side : { &L, &R }) {
+        if (late >= 0) side->erase(side->begin(), side->begin() + std::min<std::ptrdiff_t>(std::ptrdiff_t(side->size()), late));
+        else side->insert(side->begin(), size_t(-late), 0.f);
+    }
     if (L.size() < size_t(m_sr * 0.2f)) return 0;
-    // The microphone was already on: the file begins and ends softly
+    // The microphone was already on: the file begins and ends softly. The studio starts from
+    // silence, and its first kick is kept whole
     for (size_t i = 0, fade = size_t(m_sr * 0.003f); i < fade; ++i) {
         const float g = float(i) / float(fade);
-        for (auto* side : { &L, &R }) { (*side)[i] *= g; (*side)[side->size() - 1 - i] *= g; }
+        for (auto* side : { &L, &R }) {
+            if (!taking.source) (*side)[i] *= g;
+            (*side)[side->size() - 1 - i] *= g;
+        }
     }
     // One microphone on a stereo sound card is heard on one side only: put it in the middle
     const auto power = [](const std::vector<float>& x) { double sum = 0; for (const float v : x) sum += double(v) * v; return sum; };
-    if (const double l = power(L), r = power(R); std::min(l, r) < std::max(l, r) * 1e-5) (l > r ? R : L) = l > r ? L : R;
+    if (const double l = power(L), r = power(R); !taking.source && std::min(l, r) < std::max(l, r) * 1e-5) (l > r ? R : L) = l > r ? L : R;
 
-    const QString path = recordingsDir() + "/" + name;
+    QString path = recordingsDir() + "/" + name;
+    // Two takes in the same second are two files
+    for (int n = 2; QFileInfo::exists(path); ++n) path = QStringLiteral("%1/%2 %3.wav").arg(recordingsDir(), name.chopped(4)).arg(n);
     QString error;
-    if (!SampleCache::writeWav(path, L.data(), R.data(), int(L.size()), int(m_sr), 24, &error)) {
+    // Before the master a song may well be over 0 dB: nothing of it is cut
+    if (!SampleCache::writeWav(path, L.data(), R.data(), int(L.size()), int(m_sr), taking.source ? 32 : 24, &error)) {
         emit recordingFailed(error);
         return 0;
     }
@@ -1150,6 +1192,7 @@ void AudioEngine::captureCallback(const float* in, int frames) {
     float pk = 0;
     std::lock_guard r(m_recMutex);
     for (auto& t : m_takings) {
+        if (t->source) continue;
         int left = t->input > 0 ? t->input - 1 : t->input < 0 ? -t->input - 1 : 0;
         int right = t->input > 0 ? left : left + 1;
         if (left >= channels) left = right = -1;                    // another sound card had it
@@ -1158,8 +1201,9 @@ void AudioEngine::captureCallback(const float* in, int frames) {
         t->live.push(in, frames, channels, left, right);
         if (!recording) continue;
         for (int i = 0; i < frames; ++i) {
-            t->l.push_back(left < 0 ? 0.f : in[i * channels + left]);
-            t->r.push_back(left < 0 ? 0.f : in[i * channels + right]);
+            const float l = left < 0 ? 0.f : in[i * channels + left], r = left < 0 ? 0.f : in[i * channels + right];
+            t->l.write(&l, 1);
+            t->r.write(&r, 1);
         }
     }
     m_inputPeak = std::max(pk, m_inputPeak.load() * 0.9f);
@@ -1317,6 +1361,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     m_idleTick += n * tps;
     const bool countIn = m_playing && m_countIn.load() > 0;
     const bool running = m_playing && !countIn;
+    m_taping = running && m_recording && realtime;
     if (running) {
         // The loop section is at least a bar long: no runaway looping
         const bool loop = m_exporting ? m_exportingLoop : m_project.looping && !m_liveOn && !m_punching;
@@ -1670,7 +1715,7 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
 void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     if (n <= 0) return;
     for (const Clip& c : m_project.clips) {
-        if (c.type != ClipType::Audio || !isPlayed(c)) continue;
+        if (c.type != ClipType::Audio || !isPlayed(c) || isTaping(c.track)) continue;
         const int end = c.start + c.length;
         if (!m_punching || c.start >= m_recordTo || end <= m_recordFrom || std::find(m_punchTracks.begin(), m_punchTracks.end(), c.track) == m_punchTracks.end()) {
             renderAudioClip(c, t0, at, n, tps);
@@ -1952,6 +1997,7 @@ void AudioEngine::processMixer(int n) {
     };
     // The voice of the singer, on its track; on the master when that will be made for the recording
     if (!m_offline && hasInput()) for (auto& t : m_takings) {
+        if (t->source) continue;
         int slot = 0;
         for (int s = 1; s < slotCount; ++s) if (m_project.tracks[size_t(s - 1)].id == t->track) slot = s;
         t->live.pull(m_bus[size_t(slot)][0].data(), m_bus[size_t(slot)][1].data(), n, m_monitoring && m_recordArmed, m_bufferSize, 256, m_sr);
@@ -2088,8 +2134,11 @@ void AudioEngine::processMixer(int n) {
         for (int s = 1; s < slotCount; ++s) if (m_routing.rank(s) == r) send(track(s), s);
     }
 
+    for (int s = 1; s < slotCount && m_taping; ++s) takeFrom(track(s).id, m_slotOut[size_t(s)][0].data(), m_slotOut[size_t(s)][1].data(), n);
+
     // Master
     Track& m = m_project.master;
+    takeFrom(Track::THE_SONG, m_bus[0][0].data(), m_bus[0][1].data(), n);
     runEffects(m, 0);
     float g = m.muted ? 0.f : faderGain(m.volume), pl, pr;
     panGains(m.pan, pl, pr);
@@ -2110,6 +2159,7 @@ void AudioEngine::processMixer(int n) {
         pkL = std::max(pkL, std::abs(l));
         pkR = std::max(pkR, std::abs(r));
     }
+    takeFrom(Track::THE_MASTER, m_outL + m_outPos, m_outR + m_outPos, n);
     m_historyAt += unsigned(n);
     if (ti.playing && !m_exporting) {
         m_loudness.process(m_outL + m_outPos, m_outR + m_outPos, n);
