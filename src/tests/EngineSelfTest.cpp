@@ -2,6 +2,7 @@
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
 #include "core/Masking.h"
+#include "core/MixCheck.h"
 #include "core/RoughMix.h"
 #include "quick/SpectrumAnalyser.h"
 #include "core/App.h"
@@ -1153,6 +1154,54 @@ int runEngineSelfTest() {
         for (const auto& [id, db] : ends[0]) apart = std::max(apart, std::abs(db - ends[1][id]));
         fprintf(stderr, "     %.1f dB apart at the most, the song at %.1f LUFS\n", double(apart), double(after));
         b.check(moved > 3 && ends[0].size() > 3 && apart < 1.5f, "the same mix, wherever the faders were");
+    }
+    // What is wrong in a mix, and the buttons that repair it
+    {
+        using namespace mixcheck;
+        const auto heard = [](int id, const char* name, roughmix::Role role, float pan, const std::function<std::pair<float, float>(int)>& f) {
+            Heard h;
+            h.id = id; h.name = QLatin1String(name); h.role = role; h.pan = pan;
+            h.sound.prepare(48000);
+            std::vector<float> l(48000 * 3), r = l;
+            for (int i = 0; i < int(l.size()); ++i) std::tie(l[size_t(i)], r[size_t(i)]) = f(i);
+            h.sound.process(l.data(), r.data(), int(l.size()));
+            return h;
+        };
+        const auto wave = [](double a, double hz, int i) { return float(a * std::sin(2 * M_PI * hz * i / 48000)); };
+        const auto both = [](float x) { return std::pair(x, x); };
+        const auto kinds = [](const std::vector<Finding>& l) { std::vector<std::pair<int, int>> k; for (const auto& f : l) k.push_back({ int(f.kind), f.track }); return k; };
+        const std::vector<Heard> good {
+            heard(0, "Master", roughmix::Role::Other, 0, [&](int i) { return both(wave(0.4, 200, i)); }),
+            heard(1, "Bass", roughmix::Role::Bass, 0, [&](int i) { return both(wave(0.2, 60, i)); }),
+            heard(2, "Voice", roughmix::Role::Voice, 0, [&](int i) { return both(wave(0.2, 500, i)); }),
+            heard(3, "Keys", roughmix::Role::Keys, 0.5f, [&](int i) { return std::pair(wave(0.05, 700, i), wave(0.2, 700, i)); }) };
+        b.check(look(good, true).empty(), "nothing is said about a mix that is fine");
+        const std::vector<Heard> bad {
+            heard(0, "Master", roughmix::Role::Other, 0, [&](int i) { return both(wave(1.3, 200, i)); }),
+            heard(1, "Bass", roughmix::Role::Bass, 0, [&](int i) { return std::pair(wave(0.2, 60, i), wave(0.2, 60, i + 300)); }),
+            heard(2, "Voice", roughmix::Role::Voice, -0.6f, [&](int i) { return std::pair(wave(0.02, 500, i) + wave(0.03, 45, i), wave(0.01, 500, i) + wave(0.015, 45, i)); }),
+            heard(3, "Keys", roughmix::Role::Keys, 0, [&](int i) { return both(wave(0.3, 700, i)); }),
+            heard(4, "Pad", roughmix::Role::Pad, 0, [&](int) { return both(0.f); }) };
+        using K = std::vector<std::pair<int, int>>;
+        b.check(kinds(look(bad, false)) == K { { Finding::Clips, 0 }, { Finding::TooLoud, 0 }, { Finding::WideLow, 1 }, { Finding::Leans, 2 }, { Finding::Buried, 2 }, { Finding::Rumble, 2 }, { Finding::Unheard, 4 } }, "and all that is wrong is found");
+
+        Project& p = b.fresh();
+        const int voice = b.audioTrack(p, QStringLiteral("Voice"), b.sound(QStringLiteral("small voice.wav"), 4 * 96000, [&](int i) { return wave(0.01, 500, i); }), 4);
+        b.audioTrack(p, QStringLiteral("Keys"), b.sound(QStringLiteral("big keys.wav"), 4 * 96000, [&](int i) { return wave(0.9, 700, i); }), 4);
+        { auto g = p.lock(); p.track(voice)->volume = 0.6f; p.master.effects.clear(); p.master.volume = 1; }
+        b.app.notifyChanged(true);
+        std::vector<Finding> found, left;
+        QString error;
+        const bool ran = run({}, found, &error);
+        const auto has = [](const std::vector<Finding>& l, Finding::Kind k) { return std::any_of(l.begin(), l.end(), [&](const Finding& f) { return f.kind == k; }); };
+        bool repaired = true;
+        for (const Finding& f : found) if (!f.fix.isEmpty()) repaired &= repair(f);
+        b.app.notifyChanged(true);
+        b.check(ran && has(found, Finding::Clips) && has(found, Finding::Buried) && repaired && p.master.effects.size() == 1 && p.track(voice)->volume > 0.7f, "the buttons do what they say");
+        b.check(run({}, left, &error) && !has(left, Finding::Clips), "and the song does not clip any more");
+        b.app.newProject(QStringLiteral("halfstar.trap"));
+        run({}, left, &error);
+        for (const Finding& f : left) fprintf(stderr, "     trap: %s\n", qPrintable(f.title));
     }
     // Punch in and out: a phrase in the middle of a take is sung again
     {
