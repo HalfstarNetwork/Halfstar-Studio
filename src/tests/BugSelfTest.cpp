@@ -3,6 +3,8 @@
 #include "core/Groups.h"
 #include "core/PluginManager.h"
 #include "core/ProjectStore.h"
+#include "quick/GuideController.h"
+#include "quick/Studio.h"
 #include "ui/TrackActions.h"
 
 #include <QCoreApplication>
@@ -11,6 +13,7 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <cmath>
@@ -329,6 +332,52 @@ void projects(Bench& b) {
     }
 }
 
+// The guided tour goes on when things are really done, and only then
+void tour(Bench& b) {
+    const QVariant before = QSettings().value(QStringLiteral("ui/tourDone"));
+    Studio studio;
+    GuideController guide(&studio);
+    const auto wait = [&](int step) { QElapsedTimer clock; clock.start(); while (guide.step() != step && clock.elapsed() < 4000) QCoreApplication::processEvents(QEventLoop::AllEvents, 20); return guide.step() == step; };
+    Project& p = b.fresh();
+    int asked = 0;
+    QObject::connect(&studio, &Studio::newProjectRequested, &studio, [&] { ++asked; });
+    guide.start();
+    b.check(guide.step() == GuideController::Offer && asked == 1 && !guide.ready(), "the tour asks for a template when there is nothing to play with");
+    b.app.newProject(QStringLiteral("halfstar.trap"));
+    b.check(guide.step() == GuideController::Listen && guide.target() == QStringLiteral("play"), "and begins with it");
+    studio.togglePlay();
+    b.check(guide.succeeded() && wait(GuideController::Beat), "it goes on when the song plays");
+    studio.stop();
+    const auto note = [&] { { auto g = p.lock(); Note n; n.key = 61 + int(p.patterns.front().notes.size()) % 12; n.start = 7; p.patterns.front().notes.push_back(n); } b.app.commit(QStringLiteral("Note")); };
+    studio.setCurrentPanel(QStringLiteral("Piano roll"));
+    note();
+    studio.setCurrentPanel(QStringLiteral("Sequencer"));
+    { auto g = p.lock(); p.tracks.front().pan = 0.3f; }
+    b.app.commit(QStringLiteral("Pan"));
+    b.check(!guide.succeeded(), "what is done elsewhere, or is something else, does not count");
+    note();
+    b.check(guide.succeeded() && wait(GuideController::Melody), "a step that is added in the Sequencer does");
+    QString opened;
+    QObject::connect(&studio, &Studio::panelRequested, &studio, [&](const QString& name) { opened = name; });
+    guide.showMe();
+    b.check(opened == QStringLiteral("pianoroll") && !guide.succeeded(), "it shows where, and lets the user do it");
+    studio.setCurrentPanel(QStringLiteral("Piano roll"));
+    note();
+    b.check(guide.succeeded() && wait(GuideController::Longer), "then a note");
+    { auto g = p.lock(); p.duplicateClip(p.clips.front().id, 64 * TICKS_PER_BAR); }
+    b.app.commit(QStringLiteral("Duplicate"));
+    b.check(guide.succeeded() && wait(GuideController::Mix), "then a longer song");
+    { auto g = p.lock(); p.tracks.front().volume *= 0.5f; }
+    b.app.commit(QStringLiteral("Volume"));
+    b.check(guide.succeeded() && wait(GuideController::Export), "then a fader");
+    guide.showMe();
+    b.check(guide.succeeded() && wait(GuideController::End) && QSettings().value(QStringLiteral("ui/tourDone")).toBool(), "it ends with the export, and does not come back by itself");
+    guide.next();
+    b.check(guide.step() == GuideController::Off, "and goes away");
+    if (before.isValid()) QSettings().setValue(QStringLiteral("ui/tourDone"), before);
+    else QSettings().remove(QStringLiteral("ui/tourDone"));
+}
+
 } // namespace
 
 int runBugSelfTest() {
@@ -338,6 +387,7 @@ int runBugSelfTest() {
     soundCard(b);
     plugins(b);
     projects(b);
+    tour(b);
     b.app.newProject(QString());
     b.engine.shutdown();
     fprintf(stderr, b.failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");

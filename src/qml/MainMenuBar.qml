@@ -139,6 +139,7 @@ T.MenuBar {
     }
     HMenu {
         title: "&Help"
+        T.Action { text: "Guided tour: your first song"; onTriggered: Guide.start() }
         T.Action { text: "Getting started and shortcuts"; shortcut: Shortcuts.keys.help; onTriggered: Studio.showGettingStarted() }
         T.Action { text: "Documentation"; onTriggered: Studio.openUrl("https://halfstarnetwork.github.io/Halfstar-Studio/") }
         T.Action { text: "Support Halfstar Studio (GitHub Sponsors)…"; onTriggered: Studio.openUrl("https://github.com/sponsors/oscar-soirey") }
