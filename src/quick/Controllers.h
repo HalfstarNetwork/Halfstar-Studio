@@ -54,7 +54,7 @@ class MixerController : public QObject {
     Q_PROPERTY(bool isMaster READ isMaster NOTIFY changed)
     Q_PROPERTY(bool frozen READ frozen NOTIFY changed)
     Q_PROPERTY(bool bare READ bare WRITE setBare NOTIFY changed)        // the track is heard without its effects
-    Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst, graph, compared, onB }]
+    Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst, graph, compared, onB, part, amount }]
     Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
     Q_PROPERTY(int outputIndex READ outputIndex NOTIFY changed)
@@ -101,6 +101,7 @@ public:
     QVariantList otherTracks() const;
     Q_INVOKABLE void removeEffect(int uid);
     Q_INVOKABLE void setEffectEnabled(int uid, bool on);
+    Q_INVOKABLE void setEffectPart(int uid, int part);      // EffectPart: what it works on
     Q_INVOKABLE void openPluginEditor(int uid);
     Q_INVOKABLE void chooseEffectSound(int uid);            // for effects that take a file
     Q_INVOKABLE void setEffectSound(int uid, const QString& file);      // a path or an address, "": none

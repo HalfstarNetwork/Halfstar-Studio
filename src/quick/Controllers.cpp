@@ -286,6 +286,7 @@ void MixerController::rebuild() {
                                           { "name", e.type == EffectType::Vst3 ? e.pluginName : effectName(e.type) },
                                           { "icon", look.icon }, { "color", look.color },
                                           { "enabled", !e.bypass }, { "trim", double(e.trim) },
+                                          { "part", int(e.part) }, { "amount", double(e.amount) },
                                           { "type", int(e.type) },
                                           { "vst", e.type == EffectType::Vst3 },
                                           { "sound", soundOf(e) },
@@ -656,6 +657,18 @@ void MixerController::setEffectEnabled(int uid, bool on) {
     auto& a = App::get();
     { auto g = a.project().lock(); if (EffectSlot* e = a.project().effect(a.selectedTrack(), uid)) e->bypass = !on; }
     a.commit(on ? QStringLiteral("Enable effect") : QStringLiteral("Bypass effect"));
+}
+
+void MixerController::setEffectPart(int uid, int part) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
+        if (!e || int(e->part) == part) return;
+        e->part = EffectPart(std::clamp(part, 0, int(EffectPart::High)));
+    }
+    a.commit(QStringLiteral("Part of the sound"));
+    emit a.projectChanged();
 }
 
 void MixerController::openPluginEditor(int uid) {
