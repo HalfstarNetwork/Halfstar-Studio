@@ -401,7 +401,7 @@ formats; no code, sound or preset of other software.
 - [x] Files with many plugins inside (shells); 32-bit files say why they cannot be used
 - [x] A plugin that crashes while it is looked at is left out next time; others are only opened once
 - [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
-- [ ] Programs of a VST2 plugin in the list of presets
+- [x] The sounds that a plugin came with (its programs, VST3 too) are chosen in the app, above its knobs
 - [ ] The other outputs of drum machines on tracks of their own (VST3 too)
 
 # Bug hunt — the `fix/bug-hunt` branch

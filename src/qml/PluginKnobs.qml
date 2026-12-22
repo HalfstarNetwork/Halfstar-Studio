@@ -1,4 +1,4 @@
-// The settings of a VST3 plugin that were given a knob in the app, and how to add others
+// The sounds of a plugin from elsewhere, its settings that were given a knob in the app, and how to add others
 import QtQuick
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
@@ -9,6 +9,22 @@ ColumnLayout {
     property alias prefix: settings.prefix
     spacing: 10
     PluginSettings { id: settings }
+
+    RowLayout {
+        visible: settings.programs.length > 1
+        spacing: 4
+        HIconButton { iconName: "left"; tip: "Previous sound"; enabled: settings.program > 0; onClicked: settings.program = settings.program - 1 }
+        HComboBox {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 280
+            tip: "Sounds of the plugin\nThe ones it came with. Its settings are replaced"
+            model: settings.programs
+            currentIndex: settings.program
+            onModelChanged: currentIndex = Qt.binding(() => settings.program)
+            onActivated: (i) => settings.program = i
+        }
+        HIconButton { iconName: "right"; tip: "Next sound"; enabled: settings.program + 1 < settings.programs.length; onClicked: settings.program = settings.program + 1 }
+    }
 
     RowLayout {
         spacing: 8
