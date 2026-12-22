@@ -307,6 +307,9 @@ int selfTest() {
     check(!QFileInfo::exists(dir.filePath(QStringLiteral("launcher.old"))) && text(QStringLiteral("Launcher.exe")) == "new program", "the one before is deleted at the next start");
     file(QStringLiteral("app/launcher/files.txt"), "../outside.txt\tQt.dll\n");
     check(!release::renewLauncher(dir.path(), &error) && !error.isEmpty() && !QFileInfo::exists(dir.filePath(QStringLiteral("../outside.txt"))), "nothing is written outside of its folder");
+    // What all of this rests on
+    const QString self = QCoreApplication::applicationFilePath(), aside = self + QStringLiteral(".moved");
+    check(QFile::rename(self, aside) && !QFileInfo::exists(self) && QFile::rename(aside, self), "a program that runs can be moved");
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     return failures ? 1 : 0;
 }
