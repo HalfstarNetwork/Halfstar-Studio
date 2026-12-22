@@ -33,6 +33,8 @@ void setTime(std::vector<LyricLine>& lines, int line, int tick);
 // ("[Chorus]", the second one on the second Chorus). Parts that are already timed are left alone.
 // Returns how many lines were placed
 int placeOnSections(Project& p);
+// The section of the Arrangement (index of its marker) that a heading is about, -1: none
+int sectionOf(const Project& p, int heading);
 QString textFromSections(const Project& p);             // the headings, to begin with
 
 struct LineInfo {

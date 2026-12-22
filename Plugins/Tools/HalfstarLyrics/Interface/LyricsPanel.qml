@@ -8,13 +8,15 @@ import Halfstar.Lyrics
 Rectangle {
     id: panel
     color: Theme.panel
-    property bool singing: false
+    property int page: 0            // 0 write, 1 sing, 2 the sheet
+    readonly property bool singing: page === 1
+    readonly property bool writing: page === 0
     property bool rhymes: String(Prefs.value("lyrics/rhymes", true)) !== "false"
     function setRhymes(on) { rhymes = on; Prefs.setValue("lyrics/rhymes", on) }
     readonly property bool roomy: width > 900
 
     function time(line) {       // -1: from the first line that has no time
-        singing = true
+        page = 1
         Lyrics.startTiming(line)
         prompter.forceActiveFocus()
     }
@@ -25,12 +27,23 @@ Rectangle {
 
         Toolbar {
             Layout.fillWidth: true
-            FilterChip { implicitHeight: 28; text: "Write"; checked: !panel.singing; onClicked: { Lyrics.stopTiming(); panel.singing = false; editor.focusText() } tip: "Write\nThe words, with the syllables and the rhymes of each line" }
-            FilterChip { implicitHeight: 28; text: "Sing"; checked: panel.singing; onClicked: { panel.singing = true; prompter.forceActiveFocus() } tip: "Sing\nThe words in large letters, that follow the song" }
+            FilterChip { implicitHeight: 28; text: "Write"; checked: panel.writing; onClicked: { Lyrics.stopTiming(); panel.page = 0; editor.focusText() } tip: "Write\nThe words, with the syllables and the rhymes of each line" }
+            FilterChip { implicitHeight: 28; text: "Sing"; checked: panel.singing; onClicked: { panel.page = 1; prompter.forceActiveFocus() } tip: "Sing\nThe words in large letters, that follow the song" }
+            FilterChip { implicitHeight: 28; text: "Sheet"; checked: panel.page === 2; onClicked: { Lyrics.stopTiming(); Lyrics.finish(); panel.page = 2 } tip: "Sheet\nThe words on paper with the chords of the song over them, to print or to play from" }
             Item { implicitWidth: 6 }
+            HCheckBox { visible: panel.page === 2; text: "Chords"; checked: sheet.view.chords; onToggled: sheet.view.chords = checked; tip: "Chords\nFound in what the tracks play, over the words that are timed" }
+            ToolLabel { visible: panel.page === 2 && sheet.view.chords; text: "Capo" }
+            HComboBox {
+                visible: panel.page === 2 && sheet.view.chords
+                implicitWidth: 92
+                model: ["None", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+                currentIndex: sheet.view.capo
+                onActivated: (i) => sheet.view.capo = i
+                tip: "Capo\nFor guitarists: the chords are written as they are played with a capo on this fret"
+            }
 
             HButton {
-                visible: !panel.singing
+                visible: panel.writing
                 text: "Add a part"
                 iconName: "plus"
                 onClicked: parts.popup(this, 0, height + 4)
@@ -41,7 +54,7 @@ Rectangle {
                 }
             }
             HButton {
-                visible: !Lyrics.timing
+                visible: !Lyrics.timing && panel.page !== 2
                 enabled: Lyrics.sung > 0
                 text: "Time the lines"
                 iconName: "clock"
@@ -49,7 +62,7 @@ Rectangle {
                 tip: "Time the lines\nThe song plays: press Enter when each line begins. Lines that have a time already are left alone"
             }
             HButton {
-                visible: Lyrics.hasSections && !Lyrics.timing && panel.roomy
+                visible: Lyrics.hasSections && !Lyrics.timing && panel.roomy && panel.page !== 2
                 enabled: Lyrics.sung > 0
                 text: "Place on the sections"
                 iconName: "song"
@@ -59,7 +72,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
 
             HIconButton {
-                visible: !panel.singing
+                visible: panel.writing
                 iconName: "search"
                 checked: panel.rhymes
                 tip: "Rhymes\nWords that rhyme with the one of the cursor, the most common first"
@@ -73,9 +86,9 @@ Rectangle {
                 onMoved: { prompter.size = value; Prefs.setValue("lyrics/size", value) }
                 tip: "Size of the words"
             }
-            ToolLabel { visible: !panel.singing && panel.roomy; text: "Language" }
+            ToolLabel { visible: panel.writing && panel.roomy; text: "Language" }
             HComboBox {
-                visible: !panel.singing
+                visible: panel.writing
                 implicitWidth: 92
                 model: Lyrics.languages
                 currentIndex: Lyrics.language
@@ -88,18 +101,23 @@ Rectangle {
                 onClicked: files.popup(this, 0, height + 4)
                 HMenu {
                     id: files
-                    HMenuItem { text: "Open… (text, LRC)"; onTriggered: Lyrics.importFile() }
+                    HMenuItem { text: "Open… (text, LRC, ChordPro)"; onTriggered: Lyrics.importFile() }
                     HMenuSeparator {}
                     HMenuItem { text: "Save as text…"; enabled: !Lyrics.empty; onTriggered: Lyrics.exportFile("txt") }
                     HMenuItem { text: "Save as LRC, for players…"; enabled: !Lyrics.empty; onTriggered: Lyrics.exportFile("lrc") }
                     HMenuItem { text: "Save as subtitles (SRT)…"; enabled: !Lyrics.empty; onTriggered: Lyrics.exportFile("srt") }
+                    HMenuSeparator {}
+                    HMenuItem { text: "Save the sheet as PDF…"; enabled: !Lyrics.empty; onTriggered: { panel.page = 2; sheet.view.save("pdf") } }
+                    HMenuItem { text: "Save as ChordPro, with the chords…"; enabled: !Lyrics.empty; onTriggered: { panel.page = 2; sheet.view.save("cho") } }
+                    HMenuSeparator {}
                     HMenuItem { text: "Copy all"; enabled: !Lyrics.empty; onTriggered: Lyrics.copyAll() }
                 }
             }
         }
 
-        LyricsEditor { id: editor; visible: !panel.singing; showRhymes: panel.rhymes; onTimeFrom: (line) => panel.time(line); onRhymesHidden: panel.setRhymes(false); Layout.fillWidth: true; Layout.fillHeight: true }
-        LyricsPrompter { id: prompter; visible: panel.singing; Layout.fillWidth: true; Layout.fillHeight: true; onDone: { panel.singing = false; editor.focusText() } }
+        LyricsEditor { id: editor; visible: panel.writing; showRhymes: panel.rhymes; onTimeFrom: (line) => panel.time(line); onRhymesHidden: panel.setRhymes(false); Layout.fillWidth: true; Layout.fillHeight: true }
+        LyricsSheet { id: sheet; visible: panel.page === 2; Layout.fillWidth: true; Layout.fillHeight: true }
+        LyricsPrompter { id: prompter; visible: panel.singing; Layout.fillWidth: true; Layout.fillHeight: true; onDone: { panel.page = 0; editor.focusText() } }
     }
 
     onVisibleChanged: if (!visible) { Lyrics.stopTiming(); Lyrics.finish() }
