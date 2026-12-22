@@ -84,7 +84,8 @@ class FmInstrument : public kit::InstrumentProcessor {
 public:
     FmInstrument() { m_held.reserve(64); }
     void reset() override {
-        for (auto& v : m_voices) { v.active = false; v.amp.kill(); }
+        for (auto& v : m_voices) v = {};
+        m_age = 0;
         m_held.clear();
         m_wobble = 0;
     }
