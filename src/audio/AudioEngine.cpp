@@ -710,6 +710,9 @@ void AudioEngine::syncRuntime() {
     m_audioClips.clear();
     for (auto& c : clipPreps) if (c.s) m_audioClips[c.id] = c.s;
     m_syncedVersion = m_project.structureVersion;
+    g.unlock();
+    // Every tempo tried left a copy of the loops
+    SampleCache::instance().trim(size_t(1) << 30);
 }
 
 PluginInstance* AudioEngine::trackPlugin(int trackId) {

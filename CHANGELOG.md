@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Smooth: lowers harsh resonances of voices, cymbals and synths, only while they ring
 - Plugin Kit: `dsp::Spectral`, to work on the spectrum of a sound
 - Tighten the timing of a recording (*Sound* menu of an audio clip): its hits go to the grid, fully or halfway. By hand too: double-click the waveform to hold a moment, and drag its triangle
+- Tighten the timing of a recording (*Sound* menu of an audio clip): its hits go to the grid (triplets too), fully or halfway. By hand too: double-click the waveform to hold a moment, and drag its triangle
 - The launcher updates itself, with the version of the application it installs
 - Halfstar Granular: an instrument that turns any sound into a cloud of grains. Freeze a voice into a pad, go through a loop at any speed without changing its pitch, scatter, shimmer; eight presets, and a choir of its own until a sound is dropped on it
 - Plugin Kit: instruments can be given a sound, shown above their knobs
@@ -94,6 +95,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard
 - Community: a plugin updated or removed while it was running could come back in its old version at the next start

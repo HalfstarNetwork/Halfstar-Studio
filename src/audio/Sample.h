@@ -32,6 +32,8 @@ public:
     // The same with a tempo that changes: by[i] = { place in the result, place in the sound }, in seconds
     struct Place { double out, in; };
     SamplePtr warped(const QString& path, const std::vector<Place>& by, float semitones);
+    // Forgets the sounds that nobody uses any more once they take more than this many bytes
+    void trim(size_t bytes = 512u << 20);
     void clear();
     static SamplePtr decodeFile(const QString& path, float targetSr, QString* error = nullptr);
     static bool writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
