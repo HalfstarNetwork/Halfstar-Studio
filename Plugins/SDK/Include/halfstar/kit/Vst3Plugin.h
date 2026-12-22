@@ -35,7 +35,7 @@ struct PluginDefinition {
     std::function<std::unique_ptr<Processor>()> create;
     // Optional: draws one cycle of a wave of the plugin (-1..1, n points) with these parameters, for
     // the editor of Halfstar Studio, or how the sound of an effect dies. Called on the main thread. False: there is no such wave
-    std::function<bool(int which, const float* params, float* out, int n)> picture = {};
+    std::function<bool(int which, const float* params, const Sound& sound, float* out, int n)> picture = {};
 };
 
 // Implemented by each plugin module (see HALFSTAR_PLUGIN_MODULE)

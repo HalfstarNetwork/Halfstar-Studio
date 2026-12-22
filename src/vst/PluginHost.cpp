@@ -19,6 +19,7 @@
 #include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "halfstar/kit/SoundReceiver.h"
 #include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/eventlist.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
@@ -30,6 +31,8 @@
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
+
+namespace halfstar::kit { DEF_CLASS_IID(ISoundReceiver) }
 #endif
 
 namespace halfstar {
@@ -394,6 +397,9 @@ public:
         component->setActive(false);
         component->setActive(true);
         processor->setProcessing(true);
+    }
+    void setSound(const float* left, const float* right, int samples, float sampleRate) override {
+        if (FUnknownPtr<kit::ISoundReceiver> receiver(component); receiver) receiver->setSound(left, right, samples, sampleRate);
     }
     QByteArray saveState() override {
         QByteArray out;
