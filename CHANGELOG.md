@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Rooms: a convolution reverb. Thirteen places (vocal booth, bedroom, studio, club, concert hall, church, plate, spring, reversed, gated…) whose size, walls and distance can be changed; it steps back while the sound plays (Duck); eleven presets; its graph shows how the sound dies
+- Plugin Kit: convolution without latency, a graph for reverbs, and `ctx.offline` for exports
 - Score plugin: write and read music on staves, on sheets of paper. Rests, chords, two voices, ties, triplets, beams, accidentals, keys, drums and dynamics; one track, a piano or the full score; with the mouse, the letters or a MIDI keyboard
 - Scores are saved as PDF, and as MusicXML for MuseScore, Sibelius, Finale or Dorico; MusicXML files open as tracks
 - Plugins can add their own tabs, compiled or made of one QML file (example: `examples/plugins/PadGrid`)
