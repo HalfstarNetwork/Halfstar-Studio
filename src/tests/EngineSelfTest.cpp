@@ -22,6 +22,8 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <QThread>
 #include <array>
 #include <cmath>
@@ -745,6 +747,70 @@ int runEngineSelfTest() {
         ProjectStore::collectSamples(p, b.dir.filePath(QStringLiteral("pads project")));
         b.app.commit(QStringLiteral("saved"));
         b.check(frozen && !p.track(drums)->frozen.isEmpty(), "drum pads stay frozen when the project is saved");
+    }
+    // The cores of the processor share the tracks, and nothing changes in what is heard
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        const auto effect = [&](Track& t, EffectType type) -> EffectSlot& {
+            EffectSlot e;
+            e.uid = p.newId();
+            e.type = type;
+            e.params = defaultValues(effectParams(type));
+            t.effects.push_back(e);
+            return t.effects.back();
+        };
+        const int bus = p.addTrack(TrackKind::Bus, InstrumentType::Synth, QStringLiteral("Group")).id;
+        std::vector<int> ids;
+        for (int i = 0; i < 10; ++i) {
+            const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth %1").arg(i)).id;
+            ids.push_back(id);
+            Track& t = *p.track(id);
+            t.volume = 0.4f;
+            t.pan = float(i) / 5 - 1;
+            if (i % 2) t.output = bus;
+            effect(t, EffectType::EQ);
+            effect(t, EffectType::Reverb);
+            auto& notes = p.pattern(p.addNoteClip(id, 0, 4 * TICKS_PER_BAR).patternId)->notes;
+            for (int k = 0; k < 24; ++k) { Note n; n.start = k * 48 + i; n.length = 60; n.key = 40 + (k * 7 + i * 5) % 40; notes.push_back(n); }
+        }
+        // Sidechains between tracks of the same rank, forwards, backwards and in a chain
+        const size_t side = size_t(sidechainParam(EffectType::Compressor));
+        for (const auto& [reader, read] : std::vector<std::pair<int, int>> { { 1, 0 }, { 2, 1 }, { 3, 7 }, { 7, 8 }, { 5, 5 }, { 9, 2 } }) {
+            EffectSlot& e = effect(*p.track(ids[size_t(reader)]), EffectType::Compressor);
+            e.params[0] = -40;
+            e.params[side] = float(p.trackIndex(ids[size_t(read)]) + 1);
+        }
+        effect(*p.track(bus), EffectType::Compressor).params[side] = float(p.trackIndex(ids[0]) + 1);
+        b.app.notifyChanged(true);
+        const auto render = [&](int cores, double* seconds) {
+            b.app.engine().setCores(cores, true);
+            b.app.engine().prepareOffline(44100);       // everything is loaded again
+            b.app.engine().prepareOffline(RATE);
+            const auto from = std::chrono::steady_clock::now();
+            Stereo out = b.play(4 * 96000);
+            *seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+            return out;
+        };
+        double alone, shared, many;
+        render(1, &alone);      // faders are in place from now on
+        const Stereo one = render(1, &alone), two = render(2, &shared), eight = render(8, &many);
+        b.check(level(one, 0, 96000) > 0.01f && one == two && one == eight, "the same sound with one core and with several, to the last bit");
+        fprintf(stderr, "     8 seconds of 10 tracks: %.0f ms with one core, %.0f with two, %.0f with eight\n", alone * 1000, shared * 1000, many * 1000);
+        b.app.engine().setCores(1);
+        Workers w;
+        std::atomic<int> sum { 0 };
+        bool exact = true;
+        for (int threads : { 3, 0, 5 }) {
+            w.resize(threads);
+            for (int round = 0; round < 20000; ++round) {
+                const int count = round % 37;
+                sum = 0;
+                w.run(count, [&](int i) { sum += i + 1; });
+                exact &= sum == count * (count + 1) / 2;
+            }
+        }
+        b.check(exact, "each part of the work is done once");
     }
     // A track or a clip turned into a recording sounds the same, at the same place
     {
