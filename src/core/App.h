@@ -5,6 +5,7 @@
 #include "audio/AudioEngine.h"
 
 #include <QByteArray>
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <memory>
@@ -119,9 +120,11 @@ private:
     void thawChanged();             // frozen tracks that were edited
     QByteArray snapshot() const;
     void step(const QByteArray& from, const QByteArray& to);
+    void bringPluginsBack();
     struct Edit { QString label; QByteArray before, after; };
     std::vector<Edit> m_history;        // the first one is the project as it was opened
     QByteArray m_base;                  // the project after the last edit, ours or not
+    QHash<int, std::pair<QString, QByteArray>> m_unloaded;  // file and state of the plugins that were removed
     bool m_shared = false;
     int m_undoIndex = -1;
     QString m_path;

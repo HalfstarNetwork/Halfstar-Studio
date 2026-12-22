@@ -19,26 +19,28 @@ Rectangle {
     signal homeClicked()
     signal searchClicked()
 
+    // In a narrow window, what matters least steps back so that the window buttons never leave the
+    // screen: first the menus, behind one button, then these, from the last one
+    readonly property var extras: [signature, account, searchButton, tapButton, levelMeter]
+    readonly property bool listening: Studio.recordArmed && Studio.hasInput
+    readonly property int fitting: {
+        let left = width - 80       // margins, separator and the space between groups
+        for (const item of [logo, menuButton, stopButton, playButton, recordButton, captureButton, positionBox, bpmField, loopButton, metronomeButton, gearButton, minBtn, maxBtn, closeBtn])
+            left -= item.implicitWidth + 4
+        left -= Math.min(projectButton.implicitWidth, 130)
+        if (listening) left -= inputMeter.implicitWidth + monitorButton.implicitWidth + 14
+        if (left < 0) return -1
+        let n = 0
+        for (const item of extras) { left -= item.implicitWidth + 8; if (left < 0) return n; ++n }
+        return left >= menus.implicitWidth - menuButton.implicitWidth ? n + 1 : n
+    }
+    readonly property bool compact: fitting <= extras.length
+    property bool menusOpen: false      // the menus, shown in place of the transport
+    onCompactChanged: if (!compact) menusOpen = false
+
     height: 46
     color: Theme.window
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
-
-    // In a narrow window, what can be found elsewhere leaves first: the buttons of the window always stay.
-    // spare: what is left once the essential has its place (an item that is hidden keeps its implicitWidth)
-    readonly property real spare: width - (logo.implicitWidth + menus.implicitWidth + 108 + 3 * 40 + 118 + bpmField.implicitWidth + 46 + 3 * 36 + minBtn.implicitWidth * 3 + 95 + (microphone ? 124 : 0))
-    readonly property bool microphone: Studio.recordArmed && Studio.hasInput      // its level, and hearing it
-    readonly property bool showPosition: spare >= 0
-    readonly property bool showProject: spare >= -118
-    readonly property bool showInput: microphone && spare >= -226
-    readonly property bool showSearch: spare >= (microphone ? -310 : -226)
-    readonly property bool showMetronome: spare >= 40
-    readonly property bool showMeter: spare >= 44 + meterButton.implicitWidth
-    readonly property bool showCapture: spare >= 84 + meterButton.implicitWidth
-    readonly property bool showTap: spare >= 88 + meterButton.implicitWidth + tapButton.implicitWidth
-    readonly property bool showLevels: spare >= 158 + meterButton.implicitWidth + tapButton.implicitWidth
-    // The name of the project takes what is left
-    readonly property real titleRoom: 60 + Math.max(0, spare - (showLevels ? 170 + meterButton.implicitWidth + tapButton.implicitWidth : showTap ? 100 + meterButton.implicitWidth + tapButton.implicitWidth
-                                                                : showCapture ? 96 + meterButton.implicitWidth : showMeter ? 56 + meterButton.implicitWidth : showMetronome ? 52 : 12))
 
     RowLayout {
         anchors.fill: parent
@@ -55,8 +57,28 @@ Rectangle {
             onClicked: bar.homeClicked()
         }
 
+        HIconButton {
+            id: menuButton
+            visible: bar.compact
+            checkable: true
+            checked: bar.menusOpen
+            tip: "Menu\nFile, Edit, Window, Tools, Plugins and Help"
+            contentItem: Item {
+                Column {
+                    anchors.centerIn: parent
+                    spacing: 3
+                    Repeater { model: 3; Rectangle { width: 14; height: 2; radius: 1; color: Theme.text } }
+                }
+            }
+            onClicked: {
+                bar.menusOpen = !bar.menusOpen
+                if (bar.menusOpen) menus.openFirst()
+            }
+        }
         MainMenuBar {
             id: menus
+            visible: !bar.compact || bar.menusOpen
+            onDone: bar.menusOpen = false
             Layout.alignment: Qt.AlignVCenter
             workspace: bar.workspace
             onHomeRequested: bar.homeClicked()
@@ -68,18 +90,22 @@ Rectangle {
         // Project switcher: name of the open project; click for recent projects
         T.AbstractButton {
             id: projectButton
+            visible: !bar.menusOpen
+            Layout.fillWidth: true
+            Layout.minimumWidth: 60
+            Layout.maximumWidth: implicitWidth
             implicitHeight: 30
-            visible: bar.showProject
-            implicitWidth: projectRow.implicitWidth + 20
+            implicitWidth: Math.ceil(projectName.implicitWidth) + 48
             hoverEnabled: true
             contentItem: Row {
                 id: projectRow
                 spacing: 6
                 leftPadding: 10
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, bar.titleRoom)
+                    id: projectName
+                    width: Math.min(implicitWidth, projectButton.width - 47)
                     elide: Text.ElideRight
+                    anchors.verticalCenter: parent.verticalCenter
                     text: (Studio.projectTitle || "Untitled") + (Studio.modified ? "  •" : "")
                     font.family: Theme.fontFamily
                     font.pointSize: Theme.fontSize
@@ -115,19 +141,22 @@ Rectangle {
 
         // Transport
         RowLayout {
+            visible: !bar.menusOpen
             spacing: 4
-            HIconButton { filled: true; implicitWidth: 36; iconName: "stop"; tip: Shortcuts.withKey("Stop", Shortcuts.keys.stop) + "\nPress twice to go back to the start of the loop"; onClicked: Studio.stop() }
-            HIconButton { filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: Shortcuts.withKey("Play / Pause", Shortcuts.keys.play); onClicked: Studio.togglePlay() }
+            HIconButton { id: stopButton; filled: true; implicitWidth: 36; iconName: "stop"; tip: Shortcuts.withKey("Stop", Shortcuts.keys.stop) + "\nPress twice to go back to the start of the loop"; onClicked: Studio.stop() }
+            HIconButton { id: playButton; filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: Shortcuts.withKey("Play / Pause", Shortcuts.keys.play); onClicked: Studio.togglePlay() }
             HIconButton {
+                id: recordButton
                 filled: true; implicitWidth: 36; checkable: true; checked: Studio.recordArmed
                 tip: Shortcuts.withKey("Record", Shortcuts.keys.record) + "\nPress it, then Play: records the microphone on the selected audio track, or your MIDI keyboard on an instrument"
                 contentItem: Item { Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
-            HIconButton { visible: bar.showCapture; filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
+            HIconButton { id: captureButton; filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
             // While recording is armed: how loud the microphone is, and hearing it
             Rectangle {
-                visible: bar.showInput
+                id: inputMeter
+                visible: bar.listening && bar.fitting >= 0
                 Layout.leftMargin: 6
                 implicitWidth: 74
                 implicitHeight: 6
@@ -140,13 +169,14 @@ Rectangle {
                 Tip { on: overInput.hovered; text: Studio.inputTooLoud ? "Microphone\nToo loud, it will crackle: turn it down on your sound card, or step back" : "Microphone\nThe loudest parts should reach orange, never red" }
             }
             HIconButton {
-                visible: bar.microphone
+                id: monitorButton
+                visible: bar.listening
                 filled: true; implicitWidth: 36; iconName: "headphones"; checkable: true; checked: Studio.monitoring
                 tip: "Hear yourself\nThe microphone goes through the effects of the track. With headphones only: speakers would howl" + (Studio.monitoring ? ". Delay: " + Studio.monitorDelay() : "")
                 onClicked: Studio.monitoring = !Studio.monitoring
             }
             Rectangle {
-                visible: bar.showPosition
+                id: positionBox
                 Layout.leftMargin: 6
                 implicitWidth: 108
                 implicitHeight: 30
@@ -166,8 +196,8 @@ Rectangle {
             }
             BpmField { id: bpmField; Layout.leftMargin: 2 }
             HButton {
-                id: meterButton
-                visible: bar.showMeter
+                id: signature
+                visible: bar.fitting >= 1
                 text: Studio.meter
                 flat: true
                 tip: "Time signature\nHow many beats there are in a bar: 4/4 for most songs, 3/4 for a waltz, 6/8 for a ballad that sways"
@@ -188,18 +218,19 @@ Rectangle {
                     }
                 }
             }
-            HButton { id: tapButton; visible: bar.showTap; text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
-            HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
-            HIconButton { visible: bar.showMetronome; filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
-            LevelMeter { visible: bar.showLevels; Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
+            HButton { id: tapButton; visible: bar.fitting >= 4; text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
+            HIconButton { id: loopButton; Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
+            HIconButton { id: metronomeButton; filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
+            LevelMeter { id: levelMeter; visible: bar.fitting >= 5; Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
         }
 
         Item { Layout.fillWidth: true }
 
-        HIconButton { visible: bar.showSearch; iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
-        HIconButton { iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
+        HIconButton { id: searchButton; visible: bar.fitting >= 3; iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
+        HIconButton { id: gearButton; iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
         HIconButton {
             id: account
+            visible: bar.fitting >= 2
             tip: accountMenu.visible ? "" : Account.connected ? Account.name + "\nYour Halfstar account" : "Halfstar account\nSign in to see your name and your picture here. Optional"
             contentItem: Item { AccountPicture { anchors.centerIn: parent; size: 22 } }
             onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()

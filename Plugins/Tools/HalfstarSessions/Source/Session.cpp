@@ -155,7 +155,7 @@ void Session::drop(Peer* p, const QString& tell) {
     link->disconnect(this);
     std::erase_if(m_outgoing, [link](const Outgoing& o) { return o.link == link; });
     for (auto a = m_askers.begin(); a != m_askers.end();) a = a.value() == link ? m_askers.erase(a) : std::next(a);
-    if (!tell.isEmpty()) { link->send({ { "is", "bye" }, { "why", tell } }); link->close(); QTimer::singleShot(3000, link, &QObject::deleteLater); }
+    if (!tell.isEmpty()) { link->finish({ { "is", "bye" }, { "why", tell } }); }
     else { link->drop(); link->deleteLater(); }
     if (gone->id <= 0) return;
     // sounds that were asked from this person: from anybody else who has them

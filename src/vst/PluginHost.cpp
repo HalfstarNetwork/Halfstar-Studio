@@ -6,12 +6,19 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <mutex>
+#include <utility>
 
 #ifdef HALFSTAR_HAS_VST3
 #include <QCloseEvent>
 #include <QGuiApplication>
+#include <QMessageBox>
 #include <QScreen>
+#include <QTimer>
 #include <QWidget>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
@@ -77,32 +84,40 @@ static HostApplication& hostContext() {
     return *host;
 }
 
-// Window hosting a plugin's editor
+// Window hosting a plugin's editor. The editor lives as long as the window is open: many plugins
+// draw nothing any more when the window they are in is hidden, then shown again
 class PluginEditorWindow : public QWidget, public IPlugFrame {
 public:
-    PluginEditorWindow(IPtr<IPlugView> view, const QString& title) : QWidget(nullptr, Qt::Window), m_view(view) {
+    PluginEditorWindow(IPtr<IEditController> controller, const QString& title) : QWidget(nullptr, Qt::Window), m_controller(controller) {
         setWindowTitle(title + QStringLiteral(" — Halfstar Studio"));
         setAttribute(Qt::WA_NativeWindow);
         setAttribute(Qt::WA_DeleteOnClose, false);
-        ViewRect r;
-        if (m_view->getSize(&r) == kResultOk) fit(r);
-        m_view->setFrame(this);
     }
-    ~PluginEditorWindow() override {
-        if (m_attached) m_view->removed();
-        m_view->setFrame(nullptr);
-    }
-    void open() {
-        show();
-        if (!m_attached) {
+    ~PluginEditorWindow() override { closeView(); }
+
+    bool open() {
+        if (!m_view) {
+            m_view = owned(m_controller->createView(ViewType::kEditor));
+            if (!m_view) return false;
+            m_view->setFrame(this);
+            ViewRect r;
+            if (m_view->getSize(&r) == kResultOk) fit(r);
+            show();     // it is attached to a window that is there
 #ifdef _WIN32
             m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeHWND) == kResultOk;
 #else
             m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeX11EmbedWindowID) == kResultOk;
 #endif
+            if (!m_attached) { close(); return false; }
+#ifdef _WIN32
+            // The first picture of the window may come after the one of the plugin
+            QTimer::singleShot(100, this, [this] { if (m_attached) RedrawWindow(reinterpret_cast<HWND>(winId()), nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN); });
+#endif
         }
+        if (isMinimized()) showNormal(); else show();
         raise();
         activateWindow();
+        return true;
     }
     // IPlugFrame
     tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* newSize) override {
@@ -123,6 +138,10 @@ public:
     uint32 PLUGIN_API release() override { return 1; }
 
 protected:
+    void closeEvent(QCloseEvent* e) override {
+        closeView();
+        QWidget::closeEvent(e);
+    }
     void resizeEvent(QResizeEvent* e) override {
         QWidget::resizeEvent(e);
         if (!m_attached) return;
@@ -131,6 +150,12 @@ protected:
     }
 
 private:
+    void closeView() {
+        if (!m_view) return;
+        if (std::exchange(m_attached, false)) m_view->removed();
+        m_view->setFrame(nullptr);
+        m_view = nullptr;
+    }
     // Plugins count in pixels of the screen, Qt in its own units: they differ when Windows scales the display
     qreal scale() const {
 #ifdef __APPLE__
@@ -144,6 +169,7 @@ private:
         if (m_view->canResize() == kResultTrue) { setMinimumSize(0, 0); setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX); resize(size); }
         else setFixedSize(size);
     }
+    IPtr<IEditController> m_controller;
     IPtr<IPlugView> m_view;
     bool m_attached = false;
 };
@@ -328,6 +354,7 @@ public:
         context.sampleRate = m_sr;
         context.tempo = t.bpm;
         context.projectTimeMusic = t.ppqPosition;
+        context.projectTimeSamples = TSamples(std::llround(t.ppqPosition * 60.0 / std::max(1.0, t.bpm) * m_sr));
         const double bar = 4.0 * t.beats / t.unit;
         context.barPositionMusic = std::floor(t.ppqPosition / bar) * bar;
         context.timeSigNumerator = t.beats;
@@ -346,6 +373,9 @@ public:
             if (data.numInputs > 0 && data.inputs[0].numChannels >= 2) {
                 std::copy(L + done, L + done + m, data.inputs[0].channelBuffers32[0]);
                 std::copy(R + done, R + done + m, data.inputs[0].channelBuffers32[1]);
+            } else if (data.numInputs > 0 && data.inputs[0].numChannels == 1) {
+                // A plugin in mono hears the middle
+                for (int i = 0; i < m; ++i) data.inputs[0].channelBuffers32[0][i] = 0.5f * (L[done + i] + R[done + i]);
             }
             if (hasSideBus && data.numInputs > 1 && data.inputs[1].numChannels >= 2) {
                 // Without an external source the plugin hears its own input
@@ -355,7 +385,7 @@ public:
                 std::copy(sr + done, sr + done + m, data.inputs[1].channelBuffers32[1]);
             }
             outChanges.clearQueue();
-            if (processor->process(data) == kResultOk && data.numOutputs > 0) {
+            if (processor->process(data) == kResultOk && data.numOutputs > 0 && data.outputs[0].numChannels > 0) {
                 auto& out = data.outputs[0];
                 float* oL = out.channelBuffers32[0];
                 float* oR = out.numChannels > 1 ? out.channelBuffers32[1] : oL;
@@ -438,12 +468,8 @@ public:
 
     void showEditor() override {
         if (!controller) return;
-        if (!editor) {
-            IPtr<IPlugView> view = owned(controller->createView(ViewType::kEditor));
-            if (!view) return;
-            editor = std::make_unique<PluginEditorWindow>(view, m_name);
-        }
-        editor->open();
+        if (!editor) editor = std::make_unique<PluginEditorWindow>(controller, m_name);
+        if (!editor->open()) QMessageBox::information(nullptr, m_name, QStringLiteral("This plugin has no window of its own, or it could not be opened."));
     }
 };
 

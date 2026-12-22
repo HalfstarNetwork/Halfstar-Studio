@@ -3,6 +3,7 @@
 // shortcuts (Start menu, Desktop) and the "Apps & features" uninstall entry.
 // Everything lives under HKEY_CURRENT_USER: no administrator rights needed.
 #include <QString>
+#include <QStringList>
 
 namespace halfstar::install {
 
@@ -23,7 +24,12 @@ void registerUninstall(const QString& installDir, const QString& version);
 void unregisterUninstall();
 QString installedDir();               // from the registry, empty if not installed
 
-// Removes the install folder once this process has exited (Windows only)
-void scheduleFolderRemoval(const QString& dir);
+// Files of the launcher in the install folder, as the version that is installed lists them
+QStringList launcherFiles(const QString& dir);
+// Removes what was installed, once this process has exited, and the folder when nothing else is in
+// it: somebody may have chosen a folder with other things
+void scheduleRemoval(const QString& dir, const QStringList& launcherFiles);
+// Where to install when this folder was chosen: a folder of its own
+QString ownFolder(const QString& chosen);
 
 } // namespace halfstar::install
