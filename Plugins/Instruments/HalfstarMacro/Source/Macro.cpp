@@ -217,7 +217,7 @@ private:
             v.pitch = v.target + (v.pitch - v.target) * glide;
             plaits::EngineParameters ep;
             ep.trigger = (v.trigger ? plaits::TRIGGER_RISING_EDGE : plaits::TRIGGER_LOW) | (v.held ? plaits::TRIGGER_HIGH : plaits::TRIGGER_LOW);
-            ep.note = v.pitch + p[Octave] * 12.f + tune;
+            ep.note = v.pitch + p[Octave] * 12.f + tune + bend();
             ep.harmonics = std::clamp(p[Harmonics], 0.f, 1.f);
             ep.timbre = std::clamp(p[Timbre] + p[EnvTimbre] * v.modEnv + lfo, 0.f, 1.f);
             ep.morph = std::clamp(p[Morph] + p[EnvMorph] * v.modEnv, 0.f, 1.f);

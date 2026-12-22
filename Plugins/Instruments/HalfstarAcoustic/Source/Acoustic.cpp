@@ -174,6 +174,7 @@ protected:
         const float volume = m_p[Volume] * m_p[Volume] * 1.1f;
         const float width = m_p[Width] * 2.f;
         const double depth = double(m_p[Wow]) * m_p[Wow] * 0.02; // up to about a third of a semitone
+        const double bent = std::pow(2.0, bend() / 12.0);
         const double wowStep = double(m_p[WowRate]) / m_sr;
         for (auto& v : m_voices) {
             if (!v.zone) continue;
@@ -195,7 +196,7 @@ protected:
                 const float mid = 0.5f * (s[0] + s[1]), side = 0.5f * (s[0] - s[1]) * width;
                 L[i] += (mid + side) * env * gl;
                 R[i] += (mid - side) * env * gr;
-                double step = v.step;
+                double step = v.step * bent;
                 if (depth > 0) step *= 1.0 + depth * fastSine(float(m_wow + i * wowStep));
                 v.pos += step;
                 if (looped && v.pos >= z.loopEnd) v.pos -= z.loopEnd - z.loopStart;
