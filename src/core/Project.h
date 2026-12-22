@@ -24,7 +24,7 @@ namespace halfstar {
 
 constexpr int PPQ = 96;                       // ticks per beat (quarter note)
 constexpr int TICKS_PER_STEP = PPQ / 4;       // one step = sixteenth note
-constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar
+constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar: see Project::barTicks() for those of the song
 constexpr int MASTER_ID = 0;                  // id of the master strip
 constexpr int NO_OUTPUT = -2;                 // output of a track that is not heard, and only drives sidechains
 constexpr int MAX_EFFECTS_PER_TRACK = 32;
@@ -187,6 +187,13 @@ public:
     QString notes;
     QDateTime createdAt = QDateTime::currentDateTime();
     double bpm = 120.0;
+    int beats = 4, beatUnit = 4;    // time signature: 3 and 4 for 3/4, 6 and 8 for 6/8
+    int beatTicks() const { return 4 * PPQ / beatUnit; }
+    int barTicks() const { return beats * beatTicks(); }
+    // What is counted together: a quarter note, or three eighths in 6/8, 9/8 and 12/8
+    int pulseTicks() const { return beatUnit == 8 && beats % 3 == 0 ? 3 * beatTicks() : beatTicks(); }
+    // The loop section keeps its number of bars
+    void setSignature(int beatsPerBar, int unit);
     int scaleRoot = 0;
     ScaleType scale = ScaleType::None;
     // Loop section: what the step sequencer shows, and what plays when looping

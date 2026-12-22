@@ -22,7 +22,7 @@ struct SectionClip {
     bool shows(const Note& n) const { return n.start < period && viewOf(n.start) < to; }
 };
 
-inline int length(const Project& p) { return std::max(TICKS_PER_BAR, p.loopEnd - p.loopStart); }
+inline int length(const Project& p) { return std::max(p.barTicks(), p.loopEnd - p.loopStart); }
 
 // Every note clip of a track inside the section, in time order
 std::vector<SectionClip> clips(const Project& p, int track);

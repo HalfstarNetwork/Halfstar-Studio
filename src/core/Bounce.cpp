@@ -98,7 +98,7 @@ static int run(int trackId, int clipId, const std::function<bool(double)>& progr
     if (!end) { if (error) *error = QStringLiteral("Nothing is heard there."); return 0; }
     while (silent(first)) ++first;
     const double samplesPerTick = 60.0 * a.engine().sampleRate() / (a.project().bpm * PPQ);
-    const int bars = clipId ? 0 : int(double(first) / samplesPerTick) / TICKS_PER_BAR * TICKS_PER_BAR;
+    const int bars = clipId ? 0 : int(double(first) / samplesPerTick) / a.project().barTicks() * a.project().barTicks();
     const size_t cut = size_t(std::min<long long>(std::llround(bars * samplesPerTick), (long long)first));
     const QString path = newFile(name);
     if (!SampleCache::writeWav(path, L.data() + cut, R.data() + cut, int(end - cut), int(a.engine().sampleRate()), 32, error)) return 0;

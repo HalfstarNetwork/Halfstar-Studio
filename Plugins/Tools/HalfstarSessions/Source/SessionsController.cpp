@@ -53,7 +53,7 @@ SessionsController::SessionsController(QObject* parent) : QObject(parent) {
         m_replacing = true;
         auto& app = App::get();
         app.newProject(QStringLiteral("-"));        // an empty one: ours stays as it was saved
-        { auto g = app.project().lock(); app.project().loopStart = std::max(0, welcome["loopStart"].toInt()); app.project().loopEnd = std::max(app.project().loopStart + TICKS_PER_BAR, welcome["loopEnd"].toInt()); }
+        { auto g = app.project().lock(); app.project().loopStart = std::max(0, welcome["loopStart"].toInt()); app.project().loopEnd = std::max(app.project().loopStart + app.project().barTicks(), welcome["loopEnd"].toInt()); }
         m_replacing = false;
     };
     a.idRange = [](int first, int last) { auto& p = App::get().project(); auto g = p.lock(); p.setIdRange(first, last); };
