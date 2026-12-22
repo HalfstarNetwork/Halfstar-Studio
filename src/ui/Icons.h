@@ -13,7 +13,8 @@ enum class Id {
     Left, Right, WinMinimize, WinMaximize, WinRestore, WinClose, Link, Piano, Mixer, Grid, Capture, Select, ZoomX, ZoomY, Fit, Follow, Cloud, Community, People, Person,
     // Plugins (PluginIcons.cpp)
     Eq, Filter, Tune, Stereo, Compress, Limit, Bands, Drive, Crush, Tape, Console, Reverb, Delay, Chorus, Gate, Pump, Speed, Halo, DeEss, Transient, Phaser, Tremolo,
-    Bass, Bell, Strings, Macro, Saw, Score, Lyrics
+    Bass, Bell, Strings, Macro, Saw, Score, Lyrics,
+    Headphones, Mic
 };
 
 // Two-state icon (normal / active) matching the current theme

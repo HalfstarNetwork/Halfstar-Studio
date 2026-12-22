@@ -1,6 +1,7 @@
 #pragma once
 // Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
+#include "LiveInput.h"
 #include "Loudness.h"
 #include "core/Live.h"
 #include "Routing.h"
@@ -64,6 +65,11 @@ public:
     int recordTrack() const { return m_recordTrack; }
     bool isRecording() const { return m_recording.load(); }
     float inputLevel() const { return m_inputPeak.load(); }
+    // The microphone goes through the track it is recorded on, effects included, while recording is armed
+    void setMonitoring(bool on) { m_monitoring = on; }
+    bool monitoring() const { return m_monitoring; }
+    double monitorDelayMs() const;          // from the microphone to the ears
+    bool monitorHowled() { return m_input.howled(); }       // true once: it was turned off to stop a howl
     QString recordingsDir() const;
     void setRecordingsDir(const QString& d) { m_recordingsDir = d; } // empty = default folder
 
@@ -347,6 +353,8 @@ private:
     std::mutex m_recMutex;
     std::vector<float> m_recL, m_recR;
     std::atomic<float> m_inputPeak { 0.f };
+    LiveInput m_input;
+    std::atomic<bool> m_monitoring { false };
     void finishRecording();
 
     // Per-track capture during stem export (slot order)
