@@ -8,6 +8,8 @@ import Halfstar.Lyrics
 Item {
     id: editor
     signal timeFrom(int line)
+    signal rhymesHidden()
+    property bool showRhymes: true
     readonly property int timeWidth: 64
     readonly property int infoWidth: 76
 
@@ -44,6 +46,7 @@ Item {
     HFlickable {
         id: view
         anchors.fill: parent
+        anchors.rightMargin: finder.visible ? finder.width : 0
         contentWidth: width
         contentHeight: Math.max(height, area.height + 40)
         T.ScrollBar.vertical: HScrollBar {}
@@ -201,6 +204,33 @@ Item {
         return Qt.rect(0, r.y, 0, r.height)
     }
     function placeOf(line) { return lines.itemAt(line) ? lines.itemAt(line).at : Qt.rect(0, 0, 0, 0) }
+
+    LyricsRhymes {
+        id: finder
+        visible: editor.showRhymes && editor.width > 640 && !Lyrics.empty
+        anchors.right: parent.right
+        height: parent.height
+        onCloseRequested: editor.rhymesHidden()
+        onChosen: (word) => editor.write(word)
+    }
+    // Once the cursor rests
+    Timer { id: rest; interval: 200; onTriggered: finder.word = Lyrics.wordToRhyme(area.cursorPosition) }
+    Connections { target: area; function onCursorPositionChanged() { if (area.activeFocus) rest.restart() } }
+
+    // A rhyme takes the place of what is selected, of the word it was found for or whose first letters are there
+    function write(word) {
+        area.forceActiveFocus()
+        if (area.selectedText !== "") area.remove(area.selectionStart, area.selectionEnd)
+        const text = area.text, letter = c => c !== undefined && /[\p{L}'’]/u.test(c)
+        let from = area.cursorPosition, to = from
+        while (from > 0 && letter(text[from - 1])) --from
+        while (letter(text[to])) ++to
+        const there = text.slice(from, to).toLowerCase()
+        if (there !== "" && (there === finder.word.toLowerCase() || word.toLowerCase().startsWith(there))) area.remove(from, to)
+        else { from = area.cursorPosition; if (letter(text[from - 1])) word = " " + word }
+        area.insert(from, word)
+        area.cursorPosition = from + word.length
+    }
 
     Column {
         anchors.centerIn: parent

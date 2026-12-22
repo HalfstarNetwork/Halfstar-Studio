@@ -9,6 +9,8 @@ Rectangle {
     id: panel
     color: Theme.panel
     property bool singing: false
+    property bool rhymes: String(Prefs.value("lyrics/rhymes", true)) !== "false"
+    function setRhymes(on) { rhymes = on; Prefs.setValue("lyrics/rhymes", on) }
     readonly property bool roomy: width > 900
 
     function time(line) {       // -1: from the first line that has no time
@@ -56,6 +58,13 @@ Rectangle {
             }
             Item { Layout.fillWidth: true }
 
+            HIconButton {
+                visible: !panel.singing
+                iconName: "search"
+                checked: panel.rhymes
+                tip: "Rhymes\nWords that rhyme with the one of the cursor, the most common first"
+                onClicked: panel.setRhymes(!panel.rhymes)
+            }
             HSlider {
                 visible: panel.singing
                 implicitWidth: 110
@@ -89,7 +98,7 @@ Rectangle {
             }
         }
 
-        LyricsEditor { id: editor; visible: !panel.singing; onTimeFrom: (line) => panel.time(line); Layout.fillWidth: true; Layout.fillHeight: true }
+        LyricsEditor { id: editor; visible: !panel.singing; showRhymes: panel.rhymes; onTimeFrom: (line) => panel.time(line); onRhymesHidden: panel.setRhymes(false); Layout.fillWidth: true; Layout.fillHeight: true }
         LyricsPrompter { id: prompter; visible: panel.singing; Layout.fillWidth: true; Layout.fillHeight: true; onDone: { panel.singing = false; editor.focusText() } }
     }
 

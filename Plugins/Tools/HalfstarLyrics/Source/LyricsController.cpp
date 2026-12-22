@@ -159,8 +159,8 @@ void LyricsController::refresh() {
     QStringList words;
     for (const auto& l : lines) words << l.text;
     const QString now = words.join(QLatin1Char('\n'));
-    const Language language = m_language == 0 ? guessLanguage(now) : Language(m_language - 1);
-    auto info = analyse(lines, language);
+    m_spoken = m_language == 0 ? guessLanguage(now) : Language(m_language - 1);
+    auto info = analyse(lines, m_spoken);
     std::vector<int> first;
     int at = 0;
     for (const auto& l : lines) { first.push_back(at); at += int(l.text.size()) + 1; }
@@ -205,6 +205,26 @@ void LyricsController::finish() {
     if (!m_pending) return;
     m_pending = false;
     App::get().commit(m_label);
+}
+
+QString LyricsController::wordToRhyme(int cursor) const {
+    const int line = int(std::upper_bound(m_first.begin(), m_first.end(), cursor) - m_first.begin()) - 1;
+    if (line < 0 || line >= int(m_lines.size())) return {};
+    const QString& t = m_lines[size_t(line)].text;
+    const int at = std::clamp(cursor - m_first[size_t(line)], 0, int(t.size()));
+    if (at == t.size() && line > 0 && isSung(m_lines[size_t(line) - 1])) return wordsOf(m_lines[size_t(line) - 1].text).value(int(wordsOf(m_lines[size_t(line) - 1].text).size()) - 1);
+    if (isHeading(t)) return {};
+    const auto letter = [&](int i) { return i >= 0 && i < t.size() && (t[i].isLetter() || t[i] == QLatin1Char('\'') || t[i] == QChar(u'’')); };
+    int from = at, to = at;
+    while (letter(from - 1)) --from;
+    while (letter(to)) ++to;
+    return wordsOf(t.mid(from, to - from)).value(0);
+}
+
+QVariantList LyricsController::rhymes(const QString& word, int syllables) const {
+    QVariantList out;
+    for (const auto& r : Speech::get().rhymes(word, m_spoken, syllables)) out << QVariantMap { { QStringLiteral("word"), r.word }, { QStringLiteral("syllables"), r.syllables }, { QStringLiteral("close"), r.close } };
+    return out;
 }
 
 // ---------------------------------------------------------------------------

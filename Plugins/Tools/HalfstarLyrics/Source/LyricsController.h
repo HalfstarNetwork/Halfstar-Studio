@@ -26,6 +26,7 @@ class LyricsController : public QAbstractListModel {
     Q_PROPERTY(bool hasSections READ hasSections NOTIFY sectionsChanged)
     Q_PROPERTY(QStringList partNames READ partNames CONSTANT)
     Q_PROPERTY(QStringList languages READ languages CONSTANT)
+    Q_PROPERTY(bool findsRhymes READ findsRhymes NOTIFY linesChanged)       // in this language
     Q_PROPERTY(int language READ language NOTIFY languageChanged)   // 0: found by itself
 public:
     enum Role { WordsRole = Qt::UserRole + 1, HeadingRole, ColorRole, PlaceRole, TimedRole, SyllablesRole, RhymeRole, RhymeColorRole, FirstRole };
@@ -48,12 +49,18 @@ public:
     QStringList partNames() const;
     QStringList languages() const { return { QStringLiteral("Auto"), QStringLiteral("English"), QStringLiteral("French"), QStringLiteral("Other") }; }
     int language() const { return m_language; }
+    bool findsRhymes() const { return m_spoken != Language::Other; }
     Q_INVOKABLE void setLanguage(int l);
     static QColor rhymeColor(int rhyme);
 
     // The colours of the headings and of the rhymes, in the text itself
     Q_INVOKABLE void attach(QQuickTextDocument* document);
     Q_INVOKABLE void edit(const QString& text);
+    // The word to find rhymes for: the one of the cursor, or the last one of the line before while a line is
+    // being written
+    Q_INVOKABLE QString wordToRhyme(int cursor) const;
+    // [{ word, syllables, close }], see Speech::rhymes
+    Q_INVOKABLE QVariantList rhymes(const QString& word, int syllables) const;
     Q_INVOKABLE void finish();                          // what was typed becomes a step of the history
 
     // --- Time ---
@@ -95,7 +102,8 @@ private:
     std::vector<int> m_first;   // character of the text where each line begins
     QString m_text;
     TimeSignature m_meter;
-    int m_language = 0;
+    int m_language = 0;         // chosen
+    Language m_spoken = Language::English;      // chosen or found
     int m_current = -1, m_next = -1, m_beatsLeft = 0;
     bool m_timing = false, m_wasLooping = false, m_pending = false;
     int m_wait = -1;            // timing: the line that waits for its time
