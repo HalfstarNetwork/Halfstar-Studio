@@ -69,10 +69,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Later
 
-- [ ] Bounce a track or a clip to a new audio track
+- [~] Bounce a track or a clip to a new audio track (`feat/song-time`)
 
 - [x] FLAC export (`feat/modulation`)
-- [ ] Time signatures other than 4/4, tempo changes
+- [~] Time signatures other than 4/4, tempo changes (`feat/song-time`)
 - [x] Track groups that fold (`feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
@@ -216,3 +216,21 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Group tracks: they go through one bus, to mix and treat them together
 - [x] Fold a group: its tracks are hidden in the Arrangement and the Mixer, and still heard
 - [x] A track that is dragged into a group joins it
+
+# Time and tempo of a song — the `feat/song-time` branch
+
+## Chapter 1 — From notes to sound
+
+- [ ] Bounce a track to a new audio track, with its effects; the original is kept, muted
+- [ ] Bounce the loop section only
+
+## Chapter 2 — Songs that are not in 4/4
+
+- [ ] Time signature of the project: 3/4, 5/4, 6/8, 7/8…
+- [ ] Bars, beats and snapping of every editor, metronome and count-in follow it
+- [ ] VST3 plugins and MIDI files are told about it
+
+## Chapter 3 — Tempo changes
+
+- [ ] Tempo that changes along the song, at once or little by little
+- [ ] Audio clips, delays and LFOs stay in time; exports have the right length
