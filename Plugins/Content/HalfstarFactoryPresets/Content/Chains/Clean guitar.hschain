@@ -1,0 +1,42 @@
+{
+    "format": "halfstar-chain",
+    "name": "Clean guitar",
+    "type": "Guitar",
+    "effects": [
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -20,
+                "Ratio": 3,
+                "Attack": 12,
+                "Release": 120,
+                "Makeup": 3
+            }
+        },
+        {
+            "effect": "Amp",
+            "values": {
+                "Amp": 0,
+                "Gain": 0.35,
+                "Middle": -2,
+                "Treble": 3,
+                "Presence": 2,
+                "Speaker": 1,
+                "Microphone": 0.2,
+                "Output": 2
+            }
+        },
+        {
+            "effect": "Chorus",
+            "values": {
+                "Mix": 0.25
+            }
+        },
+        {
+            "effect": "Reverb",
+            "values": {
+                "Mix": 0.15
+            }
+        }
+    ]
+}

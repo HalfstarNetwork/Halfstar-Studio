@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitar",
+    "name": "Slide guitar",
+    "values": {
+        "Guitar": 0,
+        "Pick": 0.55,
+        "Place": 0.16,
+        "Pickup": 0.45,
+        "Body": 0.5,
+        "Ring": 1.6,
+        "Brightness": 0.75,
+        "Palm": 0,
+        "Release": 0.12,
+        "Play": 1,
+        "Strum": 9,
+        "Way": 0,
+        "Slide": 0.35,
+        "Vibrato": 0.6,
+        "Touch": 0.8,
+        "Noises": 0.3,
+        "Double": 0,
+        "Tone": 12000,
+        "Volume": 0.7
+    }
+}

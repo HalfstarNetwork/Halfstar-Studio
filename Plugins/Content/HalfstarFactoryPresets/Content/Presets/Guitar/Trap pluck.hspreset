@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitar",
+    "name": "Trap pluck",
+    "values": {
+        "Guitar": 0,
+        "Pick": 0.45,
+        "Place": 0.16,
+        "Pickup": 0.3,
+        "Body": 0.8,
+        "Ring": 1,
+        "Brightness": 0.6,
+        "Palm": 0.3,
+        "Release": 0.3,
+        "Play": 0,
+        "Strum": 0,
+        "Way": 0,
+        "Slide": 0.05,
+        "Vibrato": 0.1,
+        "Touch": 0.8,
+        "Noises": 0.3,
+        "Double": 0.35,
+        "Tone": 7000,
+        "Volume": 0.7
+    }
+}
