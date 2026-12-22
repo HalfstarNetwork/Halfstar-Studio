@@ -711,6 +711,12 @@ int main(int argc, char* argv[]) {
         if (const int ei = int(args.indexOf(QStringLiteral("--effect"))); ei > 0 && ei + 1 < args.size())
             halfstar::addEffectToTrack(halfstar::App::get().selectedTrack(), QStringLiteral("effect:") + args[ei + 1]);
         if (args.contains(QStringLiteral("--play"))) halfstar::App::get().engine().play();
+        if (args.contains(QStringLiteral("--launch"))) {       // the Live tab: the second scene, or the only one
+            auto& p = halfstar::App::get().project();
+            std::vector<std::pair<int, int>> what;
+            { auto g = p.lock(); if (const auto all = halfstar::live::scenes(p); !all.empty()) for (const auto& t : p.tracks) what.push_back({ t.id, halfstar::live::clipIn(p, t.id, all[std::min<size_t>(1, all.size() - 1)]) }); }
+            halfstar::App::get().engine().launch(what, 0);
+        }
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
         if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);
