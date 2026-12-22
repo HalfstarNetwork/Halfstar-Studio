@@ -826,6 +826,32 @@ int runPluginSelfTest() {
             const auto flat = play("effect:Drum Bus", { { "Weight", 1 }, { "Snap", 0 }, { "Drive", 0 }, { "Glue", 0 } }, [&](int i) { return 0.4f * wave(50, i); }, 4, &late);
             verdict(std::abs(level(flat, 2, 4) - 20 * std::log10(0.4 / std::sqrt(2))) < 0.5, "Drum Bus: a bass that is held is not doubled");
         } else verdict(false, "Drum Bus is there");
+        // Peaks that are cut: never above the ceiling, no false notes, and nothing else is touched
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Clipper"))) {
+            int late = 0;
+            const auto quiet = [&](int i) { return 0.4f * wave(110, i) + 0.2f * wave(5000, i); };
+            const auto same = play("effect:Clipper", { { "Ceiling", 0 }, { "Softness", 0.25f } }, quiet, 1, &late);
+            bool exact = late > 0 && same.size() > 1000;
+            for (size_t i = size_t(late); i < same.size(); ++i) exact &= same[i] == quiet(int(i) - late);
+            verdict(exact, "Clipper: under the ceiling, the sound comes out as it came in");
+            bool held = true;
+            double falseNote = -200, louder = 0;
+            for (const float soft : { 0.f, 0.5f, 1.f }) {
+                const auto loud = play("effect:Clipper", { { "Drive", 12 }, { "Ceiling", -1 }, { "Softness", soft } }, [&](int i) { return 0.9f * wave(7000, i); }, 1.2, &late);
+                for (const float v : loud) held &= std::abs(v) <= std::pow(10.f, -1 / 20.f) + 1e-5f;
+                // Its fifth harmonic, 35 kHz, would be heard at 13 kHz
+                falseNote = std::max(falseNote, line(loud, 0.1, 1, 13000) - line(loud, 0.1, 1, 7000));
+                louder = level(loud, 0.1, 1.1);
+            }
+            fprintf(stderr, "     7 kHz cut by 12 dB: the false note is %.0f dB below, the level %.1f dB\n", -falseNote, louder);
+            verdict(held, "Clipper: nothing goes above the ceiling");
+            verdict(falseNote < -60, "Clipper: no false notes");
+            const auto drum = [&](int i) { const double t = double(i % int(kRate / 2)) / kRate; return float(1.4 * std::exp(-t * 12) * wave(60, i)); };
+            const auto cut = play("effect:Clipper", { { "Ceiling", -6 } }, drum, 2, &late), gone = play("effect:Clipper", { { "Ceiling", -6 }, { "Cut only", 1 } }, drum, 2, &late);
+            double wrong = 0;
+            for (size_t i = size_t(late); i < cut.size(); ++i) wrong = std::max(wrong, std::abs(double(cut[i]) + gone[i] - drum(int(i) - late)));
+            verdict(wrong < 1e-5, "Clipper: what is heard and what is cut make the whole sound");
+        } else verdict(false, "Clipper is there");
         // Loud words, lost words, and a breath between them
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Rider"))) {
             int late = 0;

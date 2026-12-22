@@ -21,6 +21,7 @@
 #include "tests/ScoreSelfTest.h"
 #include "tests/ExchangeSelfTest.h"
 #include "tests/SessionSelfTest.h"
+#include "tests/SongSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "tests/Vst2SelfTest.h"
 #include "core/PluginManager.h"
@@ -393,6 +394,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-chords"))) return halfstar::runChordsSelfTest() ? 1 : 0;
     //   --selftest-vst2 [plugin]    hosting VST2 plugins: the small ones made for this, or any other
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-vst2"))); i > 0) return halfstar::runVst2SelfTest(args.mid(i + 1)) ? 1 : 0;
+    //   --selftest-song             from a loop to a song: forms, sections, clips
+    if (args.contains(QStringLiteral("--selftest-song"))) return halfstar::runSongSelfTest() ? 1 : 0;
     //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
     if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
@@ -770,6 +773,9 @@ int main(int argc, char* argv[]) {
             { auto g = p.lock(); if (const auto all = halfstar::live::scenes(p); !all.empty()) for (const auto& t : p.tracks) what.push_back({ t.id, halfstar::live::clipIn(p, t.id, all[std::min<size_t>(1, all.size() - 1)]) }); }
             halfstar::App::get().engine().launch(what, 0);
         }
+        // --action <plugin>: runs the first action of a plugin (opens its window)
+        if (const int ni = int(args.indexOf(QStringLiteral("--action"))); ni > 0 && ni + 1 < args.size())
+            for (const auto& action : halfstar::Extensions::get().actions) if (action.plugin == args[ni + 1]) { action.run(); break; }
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
         if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);

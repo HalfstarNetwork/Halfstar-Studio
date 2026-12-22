@@ -13,9 +13,10 @@ bool Routing::open(int from, int to) const {
     return !m_anySolo || m_solo[size_t(from)] || m_fromSolo[size_t(from)] || m_toSolo[size_t(to)];
 }
 
-void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& latency, int count) {
+void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& latency, const std::array<int, MAX_SLOTS>& shift, int count) {
     const auto& tracks = project.tracks;
     m_latency = latency;
+    m_shift = shift;
     m_rank.fill(0);
     m_output.fill(0);
     m_arrival.fill(0);
