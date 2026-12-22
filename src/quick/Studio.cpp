@@ -1,4 +1,5 @@
 #include "Studio.h"
+#include "core/ClipEditing.h"
 #include "vst/PluginGuard.h"
 #include "core/Gestures.h"
 #include "core/App.h"
@@ -255,6 +256,57 @@ void Studio::setLooping(bool on) {
     { auto g = a.project().lock(); if (a.project().looping == on) return; a.project().looping = on; }
     emit a.projectChanged();
 }
+void Studio::goTo(const QString& where) {
+    auto& a = App::get();
+    const int at = int(std::lround(a.engine().positionTicks()));
+    int to = 0;
+    QString name;
+    {
+        auto g = a.project().lock();
+        const Project& p = a.project();
+        const int bar = p.meter.barTicks(), end = p.songLengthTicks();
+        // The parts, or every fourth bar in a song that has none
+        std::vector<int> stops { 0 };
+        for (const Marker& m : p.markers) stops.push_back(m.tick);
+        if (p.markers.empty()) for (int t = 4 * bar; t < end; t += 4 * bar) stops.push_back(t);
+        stops.push_back(end);
+        std::sort(stops.begin(), stops.end());
+        if (where == QStringLiteral("end")) to = end;
+        else if (where == QStringLiteral("next")) { const auto it = std::upper_bound(stops.begin(), stops.end(), at); to = it == stops.end() ? at : *it; }
+        else if (where == QStringLiteral("previous")) {
+            // Just after the beginning of a part, while it plays: the one before
+            const int now = at - (a.engine().isPlaying() ? p.meter.beatTicks() : 1);
+            for (const int t : stops) if (t <= now) to = t;
+        }
+        for (const Marker& m : p.markers) if (m.tick == to) name = m.name + QStringLiteral(", ");
+        name += QStringLiteral("bar %1").arg(to / bar + 1);
+    }
+    a.engine().setPosition(to);
+    emit transportChanged();
+    setStatus(name.left(1).toUpper() + name.mid(1));
+}
+
+void Studio::loopSelection() {
+    auto& a = App::get();
+    int start;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        const auto& ids = a.selectedClips();
+        const auto [from, to] = ids.empty() ? std::pair(0, p.songLengthTicks()) : clips::range(p, ids);
+        const int bar = p.meter.barTicks();
+        start = p.loopStart = from / bar * bar;
+        p.loopEnd = std::max(p.loopStart + bar, p.meter.roundUp(to));
+        p.looping = true;
+    }
+    if (!a.engine().isPlaying()) a.engine().setPosition(start);
+    emit a.projectChanged();
+    emit transportChanged();
+    a.commit(QStringLiteral("Loop section"));
+}
+
+void Studio::clearMutes() { halfstar::clearMutes(); }
+
 void Studio::setMetronome(bool on) { App::get().engine().setMetronome(on); emit transportChanged(); }
 void Studio::setBpm(double v) {
     auto& a = App::get();

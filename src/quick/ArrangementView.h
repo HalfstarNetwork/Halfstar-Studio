@@ -60,6 +60,8 @@ public:
     static constexpr int LYRICS_H = 20;
     int headH() const { return RULER_H + (m_lyrics ? LYRICS_H : 0); }
     Q_INVOKABLE void zoomToFit() override;
+    Q_INVOKABLE void zoomToSelection();
+    Q_INVOKABLE void deleteAndClose();
     Q_INVOKABLE void dropFiles(const QStringList& urls, qreal viewX, qreal viewY);
     // Browser drag and drop: sounds become clips on audio tracks (or a new audio track),
     // replace the sound of an instrument track; instruments replace / create an instrument track
@@ -152,6 +154,7 @@ private:
     std::vector<Row> m_rows;
     std::vector<TrackReorder::Slot> trackPlaces() const;
     TrackReorder m_reorder;
+    struct { bool on = false; double px = 0, now = 0, x = 0, y = 0; } m_zoomedFrom;
     int m_dropRow = -1;         // row index, -2 = new track, -1 = none
     bool m_hoverAdd = false;
     static constexpr int ADD_H = 36;

@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Getting around a big song: go to the next or the previous part, loop the selected clips (Ctrl+L), zoom on them and back (Alt+Z), delete clips and close the gap (Ctrl+Delete), one track alone in solo (Ctrl+click), and every track heard again (Ctrl+Shift+M)
 - Analog style: buttons in relief, signs engraved in metal, and lamps, knobs, reels and jacks for what is a machine. Styles of your own choose them with `icons: "analog"`
 - A song with a plugin that freezes or crashes the application can always be opened again: that plugin is left closed the next time, its settings are kept, and you choose when to try it again
 - Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip

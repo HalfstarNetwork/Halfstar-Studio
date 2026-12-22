@@ -26,6 +26,7 @@
 #include "quick/LfoItem.h"
 #include "ui/TrackActions.h"
 #include "quick/StepGraph.h"
+#include "quick/Studio.h"
 #include "quick/WaveShapeItem.h"
 #include "ui/TrackActions.h"
 
@@ -986,6 +987,59 @@ int runEditorSelfTest() {
         check(p.clip(sound)->offset == 4 * TICKS_PER_BAR - before.length, "nor after its end");
         inside(notes, TICKS_PER_BAR);
         check(p.clip(notes)->offset == TICKS_PER_BAR && p.clip(notes)->patternId == p.clip(linked)->patternId, "the notes go round, and stay linked");
+    }
+    // Getting around a big song
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int first, second, one, two, three, other;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.markers = { { 0, QStringLiteral("Intro") }, { 8 * TICKS_PER_BAR, QStringLiteral("Verse") }, { 16 * TICKS_PER_BAR, QStringLiteral("Drop") } };
+            first = p.tracks[0].id;
+            second = p.tracks[1].id;
+            one = p.addNoteClip(first, 8 * TICKS_PER_BAR, 2 * TICKS_PER_BAR).id;
+            two = p.addNoteClip(first, 12 * TICKS_PER_BAR, 4 * TICKS_PER_BAR).id;
+            three = p.addNoteClip(first, 20 * TICKS_PER_BAR, 4 * TICKS_PER_BAR).id;
+            other = p.addNoteClip(second, 12 * TICKS_PER_BAR, 2 * TICKS_PER_BAR).id;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        Studio studio;
+        QQuickWindow window;
+        ArrangementView view(window.contentItem());
+        view.setSize(QSizeF(1200, 600));
+        const auto at = [&] { return int(std::lround(a.engine().positionTicks() / TICKS_PER_BAR)); };
+        std::vector<int> places;
+        studio.goTo(QStringLiteral("start"));
+        for (const char* way : { "next", "next", "next", "next", "previous", "previous", "start", "end" }) { studio.goTo(QString::fromLatin1(way)); places.push_back(at()); }
+        check(places == std::vector<int> { 8, 16, 24, 24, 16, 8, 0, 24 } && studio.status().contains(QStringLiteral("ar 25")), "from one part of the song to the next, and back");
+        a.selectClips({ one, two }, one);
+        studio.loopSelection();
+        check(p.loopStart == 8 * TICKS_PER_BAR && p.loopEnd == 16 * TICKS_PER_BAR && p.looping, "the selected clips are looped");
+        const double usual = view.pxPerTick;
+        const int wasAt = view.scrollX;
+        view.zoomToSelection();
+        const double left = view.xOf(8 * TICKS_PER_BAR) - view.scrollX, right = view.xOf(16 * TICKS_PER_BAR) - view.scrollX;
+        check(view.pxPerTick > usual && left > ArrangementView::HEADER_W && left < ArrangementView::HEADER_W + 60 && right > 1100 && right <= 1200, "they fill the view");
+        view.zoomToSelection();
+        check(std::abs(view.pxPerTick - usual) < 1e-9 && view.scrollX == wasAt, "and back");
+        a.selectClip(two);
+        view.deleteAndClose();
+        check(!p.clip(two) && p.clip(three)->start == 16 * TICKS_PER_BAR && p.clip(one)->start == 8 * TICKS_PER_BAR && p.clip(other)->start == 12 * TICKS_PER_BAR, "a clip is deleted, and what follows on its track takes its place");
+        a.undo();
+        check(p.clip(two) && p.clip(three)->start == 20 * TICKS_PER_BAR, "in one step of the history");
+        toggleSolo(first, false);
+        toggleSolo(second, false);
+        const bool both = p.track(first)->solo && p.track(second)->solo;
+        toggleSolo(second, true);
+        const bool alone = !p.track(first)->solo && p.track(second)->solo;
+        toggleSolo(second, true);
+        const bool none = !p.track(second)->solo;
+        { auto g = p.lock(); p.track(first)->muted = p.track(second)->solo = true; }
+        studio.clearMutes();
+        check(both && alone && none && !p.track(first)->muted && !p.track(second)->solo, "one track alone in solo, and every track again");
     }
     // Without a mouse, and without a screen
     {

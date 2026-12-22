@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <climits>
 #include <map>
 
@@ -67,6 +68,25 @@ double stretch(Project& p, const Clip& from, const Pattern* notes, int length, b
         c->length = from.start + from.length - c->start;
     }
     return k;
+}
+
+void removeAndClose(Project& p, const Ids& ids) {
+    // Each track on its own: the time that its clips covered is taken away, once where they overlap
+    std::map<std::pair<int, QString>, std::vector<std::pair<int, int>>> gaps;
+    const auto lane = [](const Clip& c) { return std::pair(c.track, c.type == ClipType::Automation ? c.paramId : QString()); };
+    for (const int id : ids) if (const Clip* c = p.clip(id)) gaps[lane(*c)].push_back({ c->start, c->start + c->length });
+    remove(p, ids);
+    for (auto& [where, list] : gaps) {
+        std::sort(list.begin(), list.end());
+        std::vector<std::pair<int, int>> whole;
+        for (const auto& g : list) if (!whole.empty() && g.first <= whole.back().second) whole.back().second = std::max(whole.back().second, g.second); else whole.push_back(g);
+        for (Clip& c : p.clips) {
+            if (lane(c) != where) continue;
+            int by = 0;
+            for (const auto& [from, to] : whole) if (c.start >= to) by += to - from; else if (c.start > from) by += c.start - from;
+            c.start -= by;
+        }
+    }
 }
 
 void slip(Project& p, const Clip& from, int ticks, int most) {

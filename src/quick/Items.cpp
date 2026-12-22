@@ -11,6 +11,7 @@
 #include "ui/widgets/Meter.h"
 
 #include <QCursor>
+#include <QGuiApplication>
 #include <QMenu>
 #include <QPainter>
 #include <QToolTip>
@@ -662,11 +663,7 @@ void TrackListModel::setMuted(int id, bool on) {
     { auto g = a.project().lock(); if (Track* t = a.project().track(id)) t->muted = on; }
     a.commit(QStringLiteral("Mute"));
 }
-void TrackListModel::setSolo(int id, bool on) {
-    auto& a = App::get();
-    { auto g = a.project().lock(); if (Track* t = a.project().track(id)) t->solo = on; }
-    a.commit(QStringLiteral("Solo"));
-}
+void TrackListModel::setSolo(int id, bool) { toggleSolo(id, QGuiApplication::keyboardModifiers() & Qt::ControlModifier); }
 void TrackListModel::fold(int id, bool folded) { foldGroup(id, folded); }
 void TrackListModel::move(int id, int beforeId) { moveTrack(id, beforeId); }
 void TrackListModel::showMenu(int id) { showTrackMenu(id, QCursor::pos()); }
