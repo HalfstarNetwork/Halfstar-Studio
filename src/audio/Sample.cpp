@@ -43,6 +43,15 @@ void SampleCache::clear() {
     m_stretchCache.clear();
 }
 
+void SampleCache::copied(const QString& from, const QString& to) {
+    std::lock_guard g(m_mutex);
+    if (const SamplePtr s = m_cache.value(from)) m_cache.insert(to, s);
+    const QString before = from + QLatin1Char('|');
+    QHash<QString, SamplePtr> more;
+    for (auto it = m_stretchCache.cbegin(); it != m_stretchCache.cend(); ++it) if (it.key().startsWith(before)) more.insert(to + QLatin1Char('|') + it.key().mid(before.size()), it.value());
+    m_stretchCache.insert(more);
+}
+
 SamplePtr SampleCache::decodeFile(const QString& path, float targetSr, QString* error) {
     ma_decoder_config cfg = ma_decoder_config_init(ma_format_f32, 2, ma_uint32(targetSr));
     ma_decoder dec;

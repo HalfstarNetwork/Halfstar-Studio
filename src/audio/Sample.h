@@ -33,6 +33,8 @@ public:
     struct Place { double out, in; };
     SamplePtr warped(const QString& path, const std::vector<Place>& by, float semitones);
     void clear();
+    // A file was copied: what is known of the first is known of the second
+    void copied(const QString& from, const QString& to);
     static SamplePtr decodeFile(const QString& path, float targetSr, QString* error = nullptr);
     static bool writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
                          int bits = 24, QString* error = nullptr);

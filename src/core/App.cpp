@@ -127,7 +127,10 @@ void App::openPianoRoll(int clipId, int tick) {
 }
 
 void App::notifyChanged(bool structural) {
-    if (structural) m_engine->syncRuntime();
+    if (structural) {
+        for (auto& p : m_engine->leavingPlugins()) m_unloaded.insert(p.id, { p.path, p.state });
+        m_engine->syncRuntime();
+    }
     emit projectChanged();
 }
 
@@ -167,8 +170,9 @@ int App::createAutomation(const QString& paramId) {
 }
 
 QByteArray App::snapshot() const {
-    auto g = m_project.lock();
-    return QJsonDocument(m_project.toJson()).toJson(QJsonDocument::Compact);
+    // (toJson() holds the lock; the text is written without it, so that the sound does not wait)
+    const QJsonObject o = m_project.toJson();
+    return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
 void App::thawChanged() {
@@ -192,20 +196,36 @@ void App::commit(const QString& label) {
     emit historyChanged();
 }
 
+// What is done in the window of a plugin is not in the history: one that comes back with an undo is
+// as it was when it left. The project is locked
+void App::bringPluginsBack() {
+    const auto restore = [this](int id, const QString& path, QByteArray& state) {
+        if (const auto it = m_unloaded.constFind(id); it != m_unloaded.constEnd() && it->first == path) state = it->second;
+    };
+    const auto effects = [&](Track& t) { for (EffectSlot& e : t.effects) if (e.type == EffectType::Vst3 && !m_engine->effectPlugin(e.uid)) restore(e.uid, e.pluginPath, e.pluginState); };
+    for (Track& t : m_project.tracks) {
+        if (t.isInstrument() && t.type == InstrumentType::Vst3 && !m_engine->trackPlugin(t.id)) restore(t.id, t.pluginPath, t.pluginState);
+        effects(t);
+    }
+    effects(m_project.master);
+}
+
 // One step in the history, back or forth
 void App::step(const QByteArray& from, const QByteArray& to) {
     const auto parse = [](const QByteArray& b) { return QJsonDocument::fromJson(b).object(); };
+    const QJsonObject before = parse(from), after = parse(to);      // before the lock: the sound waits for it
     {
         auto g = m_project.lock();
         if (m_shared) {
             // Others worked in the meantime: only our own changes are taken back
             const QJsonObject now = m_project.toJson();
             doc::Doc d = doc::flatten(now);
-            doc::apply(d, doc::diff(doc::flatten(parse(from)), doc::flatten(parse(to))));
+            doc::apply(d, doc::diff(doc::flatten(before), doc::flatten(after)));
             m_project.fromJson(doc::build(d, now));
         } else {
-            m_project.fromJson(parse(to));
+            m_project.fromJson(after);
         }
+        bringPluginsBack();
     }
     m_base = snapshot();
     fixSelection();
@@ -265,6 +285,7 @@ void App::loadShared(const QJsonObject& project) {
 
 void App::resetHistory() {
     m_history.clear();
+    m_unloaded.clear();
     m_undoIndex = -1;
     m_shared = false;
     m_base.clear();
@@ -328,22 +349,24 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
 bool App::saveProject(const QString& path, QString* err) {
     m_engine->storePluginStates();
     const QString folder = QFileInfo(path).absolutePath();
+    // Files are copied and written without the lock: the song goes on playing meanwhile.
+    // Every project folder is self-contained: copy external samples inside
+    ProjectStore::collectSamples(m_project, folder);
+    ProjectStore::snapshotVersion(path);
     {
         auto g = m_project.lock();
-        // Every project folder is self-contained: copy external samples inside
-        ProjectStore::collectSamples(m_project, folder);
-        ProjectStore::snapshotVersion(path);
         if (m_project.title.isEmpty() || m_project.title == QStringLiteral("New project") || m_project.title == QStringLiteral("Untitled"))
             m_project.title = QFileInfo(path).completeBaseName();
-        if (!m_project.save(path, err)) return false;
     }
+    const bool saved = m_project.save(path, err);
+    m_engine->syncRuntime();        // the sounds have another place, saved or not
+    if (!saved) return false;
     QFile::remove(ProjectStore::autosavePath(path));
     if (m_path.isEmpty()) QFile::remove(ProjectStore::untitledAutosavePath());
     m_path = path;
     attachProjectFolder();
     ProjectStore::addRecent(path);
     m_modified = false;
-    m_engine->syncRuntime();
     emit titleChanged();
     return true;
 }
@@ -391,7 +414,6 @@ void App::autosaveTick() {
     m_lastAutosave = now;
     const QString target = m_path.isEmpty() ? ProjectStore::untitledAutosavePath() : ProjectStore::autosavePath(m_path);
     m_engine->storePluginStates();
-    auto g = m_project.lock();
     // Save relative to the real project folder so collected samples resolve
     QSaveFile f(target);   // a crash while writing leaves the previous autosave untouched
     if (f.open(QIODevice::WriteOnly)) {
