@@ -606,8 +606,8 @@ the clip stay as they were written.
 
 ## Chapter 6 — Other tunings
 
-- [ ] The tuning of the song: the maqams and their quarter tones, just and old temperaments, an A of 432 Hz; heard on every instrument, VST3 ones that can too
-- [ ] Scala files (.scl), with any number of notes in an octave
+- [x] The tuning of the song: the maqams and their quarter tones, just and old temperaments, an A of 432 Hz; heard on every instrument, VST3 ones that can too
+- [x] Scala files (.scl), with any number of notes in an octave
 
 # The craft of a beat — the `feat/beat-craft` branch
 
