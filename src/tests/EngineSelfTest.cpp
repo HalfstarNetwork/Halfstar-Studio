@@ -2018,6 +2018,73 @@ int runEngineSelfTest() {
         const int wait = live.empty() || lateLive.empty() ? 0 : lateLive[0] - live[0];
         b.check(wait > 900 && live.size() == 6 && same(live, lateLive, wait), "each time the loop comes back");
     }
+    // A compressor that listens to a kick whose plugins need time ducks at the same moment of the song:
+    // the kick above it or below, alone or through a bus, and two tracks that listen to each other
+    {
+        const auto mix = [&](bool late, bool below, bool bus, bool both) {
+            Project& p = b.fresh();
+            const QString steady = b.sound(QStringLiteral("held.wav"), 4 * 96000, [](int i) { return 0.4f * std::sin(float(i) * 0.05f); });
+            const QString hits = b.sound(QStringLiteral("hits.wav"), 4 * 96000, [](int i) { const int k = i % 24000; return k < 6000 ? 0.7f * std::sin(float(k) * 0.01f) * (1.f - float(k) / 6000.f) : 0.f; });
+            int pad = 0;
+            if (below) pad = b.audioTrack(p, QStringLiteral("Pad"), steady, 2);
+            const int kick = b.audioTrack(p, QStringLiteral("Kick"), hits, 2);
+            if (!below) pad = b.audioTrack(p, QStringLiteral("Pad"), steady, 2);
+            int heard = kick;
+            if (bus) { heard = b.bus(p, QStringLiteral("Drums")); p.track(kick)->output = heard; }
+            const auto duck = [&](int track, int from) {
+                EffectSlot e;
+                e.uid = p.newId();
+                e.type = EffectType::Compressor;
+                e.params = defaultValues(effectParams(e.type));
+                e.params[0] = -30.f;
+                e.params[1] = 8.f;
+                e.params[size_t(sidechainParam(e.type))] = float(p.trackNumber(from));
+                p.track(track)->effects.push_back(e);
+            };
+            duck(pad, heard);
+            if (both) duck(kick, pad);
+            if (late) {
+                EffectSlot e;
+                e.uid = p.newId();
+                for (const EffectType type : nativeEffects()) if (effectName(type) == QStringLiteral("Singer")) e.type = type;
+                e.params = defaultValues(effectParams(e.type));
+                for (size_t i = 0; i < e.params.size(); ++i) if (effectParams(e.type)[i].name == QStringLiteral("Mix")) e.params[i] = 0;
+                p.track(kick)->effects.push_back(e);
+            }
+            b.app.notifyChanged(true);
+            AudioEngine::ExportOptions o;
+            o.part = AudioEngine::ExportOptions::Part::Section;
+            o.bits = 32;
+            o.tailSeconds = 0;
+            o.wavPath = b.dir.filePath(QStringLiteral("duck.wav"));
+            QString err;
+            b.app.engine().exportSong(o, nullptr, &err);
+            QFile f(o.wavPath);
+            f.open(QIODevice::ReadOnly);
+            const QByteArray raw = f.readAll().mid(44);
+            std::vector<float> out(size_t(raw.size()) / sizeof(float));
+            std::memcpy(out.data(), raw.constData(), out.size() * sizeof(float));
+            return out;
+        };
+        const auto x = mix(false, false, false, false);
+        const auto apart = [&](bool late, bool below, bool bus) {
+            const auto y = mix(late, below, bus, false);
+            double off = 0, loud = 1e-9;
+            for (size_t i = 0; i < std::min(x.size(), y.size()); ++i) { off += std::pow(double(x[i]) - double(y[i]), 2); loud += std::pow(double(x[i]), 2); }
+            return x.empty() || x.size() != y.size() ? 1.0 : std::sqrt(off / loud);
+        };
+        double most = 0;
+        for (const bool late : { false, true }) for (int way = 0; way < 3; ++way) {
+            const double part = apart(late, way == 1, way == 2);
+            fprintf(stderr, "     apart by %.3f %%\n", part * 100);
+            most = std::max(most, part);
+        }
+        b.check(most < 0.002, "a sidechain is in time when the plugins of its source need time");
+        const auto circle = mix(true, false, false, true);
+        float peak = 0;
+        for (float v : circle) peak = std::max(peak, std::isfinite(v) ? std::abs(v) : 99.f);
+        b.check(peak > 0.1f && peak < 2.f && b.app.engine().latencyOfMix() < 12000, "two tracks that listen to each other do not wait for ever");
+    }
     // A bus that drives a compressor is louder: the frozen track it ducks is not the same any more
     {
         Project& p = b.fresh();

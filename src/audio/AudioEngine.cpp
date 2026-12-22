@@ -291,7 +291,7 @@ void AudioEngine::play() {
     m_loudShort = m_loudSong = m_loudPeak = Loudness::SILENCE;
     ++m_pass;
     m_loops = 0;
-    for (SlotGain& s : m_gains) { s.outWait = -1; s.waits.fill(-1); }       // nothing is heard yet: straight to the right delay
+    for (SlotGain& s : m_gains) { s.held = s.outWait = -1; s.waits.fill(-1); }       // nothing is heard yet: straight to the right delay
     m_since = m_position;
     m_looped = false;
     m_playing = true;
@@ -918,12 +918,15 @@ void AudioEngine::syncRuntime() {
 
     // Plugins that work on what comes next need the last samples of the others: with room for new tracks
     bool late = !m_history.empty();
-    std::map<int, History> taps;
+    std::map<int, History> taps, waiting;
+    const auto listens = [](const Track& t) { return t.frozen.isEmpty() && std::any_of(t.effects.begin(), t.effects.end(), [](const EffectSlot& e) { return sidechainParam(e.type) >= 0; }); };
     {
         auto g = m_project.lock();
         for (const Track& t : m_project.tracks) {
             late |= t.delay != 0.f;
             if (!m_taps.count(t.id) && std::any_of(t.sends.begin(), t.sends.end(), [](const Send& s) { return s.pre; })) taps[t.id];
+            if (!m_waiting.count(t.id) && listens(t)) waiting[t.id];
+            late |= listens(t);     // it may have to wait for a track that is mixed after it
         }
     }
     for (auto& [id, tap] : taps) for (auto& side : tap) side.assign(HISTORY, 0.f);
@@ -934,6 +937,9 @@ void AudioEngine::syncRuntime() {
     decltype(m_history) more;
     if (late) for (size_t have = m_history.size(), want = std::min<size_t>(m_project.tracks.size() + 9, MAX_TRACKS); have + more.size() < want;)
         for (auto& side : more.emplace_back()) side.assign(HISTORY, 0.f);
+
+    if (!late) waiting.clear();
+    for (auto& [id, sound] : waiting) for (auto& side : sound) side.assign(HISTORY, 0.f);
 
     // 2) Swap under the lock. What is replaced is freed after it: a plugin can take its time to leave
     std::vector<std::unique_ptr<InstrumentRT>> goneInstruments;
@@ -1054,6 +1060,12 @@ void AudioEngine::syncRuntime() {
     }
     if (m_loudnessRate != m_sr) { m_loudness.prepare(m_sr); m_loudnessRate = m_sr; }
     for (auto& h : more) m_history.push_back(std::move(h));
+    m_waiting.merge(waiting);
+    for (auto it = m_waiting.begin(); it != m_waiting.end();) {
+        if (const Track* t = m_project.track(it->first); t && listens(*t)) ++it;
+        else { waiting[it->first] = std::move(it->second); it = m_waiting.erase(it); }
+    }
+    m_ears.reserve(size_t(MAX_TRACKS));
     m_taps.merge(taps);
     for (auto it = m_taps.begin(); it != m_taps.end();) {
         const Track* t = m_project.track(it->first);
@@ -1980,7 +1992,24 @@ void AudioEngine::updateRouting(int slotCount) {
         if (const InstrumentRT* rt = player ? instrumentOf(*player) : nullptr) latency[size_t(s)] += rt->latency;
         if (int(m_history.size()) >= slotCount) shift[size_t(s)] = int(std::lround(t.delay * 0.001f * m_sr));
     }
-    m_routing.update(m_project, latency, shift, slotCount);
+    const bool history = int(m_history.size()) >= slotCount;
+    std::array<bool, MAX_TRACKS> canWait {};
+    m_ears.clear();
+    const auto listen = [&](const Track& t, int slot) {
+        canWait[size_t(slot)] = history && (slot == 0 || (t.kind == TrackKind::Bus && !t.outputOf) || m_waiting.count(t.id));
+        if (m_frozen.count(t.id) || (!m_offline && t.id == m_bare)) return;
+        int ahead = latency[size_t(slot)] - effects(t);
+        for (const auto& e : t.effects) {
+            const EffectRT* rt = e.bypass ? nullptr : effectOf(e);
+            if (!rt) continue;
+            if (rt->sidechain >= 0 && size_t(rt->sidechain) < e.params.size())
+                if (const int from = int(e.params[size_t(rt->sidechain)]); from > 0 && from < slotCount && from != slot) m_ears.push_back({ from, slot, ahead });
+            ahead += rt->latency;
+        }
+    };
+    listen(m_project.master, 0);
+    for (int s = 1; s < slotCount; ++s) listen(m_project.tracks[size_t(s - 1)], s);
+    m_routing.update(m_project, latency, shift, m_ears, canWait, slotCount);
 }
 
 // Mixer: tracks (effects, fader, pan) → buses → master. Bus tracks run after the other
@@ -2020,8 +2049,7 @@ void AudioEngine::processMixer(int n) {
                     if (src > 0 && src < slotCount && src != slot) {
                         sideL = m_slotOut[size_t(src)][0].data();
                         sideR = m_slotOut[size_t(src)][1].data();
-                        const bool mixed = slot == 0 || m_routing.rank(src) < m_routing.rank(slot) || (m_routing.rank(src) == m_routing.rank(slot) && src < slot);
-                        if (const int wait = now - m_routing.departure(src); wait > 0 && mixed && history) {
+                        if (const int wait = now - m_routing.departure(src); wait > 0 && history && (m_routing.ready(src, slot) || wait >= SUB_BLOCK)) {
                             readDelayed(m_history[size_t(src)], wait, n, side[0].data(), side[1].data());
                             sideL = side[0].data();
                             sideR = side[1].data();
@@ -2083,6 +2111,25 @@ void AudioEngine::processMixer(int n) {
     };
     // What a track sounds like after its effects, its fader and its pan: several at the same time
     auto play = [&](Track& tr, int slot) {
+        // An effect listens to a track that is late: this one waits for it
+        if (const auto own = m_waiting.find(tr.id); own != m_waiting.end()) {
+            float* L = m_bus[size_t(slot)][0].data();
+            float* R = m_bus[size_t(slot)][1].data();
+            remember(own->second, L, R, n);
+            const int wait = m_routing.held(slot), before = std::exchange(m_gains[size_t(slot)].held, wait);
+            if (wait > 0 || before > 0) {
+                readDelayed(own->second, wait, n, L, R);
+                if (before >= 0 && before != wait) {
+                    std::array<float, SUB_BLOCK> l, r;
+                    readDelayed(own->second, before, n, l.data(), r.data());
+                    for (int i = 0; i < n; ++i) {
+                        const float k = float(i + 1) * step;
+                        L[i] = l[size_t(i)] + (L[i] - l[size_t(i)]) * k;
+                        R[i] = r[size_t(i)] + (R[i] - r[size_t(i)]) * k;
+                    }
+                }
+            }
+        }
         runEffects(tr, slot);
         if (m_captureL && tr.id == m_captureTrack) {
             const auto& in = m_bus[size_t(slot)];
@@ -2284,7 +2331,7 @@ void AudioEngine::resetAllState() {
     // What the effects that listen to another track would hear at first
     for (auto& slot : m_slotOut) for (auto& side : slot) std::fill(side.begin(), side.end(), 0.f);
     for (auto& slot : m_history) for (auto& side : slot) std::fill(side.begin(), side.end(), 0.f);
-    for (auto& [id, tap] : m_taps) for (auto& side : tap) std::fill(side.begin(), side.end(), 0.f);
+    for (auto* kept : { &m_taps, &m_waiting }) for (auto& [id, sound] : *kept) for (auto& side : sound) std::fill(side.begin(), side.end(), 0.f);
     m_vibrato = 0;
 }
 
