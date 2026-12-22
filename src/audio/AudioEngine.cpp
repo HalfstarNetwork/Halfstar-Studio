@@ -3,6 +3,7 @@
 #include "core/Warp.h"
 #include "DrumPads.h"
 #include "SoundBankInstrument.h"
+#include "core/Pads.h"
 #include "core/PluginManager.h"
 #include "core/Takes.h"
 #include <limits>
@@ -22,6 +23,7 @@
 #include <cstring>
 
 #include "core/AudioCuts.h"
+#include "core/Arranging.h"
 #include "core/Automation.h"
 #include "core/Extensions.h"
 
@@ -865,6 +867,7 @@ void AudioEngine::syncRuntime() {
     for (const auto& t : m_project.tracks) if (const auto it = m_instruments.find(t.id); it != m_instruments.end()) {
         InstrumentRT& rt = *it->second;
         rt.notes.sync(t.noteEffects);
+        rt.drums = pads::is(t) || !arranging::drumRole(t).isEmpty();
         if (rt.notesFrom == t.notesFrom) continue;
         // The ends of the notes it plays for the other track will not come
         rt.notesFrom = t.notesFrom;
@@ -1385,6 +1388,9 @@ void AudioEngine::renderSub(int n, bool realtime) {
         auto& ev = rt.events;
         NoteChain::sort(ev);
         applyNoteEffects(rt, t, clock);
+        // The tuning of the song, on top of that of the note. Not for drums, nor for slices: their keys are not pitches
+        const bool sliced = t.type == InstrumentType::Sampler && t.params.size() > size_t(SamplerP::Slices) && t.params[SamplerP::Slices] >= 0.5f;
+        if (!rt.drums && !sliced && !m_project.tuning.usual()) for (NoteEvent& e : ev) if (e.on) e.tune += m_project.tuning.offset(e.key);
         float* L = rt.bufL.data();
         float* R = rt.bufR.data();
         std::fill_n(L, n, 0.f);

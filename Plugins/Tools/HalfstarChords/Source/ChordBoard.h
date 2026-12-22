@@ -74,6 +74,10 @@ public:
     Q_INVOKABLE void join();
     Q_INVOKABLE bool isHalf(int slot) const;
     Q_INVOKABLE void applyMood(int mood);               // over the whole section
+    // The tracks that play or sing something else in the section: [{ track, name }]
+    Q_INVOKABLE QVariantList melodies() const;
+    // Chords that fit what a track plays, or what is sung on it. Asked again: other ones
+    Q_INVOKABLE void under(int track);
 
 signals:
     void changed();
@@ -85,6 +89,7 @@ private:
     struct Slot { int start = 0, length = 0; bool filled = false; QString name; harmony::Chord chord; bool known = false; };
     void reload();
     void follow();
+    std::vector<Note> melodyOf(int track) const;    // in ticks of the section
     void writeSlots(const std::vector<std::pair<Slot, harmony::Chord>>& what, const QString& label);
     void writeOne(Project& p, int track, const Slot& s, const harmony::Chord* c, std::vector<int>& before) const;
     void again(const QString& label);       // the same chords, played another way
@@ -99,6 +104,7 @@ private:
     ScaleType m_scale = ScaleType::None;
     QString m_name;
     int m_selected = 0, m_playing = -1;
+    int m_melody = 0, m_variant = 0;    // the track that chords were found for, and how many times
     int m_kind = 0, m_voicing = 0, m_rhythm = 0, m_octave = 0;
     bool m_bass = true;
     std::vector<int> m_sounding;

@@ -359,6 +359,18 @@ void addOctave(std::vector<Note>& notes, int semitones) {
     }
 }
 
+void addVoice(std::vector<Note>& notes, const Key& key, int degrees) {
+    const size_t n = notes.size();
+    for (size_t i = 0; i < n; ++i) {
+        Note c = notes[i];
+        c.key = key.note(key.degreeOf(c.key, 0) + degrees, 0);
+        c.velocity *= 0.8f;
+        // Not twice the same note
+        const bool there = std::any_of(notes.begin(), notes.end(), [&](const Note& o) { return o.start == c.start && o.key == c.key; });
+        if (c.key >= 0 && c.key < 128 && !there) notes.push_back(c);
+    }
+}
+
 void mirror(std::vector<Note>& notes, const Key& key) {
     if (notes.empty()) return;
     int lo = 127, hi = 0;

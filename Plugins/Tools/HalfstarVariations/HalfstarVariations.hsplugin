@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarVariations",
+    "FriendlyName": "Variations",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "The second verse is not the first one again: changes a few notes of the bars you choose, in the key and over the chords of the song. As little or as much as you like, heard while you choose.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "dice",
+    "Provides": [
+        "tool:variations"
+    ]
+}
