@@ -200,6 +200,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] An instrument that plays a sound as a cloud of grains: position, size, density, spray, pitch
 - [x] Any instrument plugin can be given a sound
 
+## Chapter 4 — Recordings in time
+
+- [~] Quantize audio clips: the hits and the words of a recording move to the grid, all the way or a part of it, without changing the pitch
+- [ ] See where they were found, in the Arrangement
+
 # Movement and control — the `feat/modulation` branch
 
 ## Chapter 1 — Everything moves
