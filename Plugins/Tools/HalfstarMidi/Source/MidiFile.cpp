@@ -2,6 +2,7 @@
 
 #include <QFile>
 #include <algorithm>
+#include <cmath>
 #include <map>
 
 namespace halfstar::midi {
@@ -28,7 +29,7 @@ void putVlq(QByteArray& b, quint32 v) {
 
 } // namespace
 
-bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString* error, TimeSignature* meter) {
+bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* error) {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) { if (error) *error = f.errorString(); return false; }
     const QByteArray data = f.readAll();
@@ -42,7 +43,7 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
     r.pos = 8 + int(std::min<quint32>(hlen, quint32(data.size())));
     if (division & 0x8000) { if (error) *error = QStringLiteral("SMPTE-timed MIDI files are not supported."); return false; }
     const double scale = double(PPQ) / std::max(1, division);
-    bool tempoSet = false;
+    std::map<int, double> tempos;       // by tick, from any track
 
     for (int t = 0; t < ntracks && r.ok && r.pos + 8 <= data.size(); ++t) {
         if (data.mid(r.pos, 4) != "MTrk") break;
@@ -63,13 +64,12 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
                 const int mlen = int(r.vlq());
                 const QByteArray payload = data.mid(r.pos, mlen);
                 r.pos += std::min(mlen, int(data.size()) - r.pos);
-                if (type == 0x51 && payload.size() == 3 && bpm && !tempoSet) {
+                if (type == 0x51 && payload.size() == 3) {
                     const quint32 us = (quint8(payload[0]) << 16) | (quint8(payload[1]) << 8) | quint8(payload[2]);
-                    if (us) { *bpm = 60000000.0 / us; tempoSet = true; }
-                } else if (type == 0x58 && payload.size() >= 2 && meter) {
-                    const TimeSignature m { quint8(payload[0]), 1 << std::min<int>(quint8(payload[1]), 7) };
-                    if (m.valid()) *meter = m;
-                    meter = nullptr;    // the first one is that of the song
+                    if (us) tempos[int(std::min(double(1 << 28), std::round(tick * scale)))] = 60000000.0 / us;
+                } else if (type == 0x58 && payload.size() >= 2 && time && !time->meter.valid()) {
+                    const TimeSignature meter { quint8(payload[0]), 1 << std::min(6, int(quint8(payload[1]))) };
+                    if (meter.valid()) time->meter = meter;
                 } else if (type == 0x03) {
                     name = QString::fromLatin1(payload);
                 }
@@ -110,10 +110,18 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
         }
     }
     if (tracks.empty()) { if (error) *error = QStringLiteral("This MIDI file contains no notes."); return false; }
+    if (time)
+        for (const auto& [tick, bpm] : tempos) {
+            // Played by hand, a file may change its tempo all the time: what cannot be heard is left out
+            const double before = time->tempos.empty() ? time->bpm : time->tempos.back().bpm;
+            if (before > 0 && std::abs(bpm - before) < before * 0.002) continue;
+            if (tick == 0 || time->bpm <= 0) time->bpm = bpm;
+            else time->tempos.push_back({ tick, std::clamp(bpm, MIN_BPM, MAX_BPM), false });
+        }
     return true;
 }
 
-bool write(const QString& path, const std::vector<Track>& tracks, double bpm, QString* error, TimeSignature meter) {
+bool write(const QString& path, const std::vector<Track>& tracks, const Time& time, QString* error) {
     QByteArray out;
     out.append("MThd");
     putBe(out, 6, 4);
@@ -123,12 +131,25 @@ bool write(const QString& path, const std::vector<Track>& tracks, double bpm, QS
     // Tempo track
     {
         QByteArray t;
-        putVlq(t, 0);
-        t.append(char(0xff)); t.append(char(0x51)); t.append(char(3));
-        putBe(t, quint32(60000000.0 / std::max(1.0, bpm)), 3);
+        const TimeSignature meter = time.meter.valid() ? time.meter : TimeSignature {};
         putVlq(t, 0);
         t.append(char(0xff)); t.append(char(0x58)); t.append(char(4));
-        t.append(char(meter.beats)); t.append(char(meter.unit == 8 ? 3 : 2)); t.append(char(24)); t.append(char(8));
+        t.append(char(meter.beats)); t.append(char(meter.unit == 8 ? 3 : 2)); t.append(char(24 * meter.pulseTicks() / PPQ)); t.append(char(8));
+        int last = 0;
+        const auto tempo = [&](int tick, double bpm) {
+            putVlq(t, quint32(tick - last));
+            last = tick;
+            t.append(char(0xff)); t.append(char(0x51)); t.append(char(3));
+            putBe(t, quint32(std::lround(60000000.0 / std::max(4.0, bpm))), 3);
+        };
+        const TempoMap map(time.bpm > 0 ? time.bpm : 120, time.tempos);
+        if (time.tempos.empty() || time.tempos.front().tick > 0) tempo(0, map.bpmAt(0));
+        for (size_t i = 0; i < time.tempos.size(); ++i) {
+            const TempoPoint& p = time.tempos[i];
+            // MIDI files have no glides: small steps
+            const int end = p.glide && i + 1 < time.tempos.size() ? time.tempos[i + 1].tick : p.tick + 1;
+            for (int at = p.tick; at < end; at += TICKS_PER_STEP) tempo(at, map.bpmAt(at));
+        }
         putVlq(t, 0);
         t.append(char(0xff)); t.append(char(0x2f)); t.append(char(0));
         out.append("MTrk");

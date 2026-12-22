@@ -46,6 +46,7 @@ set(HALFSTAR_SOURCES
     core/Sampling.cpp
     core/Bounce.cpp
     core/Freeze.cpp
+    core/Live.cpp
     core/NoteEdits.cpp
     core/StepTools.cpp
     core/Tempo.cpp
@@ -60,6 +61,7 @@ set(HALFSTAR_SOURCES
     audio/SoundFontFile.cpp
     audio/SfzFile.cpp
     audio/AudioEngine.cpp
+    audio/AudioEngineLive.cpp
     audio/Loudness.cpp
     audio/Routing.cpp
     vst/PluginHost.cpp
