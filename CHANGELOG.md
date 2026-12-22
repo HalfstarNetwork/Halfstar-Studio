@@ -83,6 +83,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard
 - Community: a plugin updated or removed while it was running could come back in its old version at the next start
 - A MIDI file cut in the middle of its tempo is no longer read past its end
