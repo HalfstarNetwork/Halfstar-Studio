@@ -38,8 +38,8 @@ Rectangle {
                 implicitWidth: 96
                 readonly property var ticks: [384, 96, 24, 1]
                 model: ["Bar", "Beat", "1/16", "Off"]
-                currentIndex: ticks.indexOf(arr.snapTicks)
-                onActivated: (i) => arr.snapTicks = ticks[i]
+                currentIndex: ticks.indexOf(arr.snapChoice)
+                onActivated: (i) => arr.snapChoice = ticks[i]
                 tip: "Grid\nClips stick to these divisions when you move them"
             }
             Item { implicitWidth: 10 }

@@ -2,6 +2,7 @@
 #include "core/Gestures.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/Section.h"
 #include "core/ProjectStore.h"
 #include "ui/SponsorDialog.h"
 #include "ui/Theme.h"
@@ -131,9 +132,9 @@ void Studio::setWriting(bool on) { Gestures::instance().setWriting(on); }
 double Studio::bpm() const { auto& p = App::get().project(); auto g = p.lock(); return p.bpm; }
 QString Studio::position() const {
     const double tick = App::get().engine().positionTicks();
-    const int bar = int(tick) / TICKS_PER_BAR + 1;
-    const int beat = int(tick) % TICKS_PER_BAR / PPQ + 1;
-    const int step = int(tick) % PPQ / TICKS_PER_STEP + 1;
+    const int bar = int(tick) / barTicks() + 1;
+    const int beat = int(tick) % barTicks() / halfstar::meter().pulseTicks() + 1;
+    const int step = int(tick) % barTicks() % halfstar::meter().pulseTicks() / TICKS_PER_STEP + 1;
     return QStringLiteral("%1 . %2 . %3").arg(bar, 3, 10, QChar('0')).arg(beat).arg(step);
 }
 bool Studio::canUndo() const { return App::get().canUndo(); }
@@ -181,6 +182,21 @@ void Studio::setBpm(double v) {
     a.engine().syncRuntime();
     emit transportChanged();
 }
+QString Studio::meter() const { return halfstar::meter().name(); }
+void Studio::setMeter(int beats, int unit) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        const TimeSignature m { beats, unit };
+        if (!m.valid() || m == a.project().meter) return;
+        section::setMeter(a.project(), m);
+    }
+    a.notifyChanged(false);
+    emit a.notesChanged(0);
+    emit transportChanged();
+    a.commit(QStringLiteral("Time signature"));
+    setStatus(QStringLiteral("The song counts in %1. The notes that are there stay where they are.").arg(meter()));
+}
 void Studio::commitBpm() { App::get().commit(QStringLiteral("Tempo")); }
 
 int Studio::cpu() const { return int(std::lround(App::get().engine().cpuLoad() * 100)); }
@@ -216,7 +232,7 @@ void Studio::capture() {
             n.start = int(std::lround(double(n.start) / TICKS_PER_STEP)) * TICKS_PER_STEP;
             end = std::max(end, n.start + TICKS_PER_STEP);
         }
-        const int length = (end + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR;
+        const int length = p.meter.roundUp(end);
         // on the loop section when the track is free there, otherwise after its last clip
         int start = p.loopStart, last = 0;
         bool taken = false;
@@ -226,13 +242,13 @@ void Studio::capture() {
             last = std::max(last, c.start + c.length);
             taken |= pat && !pat->notes.empty() && c.start < start + length && c.start + c.length > start;
         }
-        if (taken) start = (last + TICKS_PER_BAR - 1) / TICKS_PER_BAR * TICKS_PER_BAR;
+        if (taken) start = p.meter.roundUp(last);
         else std::erase_if(p.clips, [&](const Clip& c) { return c.track == trackId && c.type == ClipType::Notes && c.start < start + length && c.start + c.length > start; });
         Clip& c = p.addNoteClip(trackId, start, length, length);
         for (Note& n : notes) n.length = std::min(n.length, length - n.start);
         p.pattern(c.patternId)->notes = notes;
         clipId = c.id;
-        bar = start / TICKS_PER_BAR + 1;
+        bar = start / p.meter.barTicks() + 1;
     }
     a.notifyChanged(false);
     emit a.notesChanged(0);
