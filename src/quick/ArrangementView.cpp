@@ -483,10 +483,11 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         if (bar && !four && !bars) continue;
         crisp::fill(p, QRectF(std::round(xOf(tick)), headH(), 1, ch()), four ? style.lineGroup : bar ? style.lineBar : style.lineBeat);
     }
-    for (const Row& row : m_rows) if (row.param.isEmpty()) drawGroupLane(p, row, vis);
+    for (const Row& row : m_rows) if (row.param.isEmpty()) { drawGroupLane(p, row, vis); pr.letSoundPass(); }
     for (const Row& row : m_rows) crisp::fill(p, QRectF(HEADER_W, row.y + row.h - 1, cw() - HEADER_W, 1), style.lineLane);
     // Clips
     for (auto& c : pr.clips) {
+        pr.letSoundPass();
         const QRectF r = clipRect(c);
         if (r.isValid() && r.intersects(vis)) drawClip(p, style, c, a.selectedClips().count(c.id) > 0, vis);
     }
@@ -540,7 +541,7 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     // Track headers (pinned to the left)
     const int hx = scrollX;
     for (const Row& row : m_rows)
-        if (QRectF(hx, row.y, HEADER_W, row.h).intersects(vis)) drawHeader(p, style, row, hx);
+        if (QRectF(hx, row.y, HEADER_W, row.h).intersects(vis)) { drawHeader(p, style, row, hx); pr.letSoundPass(); }
     {
         crisp::fill(p, QRectF(hx, bottom, HEADER_W, ch() - bottom), t.panel);
         // "Add track" row under the last track

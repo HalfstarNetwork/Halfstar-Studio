@@ -83,7 +83,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
         for (const auto& v : json["clips"].toArray())
             if (const QString param = v.toObject()["param"].toString(); param.startsWith(QLatin1String("macro/")) || param.startsWith(QLatin1String("lfo/"))) out.append(v);
     }
-    for (const auto& v : json["patterns"].toArray()) if (patterns.count(v.toObject()["id"].toInt())) out.append(v);
+    for (const auto& pattern : p.patterns) if (patterns.count(pattern.id)) out.append(patternToJson(pattern));
     // What drives its effects from outside is a part of its sound
     for (const auto& e : t->effects)
         if (const int i = sidechainParam(e.type); i >= 0 && i < int(e.params.size()))
@@ -93,8 +93,8 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
             if (from.output == id || std::any_of(from.sends.begin(), from.sends.end(), [id](const Send& s) { return s.target == id; })) describe(p, json, from.id, seen, out);
 }
 
-QString fingerprint(const Project& p, int track) {
-    const QJsonObject json = p.toJson();
+// json: the project, without its patterns
+static QString fingerprint(const Project& p, const QJsonObject& json, int track) {
     std::set<int> seen;
     QJsonArray all { json["bpm"], json["tempos"] };
     // Note effects follow the key of the song
@@ -103,14 +103,39 @@ QString fingerprint(const Project& p, int track) {
     return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(all).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex());
 }
 
+static QJsonObject withoutPatterns(const Project& p) {
+    Project copy;
+    p.copyTo(copy, false);
+    return copy.toJson();
+}
+
+QString fingerprint(const Project& p, int track) {
+    Project copy;
+    p.copyTo(copy);
+    return fingerprint(copy, withoutPatterns(copy), track);
+}
+
 void thawLost(Project& p) {
     for (Track& t : p.tracks) if (!t.frozen.isEmpty() && !QFileInfo::exists(t.frozen)) { t.frozen.clear(); t.frozenKey.clear(); }
 }
 
 QStringList thawChanged(Project& p) {
+    // Looked for in a copy: this takes time, and the sound does not wait
+    Project copy;
+    {
+        auto g = p.lock();
+        if (std::none_of(p.tracks.begin(), p.tracks.end(), [](const Track& t) { return !t.frozen.isEmpty(); })) return {};
+        p.copyTo(copy);
+    }
+    const QJsonObject json = withoutPatterns(copy);
+    std::set<int> changed;
+    for (const Track& t : copy.tracks)
+        if (!t.frozen.isEmpty() && (!QFileInfo::exists(t.frozen) || fingerprint(copy, json, t.id) != t.frozenKey)) changed.insert(t.id);
     QStringList names;
+    if (changed.empty()) return names;
+    auto g = p.lock();
     for (Track& t : p.tracks) {
-        if (t.frozen.isEmpty() || (QFileInfo::exists(t.frozen) && fingerprint(p, t.id) == t.frozenKey)) continue;
+        if (!changed.count(t.id)) continue;
         t.frozen.clear();
         t.frozenKey.clear();
         names << t.name;
@@ -128,8 +153,8 @@ bool track(int id, const std::function<bool(double)>& progress, QString* error) 
         const Track* t = a.project().track(id);
         if (!t || id == MASTER_ID || t->kind == TrackKind::Bus || !t->frozen.isEmpty()) return false;
         name = t->name;
-        key = fingerprint(a.project(), id);
     }
+    key = fingerprint(a.project(), id);
     std::vector<float> L, R;
     AudioEngine::ExportOptions opt;
     opt.track = id;
