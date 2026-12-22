@@ -83,7 +83,7 @@ void ClipPainter::frame(const QRectF& r, const ArrangementStyle::ClipColors& c, 
                  m_p.fontMetrics().elidedText(title, Qt::ElideRight, int(room)));
 }
 
-void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern) {
+void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern, const QRectF& visible) {
     const QRectF in = inner(r);
     const int period = std::max(TICKS_PER_STEP, pattern.length);
     // where the pattern starts again
@@ -103,13 +103,17 @@ void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     const double pad = (rows - (hi - lo + 1)) / 2;    // small ranges sit in the middle
     m_p.save();
     m_p.setClipRect(r.adjusted(1, BAND_H, -1, -1), Qt::IntersectClip);
-    for (int rep = 0; rep * period < clip.length + clip.offset; ++rep)
+    // Only what is in the window: a clip may last the whole song
+    const double x0 = m_xOf(clip.start);
+    const double from = (visible.left() - x0) / m_px, to = (visible.right() + 1 - x0) / m_px;
+    const int first = std::max(0, int((from + clip.offset) / period) - 1);
+    for (int rep = first; rep * period < std::min(double(clip.length), to) + clip.offset; ++rep)
         for (const Note& n : pattern.notes) {
             const int at = rep * period + n.start - clip.offset;
-            if (n.mute || at < 0 || at >= clip.length || n.start >= period) continue;
+            if (n.mute || at < 0 || at >= clip.length || n.start >= period || at > to || at + n.length + 4 / m_px < from) continue;
             const double y = hits ? in.center().y() - h / 2 : in.top() + (hi - n.key + pad) / rows * (in.height() - h);
             const double w = hits ? std::clamp(n.length * m_px - 1, 2.0, 4.0) : std::max(2.0, n.length * m_px - 1);
-            crisp::fill(m_p, QRectF(m_xOf(clip.start + at), y, w, h), c.content);
+            crisp::fill(m_p, QRectF(x0 + at * m_px, y, w, h), c.content);
         }
     m_p.restore();
 }

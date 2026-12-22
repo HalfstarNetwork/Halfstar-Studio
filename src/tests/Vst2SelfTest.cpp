@@ -1,6 +1,7 @@
 // VST2 plugins: found, described, heard, automated and saved. With the path of plugins: tries those
 #include "Vst2SelfTest.h"
 #include "core/App.h"
+#include "core/Bounce.h"
 #include "core/Freeze.h"
 #include "core/PluginOutputs.h"
 #include "core/Project.h"
@@ -244,6 +245,12 @@ int runVst2SelfTest(const QStringList& others) {
             p->useOutputs({});
             play(true, 1);
             check(l[255] == 0.5f && ringL[255] == 0.5f, "VST3: and it can be turned off");
+            std::vector<NoteEvent> heard;
+            p->hearNotes(&heard);
+            p->process(l.data(), r.data(), 256, { { 9, true, 60, 0.5f, false, 7 }, { 200, false, 60, 0.f, false, 7 } }, t);
+            p->hearNotes(nullptr);
+            play(true, 1);
+            check(heard.size() == 2 && heard[0].on && heard[0].key == 67 && heard[0].offset == 9 && heard[0].velocity == 0.5f && !heard[1].on && heard[1].offset == 200, "VST3: the notes that it plays itself are heard");
         }
     }
     // In a project
@@ -271,6 +278,31 @@ int runVst2SelfTest(const QStringList& others) {
         a.engine().storePluginStates();
         Project back;
         check(heard > 0.05f && back.fromJson(p.toJson()) && back.track(track) && back.track(track)->pluginPath == found[1].path && !back.track(track)->pluginState.isEmpty(), "a VST2 instrument on a track is heard, and saved with the project");
+        // The notes that it plays itself, an arpeggio, written in a clip
+        {
+            const int clip = [&] { auto g = p.lock(); return std::find_if(p.clips.begin(), p.clips.end(), [&](const Clip& c) { return c.track == track; })->id; }();
+            QString why;
+            const auto steps = [&](int made, int keys) {
+                const Clip* c = p.clip(made);
+                const Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
+                if (!pat || int(pat->notes.size()) != keys) { fprintf(stderr, "     %d notes %s\n", pat ? int(pat->notes.size()) : -1, qPrintable(why)); return false; }
+                for (int i = 0; i < keys; ++i) if (const Note& n = pat->notes[size_t(i)]; n.start != i * TICKS_PER_STEP || n.length != TICKS_PER_STEP / 2 || n.key != 81 || std::abs(n.velocity - 100 / 127.f) > 1e-3f) { fprintf(stderr, "     %d: %d %d %d\n", i, n.start, n.length, n.key); return false; }
+                return true;
+            };
+            const int made = bounce::notes(track, clip, nullptr, &why);
+            check(steps(made, 4) && p.clip(clip)->muted && !p.track(track)->muted && p.trackIndex(p.clip(made)->track) == p.trackIndex(track) + 1, "the notes that a plugin plays are written in a clip, on their place");
+            { auto g = p.lock(); p.clip(clip)->muted = false; p.removeTrack(p.clip(made)->track); }
+            a.notifyChanged(true);
+            const int all = bounce::notes(track, 0, nullptr, &why);
+            check(steps(all, 4) && p.track(track)->muted, "those of the whole song too");
+            { auto g = p.lock(); p.removeTrack(p.clip(all)->track); p.track(track)->muted = false; for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) n.velocity = 0.5f; p.clip(clip)->muted = true; }
+            a.notifyChanged(true);
+            const size_t before = p.tracks.size();
+            why.clear();
+            check(!bounce::notes(track, 0, nullptr, &why) && !why.isEmpty() && p.tracks.size() == before, "one that plays nothing says so, and nothing changes");
+            { auto g = p.lock(); p.clip(clip)->muted = false; }
+            a.notifyChanged(true);
+        }
         // Its other output on a track of its own
         const auto level = [&](int id) { return std::max(a.engine().trackPeak(id, 0), a.engine().trackPeak(id, 1)); };
         int bus;

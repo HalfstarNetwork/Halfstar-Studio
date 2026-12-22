@@ -62,6 +62,7 @@ struct TimeInfo {
 enum TimeFlag { TransportChanged = 1, Playing = 1 << 1, PpqValid = 1 << 9, TempoValid = 1 << 10, BarsValid = 1 << 11, TimeSigValid = 1 << 13 };
 constexpr int kGetTime = 0x07;      // asked by the plugin
 constexpr int kWantMidi = 0x06;
+constexpr int kPlays = 0x08;        // told by the plugin: notes of its own
 constexpr int kProgramNameOf = 0x1d;    // asked by the host: the name of any program
 
 constexpr int kMaxEvents = 512;
@@ -97,6 +98,8 @@ int32_t numberOf(const QString& path) { return cut(path) < 0 ? 0 : int32_t(path.
 thread_local int32_t t_wanted = 0;
 // While the host turns a knob, what the plugin says about it is not news
 thread_local bool t_byHost = false;
+// The one that is making its sound: what it plays at another time has no place in the song
+thread_local vst_effect_t* t_playing = nullptr;
 
 // Modules stay in memory: many plugins do not survive being unloaded
 Entry entryOf(const QString& file, QString* error) {
@@ -357,6 +360,9 @@ public:
             m_time.timeSigNumerator = t.beats;
             m_time.timeSigDenominator = t.unit;
             for (const NoteEvent& e : events) if ((e.offset >= done || done == 0) && (e.offset < done + m || done + m >= n)) addNote(e, std::clamp(e.offset - done, 0, m - 1));
+            m_done = done;
+            m_length = m;
+            t_playing = m_effect;
             if (m_midiCount > 0) {
                 m_events.count = m_midiCount;
                 for (int i = 0; i < m_midiCount; ++i) m_events.list[i] = &m_midi[size_t(i)].event;
@@ -377,6 +383,7 @@ public:
                 for (auto& b : m_out) std::fill(b.begin(), b.end(), 0.f);
                 m_effect->process(m_effect, m_inputs.data(), m_outputs.data(), m);
             }
+            t_playing = nullptr;
             if (!m_out.empty()) {
                 // What is not a number would stay for ever in the effects that come after
                 const auto safe = [](float v) { return std::isfinite(v) ? v : 0.f; };
@@ -478,6 +485,19 @@ public:
         return m_window.get();
     }
 
+    // The notes it plays itself, while it makes its sound
+    void plays(const Events& list) {
+        if (!m_notesTo || t_playing != m_effect) return;
+        for (int i = 0; i < list.count; ++i) {
+            const vst_event_t* e = list.list[i];
+            if (!e || e->type != VST_EVENT_TYPE_MIDI) continue;
+            const auto& data = reinterpret_cast<const vst_event_midi_t*>(e)->midi.data;
+            const int status = data[0] & 0xf0, key = data[1] & 0x7f, velocity = data[2] & 0x7f;
+            if (status != 0x90 && status != 0x80) continue;
+            m_notesTo->push_back({ m_done + std::clamp(e->offset, 0, m_length - 1), status == 0x90 && velocity > 0, key, float(velocity) / 127.f });
+        }
+    }
+
     // What the plugin asks, or tells, on any thread
     intptr_t asked(int32_t opcode, int32_t index, int64_t value, float opt) {
         switch (opcode) {
@@ -564,6 +584,7 @@ private:
     QByteArray m_folder;
     QString m_name;
     bool m_instrument = false, m_wasPlaying = false;
+    int m_done = 0, m_length = 1;       // the part of the block that is being made
     TimeInfo m_time;
     std::vector<std::vector<float>> m_in, m_out;
     std::vector<float*> m_inputs, m_outputs;
@@ -602,6 +623,7 @@ intptr_t VST_FUNCTION_INTERFACE hostCallback(vst_effect_t* effect, int32_t opcod
     default: break;
     }
     auto* instance = effect ? static_cast<Vst2Instance*>(effect->_unknown_00) : nullptr;
+    if (instance && opcode == kPlays && ptr) { instance->plays(*reinterpret_cast<const Events*>(ptr)); return 1; }
     if (instance) return instance->asked(opcode, index, value, opt);
     // Questions of a plugin that is being made, or only looked at
     static TimeInfo rest = [] { TimeInfo t; t.flags = PpqValid | TempoValid | BarsValid | TimeSigValid; return t; }();

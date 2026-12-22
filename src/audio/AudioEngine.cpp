@@ -779,6 +779,13 @@ void AudioEngine::syncRuntime() {
             clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by), c.voice });
         }
     }
+    {
+        std::vector<SampleCache::Request> wanted;
+        for (const auto& f : frozen) wanted.push_back({ f.path });
+        for (const auto& l : loads) wanted.push_back({ l.path });
+        for (const auto& c : clipPreps) wanted.push_back({ c.path, c.ratio, c.pitch, &c.by, &c.voice });
+        SampleCache::instance().prepare(wanted);
+    }
     for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
     for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
@@ -1337,8 +1344,14 @@ void AudioEngine::renderSub(int n, bool realtime) {
                     if (const Track& o = m_project.tracks[size_t(s - 1)]; o.outputOf == t.id) others[count++] = { o.outputPair, m_bus[size_t(s)][0].data(), m_bus[size_t(s)][1].data() };
                 rt.plugin->hearOutputs(others.data(), count);
             }
+            const bool written = m_capturePlayed && t.id == m_captureTrack;
+            if (written) { m_pluginNotes.clear(); rt.plugin->hearNotes(&m_pluginNotes); }
             rt.plugin->process(L, R, n, ev, ti);
             rt.plugin->hearOutputs(nullptr, 0);
+            if (written) {
+                rt.plugin->hearNotes(nullptr);
+                for (const NoteEvent& e : m_pluginNotes) m_capturePlayed->push_back({ (ti.ppqPosition + e.offset * ti.bpm / 60.0 / m_sr) * PPQ, e.on, e.key, e.velocity });
+            }
         } else return;
         float* dl = m_bus[size_t(i + 1)][0].data();
         float* dr = m_bus[size_t(i + 1)][1].data();
@@ -2130,9 +2143,11 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
             m_onlyClip = opt.onlyClip;
             m_captureL = opt.trackL;
             m_captureR = opt.trackR;
+            m_capturePlayed = opt.played;
             renderBlock(m_tmpL.data(), m_tmpR.data(), n, false);
             m_stemCapture = nullptr;
             m_captureL = m_captureR = nullptr;
+            m_capturePlayed = nullptr;
             m_onlyClip = 0;
             late = m_routing.departure(0);
         }

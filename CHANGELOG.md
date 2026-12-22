@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
 - Sends taken before the fader (*Pre*, next to a send): the reverb of a track that is turned down
+- Guided tour: your first song in six small things to do, in your own project. A card says what and where, and goes on when you have done it. Offered with the first project, and always in the *Help* menu
+- The notes that a plugin plays itself (its arpeggiator, its patterns) written in a clip: *Write the notes the plugin plays*, on its track or on a clip. They can then be edited, or given to another instrument
 - Listen to a template before choosing it: a play button on its card, on the welcome screen and in *New project*
 - *Sound › Follow the timing of*, on an audio clip: a double, a choir or a second guitar follows the timing of another track, word by word
 - Outputs of a plugin: the snare, the kick or the hats of a drum machine (VST3 or VST2) each on a track of their own, with its fader, effects and sends. Click *Outputs* above the knobs of the plugin. They are muted, soloed, copied and removed with their instrument
@@ -157,6 +159,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Everything is drawn faster: the settings and the list of the fonts of the computer were read again for each text
+- Songs with many loops open faster: their sounds are read and stretched on all the cores
+- On Windows, listening to a template before choosing it closed the application
+- Settings: the button of the guided tour did nothing
 - The program could stay in memory when it ended while the sounds of the Browser were still being listened to
 - A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent
 - The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded

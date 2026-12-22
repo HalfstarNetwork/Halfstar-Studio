@@ -11,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <thread>
+#include <unordered_set>
 #include <algorithm>
 #include <QRegularExpression>
 #include <map>
@@ -405,8 +406,9 @@ void Project::removeClip(int id) {
 }
 
 void Project::removeUnusedPatterns() {
-    patterns.erase(std::remove_if(patterns.begin(), patterns.end(), [this](const Pattern& p) { return linkedCount(p.id) == 0; }),
-                   patterns.end());
+    std::unordered_set<int> used;
+    for (const auto& c : clips) if (c.type == ClipType::Notes) used.insert(c.patternId);
+    std::erase_if(patterns, [&](const Pattern& p) { return !used.count(p.id); });
 }
 
 int Project::songLengthTicks() const {
