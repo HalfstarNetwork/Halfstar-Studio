@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarResonator",
+    "FriendlyName": "Halfstar Resonator",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Strings, tubes or metal bars that ring with whatever comes in, tuned to a chord in the key of the song. A drum loop plays the harmony.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "tune",
+    "Bundle": "Halfstar Resonator.vst3",
+    "MenuGroup": "Space",
+    "Provides": [
+        "effect:Resonator"
+    ]
+}

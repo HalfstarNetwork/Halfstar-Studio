@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Resonator",
+    "name": "Frozen strings",
+    "values": {
+        "Body": 0,
+        "Decay": 18,
+        "Brightness": 0.45,
+        "Struck at": 0.4,
+        "Hits only": 0,
+        "Notes": 4,
+        "Step": 1,
+        "Octave": 4,
+        "Glide": 0.4,
+        "Detune": 0.6,
+        "Spread": 1,
+        "Output": 0,
+        "Mix": 0.5
+    }
+}
