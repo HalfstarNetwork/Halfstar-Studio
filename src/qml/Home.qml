@@ -29,7 +29,8 @@ Rectangle {
     property bool asList: Prefs.value("ui/homeList", false) === true || Prefs.value("ui/homeList", false) === "true"
     onAsListChanged: Prefs.setValue("ui/homeList", asList)
     function openNew(id) { newPage.choose(id); page = 1 }
-    onVisibleChanged: if (visible) reload()
+    onVisibleChanged: { if (visible) reload(); else Listen.stop() }
+    onPageChanged: Listen.stop()
     Keys.onEscapePressed: if (Studio.projectTitle !== "") closeRequested()
 
     RowLayout {

@@ -27,6 +27,7 @@
 #include "quick/MixesController.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
+#include "quick/SongPreview.h"
 #include "ui/TrackActions.h"
 #include "WaveMeter.h"
 
@@ -35,7 +36,9 @@
 #include <QJsonDocument>
 #include <QPainter>
 #include <QJsonObject>
+#include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <algorithm>
@@ -634,6 +637,32 @@ int runEngineSelfTest() {
         e.setCoresFromSettings();
         fprintf(stderr, "     one core: %.2f s, shared: %.2f s\n", alone, shared);
         b.check(different.isEmpty(), qPrintable(QStringLiteral("tracks computed at once sound the same %1").arg(different.join(QLatin1Char(' ')))));
+    }
+    // Templates are heard on the welcome screen, and the project that is open knows nothing of it
+    {
+        Project& p = b.fresh();
+        b.app.notifyChanged(true);
+        b.app.engine().prepareOffline(RATE);
+        const QJsonObject before = p.toJson();
+        SongPreview listen;
+        const auto wait = [&] { QElapsedTimer clock; clock.start(); while (clock.elapsed() < 60000 && (listen.preparing() || !b.app.engine().isPreviewing()) && !listen.current().isEmpty()) QCoreApplication::processEvents(QEventLoop::AllEvents, 20); return clock.elapsed(); };
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        const auto first = wait();
+        const float loud = level(b.listen(96000), 0, 96000);
+        b.check(listen.current() == QStringLiteral("halfstar.trap") && loud > 0.05f, "a template is heard before it is chosen");
+        b.check(p.toJson() == before && !b.app.engine().isPlaying(), "the project that is open is as it was");
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        b.check(listen.current().isEmpty() && !b.app.engine().isPreviewing(), "it stops");
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        const auto second = wait();
+        fprintf(stderr, "     heard after %lld ms, then %lld ms\n", (long long)first, (long long)second);
+        b.check(second < 200, "it is ready the second time");
+        // Another one is wanted while the first is being prepared
+        listen.toggle(QStringLiteral("halfstar.house"));
+        QTimer::singleShot(60, &listen, [&] { listen.toggle(QStringLiteral("halfstar.lofi")); });
+        wait();
+        b.check(listen.current() == QStringLiteral("halfstar.lofi") && b.app.engine().isPreviewing(), "the last one that was asked for is heard");
+        listen.stop();
     }
     // A band: each track from its own input of the sound card
     {
