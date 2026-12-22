@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Make room: the mixer shows where another track covers the selected one, and has it step back there while this one plays
 - Same loudness: a button on each effect sets it as loud as the sound without it, and Bare plays the track without its effects at the same loudness
 - Organ: nine drawbars, wheels that never stop, percussion, key click and chorus; two chains with the Rotary
 - Keys: electric pianos with tines, reeds or strings, that bark when they are hit hard
@@ -69,6 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sample this instrument (menu of a track): any synth or plugin becomes a light SFZ instrument on a new track, with its strengths, loops and releases
 - SoundFont › From recordings…: notes recorded one by one become an instrument; their pitch is heard, and they are spread on the keyboard. Drums get one key each
 - Browser: the instruments you made are listed with the presets; a click on a SoundFont or an SFZ file lets you hear it; one search for the packs, your folders and your recordings; new files appear by themselves
+- Sequencer: Timing, in the graph, plays each step a few milliseconds early or late; *Row tools* pushes, lays back or humanizes a whole row, and brings it back on the grid
 - Sends have a knob like the others: automation, LFOs, macros and MIDI controllers, to send only one word or one hit to an echo
 - Arrangement, Piano roll and Sequencer: a clip, a note or a selection that is dragged past the edge makes the view scroll
 - Mixer: the master stays in sight while the other tracks scroll, and a track chosen in another tab comes into view
@@ -155,6 +157,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Everything is drawn faster: the settings and the list of the fonts of the computer were read again for each text
 - Songs with many loops open faster: their sounds are read and stretched on all the cores
 - On Windows, listening to a template before choosing it closed the application
+- The program could stay in memory when it ended while the sounds of the Browser were still being listened to
 - A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent
 - The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded
 - Mixer: a send that was just added or removed is shown at once

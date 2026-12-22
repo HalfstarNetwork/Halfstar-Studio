@@ -1,6 +1,8 @@
 // Listens to the engine with a ruler: clips made of single samples and of constant levels show
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
+#include "core/Masking.h"
+#include "quick/SpectrumAnalyser.h"
 #include "core/App.h"
 #include "core/TrackFiles.h"
 #include "quick/Controllers.h"
@@ -756,6 +758,45 @@ int runEngineSelfTest() {
         Project again;
         b.check(again.fromJson(p.toJson()) && again.track(id) && std::abs(again.track(id)->effects[0].trim + one) < 0.01f, "and it is saved");
         e.measureLoudness(-1);
+    }
+    // One track covers another: it is seen, and room is made
+    {
+        const auto wave = [](double a, double hz, int i) { return float(a * std::sin(2 * M_PI * hz * i / 48000.0)); };
+        const auto voice = [&](int i) { return wave(0.2, 440, i); };
+        const auto pad = [&](int i) { return wave(0.25, 480, i) + wave(0.1, 5000, i); };
+        std::vector<float> x(SpectrumAnalyser::SIZE), y = x;
+        for (int i = 0; i < SpectrumAnalyser::SIZE; ++i) { x[size_t(i)] = voice(i); y[size_t(i)] = pad(i); }
+        Masking masking(SpectrumAnalyser::BANDS, SpectrumAnalyser::LOW, SpectrumAnalyser::HIGH);
+        const std::vector<float> silence(size_t(SpectrumAnalyser::BANDS), -200.f), mine = SpectrumAnalyser::decibels(x, 48000), theirs = SpectrumAnalyser::decibels(y, 48000);
+        for (int i = 0; i < 60; ++i) masking.feed(mine, silence);
+        const bool alone = masking.zones().empty();
+        for (int i = 0; i < 60; ++i) masking.feed(mine, theirs);
+        const auto zones = masking.zones();
+        b.check(alone && zones.size() == 1 && zones[0].hz > 380 && zones[0].hz < 520 && std::abs(zones[0].level + 14) < 4, "where a track covers another, and only while both play");
+        const EffectType type = effectForFeature(QStringLiteral("effect:Dynamic EQ"));
+        EffectSlot room;
+        room.type = type;
+        b.check(roomFor(zones, 1, room), "made into a Dynamic EQ");
+        Project& p = b.fresh();
+        AudioEngine& e = b.app.engine();
+        const int first = b.audioTrack(p, QStringLiteral("Voice"), b.sound(QStringLiteral("covered.wav"), 8 * 96000, voice), 8), second = b.audioTrack(p, QStringLiteral("Pad"), b.sound(QStringLiteral("covering.wav"), 8 * 96000, pad), 8);
+        { auto g = p.lock(); p.track(first)->output = NO_OUTPUT; room.uid = p.newId(); p.track(second)->effects.push_back(room); }
+        b.app.notifyChanged(true);
+        e.shutdown();
+        e.setPosition(0);
+        e.play();
+        const auto levels = [&] {       // of the pad, at its two notes
+            std::vector<float> out(BLOCK * 2), heard;
+            for (int k = 0; k < int(1.0 * RATE / BLOCK); ++k) { e.audioCallback(out.data(), BLOCK); for (int i = 0; i < BLOCK; ++i) heard.push_back(out[size_t(i) * 2]); }
+            const auto tone = [&](double hz) { double c = 0, s = 0; const size_t n = heard.size() / 2; for (size_t i = 0; i < n; ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / RATE; c += w * heard[n + i] * std::cos(t); s += w * heard[n + i] * std::sin(t); } return 10 * std::log10(c * c + s * s + 1e-20); };
+            return std::pair(tone(480), tone(5000));
+        };
+        const auto together = levels();
+        { auto g = p.lock(); for (Clip& c : p.clips) if (c.track == first) c.muted = true; }
+        levels();
+        const auto apart = levels();
+        e.stop();
+        b.check(together.first < apart.first - 4 && std::abs(together.second - apart.second) < 1, "it steps back there, only while the other one plays");
     }
     // Punch in and out: a phrase in the middle of a take is sung again
     {

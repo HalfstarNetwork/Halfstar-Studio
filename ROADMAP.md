@@ -242,6 +242,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] An effect at the same loudness as without it: a button on each effect, so that what is louder does not win
 - [x] The whole chain of a track against the bare sound, at the same loudness
 
+## Chapter 18 — Room for every track
+
+- [x] Where two tracks cover each other: seen on the spectrum of the mixer, against the track you choose
+- [x] Make room, in one click: the other track steps back there, only while this one plays
+
+## Chapter 19 — A mix to start from (taken by `feat/mixing-tools`)
+
+- [ ] Rough mix: every track is listened to, and its fader goes where a track like it usually is; undone in one click
+
 ## Later
 
 
@@ -283,6 +292,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 7 — Throws (`feat/sound-tools`)
 
 - [x] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
+
+## Chapter 8 — Feel (`feat/sound-tools`)
+
+- [x] Timing of each step in the graph of the Sequencer: early, late, humanized, for a whole row
 
 # Movement and control — the `feat/modulation` branch
 
