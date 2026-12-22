@@ -11,7 +11,9 @@
 #include "core/ProjectStore.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
+#include "core/Sampling.h"
 #include "core/Takes.h"
+#include "core/Warp.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
 
@@ -423,6 +425,62 @@ int runEngineSelfTest() {
         bool right = beats.size() >= 4 && std::abs(beats[0] - 24000) < 2;
         for (size_t i = 1; i < beats.size(); ++i) right &= std::abs(beats[i] - (int(i) * 96000 + 48000)) < 3;
         b.check(right, "a sound repeats, and the song gives way to it");
+    }
+    // A recording is brought to the grid
+    {
+        Project& p = b.fresh();
+        p.looping = false;
+        // Hits meant for each eighth at 120 BPM (12000 samples), up to 35 ms early or late
+        const int off[] = { 0, 1500, -1200, 900, -1600, 700, 1300, -800, 1600, -400, 1000, -1500, 600, 1200, -900, 300 };
+        std::vector<int> hits;
+        for (int i = 0; i < 16; ++i) hits.push_back(4000 + i * 12000 + off[i]);
+        const QString path = b.sound(QStringLiteral("loose.wav"), 200000, [&](int i) {
+            for (const int h : hits) if (i >= h && i < h + 2400) return 0.6f * float((i * 7919 % 101) - 50) / 50.f * std::exp(-float(i - h) / 500.f);
+            return 0.f;
+        });
+        const SamplePtr s = SampleCache::instance().get(path);
+        const auto begins = warp::onsets(*s);
+        bool exact = begins.size() == hits.size();
+        for (size_t i = 0; exact && i < hits.size(); ++i) exact = std::abs(begins[i] * RATE - hits[i]) < 60;
+        b.check(exact, "every hit of a sound is found, where it begins");
+        b.audioTrack(p, QStringLiteral("Take"), path, 3);
+        Clip& c = p.clips.back();
+        c.start = 0;
+        c.offset = 16;      // 4000 samples: the first hit is on the beat
+        c.tempoSync = false;
+        b.check(warp::tighten(c, begins, PPQ / 2, 1, 120) && c.tempoSync && c.warp.size() == 16, "they are put on the grid");
+        const auto worst = [&] {
+            const Stereo x = b.play(190000);
+            double most = 0;
+            for (int i = 1; i < 15; ++i) {
+                // The middle of what is heard around each eighth, against that of a hit
+                double sum = 0, weight = 0;
+                for (int k = i * 12000 - 3000; k < i * 12000 + 5000; ++k) { const double e = double(x[size_t(k)]) * x[size_t(k)]; sum += e * k; weight += e; }
+                most = std::max(most, std::abs(sum / std::max(1e-9, weight) - i * 12000 - 250));
+            }
+            return most;
+        };
+        const double tight = worst();
+        p.clips.back().warp.clear();
+        const double loose = worst();
+        fprintf(stderr, "     off by %.1f ms at most, %.1f ms as recorded\n", tight / 48, loose / 48);
+        b.check(tight < 480 && loose > 1200, "and heard there");
+        Clip k;
+        k.type = ClipType::Audio;
+        k.sourceBpm = 120;
+        k.warp = { { 0.5, 100 }, { 1.0, 180 } };
+        bool same = true;
+        for (double t = 0; t < 400; t += 3.7) same &= std::abs(warp::tickAt(k, warp::secondsAt(k, t)) - t) < 1e-6;
+        warp::add(k, 140);
+        b.check(same && k.warp.size() == 3 && std::abs(k.warp[1].in - 0.75) < 1e-9, "a point that is added changes nothing");
+        warp::move(k, 1, 5000);
+        b.check(k.warp[1].tick < k.warp[2].tick && k.warp[1].tick > k.warp[0].tick, "a point stays between its neighbours");
+        sampling::setClipTempo(k, 60);
+        b.check(k.warp[0].tick == 50, "the tempo of the loop takes them along");
+        p.clips.push_back(k);
+        Project saved;
+        b.check(saved.fromJson(p.toJson()) && saved.clips.back().warp.size() == 3 && saved.clips.back().warp[0].in == 0.5, "they are saved");
+        p.clips.pop_back();
     }
     // The tempo changes on the way
     {

@@ -103,6 +103,15 @@ Rectangle {
                 T.Action { text: "Tune to the project"; onTriggered: Clips.tuneToProject() }
                 T.Action { text: "Use its key for the project"; onTriggered: Clips.useKeyForProject() }
                 HMenuSeparator {}
+                HMenu {
+                    title: "Tighten the timing"
+                    T.Action { text: "To sixteenths"; onTriggered: Clips.tighten(24, 1) }
+                    T.Action { text: "To sixteenths, halfway (more natural)"; onTriggered: Clips.tighten(24, 0.5) }
+                    T.Action { text: "To eighths"; onTriggered: Clips.tighten(48, 1) }
+                    T.Action { text: "To beats"; onTriggered: Clips.tighten(96, 1) }
+                    HMenuSeparator {}
+                    T.Action { text: "As it was recorded"; onTriggered: Clips.tighten(0, 0) }
+                }
                 T.Action { text: "Reverse"; onTriggered: Clips.reverse() }
                 T.Action { text: "Normalize the volume"; onTriggered: Clips.normalize() }
                 T.Action { text: "Slice to a new sampler track"; onTriggered: Clips.sliceToSampler() }

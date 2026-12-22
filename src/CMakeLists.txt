@@ -49,6 +49,7 @@ set(HALFSTAR_SOURCES
     core/NoteEdits.cpp
     core/StepTools.cpp
     core/Tempo.cpp
+    core/Warp.cpp
     core/Takes.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp

@@ -1,4 +1,5 @@
 #include "ClipController.h"
+#include "core/Warp.h"
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
 #include "core/App.h"
@@ -222,6 +223,26 @@ void ClipController::reverse() {
     { auto g = a.project().lock(); ++a.project().structureVersion; }
     a.notifyChanged(true);
     a.commit(QStringLiteral("Reverse"));
+}
+
+void ClipController::tighten(int ticks, double strength) {
+    auto& a = App::get();
+    bool any = false;
+    int count = 0;
+    for (const Heard& h : heard()) {
+        const auto begins = ticks > 0 ? warp::onsets(*h.sound) : std::vector<double> {};
+        auto g = a.project().lock();
+        Clip* c = a.project().clip(h.clip.id);
+        if (!c) continue;
+        if (!ticks) { any |= !c->warp.empty(); c->warp.clear(); continue; }
+        if (!warp::tighten(*c, begins, ticks, strength, a.project().tempoAt(c->start))) continue;
+        any = true;
+        count += int(c->warp.size());
+    }
+    if (!any) { emit a.statusMessage(ticks ? QStringLiteral("No separate hits or notes were heard in this sound.") : QStringLiteral("It is already as it was recorded.")); return; }
+    a.notifyChanged(true);
+    a.commit(ticks ? QStringLiteral("Tighten the timing") : QStringLiteral("Timing as recorded"));
+    if (ticks) emit a.statusMessage(QStringLiteral("%1 hits are on the grid. Drag the small triangles under the waveform to correct one, double-click to remove or add one.").arg(count));
 }
 
 void ClipController::normalize() {
