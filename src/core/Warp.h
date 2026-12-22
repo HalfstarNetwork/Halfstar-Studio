@@ -22,6 +22,11 @@ std::vector<double> onsets(const Sample& s);
 // there. From the recording: twice is the same as once. false: there was nothing to move
 bool tighten(Clip& c, const std::vector<double>& onsets, int grid, double strength, double projectBpm);
 
+// The same with another voice for a guide, a double or a choir sung along with it: what begins in both
+// begins together. guide: ticks in the song, from placesOf(). What only one of them sings stays free
+std::vector<double> placesOf(const Clip& c, const std::vector<double>& onsets, double projectBpm);
+bool follow(Clip& c, const std::vector<double>& onsets, const std::vector<double>& guide, double projectBpm);
+
 // By hand. A point stays between its neighbours, and nothing is stretched beyond four times
 void move(Clip& c, size_t point, int tick);
 void add(Clip& c, int tick);        // the sound is as before: it holds this moment there

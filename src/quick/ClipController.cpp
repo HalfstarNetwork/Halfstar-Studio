@@ -245,6 +245,46 @@ void ClipController::tighten(int ticks, double strength) {
     if (ticks) emit a.statusMessage(QStringLiteral("%1 hits are on the grid. Drag the small triangles under the waveform to correct one, double-click to remove or add one.").arg(count));
 }
 
+QVariantList ClipController::guides() const {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Project& p = a.project();
+    QVariantList out;
+    for (const Track& t : p.tracks) {
+        if (t.kind != TrackKind::Audio) continue;
+        bool together = false, own = false;
+        for (const int id : a.selectedClips()) {
+            const Clip* c = a.project().clip(id);
+            if (!c || c->type != ClipType::Audio) continue;
+            own |= c->track == t.id;
+            for (const Clip& o : p.clips) together |= o.track == t.id && o.type == ClipType::Audio && !o.muted && o.start < c->start + c->length && c->start < o.start + o.length;
+        }
+        if (together && !own) out.append(QVariantMap { { "track", t.id }, { "name", t.name } });
+    }
+    return out;
+}
+
+void ClipController::follow(int track) {
+    auto& a = App::get();
+    std::vector<Clip> guides;
+    std::vector<double> bpms;
+    { auto g = a.project().lock(); for (const Clip& c : a.project().clips) if (c.track == track && c.type == ClipType::Audio && !c.muted) { guides.push_back(c); bpms.push_back(a.project().tempoAt(c.start)); } }
+    std::vector<double> places;
+    for (size_t i = 0; i < guides.size(); ++i)
+        if (const SamplePtr s = SampleCache::instance().get(guides[i].audioPath)) for (const double at : warp::placesOf(guides[i], warp::onsets(*s), bpms[i])) places.push_back(at);
+    std::sort(places.begin(), places.end());
+    int count = 0;
+    for (const Heard& h : heard()) {
+        const auto begins = warp::onsets(*h.sound);
+        auto g = a.project().lock();
+        if (Clip* c = a.project().clip(h.clip.id); c && c->track != track && warp::follow(*c, begins, places, a.project().tempoAt(c->start))) count += int(c->warp.size());
+    }
+    if (!count) { emit a.statusMessage(QStringLiteral("These two sounds have nothing that begins at nearly the same time.")); return; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Follow the timing of another voice"));
+    emit a.statusMessage(QStringLiteral("%1 words or notes begin together now. Drag the small triangles under the waveform to correct one.").arg(count));
+}
+
 void ClipController::normalize() {
     auto& a = App::get();
     bool any = false;
