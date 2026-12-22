@@ -121,6 +121,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] One row per pad in the Sequencer; the Piano roll names the keys after their sounds
 - [x] Grooves fill the pads of the selected track
 
+## Chapter 7 — Finding the right sound
+
+- [x] The Browser plays loops at the tempo and in the key of the project, on the beats of the song
+- [x] Filters: loops, single sounds, in the key of the project
+- [x] Find the sounds that sound like another one
+- [x] As many folders as wanted; their sounds are listened to once, in the background
+- [x] Stretched loops keep their hits on the beat, to the millisecond
+
 ## Later
 
 - [x] Granular instrument (`feat/sound-engines`)

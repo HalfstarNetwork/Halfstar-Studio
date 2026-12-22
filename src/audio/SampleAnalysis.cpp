@@ -1,6 +1,8 @@
 #include "SampleAnalysis.h"
 #include "Fft.h"
 
+#include <QFileInfo>
+#include <QRegularExpression>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -154,8 +156,10 @@ Key key(const Sample& s) {
     const auto window = hann(kSize);
     std::vector<std::complex<float>> a(kSize);
     std::array<double, 12> notes {};
-    double tonal = 0, total = 0;
+    double tonal = 0, total = 0, notesAbove = 0, above = 0, kept = 0, moved = 0;
+    std::vector<double> before;
     const int low = std::max(2, int(55.0 * kSize / s.sampleRate)), high = std::min(kSize / 2 - 2, int(2000.0 * kSize / s.sampleRate));
+    const int mid = std::max(low, int(180.0 * kSize / s.sampleRate));     // above the body of a kick
     for (int at = 0; at == 0 || at + kSize / 2 < int(x.size()); at += kSize / 2) {
         for (int i = 0; i < kSize; ++i) a[size_t(i)] = at + i < int(x.size()) ? x[size_t(at + i)] * window[size_t(i)] : 0.f;
         fft(a);
@@ -172,7 +176,12 @@ Key key(const Sample& s) {
             const double nearest = std::round(midi), off = std::abs(midi - nearest);
             notes[size_t((int(nearest) % 12 + 12) % 12)] += std::sqrt(c) * (1 - off);
             tonal += l + c + r;
+            if (k >= mid) notesAbove += l + c + r;
         }
+        for (int k = mid; k <= high; ++k) above += m[size_t(k)];
+        // What stays from one moment to the next is held, not hit
+        if (!before.empty()) for (int k = low; k <= high; ++k) { kept += std::min(m[size_t(k)], before[size_t(k)]); moved += std::max(m[size_t(k)], before[size_t(k)]); }
+        before = std::move(m);
     }
     if (total <= 0 || tonal / total < 0.25) return {};
 
@@ -197,7 +206,36 @@ Key key(const Sample& s) {
     }
     if (top < 0.5) return {};
     best.confidence = float(top);
+    best.melodic = float(std::max(above > 0 ? notesAbove / above : 0.0, moved > 0 ? kept / moved : 0.0));
     return best;
+}
+
+Key keyInName(const QString& path) {
+    // A letter alone could be anything ("Kick A"): it takes a sharp, a flat, "m", "min" or "maj"
+    // or parentheses, as in the sounds of Halfstar ("808 (C)")
+    static const QRegularExpression one(QStringLiteral("\\(([A-G])([#b]?)(m)?-?\\d?\\)"));
+    static const QRegularExpression re(QStringLiteral("(?:^|[^A-Za-z#])([A-G])([#b]?) ?(m|min|minor|Min|Minor|maj|major|Maj|Major)?(?![A-Za-z#])"));
+    const auto rootOf = [](const QRegularExpressionMatch& m) {
+        static constexpr int kNote[] = { 9, 11, 0, 2, 4, 5, 7 };    // A to G
+        const QString sign = m.captured(2);
+        return (kNote[m.captured(1)[0].unicode() - 'A'] + (sign == QStringLiteral("#") ? 1 : sign == QStringLiteral("b") ? 11 : 0)) % 12;
+    };
+    const QString name = QFileInfo(path).completeBaseName();
+    if (const auto m = one.match(name); m.hasMatch()) return { rootOf(m), m.captured(3).isEmpty() ? ScaleType::None : ScaleType::Minor, 1.f, 1.f };
+    auto it = re.globalMatch(name);
+    while (it.hasNext()) {
+        const auto m = it.next();
+        const QString mode = m.captured(3);
+        if (m.captured(2).isEmpty() && mode.isEmpty()) continue;
+        const bool minor = mode == QStringLiteral("m") || mode.startsWith(QStringLiteral("min"), Qt::CaseInsensitive);
+        return { rootOf(m), minor ? ScaleType::Minor : ScaleType::Major, 1.f, 1.f };
+    }
+    return {};
+}
+
+bool fits(const Key& key, int root, ScaleType scale) {
+    if (!key.valid()) return false;
+    return key.scale == ScaleType::None ? noteInScale(key.root, root, scale) : semitonesTo(key, root, scale) == 0;
 }
 
 int semitonesTo(const Key& from, int root, ScaleType scale) {
@@ -264,6 +302,74 @@ double loopTempo(const Sample& s, double projectBpm) {
     // No beat to hear (a pad, a voice): only a length that already fits the project makes it a loop
     const double guess = SampleCache::guessBpm(s.path, s.seconds(), projectBpm);
     return std::abs(guess - projectBpm) < projectBpm * 0.01 ? projectBpm : 0;
+}
+
+Timbre timbre(const Sample& s) {
+    constexpr int kSize = 2048, kBands = 10;
+    Timbre t {};
+    const float sr = s.sampleRate;
+    // The first eight seconds: a loop has shown what it is made of
+    const int n = std::min(s.frames(), int(8 * sr));
+    if (n < 64) return t;
+    std::vector<float> x(size_t(n), 0.f);
+    for (int i = 0; i < n; ++i) x[size_t(i)] = 0.5f * (s.left[size_t(i)] + s.right[size_t(i)]);
+
+    const auto window = hann(kSize);
+    std::vector<std::complex<float>> a(kSize);
+    std::vector<double> power(kSize / 2, 0.0);
+    std::array<int, kBands + 1> edge {};
+    for (int b = 0; b <= kBands; ++b) edge[size_t(b)] = std::clamp(int(40.0 * std::pow(400.0, double(b) / kBands) * kSize / sr), 1, kSize / 2);
+    double noise = 0, weight = 0;
+    for (int at = -kSize / 2; at < n; at += kSize / 2) {
+        for (int i = 0; i < kSize; ++i) a[size_t(i)] = at + i >= 0 && at + i < n ? x[size_t(at + i)] * window[size_t(i)] : 0.f;
+        fft(a);
+        double sum = 0, logs = 0;
+        int count = 0;
+        for (int k = 1; k < kSize / 2; ++k) {
+            const double e = std::norm(a[size_t(k)]) + 1e-9;
+            power[size_t(k)] += e;
+            if (k >= edge[2] && k < edge[9]) { sum += e; logs += std::log(e); ++count; }
+        }
+        // Spectral flatness: 1 for noise, near 0 for notes
+        noise += std::exp(logs / count) / (sum / count) * std::sqrt(sum);
+        weight += std::sqrt(sum);
+    }
+    std::array<double, kBands> band {};
+    double all = 1e-12;
+    for (int b = 0; b < kBands; ++b) {
+        for (int k = edge[size_t(b)]; k < std::max(edge[size_t(b)] + 1, edge[size_t(b) + 1]); ++k) band[size_t(b)] += power[size_t(k)];
+        all += band[size_t(b)];
+    }
+    // 12 dB in a band is a clear difference; what is 48 dB below the rest is not heard
+    for (int b = 0; b < kBands; ++b) t[size_t(b)] = float(std::max(-48.0, 10 * std::log10(band[size_t(b)] / all + 1e-12)) / 12.0);
+
+    // Envelope, in steps of 5 ms: length until the sound has gone, attack, and how full it is in between
+    const int step = std::max(1, int(sr * 0.005f));
+    std::vector<float> level;
+    for (int i = 0; i < n; i += step) {
+        float m = 0;
+        for (int k = i; k < std::min(n, i + step); ++k) m = std::max(m, std::abs(x[size_t(k)]));
+        level.push_back(m);
+    }
+    const auto top = std::max_element(level.begin(), level.end());
+    if (*top <= 0) return t;
+    int first = 0, last = int(level.size()) - 1;
+    while (level[size_t(first)] < *top * 0.05f) ++first;
+    while (last > first && level[size_t(last)] < *top * 0.02f) --last;
+    double full = 0;
+    for (int i = first; i <= last; ++i) full += level[size_t(i)] / *top;
+    const double length = std::max(1, last - first + 1);
+    t[kBands] = float(std::log2(length * 0.005));                                                   // twice as long: 1
+    t[kBands + 1] = float(std::log2(1.0 + (int(top - level.begin()) - first) * 0.005 / 0.01) / 2);  // 0 for a hit
+    t[kBands + 2] = float(full / length * 3);
+    t[kBands + 3] = float(std::sqrt(weight > 0 ? noise / weight : 0) * 4);
+    return t;
+}
+
+float difference(const Timbre& a, const Timbre& b) {
+    float sum = 0;
+    for (size_t i = 0; i < a.size(); ++i) sum += (a[i] - b[i]) * (a[i] - b[i]) * (i < 10 ? 0.35f : 1.f);
+    return std::sqrt(sum);
 }
 
 } // namespace halfstar::analysis
