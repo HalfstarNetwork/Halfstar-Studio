@@ -110,7 +110,7 @@ int runTuningSelfTest() {
         return ok;
     };
     bool all = lower(InstrumentType::Sampler, QStringLiteral("Tone"), 64);
-    for (const char* name : { "Synth", "808", "FM", "Acoustic", "Macro", "Wave", "Keys", "Organ" }) {
+    for (const char* name : { "Synth", "808", "FM", "Acoustic", "Macro", "Wave", "Keys", "Organ", "Guitar" }) {
         const InstrumentType type = instrumentForFeature(QStringLiteral("instrument:") + QLatin1String(name));
         all &= lower(type, QStringLiteral("My %1").arg(QLatin1String(name)), QLatin1String(name) == QLatin1String("808") ? 40 : 64);
     }
