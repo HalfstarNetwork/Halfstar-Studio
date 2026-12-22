@@ -252,7 +252,11 @@ void projects(Bench& b) {
         QJsonObject o = p.toJson();
         QJsonArray patterns = o["patterns"].toArray(), tracks = o["tracks"].toArray(), clips = o["clips"].toArray();
         QJsonObject pattern = patterns[0].toObject(), first = tracks[0].toObject(), clip = clips[0].toObject();
-        pattern["notes"] = QJsonArray { QJsonArray { 0, 2147483647, 4000, 50, 2000000000, 0 } };
+        QJsonArray notes;       // (compilers do not agree on what an array of one array is)
+        notes.append(QJsonArray { 0, 2147483647, 4000, 50, 2000000000, 0 });
+        notes.append(QJsonArray { 24 });
+        notes.append(QStringLiteral("note"));
+        pattern["notes"] = notes;
         patterns[0] = pattern;
         first["volume"] = 1000;
         tracks[0] = first;
@@ -261,6 +265,16 @@ void projects(Bench& b) {
         o["patterns"] = patterns;
         o["tracks"] = tracks;
         o["clips"] = clips;
+        QJsonArray broken;
+        broken.append(QJsonArray());
+        broken.append(1);
+        o["markers"] = broken;
+        o["midi"] = broken;
+        QJsonObject macro;
+        macro["targets"] = broken;
+        QJsonArray macros;
+        macros.append(macro);
+        o["macros"] = macros;
         Project back;
         const bool read = back.fromJson(o);
         const Note n = back.patterns[0].notes[0];
