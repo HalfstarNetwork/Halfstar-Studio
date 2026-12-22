@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- *Finish the song* (Mixer): the whole song is listened to, and its Master gets an EQ and a limiter set for streaming, for a loud song or for a club. Low and high notes come nearer to what finished songs share, or to the tone of a song you like. It says what it did in plain words, never crushes a song to make it louder, and one undo gives the master back
 - *Amount*, on every effect, VST included: a little of it, or all of it, with automation, LFO and macros; and *On*: the effect works on everything, only the middle, the sides, the low or the high notes. What goes beside an effect waits for it, to the sample
 - Getting around a big song: go to the next or the previous part, loop the selected clips (Ctrl+L), zoom on them and back (Alt+Z), delete clips and close the gap (Ctrl+Delete), one track alone in solo (Ctrl+click), and every track heard again (Ctrl+Shift+M)
 - Sixteen more effects show what they do, above their knobs: the wave before and after a distortion, the echoes of a delay and the tail of a reverb over the beats, the volume that the Pump, the Gate and the Tremolo move. It is measured on the effect itself, and a plugin gets it with one line in its descriptor
