@@ -66,7 +66,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
 - [x] The thread sanitizer: nothing found
 - [x] Review of the community packs and the launcher
-- [ ] Review of the Browser
+- [~] Review of the Browser (taken by `feat/sound-tools`)
 
 ## Chapter 9 — From notes to sound
 
@@ -246,8 +246,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 5 — Instruments of your own (`feat/sound-tools`)
 
-- [~] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
-- [ ] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+- [x] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
+- [x] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+
+## Chapter 6 — A Browser that knows your sounds (`feat/sound-tools`)
+
+- [~] Your own instruments in *Browser › Instruments*, heard with a click like the others; SoundFonts are heard too
+- [ ] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
+- [ ] Favourites that come from any folder can be searched
 
 # Movement and control — the `feat/modulation` branch
 
