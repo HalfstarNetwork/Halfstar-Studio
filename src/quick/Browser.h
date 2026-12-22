@@ -2,6 +2,7 @@
 // Sound browser (Qt Quick): places (sound libraries, user folders), the folder
 // tree flattened into a list for a ListView, and instrument presets by style.
 #include "core/Presets.h"
+#include "core/SoundIndex.h"
 
 #include <QAbstractListModel>
 #include <QVariantList>
@@ -13,6 +14,15 @@ class BrowserModel : public QAbstractListModel {
     Q_PROPERTY(QVariantList places READ places NOTIFY placesChanged)   // [{name, path, header}]
     Q_PROPERTY(int placeIndex READ placeIndex NOTIFY placeChanged)
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
+    // What is shown of a place: every sound, loops or single hits; in the key of the project
+    Q_PROPERTY(int kind READ kind WRITE setKind NOTIFY filterChanged)
+    Q_PROPERTY(bool inKey READ inKey WRITE setInKey NOTIFY filterChanged)
+    Q_PROPERTY(QString projectKey READ projectKey NOTIFY projectKeyChanged)   // "A minor", "" when the project has none
+    Q_PROPERTY(QString similarTo READ similarTo NOTIFY filterChanged)    // name of the sound whose neighbours are listed
+    Q_PROPERTY(int pending READ pending NOTIFY pendingChanged)           // sounds that were not listened to yet
+    // Listening: loops at the tempo and in the key of the project
+    Q_PROPERTY(bool match READ match WRITE setMatch NOTIFY listeningChanged)
+    Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY listeningChanged)
     Q_PROPERTY(QStringList styles READ styles CONSTANT)                  // genres of the installed packs
     Q_PROPERTY(QVariantList instruments READ instruments NOTIFY instrumentsChanged)
     Q_PROPERTY(QString instrumentStyle READ instrumentStyle WRITE setInstrumentStyle NOTIFY instrumentsChanged)
@@ -32,6 +42,24 @@ public:
     Q_INVOKABLE void activate(int row);    // click: folder opens, sound previews
     Q_INVOKABLE void addToProject(int row); // double-click: new sampler track
     Q_INVOKABLE void toggleFavorite(int row);
+    Q_INVOKABLE void removeFolder(int index);           // a place that was added with "Add a folder…"
+    Q_INVOKABLE void findSimilar(int row);
+    Q_INVOKABLE void closeSimilar();
+    Q_INVOKABLE void useOnTrack(int row);               // on the selected track
+    Q_INVOKABLE void showInFolder(int row);
+    Q_INVOKABLE void stop();
+
+    int kind() const { return m_kind; }
+    void setKind(int k);
+    bool inKey() const { return m_inKey; }
+    void setInKey(bool on);
+    QString projectKey() const { return m_projectKey; }
+    QString similarTo() const;
+    int pending() const { return SoundIndex::get().pending(); }
+    bool match() const { return m_match; }
+    void setMatch(bool on);
+    double volume() const { return m_volume; }
+    void setVolume(double v);
 
     // Sounds and instruments share the search field
     QString search() const { return m_search; }
@@ -53,6 +81,10 @@ signals:
     void placeChanged();
     void searchChanged();
     void instrumentsChanged();
+    void filterChanged();
+    void projectKeyChanged();
+    void pendingChanged();
+    void listeningChanged();
 
 private:
     struct Row { QString path; QString name; int depth; bool dir; bool expanded; QString detail; };
@@ -64,6 +96,13 @@ private:
     void buildPlaces();
     void setRoot(const QString& path);
     QList<Row> listDir(const QString& path, int depth) const;
+    QList<Row> found();             // flat list: search, filters, neighbours of a sound
+    bool passes(const QString& path);
+    void moreIsKnown();
+    void updateKey();
+    QString detail(const Row& r) const;
+    void play(const QString& path);
+    QStringList folders() const;    // added by the user
     QVariantList m_places;
     int m_place = -1;
     QList<Row> m_rows;
@@ -71,6 +110,11 @@ private:
     QStringList m_styles;
     QStringList m_favorites;
     QString m_root;
+    int m_kind = 0;
+    bool m_inKey = false, m_match = true;
+    double m_volume = 0.8;
+    QString m_similar, m_projectKey;
+    QStringList m_unknown;          // sounds that the filters could not judge
     QString m_search;
     QList<presets::Preset> m_presets;
     QVariantList m_instruments;

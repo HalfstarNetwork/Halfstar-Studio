@@ -6,11 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - The tracks are shared between the cores of the processor: bigger songs play without crackles, exports are faster. The sound is the same to the last bit
+- Hear yourself while you record: the headphones next to *Record* send the microphone through the effects of its track. The level of the microphone is shown as soon as recording is armed, and a howl is cut by itself
+- Lyrics tab (*Window › Lyrics*): the words of the song next to its music. Syllables and rhymes of each line as you type, in English and in French; press Enter while the song plays to time the lines, or place them on the sections of the Arrangement; a prompter in large letters to sing them, with a count-in; text, LRC and SRT files
+- Rhymes beside the lyrics: while a line is written, the words that rhyme with the one before, in English and in French, the most common first; then those that nearly do. A click writes one
+- Arrangement: timed lyrics are shown under the bars. Click a line to play from there, drag it to move it
+- Lyrics follow the bars that are inserted, removed or duplicated, and are written together in sessions
+- Voice tab (*Sound › Correct its notes one by one*, on an audio clip): the notes that are sung, on a keyboard. Drag a wrong one, bring all of them to the key of the song, calm a vibrato; the timbre of the voice stays
+- Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
+- Smooth: lowers harsh resonances of voices, cymbals and synths, only while they ring
+- Plugin Kit: `dsp::Spectral`, to work on the spectrum of a sound
 - Tighten the timing of a recording (*Sound* menu of an audio clip): its hits go to the grid (triplets too), fully or halfway. By hand too: double-click the waveform to hold a moment, and drag its triangle
 - The launcher updates itself, with the version of the application it installs
 - Halfstar Granular: an instrument that turns any sound into a cloud of grains. Freeze a voice into a pad, go through a loop at any speed without changing its pitch, scatter, shimmer; eight presets, and a choir of its own until a sound is dropped on it
 - Plugin Kit: instruments can be given a sound, shown above their knobs
-- Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement
 - Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement. Right-click a clip or a scene to launch it with a pad of a MIDI controller
 - The whole song is exported as MIDI, and MIDI songs bring their time signature and changes of tempo
 - SoundFont instrument: plays .sf2, .sf3 and .sfz files. Drop one on a track or find it in the Browser, choose the instrument in its list; key and velocity zones, loops, envelopes, filters, sounds that take turns, articulations
@@ -36,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Amp: a guitar and bass amplifier with its loudspeaker. Four amplifiers, four speakers, the place of the microphone, eight presets
 - Graphs of the Filter (frequency and resonance in one point) and of the Multiband (bands and where they meet)
 - Glass style (Settings › Appearance): rounder controls with a light on them, translucent menus and windows, in the spirit of macOS 26. Styles of your own can use it too, with `glass: true`
+- Browser: loops are heard at the tempo and in the key of the project, on the beats of the song while it plays; filters for loops, single sounds and what goes with the key; “Find similar sounds”; as many folders as you want; volume of what is listened to
 - History (Edit › History, Ctrl+Alt+Z): the list of what was done, to go back to any step and forth again
 - Control tab (F4): eight macros that move several settings at once, each on its own range; LFOs on any knob or fader, in time with the song and the same at each export; knobs of MIDI controllers, learned with a right-click, that take hold without a jump
 - LFOs drawn by hand: points, bends and steps on a grid; ready-made movements (pump, gates, stairs, swell…); around the value of the knob, only above it or only below it
@@ -110,6 +119,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
 - Piano roll: notes pasted in another clip land at the same place as in the first one
 - A square was visible behind the round corners of menus, lists and tooltips
+- Loops stretched to the tempo of the project, or transposed, played 60 ms late and lost their end
+- Sounds that are no longer used leave the memory
 - Launcher: a damaged download is refused, and a computer that stops during an update keeps the previous version
 - VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved
 - VST3 plugins: their window had the wrong size when Windows scales the display, and could be stretched when the plugin does not allow it

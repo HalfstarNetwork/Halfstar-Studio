@@ -139,6 +139,16 @@ struct WarpPoint {
     int tick = 0;           // from the beginning of the sound
 };
 
+// A note that is sung in a recording, and where it is wanted (see audio/Voice.h)
+struct VoiceNote {
+    double from = 0, to = 0;    // seconds in the file
+    float pitch = 60;           // as it was sung: MIDI key with cents
+    float target = 60;
+    float steady = 0;           // 0 the vibrato and slides of the singer, 1 none
+    bool operator==(const VoiceNote&) const = default;
+    bool moved() const { return target != pitch || steady > 0; }
+};
+
 struct Clip {
     int id = 0;
     ClipType type = ClipType::Notes;
@@ -156,6 +166,7 @@ struct Clip {
     QString audioPath;
     bool tempoSync = true;  // stretch to the project tempo
     double sourceBpm = 0;   // original tempo of the loop
+    std::vector<VoiceNote> voice;   // sorted; empty: as it was sung
     std::vector<WarpPoint> warp;    // sorted; when it follows the tempo
     float gain = 1.f;
     float pitch = 0.f;      // semitones
@@ -169,6 +180,17 @@ struct Clip {
 
 // Start of a song section (Intro, Verse, Drop...), shown in the arrangement ruler
 struct Marker { int tick = 0; QString name; };
+
+// A line of the words of the song. "[Chorus]" names the part that follows, and an empty line leaves
+// a space between two verses
+struct LyricLine {
+    int id = 0;
+    int tick = -1;          // where it begins to be sung; -1: not known yet
+    QString text;
+    bool heading() const { const QString t = text.trimmed(); return t.size() > 2 && t.startsWith(QLatin1Char('[')) && t.endsWith(QLatin1Char(']')); }
+    bool sung() const { return tick >= 0 && !heading() && !text.trimmed().isEmpty(); }
+    bool operator==(const LyricLine&) const = default;
+};
 
 // One knob that moves several settings, each on its own range (see core/Modulation.h)
 constexpr int MACRO_COUNT = 8;
@@ -234,6 +256,7 @@ public:
     std::vector<Clip> clips;
     std::vector<Marker> markers;    // sorted by tick
     void sortMarkers();             // and drops doubles
+    std::vector<LyricLine> lyrics;  // in the order they are written
     std::array<Macro, MACRO_COUNT> macros;
     std::vector<Lfo> lfos;
     std::vector<MidiLink> midiLinks;

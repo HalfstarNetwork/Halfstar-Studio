@@ -1,0 +1,22 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSmooth",
+    "FriendlyName": "Halfstar Smooth",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Lowers harsh resonances while they ring, and only them: voices that pierce, cymbals that hurt, synths that whistle.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "tune",
+    "Bundle": "Halfstar Smooth.vst3",
+    "MenuGroup": "Tone",
+    "Provides": [
+        "effect:Smooth"
+    ],
+    "Graph": {
+        "Kind": "reduction"
+    }
+}

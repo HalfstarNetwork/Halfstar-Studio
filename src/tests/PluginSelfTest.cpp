@@ -489,6 +489,54 @@ int runPluginSelfTest() {
         std::vector<float> level(50), length(1);
         verdict(native::picture(nativeProvides(t), 0, defaultValues(infos), level) && native::picture(nativeProvides(t), 1, defaultValues(infos), length) && level[2] > 0.6f && level[45] < 0.25f && length[0] > 0.03f && length[0] < 0.12f, "Rooms draws how its sound dies");
     }
+    // Effects that work on the spectrum: late by what they say, and only what they should take is gone
+    {
+        const auto play = [&](const char* feature, std::initializer_list<std::pair<const char*, float>> set, const std::function<float(int)>& in, double seconds, int* late) {
+            std::vector<float> out, l(kBlock), r(kBlock);
+            const auto t = effectForFeature(QLatin1String(feature));
+            const auto& infos = effectParams(t);
+            std::vector<float> values = defaultValues(infos);
+            for (const auto& [name, v] : set) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QLatin1String(name)) values[i] = v;
+            QString err;
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+            if (!plug) return out;
+            *late = plug->latency();
+            sendParams(*plug, infos, values);
+            for (int b = 0; b < int(seconds * kRate / kBlock); ++b) {
+                for (int i = 0; i < kBlock; ++i) { l[size_t(i)] = in(b * kBlock + i); r[size_t(i)] = l[size_t(i)] * 0.5f; }
+                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true });
+                out.insert(out.end(), l.begin(), l.end());
+            }
+            return out;
+        };
+        const auto level = [](const std::vector<float>& x, double from, double to) { double s = 0; const size_t a = size_t(from * kRate), b = std::min(x.size(), size_t(to * kRate)); for (size_t i = a; i < b; ++i) s += double(x[i]) * x[i]; return 10 * std::log10(s / double(std::max<size_t>(1, b - a)) + 1e-20); };
+        std::vector<float> hiss(size_t(kRate * 7));
+        dsp::Rng rng;
+        for (float& v : hiss) v = rng.next() * 0.01f;
+        // Words of half a second, over a steady noise
+        const auto voice = [](int i) { const double t = i / double(kRate), in = std::fmod(t, 1.0); return t < 1 || in > 0.5 ? 0.f : float(0.2 * std::min({ 1.0, in * 50, (0.5 - in) * 50 }) * (std::sin(t * 2 * M_PI * 220) + 0.5 * std::sin(t * 2 * M_PI * 660))); };
+        const auto both = [&](int i) { return voice(i) + hiss[size_t(i) % hiss.size()]; };
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Denoise"))) {
+            int late = 0;
+            const auto off = play("effect:Denoise", { { "Reduction", 0.f } }, both, 6, &late);
+            double wrong = 0;
+            for (size_t i = size_t(late); i < off.size(); ++i) wrong = std::max(wrong, std::abs(double(off[i]) - both(int(i) - late)));
+            verdict(late > 0 && wrong < 1e-5, "Denoise: at 0 the sound is untouched, late by what it says");
+            const auto on = play("effect:Denoise", { { "Reduction", 20.f } }, both, 6, &late);
+            const double shift = double(late) / kRate, silence = level(off, 4.65 + shift, 4.9 + shift) - level(on, 4.65 + shift, 4.9 + shift), word = level(on, 4.1 + shift, 4.4 + shift) - level(off, 4.1 + shift, 4.4 + shift);
+            fprintf(stderr, "     between the words -%.1f dB, in the words %.2f dB\n", silence, word);
+            verdict(silence > 14 && std::abs(word) < 0.5, "Denoise: the noise goes away between the words, the voice stays");
+        } else verdict(false, "Denoise is there");
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Smooth"))) {
+            int late = 0;
+            // Noise with a whistle at 3 kHz
+            const auto whistle = [&](int i) { return hiss[size_t(i) % hiss.size()] + 0.05f * float(std::sin(i * 2 * M_PI * 3000 / kRate)); };
+            const auto plain = [&](int i) { return hiss[size_t(i) % hiss.size()]; };
+            const auto before = play("effect:Smooth", { { "Amount", 0.f } }, whistle, 3, &late), after = play("effect:Smooth", { { "Amount", 1.f } }, whistle, 3, &late), calm = play("effect:Smooth", { { "Amount", 1.f } }, plain, 3, &late), was = play("effect:Smooth", { { "Amount", 0.f } }, plain, 3, &late);
+            fprintf(stderr, "     whistle %.1f dB, noise alone %.2f dB\n", level(after, 1, 3) - level(before, 1, 3), level(calm, 1, 3) - level(was, 1, 3));
+            verdict(level(after, 1, 3) - level(before, 1, 3) < -7 && std::abs(level(calm, 1, 3) - level(was, 1, 3)) < 0.5, "Smooth: what stands out is lowered, an even sound is left alone");
+        } else verdict(false, "Smooth is there");
+    }
     // A loudspeaker of one's own: one that repeats after 100 samples makes the amplifier repeat
     if (PluginManager::instance().hasFeature(QStringLiteral("effect:Amp"))) {
         const auto t = effectForFeature(QStringLiteral("effect:Amp"));

@@ -1,6 +1,7 @@
 #pragma once
 // Audio engine: sequencer, instruments, mixer, recording, export.
 #include "Instruments.h"
+#include "LiveInput.h"
 #include "Loudness.h"
 #include "core/Live.h"
 #include "Routing.h"
@@ -10,6 +11,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QThreadPool>
 #include <array>
 #include <array>
 #include <atomic>
@@ -65,6 +67,11 @@ public:
     int recordTrack() const { return m_recordTrack; }
     bool isRecording() const { return m_recording.load(); }
     float inputLevel() const { return m_inputPeak.load(); }
+    // The microphone goes through the track it is recorded on, effects included, while recording is armed
+    void setMonitoring(bool on) { m_monitoring = on; }
+    bool monitoring() const { return m_monitoring; }
+    double monitorDelayMs() const;          // from the microphone to the ears
+    bool monitorHowled() { return m_input.howled(); }       // true once: it was turned off to stop a howl
     QString recordingsDir() const;
     void setRecordingsDir(const QString& d) { m_recordingsDir = d; } // empty = default folder
 
@@ -86,7 +93,11 @@ public:
     void setCoresFromSettings();
     // One bar of clicks before a recording starts
     bool countingIn() const { return m_countIn.load() > 0; }
-    void previewSample(const QString& path);
+    // Listens to a sound. A loop can be brought to the tempo and the key of the project (ratio: how
+    // much longer it gets); while the song plays, it then falls on the same beats
+    void previewSample(const QString& path, double ratio = 1, float semitones = 0, bool inTime = false);
+    void setPreviewVolume(float volume) { m_previewVolume = volume; }
+    bool isPreviewing() const { return m_previewing; }
     void stopPreview();
     // Plays a note with an instrument that is on no track (Browser presets)
     void previewInstrument(InstrumentType type, const std::vector<float>& params, int key);
@@ -314,8 +325,14 @@ private:
     template <class Job> void share(int count, const Job& job);
     TransportInfo m_transport;             // of the block being rendered
     std::atomic<int> m_countIn { 0 };      // samples left
-    SamplePtr m_preview;
-    double m_previewPos = 0;
+    void startPreview(const SamplePtr& s, bool inTime);
+    SamplePtr m_preview;                    // kept until the next one: nothing is freed on the audio thread
+    int m_previewPos = 0, m_previewLeft = 0, m_previewDone = 0;
+    bool m_previewInTime = false;           // its place is found when the first block is played
+    std::atomic<bool> m_previewing { false };
+    std::atomic<float> m_previewVolume { 0.8f };
+    std::atomic<unsigned> m_previewAsked { 0 };
+    QThreadPool m_previewJobs;              // the stretching of loops, away from the interface
     struct InstrumentPreview { std::unique_ptr<PluginInstance> plugin; int key = 60; int samples = 0; bool started = false; };
     std::unique_ptr<InstrumentPreview> m_instrumentPreview;
     void renderInstrumentPreview(int n);
@@ -358,6 +375,8 @@ private:
     std::mutex m_recMutex;
     std::vector<float> m_recL, m_recR;
     std::atomic<float> m_inputPeak { 0.f };
+    LiveInput m_input;
+    std::atomic<bool> m_monitoring { false };
     void finishRecording();
 
     // Per-track capture during stem export (slot order)

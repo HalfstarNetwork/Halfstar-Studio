@@ -125,6 +125,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] One row per pad in the Sequencer; the Piano roll names the keys after their sounds
 - [x] Grooves fill the pads of the selected track
 
+## Chapter 7 — Finding the right sound
+
+- [x] The Browser plays loops at the tempo and in the key of the project, on the beats of the song
+- [x] Filters: loops, single sounds, in the key of the project
+- [x] Find the sounds that sound like another one
+- [x] As many folders as wanted; their sounds are listened to once, in the background
+- [x] Stretched loops keep their hits on the beat, to the millisecond
+
 ## Later
 
 - [x] Granular instrument (`feat/sound-engines`)
@@ -187,11 +195,16 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Rooms: thirteen places computed from their size and their walls, with a graph
 - [x] Impulse responses of your own, in Rooms and in the Amp
 
-## Chapter 10 — Clean recordings (taken by `feat/mixing-tools`)
+## Chapter 10 — Clean recordings
 
-- [ ] Work on the spectrum in the Plugin Kit, for the two below
-- [ ] Noise reduction: the hiss, the fan and the hum of a room go away, the voice stays
-- [ ] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
+- [x] Work on the spectrum in the Plugin Kit, for the two below
+- [x] Denoise: the hiss, the fan and the hum of a room go away, the voice stays
+- [x] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
+
+## Chapter 11 — In tune, and only when needed (taken by `feat/mixing-tools`)
+
+- [ ] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
+- [ ] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
 
 ## Later
 
@@ -287,7 +300,34 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Tighten the timing of a recording: its hits, notes or syllables go to the grid, all the way or halfway
 - [x] Moments of a sound that are moved by hand, the sound is stretched between them
 
-## Chapter 13 — A voice, note by note (taken by `feat/modulation`)
+## Chapter 13 — A voice, note by note
 
-- [ ] The notes that are sung are found in a recording and shown on a keyboard
-- [ ] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
+- [x] The notes that are sung are found in a recording and shown on a keyboard
+- [x] Each one is moved to another key, brought closer to its pitch, or made steadier; the voice keeps its character
+
+## Chapter 14 — Hear yourself
+
+- [x] Monitoring: the microphone goes through the effects of its track, live
+- [x] Input level before and while recording, a warning when it is too loud
+
+# Words and songwriting — the `feat/lyrics` branch
+
+## Chapter 1 — The words of the song
+
+- [x] Lyrics are a part of the project: history, sessions, bars inserted, removed and duplicated
+- [x] Lyrics tab (a plugin): one text, with headings such as [Chorus]
+- [x] Syllables and rhymes of each line, by sound, in English and in French
+- [x] Lines timed with one key while the song plays, or placed on the sections of the Arrangement
+- [x] Prompter to sing them; text, LRC and SRT files
+- [x] `--selftest-lyrics`, run by CI
+
+## Chapter 2 — Finding words
+
+- [x] Rhyme finder: words that rhyme with the line before while the next one is written, or with the word of the cursor; the most common first, by number of syllables, in English and in French
+- [x] Words that nearly rhyme
+
+## Chapter 3 — Words and melody
+
+- [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
+- [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
+- [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML

@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Smooth",
+    "name": "Kind cymbals",
+    "values": {
+        "Amount": 0.6,
+        "Detail": 0.4,
+        "Speed": 120.0,
+        "From": 3000.0,
+        "To": 16000.0,
+        "Listen": 0.0
+    }
+}

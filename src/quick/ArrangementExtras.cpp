@@ -45,7 +45,7 @@ void TrackLevels::tick() {
 }
 
 QRectF TrackLevels::faderRect(const ArrangementView::Row& r) const {
-    return QRectF(35, r.y - m_view->scrollY - ArrangementView::RULER_H + r.h - 17, ArrangementView::HEADER_W - 35 - 11, 10);
+    return QRectF(35, r.y - m_view->scrollY - m_view->headH() + r.h - 17, ArrangementView::HEADER_W - 35 - 11, 10);
 }
 
 int TrackLevels::faderAt(const QPointF& p) const {

@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Smooth",
+    "name": "Boxy room",
+    "values": {
+        "Amount": 0.6,
+        "Detail": 0.7,
+        "Speed": 200.0,
+        "From": 150.0,
+        "To": 1200.0,
+        "Listen": 0.0
+    }
+}

@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Smooth",
+    "name": "Whole mix",
+    "values": {
+        "Amount": 0.25,
+        "Detail": 0.3,
+        "Speed": 150.0,
+        "From": 400.0,
+        "To": 14000.0,
+        "Listen": 0.0
+    }
+}
