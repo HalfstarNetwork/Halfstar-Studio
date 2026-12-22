@@ -3,6 +3,7 @@
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
 #include "audio/SoundBank.h"
+#include "core/OwnInstruments.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "core/Sampling.h"
@@ -169,6 +170,16 @@ void InstrumentController::loadBank(const QString& pathOrUrl) {
         t.samplePath = path;
         t.bankPreset = 0;
     });
+}
+void InstrumentController::makeBank() {
+    const QStringList files = QFileDialog::getOpenFileNames(nullptr, QStringLiteral("Choose the recordings: one note in each file"), QSettings().value(QStringLiteral("soundfont/recordings")).toString(),
+                                                            QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
+    if (files.isEmpty()) return;
+    QSettings().setValue(QStringLiteral("soundfont/recordings"), QFileInfo(files.first()).absolutePath());
+    QString error;
+    const QString file = own::fromRecordings(files, &error);
+    if (file.isEmpty()) QMessageBox::warning(nullptr, QStringLiteral("SoundFont"), error);
+    else loadBank(file);
 }
 void InstrumentController::editBank(const QString& label, const std::function<void(Track&)>& change) {
     auto& a = App::get();

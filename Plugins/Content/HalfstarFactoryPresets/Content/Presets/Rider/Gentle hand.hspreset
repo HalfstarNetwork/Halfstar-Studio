@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rider",
+    "name": "Gentle hand",
+    "values": {
+        "Level": -20,
+        "Silence": -45,
+        "Most up": 4,
+        "Most down": 4,
+        "Speed": 900,
+        "Above it": 3,
+        "Output": 0
+    }
+}

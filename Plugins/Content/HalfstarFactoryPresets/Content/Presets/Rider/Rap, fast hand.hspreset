@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rider",
+    "name": "Rap, fast hand",
+    "values": {
+        "Level": -18,
+        "Silence": -45,
+        "Most up": 8,
+        "Most down": 8,
+        "Speed": 90,
+        "Above it": 3,
+        "Output": 0
+    }
+}

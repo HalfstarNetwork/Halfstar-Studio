@@ -5,13 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Singer: a voice higher or lower with the same singer, or another singer on the same notes, live; two more voices at an interval, a robot, a whisper
+- Resonator: strings, tubes or metal bars that ring with any sound, tuned to a chord in the key of the song
+- Rotary: the turning speaker of an organ, whose horn and drum speed up and slow down each at their own pace
+- Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
+- Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
+- Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- An effect with a key and a scale takes those of the song when it is added, whoever made it
+- The editor of VST instruments is shown in the Instrument window. *Own window* takes it out, and it comes back when that window is closed (*Settings › Editing* to always have a window of its own, as before)
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- Tracks for other songs (right-click a track › *Save track for other songs*): the instrument, its sounds, note effects, effects, LFOs, layers and the buses it is sent to, one click away in *Add track › My tracks*
+- Several mixes of a song (*Try another mix*, in the Mixer): keep the one you have, change what you like in a copy, and go from one to the other while the song plays. Volumes, pans, mutes, sends and effects, plugins included
+- Layers: several instruments on the notes of one track (*Layer*, in the instrument tab, or right-click a track › *Layers*). The notes are written once; each layer is a track with its own mix, effects and note effects, and can take its own copy of the notes
 - Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
 - Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 - Punch in and out (right-click the Record button › *Record only the loop section*): the song starts one, two or four bars before, only the loop section is recorded, in place of what the track had there, and everything stops by itself. What was sung before and after stays under the edges of the clip
 - VST2 plugins: instruments and effects in the older format (64-bit `.dll`, `.so` on Linux) are listed in *Browser › Plugins* with the others, with their own window, automation, sidechain and settings kept in the project. Plugins that hold many others are opened too, and one that crashes while it is looked at is left out next time
+- The sounds that a plugin came with (its programs) are chosen above its knobs, with arrows to try them one after the other: many older plugins do not show them in their window
 - Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble
 - Chords tab (*Window › Chords*): the chords of the selected track as cards, read from its notes. Choose others in the key, or colours from elsewhere, with dots on those that follow well; voicings that move as little as possible, twelve rhythms, a bass note, half bars, and ready-made progressions by mood. All of it is written as notes
 - Halfstar Drum: a synth for one drum at a time. Ten of them, from kick to shaker, with the same few knobs (punch, length, colour, noise, click, drive…), played in key or not, drawn as you turn them; eighteen presets. Grooves know which drum it plays
@@ -41,6 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement. Right-click a clip or a scene to launch it with a pad of a MIDI controller
 - The whole song is exported as MIDI, and MIDI songs bring their time signature and changes of tempo
 - SoundFont instrument: plays .sf2, .sf3 and .sfz files. Drop one on a track or find it in the Browser, choose the instrument in its list; key and velocity zones, loops, envelopes, filters, sounds that take turns, articulations
+- Sample this instrument (menu of a track): any synth or plugin becomes a light SFZ instrument on a new track, with its strengths, loops and releases
+- SoundFont › From recordings…: notes recorded one by one become an instrument; their pitch is heard, and they are spread on the keyboard. Drums get one key each
 - Score: staccato, accents and tenuto, that are heard too; names of the chords in the key, sections of the song, slides; names of the notes in their heads (C D E or Do Ré Mi) to learn to read
 - Score: compressed MusicXML files (.mxl) are read; articulations, chords and sections are written to MusicXML
 - Reference song (Mixer › Master): switch between your mix and a finished song, as loud as it, with its tone drawn over the spectrum of the mix. It is never exported, shared nor copied into the project
@@ -122,6 +136,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded
+- Closing the application also closes the windows of plugins: it went on running behind them
 - Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory
 - On Windows, Tape, Space, Console and Crusher were never exactly the same from one export to the next
 - The hint of a button no longer covers the menu it opens

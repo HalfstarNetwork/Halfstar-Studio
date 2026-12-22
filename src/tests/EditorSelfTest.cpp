@@ -3,6 +3,7 @@
 #include "core/App.h"
 #include "core/Automation.h"
 #include "core/Groups.h"
+#include "core/PluginManager.h"
 #include "core/Arranging.h"
 #include "core/Section.h"
 #include "core/Modulation.h"
@@ -697,6 +698,26 @@ int runEditorSelfTest() {
         check(last && middle && order()[1] == uid[0], "an effect is put elsewhere in the chain");
         a.undo();
         check(order() == std::vector<int>({ uid[1], uid[2], uid[0] }), "and back with undo");
+        // Those that play notes take the key of the song
+        { auto g = p.lock(); p.scaleRoot = 9; p.scale = ScaleType::Dorian; }
+        a.commit(QStringLiteral("Key"));
+        bool tuned = true;
+        for (const char* feature : { "effect:Resonator", "effect:Pitch Correct" }) {
+            if (!PluginManager::instance().hasFeature(QLatin1String(feature))) continue;
+            const int added = addEffectToTrack(track, QLatin1String(feature));
+            for (const auto& e : p.track(track)->effects) {
+                if (e.uid != added) continue;
+                const auto& infos = effectParams(e.type);
+                for (size_t i = 0; i < infos.size(); ++i) {
+                    if (infos[i].name == QStringLiteral("Key")) tuned &= infos[i].format(e.params[i]) == QStringLiteral("A");
+                    if (infos[i].name == QStringLiteral("Scale")) tuned &= infos[i].format(e.params[i]) == QStringLiteral("Dorian");
+                }
+            }
+            tuned &= added > 0;
+            a.undo();
+        }
+        a.undo();
+        check(tuned, "an effect that plays notes takes the key of the song");
 
         const auto comp = [&]() -> EffectSlot& { return *p.effect(track, uid[1]); };
         comp().params[CompP::Threshold] = -30.f;

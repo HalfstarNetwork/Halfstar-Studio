@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Singer",
+    "name": "Hyperpop",
+    "values": {
+        "Pitch": 5.0,
+        "Formant": 4.0,
+        "Robot": 0.0,
+        "Robot note": 45.0,
+        "Breath": 0.0,
+        "Second voice": 0.0,
+        "Third voice": 0.0,
+        "Choir": 0.6,
+        "Spread": 0.6,
+        "Mix": 1.0
+    }
+}

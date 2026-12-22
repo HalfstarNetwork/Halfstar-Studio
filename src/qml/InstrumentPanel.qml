@@ -11,6 +11,17 @@ Rectangle {
     readonly property string title: inst.name
     color: Theme.panel
 
+    // The editor of a VST plugin, in this page. It looks by itself whether it can be there
+    PluginEditor {
+        id: editor
+        parent: place.contentItem
+        width: implicitWidth
+        height: implicitHeight
+        trackId: panel.trackId
+        frame: place
+        wanted: inst.exists && inst.type === "vst3" && panel.inside
+    }
+    property bool inside: Prefs.pluginsInside
     InstrumentController { id: inst; trackId: panel.trackId; onExistsChanged: if (!exists) panel.removed() }
     Connections { target: Params; function onParamEdited(id) { inst.onParamEdited(id); wave.update() } }
 
@@ -74,7 +85,9 @@ Rectangle {
             }
             HIconButton { visible: presets.visible; iconName: "right"; tip: "Next preset"; enabled: inst.bankPreset + 1 < inst.bankPresets.length; onClicked: inst.bankPreset = inst.bankPreset + 1 }
             HButton { visible: inst.type === "soundfont"; primary: inst.bankPresets.length === 0; text: "Load a file…"; tip: "Load a SoundFont\nPlays the instruments of an .sf2, .sf3 or .sfz file"; onClicked: inst.loadBankDialog() }
-            HButton { visible: inst.type === "vst3"; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
+            HButton { visible: inst.type === "soundfont"; text: "From recordings…"; tip: "Make an instrument from recordings\nChoose sounds that each play one note: it is heard, and they are spread on the keyboard. Drums get one key each"; onClicked: inst.makeBank() }
+            HButton { visible: inst.type === "vst3" && !editor.shown; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
+            HButton { visible: editor.shown; text: "Own window"; tip: "In its own window\nThe editor of the plugin leaves this page, and comes back when its window is closed"; onClicked: editor.openApart() }
         }
 
         NoteEffectsBar { trackId: panel.trackId; room: panel.height; visible: inst.exists; Layout.fillWidth: true }
@@ -143,12 +156,38 @@ Rectangle {
                 Layout.fillHeight: true
                 params: inst.exists && inst.type !== "vst3" && inst.type !== "pads" ? Params.instrumentParams(inst.typeIndex, inst.prefix) : []
             }
-            PluginKnobs {
-                visible: inst.type === "vst3"
+            Item {
+                id: stage
+                readonly property bool tall: editor.implicitHeight > height + 1
+                readonly property bool wide: editor.implicitWidth > width + 1
+                visible: editor.wanted && !editor.apart
+                Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.preferredHeight: editor.implicitHeight
+                Layout.maximumWidth: Math.max(1, editor.implicitWidth + (tall ? 12 : 0))
+                Layout.maximumHeight: Math.max(1, editor.implicitHeight + (wide ? 12 : 0))
+                // What the plugin draws is above everything: the scroll bars are beside it
+                Flickable {
+                    id: place
+                    anchors { fill: parent; rightMargin: stage.tall ? 12 : 0; bottomMargin: stage.wide ? 12 : 0 }
+                    contentWidth: editor.implicitWidth
+                    contentHeight: editor.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: false
+                    T.ScrollBar.vertical: HScrollBar { parent: stage; anchors { right: parent.right; top: parent.top; bottom: place.bottom } visible: stage.tall }
+                    T.ScrollBar.horizontal: HScrollBar { parent: stage; anchors { left: parent.left; right: place.right; bottom: parent.bottom } visible: stage.wide }
+                }
+            }
+            PluginKnobs {
+                visible: inst.type === "vst3"
+                above: editor.shown
+                Layout.fillWidth: true
+                Layout.fillHeight: !editor.shown
+                Layout.preferredHeight: editor.shown ? (hasKnobs ? Math.max(150, panel.height * 0.3) : implicitHeight) : -1
                 prefix: inst.exists && inst.type === "vst3" ? "tr/" + panel.trackId + "/v/" : ""
             }
+            Item { visible: editor.shown; Layout.fillHeight: true; Layout.preferredHeight: 1 }
         }
     }
     DropArea {

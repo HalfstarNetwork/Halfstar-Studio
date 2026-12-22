@@ -35,6 +35,7 @@ bool isEffectItem(const QString& item);
 // Asks for a new name (F2). Names are unique: a taken one gets a number.
 void renameTrack(int trackId);
 void freezeTrack(int trackId);               // records it, showing the progress
+void sampleInstrument(int trackId, bool detailed);   // to an SFZ file, on a new track (core/OwnInstruments.h)
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
 // A copy right after the track, without its clips. Returns its id
@@ -42,7 +43,14 @@ int duplicateTrack(int trackId);
 // Groups (core/Groups.h): a new one around a track; hides or shows its tracks
 void groupTrack(int trackId);
 void foldGroup(int trackId, bool folded);
+// Layers (core/Layers.h): another instrument on the notes of a track; plays those of a track, or of none (0)
+int addLayer(int trackId, InstrumentType type);
+void setNotesFrom(int trackId, int from);
+void showLayerMenu(int trackId, const QPoint& globalPos);
 void moveTrack(int trackId, int beforeId);   // 0 = at the end
+// Tracks kept for other songs (core/TrackFiles.h)
+void saveTrack(int trackId);
+int addSavedTrack(const QString& name);
 // Fills a menu with "add track" entries (sampler, 808, synth, audio, bus...)
 void fillAddTrackMenu(QMenu* menu);
 // Context menu of a track (rename, color, duplicate, delete, generators...)

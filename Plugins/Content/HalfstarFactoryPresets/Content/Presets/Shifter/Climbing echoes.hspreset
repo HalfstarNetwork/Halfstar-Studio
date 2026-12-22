@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Shifter",
+    "name": "Climbing echoes",
+    "values": {
+        "Way": 0,
+        "Shift": 30,
+        "Time": 250,
+        "Feedback": 0.65,
+        "Tone": 12000,
+        "Output": 0,
+        "Mix": 0.5
+    }
+}

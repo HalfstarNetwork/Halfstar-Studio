@@ -20,7 +20,13 @@ ColumnLayout {
         Layout.topMargin: 6
         Layout.bottomMargin: 6
         spacing: 6
-        ToolLabel { text: "Notes" }
+        ToolLabel { text: fx.notesFrom !== "" ? "Notes of" : "Notes" }
+        HButton {
+            visible: fx.notesFrom !== ""
+            text: fx.notesFrom
+            tip: "This track is a layer\nIt plays the notes of " + fx.notesFrom + ", besides its own. Click to change that"
+            onClicked: fx.showLayers()
+        }
         Repeater {
             model: fx.effects
             RowLayout {
@@ -100,6 +106,14 @@ ColumnLayout {
             text: "Write to the clips"
             tip: "Write to the clips\nThe notes you hear become the notes of the clips of this track, to be changed one by one. The note effects go away"
             onClicked: fx.writeToClips()
+        }
+        HButton {
+            visible: fx.notesFrom === ""
+            flat: true
+            iconName: "copy"
+            text: fx.layers === 0 ? "Layer" : fx.layers === 1 ? "1 layer" : fx.layers + " layers"
+            tip: "Layers\nAnother instrument on the notes of this track: write them once, hear both. Each layer is a track, with its own mix, effects and note effects"
+            onClicked: fx.showLayers()
         }
     }
 

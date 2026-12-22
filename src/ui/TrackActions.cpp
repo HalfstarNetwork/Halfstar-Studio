@@ -8,8 +8,12 @@
 #include <QPainter>
 #include "core/App.h"
 #include "core/Groups.h"
+#include "core/Layers.h"
+#include "core/ProjectFiles.h"
+#include "core/TrackFiles.h"
 #include "core/NoteEdits.h"
 #include "core/Modulation.h"
+#include "core/OwnInstruments.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
 #include "core/Pads.h"
@@ -17,11 +21,14 @@
 #include "core/Sampling.h"
 
 #include <QColorDialog>
+#include <QDesktopServices>
+#include <QDir>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QLineEdit>
 #include <QMap>
 #include <QMenu>
+#include <QMessageBox>
 #include <QRegularExpression>
 #include <QUrl>
 
@@ -292,6 +299,52 @@ int dropOnTrack(int trackId, const QString& item) {
     return trackId;
 }
 
+void saveTrack(int trackId) {
+    auto& a = App::get();
+    QString name;
+    { auto g = a.project().lock(); if (const Track* t = a.project().track(trackId); t && trackId != MASTER_ID) name = t->name; }
+    if (name.isEmpty()) return;
+    const QString title = QStringLiteral("Save track for other songs");
+    bool ok = false;
+    name = QInputDialog::getText(nullptr, title, QStringLiteral("The instrument, the effects and their settings, without the clips.\nFind it in any song: Add track › My tracks.\n\nName:"), QLineEdit::Normal, name, &ok).trimmed();
+    if (!ok || name.isEmpty()) return;
+    if (trackfiles::exists(name) && QMessageBox::question(nullptr, title, QStringLiteral("You already have a track called “%1”. Replace it?").arg(name)) != QMessageBox::Yes) return;
+    a.engine().storePluginStates();
+    QString error;
+    if (!trackfiles::save(a.project(), trackId, name, &error)) { QMessageBox::warning(nullptr, title, error); return; }
+    emit a.statusMessage(QStringLiteral("“%1” is saved. Find it in any song: Add track › My tracks.").arg(name));
+}
+
+int addSavedTrack(const QString& name) {
+    auto& a = App::get();
+    Project from;
+    QString error;
+    if (!trackfiles::load(name, from, &error)) { emit a.statusMessage(QStringLiteral("“%1” could not be opened: %2").arg(name, error)); return 0; }
+    const auto lost = files::missing(from);
+    int id = 0;
+    { auto g = a.project().lock(); id = trackfiles::add(a.project(), from); }
+    if (!id) return 0;
+    a.notifyChanged(true);
+    a.selectTrack(id);
+    a.commit(QStringLiteral("Add %1").arg(name));
+    if (!lost.isEmpty()) emit a.statusMessage(QStringLiteral("%1 of its sounds could not be found.").arg(lost.size()));
+    return id;
+}
+
+static void addSavedTracks(QMenu* menu) {
+    const QStringList names = trackfiles::list();
+    if (names.isEmpty()) return;
+    menu->addSeparator();
+    auto* mine = menu->addMenu(QStringLiteral("My tracks"));
+    for (const QString& n : names) mine->addAction(menuText(n), [n] { addSavedTrack(n); });
+    mine->addSeparator();
+    auto* gone = mine->addMenu(QStringLiteral("Delete"));
+    for (const QString& n : names) gone->addAction(menuText(n), [n] {
+        if (QMessageBox::question(nullptr, QStringLiteral("Delete a track"), QStringLiteral("Move “%1” to the recycle bin? Songs that use it are not changed.").arg(n)) == QMessageBox::Yes) trackfiles::trash(n);
+    });
+    mine->addAction(QStringLiteral("Show the folder"), [] { QDesktopServices::openUrl(QUrl::fromLocalFile(trackfiles::folder())); });
+}
+
 void fillAddTrackMenu(QMenu* menu) {
     menu->addAction(QStringLiteral("Sampler (drop a sound on it)"), [] { addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Sampler")); });
     menu->addAction(QStringLiteral("Drum pads (sixteen sounds on one track)"), [] { addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Drums")); });
@@ -302,6 +355,7 @@ void fillAddTrackMenu(QMenu* menu) {
     menu->addSeparator();
     menu->addAction(QStringLiteral("Audio track (recording, loops)"), [] { addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Audio")); });
     menu->addAction(QStringLiteral("Bus (shared effects, groups)"), [] { addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus")); });
+    addSavedTracks(menu);
     menu->addSeparator();
     menu->addAction(QStringLiteral("Installed instrument, VST3 or VST2… (Browser › Plugins)"), [] {
         emit App::get().statusMessage(QStringLiteral("Open the Browser's \"Plugins\" tab and double-click an instrument."));
@@ -364,6 +418,29 @@ void freezeTrack(int trackId) {
     const bool ok = render(QStringLiteral("Freezing %1").arg(name), [&](const auto& progress) { return freeze::track(trackId, progress, &error); });
     emit App::get().statusMessage(ok ? QStringLiteral("%1 is frozen. Its fader, pan and sends still work; any other change unfreezes it.").arg(name)
                                      : QStringLiteral("%1 could not be frozen. %2").arg(name, error));
+}
+
+void sampleInstrument(int trackId, bool detailed) {
+    const QString name = trackName(trackId);
+    QString error, file;
+    render(QStringLiteral("Sampling %1").arg(name), [&](const auto& progress) { file = own::sample(trackId, detailed ? own::detailed() : own::light(), progress, &error); return !file.isEmpty(); });
+    auto& a = App::get();
+    if (file.isEmpty()) { emit a.statusMessage(QStringLiteral("%1 could not be sampled. %2").arg(name, error)); return; }
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        const Track* from = p.track(trackId);
+        const float volume = from ? from->volume : 0.8f;
+        const int index = p.trackIndex(trackId), below = index >= 0 && index + 1 < int(p.tracks.size()) ? p.tracks[size_t(index) + 1].id : 0;
+        Track& t = p.addTrack(TrackKind::Instrument, InstrumentType::SoundFont, p.uniqueTrackName(QFileInfo(file).completeBaseName().left(24)));
+        t.samplePath = file;
+        t.volume = volume;
+        t.params[BankP::Gain] = 6.02f;      // as loud as the original
+        if (const int id = t.id; below) groups::move(p, id, below);
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Sample %1").arg(name));
+    emit a.statusMessage(QStringLiteral("%1 is now an instrument of its own, on a new track. Its file is in %2.").arg(name, QDir::toNativeSeparators(QFileInfo(file).absolutePath())));
 }
 
 void bounceTrack(int trackId) {
@@ -439,6 +516,64 @@ static void addGroupActions(QMenu& m, int trackId) {
     }
 }
 
+int addLayer(int trackId, InstrumentType type) {
+    int id = 0;
+    editGroups(QStringLiteral("Add a layer"), [&](Project& p) {
+        id = layers::add(p, trackId, type, instrumentName(type));
+        if (!id) return;
+        Track& t = *p.track(id);
+        t.params = initialParams(type);
+        if (type == InstrumentType::DrumPads) if (const auto kits = pads::kits(); !kits.isEmpty()) pads::loadKit(t, kits.front().plugin);
+    });
+    if (id) App::get().openInstrument(id);
+    return id;
+}
+
+void setNotesFrom(int trackId, int from) {
+    editGroups(from ? QStringLiteral("Play the notes of another track") : QStringLiteral("Play its own notes only"), [&](Project& p) { layers::follow(p, trackId, from); });
+}
+
+static void fillLayerMenu(QMenu& m, int trackId) {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Project& p = a.project();
+    const Track* t = p.track(trackId);
+    if (!t || !t->isInstrument()) return;
+    const auto go = [&](int id) { m.addAction(QStringLiteral("Go to %1").arg(menuText(p.track(id)->name)), [id] { App::get().openInstrument(id); }); };
+    const int from = layers::source(p, trackId);
+    if (from && p.track(from)) {
+        go(from);
+        m.addAction(QStringLiteral("Give it its own copy of the notes"), [trackId] {
+            int clips = 0;
+            editGroups(QStringLiteral("Own copy of the notes"), [&](Project& p) { clips = layers::takeNotes(p, trackId, false); });
+            emit App::get().statusMessage(QStringLiteral("%1 clip%2 copied: the two tracks no longer follow each other.").arg(clips).arg(clips == 1 ? "" : "s"));
+        });
+        m.addAction(QStringLiteral("Stop playing the notes of %1").arg(menuText(p.track(from)->name)), [trackId] { setNotesFrom(trackId, 0); });
+        m.addSeparator();
+    } else if (const auto own = layers::of(p, trackId); !own.empty()) {
+        for (const int id : own) go(id);
+        m.addSeparator();
+    }
+    auto* add = m.addMenu(QStringLiteral("Add an instrument on the same notes"));
+    for (const InstrumentType type : nativeInstruments()) add->addAction(instrumentName(type), [trackId, type] { addLayer(trackId, type); });
+    add->addSeparator();
+    for (const InstrumentType type : { InstrumentType::Sampler, InstrumentType::SoundFont }) add->addAction(instrumentName(type), [trackId, type] { addLayer(trackId, type); });
+    auto* play = m.addMenu(QStringLiteral("Play the notes of"));
+    for (const Track& o : p.tracks) {
+        if (!layers::canFollow(p, trackId, o.id)) continue;
+        QAction* act = play->addAction(menuText(o.name), [trackId, id = o.id] { setNotesFrom(trackId, id); });
+        act->setCheckable(true);
+        act->setChecked(o.id == from);
+    }
+    play->setEnabled(!play->isEmpty());
+}
+
+void showLayerMenu(int trackId, const QPoint& globalPos) {
+    QMenu m;
+    fillLayerMenu(m, trackId);
+    if (!m.isEmpty()) m.exec(globalPos);
+}
+
 // Which microphone, or which input of the sound card, a track is recorded from
 static void addInputActions(QMenu& m, int trackId, int now) {
     auto* menu = m.addMenu(QStringLiteral("Record from"));
@@ -461,6 +596,7 @@ static void addInputActions(QMenu& m, int trackId, int now) {
 void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
     QString name;
+    bool sampled = false;
     bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false, audio = false;
     int input = 0;
     {
@@ -471,6 +607,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         instrument = t->isInstrument();
         frozen = !t->frozen.isEmpty();
         bus = t->kind == TrackKind::Bus;
+        sampled = own::canBeSampled(*t);
         audio = t->kind == TrackKind::Audio;
         input = t->input;
     }
@@ -486,6 +623,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
 
     if (audio) addInputActions(m, trackId, input);
     if (!master) addGroupActions(m, trackId);
+    if (instrument) fillLayerMenu(*m.addMenu(QStringLiteral("Layers")), trackId);
 
     // Generators and note tools from plugins (Compose Tools), applied to the clip on the loop section
     const auto& ext = Extensions::get();
@@ -547,7 +685,13 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         if (frozen) m.addAction(QStringLiteral("Unfreeze"), [trackId] { freeze::thaw(trackId); });
         else if (!bus) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
         m.addAction(QStringLiteral("Bounce to an audio track"), [trackId] { bounceTrack(trackId); });
+        if (sampled) {
+            auto* own = m.addMenu(QStringLiteral("Sample this instrument"));
+            own->addAction(QStringLiteral("Light: a note out of four"), [trackId] { sampleInstrument(trackId, false); });
+            own->addAction(QStringLiteral("Detailed: a note out of three, three strengths"), [trackId] { sampleInstrument(trackId, true); });
+        }
         m.addAction(QStringLiteral("Duplicate track"), [trackId] { duplicateTrack(trackId); });
+        m.addAction(QStringLiteral("Save track for other songs…"), [trackId] { saveTrack(trackId); });
         int above = -1, below = -1; // track to put this one before (0 = at the end, -1 = no room)
         {
             auto g = a.project().lock();

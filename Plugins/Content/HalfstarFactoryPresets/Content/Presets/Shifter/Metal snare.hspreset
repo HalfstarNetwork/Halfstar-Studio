@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Shifter",
+    "name": "Metal snare",
+    "values": {
+        "Way": 0,
+        "Shift": 320,
+        "Time": 8,
+        "Feedback": 0.6,
+        "Tone": 12000,
+        "Output": 0,
+        "Mix": 0.45
+    }
+}

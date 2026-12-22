@@ -7,9 +7,13 @@
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "audio/AudioEngine.h"
+#include "core/ParamHelp.h"
 #include "vst/PluginHost.h"
 #include "halfstar/kit/Convolver.h"
 
+#include <QJsonObject>
+#include <QHash>
+#include <QDirIterator>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QFile>
@@ -552,6 +556,37 @@ int runPluginSelfTest() {
         std::vector<float> level(50), length(1);
         verdict(native::picture(nativeProvides(t), 0, defaultValues(infos), level) && native::picture(nativeProvides(t), 1, defaultValues(infos), length) && level[2] > 0.6f && level[45] < 0.25f && length[0] > 0.03f && length[0] < 0.12f, "Rooms draws how its sound dies");
     }
+    // Two plugins with one name: the second would be left out without a word
+    {
+        QHash<QString, QString> names;
+        bool alone = true;
+        QDirIterator it(PluginManager::appPluginsDir(), { QStringLiteral("*.hsplugin") }, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString path = it.next();
+            if (path.contains(QStringLiteral("/Content/")) && !path.contains(QStringLiteral("/Plugins/Content/"))) continue;
+            QFile f(path);
+            if (!f.open(QIODevice::ReadOnly)) continue;
+            const QString name = QJsonDocument::fromJson(f.readAll()).object().value(QStringLiteral("Name")).toString();
+            if (names.contains(name)) fprintf(stderr, "     %s and %s have the same name\n", qPrintable(names[name]), qPrintable(path));
+            alone &= !names.contains(name);
+            names[name] = path;
+        }
+        verdict(names.size() > 20 && alone, "every plugin has a name of its own");
+    }
+    // Every knob of ours says what it does, to somebody who has never seen one
+    {
+        QStringList silent;
+        for (const auto& d : PluginManager::instance().plugins()) {
+            if (!d.builtIn) continue;
+            for (const QString& feature : d.provides) {
+                if (!feature.startsWith(QStringLiteral("effect:")) && !feature.startsWith(QStringLiteral("instrument:"))) continue;
+                const auto& infos = feature.startsWith(QStringLiteral("effect:")) ? effectParams(effectForFeature(feature)) : instrumentParams(instrumentForFeature(feature));
+                for (const auto& i : infos) if (paramHelp(i.name, i.group).isEmpty()) silent << feature.section(QLatin1Char(':'), 1) + QStringLiteral(" / ") + i.group + QStringLiteral(" / ") + i.name;
+            }
+        }
+        for (const QString& s : silent) fprintf(stderr, "     no help: %s\n", qPrintable(s));
+        verdict(silent.isEmpty(), "every knob has an explanation");
+    }
     // Effects that work on the spectrum: late by what they say, and only what they should take is gone
     {
         const auto play = [&](const char* feature, std::initializer_list<std::pair<const char*, float>> set, const std::function<float(int)>& in, double seconds, int* late) {
@@ -635,6 +670,128 @@ int runPluginSelfTest() {
             }
             verdict(dies, "Shimmer: it always dies, whatever is turned");
         } else verdict(false, "Shimmer is there");
+        // A vowel: its notes move without its mouth, its mouth without its notes
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Singer"))) {
+            int late = 0;
+            dsp::Biquad mouth[2];
+            double turn = 0;
+            float cord = 0;
+            std::vector<float> vowel(size_t(kRate * 3));
+            mouth[0].set(dsp::Biquad::BandPass, kRate, 700, 7);
+            mouth[1].set(dsp::Biquad::BandPass, kRate, 1500, 9);
+            for (float& v : vowel) {        // 150 Hz
+                turn += 150.0 / kRate;
+                float x = 0;
+                if (turn >= 1) { turn -= 1; x = 20; }
+                cord += (x - cord) * 0.15f;
+                v = 0.8f * (mouth[0].process(cord) + 0.5f * mouth[1].process(cord));
+            }
+            const auto in = [&](int i) { return vowel[size_t(i) % vowel.size()]; };
+            const auto tone = [](const std::vector<float>& x, double hz) { double c = 0, s = 0; const size_t a = size_t(kRate), n = size_t(1.5 * kRate); for (size_t i = 0; i < n; ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10((c * c + s * s) / double(n) / double(n) * 16 + 1e-20); };
+            const auto strongest = [&](const std::vector<float>& x, double note) { int best = 1; for (int h = 1; h * note < 2500; ++h) if (tone(x, h * note) > tone(x, best * note)) best = h; return best * note; };
+            const auto same = play("effect:Singer", {}, in, 2.8, &late);
+            double wrong = 0, all = 1e-9;
+            for (size_t i = size_t(kRate); i < same.size(); ++i) { const double want = in(int(i) - late) * 0.75; wrong += (same[i] - want) * (same[i] - want); all += want * want; }     // both sides together: 1 and 0.5
+            verdict(late > 0 && wrong < all * 0.001, "Singer: untouched, it is the voice that came in");
+            const auto half = play("effect:Singer", { { "Mix", 0.5f } }, in, 2.8, &late);
+            wrong = 0;
+            for (size_t i = size_t(kRate); i < half.size(); ++i) { const double want = in(int(i) - late) * 0.875; wrong += (half[i] - want) * (half[i] - want); }
+            verdict(wrong < all * 0.001, "Singer: the voice that came in and the new one are at the same time");
+            const double fifth = 150 * std::exp2(7 / 12.0), fourth = std::exp2(5 / 12.0);
+            const auto higher = play("effect:Singer", { { "Pitch", 7.f } }, in, 2.8, &late), smaller = play("effect:Singer", { { "Formant", 5.f } }, in, 2.8, &late);
+            fprintf(stderr, "     a fifth higher: the mouth at %.0f Hz; a smaller mouth: at %.0f Hz\n", strongest(higher, fifth), strongest(smaller, 150));
+            verdict(tone(higher, fifth * 3) > tone(higher, 600) + 25 && std::abs(strongest(higher, fifth) - 700) < 150, "Singer: higher, with the same mouth");
+            verdict(tone(smaller, 900) > tone(smaller, 975) + 40 && std::abs(strongest(smaller, 150) - 700 * fourth) < 150, "Singer: a smaller mouth, on the same notes");
+            // A voice that jumps, stops and breaks: it always comes to the end of its work
+            double glide = 0;
+            dsp::Rng rng;
+            const auto broken = [&](int i) {
+                const double t = double(i) / kRate;
+                glide += (std::fmod(t, 0.7) < 0.35 ? 110 : 330) * std::exp2(1.5 * std::sin(t * 7)) / kRate;
+                const float x = std::fmod(t, 0.46) < 0.23 ? 0.4f * std::sin(float(2 * M_PI * (glide - std::floor(glide)))) : 0.f;
+                return int(t) % 3 == 1 ? x + 0.1f * rng.next() : int(t) % 3 == 2 && x != 0 ? std::copysign(0.5f, x) : x;
+            };
+            const auto end = play("effect:Singer", {}, broken, 30, &late);
+            verdict(end.size() > size_t(kRate * 29) && level(end, 1, 29) > -40, "Singer: a broken voice does not stop it");
+        } else verdict(false, "Singer is there");
+        // A hit on strings, tubes and bars: they ring in tune, for as long as it says
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Resonator"))) {
+            int late = 0;
+            dsp::Rng rng;
+            std::vector<float> hit(480);
+            for (float& v : hit) v = rng.next() * 0.5f;
+            const auto in = [&](int i) { return i < int(hit.size()) ? hit[size_t(i)] : 0.f; };
+            const auto tone = [](const std::vector<float>& x, double from, double hz) { double c = 0, s = 0; const size_t a = size_t(from * kRate), n = size_t(kRate / 2); for (size_t i = 0; i < n && a + i < x.size(); ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10((c * c + s * s) / double(n) / double(n) * 16 + 1e-20); };
+            for (int body = 0; body < 3; ++body) {
+                // A minor, a chord, on its first step then on its fourth
+                const auto x = play("effect:Resonator", { { "Body", float(body) }, { "Key", 9 }, { "Scale", 1 }, { "Notes", 3 }, { "Octave", 4 }, { "Detune", 0 }, { "Decay", 3 }, { "Brightness", 1 }, { "Mix", 1 } }, in, 3, &late);
+                const auto y = play("effect:Resonator", { { "Body", float(body) }, { "Key", 9 }, { "Scale", 1 }, { "Notes", 3 }, { "Step", 4 }, { "Octave", 4 }, { "Detune", 0 }, { "Decay", 3 }, { "Brightness", 1 }, { "Mix", 1 } }, in, 3, &late);
+                const auto hz = [](int key) { return 440 * std::exp2((key - 69) / 12.0); };
+                const double falls = tone(x, 0.5, hz(57)) - tone(x, 2, hz(57));
+                bool chord = std::abs(falls - 30) < 2;
+                for (const int k : { 57, 60, 64 }) chord &= tone(x, 0.5, hz(k)) > tone(x, 0.5, hz(k) * std::exp2(1 / 12.0)) + 15;
+                for (const int k : { 62, 65, 69 }) chord &= tone(y, 0.5, hz(k)) > tone(y, 0.5, hz(k) * std::exp2(1 / 12.0)) + 15;
+                fprintf(stderr, "     body %d: A falls by %.1f dB in a second and a half\n", body, falls);
+                verdict(chord, "Resonator: a chord of the key, that dies when it should");
+            }
+            const auto loud = play("effect:Resonator", { { "Notes", 0 }, { "Octave", 5 }, { "Decay", 20 }, { "Detune", 0 }, { "Mix", 1 } }, [](int i) { return 0.9f * std::sin(float(std::fmod(2 * M_PI * 261.6256 * i / kRate, 2 * M_PI))); }, 8, &late);
+            float most = 0;
+            for (const float v : loud) most = std::max(most, std::abs(v));
+            verdict(most > 0.2f && most < 1.01f, "Resonator: a sound in tune with it does not make it blow up");
+        } else verdict(false, "Resonator is there");
+        const auto line = [](const std::vector<float>& x, double from, double seconds, double hz) { double c = 0, s = 0; const size_t a = size_t(from * kRate), n = size_t(seconds * kRate); for (size_t i = 0; i < n && a + i < x.size(); ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10((c * c + s * s) / double(n) / double(n) * 16 + 1e-20); };
+        const auto wave = [](double hz, int i) { return std::sin(float(2 * M_PI * std::fmod(hz * i / kRate, 1.0))); };
+        // Every frequency by as many hertz, and only that way
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Shifter"))) {
+            int late = 0;
+            bool right = true;
+            for (const double hz : { 80.0, 440.0, 9000.0 }) {
+                const auto up = play("effect:Shifter", { { "Way", 0 }, { "Shift", 50 } }, [&](int i) { return 0.5f * wave(hz, i); }, 2.2, &late);
+                const auto down = play("effect:Shifter", { { "Way", 1 }, { "Shift", 50 } }, [&](int i) { return 0.5f * wave(hz, i); }, 2.2, &late);
+                right &= std::abs(line(up, 1, 1, hz + 50) + 6) < 0.5 && line(up, 1, 1, hz - 50) < -45 && line(up, 1, 1, hz) < -60;
+                right &= std::abs(line(down, 1, 1, hz - 50) + 6) < 0.5 && line(down, 1, 1, hz + 50) < -45;
+            }
+            verdict(right, "Shifter: up is up, down is down, and nothing is left behind");
+        } else verdict(false, "Shifter is there");
+        // The speaker that turns: how many times a second the sound comes closer
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Rotary"))) {
+            int late = 0;
+            const auto still = play("effect:Rotary", { { "Speed", 0 }, { "Drive", 0 } }, [&](int i) { return 0.4f * wave(200, i); }, 5, &late);
+            const auto fast = play("effect:Rotary", { { "Speed", 2 }, { "Fast", 6 }, { "Drive", 0 } }, [&](int i) { return 0.4f * wave(200, i); }, 5, &late);
+            const auto beat = [&](const std::vector<float>& x) {       // the drum turns at 0.85 of the speed
+                std::vector<float> power(x.size());
+                float p = 0;
+                for (size_t i = 0; i < x.size(); ++i) power[i] = p += (x[i] * x[i] - p) * 0.002f;
+                return line(power, 2, 2.5, 6 * 0.85);
+            };
+            verdict(beat(fast) > beat(still) + 30 && level(still, 1, 4) > -20, "Rotary: it turns when it turns, and stands still when it is stopped");
+        } else verdict(false, "Rotary is there");
+        // The low note of the drums is the one of the kick, whatever the kick
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Drum Bus"))) {
+            int late = 0;
+            bool tuned = true;
+            for (const double end : { 43.0, 55.0, 70.0 }) {
+                const auto kick = [&](int i) { const double t = double(i % int(kRate / 2)) / kRate; return float(0.7 * std::exp(-t * 9) * std::sin(2 * M_PI * (end * t + (180 - end) / 40 * (1 - std::exp(-t * 40))))); };
+                const auto bare = play("effect:Drum Bus", { { "Weight", 0 }, { "Snap", 0 }, { "Drive", 0 }, { "Glue", 0 } }, kick, 4, &late);
+                const auto heavy = play("effect:Drum Bus", { { "Weight", 0.6f }, { "Length", 1 }, { "Snap", 0 }, { "Drive", 0 }, { "Glue", 0 } }, kick, 4, &late);
+                double best = 0, most = -200;
+                for (double hz = 35; hz < 80; hz += 0.5) if (const double v = line(heavy, 3.15, 0.33, hz); v > most) { most = v; best = hz; }
+                fprintf(stderr, "     kick at %.0f Hz: the low note at %.1f Hz, %.1f dB louder\n", end, best, level(heavy, 3.15, 3.45) - level(bare, 3.15, 3.45));
+                tuned &= std::abs(best - end) < 1.6 && level(heavy, 3.15, 3.45) > level(bare, 3.15, 3.45) + 4;
+            }
+            verdict(tuned, "Drum Bus: the low note is the one of the kick");
+            const auto flat = play("effect:Drum Bus", { { "Weight", 1 }, { "Snap", 0 }, { "Drive", 0 }, { "Glue", 0 } }, [&](int i) { return 0.4f * wave(50, i); }, 4, &late);
+            verdict(std::abs(level(flat, 2, 4) - 20 * std::log10(0.4 / std::sqrt(2))) < 0.5, "Drum Bus: a bass that is held is not doubled");
+        } else verdict(false, "Drum Bus is there");
+        // Loud words, lost words, and a breath between them
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Rider"))) {
+            int late = 0;
+            const float parts[] = { 0.4f, 0.1f, 0.001f, 0.2f };
+            const auto rides = play("effect:Rider", { { "Most up", 12 }, { "Most down", 12 } }, [&](int i) { return parts[i / int(kRate * 2) % 4] * wave(500, i); }, 16, &late);
+            const double loud = level(rides, 9.2, 9.9), lost = level(rides, 11.2, 11.9), breath = level(rides, 13.2, 13.9), middle = level(rides, 15.2, 15.9);
+            fprintf(stderr, "     from 12 dB apart to %.1f dB, the breath at %.0f dB\n", loud - lost, breath);
+            verdict(late > 0 && std::abs(loud - lost) < 1.5 && std::abs(middle - lost) < 1.5 && breath < -50, "Rider: every word at the same level, and the breath left where it was");
+        } else verdict(false, "Rider is there");
         // Bands that move: nothing under the threshold, as far as the gain above it, and back
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Dynamic EQ"))) {
             int late = 0;

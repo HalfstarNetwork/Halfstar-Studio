@@ -5,6 +5,7 @@
 #include "core/App.h"
 #include "core/NoteEffects.h"
 #include "core/Groups.h"
+#include "core/Layers.h"
 #include "core/Arranging.h"
 #include "core/Automation.h"
 #include "core/Takes.h"
@@ -412,7 +413,9 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     p.drawText(QRectF(left, nameY, room, 17), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(tr->name, Qt::ElideRight, int(room)));
     p.setFont(Theme::uiFont(7.5));
     p.setPen(t.textDim);
-    if (kind) p.drawText(QRectF(left, nameY + 17, room, 15), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(trackKindLabel(*tr), Qt::ElideRight, int(room)));
+    QString what = trackKindLabel(*tr);
+    if (const int from = layers::source(a.project(), tr->id)) if (const Track* s = a.project().track(from)) what = QStringLiteral("Notes of %1").arg(s->name);
+    if (kind) p.drawText(QRectF(left, nameY + 17, room, 15), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(what, Qt::ElideRight, int(room)));
     // M and S buttons
     const QString labels[] = { QStringLiteral("M"), QStringLiteral("S") };
     const bool states[] = { tr->muted, tr->solo };
@@ -437,22 +440,23 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     }
 }
 
-// The lane of a group: what its tracks play, one thin line each
+// The lane of a group: what its tracks play, one thin line each. The lane of a layer: the clips it plays
 void ArrangementView::drawGroupLane(QPainter& p, const Row& row, const QRect& vis) {
     const Project& pr = App::get().project();
     const Track* t = pr.track(row.track);
-    if (!t || !t->group) return;
-    std::vector<int> inside = groups::members(pr, row.track);
+    const int from = t ? layers::source(pr, row.track) : 0;
+    if (!t || (!t->group && !from)) return;
+    std::vector<int> inside = from ? std::vector<int> { from } : groups::members(pr, row.track);
     std::erase_if(inside, [&](int id) { return pr.track(id)->group; });
     if (inside.empty()) return;
     const double step = std::min((row.h - 8.0) / double(inside.size()), 9.0), top = row.y + (row.h - 1 - step * double(inside.size())) / 2;
     for (const Clip& c : pr.clips) {
-        if (c.type == ClipType::Automation) continue;
+        if (c.type == ClipType::Automation || (from && c.type != ClipType::Notes)) continue;
         const auto it = std::find(inside.begin(), inside.end(), c.track);
         const double x = xOf(c.start), w = c.length * pxPerTick;
         if (it == inside.end() || x > vis.right() || x + w < vis.left()) continue;
-        const Track* own = pr.track(c.track);
-        QColor col = c.color.isValid() ? c.color : own->color;
+        const Track* own = from ? t : pr.track(c.track);
+        QColor col = c.color.isValid() && !from ? c.color : own->color;
         if (c.muted || own->muted) col.setAlpha(70);
         crisp::fill(p, QRectF(x + 1, top + step * double(it - inside.begin()), std::max(1.0, w - 2), std::max(1.0, step - 1.5)), col);
     }

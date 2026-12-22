@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rotary",
+    "name": "Fast organ",
+    "values": {
+        "Speed": 2,
+        "Slow": 0.8,
+        "Fast": 6.7,
+        "Weight": 0.5,
+        "Drive": 0.2,
+        "Horn": 0.5,
+        "Closeness": 0.6,
+        "Width": 0.8,
+        "Output": 0,
+        "Mix": 1
+    }
+}

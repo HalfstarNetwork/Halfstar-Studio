@@ -66,7 +66,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
 - [x] The thread sanitizer: nothing found
 - [x] Review of the community packs and the launcher
-- [ ] Review of the Browser
+- [~] Review of the Browser (taken by `feat/sound-tools`)
 
 ## Chapter 9 — From notes to sound
 
@@ -213,10 +213,23 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
 - [x] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 
-## Chapter 13 — Another voice (taken by `feat/mixing-tools`)
+## Chapter 13 — Another voice
 
-- [ ] Voice: how high it sings and how big its mouth is, one without the other, live; two more voices, a robot, a whisper
-- [ ] Resonator: any sound played on tuned strings and tubes, in the key of the song
+- [x] Singer: how high it sings and how big its mouth is, one without the other, live; two more voices, a robot, a whisper
+- [x] Resonator: any sound played on tuned strings and tubes, in the key of the song
+
+## Chapter 14 — Weight and movement
+
+- [x] Rotary: the turning speaker of an organ, that takes its time to speed up and to slow down
+- [x] Shifter: every frequency moved by as many hertz, up, down or both at once; from a slow swirl to a bell
+- [x] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
+- [x] Rider: a hand on the fader of a voice, that keeps it above the music
+
+## Chapter 15 — Music that breathes (taken by `feat/mixing-tools`)
+
+- [ ] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
+- [ ] Music that swells and fades, written with its hairpins
+- [ ] Parts for a clarinet, a saxophone or a horn, written in their own key
 
 ## Later
 
@@ -247,8 +260,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 5 — Instruments of your own (`feat/sound-tools`)
 
-- [~] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
-- [ ] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+- [x] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
+- [x] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+
+## Chapter 6 — A Browser that knows your sounds (`feat/sound-tools`)
+
+- [~] Your own instruments in *Browser › Instruments*, heard with a click like the others; SoundFonts are heard too
+- [ ] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
+- [ ] Favourites that come from any folder can be searched
 
 # Movement and control — the `feat/modulation` branch
 
@@ -342,6 +361,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The same song always gives the same export
 
+## Chapter 18 — Plugins at home
+
+- [x] The editor of VST instruments in the Instrument window, or in its own
+
 ## Chapter 17 — Songs from other studios
 
 Two plugins, turned off by default. Made by looking at files and at public documentation of the
@@ -403,7 +426,7 @@ formats; no code, sound or preset of other software.
 - [x] Files with many plugins inside (shells); 32-bit files say why they cannot be used
 - [x] A plugin that crashes while it is looked at is left out next time; others are only opened once
 - [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
-- [ ] Programs of a VST2 plugin in the list of presets
+- [x] The sounds that a plugin came with (its programs, VST3 too) are chosen in the app, above its knobs
 - [ ] The other outputs of drum machines on tracks of their own (VST3 too)
 
 # Bug hunt — the `fix/bug-hunt` branch
@@ -457,16 +480,23 @@ the clip stay as they were written.
 
 - [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept
 
-## Chapter 4 — Layers (taken by `feat/layers`)
+## Chapter 4 — Layers
 
-- [ ] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
-- [ ] *Add a layer* in the instrument tab; splits of the keyboard with Key range
-- [ ] Heard live, in exports, in the Live tab, and when the first track is frozen
+- [x] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
+- [x] *Layer* in the instrument tab and in the menu of a track; splits of the keyboard with Key range
+- [x] Heard live, in exports, in the Live tab, and when the first track is frozen; FL Studio and Live projects get the notes
 
-## Chapter 5 — Mixes to compare (taken by `feat/layers`)
+## Chapter 5 — Mixes to compare
 
-- [ ] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
+- [x] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
 
-## Chapter 6 — Tracks to keep (taken by `feat/layers`)
+## Chapter 6 — Tracks to keep
 
-- [ ] Save a track with its instrument, its effects and its note effects, and add it to any project
+- [x] Save a track with its instrument, its effects and its note effects, and add it to any project
+
+## Chapter 7 — Recordings cut and joined (taken by `feat/audio-cuts`)
+
+- [ ] A recording that is cut in two sounds as if it was not: no hole at the cut
+- [ ] Remove the silences of a recording: one clip per phrase
+- [ ] Crossfade clips that touch or overlap
+- [ ] Join clips into one: recordings, and notes
