@@ -430,7 +430,7 @@ int runEngineSelfTest() {
     }
     // Stretched, shortened or transposed, the hits of a loop stay in their place
     {
-        const QString path = b.sound(QStringLiteral("stretch.wav"), 96000, [](int i) { const int k = i % 24000; return k < 400 ? 0.6f * float((i * 7919 % 101) - 50) / 50.f : 0.f; });
+        const QString path = b.sound(QStringLiteral("stretch.wav"), 96000, [](int i) { const int k = i % 24000; return k < 400 ? 0.6f * float((i % 101 * 7919 % 101) - 50) / 50.f : 0.f; });
         for (const auto& [ratio, semitones] : { std::pair(1.25, 0.f), { 0.8, 0.f }, { 1.0, 5.f }, { 1.5, -3.f } }) {
             const SamplePtr s = SampleCache::instance().stretched(path, ratio, semitones);
             double most = 0;
@@ -453,7 +453,7 @@ int runEngineSelfTest() {
         std::vector<int> hits;
         for (int i = 0; i < 16; ++i) hits.push_back(4000 + i * 12000 + off[i]);
         const QString path = b.sound(QStringLiteral("loose.wav"), 200000, [&](int i) {
-            for (const int h : hits) if (i >= h && i < h + 2400) return 0.6f * float((i * 7919 % 101) - 50) / 50.f * std::exp(-float(i - h) / 500.f);
+            for (const int h : hits) if (i >= h && i < h + 2400) return 0.6f * float((i % 101 * 7919 % 101) - 50) / 50.f * std::exp(-float(i - h) / 500.f);
             return 0.f;
         });
         const SamplePtr s = SampleCache::instance().get(path);
@@ -559,7 +559,7 @@ int runEngineSelfTest() {
         r.looping = false;
         r.tempos = { { 384, 100, true }, { 1152, 160, false } };
         // Noise bursts on each beat of a loop at 120
-        const QString beats = b.sound(QStringLiteral("beats.wav"), 16 * 24000, [](int i) { const int k = i % 24000; return k < 300 ? 0.6f * float((i * 7919 % 101) - 50) / 50.f : 0.f; });
+        const QString beats = b.sound(QStringLiteral("beats.wav"), 16 * 24000, [](int i) { const int k = i % 24000; return k < 300 ? 0.6f * float((i % 101 * 7919 % 101) - 50) / 50.f : 0.f; });
         b.audioTrack(r, QStringLiteral("Loop"), beats, 4);
         r.clips.back().tempoSync = true;
         r.clips.back().sourceBpm = 120;
