@@ -371,6 +371,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 18 — Plugins at home
 
 - [x] The editor of VST instruments in the Instrument window, or in its own
+- [x] As large as the window allows, never stretched
 
 ## Chapter 17 — Songs from other studios
 

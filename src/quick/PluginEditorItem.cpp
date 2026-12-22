@@ -35,6 +35,7 @@ void PluginEditorItem::setTrackId(int id) {
     leave();
     m_track = id;
     m_failed = false;
+    emit shownChanged();
     emit trackIdChanged();
 }
 
@@ -42,6 +43,7 @@ void PluginEditorItem::setWanted(bool on) {
     if (on == m_wanted) return;
     m_wanted = on;
     m_failed = false;
+    emit shownChanged();
     if (!on) leave();
     emit wantedChanged();
 }
@@ -114,7 +116,11 @@ void PluginEditorItem::follow() {
     if (!m_editor) {
         if (!seen) return;
         auto* e = editorOf();
-        if (!e) { setState(false, false); return; }
+        if (!e) {       // still loading, or a plugin that has no editor
+            setState(false, false);
+            if (!m_failed && App::get().engine().trackPlugin(m_track)) { m_failed = true; emit shownChanged(); }
+            return;
+        }
         if (e->isOpen() && !e->isInside()) { setState(false, true); return; }      // its own window is open: it stays there
         setState(m_shown, false);
         if (m_failed) return;
@@ -127,14 +133,28 @@ void PluginEditorItem::follow() {
         m_home = home;
         home->installEventFilter(this);
         m_editor = e;
-        if (!e->openIn(m_place.get())) { leave(); m_failed = true; return; }        // the button still opens a window
+        if (!e->openIn(m_place.get())) { leave(); m_failed = true; emit shownChanged(); return; }        // the button still opens a window
         e->installEventFilter(this);
         setImplicitSize(e->width(), e->height());
+        m_filled = {};
         setState(true, false);
         return;         // it takes its place at the next turn, once the page knows its size
     }
     auto* e = static_cast<EditorWindow*>(m_editor.data());
     if (editorOf() != e || !e->isInside()) { leave(); return; }
+
+    // As large as the page allows. While the window is being resized, it waits for the hand to stop
+    if (m_frame && seen) {
+        const QSize room(int(m_frame->width()), int(m_frame->height()));
+        m_steady = room == m_room ? m_steady + 1 : 0;
+        m_room = room;
+        if (room != m_filled && m_steady >= (m_filled.isEmpty() ? 1 : 4)) {
+            m_filled = room;
+            e->fill(room);
+            setImplicitSize(e->width(), e->height());
+            return;
+        }
+    }
 
     const QRectF whole = mapRectToScene(QRectF(0, 0, width(), height()));
     QRectF part = whole.intersected(QRectF(0, 0, home ? home->width() : 0, home ? home->height() : 0));
