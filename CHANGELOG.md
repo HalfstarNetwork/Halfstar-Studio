@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Build a song *Like a song…*: choose a finished song that you like; its intro, verses, choruses and bridge are heard, and yours takes the same form, to be corrected before it is written
 - *Sound › Add backing vocals…*, on a recorded voice: the same singer a third higher, a third or a sixth lower, an octave away, or twice for a wider voice, in the key of the song and with its chords. Each has its track, and its notes are changed in the Voice tab
 - *Sound › Make a vocal chop…*, on an audio clip: the syllables that hold a note are found, and the one you choose becomes an instrument in tune, that sings a melody over the chords of the song
 - Takes: the passes of a recording made over a loop are shown one above the other, under the Arrangement. Drag across the best of each: the joints melt into one another. A take can also go on a track of its own, to double a voice
