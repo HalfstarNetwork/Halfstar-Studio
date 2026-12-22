@@ -198,9 +198,9 @@ void AudioEngine::play() {
         m_recL.reserve(size_t(m_sr * 60)); m_recR.reserve(size_t(m_sr * 60));
         m_recordStartTick = m_position.load();
         m_recordFrom = m_project.loopStart;
-        m_recordTo = std::max(m_project.loopStart + TICKS_PER_BAR, m_project.loopEnd);
+        m_recordTo = std::max(m_project.loopStart + m_project.meter.barTicks(), m_project.loopEnd);
         m_recordWraps = 0;
-        if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.bpm * 4);
+        if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.bpm * m_project.meter.barTicks() / PPQ);
         else m_recording = true;
     }
     m_loudness.reset();
@@ -772,7 +772,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         // The loop section is at least a bar long: no runaway looping
         const bool loop = m_exporting ? m_exportingLoop : m_project.looping;
         const double start = double(m_project.loopStart);
-        const double end = std::max(start + TICKS_PER_BAR, double(m_project.loopEnd));
+        const double end = std::max(start + m_project.meter.barTicks(), double(m_project.loopEnd));
         if (loop && (t0 >= end || t0 < start)) t0 = start;
         const double t1 = t0 + n * tps;
         if (loop && t1 > end) {
@@ -812,7 +812,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (!running) renderFrozen(t0, 0, n, tps, false);
 
     // Instruments: each track renders into its own mixer slot
-    TransportInfo ti { m_project.bpm, t0 / PPQ, running };
+    TransportInfo ti { m_project.bpm, t0 / PPQ, running, m_project.meter.beats, m_project.meter.unit };
     for (int i = 0; i + 1 < slotCount; ++i) {
         const Track& t = m_project.tracks[size_t(i)];
         if (!t.isInstrument()) continue;
@@ -849,10 +849,12 @@ void AudioEngine::renderSub(int n, bool realtime) {
         const double late = m_routing.arrival(0) * tps;
         for (int i = 0; i < n; ++i) {
             // the count-in is a bar of its own, before the start position
-            const double tick = (countIn ? TICKS_PER_BAR - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
-            if (tick >= 0 && std::fmod(tick, double(PPQ)) < tps) {
-                m_metroEnv = 1.0;
-                m_metroFreq = std::fmod(tick, double(TICKS_PER_BAR)) < tps ? 1600.0 : 1000.0;
+            const double tick = (countIn ? m_project.meter.barTicks() - std::max(0, m_countIn.load() - i) * tps : t0 + i * tps) - late;
+            if (tick >= 0 && std::fmod(tick, double(m_project.meter.beatTicks())) < tps) {
+                // the first beat stands out, and in 6/8 the two others of each group of three step back
+                const bool pulse = std::fmod(tick, double(m_project.meter.pulseTicks())) < tps;
+                m_metroEnv = pulse ? 1.0 : 0.4;
+                m_metroFreq = std::fmod(tick, double(m_project.meter.barTicks())) < tps ? 1600.0 : 1000.0;
             }
             if (m_metroEnv > 1e-3) {
                 m_metroPhase += m_metroFreq / m_sr;
@@ -1089,7 +1091,7 @@ void AudioEngine::processMixer(int n) {
     updateRouting(slotCount);
     const bool history = int(m_history.size()) >= slotCount;
 
-    TransportInfo ti { m_project.bpm, m_position.load() / PPQ, m_playing.load() };
+    TransportInfo ti { m_project.bpm, m_position.load() / PPQ, m_playing.load(), m_project.meter.beats, m_project.meter.unit };
     std::vector<NoteEvent> noEvents;
     auto runEffects = [&](Track& tr, int slot) {
         float* L = m_bus[size_t(slot)][0].data();
@@ -1300,9 +1302,9 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         totalTicks = m_project.songLengthTicks();
         if (opt.part != Part::Song) {
             startTick = m_project.loopStart;
-            totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
+            totalTicks = std::max(m_project.meter.barTicks(), m_project.loopEnd - m_project.loopStart);
         } else if (totalTicks <= 0) {
-            totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd);
+            totalTicks = std::max(m_project.meter.barTicks(), m_project.loopEnd);
         }
         slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
         resetAllState();

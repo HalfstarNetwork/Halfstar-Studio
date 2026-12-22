@@ -132,4 +132,32 @@ std::vector<ChordSpan> chords(const std::vector<Note>& notes, int length) {
     return out;
 }
 
+// ---------------------------------------------------------------------------
+// Bars of another length
+// ---------------------------------------------------------------------------
+static std::vector<Note> rebar(const std::vector<Note>& notes, int from, int to) {
+    if (from == to) return notes;
+    const auto at = [&](int tick) { return tick / from * to + std::min(tick % from, to); };
+    std::vector<Note> out;
+    for (const Note& n : notes) {
+        const int in = n.start % from;
+        if (in >= to) continue;
+        Note m = n;
+        m.start = at(n.start);
+        const int end = n.start + n.length;
+        // a note held to the end of its bar still is
+        m.length = std::max(1, (end % from == 0 ? end / from * to : at(end)) - m.start);
+        out.push_back(m);
+        if (in < to - from && n.length <= PPQ) {
+            m.start += from;
+            m.length = std::min(n.length, to - from - in);
+            out.push_back(m);
+        }
+    }
+    return out;
+}
+
+std::vector<Note> fromFour(const std::vector<Note>& notes, int barTicks) { return rebar(notes, TICKS_PER_BAR, barTicks); }
+std::vector<Note> toFour(const std::vector<Note>& notes, int barTicks) { return rebar(notes, barTicks, TICKS_PER_BAR); }
+
 } // namespace halfstar::noteedits
