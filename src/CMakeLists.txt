@@ -13,6 +13,7 @@ set(HALFSTAR_SOURCES
     core/PluginOptions.cpp
     net/SecretStore.cpp
     net/OAuthAccount.cpp
+    net/HalfstarAccount.cpp
     net/Archive.cpp
     net/Registry.cpp
     core/NativePlugins.cpp

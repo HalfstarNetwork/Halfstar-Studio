@@ -17,6 +17,7 @@
 #include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "core/PluginManager.h"
+#include "net/HalfstarAccount.h"
 #include "vst/PluginHost.h"
 #include <cmath>
 #include <functional>
@@ -620,6 +621,9 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "ProjectFiles", new halfstar::ProjectFilesController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Shortcuts", new halfstar::ShortcutController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Share", new halfstar::ShareController(&app));
+        auto* account = new halfstar::HalfstarAccount(&app);
+        if (!studio->automation()) account->refresh(false);
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Account", account);
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Community", new halfstar::CommunityController(&app));
         qmlRegisterType<halfstar::StyleSpec>("Halfstar.Style", 1, 0, "Style");
         auto* looks = new halfstar::LookManager(studio);
