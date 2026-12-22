@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarClipper",
+    "FriendlyName": "Halfstar Clipper",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Cuts the peaks of drums and 808s to make them louder, without the harshness of a digital overload.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "limit",
+    "Bundle": "Halfstar Clipper.vst3",
+    "MenuGroup": "Dynamics",
+    "Graph": { "Kind": "reduction" },
+    "Provides": [
+        "effect:Clipper"
+    ]
+}

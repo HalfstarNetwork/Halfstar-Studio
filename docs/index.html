@@ -544,7 +544,8 @@
         <dt>Meter</dt><dd>Green is fine, yellow is loud, red means the track clips: lower the fader.</dd>
         <dt>M / S</dt><dd>Mute silences the track, Solo plays only the soloed tracks.</dd>
         <dt>Output</dt><dd>Where the track goes: the Master, or a bus. <b>Nowhere</b>: the track is not heard, but the effects of other tracks can still listen to it. A hidden kick keeps a pad pumping even when the real one stops. Solo lets you hear it.</dd>
-        <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb. Right-click its knob to automate it: open it for one word, and only this word goes to the echo.</dd>
+        <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb. Right-click its knob to automate it: open it for one word, and only this word goes to the echo. <b>Pre</b> takes the sound before the fader: turn the track down, and only its reverb is left.</dd>
+        <dt>Timing</dt><dd>Moves the whole track a few milliseconds, without touching its notes: a snare that drags, a bass that lets the kick go first, a pad that starts slowly and needs to be early. Below zero, it is before the others.</dd>
       </dl>
       <h3 id="mixes">Try another mix</h3>
       <div class="doc">
@@ -604,6 +605,7 @@
             <tr><td><b>Resonator</b></td><td>Strings, tubes or bars of metal that ring with whatever you play into them: a drum loop starts to play the harmony. They are tuned to a chord of the song's key, set when you add the effect; automate <i>Step</i> to change the chord. <i>Hits only</i> keeps the attacks alone.</td></tr>
             <tr><td><b>Singer</b></td><td>Changes a voice while it sings. <i>Pitch</i> moves the notes and keeps the singer; <i>Formant</i> changes the singer and keeps the notes: down for a giant, up for a child. <i>Second</i> and <i>Third voice</i> sing along at an interval, <b>Robot</b> holds one note, <i>Breath</i> turns it into a whisper. For one voice at a time, dry: put it first, before the reverb.</td></tr>
             <tr><td><b>Pitch Correct</b></td><td>Tunes vocals to the project's scale.</td></tr>
+            <tr><td><b>Clipper</b></td><td>Cuts the peaks at once instead of turning the sound down around them: drums and 808s get louder and keep their punch. <i>Softness</i> rounds the edges; <b>Cut only</b> lets you hear what is lost. On the master, put it just before the Limiter.</td></tr>
             <tr><td><b>Limiter</b></td><td>Keeps the Master from clipping (on the Master by default).</td></tr>
           </tbody>
         </table>

@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Clipper",
+    "name": "Rage",
+    "values": {
+        "Drive": 16,
+        "Ceiling": -3,
+        "Softness": 0.4,
+        "Mix": 1,
+        "Cut only": 0
+    }
+}

@@ -358,6 +358,95 @@ int runEngineSelfTest() {
         for (const QString& s : stems) ok &= position(QDir(opt.stemsDir).filePath(s)) == 1000;
         b.check(ok, "stems line up with each other");
     }
+    // Tracks a little before or after the others: 480 samples are 10 milliseconds
+    {
+        Project& p = b.fresh();
+        const int plain = b.audioTrack(p, QStringLiteral("Plain"), tick), moved = b.audioTrack(p, QStringLiteral("Moved"), tick);
+        p.track(moved)->volume = 0.5f * Bench::unity();
+        MixerController mixer;
+        b.app.notifyChanged(true);
+        b.app.selectTrack(moved);
+        mixer.setDelay(10, true);
+        b.check(mixer.delay() == 10 && peaks(b.play(20000), 0.05f) == std::vector<int> { 1000, 1480 }, "a track after the others");
+        mixer.setDelay(-10, true);
+        b.check(peaks(b.play(20000), 0.05f) == std::vector<int> { 1000, 1480 }, "a track before the others, that wait for it");
+        b.addLimiter(p, *p.track(moved));
+        b.addLimiter(p, p.master);
+        b.app.notifyChanged(true);
+        bool ok = true;
+        for (const float ms : { -10.f, 10.f }) {
+            p.track(moved)->delay = ms;
+            AudioEngine::ExportOptions opt;
+            opt.wavPath = b.dir.filePath(QStringLiteral("early.wav"));
+            opt.stemsDir = b.dir.filePath(QStringLiteral("early%1").arg(ms));
+            opt.bits = 32;
+            QString err;
+            ok &= b.app.engine().exportSong(opt, nullptr, &err);
+            const auto places = [&](const QString& path) { const SamplePtr s = SampleCache::decodeFile(path, RATE); return s && s->frames() == 96000 + 2 * RATE ? peaks(s->left, 0.05f) : std::vector<int>(); };
+            const int there = ms < 0 ? 520 : 1480;
+            ok &= places(opt.wavPath) == std::vector<int> { std::min(1000, there), std::max(1000, there) };
+            const QDir stems(opt.stemsDir);
+            const QStringList files = stems.entryList(QDir::Files);
+            ok &= files.size() == 2 && places(stems.filePath(files.value(0))) == std::vector<int> { 1000 } && places(stems.filePath(files.value(1))) == std::vector<int> { there };
+            // What is frozen or bounced is on the grid: the delay stays a setting of the track
+            std::vector<float> L, R;
+            AudioEngine::ExportOptions one;
+            one.track = moved;
+            one.trackL = &L;
+            one.trackR = &R;
+            ok &= b.app.engine().exportSong(one, nullptr, &err) && peaks(L, 0.05f) == std::vector<int> { 1000 };
+        }
+        b.check(ok, "exports, stems and frozen tracks have it where it should be");
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.track(moved)->delay == 10.f && back.track(plain)->delay == 0.f, "it is saved");
+        // Turned while the song plays
+        const QString hum = b.sound(QStringLiteral("hum.wav"), 4 * 96000, [](int i) { return 0.25f * float(std::sin(i * 6.283185307 * 100 / RATE)); });
+        Project& q = b.fresh();
+        const int bass = b.audioTrack(q, QStringLiteral("Bass"), hum, 4);
+        q.loopEnd = 4 * TICKS_PER_BAR;
+        q.track(bass)->delay = 1;
+        b.start();
+        b.app.selectTrack(bass);
+        b.listen(9600);
+        Stereo x;
+        for (int ms = -40; ms <= 40; ms += 8) { mixer.setDelay(ms, false); const Stereo more = b.listen(960); x.insert(x.end(), more.begin(), more.end()); }
+        b.app.engine().stop();
+        b.check(biggestStep(x, 0) < 0.012f, "it is turned while the song plays without a click");
+    }
+    // Sends taken before the fader
+    {
+        Project& p = b.fresh();
+        const int voice = b.audioTrack(p, QStringLiteral("Voice"), flat), room = b.bus(p, QStringLiteral("Room"));
+        p.track(voice)->sends.push_back({ room, 0.5f });
+        p.track(voice)->volume = 0;
+        MixerController mixer;
+        b.app.notifyChanged(true);
+        b.app.selectTrack(voice);
+        const auto heard = [&] { return level(b.play(9600), 4800, 9600); };
+        const float after = heard();
+        mixer.setSendBeforeFader(room, true);
+        const float before = heard();
+        p.track(voice)->muted = true;
+        const float muted = heard();
+        p.track(voice)->muted = false;
+        b.check(after < 1e-5f && std::abs(before - 0.125f) < 1e-3f, "a send before the fader is heard with the fader down");
+        b.check(muted < 1e-5f, "a mute silences it");
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.track(voice)->sends.size() == 1 && back.track(voice)->sends[0].pre, "it is saved as well");
+        // With the direct sound, through a track that is late
+        p.track(voice)->volume = Bench::unity();
+        for (Clip& c : p.clips) c.audioPath = tick;
+        b.addLimiter(p, *p.track(voice));
+        const int late = b.audioTrack(p, QStringLiteral("Late"), tick);
+        b.addLimiter(p, *p.track(late));
+        b.addLimiter(p, *p.track(late));
+        p.track(late)->output = room;
+        b.app.notifyChanged(true);
+        b.listen(9600);     // the end of what was heard before
+        b.check(peaks(b.play(20000), 0.05f).size() == 1, "it is in time with the rest");
+    }
     // Notes with a chance: about as often as asked, not always the same ones, never a stuck note
     {
         Project& p = b.fresh();

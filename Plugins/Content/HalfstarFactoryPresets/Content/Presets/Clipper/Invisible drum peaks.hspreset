@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Clipper",
+    "name": "Invisible drum peaks",
+    "values": {
+        "Drive": 3,
+        "Ceiling": -1,
+        "Softness": 0.15,
+        "Mix": 1,
+        "Cut only": 0
+    }
+}
