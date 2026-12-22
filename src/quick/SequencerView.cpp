@@ -3,6 +3,7 @@
 #include "core/Gestures.h"
 #include "core/Arranging.h"
 #include "core/Pads.h"
+#include "core/Turns.h"
 #include "ui/Icons.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
@@ -392,6 +393,13 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                     pa.drawRect(QRectF(r.left() + 2, r.top() + 2, r.width() - 4, 3));
                     pa.setBrush(QColor(255, 255, 255, 210));
                     pa.drawRect(QRectF(r.left() + 2, r.top() + 2, std::max(1.5, (r.width() - 4) * on->chance), 3));
+                }
+                if (on && on->every != 1 && r.width() > 13 && r.height() > 15) {       // it waits for its turn
+                    pa.setFont(Theme::uiFont(r.width() > 24 ? 7.5 : 6.5, QFont::DemiBold));
+                    pa.setPen(Theme::inkOn(col));
+                    const QString turn = turns::shortName(on->every, on->turn);
+                    if (pa.fontMetrics().horizontalAdvance(turn) <= r.width()) pa.drawText(r, Qt::AlignCenter, turn);
+                    pa.setPen(Qt::NoPen);
                 }
                 if (on && on->roll > 1) {
                     pa.setBrush(QColor(0, 0, 0, 110));

@@ -1,4 +1,5 @@
 #include "Section.h"
+#include "Turns.h"
 
 #include <algorithm>
 #include <numeric>
@@ -58,11 +59,19 @@ void unroll(Pattern& pattern, int ticks) {
     const int period = std::max(TICKS_PER_STEP, pattern.length);
     if (period >= ticks) return;
     std::erase_if(pattern.notes, [&](const Note& n) { return n.start >= period; }); // never heard
-    const std::vector<Note> once = pattern.notes;
-    int length = period;
-    for (; length < ticks; length += period)
-        for (Note n : once) { n.start += length; pattern.notes.push_back(n); }
-    pattern.length = length;
+    const std::vector<Note> once = std::move(pattern.notes);
+    pattern.notes.clear();
+    const int times = (ticks + period - 1) / period;
+    for (int time = 0; time < times; ++time)
+        for (Note n : once) {
+            // One that waits for its turn is written where it plays. "The first time" goes on for the whole
+            const bool first = n.every == 0 && time == 0;
+            if (!first && !turns::plays(n, time)) continue;
+            if (!first) turns::set(n, { 1, 1 });
+            n.start += time * period;
+            pattern.notes.push_back(n);
+        }
+    pattern.length = times * period;
 }
 
 void focus(Project& p, const Clip& clip, int tick) {

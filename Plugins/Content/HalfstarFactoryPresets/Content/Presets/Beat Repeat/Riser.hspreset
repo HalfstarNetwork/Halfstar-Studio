@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Beat Repeat",
+    "name": "Riser",
+    "values": {
+        "Hold": 0,
+        "Every": 3,
+        "Lasts": 3,
+        "Earlier": 0,
+        "Chance": 1,
+        "Slice": 3,
+        "Vary": 0,
+        "Backwards": 0,
+        "Pitch": 1,
+        "Fade away": 0,
+        "Mix": 1
+    }
+}
