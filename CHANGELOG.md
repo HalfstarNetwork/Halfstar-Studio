@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus
 - The notes that a plugin plays itself (its arpeggiator, its patterns) written in a clip: *Write the notes the plugin plays*, on its track or on a clip. They can then be edited, or given to another instrument
 - Listen to a template before choosing it: a play button on its card, on the welcome screen and in *New project*
 - *Sound › Follow the timing of*, on an audio clip: a double, a choir or a second guitar follows the timing of another track, word by word

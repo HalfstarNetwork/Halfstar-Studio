@@ -555,9 +555,10 @@ the clip stay as they were written.
 
 ## Chapter 1 — Eight bars are not a song yet
 
-- [ ] Build a song (a plugin): the loop section becomes a whole arrangement, with an intro, verses, choruses and an ending; each track comes in when a track like it usually does
-- [ ] Several forms, by style and by length; what each track does can be changed on a grid before it is written; one step to undo
-- [ ] Breaths before a chorus: the drums stop for a beat, or the last bar is left to the melody
+- [x] Build a song (a plugin): the loop section becomes a whole arrangement, with an intro, verses, choruses and an ending; each track comes in when a track like it usually does
+- [x] Several forms, by style and by length; what each track does can be changed on a grid before it is written; one step to undo
+- [x] Breaths before a chorus: the drums stop for a beat, or the last bar is left to the melody
+- [x] `--selftest-song`, run by CI
 
 ## Chapter 2 — A sound taken apart
 
