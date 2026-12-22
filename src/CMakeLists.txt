@@ -18,6 +18,7 @@ set(HALFSTAR_SOURCES
     net/Registry.cpp
     core/NativePlugins.cpp
     tests/EditorSelfTest.cpp
+    tests/BugSelfTest.cpp
     tests/EngineSelfTest.cpp
     tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp

@@ -34,9 +34,14 @@ QString projectsDir() { return App::projectsDir(); }
 
 QString sanitize(const QString& name) {
     QString n = name.trimmed();
-    n.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]")), QStringLiteral("_"));
-    if (n.isEmpty()) n = QStringLiteral("Untitled");
-    return n.left(80);
+    n.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|\\x00-\\x1f]")), QStringLiteral("_"));
+    n.truncate(80);
+    if (!n.isEmpty() && n.back().isHighSurrogate()) n.chop(1);      // half of an emoji
+    // Windows drops the dots and spaces at the end of a name, and keeps a few names for itself
+    while (n.endsWith(QLatin1Char('.')) || n.endsWith(QLatin1Char(' '))) n.chop(1);
+    static const QRegularExpression device(QStringLiteral("^(con|prn|aux|nul|com\\d|lpt\\d)(\\..*)?$"), QRegularExpression::CaseInsensitiveOption);
+    if (device.match(n).hasMatch()) n.prepend(QLatin1Char('_'));
+    return n.isEmpty() ? QStringLiteral("Untitled") : n;
 }
 
 QString uniqueFolderName(const QString& name) {
@@ -115,6 +120,10 @@ QString createProject(const QString& name, const QString& templateId, QString* e
     return path;
 }
 
+// A folder that holds this project and nothing else. A project may also lie among other files
+// (Downloads, Music...), which are none of our business
+static bool hasOwnFolder(const QFileInfo& project) { return QFileInfo(project.absolutePath()).fileName() == project.completeBaseName(); }
+
 bool renameProject(const QString& path, const QString& newName, QString* newPath, QString* error) {
     QFileInfo fi(path);
     const QString name = sanitize(newName);
@@ -122,19 +131,29 @@ bool renameProject(const QString& path, const QString& newName, QString* newPath
     if (!p.load(path, error)) return false;
     p.title = name;
     QString targetFolder = fi.absolutePath();
+    // Another project of the same folder must not be taken for this one
+    if (const QFileInfo there(QDir(targetFolder).filePath(name + QStringLiteral(".hstudio"))); there.exists() && there != fi) {
+        if (error) *error = QStringLiteral("A project with this name already exists.");
+        return false;
+    }
     // Rename the folder too when it is a standard project folder
-    if (QFileInfo(fi.absolutePath()).fileName() == fi.completeBaseName()) {
+    if (hasOwnFolder(fi)) {
         const QString parent = QFileInfo(fi.absolutePath()).absolutePath();
         const QString candidate = QDir(parent).filePath(name);
         if (candidate != fi.absolutePath()) {
-            if (QFileInfo::exists(candidate)) { if (error) *error = QStringLiteral("A project with this name already exists."); return false; }
+            // (on Windows and macOS, "Beat" and "beat" are the same folder: only its letters change)
+            if (QFileInfo::exists(candidate) && QFileInfo(candidate) != QFileInfo(fi.absolutePath())) { if (error) *error = QStringLiteral("A project with this name already exists."); return false; }
             if (!QDir().rename(fi.absolutePath(), candidate)) { if (error) *error = QStringLiteral("Could not rename the folder (is a file open?)."); return false; }
             targetFolder = candidate;
         }
     }
     const QString oldFile = QDir(targetFolder).filePath(fi.fileName());
     const QString newFile = QDir(targetFolder).filePath(name + QStringLiteral(".hstudio"));
-    if (oldFile != newFile) QFile::rename(oldFile, newFile);
+    if (oldFile != newFile && !QFile::rename(oldFile, newFile)) {
+        if (targetFolder != fi.absolutePath()) QDir().rename(targetFolder, fi.absolutePath());
+        if (error) *error = QStringLiteral("Could not rename the project file (is it open somewhere else?).");
+        return false;
+    }
     // Re-save so the stored title (and relative paths) stay correct
     Project reloaded;
     if (reloaded.load(newFile, error)) { reloaded.title = name; reloaded.save(newFile, error); }
@@ -163,6 +182,17 @@ QString duplicateProject(const QString& path, QString* error) {
     readInfo(path, info);
     const QString name = uniqueFolderName(info.title + QStringLiteral(" copy"));
     const QString folder = QDir(projectsDir()).filePath(name);
+    if (!hasOwnFolder(fi)) {
+        // The project and its sounds, not what is around it
+        Project p;
+        const QString target = QDir(folder).filePath(name + QStringLiteral(".hstudio"));
+        if (!p.load(path, error)) return {};
+        if (!QDir().mkpath(folder)) { if (error) *error = QStringLiteral("Could not create the project folder."); return {}; }
+        collectSamples(p, folder);
+        p.title = name;
+        p.createdAt = QDateTime::currentDateTime();
+        return p.save(target, error) ? target : QString();
+    }
     if (!copyDir(fi.absolutePath(), folder)) { if (error) *error = QStringLiteral("Could not copy the project."); return {}; }
     QFile::remove(QDir(folder).filePath(QStringLiteral("Autosave.hstudio")));
     QDir(QDir(folder).filePath(QStringLiteral("Versions"))).removeRecursively();
@@ -176,8 +206,7 @@ QString duplicateProject(const QString& path, QString* error) {
 
 bool trashProject(const QString& path, QString* error) {
     QFileInfo fi(path);
-    const bool ownFolder = QFileInfo(fi.absolutePath()).fileName() == fi.completeBaseName();
-    const QString target = ownFolder ? fi.absolutePath() : path;
+    const QString target = hasOwnFolder(fi) ? fi.absolutePath() : path;
     if (!QFile::moveToTrash(target)) {
         if (error) *error = QStringLiteral("Could not move the project to the Recycle Bin.");
         return false;
@@ -263,7 +292,8 @@ int collectSamples(Project& p, const QString& projectFolder) {
     const QString audioDir = QDir(projectFolder).filePath(QStringLiteral("Audio"));
     QDir().mkpath(audioDir);
     const QString folder = QDir::cleanPath(projectFolder) + QLatin1Char('/');
-    int count = 0;
+    // Copied first, then all put in place at once: the sound does not wait for the disk
+    QList<std::pair<QString, QString>> copied;
     for (const QString& file : p.referencedFiles()) {
         if (QDir::cleanPath(file).startsWith(folder, Qt::CaseInsensitive)) continue; // already inside
         if (!QFileInfo::exists(file)) continue;
@@ -275,10 +305,12 @@ int collectSamples(Project& p, const QString& projectFolder) {
             target = QDir(audioDir).filePath(QStringLiteral("%1 %2.%3").arg(QFileInfo(file).completeBaseName()).arg(i).arg(QFileInfo(file).suffix()));
         }
         if (!QFileInfo::exists(target) && !QFile::copy(file, target)) continue;
-        p.replaceFile(file, target);
-        ++count;
+        SampleCache::instance().copied(file, target);
+        copied.append({ file, target });
     }
-    return count;
+    const auto g = p.lock();
+    for (const auto& [from, to] : copied) p.replaceFile(from, to);
+    return int(copied.size());
 }
 
 } // namespace ProjectStore

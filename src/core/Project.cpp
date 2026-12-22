@@ -247,12 +247,16 @@ void Project::moveTrack(int id, int beforeId) {
 }
 
 void Project::removeTrack(int id) {
+    // What went through a bus goes where the bus went: the group around it, or the master
+    const Track* gone = track(id);
+    const Track* next = gone && gone->output > 0 ? track(gone->output) : nullptr;
+    const int out = next && next->kind == TrackKind::Bus ? next->id : MASTER_ID;
     editTrackList([&] {
         tracks.erase(std::remove_if(tracks.begin(), tracks.end(), [id](const Track& t) { return t.id == id; }), tracks.end());
     });
     clips.erase(std::remove_if(clips.begin(), clips.end(), [id](const Clip& c) { return c.track == id; }), clips.end());
     for (auto& t : tracks) {
-        if (t.output == id) t.output = MASTER_ID;
+        if (t.output == id) t.output = out;
         t.sends.erase(std::remove_if(t.sends.begin(), t.sends.end(), [id](const Send& s) { return s.target == id; }), t.sends.end());
     }
     removeUnusedPatterns();
@@ -407,6 +411,7 @@ QStringList Project::referencedFiles() const {
 }
 
 void Project::replaceFile(const QString& from, const QString& to) {
+    const auto g = lock();
     for (auto& t : tracks) {
         if (t.samplePath == from) t.samplePath = to;
         for (auto& f : t.padSamples) if (f == from) f = to;
@@ -425,7 +430,7 @@ static QJsonArray floatsToJson(const std::vector<float>& v) {
 }
 static std::vector<float> floatsFromJson(const QJsonValue& val, const std::vector<ParamInfo>& infos) {
     std::vector<float> v = defaultValues(infos);
-    QJsonArray a = val.toArray();
+    const QJsonArray a = val.toArray();
     if (infos.empty()) { for (auto x : a) v.push_back(float(x.toDouble())); return v; }
     for (int i = 0; i < a.size() && i < int(v.size()); ++i) v[size_t(i)] = float(a[i].toDouble());
     return v;
@@ -523,13 +528,13 @@ static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
 }
 
 static void mixerFromJson(Track& t, const QJsonObject& j, const QString& baseDir) {
-    t.volume = float(j["volume"].toDouble(0.8)); t.pan = float(j["pan"].toDouble());
+    t.volume = std::clamp(float(j["volume"].toDouble(0.8)), 0.f, 1.f); t.pan = std::clamp(float(j["pan"].toDouble()), -1.f, 1.f);
     t.bend = std::clamp(float(j["bend"].toDouble()), -12.f, 12.f);
     t.group = j["group"].toBool();
     t.folded = t.group && j["folded"].toBool();
     t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt(MASTER_ID);
     for (auto sv : j["sends"].toArray())
-        t.sends.push_back({ sv.toObject()["target"].toInt(), float(sv.toObject()["level"].toDouble(0.5)) });
+        t.sends.push_back({ sv.toObject()["target"].toInt(), std::clamp(float(sv.toObject()["level"].toDouble(0.5)), 0.f, 1.f) });
     t.effects = effectsFromJson(j["effects"].toArray(), baseDir);
 }
 
@@ -545,13 +550,16 @@ static QJsonArray notesToJson(const std::vector<Note>& notes) {
     return a;
 }
 
+static constexpr int MAX_TICKS = 1 << 26;       // nearly four days at 120 BPM: sums of several of them still fit
+
 static std::vector<Note> notesFromJson(const QJsonArray& a) {
     std::vector<Note> out;
     for (auto nv : a) {
-        QJsonArray x = nv.toArray();
+        const QJsonArray x = nv.toArray();
         Note n;
-        n.start = x[0].toInt(); n.length = std::max(1, x[1].toInt()); n.key = x[2].toInt();
-        n.velocity = float(x[3].toDouble(0.8)); n.roll = std::max(1, x[4].toInt(1)); n.slide = x[5].toInt() != 0;
+        // Within reason: a damaged file must not keep the audio thread busy for ever
+        n.start = std::clamp(x[0].toInt(), 0, MAX_TICKS); n.length = std::clamp(x[1].toInt(), 1, MAX_TICKS); n.key = std::clamp(x[2].toInt(), 0, 127);
+        n.velocity = std::clamp(float(x[3].toDouble(0.8)), 0.f, 1.f); n.roll = std::clamp(x[4].toInt(1), 1, 32); n.slide = x[5].toInt() != 0;
         n.chance = std::clamp(float(x.at(6).toDouble(1.0)), 0.f, 1.f);
         n.mute = x.at(7).toInt() != 0;
         n.marks = x.at(8).toInt() & 7;
@@ -586,7 +594,7 @@ static QJsonArray pointsToJson(const std::vector<AutoPoint>& points) {
 static std::vector<AutoPoint> pointsFromJson(const QJsonValue& v) {
     std::vector<AutoPoint> points;
     for (auto pv : v.toArray()) {
-        QJsonArray a = pv.toArray();
+        const QJsonArray a = pv.toArray();
         points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
     }
     return points;
@@ -814,8 +822,8 @@ static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDi
 
 static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir) {
     c.id = j["id"].toInt();
-    c.start = j["start"].toInt(); c.length = std::max(1, j["length"].toInt());
-    c.offset = j["offset"].toInt();
+    c.start = std::clamp(j["start"].toInt(), 0, MAX_TICKS); c.length = std::clamp(j["length"].toInt(), 1, MAX_TICKS);
+    c.offset = std::clamp(j["offset"].toInt(), -MAX_TICKS, MAX_TICKS);
     c.name = j["name"].toString();
     if (j.contains("color")) c.color = QColor(j["color"].toString());
     c.muted = j["muted"].toBool();
@@ -823,7 +831,8 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.fadeIn = std::max(0, j["fadeIn"].toInt());
     c.fadeOut = std::max(0, j["fadeOut"].toInt());
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
-    c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
+    c.sourceBpm = std::clamp(j["sourceBpm"].toDouble(), 0.0, 1000.0); c.gain = std::clamp(float(j["gain"].toDouble(1)), 0.f, 4.f);
+    c.pitch = std::clamp(float(j["pitch"].toDouble()), -48.f, 48.f);
     for (const auto& v : j["voice"].toArray()) {
         const QJsonArray n = v.toArray();
         const VoiceNote note { n.at(0).toDouble(), n.at(1).toDouble(), float(n.at(2).toDouble()), float(n.at(3).toDouble()), std::clamp(float(n.at(4).toDouble()), 0.f, 1.f) };
@@ -870,10 +879,10 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         if (!fromJsonV1(o, baseDir)) return false;
     } else {
         readCommon(*this, o);
-        loopStart = o["loopStart"].toInt(0);
-        loopEnd = o["loopEnd"].toInt(meter.barTicks());
+        loopStart = std::clamp(o["loopStart"].toInt(0), 0, MAX_TICKS);
+        loopEnd = std::min(o["loopEnd"].toInt(meter.barTicks()), MAX_TICKS);
         looping = o["looping"].toBool(true);
-        for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray()[0].toInt()), v.toArray()[1].toString() });
+        for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray().at(0).toInt()), v.toArray().at(1).toString() });
         sortMarkers();
         for (const auto& v : o["lyrics"].toArray()) {
             const QJsonArray l = v.toArray();
@@ -897,8 +906,8 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         for (auto v : o["patterns"].toArray()) {
             QJsonObject j = v.toObject();
             Pattern p;
-            p.id = j["id"].toInt(); p.length = std::max(TICKS_PER_STEP, j["length"].toInt(TICKS_PER_BAR));
-            p.swing = float(j["swing"].toDouble());
+            p.id = j["id"].toInt(); p.length = std::clamp(j["length"].toInt(TICKS_PER_BAR), TICKS_PER_STEP, MAX_TICKS);
+            p.swing = std::clamp(float(j["swing"].toDouble()), 0.f, 1.f);
             p.notes = notesFromJson(j["notes"].toArray());
             patterns.push_back(p);
         }

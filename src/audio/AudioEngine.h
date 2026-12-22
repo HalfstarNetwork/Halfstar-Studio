@@ -14,7 +14,6 @@
 #include <QString>
 #include <QThreadPool>
 #include <array>
-#include <array>
 #include <atomic>
 #include <functional>
 #include <map>
@@ -127,6 +126,9 @@ public:
     // What was done in the windows of the plugins since the last time (called by a timer)
     void pollPlugins();
     void storePluginStates(); // copies plugin states into the project (before saving)
+    // Plugins from elsewhere that are not in the project any more, as they are before syncRuntime() unloads them
+    struct PluginState { int id; QString path; QByteArray state; };     // id: of the track or of the effect
+    std::vector<PluginState> leavingPlugins();
     QString lastError() const { return m_lastError; }
 
     // Metering (track id, MASTER_ID for the master)
@@ -273,6 +275,7 @@ private:
     void renderLaunched(double t0, double t1, int n, double ticksPerSample);
     void renderAudioClip(const Clip& c, double t0, int at, int n, double ticksPerSample);
     void endMissedNotes(double t0);
+    void endSounding(int offset);
     void renderSub(int n, bool realtime);
     int untilTempoChange(int n);
     // A clip that is bounced alone is heard even when it was muted

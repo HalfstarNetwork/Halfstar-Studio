@@ -39,6 +39,8 @@ public:
     // Forgets the sounds that nobody uses any more once they take more than this many bytes
     void trim(size_t bytes = 512u << 20);
     void clear();
+    // A file was copied: what is known of the first is known of the second
+    void copied(const QString& from, const QString& to);
     static SamplePtr decodeFile(const QString& path, float targetSr, QString* error = nullptr);
     static bool writeWav(const QString& path, const float* L, const float* R, int frames, int sampleRate,
                          int bits = 24, QString* error = nullptr);

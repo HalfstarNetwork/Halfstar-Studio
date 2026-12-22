@@ -8,9 +8,11 @@ namespace halfstar {
 
 constexpr int ENDLESS = 1 << 29;       // ticks
 
-static double nextOn(double tick, int grid) { return grid <= 0 ? tick : std::ceil(tick / grid - 1e-6) * grid; }
+// Clips begin on whole ticks: without a grid, on the next one
+static double nextOn(double tick, int grid) { return grid <= 0 ? std::ceil(tick) : std::ceil(tick / grid - 1e-6) * grid; }
 
 void AudioEngine::launch(const std::vector<std::pair<int, int>>& what, int grid) {
+    if (m_exporting) return;
     bool start = false;
     {
         auto g = m_project.lock();
@@ -47,7 +49,7 @@ void AudioEngine::endLive() {
 }
 
 void AudioEngine::leaveLive() {
-    if (!m_liveOn) return;
+    if (!m_liveOn || m_exporting) return;
     {
         auto g = m_project.lock();
         endLive();

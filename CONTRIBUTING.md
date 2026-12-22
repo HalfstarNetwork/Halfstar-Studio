@@ -28,8 +28,8 @@ Everything you make music with is a plugin: [Plugins/README.md](Plugins/README.m
 write each kind. The core (`src/`) does not need to change.
 
 Before opening a pull request, run the self-tests:
-`"Halfstar Studio.exe" --selftest-engine`, `--selftest-editors`, `--selftest-notefx`, `--selftest-modulation`, `--selftest-plugins`,
-`--selftest-tools`, `--selftest-sampling`, `--selftest-score`, `--selftest-lyrics` and `--selftest-projects`.
+`"Halfstar Studio.exe" --selftest-bugs`, `--selftest-engine`, `--selftest-editors`, `--selftest-notefx`, `--selftest-modulation`,
+`--selftest-plugins`, `--selftest-tools`, `--selftest-sampling`, `--selftest-score`, `--selftest-lyrics` and `--selftest-projects`.
 
 ## Sounds
 
