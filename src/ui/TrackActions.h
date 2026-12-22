@@ -51,6 +51,8 @@ void toggleMute(int trackId);
 void setMute(int trackId, bool on);
 void duplicateTracks(const std::vector<int>& tracks);
 void deleteTracks(const std::vector<int>& tracks);
+void togglePadMute(int trackId, int pad);       // among the pads of its track
+void togglePadSolo(int trackId, int pad, bool only);
 void clearMutes();                          // no track in mute or in solo
 void writePluginNotes(int trackId, int clipId = 0);     // the notes that a plugin plays, on a new track
 // A copy right after the track, without its clips. Returns its id

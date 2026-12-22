@@ -373,6 +373,8 @@ int runStressSelfTest(int seconds, unsigned seed) {
                 const int pad = pick(pads::COUNT);
                 pads::setSounds(*t, pad, pads::sounds(*t, pad) + pads::sounds(*t, pick(pads::COUNT)));
                 pads::setPick(*t, pad, pick(PadMore::PickCount));
+                pads::setMuted(*t, pick(pads::COUNT), !pick(3));
+                pads::setSolo(*t, pick(pads::COUNT), !pick(4), pick(2));
                 if (p.tracks.size() < 24) outputs::add(p, track, 1 + pick(pads::COUNT), QStringLiteral("Pad"));
             } else if (pick(3)) pads::swap(p, track, pick(pads::COUNT), pick(pads::COUNT));
             else if (const auto all = pads::kits(); !all.isEmpty()) pads::loadKit(*t, all[pick(int(all.size()))].plugin);
