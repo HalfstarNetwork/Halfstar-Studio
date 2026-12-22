@@ -85,6 +85,7 @@ public:
     Q_INVOKABLE void splitAtPlayhead();
     Q_INVOKABLE void joinNotes();
     Q_INVOKABLE void toggleMute();
+    void setTurn(int every, int turn);          // of the selected notes, see core/Turns.h
     Q_INVOKABLE void ensureVisibleKey(int key);
     void goToNote(int way);     // 1: the next one, -1: the one before
     void centerOnNotes();   // or around middle C for an empty clip

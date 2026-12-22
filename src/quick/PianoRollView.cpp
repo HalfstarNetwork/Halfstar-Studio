@@ -6,6 +6,7 @@
 #include "core/Extensions.h"
 #include "core/NoteEdits.h"
 #include "core/Section.h"
+#include "core/Turns.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
 
@@ -240,6 +241,11 @@ void PianoRollView::showToolsMenu() {
         tm.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, &PianoRollView::splitAtPlayhead);
         tm.addAction(QStringLiteral("Join the notes of the same key\tShift+J"), this, &PianoRollView::joinNotes);
         tm.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, &PianoRollView::toggleMute);
+        QMenu* when = tm.addMenu(QStringLiteral("Play these notes"));
+        for (const auto& t : turns::all()) {
+            when->addAction(turns::name(t.every, t.turn), this, [this, t] { setTurn(t.every, t.turn); });
+            if (t.every < 2 && (t.every == 1 || t.turn == 2)) when->addSeparator();
+        }
         tm.addSeparator();
     };
     for (const auto& tool : tools) {
@@ -452,7 +458,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
             if (r.width() > 30 && keyH() >= 12 && !n.mute) {
                 p.setPen(ink);
                 p.drawText(r.adjusted(n.slide ? 13 : 4, 0, -2, 0), Qt::AlignVCenter | Qt::AlignLeft,
-                           noteName(n.key) + (n.roll > 1 ? QStringLiteral(" x%1").arg(n.roll) : QString()) + (n.chance < 1.f ? QStringLiteral("  %1 %").arg(int(std::lround(n.chance * 100))) : QString()));
+                           noteName(n.key) + (n.every != 1 ? QStringLiteral("  ") + turns::shortName(n.every, n.turn) : QString()) + (n.roll > 1 ? QStringLiteral(" x%1").arg(n.roll) : QString()) + (n.chance < 1.f ? QStringLiteral("  %1 %").arg(int(std::lround(n.chance * 100))) : QString()));
             }
         };
         for (const auto& s : places) {
@@ -852,6 +858,11 @@ void PianoRollView::joinNotes() {
         return joined = true;
     });
     if (!joined) emit App::get().statusMessage(QStringLiteral("Select two notes of the same key, or more, to join them."));
+}
+
+void PianoRollView::setTurn(int every, int turn) {
+    if (selection.empty()) { emit App::get().statusMessage(QStringLiteral("Select the notes first.")); return; }
+    change(QStringLiteral("Turns"), [&](std::vector<Note>& list) { for (const int i : selection) if (i < int(list.size())) turns::set(list[size_t(i)], { every, turn }); return true; });
 }
 
 void PianoRollView::toggleMute() {

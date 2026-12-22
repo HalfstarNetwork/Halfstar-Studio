@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Beat Repeat",
+    "name": "Fill every four bars",
+    "values": {
+        "Hold": 0,
+        "Every": 4,
+        "Lasts": 3,
+        "Earlier": 0,
+        "Chance": 1,
+        "Slice": 3,
+        "Vary": 0.35,
+        "Backwards": 0,
+        "Pitch": 0,
+        "Fade away": 0,
+        "Mix": 1
+    }
+}

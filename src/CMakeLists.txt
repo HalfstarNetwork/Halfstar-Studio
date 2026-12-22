@@ -20,6 +20,7 @@ set(HALFSTAR_SOURCES
     core/NativePlugins.cpp
     tests/EditorSelfTest.cpp
     tests/BugSelfTest.cpp
+    tests/DamageSelfTest.cpp
     tests/EngineSelfTest.cpp
     tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp
@@ -68,11 +69,13 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
+    core/Turns.cpp
     core/NoteEffects.cpp
     core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
     core/Warp.cpp
+    core/Beats.cpp
     core/Takes.cpp
     core/SongTags.cpp
     audio/Sample.cpp

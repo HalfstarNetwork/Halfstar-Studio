@@ -402,6 +402,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 21 — Played freely
+
+- [x] The song follows a recording made without a metronome: its beats are found, and the tempo goes with them, bar after bar
+- [ ] The beat of music that has none on the surface (long notes, a voice alone)
+
 ## Chapter 20 — For every hand, and every eye
 
 - [x] Buttons, knobs and faders with the keyboard alone
@@ -495,6 +500,13 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [x] Templates on the first page, the last ones used first; projects pinned at the top; cards or list
 - [x] Listen to a template before choosing it (`feat/modulation`)
 - [x] Guided tour: a first song in six things to do, that notices when they are done (`feat/modulation`)
+
+## Chapter 3 — Damaged files, and a lighter application
+
+- [x] `--selftest-damage`: thousands of projects, FL Studio, Live, MIDI and MusicXML files, sounds and archives damaged at random, also with the memory sanitizers
+- [x] Nothing is drawn while nothing moves: the window was drawn again 48 times a second
+- [x] Limiter, Compressor, Synth, 808 and Acoustic: the same sound for about half of the processor
+- [x] The clock of the interface slows down while the window is reduced
 
 ## Next
 
@@ -598,9 +610,9 @@ the clip stay as they were written.
 
 ## Chapter 3 — Loops that do not repeat
 
-- [ ] Notes that wait for their turn: one time out of two, the last of four, only the first time
+- [x] Notes that wait for their turn: one time out of two, the last of four, only the first time
 
 ## Chapter 4 — Broken on purpose
 
-- [ ] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
-- [ ] Vinyl: the dust, the wear and the unsteady motor of an old record
+- [x] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
+- [x] Vinyl: the dust, the wear and the unsteady motor of an old record

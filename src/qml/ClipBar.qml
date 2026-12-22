@@ -102,6 +102,15 @@ Rectangle {
                 T.Action { text: "Half the tempo"; enabled: Clips.tempoSync; onTriggered: Clips.set("tempo", Clips.tempo / 2, true) }
                 T.Action { text: "Double the tempo"; enabled: Clips.tempoSync; onTriggered: Clips.set("tempo", Clips.tempo * 2, true) }
                 T.Action { text: "Set the project to this tempo"; enabled: Clips.tempoSync; onTriggered: Clips.useTempoForProject() }
+                HMenu {
+                    title: "The song follows it"
+                    T.Action { text: "Find its beats"; onTriggered: Clips.songFollows() }
+                    HMenuSeparator {}
+                    T.Action { text: "The bars begin one beat later"; onTriggered: Clips.songFollows("later") }
+                    T.Action { text: "The bars begin half a beat later"; onTriggered: Clips.songFollows("off") }
+                    T.Action { text: "Count half as fast"; onTriggered: Clips.songFollows("half") }
+                    T.Action { text: "Count twice as fast"; onTriggered: Clips.songFollows("twice") }
+                }
                 HMenuSeparator {}
                 T.Action { text: "Tune to the project"; onTriggered: Clips.tuneToProject() }
                 T.Action { text: "Use its key for the project"; onTriggered: Clips.useKeyForProject() }

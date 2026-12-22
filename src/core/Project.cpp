@@ -634,15 +634,15 @@ static QJsonArray notesToJson(const std::vector<Note>& notes) {
     QJsonArray a;
     for (auto& n : notes) {
         QJsonArray x { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 };
-        if (n.chance < 1.f || n.mute || n.marks) x.append(double(n.chance));
-        if (n.mute || n.marks) x.append(n.mute ? 1 : 0);
-        if (n.marks) x.append(n.marks);
+        const bool waits = n.every != 1;
+        if (n.chance < 1.f || n.mute || n.marks || waits) x.append(double(n.chance));
+        if (n.mute || n.marks || waits) x.append(n.mute ? 1 : 0);
+        if (n.marks || waits) x.append(n.marks);
+        if (waits) { x.append(n.every); x.append(n.turn); }
         a.append(x);
     }
     return a;
 }
-
-static constexpr int MAX_TICKS = 1 << 26;       // nearly four days at 120 BPM: sums of several of them still fit
 
 static std::vector<Note> notesFromJson(const QJsonArray& a) {
     std::vector<Note> out;
@@ -655,6 +655,8 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
         n.chance = std::clamp(float(x.at(6).toDouble(1.0)), 0.f, 1.f);
         n.mute = x.at(7).toInt() != 0;
         n.marks = x.at(8).toInt() & Note::AllMarks;
+        n.every = std::clamp(x.at(9).toInt(1), 0, Note::MAX_EVERY);
+        n.turn = std::clamp(x.at(10).toInt(1), 1, n.every ? n.every : 2);
         out.push_back(n);
     }
     return out;
@@ -687,7 +689,7 @@ static std::vector<AutoPoint> pointsFromJson(const QJsonValue& v) {
     std::vector<AutoPoint> points;
     for (auto pv : v.toArray()) {
         const QJsonArray a = pv.toArray();
-        points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
+        points.push_back({ std::clamp(a.at(0).toInt(), -MAX_TICKS, MAX_TICKS), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
     }
     return points;
 }
@@ -1000,7 +1002,9 @@ void Project::fixNextId() {
     for (auto& l : lfos) seen(l.id);
     for (auto& l : lyrics) seen(l.id);
     const bool kept = all || (nextId >= m_firstId && nextId <= m_lastId);
-    nextId = kept ? std::max(nextId, maxId + 1) : maxId + 1;
+    // A damaged file can say any number: there must be some left for what comes next
+    maxId = std::min(maxId, INT_MAX - (1 << 24));
+    nextId = kept ? std::max(std::min(nextId, INT_MAX - (1 << 24)), maxId + 1) : maxId + 1;
 }
 
 void Project::setIdRange(int first, int last) {

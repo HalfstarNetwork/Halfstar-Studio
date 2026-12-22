@@ -16,7 +16,9 @@
 #include <QString>
 #include <QStringList>
 #include "Tempo.h"
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <functional>
 #include <atomic>
 #include <mutex>
@@ -27,6 +29,9 @@ namespace halfstar {
 constexpr int PPQ = 96;                       // ticks per beat (quarter note)
 constexpr int TICKS_PER_STEP = PPQ / 4;       // one step = sixteenth note
 constexpr int TICKS_PER_BAR = PPQ * 4;        // one 4/4 bar; those of the song: Project::meter
+constexpr int MAX_TICKS = 1 << 26;            // nearly four days at 120 BPM: sums of several of them still fit
+// A time read in a file, which can say anything: not a number is 0
+inline int toTicks(double t) { return std::isnan(t) ? 0 : int(std::lround(std::clamp(t, -double(MAX_TICKS), double(MAX_TICKS)))); }
 
 // How the song counts: 4/4, 3/4, 6/8...
 struct TimeSignature {
@@ -59,6 +64,10 @@ struct Note {
     // How it is played, as signs on a score (added up): short, louder, held, in one breath with the next one
     enum Mark { Staccato = 1, Accent = 2, Tenuto = 4, Slur = 8, AllMarks = 15 };
     int marks = 0;
+    // When it plays, as the pattern repeats (core/Turns.h): the time `turn` out of `every`, from 1.
+    // every 1: always; every 0: only the first time (turn 1), or all the others (turn 2)
+    int every = 1, turn = 1;
+    static constexpr int MAX_EVERY = 64;
     bool operator==(const Note&) const = default;
 };
 
