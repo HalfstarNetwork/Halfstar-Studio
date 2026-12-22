@@ -19,7 +19,7 @@ T.AbstractButton {
             id: row
             anchors.centerIn: parent
             spacing: 5
-            Icon { visible: chip.iconName !== ""; anchors.verticalCenter: parent.verticalCenter; name: chip.iconName; size: 12; color: chip.checked ? "#ffffff" : chip.tint }
+            Icon { visible: chip.iconName !== ""; anchors.verticalCenter: parent.verticalCenter; name: chip.iconName; fine: true; size: 14; color: chip.checked ? "#ffffff" : chip.tint }
             Text {
                 visible: text !== ""
                 anchors.verticalCenter: parent.verticalCenter

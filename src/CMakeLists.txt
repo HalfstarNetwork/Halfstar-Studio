@@ -101,6 +101,8 @@ set(HALFSTAR_SOURCES
     audio/LiveInput.cpp
     audio/Voice.cpp
     audio/Loudness.cpp
+    audio/EffectProbe.cpp
+    audio/EffectProbe.h
     audio/Routing.cpp
     audio/Workers.cpp
     vst/PluginHost.cpp

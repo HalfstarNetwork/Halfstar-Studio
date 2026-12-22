@@ -10,9 +10,10 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "halo",
+    "Icon": "shimmer",
     "Bundle": "Halfstar Shimmer.vst3",
     "MenuGroup": "Space",
+    "Graph": { "Kind": "echoes" },
     "Provides": [
         "effect:Shimmer"
     ]

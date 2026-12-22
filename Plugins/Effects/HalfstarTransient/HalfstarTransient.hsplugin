@@ -13,6 +13,7 @@
     "Icon": "transient",
     "Bundle": "Halfstar Transient.vst3",
     "MenuGroup": "Dynamics",
+    "Graph": { "Kind": "hit" },
     "Provides": [
         "effect:Transient"
     ]

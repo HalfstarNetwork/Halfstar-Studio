@@ -13,6 +13,7 @@
     "Icon": "pump",
     "Bundle": "Halfstar Pump.vst3",
     "MenuGroup": "Rhythm",
+    "Graph": { "Kind": "level", "Beats": 4, "Follows": true },
     "Provides": [
         "effect:Pump"
     ]

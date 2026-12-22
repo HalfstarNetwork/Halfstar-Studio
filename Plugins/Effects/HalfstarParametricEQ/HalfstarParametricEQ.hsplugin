@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "eq",
+    "Icon": "par-eq",
     "Bundle": "Halfstar Parametric EQ.vst3",
     "MenuGroup": "Tone",
     "Graph": {

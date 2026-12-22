@@ -684,6 +684,35 @@ int runEditorSelfTest() {
             check(after[4] > 3.f && after[3] == values[3] && after[6] > values[6] && after[7] == values[7], "bands are made louder, and meet elsewhere");
         }
     }
+    // A picture measured on the effect comes by itself, and the window can be closed meanwhile
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        const int track = p.tracks.front().id;
+        EffectSlot e;
+        {
+            auto g = p.lock();
+            e.uid = p.newId();
+            e.type = effectForFeature(QStringLiteral("effect:Delay"));
+            e.params = defaultValues(effectParams(e.type));
+            p.track(track)->effects = { e };
+            ++p.structureVersion;
+        }
+        a.notifyChanged(true);
+        QQuickWindow window;
+        bool ok = true;
+        for (int turn = 0; turn < 3; ++turn) {
+            EffectGraphItem graph(window.contentItem());
+            graph.setSize(QSizeF(376, 130));
+            graph.setPrefix(QStringLiteral("fx/%1/%2/").arg(track).arg(e.uid));
+            graph.setEffectType(int(e.type));
+            QElapsedTimer waited;
+            waited.start();
+            while (!graph.drawn() && waited.elapsed() < (turn == 1 ? 120 : 10000)) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+            if (turn != 1) ok &= graph.drawn() && graph.kind() == QStringLiteral("measured");
+        }
+        check(ok, "the picture of a delay is measured and shown");
+    }
     // Length of a row of the Sequencer
     {
         a.newProject(QStringLiteral("halfstar.basic"));

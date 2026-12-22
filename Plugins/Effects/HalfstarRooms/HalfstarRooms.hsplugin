@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "reverb",
+    "Icon": "room",
     "Bundle": "Halfstar Rooms.vst3",
     "MenuGroup": "Space",
     "Provides": [

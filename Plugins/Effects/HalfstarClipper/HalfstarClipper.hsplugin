@@ -10,10 +10,10 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "limit",
+    "Icon": "clip",
     "Bundle": "Halfstar Clipper.vst3",
     "MenuGroup": "Dynamics",
-    "Graph": { "Kind": "reduction" },
+    "Graph": { "Kind": "shape" },
     "Provides": [
         "effect:Clipper"
     ]

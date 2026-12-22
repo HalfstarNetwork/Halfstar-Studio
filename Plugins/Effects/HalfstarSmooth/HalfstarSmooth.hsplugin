@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "tune",
+    "Icon": "smooth",
     "Bundle": "Halfstar Smooth.vst3",
     "MenuGroup": "Tone",
     "Provides": [

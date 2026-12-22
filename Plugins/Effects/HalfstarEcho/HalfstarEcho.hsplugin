@@ -10,9 +10,10 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "delay",
+    "Icon": "echo",
     "Bundle": "Halfstar Echo.vst3",
     "MenuGroup": "Space",
+    "Graph": { "Kind": "echoes" },
     "Provides": [
         "effect:Echo"
     ]

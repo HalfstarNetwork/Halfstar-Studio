@@ -217,12 +217,7 @@ Rectangle {
                     anchors.rightMargin: 4
                     spacing: 6
                     HCheckBox { checked: modelData.enabled; onToggled: Mixer.setEffectEnabled(modelData.uid, checked); tip: "On / bypass\nOff: the sound goes through without this effect" }
-                    Rectangle {
-                        implicitWidth: 20; implicitHeight: 20; radius: 4
-                        color: modelData.color
-                        opacity: modelData.enabled ? 1 : 0.4
-                        Icon { anchors.centerIn: parent; name: modelData.icon; size: 14; color: "#ffffff" }
-                    }
+                    PluginIcon { Layout.preferredWidth: size; Layout.preferredHeight: size; name: modelData.icon; tint: modelData.color; opacity: modelData.enabled ? 1 : 0.4 }
                     Text { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: modelData.enabled ? Theme.text : Theme.textDim }
                     HButton {
                         visible: rowHover.hovered || modelData.trim !== 0

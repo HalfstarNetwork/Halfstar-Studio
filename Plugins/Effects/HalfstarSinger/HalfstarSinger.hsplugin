@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "people",
+    "Icon": "mic",
     "Bundle": "Halfstar Singer.vst3",
     "MenuGroup": "Tone",
     "Provides": [

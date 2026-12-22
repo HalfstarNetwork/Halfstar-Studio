@@ -407,12 +407,7 @@ Rectangle {
                         x: 12
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 7
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 20; height: 20; radius: 4
-                            color: pr.modelData.color
-                            Icon { anchors.centerIn: parent; name: pr.modelData.icon; size: 14; color: "#ffffff" }
-                        }
+                        PluginIcon { anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.icon; tint: pr.modelData.color }
                         Text { id: prName; anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.name; width: Math.min(implicitWidth, pr.width - 74); elide: Text.ElideRight; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
