@@ -1,5 +1,6 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 // Halfstar MIDI — MIDI keyboards (live play and recording) and .mid import/export.
+#include "MachineOut.h"
 #include "MidiClock.h"
 #include "MidiFile.h"
 #include "MidiInput.h"
@@ -184,9 +185,12 @@ public:
         };
         Extensions::get().noteFormats.push_back(f);
         startMidiInput();
+        Extensions::get().machines = [] { return MidiPort::names(); };
+        MachineOut::instance().start();
     }
     void shutdown() override {
         MidiInput::instance().close();
+        MachineOut::instance().stop();
         MidiClock::instance().close();
     }
 };

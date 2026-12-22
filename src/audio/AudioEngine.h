@@ -3,6 +3,7 @@
 #include "Instruments.h"
 #include "LiveInput.h"
 #include "Loudness.h"
+#include "MachineFeed.h"
 #include "TrackMeasure.h"
 #include "core/Live.h"
 #include "core/NoteEffects.h"
@@ -45,6 +46,7 @@ public:
     void inputChanged();                    // the setting changed: opens the other one if recording is armed
     bool restart(QString* error = nullptr);
     int bufferSize() const { return m_bufferSize; }
+    MachineFeed& machines() { return m_machines; }     // the notes for the machines outside the computer
     double latencyMs() const { return m_sr > 0 ? 1000.0 * m_bufferSize / m_sr : 0.0; }
     // Prepares the engine for offline rendering only (no audio device is opened)
     void prepareOffline(float sampleRate = 48000.f);
@@ -281,10 +283,15 @@ private:
         std::vector<float> bufL, bufR;
         int latency = 0;           // samples
         float sentBend = 0.f, sentModulation = 0.f, sentPressure = 0.f;
+        bool outside = false;      // a machine plays its notes
+        float machineBend = 0.f, machineModulation = 0.f;
     };
     bool plays(int id, const InstrumentRT& rt, int track) const;
     void sendNote(int track, const NoteEvent& e);      // to its instrument and to its layers
     void applyBend(InstrumentRT& rt, const Track& t);
+    void playMachine(InstrumentRT& rt, const Track& t, int slot);
+    MachineFeed m_machines;
+    double m_soundAt = 0;          // seconds of sound computed for the speakers
     std::atomic<int> m_wheelTrack { 0 };
     std::atomic<float> m_wheelBend { 0.f }, m_wheelModulation { 0.f }, m_wheelPressure { 0.f };
     double m_vibrato = 0;          // place in the vibrato, 0..1

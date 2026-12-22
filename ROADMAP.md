@@ -688,7 +688,8 @@ the clip stay as they were written.
 
 - [x] Metronome: three sounds, a volume, clicks between the beats, only while recording, one or two bars counted before
 
-## Next
+## Chapter 7 — Synths that are not in the computer
 
-- [ ] Notes sent to a synth or a drum machine outside the computer, and its sound brought back in time
-- [x] The graph of the Clipper: the wave, and what is cut from it
+- [x] A track plays a synth or a drum machine: its port and its channel, in time with the speakers; no note stays when the song stops, or when the machine is changed or unplugged
+- [ ] Tried with a real machine
+- [ ] Its sound brought back by itself on an audio track

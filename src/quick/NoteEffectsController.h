@@ -18,6 +18,8 @@ class NoteEffectsController : public QObject {
     Q_PROPERTY(QVariantList types READ types CONSTANT)          // [{ type, name, tip, icon }]
     Q_PROPERTY(bool full READ full NOTIFY changed)
     Q_PROPERTY(QString notesFrom READ notesFrom NOTIFY changed)     // a layer: the track whose notes it plays
+    Q_PROPERTY(QString machine READ machine NOTIFY changed)         // the synth outside the computer that plays them, with its channel
+    Q_PROPERTY(bool machines READ machines CONSTANT)                // there can be one
     Q_PROPERTY(int layers READ layers NOTIFY changed)               // how many tracks play the notes of this one
 public:
     explicit NoteEffectsController(QObject* parent = nullptr);
@@ -30,12 +32,15 @@ public:
     bool full() const;
     QString notesFrom() const { return m_notesFrom; }
     int layers() const { return m_layers; }
+    QString machine() const { return m_machine; }
+    bool machines() const;
 
     Q_INVOKABLE void add(const QString& type);
     Q_INVOKABLE void remove(int uid);
     Q_INVOKABLE void setEnabled(int uid, bool on);
     Q_INVOKABLE void move(int uid, int before);     // before the effect at this place, or at the end
     Q_INVOKABLE void showLayers();                  // the menu of layers, under the mouse
+    Q_INVOKABLE void showMachines();
     Q_INVOKABLE void writeToClips();                // what is heard becomes the notes, and the effects go away
 
 signals:
@@ -46,7 +51,7 @@ private:
     void rebuild();
     bool edit(const QString& label, const std::function<bool(Track&)>& change);
     int m_track = 0, m_current = 0, m_layers = 0;
-    QString m_notesFrom;
+    QString m_notesFrom, m_machine;
     QVariantList m_effects;
 };
 
