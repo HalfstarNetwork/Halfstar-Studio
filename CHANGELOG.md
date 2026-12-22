@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Halfstar Guitar, a new instrument: electric, steel, nylon and bass guitars whose strings really vibrate, without a single recording. Chords are strummed down and up, notes are muted with the palm, hammered, pulled off and slid, and a second guitarist can play on the other side. Seventeen presets, and chains to plug it in an amp
 - Record writes what you play on the selected instrument, with a MIDI keyboard, the computer keyboard, the pads or the keys on the screen. Right-click it for the timing of the notes: sixteenths, triplets, halfway to keep your feel, or as you play them
 - Build a song *Like a song…*: choose a finished song that you like; its intro, verses, choruses and bridge are heard, and yours takes the same form, to be corrected before it is written
 - Several tracks at once: Ctrl+click or Shift+click their names, in the Mixer, the Arrangement or the Sequencer. Their faders, pans, mutes and solos then move together, and they are moved, grouped, coloured, frozen, copied and deleted together
@@ -185,6 +186,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Analog is the usual style, for those who have not chosen one; the others are in *Settings › Appearance*
 - Instruments and effects have new icons in every style: thin lines in the colour of their family, without a square behind, and one of its own for each plugin
 - What plugins add to the Arrangement and the Piano roll is in one *Tools* menu, with names instead of a row of icons that could leave the window
 - The lane under the Piano roll says the value under the mouse, and a right click puts it back
@@ -199,7 +201,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Slices → loop keeps the rhythm of a loop
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
+### Removed
+- The “Buy me a coffee” message at startup, and its setting
+
 ### Fixed
+- A compressor or a pump driven by another track ducked late, by the time that the plugins of this track need, or by a block of the sound card when it was further down or a bus: it is now exact, to the sample
 - Notes played on a MIDI keyboard were only recorded when a box was ticked in the settings, always on sixteenths, late by the delay of the sound card, and lost when the song was stopped before the key went up. Each pass over a loop is now one step for Undo
 - Nothing was selected after the selected track was deleted
 - The metronome no longer goes through the effects of the master, nor counts in the loudness of the song

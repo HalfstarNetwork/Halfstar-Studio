@@ -13,7 +13,8 @@ bool Routing::open(int from, int to) const {
     return !m_anySolo || m_solo[size_t(from)] || m_fromSolo[size_t(from)] || m_toSolo[size_t(to)];
 }
 
-void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& latency, const std::array<int, MAX_SLOTS>& shift, int count) {
+void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& latency, const std::array<int, MAX_SLOTS>& shift, const std::vector<Ear>& ears,
+                     const std::array<bool, MAX_SLOTS>& canWait, int count) {
     const auto& tracks = project.tracks;
     m_latency = latency;
     m_shift = shift;
@@ -76,15 +77,46 @@ void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& l
         for (const auto& send : tracks[size_t(s - 1)].sends)
             if (const int d = sendSlot(project, s, send); d > 0) fn(d);
     };
-    // With the stream: what carries a track in solo, and when each signal arrives
+    // With the stream: what carries a track in solo
     for (int r = 0; r <= m_maxRank; ++r)
         for (int s = 1; s < count; ++s) {
             if (m_rank[size_t(s)] != r) continue;
-            eachEdge(s, [&](int d) {
-                m_arrival[size_t(d)] = std::max(m_arrival[size_t(d)], departure(s));
-                if (m_solo[size_t(s)] || m_fromSolo[size_t(s)]) m_fromSolo[size_t(d)] = true;
-            });
+            if (m_solo[size_t(s)] || m_fromSolo[size_t(s)]) eachEdge(s, [&](int d) { m_fromSolo[size_t(d)] = true; });
         }
+    // When each signal arrives, then what has to wait for what it listens to, until everything is in time
+    const auto arrive = [&] {
+        for (int r = 0; r <= m_maxRank; ++r)
+            for (int s = 1; s < count; ++s)
+                if (m_rank[size_t(s)] == r) eachEdge(s, [&](int d) { m_arrival[size_t(d)] = std::max(m_arrival[size_t(d)], departure(s)); });
+    };
+    // Two tracks that listen to each other cannot wait for each other
+    const auto leads = [&](int from, int to) {
+        std::array<bool, MAX_SLOTS> seen {};
+        std::array<int, MAX_SLOTS> next {};
+        int known = 0;
+        const auto see = [&](int s) { if (!seen[size_t(s)]) { seen[size_t(s)] = true; next[size_t(known++)] = s; } };
+        see(from);
+        for (int i = 0; i < known && !seen[size_t(to)]; ++i) {
+            const int s = next[size_t(i)];
+            if (s > 0) eachEdge(s, see);
+            for (const Ear& e : ears) if (e.from == s) see(e.to);
+        }
+        return seen[size_t(to)];
+    };
+    arrive();
+    for (int pass = 0; pass < 16; ++pass) {
+        bool moved = false;
+        for (const Ear& e : ears) {
+            if (!canWait[size_t(e.to)]) continue;
+            int wait = departure(e.from) - (m_arrival[size_t(e.to)] + e.ahead - m_shift[size_t(e.to)]);
+            if (!ready(e.from, e.to)) wait += BLOCK;        // it is not mixed yet
+            if (wait <= 0 || leads(e.to, e.from)) continue;
+            m_arrival[size_t(e.to)] += wait;
+            moved = true;
+        }
+        if (!moved) break;
+        arrive();
+    }
     // Against the stream: what leads to a bus in solo
     if (!m_anySolo) return;
     for (int r = m_maxRank; r >= 1; --r)

@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitar",
+    "name": "Singing lead",
+    "values": {
+        "Guitar": 0,
+        "Pick": 0.6,
+        "Place": 0.16,
+        "Pickup": 0.35,
+        "Body": 0.5,
+        "Ring": 2,
+        "Brightness": 0.6,
+        "Palm": 0,
+        "Release": 0.12,
+        "Play": 1,
+        "Strum": 9,
+        "Way": 0,
+        "Slide": 0.09,
+        "Vibrato": 0.45,
+        "Touch": 0.8,
+        "Noises": 0.3,
+        "Double": 0,
+        "Tone": 12000,
+        "Volume": 0.7
+    }
+}

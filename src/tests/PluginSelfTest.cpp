@@ -617,6 +617,27 @@ int runPluginSelfTest() {
             verdict(tuned, "Keys: three pianos in tune, that stop when the key is up");
             verdict(barks, "Keys: hit harder, it is not only louder");
         } else verdict(false, "Keys is there");
+        // The guitars: in tune, struck one string after the other, muted, and tied notes
+        if (PluginManager::instance().hasFeature(QStringLiteral("instrument:Guitar"))) {
+            bool tuned = true;
+            for (int guitar = 0; guitar < 4; ++guitar) for (const int key : { 40, 60, 76 }) {
+                const double hz = 440 * std::exp2((key - 69) / 12.0);
+                const auto x = play("instrument:Guitar", { { "Guitar", float(guitar) }, { "Vibrato", 0 } }, { { 0, true, key, 0.9f }, { 2, false, key, 0 } }, 3);
+                tuned &= tone(x, 0.1, 1.2, hz) > tone(x, 0.1, 1.2, hz * std::exp2(8 / 1200.0)) + 0.5 && tone(x, 0.1, 1.2, hz) > tone(x, 0.1, 1.2, hz * std::exp2(-8 / 1200.0)) + 0.5 && most(x, 2.8) < 1e-3f && most(x, 0) > 0.1f && most(x, 0) < 1.f;
+            }
+            verdict(tuned, "Guitar: four guitars in tune, that stop when the key is up");
+            // Low and high string of a chord: which one comes first
+            const double low = 440 * std::exp2(-24 / 12.0), high = 440 * std::exp2(8 / 12.0);
+            const std::vector<Hit> chord { { 0, true, 77, 0.9f }, { 0, true, 45, 0.9f }, { 0, true, 64, 0.9f }, { 0, true, 69, 0.9f }, { 0.5, false, 45, 0 }, { 0.5, false, 64, 0 }, { 0.5, false, 69, 0 }, { 0.5, false, 77, 0 },
+                                           { 1, true, 45, 0.9f }, { 1, true, 64, 0.9f }, { 1, true, 69, 0.9f }, { 1, true, 77, 0.9f } };
+            const auto x = play("instrument:Guitar", { { "Strum", 60 }, { "Way", 2 }, { "Vibrato", 0 } }, chord, 2);
+            verdict(tone(x, 0, 0.1, low) > tone(x, 0, 0.1, high) + 15 && tone(x, 1, 0.1, high) > tone(x, 1, 0.1, low) + 15 && tone(x, 1.4, 0.3, low) > -50, "Guitar: a chord goes down the strings, then up");
+            const auto open = play("instrument:Guitar", {}, { { 0, true, 45, 0.9f } }, 1), palm = play("instrument:Guitar", { { "Palm", 1 } }, { { 0, true, 45, 0.9f } }, 1);
+            verdict(most(palm, 0) > most(open, 0) * 0.5f && most(palm, 0.5) < most(open, 0.5) * 0.05f, "Guitar: the palm of the hand stops the strings");
+            const auto tied = play("instrument:Guitar", { { "Play", 1 }, { "Vibrato", 0 } }, { { 0, true, 60, 0.9f }, { 0.6, true, 64, 0.9f }, { 1.2, false, 64, 0 }, { 1.8, false, 60, 0 } }, 3);
+            const double e = c * std::exp2(4 / 12.0);
+            verdict(tone(tied, 0.8, 0.3, e) > tone(tied, 0.8, 0.3, c) + 30 && tone(tied, 1.4, 0.3, c) > tone(tied, 1.4, 0.3, e) + 30 && most(tied, 2.6) < 1e-3f, "Guitar: a tied note is hammered on the string, and pulled off it");
+        } else verdict(false, "Guitar is there");
     }
     // Whatever is turned while a note is held, it ends when the key is let go
     for (const InstrumentType t : nativeInstruments()) {

@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitar",
+    "name": "Soft nylon",
+    "values": {
+        "Guitar": 2,
+        "Pick": 0.25,
+        "Place": 0.24,
+        "Pickup": 0.45,
+        "Body": 0.7,
+        "Ring": 1,
+        "Brightness": 0.6,
+        "Palm": 0,
+        "Release": 0.3,
+        "Play": 0,
+        "Strum": 20,
+        "Way": 0,
+        "Slide": 0.05,
+        "Vibrato": 0.1,
+        "Touch": 0.8,
+        "Noises": 0.3,
+        "Double": 0,
+        "Tone": 12000,
+        "Volume": 0.7
+    }
+}

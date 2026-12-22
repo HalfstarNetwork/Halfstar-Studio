@@ -86,7 +86,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Every instrument and effect with its settings anywhere: an export is always the same file
 - [x] Instruments that play the same whatever the sound card asks for
 - [x] Automation, LFOs and written gestures in time with the sound, when a plugin needs time
-- [ ] The same for a compressor driven by a track whose plugins need time: it ducks a little late
+- [x] A compressor driven by a track whose plugins need time waits for it: it ducked a little late
 
 ## Later
 
@@ -280,11 +280,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Finish the song: the whole song is listened to, and the master gets an EQ and a limiter set for where it goes, streaming or a club; what was done is said in plain words, and can be changed or undone
 - [x] The tone of a song you like, given to yours: as much of it as you want
 
-## Chapter 24 — Six strings (taken by `feat/mixing-tools`)
+## Chapter 24 — Six strings
 
-- [ ] Halfstar Guitar: electric, steel, nylon and bass guitars whose strings really vibrate; the pick, the place where it hits, the pickup, the palm of the hand
-- [ ] Played like a guitar: chords that are strummed up and down, hammered and sliding notes, two guitars left and right
-- [ ] Presets and chains with the Amp: clean, crunch, funk, metal, slap, soft ballads
+- [x] Halfstar Guitar: electric, steel, nylon and bass guitars whose strings really vibrate; the pick, the place where it hits, the pickup, the palm of the hand
+- [x] Played like a guitar: chords that are strummed up and down, hammered and sliding notes, two guitars left and right
+- [x] Presets and chains with the Amp: clean, crunch, funk, metal, slap, soft ballads
 
 ## Later
 

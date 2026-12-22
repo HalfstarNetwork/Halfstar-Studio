@@ -1,0 +1,29 @@
+{
+    "format": "halfstar-chain",
+    "name": "Bass guitar",
+    "type": "Guitar",
+    "effects": [
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -20,
+                "Ratio": 4,
+                "Attack": 20,
+                "Release": 120,
+                "Makeup": 3
+            }
+        },
+        {
+            "effect": "Amp",
+            "values": {
+                "Amp": 3,
+                "Gain": 0.3,
+                "Bass": 3,
+                "Middle": 1,
+                "Treble": -2,
+                "Speaker": 3,
+                "Microphone": 0.5
+            }
+        }
+    ]
+}
