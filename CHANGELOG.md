@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Tempo changes: right-click the bars of the Arrangement to give another tempo from there, at once or gliding to the next one. Loops are stretched to follow, voices stay as they were sung
 - Time signatures: 3/4, 6/8, 5/4, 7/8 and others, next to the tempo. The editors, the metronome, the count-in, the grooves, Songwriter, the Score and the plugins count with them
 - Rooms: a convolution reverb. Thirteen places (vocal booth, bedroom, studio, club, concert hall, church, plate, spring, reversed, gated…) whose size, walls and distance can be changed; it steps back while the sound plays (Duck); eleven presets; its graph shows how the sound dies
 - Plugin Kit: convolution without latency, a graph for reverbs, and `ctx.offline` for exports

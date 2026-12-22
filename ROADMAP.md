@@ -72,7 +72,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Bounce a track or a clip to a new audio track
 
 - [x] FLAC export (`feat/modulation`)
-- [ ] Tempo changes (taken by `feat/modulation`)
+- [x] Tempo changes (`feat/modulation`)
 - [x] Time signatures other than 4/4 (`feat/modulation`)
 - [x] Track groups that fold (`feat/modulation`)
 
@@ -235,3 +235,4 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Time signature of the song: bars, beats, metronome, count-in, section, grid of every editor, Score, plugins
 - [x] Grooves, generators and Songwriter fit its bars
+- [x] Changes of tempo, at once or little by little: notes, voices, loops, automation, metronome, plugins, exports
