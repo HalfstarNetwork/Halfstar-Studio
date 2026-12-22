@@ -71,6 +71,7 @@ T.MenuBar {
         HMenuSeparator {}
         T.Action { text: "Rename track…"; shortcut: Shortcuts.keys.renameTrack; enabled: menuBar.editing; onTriggered: Studio.renameTrack() }
         T.Action { text: "Group track"; shortcut: Shortcuts.keys.group; enabled: menuBar.editing; onTriggered: Studio.groupTrack() }
+        T.Action { text: "Hear every track (no mute, no solo)"; shortcut: Shortcuts.keys.clearMutes; onTriggered: Studio.clearMutes() }
         T.Action { text: "Capture what I just played"; shortcut: Shortcuts.keys.capture; enabled: menuBar.editing; onTriggered: Studio.capture() }
         HMenuSeparator {}
         T.Action { text: "Settings…"; shortcut: Shortcuts.keys.settings; onTriggered: Studio.showSettings() }

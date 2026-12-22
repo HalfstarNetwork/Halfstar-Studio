@@ -424,6 +424,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 24 — Around a big song
+
+- [x] From part to part, loop and zoom on the selection, gaps closed, one track alone in solo
+
 ## Chapter 23 — Plugins that misbehave
 
 - [x] Installed plugins looked at by another process, in the background, and remembered

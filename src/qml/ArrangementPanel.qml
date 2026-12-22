@@ -81,6 +81,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             ArrangementView { id: arr; anchors.fill: parent; Accessible.role: Accessible.Table; Accessible.name: "Arrangement"; Accessible.description: "Up, down, Ctrl with left or right: go from clip to clip. Enter: open it" }
+            Shortcut { sequence: Shortcuts.keys.zoomSelection; enabled: arr.visible; onActivated: arr.zoomToSelection() }
+            Shortcut { sequence: Shortcuts.keys.deleteGap; enabled: arr.activeFocus; onActivated: arr.deleteAndClose() }
             TrackLevels { view: arr; anchors.left: parent.left; width: arr.leftMargin; anchors.top: parent.top; anchors.topMargin: arr.topMargin; anchors.bottom: parent.bottom }
             CanvasScrollBar { id: vbar; canvas: arr; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: arr.topMargin }
             Playhead { canvas: arr; from: arr.topMargin - 11 }
