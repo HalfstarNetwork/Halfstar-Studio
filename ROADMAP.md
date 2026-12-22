@@ -257,5 +257,5 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 10 — Compare with a record
 
-- [ ] Reference song: heard in place of the mix with one click, as loud as it, never exported
-- [ ] Loudness and tone of both, side by side
+- [x] Reference song: heard in place of the mix with one click, as loud as it, never exported
+- [x] Loudness and tone of both, side by side

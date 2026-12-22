@@ -16,8 +16,12 @@ public:
     const std::vector<float>& hold() const { return m_hold; }
     static double frequency(double band);
 
-private:
     static constexpr int SIZE = 4096;
+    // Of SIZE samples: decibels of each band, tilted 3 dB per octave as ears and mixes are
+    static std::vector<float> decibels(const std::vector<float>& in, double sampleRate);
+    static float height(float db);              // 0..1: from -78 dB to 0 dB
+
+private:
     std::vector<float> m_level = std::vector<float>(BANDS, 0.f), m_hold = m_level;
     bool m_quiet = true;
 };

@@ -229,6 +229,7 @@ public:
     std::vector<Lfo> lfos;
     std::vector<MidiLink> midiLinks;
     int nextId = 1;
+    QString reference;              // a finished song to compare the mix with: never a part of the project
 
     // Parameters moved by automation while the song plays, with the value they rest at. Not a
     // part of the project: toJson() writes the resting values (see core/Automation.h)

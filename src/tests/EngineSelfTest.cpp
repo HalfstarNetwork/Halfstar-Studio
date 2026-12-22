@@ -12,6 +12,8 @@
 #include "core/Section.h"
 #include "core/StepTools.h"
 #include "core/Takes.h"
+#include "quick/ReferenceController.h"
+#include "quick/SpectrumAnalyser.h"
 
 #include <QFile>
 #include <QTemporaryDir>
@@ -320,6 +322,44 @@ int runEngineSelfTest() {
         b.check(back.patterns.front().notes[1].chance == 0.5f && back.patterns.front().notes[0].chance == 1.f, "chances are saved");
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
+    }
+    // A reference song: heard instead of the mix, as loud as it, and never exported
+    {
+        Project& p = b.fresh();
+        const auto sine = [](double hz, float gain) { return [=](int i) { return gain * float(std::sin(i * 6.283185307 * hz / RATE)); }; };
+        b.audioTrack(p, QStringLiteral("Mix"), b.sound(QStringLiteral("mix.wav"), 8 * 48000, sine(1000, 0.1f)), 4);
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        p.reference = b.sound(QStringLiteral("record.wav"), 4 * 48000, sine(1000, 0.4f));
+        const auto m = ReferenceController::measure(p.reference);
+        b.check(m.sample && std::abs(m.lufs + 8.f) < 0.5f && std::abs(m.peak - 0.4f) < 0.01f && m.tone.size() == size_t(SpectrumAnalyser::BANDS), "a reference song is measured");
+        const size_t loudest = size_t(std::max_element(m.tone.begin(), m.tone.end()) - m.tone.begin());
+        b.check(SpectrumAnalyser::frequency(double(loudest)) < 1010 && SpectrumAnalyser::frequency(double(loudest) + 1) > 990, "its tone too");
+        auto& e = b.app.engine();
+        e.matchReference(true);
+        b.start();
+        e.setReference(m.sample, m.lufs, m.peak);
+        const Stereo own = b.listen(3 * 48000);
+        e.hearReference(true);
+        const Stereo same = b.listen(48000);
+        e.matchReference(false);
+        const Stereo loud = b.listen(48000);
+        e.hearReference(false);
+        const Stereo again = b.listen(24000);
+        b.check(std::abs(level(own, 96000, 144000) - 0.1f) < 0.01f && std::abs(level(same, 24000, 48000) - 0.1f) < 0.015f, "it is as loud as the mix");
+        b.check(std::abs(level(loud, 30000, 48000) - 0.4f) < 0.02f && std::abs(level(again, 1000, 24000) - 0.1f) < 0.01f, "or as it is, and the mix comes back");
+        b.check(biggestStep(same, 0) < 0.03f && biggestStep(again, 0) < 0.08f, "without a click");
+        e.stop();
+        e.hearReference(true);
+        AudioEngine::ExportOptions o;
+        o.wavPath = b.dir.filePath(QStringLiteral("compared.wav"));
+        QString err;
+        b.check(e.exportSong(o, nullptr, &err), "export with a reference");
+        const SamplePtr file = SampleCache::decodeFile(o.wavPath, RATE);
+        b.check(file && std::abs(level(file->left, 0, 96000) - 0.1f) < 0.01f, "it is not in the export");
+        Project saved;
+        b.check(saved.fromJson(p.toJson()) && saved.reference == p.reference && !p.referencedFiles().contains(p.reference), "the project remembers it, and does not take it along");
+        e.hearReference(false);
+        e.setReference(nullptr, 0, 1);
     }
     // The tempo changes on the way
     {

@@ -1300,9 +1300,48 @@ void AudioEngine::processMixer(int n) {
             m_loudPeak = m_loudness.truePeak();
         }
     }
+    if (!m_exporting) playReference(n);
     writeScope(MASTER_ID, m_outL + m_outPos, m_outR + m_outPos, n);
     m_peaks[0][0] = std::max(pkL, m_peaks[0][0].load() * 0.92f);
     m_peaks[0][1] = std::max(pkR, m_peaks[0][1].load() * 0.92f);
+}
+
+void AudioEngine::setReference(SamplePtr s, float lufs, float peak) {
+    auto g = m_project.lock();
+    std::swap(m_ref, s);        // the old one is freed after the lock
+    m_refLufs = lufs;
+    m_refPeak = std::max(0.01f, peak);
+    m_refAt = 0;
+    m_refFade = 0;
+    m_refPlace = 0;
+    if (!m_ref) m_refOn = false;
+    g.unlock();
+}
+
+void AudioEngine::playReference(int n) {
+    if (!m_ref || m_ref->frames() < 1) return;
+    const Sample& s = *m_ref;
+    const size_t frames = size_t(s.frames());
+    if (const double to = m_refGoTo.exchange(-1); to >= 0) { m_refAt = std::min(frames - 1, size_t(to * double(frames))); m_refPlace = to; }
+    // As loud as the song so far; the last answer is kept until there is another
+    float gain = 1.f;
+    if (m_refMatch) {
+        const float mix = m_loudSong;
+        gain = mix > -60.f && m_refLufs > -60.f ? std::min(std::pow(10.f, (mix - m_refLufs) / 20.f), 1.f / m_refPeak) : m_refGainShown.load();
+    }
+    m_refGainShown = gain;
+    const float target = m_refOn ? 1.f : 0.f, step = 1.f / (0.01f * m_sr), smooth = 1.f / (0.05f * m_sr);
+    if (target == 0.f && m_refFade == 0.f) { m_refGain = gain; return; }
+    for (int i = 0; i < n; ++i) {
+        m_refFade += std::clamp(target - m_refFade, -step, step);
+        m_refGain += (gain - m_refGain) * smooth;
+        float& l = m_outL[m_outPos + i];
+        float& r = m_outR[m_outPos + i];
+        l = l * (1.f - m_refFade) + s.left[m_refAt] * m_refGain * m_refFade;
+        r = r * (1.f - m_refFade) + s.right[m_refAt] * m_refGain * m_refFade;
+        if (++m_refAt >= frames) m_refAt = 0;
+    }
+    m_refPlace = double(m_refAt) / double(frames);
 }
 
 void AudioEngine::resetAllState() {

@@ -1,4 +1,5 @@
 #include "SpectrumItem.h"
+#include "ReferenceController.h"
 #include "core/App.h"
 #include "ui/Theme.h"
 #include "ui/widgets/Meter.h"
@@ -15,6 +16,7 @@ SpectrumItem::SpectrumItem(QQuickItem* parent) : CrispItem(parent) {
     setAntialiasing(true);
     connect(&UiClock::instance(), &UiClock::tick, this, &SpectrumItem::tick);
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
+    if (auto* r = ReferenceController::instance()) connect(r, &ReferenceController::changed, this, [this] { update(); });
     connect(&App::get(), &App::trackSelected, this, [this] { update(); });
 }
 
@@ -55,6 +57,14 @@ void SpectrumItem::paint(QPainter* pp) {
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(color, 1.3));
     p.drawPath(curve(m_spectrum.level()));
+    // On the master: the tone of the reference song, to see what the mix has more or less of
+    if (const auto* r = ReferenceController::instance(); r && App::get().selectedTrack() == MASTER_ID)
+        if (const auto tone = r->tone(); !tone.empty()) {
+            p.setPen(QPen(t.text, 1.2, Qt::DashLine));
+            p.drawPath(curve(tone));
+            p.setPen(t.textDim);
+            p.drawText(QRectF(4, 2, w - 8, 12), Qt::AlignRight | Qt::AlignTop, QStringLiteral("- - reference"));
+        }
     QColor hold = t.text;
     hold.setAlpha(70);
     p.setPen(QPen(hold, 1));
