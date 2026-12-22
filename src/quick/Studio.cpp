@@ -10,6 +10,7 @@
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
 
+#include <QAccessible>
 #include <QApplication>
 #include <QWindow>
 #include <QScreen>
@@ -130,6 +131,13 @@ Studio::Studio(QObject* parent) : QObject(parent) {
 void Studio::setStatus(const QString& s, int ms) {
     m_status = s;
     emit statusChanged();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    // Read aloud by screen readers
+    if (!s.isEmpty() && QAccessible::isActive() && qApp->focusWindow()) {
+        QAccessibleAnnouncementEvent said(qApp->focusWindow(), s);
+        QAccessible::updateAccessibility(&said);
+    }
+#endif
     if (ms > 0) {
         const QString shown = s;
         QTimer::singleShot(ms, this, [this, shown] { if (m_status == shown) { m_status.clear(); emit statusChanged(); } });

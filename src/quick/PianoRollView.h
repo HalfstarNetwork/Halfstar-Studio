@@ -86,6 +86,7 @@ public:
     Q_INVOKABLE void joinNotes();
     Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void ensureVisibleKey(int key);
+    void goToNote(int way);     // 1: the next one, -1: the one before
     void centerOnNotes();   // or around middle C for an empty clip
 
     // Runs fn on the selected notes (or all notes when nothing is selected)
