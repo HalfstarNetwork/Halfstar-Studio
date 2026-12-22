@@ -867,6 +867,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         if (r.index < 0) { sectionContextMenu(bar, e->globalPosition().toPoint()); return; }
         if (!a.engine().isPlaying()) a.engine().setPosition(r.start);
         emit a.projectChanged();
+        a.commit(QStringLiteral("Loop section"));
         return;
     }
     if (pt.y() < scrollY + RULER_H && pt.x() > scrollX + HEADER_W) {
@@ -880,6 +881,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
                 a.project().loopStart = m_loopAnchor;
                 a.project().loopEnd = m_loopAnchor + barTicks();
             }
+            m_changed = true;
             emit a.projectChanged();
             return;
         }
@@ -1087,6 +1089,21 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
     update();
 }
 
+Qt::Orientations ArrangementView::dragScrolls() const {
+    switch (m_drag) {
+    case Drag::Move: case Drag::Band: return Qt::Horizontal | Qt::Vertical;
+    case Drag::None: return m_reorder.track() ? Qt::Orientations(Qt::Vertical) : Qt::Orientations();
+    case Drag::AutoBend: return {};
+    default: return Qt::Horizontal;
+    }
+}
+
+// The small buttons of a track: clicked twice quickly, they do not open its instrument
+bool ArrangementView::onToggle(const Row& row, const QPointF& pt) const {
+    for (int k = -1; k <= 1; ++k) if (toggleRect(row, k, scrollX).adjusted(-4, -4, 4, 4).contains(pt)) return true;
+    return pt.x() < scrollX + 28;
+}
+
 QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
     if (m_drag != Drag::None || m_reorder.track()) return {};
     if (pt.x() < scrollX + HEADER_W) {
@@ -1195,7 +1212,9 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         const int by = std::max(0, snap(m_orig.start + dt + snapTicks() / 2)) - m_orig.start;
         const int row = rowAt(pt.y());
         const int rows = row >= 0 ? a.project().trackIndex(m_rows[size_t(row)].track) - a.project().trackIndex(m_orig.track) : 0;
-        clips::move(a.project(), m_origs, std::abs(dt) * pxPerTick < 4 ? 0 : by, rows);
+        const bool still = std::abs(dt) * pxPerTick < 4;
+        if (still && !rows && !m_changed) return;       // a click, not a move
+        clips::move(a.project(), m_origs, still ? 0 : by, rows);
     } else if (m_drag == Drag::Resize) {
         const int by = snap(m_orig.start + m_orig.length + dt + snapTicks() / 2) - m_orig.start - m_orig.length;
         for (const Clip& o : m_origs) if (Clip* k = a.project().clip(o.id)) k->length = std::max(std::min(o.length, snapTicks()), o.length + by);
@@ -1255,6 +1274,8 @@ void ArrangementView::canvasRelease(QMouseEvent*) {
         a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::AutoBend && m_drag != Drag::Loop && m_drag != Drag::Words);
         a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : m_drag == Drag::Words ? QStringLiteral("Move a line") : QStringLiteral("Arrangement"));
     }
+    // A click on one clip of several, without moving them: only this one stays selected
+    else if (m_drag == Drag::Move && m_origs.size() > 1) a.selectClip(m_dragClip);
     m_drag = Drag::None;
     m_changed = false;
     m_dragPoint = -1;
@@ -1273,7 +1294,7 @@ void ArrangementView::canvasDoubleClick(QMouseEvent* e) {
     }
     if (pt.x() < scrollX + HEADER_W) {
         const int row = rowAt(pt.y());
-        if (row >= 0 && m_rows[size_t(row)].param.isEmpty()) {
+        if (row >= 0 && m_rows[size_t(row)].param.isEmpty() && !onToggle(m_rows[size_t(row)], pt)) {
             bool instrument;
             { auto g = a.project().lock(); const Track* t = a.project().track(m_rows[size_t(row)].track); instrument = t && t->isInstrument(); }
             if (instrument) a.openInstrument(m_rows[size_t(row)].track);
@@ -1329,6 +1350,7 @@ void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
         add(&m, base + QStringLiteral("vol"));
         add(&m, base + QStringLiteral("pan"));
         add(&m, base + QStringLiteral("bend"));
+        for (const Send& s : t->sends) add(&m, base + QStringLiteral("send/%1").arg(s.target));
         if (t->isInstrument()) {
             auto* inst = m.addMenu(QStringLiteral("Instrument"));
             for (size_t i = 0; i < instrumentParams(t->type).size(); ++i) add(inst, base + QStringLiteral("p/%1").arg(i));

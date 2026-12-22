@@ -96,7 +96,6 @@ public:
     Q_INVOKABLE void setEffectSound(int uid, const QString& file);      // a path or an address, "": none
     Q_INVOKABLE void setOutput(int index);
     Q_INVOKABLE void addSend(int busId);
-    Q_INVOKABLE void setSendLevel(int busId, double level, bool commit);
     Q_INVOKABLE void removeSend(int busId);
 
 signals:

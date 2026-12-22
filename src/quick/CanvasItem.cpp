@@ -6,6 +6,7 @@
 #include <QNativeGestureEvent>
 #include <QWheelEvent>
 #include <cmath>
+#include <utility>
 
 namespace halfstar {
 
@@ -18,6 +19,8 @@ CanvasItem::CanvasItem(QQuickItem* parent) : CrispItem(parent) {
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) updatePlayhead(); });
     connect(this, &CanvasItem::scrollChanged, this, &CanvasItem::updatePlayhead);
+    m_edge.setInterval(25);
+    connect(&m_edge, &QTimer::timeout, this, &CanvasItem::scrollAtEdge);
     connect(this, &CanvasItem::zoomChanged, this, &CanvasItem::updatePlayhead);
 }
 
@@ -105,14 +108,57 @@ QMouseEvent CanvasItem::translated(QMouseEvent* e) const {
 void CanvasItem::mousePressEvent(QMouseEvent* e) {
     forceActiveFocus(Qt::MouseFocusReason);
     Hints::instance()->leave(this);
+    m_held = { true, e->position(), e->globalPosition(), e->buttons(), e->modifiers() };
     QMouseEvent t = translated(e);
     canvasPress(&t);
     // the right button also opens the editor's context menu, if it has one
     if (e->button() == Qt::RightButton) canvasContextMenu(t.position().toPoint(), e->globalPosition().toPoint());
     e->accept();
 }
-void CanvasItem::mouseMoveEvent(QMouseEvent* e) { QMouseEvent t = translated(e); canvasMove(&t); }
-void CanvasItem::mouseReleaseEvent(QMouseEvent* e) { QMouseEvent t = translated(e); canvasRelease(&t); }
+void CanvasItem::mouseMoveEvent(QMouseEvent* e) {
+    m_held.pos = e->position();
+    m_held.global = e->globalPosition();
+    m_held.buttons = e->buttons();
+    m_held.modifiers = e->modifiers();
+    QMouseEvent t = translated(e);
+    canvasMove(&t);
+    if (!m_held.on || pastEdge().isNull()) m_edge.stop();
+    else if (!m_edge.isActive()) m_edge.start();
+}
+void CanvasItem::mouseReleaseEvent(QMouseEvent* e) {
+    m_held.on = false;
+    m_edge.stop();
+    QMouseEvent t = translated(e);
+    canvasRelease(&t);
+}
+// The button was let go somewhere else (another window came in front): what was dragged stays there
+void CanvasItem::mouseUngrabEvent() {
+    m_edge.stop();
+    if (!std::exchange(m_held.on, false)) return;
+    const QPointF pos = m_held.pos + QPointF(scrollX, scrollY);
+    QMouseEvent t(QEvent::MouseButtonRelease, pos, pos, m_held.global, Qt::LeftButton, Qt::NoButton, m_held.modifiers);
+    canvasRelease(&t);
+}
+
+// How far the mouse is outside of the view, headers left out
+QPointF CanvasItem::pastEdge() const {
+    const Qt::Orientations ways = dragScrolls();
+    const auto past = [](qreal v, qreal from, qreal to) { return v < from ? v - from : v > to ? v - to : 0.0; };
+    return { ways & Qt::Horizontal ? past(m_held.pos.x(), leftMargin(), width()) : 0.0, ways & Qt::Vertical ? past(m_held.pos.y(), topMargin(), height()) : 0.0 };
+}
+
+void CanvasItem::scrollAtEdge() {
+    const QPointF past = pastEdge();
+    if (!m_held.on || past.isNull()) { m_edge.stop(); return; }
+    // The further the mouse, the faster
+    const auto speed = [](qreal d) { return d == 0 ? 0.0 : std::copysign(std::clamp(2 + std::abs(d) / 4, 2.0, 40.0), d); };
+    const int x = scrollX, y = scrollY;
+    scrollBy(speed(past.x()), speed(past.y()));
+    if (x == scrollX && y == scrollY) return;
+    const QPointF pos = m_held.pos + QPointF(scrollX, scrollY);
+    QMouseEvent t(QEvent::MouseMove, pos, pos, m_held.global, Qt::NoButton, m_held.buttons, m_held.modifiers);
+    canvasMove(&t);
+}
 void CanvasItem::mouseDoubleClickEvent(QMouseEvent* e) { QMouseEvent t = translated(e); canvasDoubleClick(&t); }
 
 void CanvasItem::hoverMoveEvent(QHoverEvent* e) {

@@ -5,6 +5,7 @@
 #include "Snapshot.h"
 #include "audio/AudioEngine.h"
 
+#include <QElapsedTimer>
 #include <QByteArray>
 #include <QHash>
 #include <QObject>
@@ -48,7 +49,8 @@ public:
 
     // --- History (undo / redo) ---
     // Called after every edit the user finishes.
-    void commit(const QString& label);
+    // together: small steps that follow each other quickly (the notches of a wheel) are undone at once
+    void commit(const QString& label, bool together = false);
     bool canUndo() const { return m_undoIndex > 0; }
     bool canRedo() const { return m_undoIndex + 1 < int(m_history.size()); }
     void undo();
@@ -125,6 +127,7 @@ private:
     void step(const Snapshot& from, const Snapshot& to);
     void bringPluginsBack();
     struct Edit { QString label; Snapshot before, after; };
+    QElapsedTimer m_together;           // since the last small step
     std::vector<Edit> m_history;        // the first one is the project as it was opened
     Snapshot m_base;                  // the project after the last edit, ours or not
     QHash<int, std::pair<QString, QByteArray>> m_unloaded;  // file and state of the plugins that were removed

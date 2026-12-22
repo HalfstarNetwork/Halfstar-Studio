@@ -93,6 +93,7 @@ protected:
     void canvasPress(QMouseEvent*) override;
     void canvasMove(QMouseEvent*) override;
     QString canvasHint(const QPointF& pos, QRectF* part) const override;
+    Qt::Orientations dragScrolls() const override;
     void canvasRelease(QMouseEvent*) override;
     void canvasDoubleClick(QMouseEvent*) override;
     void canvasHoverLeave() override { if (m_hoverAdd) { m_hoverAdd = false; update(); } }
@@ -125,6 +126,7 @@ private:
     int sourceLengthTicks(const Clip& c) const;
     void drawClip(QPainter& p, const ArrangementStyle& style, const Clip& c, bool selected, const QRect& vis);
     QRectF toggleRect(const Row& row, int which, double x) const { return QRectF(x + HEADER_W - 49 + which * 21, row.y + (row.h >= FADER_MIN_H ? 7.0 : (row.h - 18) / 2.0), 19, 17); } // 0 = mute, 1 = solo, -1 = record
+    bool onToggle(const Row& row, const QPointF& pt) const;
     void drawTempos(QPainter& p, const QRect& vis);
     void fillTempoMenu(QMenu* menu, int tick);      // tick: the start of a bar
     void editTempo(const QString& label, const std::function<void(Project&)>& fn);

@@ -309,7 +309,7 @@ void MixerController::rebuild() {
                 m_outputs << QVariantMap{ { "id", NO_OUTPUT }, { "name", QStringLiteral("Nowhere (sidechain only)") } };
                 for (auto& s : t->sends)
                     m_sends << QVariantMap{ { "target", s.target }, { "name", names.value(s.target, QString::number(s.target)) },
-                                            { "level", s.level } };
+                                            { "param", QStringLiteral("tr/%1/send/%2").arg(track).arg(s.target) } };
             }
         }
     }
@@ -648,28 +648,14 @@ void MixerController::setOutput(int index) {
 void MixerController::addSend(int busId) {
     auto& a = App::get();
     { auto g = a.project().lock(); if (Track* t = a.project().track(a.selectedTrack())) t->sends.push_back({ busId, 0.4f }); }
+    a.notifyChanged(false);
     a.commit(QStringLiteral("Add send"));
-}
-
-void MixerController::setSendLevel(int busId, double level, bool commit) {
-    auto& a = App::get();
-    {
-        auto g = a.project().lock();
-        if (Track* t = a.project().track(a.selectedTrack()))
-            for (auto& s : t->sends) if (s.target == busId) s.level = float(level);
-    }
-    if (commit) a.commit(QStringLiteral("Send level"));
 }
 
 void MixerController::removeSend(int busId) {
     auto& a = App::get();
-    {
-        auto g = a.project().lock();
-        if (Track* t = a.project().track(a.selectedTrack())) {
-            auto& v = t->sends;
-            v.erase(std::remove_if(v.begin(), v.end(), [busId](const Send& s) { return s.target == busId; }), v.end());
-        }
-    }
+    { auto g = a.project().lock(); a.project().removeSend(a.selectedTrack(), busId); }
+    a.notifyChanged(false);
     a.commit(QStringLiteral("Remove send"));
 }
 

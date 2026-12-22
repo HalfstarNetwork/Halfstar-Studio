@@ -2,6 +2,8 @@
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
 #include "core/App.h"
+#include "core/TrackFiles.h"
+#include "quick/Controllers.h"
 #include "core/Arranging.h"
 #include "core/AudioCuts.h"
 #include "core/Automation.h"
@@ -190,6 +192,36 @@ int runEngineSelfTest() {
             for (size_t i = 1000; i < 48000; ++i) ok &= std::abs(x[i] - x[i - 1] - 1.f / 96000.f) < 2e-6f;
         }
         b.check(ok, "no sample of a clip is doubled or skipped");
+    }
+    // Throws: a send that automation opens for one beat
+    {
+        Project& p = b.fresh();
+        const int voice = b.audioTrack(p, QStringLiteral("Voice"), flat), echo = b.bus(p, QStringLiteral("Echo"));
+        p.track(voice)->output = NO_OUTPUT;
+        MixerController mixer;
+        b.app.notifyChanged(true);
+        b.app.selectTrack(voice);
+        mixer.addSend(echo);
+        b.check(mixer.sends().size() == 1, "a new send is in the Mixer at once");
+        const QString param = QStringLiteral("tr/%1/send/%2").arg(voice).arg(echo);
+        *resolveParam(p, param).value = 0;
+        const int clip = b.app.createAutomation(param);
+        p.clip(clip)->start = 0;
+        p.clip(clip)->length = TICKS_PER_BAR;
+        p.clip(clip)->points = { { 0, 0 }, { 191, 0 }, { 192, 1 }, { 288, 1 }, { 289, 0 } };
+        const Stereo x = b.play(96000);
+        b.check(level(x, 1000, 47000) < 1e-5f && std::abs(level(x, 49000, 71000) - 0.25f) < 1e-3f && level(x, 74000, 95000) < 1e-5f, "one beat goes to the echo, and nothing else");
+        // Kept for another song, where the bus has another number
+        Project other;
+        modulation::addLfo(p, param);
+        trackfiles::add(other, p);
+        b.check(other.lfos.size() == 1 && other.lfos[0].param != param && resolveParam(other, other.lfos[0].param).valid(), "what moves a send follows it to another song");
+        mixer.removeSend(echo);
+        b.check(mixer.sends().isEmpty() && !p.clip(clip) && p.lfos.empty() && !p.track(voice)->automation.contains(param), "a send leaves with what moves it");
+        b.app.undo();
+        b.check(resolveParam(p, param).valid() && p.clip(clip), "and comes back with it");
+        p.removeTrack(echo);
+        b.check(!p.clip(clip) && p.track(voice)->sends.empty(), "so does the bus");
     }
     // Solo
     {

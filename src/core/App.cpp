@@ -177,12 +177,17 @@ void App::thawChanged() {
     emit statusMessage(QStringLiteral("%1 changed: no longer frozen.").arg(names.join(QStringLiteral(", "))));
 }
 
-void App::commit(const QString& label) {
+void App::commit(const QString& label, bool together) {
     thawChanged();
     const Snapshot snap = m_snapshots.take(m_project);
     if (m_undoIndex >= 0 && m_base == snap) return;
     m_history.resize(size_t(m_undoIndex + 1));
-    m_history.push_back({ label, m_base, snap });
+    // The notches of a wheel are one step
+    const bool same = together && m_together.isValid() && m_together.elapsed() < 700 && !m_history.empty() && m_history.back().label == label;
+    if (together) m_together.start();
+    else m_together.invalidate();
+    if (same) m_history.back().after = snap;
+    else m_history.push_back({ label, m_base, snap });
     if (m_history.size() > 200) m_history.erase(m_history.begin());
     m_undoIndex = int(m_history.size()) - 1;
     m_base = snap;
@@ -206,6 +211,7 @@ void App::bringPluginsBack() {
 
 // One step in the history, back or forth
 void App::step(const Snapshot& from, const Snapshot& to) {
+    m_together.invalidate();
     // The plugins follow when the song goes from one of its mixes to another
     std::vector<Mix> kept;
     int mix = 0;

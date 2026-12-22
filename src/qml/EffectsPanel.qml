@@ -60,13 +60,8 @@ Rectangle {
                 model: Mixer.sends
                 RowLayout {
                     spacing: 8
-                    Text { text: "→ " + modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim; Layout.preferredWidth: 110; elide: Text.ElideRight }
-                    HSlider {
-                        Layout.fillWidth: true
-                        value: modelData.level
-                        onMoved: Mixer.setSendLevel(modelData.target, value, false)
-                        onPressedChanged: if (!pressed) Mixer.setSendLevel(modelData.target, value, true)
-                    }
+                    Knob { compact: true; paramId: modelData.param }      // right-click: automate it, for a word that goes to the echo
+                    Text { text: "→ " + modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim; Layout.fillWidth: true; elide: Text.ElideRight }
                     HIconButton { iconName: "trash"; tip: "Remove this send"; onClicked: Mixer.removeSend(modelData.target) }
                 }
             }

@@ -271,8 +271,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 7 — Throws (`feat/sound-tools`)
 
-- [~] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
-- [ ] A track that is muted by automation
+- [x] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
 
 # Movement and control — the `feat/modulation` branch
 
@@ -464,7 +463,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [ ] Online: a full disk
 - [x] The sound card that is unplugged
 - [x] The thread sanitizer, on the stress test, the sampler and the bugs: nothing found
-- [~] Review of the Arrangement, the Sequencer and the Mixer (taken by `feat/sound-tools`)
+- [x] Review of the Arrangement, the Sequencer and the Mixer
 
 # Notes that play themselves — the `feat/note-effects` branch
 
