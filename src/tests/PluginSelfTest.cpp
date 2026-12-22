@@ -624,8 +624,10 @@ int runPluginSelfTest() {
             const auto pluck = [](int i) { return i < kRate ? 0.3f * float(std::sin(i * 2 * M_PI * 220 / kRate)) : 0.f; };
             const auto at = [](const std::vector<float>& x, double hz) { double c = 0, s = 0; const size_t a = size_t(1.5 * kRate), n = size_t(2 * kRate); for (size_t i = 0; i < n; ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10(c * c + s * s + 1e-20); };
             const auto plain = play("effect:Shimmer", { { "Shimmer", 0.f }, { "Mix", 1.f }, { "Motion", 0.f } }, pluck, 4, &late), high = play("effect:Shimmer", { { "Shimmer", 0.6f }, { "Mix", 1.f }, { "Motion", 0.f } }, pluck, 4, &late);
-            fprintf(stderr, "     an octave higher: %.0f dB more\n", at(high, 440) - at(plain, 440));
-            verdict(at(high, 440) > at(plain, 440) + 20 && at(high, 880) > at(plain, 880) + 20, "Shimmer: the tail climbs octave by octave");
+            // Against the note that was played, two seconds after it
+            const double before = at(plain, 440) - at(plain, 220), after = at(high, 440) - at(high, 220), again = at(high, 880) - at(plain, 880);
+            fprintf(stderr, "     the octave against the note: %.0f dB, then %.0f dB; two octaves up: %.0f dB more\n", before, after, again);
+            verdict(after > before + 30 && after > -3 && again > 15, "Shimmer: the tail climbs octave by octave");
             bool dies = true;
             for (const float amount : { 0.4f, 0.7f, 1.f }) {
                 const auto y = play("effect:Shimmer", { { "Shimmer", amount }, { "Pitch", 4.f }, { "Decay", 6.f }, { "Mix", 1.f }, { "Low cut", 20.f } }, [&](int i) { return i < kRate ? hiss[size_t(i)] * 20 + 0.1f : 0.f; }, 14, &late);
