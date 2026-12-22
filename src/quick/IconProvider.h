@@ -1,5 +1,5 @@
 #pragma once
-// image://icons/<name>/<rrggbb>  — the in-house vector icons, in any colour
+// image://icons/<name>/<rrggbb>[/fine]  — the in-house vector icons, in any colour
 #include "ui/Icons.h"
 
 #include <QQuickImageProvider>
@@ -16,7 +16,7 @@ public:
         const QColor color(c.startsWith('#') ? c : QStringLiteral("#") + c);
         const int px = std::max(16, std::max(requested.width(), requested.height()));
         Icons::Id icon;
-        QImage img = Icons::fromName(name, &icon) ? Icons::render(icon, color, px) : QImage(px, px, QImage::Format_ARGB32_Premultiplied);
+        QImage img = Icons::fromName(name, &icon) ? Icons::render(icon, color, px, id.section('/', 2, 2) == QLatin1String("fine")) : QImage(px, px, QImage::Format_ARGB32_Premultiplied);
         if (!Icons::fromName(name, &icon)) img.fill(Qt::transparent);
         if (size) *size = img.size();
         return img;

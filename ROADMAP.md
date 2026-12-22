@@ -338,7 +338,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The mascot: icon, start-up screen, launcher, installer, documentation
 - [x] Glass style, in the spirit of macOS 26
-- [x] Analog style: icons with materials and a light, buttons in relief
+- [x] Analog style: buttons in relief, engraved signs, machines that look like machines
+- [x] Thin icons for instruments and effects, one for each
 
 ## Chapter 6 — Hands on the song
 

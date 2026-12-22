@@ -15,13 +15,12 @@ Rectangle {
     color: selected ? Theme.selection : hover.hovered ? Theme.hover : "transparent"
     HoverHandler { id: hover; cursorShape: area.drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
 
-    Rectangle {
+    PluginIcon {
         id: badge
-        x: 6
+        x: 7
         anchors.verticalCenter: parent.verticalCenter
-        width: 20; height: 20; radius: 4
-        color: row.plugin.color
-        Icon { anchors.centerIn: parent; name: row.plugin.icon; size: 14; color: "#ffffff" }
+        name: row.plugin.icon
+        tint: row.plugin.color
     }
     Text {
         id: label

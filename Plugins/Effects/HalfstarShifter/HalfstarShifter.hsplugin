@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "phaser",
+    "Icon": "shift",
     "Bundle": "Halfstar Shifter.vst3",
     "MenuGroup": "Space",
     "Provides": [

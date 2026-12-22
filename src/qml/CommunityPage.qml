@@ -40,11 +40,7 @@ ColumnLayout {
             color: Theme.panelAlt
             border.width: 1
             border.color: Theme.border
-            Rectangle {
-                x: 12; y: 12; width: 38; height: 38; radius: 6
-                color: modelData.color
-                Icon { anchors.centerIn: parent; name: modelData.icon; size: 22; color: "#ffffff" }
-            }
+            PluginIcon { x: 16; y: 16; size: 30; name: modelData.icon; tint: modelData.color }
             ColumnLayout {
                 id: col
                 anchors.left: parent.left; anchors.leftMargin: 62

@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "piano",
+    "Icon": "drawbars",
     "Color": "#b0703c",
     "Bundle": "Halfstar Organ.vst3",
     "DefaultPreset": "Warm drawbars",

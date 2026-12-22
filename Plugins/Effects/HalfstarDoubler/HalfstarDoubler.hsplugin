@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "people",
+    "Icon": "double",
     "Bundle": "Halfstar Doubler.vst3",
     "MenuGroup": "Space",
     "Graph": { "Kind": "echoes" },

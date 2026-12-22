@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "pump",
+    "Icon": "drum",
     "Bundle": "Halfstar Drum Bus.vst3",
     "MenuGroup": "Dynamics",
     "Graph": { "Kind": "reduction" },
