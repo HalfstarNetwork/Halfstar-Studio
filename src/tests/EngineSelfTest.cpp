@@ -1897,6 +1897,7 @@ int runEngineSelfTest() {
         const Stereo joint = b.play(6 * 96000);
         float least = 1, most = 0;
         for (size_t i = 9600; i < 4 * 96000 - 9600; ++i) { least = std::min(least, joint[i]); most = std::max(most, joint[i]); }
+        if (least <= 0.08f || most >= 0.23f) fprintf(stderr, "     between %.3f and %.3f\n", double(least), double(most));
         b.check(least > 0.08f && most < 0.23f, "without a hole or a bump at the joints");
         const int three = takes::place(p, track, { third, 2 * TICKS_PER_BAR, 3.0 * TICKS_PER_BAR, 0, 0, 0 });
         const auto all = takes::passage(p, three);

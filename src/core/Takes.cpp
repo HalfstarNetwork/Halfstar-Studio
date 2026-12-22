@@ -44,12 +44,13 @@ static std::vector<SungTake> apiece(const Clip& c) {
 }
 
 // Puts a recording where it was made. What was there gives its place, and both have the takes of the
-// two of them. melts: the joints
-static int lay(Project& p, Clip c, bool melts) {
+// two of them. melts: the joints. sound: how long the file is, in ticks
+static int lay(Project& p, Clip c, bool melts, int sound) {
     constexpr size_t MOST = 64;
     const int track = c.track, from = c.start, to = c.start + c.length;
     const auto heard = [&](const Clip& o) { return o.track == track && o.type == ClipType::Audio && !o.muted; };
     clips::Ids around;
+    std::map<int, int> lengths { { c.id, sound } };     // at least: what each of them can give to its joints
     for (const Clip& o : p.clips) {
         if (!heard(o) || o.start >= to || o.start + o.length <= from) continue;
         around.insert(o.id);
@@ -95,8 +96,14 @@ static int lay(Project& p, Clip c, bool melts) {
         clips::Ids gone;
         for (int id : clips::Ids(around)) {
             if (const Clip* o = p.clip(id); o->start >= to || o->start + o->length <= from) continue;
+            const int most = p.clip(id)->offset + p.clip(id)->length;
+            lengths[id] = most;
             if (p.clip(id)->start < from) id = clips::split(p, id, from);
-            if (const Clip* o = p.clip(id); o && o->start + o->length > to) around.insert(clips::split(p, id, to));
+            if (const Clip* o = p.clip(id); o && o->start + o->length > to) {
+                const int after = clips::split(p, id, to);
+                around.insert(after);
+                lengths[after] = most;
+            }
             if (id) gone.insert(id);
         }
         if (!gone.empty()) clips::remove(p, gone);
@@ -105,7 +112,7 @@ static int lay(Project& p, Clip c, bool melts) {
     p.clips.push_back(std::move(c));
     around.insert(id);
     ++p.structureVersion;
-    if (melts && around.size() > 1) cuts::crossfade(p, around, {});
+    if (melts && around.size() > 1) cuts::crossfade(p, around, lengths);
     return id;
 }
 
@@ -116,7 +123,7 @@ int punch(Project& p, int track, const Recording& r) {
     c.offset = from - r.start;
     c.start = from;
     c.length = to - from;
-    return lay(p, std::move(c), false);
+    return lay(p, std::move(c), false, int(r.length));
 }
 
 int place(Project& p, int track, const Recording& r) {
@@ -137,7 +144,7 @@ int place(Project& p, int track, const Recording& r) {
         const bool entire = all >= (c.takes - 0.25) * section;
         choose(c, entire || c.takes == 1 ? c.takes - 1 : c.takes - 2);
     }
-    return lay(p, std::move(c), true);
+    return lay(p, std::move(c), true, int(r.length));
 }
 
 void choose(Clip& c, int take) {
