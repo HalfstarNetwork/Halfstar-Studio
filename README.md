@@ -56,6 +56,8 @@ Every panel is a tab of the same window, can be closed and brought back from the
 
 **Drum pads** (core): sixteen sounds on one track with their own settings and choke groups, kits from every sound pack, one row per pad in the Sequencer, playable with a pad controller.
 
+**SoundFont** (core): plays SoundFont (`.sf2`, `.sf3`) and SFZ files, with their key and velocity zones, loops, envelopes, filters, round robins and articulations.
+
 **Loops**: the tempo and the key of a sound are heard in the sound itself; tune it to the project, reverse it, or slice it to a sampler track.
 
 **Built-in plugins** (`Plugins/`, all enabled by default — *Tools › Plugins*):

@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- SoundFont instrument: plays .sf2, .sf3 and .sfz files. Drop one on a track or find it in the Browser, choose the instrument in its list; key and velocity zones, loops, envelopes, filters, sounds that take turns, articulations
 - Time signatures: 3/4, 6/8, 5/4, 7/8 and others, next to the tempo. The editors, the metronome, the count-in, the grooves, Songwriter, the Score and the plugins count with them
 - Rooms: a convolution reverb. Thirteen places (vocal booth, bedroom, studio, club, concert hall, church, plate, spring, reversed, gated…) whose size, walls and distance can be changed; it steps back while the sound plays (Duck); eleven presets; its graph shows how the sound dies
 - Plugin Kit: convolution without latency, a graph for reverbs, and `ctx.offline` for exports
@@ -76,6 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- After the sample rate was changed in the settings, instruments that were already loaded played out of tune
 - OGG files, which the Browser shows, could not be played
 - Frozen tracks and 32-bit WAV files louder than 0 dB were cut off: they keep their peaks
 - A recording, an export or a frozen track that does not fit on the disk is reported, instead of leaving a damaged file
