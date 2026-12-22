@@ -235,6 +235,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Organ: drawbars, wheels, percussion, key click; made for the Rotary
 - [x] Keys: electric pianos with tines, reeds and strings, heard by their pickups
 
+## Chapter 17 — Better, or only louder? (taken by `feat/mixing-tools`)
+
+- [ ] An effect at the same loudness as without it: a button on each effect, so that what is louder does not win
+- [ ] The whole chain of a track against the bare sound, at the same loudness
+
 ## Later
 
 
