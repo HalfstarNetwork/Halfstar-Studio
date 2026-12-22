@@ -489,6 +489,13 @@ the clip stay as they were written.
 
 - [x] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
 
-## Chapter 6 — Tracks to keep (taken by `feat/layers`)
+## Chapter 6 — Tracks to keep
 
-- [ ] Save a track with its instrument, its effects and its note effects, and add it to any project
+- [x] Save a track with its instrument, its effects and its note effects, and add it to any project
+
+## Chapter 7 — Recordings cut and joined (taken by `feat/audio-cuts`)
+
+- [ ] A recording that is cut in two sounds as if it was not: no hole at the cut
+- [ ] Remove the silences of a recording: one clip per phrase
+- [ ] Crossfade clips that touch or overlap
+- [ ] Join clips into one: recordings, and notes

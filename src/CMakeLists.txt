@@ -45,6 +45,7 @@ set(HALFSTAR_SOURCES
     core/Groups.cpp
     core/Layers.cpp
     core/Mixes.cpp
+    core/TrackFiles.cpp
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp
