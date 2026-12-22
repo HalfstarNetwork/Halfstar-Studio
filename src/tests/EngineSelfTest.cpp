@@ -697,6 +697,26 @@ int runEngineSelfTest() {
         b.check(level(b.listen(96000), 90000, 96000) > 0.24f, "a muted automation clip does nothing");
         b.app.engine().stop();
     }
+    // Staccato: half of the note is heard; an accent is louder
+    {
+        const auto heard = [&](int marks) {
+            Project& p = b.fresh();
+            const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hold")).id;
+            Track& t = *p.track(id);
+            t.params = defaultValues(instrumentParams(InstrumentType::Sampler));
+            t.params[SamplerP::OneShot] = 0;    // as long as the note
+            t.samplePath = flat;
+            Note n;
+            n.length = TICKS_PER_BAR / 2;       // a second
+            n.velocity = 0.5f;
+            n.marks = marks;
+            p.pattern(p.addNoteClip(id, 0, TICKS_PER_BAR, TICKS_PER_BAR).patternId)->notes = { n };
+            const Stereo x = b.play(48000);
+            return std::array { level(x, 12000, 20000), level(x, 40000, 46000) };
+        };
+        const auto plain = heard(0), shorter = heard(Note::Staccato), louder = heard(Note::Accent);
+        b.check(plain[1] > 0.01f && std::abs(shorter[0] - plain[0]) < 1e-4f && shorter[1] < plain[1] * 0.02f && louder[0] > plain[0] * 1.1f && louder[1] > 0.01f, "staccato is short, an accent is louder");
+    }
     // The sound given to an effect: heard, changed while the effect is there, and taken away
     {
         const auto echo = [](int late) { return [late](int i) { return i == 0 ? 0.5f : i == late ? 0.45f : 0.f; }; };
