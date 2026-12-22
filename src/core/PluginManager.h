@@ -47,6 +47,11 @@ public:
     static QString appPluginsDir();
     static QString userPluginsDir();
 
+    // Endings of the folders of plugins that were replaced or removed while they were running
+    static constexpr const char* kReplaced = ".replaced";
+    static constexpr const char* kRemoved = ".removed";
+    static void tidy(const QString& pluginsDir);    // at start: nothing is in use yet
+
     void scan();
     const QList<PluginDescriptor>& plugins() const { return m_plugins; }
     const PluginDescriptor* find(const QString& name) const;

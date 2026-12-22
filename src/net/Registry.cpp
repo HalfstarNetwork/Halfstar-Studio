@@ -148,7 +148,7 @@ bool Registry::installArchive(const RegistryEntry& e, const QString& zip, const 
         static const QStringList programs = { "exe", "dll", "vst3", "so", "dylib", "bat", "cmd", "ps1", "msi", "sh", "com", "scr", "js", "vbs", "lnk", "qml", "mjs" };
         while (it.hasNext()) if (programs.contains(QFileInfo(it.next()).suffix().toLower())) return fail(QStringLiteral("This pack holds a program, which packs may not."));
     }
-    const QString target = folderOf(pluginsDir, e.id), old = target + QStringLiteral(".old");
+    const QString target = folderOf(pluginsDir, e.id), old = target + QLatin1String(PluginManager::kReplaced);
     QDir(old).removeRecursively();
     const bool existed = QFileInfo::exists(target);
     if (existed && !QDir().rename(target, old)) return fail(QStringLiteral("The version already installed is in use. Restart Halfstar Studio and try again."));
@@ -200,8 +200,13 @@ void Registry::install(const QString& id, Done done) {
 bool Registry::uninstall(const QString& id, QString* error) {
     const QString dir = folderOf(PluginManager::userPluginsDir(), id);
     if (id.isEmpty() || installedVersion(id).isEmpty()) return false;
-    const bool ok = QDir(dir).removeRecursively();
-    if (!ok && error) *error = QStringLiteral("Some files are in use. Restart Halfstar Studio and try again.");
+    // Set aside first: Windows keeps the files of a plugin that is running, and what is left of it
+    // must neither be loaded nor look installed. It is deleted when Halfstar Studio starts again
+    const QString removed = dir + QLatin1String(PluginManager::kRemoved);
+    QDir(removed).removeRecursively();
+    const bool ok = QDir().rename(dir, removed);
+    if (ok) QDir(removed).removeRecursively();
+    else if (error) *error = QStringLiteral("Some files are in use. Restart Halfstar Studio and try again.");
     emit changed();
     return ok;
 }
