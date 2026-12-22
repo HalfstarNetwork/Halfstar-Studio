@@ -8,7 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The launcher updates itself, with the version of the application it installs
 - Halfstar Granular: an instrument that turns any sound into a cloud of grains. Freeze a voice into a pad, go through a loop at any speed without changing its pitch, scatter, shimmer; eight presets, and a choir of its own until a sound is dropped on it
 - Plugin Kit: instruments can be given a sound, shown above their knobs
-- Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement
 - Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement. Right-click a clip or a scene to launch it with a pad of a MIDI controller
 - The whole song is exported as MIDI, and MIDI songs bring their time signature and changes of tempo
 - SoundFont instrument: plays .sf2, .sf3 and .sfz files. Drop one on a track or find it in the Browser, choose the instrument in its list; key and velocity zones, loops, envelopes, filters, sounds that take turns, articulations
@@ -88,6 +87,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
+- VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again
+- VST3 plugins in mono heard nothing; plugins are told the place in the song in samples too
+- VST3 plugins: the copy of a track, and a track or an effect that comes back with an undo, have the plugin as it was, not as it was at the last save
+- When the song looped, notes held until its end could ring over the next pass, for ever at some tempos (120 BPM at 48 kHz)
+- A note that swings ends on time
+- Live: a clip launched without a grid could lose its first note
+- A sound listened to in the Browser during an export was in the file, and the transport could cut the export
+- The microphone works again after the audio settings are changed while recording is armed, and is closed when a take ends disarmed
+- Saving no longer stops the song while the sounds are copied
+- Deleting a group keeps its tracks in the group around it
+- Renaming a project to the name of another one in the same folder opened that one; only changing capitals was refused on Windows; names that Windows does not accept are changed
+- Duplicating a project that lies among other files copied all of them
+- Restoring a version asks what to do with unsaved changes
+- Settings: no scroll bar over the list of pages
 - After the sample rate was changed in the settings, instruments that were already loaded played out of tune
 - OGG files, which the Browser shows, could not be played
 - Frozen tracks and 32-bit WAV files louder than 0 dB were cut off: they keep their peaks
