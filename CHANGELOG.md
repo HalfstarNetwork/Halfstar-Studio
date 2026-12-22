@@ -150,6 +150,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- On Windows, listening to a template before choosing it closed the application
 - A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent
 - The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded
 - Mixer: a send that was just added or removed is shown at once
