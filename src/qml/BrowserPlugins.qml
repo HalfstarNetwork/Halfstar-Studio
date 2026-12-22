@@ -131,7 +131,7 @@ ColumnLayout {
         HIconButton { iconName: "community"; tip: "Community\nMore packs and plugins, made by other people"; onClicked: Studio.communityRequested() }
         HIconButton {
             iconName: "folder"
-            tip: "Your VST3 plugins\nScan again, or add a folder"
+            tip: "Your plugins (VST3, VST2)\nScan again, or add a folder"
             onClicked: folderMenu.popup()
             HMenu {
                 id: folderMenu

@@ -22,6 +22,7 @@
 #include "tests/ExchangeSelfTest.h"
 #include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
+#include "tests/Vst2SelfTest.h"
 #include "core/PluginManager.h"
 #include "net/HalfstarAccount.h"
 #include "vst/PluginHost.h"
@@ -386,6 +387,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
     //   --selftest-chords           names, voicings and rhythms of chords, the Chords tab
     if (args.contains(QStringLiteral("--selftest-chords"))) return halfstar::runChordsSelfTest() ? 1 : 0;
+    //   --selftest-vst2 [plugin]    hosting VST2 plugins: the small ones made for this, or any other
+    if (const int i = int(args.indexOf(QStringLiteral("--selftest-vst2"))); i > 0) return halfstar::runVst2SelfTest(args.mid(i + 1)) ? 1 : 0;
     //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
     if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays

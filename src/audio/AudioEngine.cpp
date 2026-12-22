@@ -236,7 +236,18 @@ void AudioEngine::play() {
         m_recordFrom = m_project.loopStart;
         m_recordTo = std::max(m_project.loopStart + m_project.meter.barTicks(), m_project.loopEnd);
         m_recordWraps = 0;
-        if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.tempoAt(m_position.load()) * m_project.meter.barTicks() / PPQ);
+        m_punchOver = false;
+        m_punching = !m_liveOn && QSettings().value("recording/punch", false).toBool();
+        if (m_punching) {
+            m_recordTo = std::max(m_project.loopStart + 1, m_project.loopEnd);
+            m_punchTracks.clear();
+            for (const auto& t : m_takings) m_punchTracks.push_back(t->track);
+            const int before = std::clamp(QSettings().value("recording/punchBars", 2).toInt(), 1, 8) * m_project.meter.barTicks();
+            m_position = m_recordStartTick = std::max(0, m_recordFrom - before);
+        }
+        // The bars heard before the section are a count-in
+        const bool lead = m_punching && m_recordStartTick < m_recordFrom;
+        if (!lead && QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.tempoAt(m_position.load()) * m_project.meter.barTicks() / PPQ);
         else m_recording = true;
     }
     m_loudness.reset();
@@ -255,6 +266,7 @@ void AudioEngine::stop() {
         allNotesOff();
         automation::release(m_project);
         endLive();
+        if (m_punching && wasPlaying) m_position = double(m_recordFrom);    // to hear it at once
         // Second stop: back to the start of the loop section (or the song)
         if (!wasPlaying) m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
     }
@@ -262,6 +274,7 @@ void AudioEngine::stop() {
         finishRecording();
         if (!m_recordArmed) { setTakings({}); closeCapture(); }     // it was turned off meanwhile
     }
+    { auto g = m_project.lock(); m_punching = false; m_punchOver = false; }
     emit transportChanged();
 }
 
@@ -397,7 +410,8 @@ int AudioEngine::finishTaking(Taking& taking, const QString& name) {
     auto g = m_project.lock();
     const Track* t = m_project.track(taking.track);
     if (!t || t->kind != TrackKind::Audio) taking.track = m_project.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Vocals")).id;
-    return takes::place(m_project, taking.track, { path, int(startTick), map.after(startTick, double(L.size()) / m_sr) - startTick, m_recordFrom, m_recordTo, m_recordWraps.load() });
+    const takes::Recording made { path, int(startTick), map.after(startTick, double(L.size()) / m_sr) - startTick, m_recordFrom, m_recordTo, m_recordWraps.load() };
+    return m_punching ? takes::punch(m_project, taking.track, made) : takes::place(m_project, taking.track, made);
 }
 
 // ---------------------------------------------------------------------------
@@ -1051,7 +1065,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     const bool running = m_playing && !countIn;
     if (running) {
         // The loop section is at least a bar long: no runaway looping
-        const bool loop = m_exporting ? m_exportingLoop : m_project.looping && !m_liveOn;
+        const bool loop = m_exporting ? m_exportingLoop : m_project.looping && !m_liveOn && !m_punching;
         const double start = double(m_project.loopStart);
         const double end = std::max(start + m_project.meter.barTicks(), double(m_project.loopEnd));
         if (loop && (t0 >= end || t0 < start)) {
@@ -1113,6 +1127,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
             renderAudioClips(t0, 0, n, tps);
             renderFrozen(t0, 0, n, tps, true);
             m_position = t1;
+            // A beat more than the section: the microphone is late
+            if (m_punching && t1 >= m_recordTo + m_project.meter.beatTicks()) m_punchOver = true;
         }
     }
 
@@ -1329,7 +1345,19 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
 
 void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     if (n <= 0) return;
-    for (const Clip& c : m_project.clips) if (c.type == ClipType::Audio && isPlayed(c)) renderAudioClip(c, t0, at, n, tps);
+    for (const Clip& c : m_project.clips) {
+        if (c.type != ClipType::Audio || !isPlayed(c)) continue;
+        const int end = c.start + c.length;
+        if (!m_punching || c.start >= m_recordTo || end <= m_recordFrom || std::find(m_punchTracks.begin(), m_punchTracks.end(), c.track) == m_punchTracks.end()) {
+            renderAudioClip(c, t0, at, n, tps);
+            continue;
+        }
+        // The part that is being sung again is not heard
+        Clip part = c;
+        part.fadeIn = part.fadeOut = 0;
+        if (c.start < m_recordFrom) { part.length = m_recordFrom - c.start; renderAudioClip(part, t0, at, n, tps); }
+        if (end > m_recordTo) { part.start = m_recordTo; part.offset = c.offset + m_recordTo - c.start; part.length = end - m_recordTo; renderAudioClip(part, t0, at, n, tps); }
+    }
 }
 
 void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, double tps) {

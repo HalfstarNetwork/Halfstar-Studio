@@ -599,6 +599,42 @@ int runPluginSelfTest() {
             fprintf(stderr, "     whistle %.1f dB, noise alone %.2f dB\n", level(after, 1, 3) - level(before, 1, 3), level(calm, 1, 3) - level(was, 1, 3));
             verdict(level(after, 1, 3) - level(before, 1, 3) < -7 && std::abs(level(calm, 1, 3) - level(was, 1, 3)) < 0.5, "Smooth: what stands out is lowered, an even sound is left alone");
         } else verdict(false, "Smooth is there");
+        // Echoes on time, that do not explode; a tail that climbs and still dies
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Echo"))) {
+            int late = 0;
+            const auto clap = [](int i) { return i == 0 ? 0.5f : 0.f; };
+            const auto x = play("effect:Echo", { { "Left", 5.f }, { "Machine", 2.f }, { "Low cut", 20.f }, { "High cut", 20000.f }, { "Mix", 1.f } }, clap, 1.5, &late);
+            bool there = !x.empty();
+            for (int k = 1; there && k <= 3; ++k) {        // an eighth at 120: a quarter of a second
+                const int at = int(kRate / 4) * k;
+                int best = 0;
+                for (int i = at - 2000; i < at + 2000; ++i) if (std::abs(x[size_t(i)]) > std::abs(x[size_t(best)]) || best == 0) best = i;
+                there = std::abs(best - at) <= 2 && std::abs(x[size_t(best)]) > 0.05f && level(x, (at - 4000) / double(kRate), (at - 2500) / double(kRate)) < level(x, (at - 100) / double(kRate), (at + 1400) / double(kRate)) - 20;
+            }
+            verdict(there, "Echo: each echo on its beat");
+            bool calm = true;
+            for (const float machine : { 0.f, 1.f, 2.f }) {
+                const auto y = play("effect:Echo", { { "Left", 2.f }, { "Feedback", 1.1f }, { "Machine", machine }, { "Age", 1.f }, { "Cloud", 1.f } }, [](int i) { return i < kRate ? 0.5f * float(std::sin(i * 0.03)) : 0.f; }, 12, &late);
+                for (const float v : y) calm &= std::isfinite(v) && std::abs(v) < 2.5f;
+            }
+            verdict(calm, "Echo: more than 100 % of feedback stays under control");
+        } else verdict(false, "Echo is there");
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Shimmer"))) {
+            int late = 0;
+            const auto pluck = [](int i) { return i < kRate ? 0.3f * float(std::sin(i * 2 * M_PI * 220 / kRate)) : 0.f; };
+            const auto at = [](const std::vector<float>& x, double hz) { double c = 0, s = 0; const size_t a = size_t(1.5 * kRate), n = size_t(2 * kRate); for (size_t i = 0; i < n; ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10(c * c + s * s + 1e-20); };
+            const auto plain = play("effect:Shimmer", { { "Shimmer", 0.f }, { "Mix", 1.f }, { "Motion", 0.f } }, pluck, 4, &late), high = play("effect:Shimmer", { { "Shimmer", 0.6f }, { "Mix", 1.f }, { "Motion", 0.f } }, pluck, 4, &late);
+            // Against the note that was played, two seconds after it
+            const double before = at(plain, 440) - at(plain, 220), after = at(high, 440) - at(high, 220), again = at(high, 880) - at(plain, 880);
+            fprintf(stderr, "     the octave against the note: %.0f dB, then %.0f dB; two octaves up: %.0f dB more\n", before, after, again);
+            verdict(after > before + 30 && after > -3 && again > 15, "Shimmer: the tail climbs octave by octave");
+            bool dies = true;
+            for (const float amount : { 0.4f, 0.7f, 1.f }) {
+                const auto y = play("effect:Shimmer", { { "Shimmer", amount }, { "Pitch", 4.f }, { "Decay", 6.f }, { "Mix", 1.f }, { "Low cut", 20.f } }, [&](int i) { return i < kRate ? hiss[size_t(i)] * 20 + 0.1f : 0.f; }, 14, &late);
+                dies &= level(y, 12, 14) < level(y, 1, 2) - 30;
+            }
+            verdict(dies, "Shimmer: it always dies, whatever is turned");
+        } else verdict(false, "Shimmer is there");
         // Bands that move: nothing under the threshold, as far as the gain above it, and back
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Dynamic EQ"))) {
             int late = 0;

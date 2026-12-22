@@ -142,7 +142,7 @@ void PluginBrowser::setFamily(const QString& f) { if (f != m_family) { m_family 
 void PluginBrowser::setSearch(const QString& s) { if (s != m_search) { m_search = s; rebuild(); } }
 
 QString PluginBrowser::folders() const {
-    return PluginHost::available() ? PluginHost::searchPaths().join(QLatin1Char('\n')) : QStringLiteral("VST3 support is not included in this build.");
+    return PluginHost::available() ? PluginHost::searchPaths().join(QLatin1Char('\n')) : QStringLiteral("This build cannot load plugins.");
 }
 
 void PluginBrowser::ensureScanned() { if (!m_scanned) scan(); }
@@ -158,7 +158,7 @@ void PluginBrowser::scan() {
         Entry e;
         e.id = d.path + QLatin1Char('|') + d.name;
         e.name = d.name;
-        e.vendor = d.vendor;
+        e.vendor = d.format == QStringLiteral("VST3") ? d.vendor : d.vendor.isEmpty() ? d.format : d.format + QStringLiteral(" · ") + d.vendor;
         e.instrument = d.instrument;
         e.item = QStringLiteral("%1:%2|%3").arg(d.instrument ? QStringLiteral("vst3") : QStringLiteral("vst3fx"), d.path, d.name);
         e.icon = d.instrument ? QStringLiteral("piano") : QStringLiteral("plugin");
@@ -170,7 +170,7 @@ void PluginBrowser::scan() {
 }
 
 void PluginBrowser::addFolder() {
-    const QString d = QFileDialog::getExistingDirectory(nullptr, QStringLiteral("Folder with VST3 plugins"));
+    const QString d = QFileDialog::getExistingDirectory(nullptr, QStringLiteral("Folder with VST3 or VST2 plugins"));
     if (d.isEmpty()) return;
     QStringList list = QSettings().value("vst3/folders").toStringList();
     if (!list.contains(d)) list << d;

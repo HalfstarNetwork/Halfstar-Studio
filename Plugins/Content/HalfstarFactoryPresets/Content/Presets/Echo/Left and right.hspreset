@@ -1,0 +1,19 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Echo",
+    "name": "Left and right",
+    "values": {
+        "Left": 5.0,
+        "Right": 0.0,
+        "Feedback": 0.5,
+        "Cross": 1.0,
+        "Machine": 2.0,
+        "Age": 0.35,
+        "Cloud": 0.0,
+        "Low cut": 150.0,
+        "High cut": 7000.0,
+        "Duck": 0.0,
+        "Hold": 0.0,
+        "Mix": 0.3
+    }
+}

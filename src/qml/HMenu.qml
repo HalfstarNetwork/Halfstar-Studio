@@ -14,7 +14,7 @@ T.Menu {
         for (let i = 0; i < count; ++i) { const item = itemAt(i); if (item) w = Math.max(w, item.implicitWidth) }
         widest = w
     }
-    onAboutToShow: measure()
+    onAboutToShow: { measure(); Hints.putAway() }
     onCountChanged: if (visible) measure()
     font.family: Theme.fontFamily
     font.pointSize: Theme.fontSize
