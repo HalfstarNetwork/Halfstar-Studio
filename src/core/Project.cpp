@@ -263,6 +263,7 @@ void Project::pruneLinks() {
     const auto gone = [this](const QString& param) {
         const QStringList at = param.split(QLatin1Char('/'));
         if (at.size() < 3) return true;
+        if (at[0] == QLatin1String("live")) return at[1] == QLatin1String("clip") && !clip(at[2].toInt());
         if (at[0] == QLatin1String("tr")) return !track(at[1].toInt());
         if (at[0] == QLatin1String("fx")) return !effect(at[1].toInt(), at[2].toInt());
         if (at[0] == QLatin1String("lfo")) return std::none_of(lfos.begin(), lfos.end(), [&](const Lfo& l) { return l.id == at[2].toInt(); });
@@ -610,7 +611,7 @@ static void linksFromJson(Project& p, const QJsonObject& o) {
     }
     for (const auto v : o["midi"].toArray()) {
         const QJsonArray l = v.toArray();
-        p.midiLinks.push_back({ std::clamp(l[0].toInt(), 0, 15), std::clamp(l[1].toInt(), 0, 127), l[2].toString() });
+        p.midiLinks.push_back({ std::clamp(l[0].toInt(), 0, 15), std::clamp(l[1].toInt(), 0, 255), l[2].toString() });
     }
     p.pruneLinks();
 }

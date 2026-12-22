@@ -1,6 +1,7 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "LiveView.h"
 #include "core/App.h"
+#include "core/MidiLinks.h"
 #include "core/Section.h"
 #include "quick/ArrangementStyle.h"
 #include "quick/Studio.h"
@@ -27,9 +28,9 @@ LiveView::LiveView(QQuickItem* parent) : CanvasItem(parent) {
 }
 
 QStringList LiveView::gridNames() const { return { QStringLiteral("At once"), QStringLiteral("Next bar"), QStringLiteral("2 bars"), QStringLiteral("4 bars"), QStringLiteral("Next beat") }; }
-int LiveView::gridTicks() const {
+int LiveView::gridTicks(int grid) {
     const TimeSignature m = meter();
-    return m_grid == 0 ? 0 : m_grid == 1 ? m.barTicks() : m_grid == 2 ? 2 * m.barTicks() : m_grid == 3 ? 4 * m.barTicks() : m.pulseTicks();
+    return grid == 0 ? 0 : grid == 1 ? m.barTicks() : grid == 2 ? 2 * m.barTicks() : grid == 3 ? 4 * m.barTicks() : m.pulseTicks();
 }
 void LiveView::setGrid(int g) {
     if (g == m_grid) return;
@@ -74,11 +75,54 @@ void LiveView::follow() {
 
 bool LiveView::canKeep() const { return m_live || !App::get().engine().heardLive().empty(); }
 
+static void launchClip(int id, int grid) {
+    auto& a = App::get();
+    int track = 0;
+    bool frozen = false;
+    {
+        auto g = a.project().lock();
+        if (const Clip* c = a.project().clip(id)) track = c->track;
+        if (const Track* t = track ? a.project().track(track) : nullptr) frozen = !t->frozen.isEmpty();
+    }
+    if (!track) return;
+    if (frozen) { emit a.statusMessage(QStringLiteral("This track is frozen: unfreeze it to launch its clips.")); return; }
+    const auto all = a.engine().launched();
+    const auto it = all.find(track);
+    const bool on = it != all.end() && (it->second.next >= 0 ? it->second.next == id : it->second.clip == id);
+    a.engine().launch({ { track, on ? 0 : id } }, grid);
+}
+
+static void launchRow(const live::Scene& scene, int grid) {
+    auto& a = App::get();
+    std::vector<std::pair<int, int>> what;
+    {
+        auto g = a.project().lock();
+        for (const Track& t : a.project().tracks) if (t.kind != TrackKind::Bus) what.push_back({ t.id, live::clipIn(a.project(), t.id, scene) });
+    }
+    a.engine().launch(what, grid);
+}
+
+static void silence(int grid) {
+    auto& e = App::get().engine();
+    std::vector<std::pair<int, int>> what;
+    for (const auto& [track, l] : e.launched()) what.push_back({ track, 0 });
+    if (e.isLive()) e.launch(what, grid);
+}
+
+void LiveView::launchParam(const QString& param) {
+    const int grid = gridTicks(std::clamp(QSettings().value("live/grid", 1).toInt(), 0, 4)), n = param.section(QLatin1Char('/'), 2, 2).toInt();
+    if (param.startsWith(QLatin1String("live/clip/"))) launchClip(n, grid);
+    else if (param.startsWith(QLatin1String("live/stop/"))) silence(grid);
+    else {
+        std::vector<live::Scene> all;
+        { auto g = App::get().project().lock(); all = live::scenes(App::get().project()); }
+        for (const auto& s : all) if (s.start == n) { launchRow(s, grid); return; }
+    }
+}
+
 void LiveView::launchScene(int row) {
     if (row < 0 || row >= rows()) return;
-    std::vector<std::pair<int, int>> what;
-    for (int c = 0; c < columns(); ++c) what.push_back({ m_tracks[size_t(c)], clip(row, c) });
-    App::get().engine().launch(what, gridTicks());
+    launchRow(m_scenes[size_t(row)], gridTicks(m_grid));
     follow();
 }
 
@@ -87,21 +131,16 @@ void LiveView::launchCell(int row, int column) {
     auto& a = App::get();
     const int track = m_tracks[size_t(column)], id = clip(row, column);
     a.selectTrack(track);
-    bool frozen;
-    { auto g = a.project().lock(); const Track* t = a.project().track(track); frozen = t && !t->frozen.isEmpty(); }
-    if (id && frozen) { emit a.statusMessage(QStringLiteral("This track is frozen: unfreeze it to launch its clips.")); return; }
-    if (!id && !a.engine().isLive()) return;
-    const auto it = m_state.find(track);
-    const bool on = it != m_state.end() && (it->second.next >= 0 ? it->second.next == id : it->second.clip == id);
-    a.engine().launch({ { track, on ? 0 : id } }, gridTicks());
+    if (id) launchClip(id, gridTicks(m_grid));
+    else if (a.engine().isLive()) a.engine().launch({ { track, 0 } }, gridTicks(m_grid));
     follow();
 }
 
-void LiveView::stopAll() {
-    if (!m_live) return;
-    std::vector<std::pair<int, int>> what;
-    for (const auto& [track, l] : m_state) what.push_back({ track, 0 });
-    App::get().engine().launch(what, gridTicks());
+void LiveView::stopAll() { silence(gridTicks(m_grid)); }
+
+void LiveView::learn(const QString& param) {
+    MidiLinks::instance().learn(param);
+    emit App::get().statusMessage(QStringLiteral("Hit a pad or a key of your MIDI controller…"));
 }
 
 void LiveView::backToSong() { App::get().engine().leaveLive(); follow(); }
@@ -287,21 +326,33 @@ QString LiveView::canvasHint(const QPointF& pos, QRectF* part) const {
 
 void LiveView::canvasContextMenu(const QPoint& contentPos, const QPoint& globalPos) {
     const QPoint c = at(contentPos);
-    if (c.y() < 0 || c.x() < 0) return;
-    const int id = clip(c.y(), c.x());
-    if (!id) return;
+    if (c.y() < 0) return;
     auto& a = App::get();
-    bool notes;
-    { auto g = a.project().lock(); const Clip* k = a.project().clip(id); if (!k) return; notes = k->type == ClipType::Notes; }
+    const int id = c.x() >= 0 ? clip(c.y(), c.x()) : 0;
+    if (c.x() >= 0 && !id) return;
+    const QString param = id ? live::clipParam(id) : live::sceneParam(m_scenes[size_t(c.y())].start);
+    bool notes = false;
+    QString pad;
+    {
+        auto g = a.project().lock();
+        if (id) { const Clip* k = a.project().clip(id); if (!k) return; notes = k->type == ClipType::Notes; }
+        pad = MidiLinks::describe(a.project(), param);
+    }
     QMenu m;
-    m.addAction(notes ? QStringLiteral("Change its notes") : QStringLiteral("Show it in the Arrangement"), this, [this, id, c, notes] {
-        auto& a = App::get();
-        a.selectTrack(m_tracks[size_t(c.x())]);
-        a.selectClip(id);
-        if (notes) { auto g = a.project().lock(); if (const Clip* k = a.project().clip(id)) section::focus(a.project(), *k); }
-        emit a.projectChanged();
-        if (auto* s = Studio::instance()) emit s->panelRequested(notes ? QStringLiteral("pianoroll") : QStringLiteral("arrangement"));
-    });
+    if (id) {
+        m.addAction(notes ? QStringLiteral("Change its notes") : QStringLiteral("Show it in the Arrangement"), this, [this, id, c, notes] {
+            auto& a = App::get();
+            a.selectTrack(m_tracks[size_t(c.x())]);
+            a.selectClip(id);
+            if (notes) { auto g = a.project().lock(); if (const Clip* k = a.project().clip(id)) section::focus(a.project(), *k); }
+            emit a.projectChanged();
+            if (auto* s = Studio::instance()) emit s->panelRequested(notes ? QStringLiteral("pianoroll") : QStringLiteral("arrangement"));
+        });
+        m.addSeparator();
+    }
+    m.addAction(pad.isEmpty() ? QStringLiteral("Launch it with a MIDI pad…") : QStringLiteral("Launch it with another MIDI pad…"), this, [this, param] { learn(param); });
+    if (!pad.isEmpty()) m.addAction(QStringLiteral("Forget %1").arg(pad), this, [param] { MidiLinks::instance().forget(param); });
+    if (!id) m.addAction(QStringLiteral("Stop everything with a MIDI pad…"), this, [this] { learn(live::stopParam()); });
     m.exec(globalPos);
 }
 
