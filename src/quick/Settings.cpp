@@ -41,6 +41,8 @@ QString SettingsController::audioStatus() const {
                            : QStringLiteral("No audio output is running.");
 }
 
+void SettingsController::applyCores() { App::get().engine().setCoresFromSettings(); }
+
 QString SettingsController::applyAudio(const QString& device, int buffer, int rate) {
     QSettings s;
     s.setValue("audio/device", device);
