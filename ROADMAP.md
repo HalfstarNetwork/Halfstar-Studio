@@ -280,6 +280,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Finish the song: the whole song is listened to, and the master gets an EQ and a limiter set for where it goes, streaming or a club; what was done is said in plain words, and can be changed or undone
 - [x] The tone of a song you like, given to yours: as much of it as you want
 
+## Chapter 24 — Six strings (taken by `feat/mixing-tools`)
+
+- [ ] Halfstar Guitar: electric, steel, nylon and bass guitars whose strings really vibrate; the pick, the place where it hits, the pickup, the palm of the hand
+- [ ] Played like a guitar: chords that are strummed up and down, hammered and sliding notes, two guitars left and right
+- [ ] Presets and chains with the Amp: clean, crunch, funk, metal, slap, soft ballads
+
 ## Later
 
 
