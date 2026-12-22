@@ -4,6 +4,7 @@
 #include "core/App.h"
 #include "core/StepTools.h"
 #include "core/Arranging.h"
+#include "core/Bounce.h"
 #include "core/Chains.h"
 #include "core/ClipEditing.h"
 #include "core/Extensions.h"
@@ -203,7 +204,10 @@ int runStressSelfTest(int seconds, unsigned seed) {
             bool frozen;
             { auto g = a.project().lock(); const Track* t = a.project().track(track); frozen = t && !t->frozen.isEmpty(); if (a.project().songLengthTicks() > 40 * TICKS_PER_BAR || pick(6)) break; }
             QString error;
-            if (frozen) freeze::thaw(track); else freeze::track(track, nullptr, &error);
+            if (frozen) freeze::thaw(track);
+            else if (pick(3) || a.project().tracks.size() >= 24) freeze::track(track, nullptr, &error);
+            else if (pick(2)) bounce::track(track, nullptr, &error);
+            else bounce::clip(clip, nullptr, &error);
             a.engine().play();
             break;
         }

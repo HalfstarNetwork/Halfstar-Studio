@@ -3,6 +3,7 @@
 #include "EngineSelfTest.h"
 #include "core/App.h"
 #include "core/Automation.h"
+#include "core/Bounce.h"
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
 #include "core/Modulation.h"
@@ -443,6 +444,45 @@ int runEngineSelfTest() {
         b.app.engine().stop();
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
+    }
+    // A track or a clip turned into a recording sounds the same, at the same place
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        const QString hit = b.sound(QStringLiteral("hit2.wav"), 9000, [](int i) { return 0.5f * std::cos(float(i) * 0.05f) * std::exp(-float(i) / 2500.f); });
+        const int drum = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Drum")).id;
+        p.track(drum)->samplePath = hit;
+        p.track(drum)->pan = 0.3f;
+        const int clip = p.addNoteClip(drum, TICKS_PER_BAR, TICKS_PER_BAR).id;
+        const int other = p.addNoteClip(drum, 2 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        for (int i = 0; i < 4; ++i) for (const int c : { clip, other }) { Note n; n.start = i * 96; n.key = 60 + i; p.pattern(p.clip(c)->patternId)->notes.push_back(n); }
+        const int synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Pumped")).id;
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Compressor;
+        e.params = defaultValues(effectParams(e.type));
+        const size_t side = size_t(sidechainParam(e.type));
+        e.params[side] = float(p.trackIndex(drum) + 1);
+        p.track(synth)->effects.push_back(e);
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        const auto worst = [](const Stereo& x, const Stereo& y) { float w = 0; for (size_t i = 0; i < x.size(); ++i) w = std::max(w, std::abs(x[i] - y[i])); return w; };
+        const Stereo live = b.play(3 * 96000);
+        QString err;
+        int made = bounce::track(drum, nullptr, &err);
+        b.check(made && p.track(drum)->muted && p.clip(made)->start == TICKS_PER_BAR && p.track(p.clip(made)->track)->kind == TrackKind::Audio, "bounce a track: from the bar of its first sound, the original muted");
+        b.check(int(p.track(synth)->effects[0].params[side]) == p.trackIndex(p.clip(made)->track) + 1, "what listened to it listens to the recording");
+        b.check(level(live, 96000, 192000) > 0.1f && worst(live, b.play(3 * 96000)) < 1e-3f, "it sounds the same, attacks included");
+        b.app.undo();
+        b.check(!p.track(drum)->muted && !p.clip(made), "undo takes it away");
+        made = bounce::clip(clip, nullptr, &err);
+        const int second = bounce::clip(other, nullptr, &err);
+        b.check(made && second && p.clip(clip)->muted && p.clip(made)->start == TICKS_PER_BAR && p.clip(second)->start == 2 * TICKS_PER_BAR, "bounce clips");
+        b.check(p.clip(made)->track != drum && !p.track(drum)->muted, "on another track");
+        b.check(worst(live, b.play(3 * 96000)) < 2e-3f, "they sound the same, without the clips around them");
+        const size_t clips = p.clips.size();
+        const int empty = p.addNoteClip(synth, 0, TICKS_PER_BAR).id;
+        b.check(!bounce::clip(empty, nullptr, &err) && !err.isEmpty() && p.clips.size() == clips + 1, "nothing is made from silence");
     }
     // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
     {
