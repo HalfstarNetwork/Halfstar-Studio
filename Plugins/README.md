@@ -221,6 +221,12 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 **Convolution**: `dsp::Convolver` and `dsp::Impulse` (`halfstar/kit/Convolver.h`) apply an impulse response of any length without latency, and go from one to another without a click. `HalfstarRooms` computes its own in a thread, and gives them to the audio thread without ever making it wait.
 
+**A sound chosen by the user**: add a `File` to the descriptor, and the editor of the effect has a button for it (a sound can also be dropped on it). The decoded sound comes to `Processor::setSound()`, never on the audio thread. `Param` and `Choice` are the setting to change when a file is chosen. The file is saved with the project, sent to the others in a session, and looked for when it is missing. See `HalfstarRooms` and `HalfstarAmp`.
+
+```json
+"File": { "Title": "Impulse response", "Param": "Place", "Choice": "Your own", "Tip": "The sound of a place, recorded" }
+```
+
 **Exports**: `ctx.offline` is true while a song is exported. What a plugin usually leaves to another thread must then be done at once, so that the file is the same each time.
 
 **Sidechain**: set `sidechain` in the `PluginDefinition` and add an `Int` parameter whose unit is `track`: it becomes a list of the tracks, and the one that is chosen arrives in `ctx.sideL` and `ctx.sideR`.
