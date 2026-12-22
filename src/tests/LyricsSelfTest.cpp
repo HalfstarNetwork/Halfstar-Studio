@@ -1,12 +1,15 @@
 // The Lyrics plugin: syllables and rhymes, lines that keep their time, files, undo and shared projects
 #include "LyricsSelfTest.h"
 #include "LyricsController.h"
+#include "Sheet.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/PluginManager.h"
 #include "core/ProjectDoc.h"
 
+#include <QFileInfo>
 #include <QRegularExpression>
+#include <QTemporaryDir>
 #include <cstdio>
 #include <set>
 
@@ -154,6 +157,53 @@ int runLyricsSelfTest() {
         Project none;
         setText(none, QStringLiteral("words"));
         check(toLrc(none).isEmpty() && toSrt(none).isEmpty(), "nothing to write without times");
+    }
+    // The sheet: chords over the words
+    {
+        check(chordIn(QStringLiteral("C#m7/G#"), -2, true) == QStringLiteral("Bm7/Gb") && chordIn(QStringLiteral("Bb"), 2, false) == QStringLiteral("C") && chordIn(QStringLiteral("C6/9"), 2, false) == QStringLiteral("D6/9"), "chords in another key");
+        Project p;
+        p.title = QStringLiteral("Sheet");
+        p.bpm = 92;
+        p.scale = ScaleType::Major;
+        const int bar = p.meter.barTicks(), keys = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Keys")).id, lead = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Lead")).id;
+        const auto play = [&](int track, int at, int length, std::initializer_list<int> notes) {
+            Pattern* pat = p.pattern(p.noteClipAt(track, 0) ? p.noteClipAt(track, 0)->patternId : p.addNoteClip(track, 0, 6 * bar, 6 * bar).patternId);
+            for (const int k : notes) { Note n; n.start = at; n.length = length; n.key = k; pat->notes.push_back(n); }
+        };
+        const std::initializer_list<int> c { 60, 64, 67 }, g { 55, 59, 62 }, am { 57, 60, 64 }, f { 53, 57, 60 };
+        int at = 0;
+        for (const auto& chord : { c, g, am, f, c, f }) play(keys, at++ * bar, bar, chord);
+        for (int i = 0; i < 24; ++i) play(lead, i * PPQ, PPQ / 2, { 72 + i % 5 });         // a melody does not change their names
+        p.markers = { { 0, QStringLiteral("Intro") }, { 2 * bar, QStringLiteral("Verse") }, { 4 * bar, QStringLiteral("Outro") } };
+        setText(p, QStringLiteral("[Intro]\n\n[Verse]\nCity lights are burning\nNo time yet"));
+        p.lyrics[3].tick = 2 * bar;
+        SheetOptions o;
+        o.artist = QStringLiteral("Me");
+        const Sheet s = makeSheet(p, o);
+        check(s.key == QStringLiteral("C") && s.lines.size() == 5 && s.lines[0].bars == QStringLiteral("| C | G |") && s.lines[2].bars.isEmpty(), "a part without words has its chords, bar by bar");
+        check(s.lines[3].chords.size() == 2 && s.lines[3].chords[0].at == 0 && s.lines[3].chords[0].name == QStringLiteral("Am") && s.lines[3].chords[1].at == 12 && s.lines[3].chords[1].name == QStringLiteral("F") && s.lines[4].chords.empty(), "chords are over the syllable where they change, and stop with the part");
+        const QString pro = toChordPro(s);
+        check(pro.contains(QStringLiteral("{title: Sheet}\n{artist: Me}\n{key: C}\n{tempo: 92}\n")) && pro.contains(QStringLiteral("{comment: Intro  | C | G |}")) && pro.contains(QStringLiteral("{start_of_verse: Verse}\n[Am]City lights [F]are burning\nNo time yet\n{end_of_verse}")), "ChordPro");
+        check(fromChordPro(pro) == QStringLiteral("[Intro]\n\n[Verse]\nCity lights are burning\nNo time yet"), "and back to words");
+        check(fromChordPro(QStringLiteral("# note\n{soc}\n[C]Hey [G]you\n{eoc}\n{sot}\ne|--0--|\n{eot}\n")) == QStringLiteral("[Chorus]\nHey you"), "short directives, comments and tablatures");
+        o.capo = 3;
+        const Sheet low = makeSheet(p, o);
+        check(low.capo == 3 && low.key == QStringLiteral("C") && low.lines[3].chords[0].name == QStringLiteral("F#m") && low.lines[0].bars == QStringLiteral("| A | E |"), "with a capo, the chords are those of the hand");
+        SheetPages pages;
+        pages.lay(s);
+        check(pages.count() == 1, "one page");
+        QStringList many;
+        for (int i = 0; i < 90; ++i) many << (i % 9 ? QStringLiteral("some words to sing") : QStringLiteral("[Verse]"));
+        setText(p, many.join(QLatin1Char('\n')));
+        pages.lay(makeSheet(p, o));
+        check(pages.columns() == 2 && pages.count() == 1 + (90 * 18 > 2 * 700), "short lines go in two columns before another page");
+        setText(p, QString(400, QLatin1Char('x')) + QStringLiteral(" and some very long line that nobody would ever sing in one breath but that has to be written anyway without going out of the paper on its right side"));
+        pages.lay(makeSheet(p, o));
+        QTemporaryDir folder;
+        const QString pdf = folder.filePath(QStringLiteral("sheet.pdf"));
+        check(pages.count() == 1 && pages.writePdf(pdf, QStringLiteral("Sheet")) && QFileInfo(pdf).size() > 1000, "long lines are cut, and the PDF is written");
+        pages.lay(Sheet {});
+        check(pages.count() == 1, "nothing to write is an empty page");
     }
     // The tab: typing, undo, timing by hand while the song plays
     {
