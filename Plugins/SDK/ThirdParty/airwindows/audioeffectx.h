@@ -11,6 +11,15 @@
 #include <cstdlib>
 #include <cstring>
 
+// Where the dither of the left and of the right side starts. The plugins ask rand() for it when they
+// are made: with numbers that are always the same, so is an export, whatever thread makes them
+inline int halfstarDitherSeed() {
+    static thread_local bool right = false;
+    right = !right;
+    return right ? 1804289383 : 846930886;
+}
+#define rand() halfstarDitherSeed()
+
 using VstInt32 = int32_t;
 using audioMasterCallback = void*;
 enum VstPlugCategory { kPlugCategEffect = 1 };

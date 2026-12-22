@@ -503,7 +503,6 @@ int runEngineSelfTest() {
             opt.wavPath = path;
             opt.bits = 32;
             opt.tailSeconds = 0.2;
-            std::srand(1);          // some effects draw their first numbers there
             QString err;
             QFile file(path);
             return e.exportSong(opt, nullptr, &err) && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
@@ -583,7 +582,6 @@ int runEngineSelfTest() {
             QElapsedTimer clock;
             clock.start();
             QString err;
-            std::srand(1);              // some effects draw their first numbers there
             if (!e.exportSong(opt, nullptr, &err)) return QByteArray();
             seconds += double(clock.nsecsElapsed()) * 1e-9;
             QFile file(path);
