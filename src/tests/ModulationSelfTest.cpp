@@ -1,5 +1,6 @@
 // Macros, LFOs and MIDI controllers: what they do to the settings, and to the sound
 #include "ModulationSelfTest.h"
+#include "ClockFollower.h"
 #include "audio/SampleAnalysis.h"
 #include "core/App.h"
 #include "core/Automation.h"
@@ -276,6 +277,85 @@ int runModulationSelfTest() {
         { auto g = p.lock(); p.removeClip(clip); p.pruneLinks(); }
         a.notifyChanged(true);
         check(!midi.usesNote(9, 36), "without its clip, the pad plays again");
+    }
+    // The clock sent to machines, as the song gives its place: by leaps of a block
+    {
+        struct Sent { double at; ClockFollower::Message m; };
+        struct Machine {
+            ClockFollower clock;
+            std::vector<Sent> sent;
+            double now = 100, song = 0, block = 512 / 48000.0, due = 100;
+            void run(double seconds, bool playing, double bpm, double late = 0, double loopEnd = 1e9, double loopStart = 0) {
+                std::vector<ClockFollower::Message> out;
+                for (const double end = now + seconds; now < end; now += 0.001) {
+                    if (due <= now) { due += block; if (playing) { song += block * bpm * 1.6; if (song >= loopEnd) song += loopStart - loopEnd; } }
+                    out.clear();
+                    clock.advance(now, playing, song, late, bpm, 384, out);
+                    for (const auto& m : out) sent.push_back({ now, m });
+                }
+            }
+            int count(uint8_t status) const { return int(std::count_if(sent.begin(), sent.end(), [&](const Sent& s) { return s.m.status == status; })); }
+            double first(uint8_t status) const { for (const Sent& s : sent) if (s.m.status == status) return s.at; return -1; }
+            // The longest and the shortest time between two ticks since a moment
+            std::pair<double, double> gaps(double since) const {
+                double last = -1, low = 1, high = 0;
+                for (const Sent& s : sent) if (s.m.status == ClockFollower::TICK && s.at >= since) { if (last >= 0) { low = std::min(low, s.at - last); high = std::max(high, s.at - last); } last = s.at; }
+                return { low, high };
+            }
+        };
+        using F = ClockFollower;
+        Machine m;
+        m.run(1, false, 120);
+        check(m.count(F::START) == 0 && std::abs(m.count(F::TICK) - 48) <= 1, "the clock gives the tempo while the song is stopped");
+        m.sent.clear();
+        m.run(8, true, 120);
+        const auto [low, high] = m.gaps(m.first(F::START));
+        const auto begun = std::find_if(m.sent.begin(), m.sent.end(), [](const Sent& s) { return s.m.status == F::START; });
+        fprintf(stderr, "     %.4f to %.4f s between two ticks\n", low, high);
+        check(m.count(F::START) == 1 && m.count(F::POSITION) == 0 && std::abs(m.count(F::TICK) - 8 * 48) <= 2, "24 ticks per beat from the start of the song");
+        check(low > 0.0185 && high < 0.0232 && begun != m.sent.end() && std::next(begun)->m.status == F::TICK && std::next(begun)->at == begun->at, "as regular as a millisecond allows, with the first one right after the start");
+        m.sent.clear();
+        m.run(0.5, false, 120);
+        check(m.count(F::STOP) == 1 && m.sent[0].at < 108.1 + 1.01, "it stops with the song");
+        // From the middle
+        m.song = 100;       // just after a sixteenth, which is 96
+        m.run(0.2, false, 120);
+        m.sent.clear();
+        m.run(1, true, 120);
+        check(m.count(F::POSITION) == 1 && m.sent[0].m.position == 4 && m.count(F::GO_ON) == 1 && m.count(F::START) == 0, "from the middle: the place, then on");
+        m.run(0.2, false, 120);
+        m.song = 110;
+        m.run(0.2, false, 120);
+        m.sent.clear();
+        m.run(1, true, 120);
+        const double waited = m.first(F::GO_ON) - m.first(F::POSITION);
+        check(m.sent[0].m.position == 5 && waited > 0.03 && waited < 0.07, "between two sixteenths it waits for the next one");
+        // Later by what the sound takes
+        Machine l;
+        l.run(0.1, false, 120);
+        l.sent.clear();
+        const double from = l.now;
+        l.run(1, true, 120, 19.2);      // 100 ms
+        check(l.count(F::START) == 1 && std::abs(l.first(F::START) - from - 0.1) < 0.02, "the machine starts when the song is heard");
+        // Loops
+        Machine o;
+        o.run(0.1, false, 120);
+        o.sent.clear();
+        o.run(9, true, 120, 2, 384);
+        check(o.count(F::START) == 1 && o.count(F::STOP) == 0 && std::abs(o.count(F::TICK) - 9 * 48) <= 3 && o.gaps(100.2).second < 0.03, "a loop of whole bars is not a jump");
+        Machine h;
+        h.song = 200;
+        h.run(0.1, false, 120);
+        h.sent.clear();
+        h.run(3, true, 120, 2, 300, 200);
+        check(h.count(F::STOP) >= 4 && h.count(F::GO_ON) >= 4, "another one is");
+        // Tempo that changes, a song that begins with a count-in
+        Machine t;
+        t.run(0.1, false, 120);
+        t.run(4, true, 120);
+        t.sent.clear();
+        t.run(4, true, 90);
+        check(t.count(F::STOP) == 0 && std::abs(t.count(F::TICK) - 4 * 36) <= 2, "it follows the tempo");
     }
     // A VST3 plugin from elsewhere: one of ours, loaded as if the app did not know it
     {
