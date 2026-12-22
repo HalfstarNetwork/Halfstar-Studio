@@ -156,9 +156,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
-- The application rests when nothing moves: the window was drawn again all the time, even with nothing playing (about ten times less work for the processor and the graphics card, longer battery life)
+- The application rests when nothing moves: the window was drawn again all the time, even with nothing playing
 - Songs use much less of the processor: the Limiter, the Compressor, Halfstar Synth, 808 and Acoustic do the same work in about half the time, and exports are faster
-- Reduced to the taskbar, the application does nearly nothing, unless a song plays
+- Reduced to the taskbar, the application updates its meters and knobs six times less often
 - FL Studio, Live, MIDI and MusicXML files that are damaged: notes at impossible places, or a tempo that is not a number, no longer get into the project
 - Everything is drawn faster: the settings and the list of the fonts of the computer were read again for each text
 - Songs with many loops open faster: their sounds are read and stretched on all the cores
