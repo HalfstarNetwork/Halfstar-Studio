@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Beat Repeat",
+    "name": "Glitch by chance",
+    "values": {
+        "Hold": 0,
+        "Every": 1,
+        "Lasts": 1,
+        "Earlier": 0,
+        "Chance": 0.35,
+        "Slice": 3,
+        "Vary": 0.6,
+        "Backwards": 0.3,
+        "Pitch": 0,
+        "Fade away": 0,
+        "Mix": 1
+    }
+}
