@@ -1,0 +1,25 @@
+{
+    "format": "halfstar-chain",
+    "name": "Rock guitar",
+    "type": "Guitar",
+    "effects": [
+        {
+            "effect": "Amp",
+            "values": {
+                "Amp": 1,
+                "Gain": 0.75,
+                "Bass": 1,
+                "Treble": 2,
+                "Presence": 2,
+                "Speaker": 2,
+                "Microphone": 0.3
+            }
+        },
+        {
+            "effect": "Reverb",
+            "values": {
+                "Mix": 0.08
+            }
+        }
+    ]
+}

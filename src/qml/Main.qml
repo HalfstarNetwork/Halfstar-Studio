@@ -132,7 +132,7 @@ T.ApplicationWindow {
         function onProjectInfoRequested(path) { projectInfoDialog.edit(path) }
         function onDialogRequested(name) {
             if (name === "projectInfo") { projectInfoDialog.edit(""); return }
-            const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
+            const d = { "export": exportDialog, "settings": settingsDialog,
                         "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds, "mixCheck": mixCheck, "finish": finishDialog, "history": historyDialog, "account": titleBar.accountMenu }[name]
             if (d) d.open()
         }
@@ -147,7 +147,6 @@ T.ApplicationWindow {
     }
     ExportDialog { id: exportDialog }
     SettingsDialog { id: settingsDialog }
-    SponsorDialog { id: sponsorDialog }
     PluginsDialog { id: pluginsDialog }
     PluginOptionsDialog { id: pluginOptions }
     ShareDialog { id: shareDialog }

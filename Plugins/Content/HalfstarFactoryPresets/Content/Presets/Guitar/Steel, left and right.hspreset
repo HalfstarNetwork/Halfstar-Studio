@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitar",
+    "name": "Steel, left and right",
+    "values": {
+        "Guitar": 1,
+        "Pick": 0.75,
+        "Place": 0.16,
+        "Pickup": 0.45,
+        "Body": 0.35,
+        "Ring": 1,
+        "Brightness": 0.75,
+        "Palm": 0,
+        "Release": 0.12,
+        "Play": 0,
+        "Strum": 13,
+        "Way": 2,
+        "Slide": 0.05,
+        "Vibrato": 0.1,
+        "Touch": 0.8,
+        "Noises": 0.3,
+        "Double": 0.8,
+        "Tone": 12000,
+        "Volume": 0.7
+    }
+}

@@ -8,7 +8,6 @@
 #include "core/Exchange.h"
 #include "core/Section.h"
 #include "core/ProjectStore.h"
-#include "ui/SponsorDialog.h"
 #include "ui/Theme.h"
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
@@ -731,9 +730,6 @@ void Studio::showPlugins() { emit dialogRequested(QStringLiteral("plugins")); }
 void Studio::showGettingStarted() { emit dialogRequested(QStringLiteral("gettingStarted")); }
 void Studio::showAbout() { emit dialogRequested(QStringLiteral("about")); }
 void Studio::openUrl(const QString& url) { QDesktopServices::openUrl(QUrl(url)); }
-void Studio::showSponsorIfNeeded() {
-    if (SponsorDialog::shouldShow()) emit dialogRequested(QStringLiteral("sponsor"));
-}
 void Studio::setAppearance(const QString& mode) { Theme::instance().apply(mode); }
 QStringList Studio::appearances() const { return Theme::instance().modes(); }
 

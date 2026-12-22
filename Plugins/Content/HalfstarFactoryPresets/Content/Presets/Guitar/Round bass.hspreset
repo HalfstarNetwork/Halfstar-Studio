@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitar",
+    "name": "Round bass",
+    "values": {
+        "Guitar": 3,
+        "Pick": 0.2,
+        "Place": 0.2,
+        "Pickup": 0.2,
+        "Body": 0.5,
+        "Ring": 1,
+        "Brightness": 0.4,
+        "Palm": 0,
+        "Release": 0.06,
+        "Play": 1,
+        "Strum": 9,
+        "Way": 0,
+        "Slide": 0.04,
+        "Vibrato": 0.1,
+        "Touch": 0.8,
+        "Noises": 0.3,
+        "Double": 0,
+        "Tone": 4000,
+        "Volume": 0.7
+    }
+}
