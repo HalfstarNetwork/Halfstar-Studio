@@ -2,6 +2,8 @@
 #include "core/App.h"
 #include "core/Mixes.h"
 
+#include "ui/TrackActions.h"
+
 #include <QInputDialog>
 
 namespace halfstar {
@@ -58,6 +60,8 @@ void MixesController::go(int id) {
     }
     follow(QStringLiteral("Go to %1").arg(name));
 }
+
+void MixesController::rough() { roughMix(); }
 
 void MixesController::next() {
     for (int i = 0; i < m_list.size(); ++i)

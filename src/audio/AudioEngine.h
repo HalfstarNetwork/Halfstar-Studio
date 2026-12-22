@@ -181,6 +181,8 @@ public:
         int track = 0;
         std::vector<float>* trackL = nullptr;
         std::vector<float>* trackR = nullptr;
+        // How loud each track is after its fader, by its place in the mixer (0: the master). No file is written
+        std::vector<Loudness>* loudness = nullptr;
         int onlyClip = 0;           // the other clips of this track are not heard
     };
     // What audio clips of one track give together, with their gains and fades, before the effects of the track
@@ -472,6 +474,7 @@ private:
     void finishRecording();
 
     // Per-track capture during stem export (slot order)
+    std::vector<Loudness>* m_trackLoudness = nullptr;      // measured while an export runs
     std::vector<std::vector<float>>* m_stemCapture = nullptr;
     // Before the fader, when a track is being frozen
     int m_captureTrack = 0;
