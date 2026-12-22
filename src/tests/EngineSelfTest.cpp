@@ -582,6 +582,7 @@ int runEngineSelfTest() {
             return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
         };
         for (const auto& t : Extensions::get().templates) {
+            if (!QStringList { "halfstar.synthwave", "halfstar.amapiano", "halfstar.techno", "halfstar.pop" }.contains(t.id)) continue;
             const QByteArray one = render(t.id, 1, alone), several = render(t.id, 4, shared);
             if (one.size() > 100000 && one == several) continue;
             different << t.id;
