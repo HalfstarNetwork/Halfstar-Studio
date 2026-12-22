@@ -15,12 +15,13 @@ Item {
     property int decimals: 0
     property string suffix: ""
     property bool signed: false
+    property bool bare: false           // the label is only in the hint
     signal edited(real v, bool done)
     implicitWidth: 66
-    implicitHeight: 36
-    Text { text: box.label; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 2 }
+    implicitHeight: bare ? 21 : 36
+    Text { visible: !box.bare; text: box.label; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 2 }
     Rectangle {
-        y: 14
+        y: box.bare ? 0 : 14
         width: parent.width; height: 21; radius: 4
         color: area.pressed || area.containsMouse ? Theme.controlHover : Theme.control
         Text {

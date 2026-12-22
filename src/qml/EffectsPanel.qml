@@ -56,12 +56,31 @@ Rectangle {
                     }
                 }
             }
+            RowLayout {
+                spacing: 8
+                Text { text: "Timing"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim; Layout.fillWidth: true }
+                ValueBox {
+                    bare: true
+                    label: "Timing of the track"
+                    tip: "A little after the others, for a snare that drags or a bass that waits for the kick, or before them, below zero. The notes and the clips stay where they are"
+                    value: Mixer.delay
+                    from: -100; to: 100; step: 1; signed: true; suffix: " ms"
+                    onEdited: (v, done) => Mixer.setDelay(v, done)
+                }
+            }
             Repeater {
                 model: Mixer.sends
                 RowLayout {
                     spacing: 8
                     Knob { compact: true; paramId: modelData.param }      // right-click: automate it, for a word that goes to the echo
                     Text { text: "→ " + modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim; Layout.fillWidth: true; elide: Text.ElideRight }
+                    StripToggle {
+                        implicitWidth: 34
+                        text: "Pre"
+                        checked: modelData.pre
+                        tip: "Before the fader\nThe bus gets the same sound wherever the fader of the track is: turn it down to hear only the reverb. The pan is left out too; a mute still silences it"
+                        onToggled: { const bus = modelData.target, on = checked; Qt.callLater(() => Mixer.setSendBeforeFader(bus, on)) }    // the list is made again
+                    }
                     HIconButton { iconName: "trash"; tip: "Remove this send"; onClicked: Mixer.removeSend(modelData.target) }
                 }
             }
