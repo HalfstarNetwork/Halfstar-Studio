@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- A song with a plugin that freezes or crashes the application can always be opened again: that plugin is left closed the next time, its settings are kept, and you choose when to try it again
 - Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip
 - *Sound › The song follows it*, on an audio clip: the bars, the metronome and the tempo of the song go with someone who plays without a metronome, or with an old record. What was recorded together stays together, and the bars are moved by a beat, or counted twice as fast or slow, in one click
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus, or lead to it with a fill

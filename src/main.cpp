@@ -70,6 +70,7 @@
 #include "quick/WaveformItem.h"
 #include "quick/PluginEditorItem.h"
 #include "quick/SongPreview.h"
+#include "vst/PluginGuard.h"
 #include "vst/PluginScanner.h"
 #include "quick/GuideController.h"
 #include "quick/PadsController.h"
@@ -147,6 +148,7 @@ int main(int argc, char* argv[]) {
         splashClock.start();
     }
 
+    if (!headless) halfstar::guard::begin();
     halfstar::App::create();
 
     // Automation modes (tests, continuous integration)
