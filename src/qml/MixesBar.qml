@@ -46,5 +46,12 @@ Toolbar {
         tip: (bar.several ? "Another mix" : "Try another mix") + "\nKeeps the mix as it is now, and goes on in a copy: volumes, pans, sends and effects. One click goes from one to the other while the song plays. The notes and the clips are the same in all of them"
         onClicked: Mixes.add()
     }
+    HButton {
+        flat: true
+        iconName: "mixer"
+        text: "Rough mix"
+        tip: "Rough mix\nListens to every track and puts its fader where such a track usually is: the voice and the drums in front, hats and pads behind. A place to start from; undo gives your faders back"
+        onClicked: Mixes.rough()
+    }
     Item { Layout.fillWidth: true }
 }

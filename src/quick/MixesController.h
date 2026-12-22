@@ -16,6 +16,7 @@ public:
     Q_INVOKABLE void add();         // keeps this mix, and goes on in a copy
     Q_INVOKABLE void go(int id);
     Q_INVOKABLE void next();        // from one to the other, around
+    Q_INVOKABLE void rough();       // the faders where such tracks usually are (core/RoughMix.h)
     Q_INVOKABLE void rename(int id);
     Q_INVOKABLE void remove(int id);
 
