@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QStringList>
 #include <QVariantList>
+#include <utility>
+#include <vector>
 
 namespace halfstar {
 
@@ -13,6 +15,7 @@ class PluginSettings : public QObject {
     Q_PROPERTY(QString lastMoved READ lastMoved NOTIFY changed)             // in its window, and without a knob yet
     Q_PROPERTY(QStringList programs READ programs NOTIFY changed)           // the sounds it came with
     Q_PROPERTY(int program READ program WRITE setProgram NOTIFY changed)
+    Q_PROPERTY(int outputs READ outputs NOTIFY changed)                     // how many it has besides the main one
 public:
     explicit PluginSettings(QObject* parent = nullptr);
     QString prefix() const { return m_prefix; }
@@ -21,6 +24,8 @@ public:
     QString lastMoved() const { return m_lastName; }
     QStringList programs() const { return m_programs; }
     int program() const { return m_program; }
+    int outputs() const { return m_outputs; }
+    Q_INVOKABLE void showOutputs();                             // a menu: which ones have a track
     void setProgram(int index);
 
     Q_INVOKABLE QVariantList find(const QString& text) const;   // [{ id, name }]: the settings without a knob
@@ -33,10 +38,12 @@ signals:
 private:
     void rebuild();
     bool readPrograms();
+    void addOutputs(int track, const std::vector<std::pair<int, QString>>& wanted);     // output, name
+    void removeOutput(int bus, const QString& name);
     QString m_prefix, m_last, m_lastName;
     QVariantList m_knobs;
     QStringList m_programs;
-    int m_program = -1;
+    int m_program = -1, m_outputs = 0;
 };
 
 } // namespace halfstar

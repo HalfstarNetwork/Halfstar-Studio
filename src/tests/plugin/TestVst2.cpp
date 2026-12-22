@@ -79,7 +79,8 @@ void VST_FUNCTION_INTERFACE process(vst_effect_t* e, const float* const* in, flo
         const float s = p.key < 0 ? 0.f : (p.phase < 0.5 ? p.gain : -p.gain);
         if (p.key >= 0) { p.phase += 440 * std::pow(2.0, (p.key - 69) / 12.0) / p.rate; p.phase -= std::floor(p.phase); }
         out[0][i] = out[1][i] = s;
-        out[2][i] = out[3][i] = 9.f;        // other outputs are not a part of the sound
+        out[2][i] = 0.25f;                  // other outputs are not a part of the sound
+        out[3][i] = -0.125f;
     }
     p.events.clear();
 }
@@ -101,6 +102,7 @@ intptr_t VST_FUNCTION_INTERFACE control(vst_effect_t* e, int32_t opcode, int32_t
     case 0x1d: return index == 2 ? 0 : say(index == 0 ? "Soft" : "Loud");       // the last one has no name
     case VST_EFFECT_OPCODE_GET_CHUNK_DATA: p.chunk[0] = p.gain; p.chunk[1] = p.colour; *static_cast<void**>(ptr) = p.chunk; return sizeof p.chunk;
     case VST_EFFECT_OPCODE_SET_CHUNK_DATA: if (value != intptr_t(sizeof p.chunk)) return 0; std::memcpy(p.chunk, ptr, sizeof p.chunk); /* as some do, it forgets one: the gain */ p.colour = p.chunk[1]; return 1;
+    case VST_EFFECT_OPCODE_OUTPUT_GET_PROPERTIES: if (index != 2) return 0; std::strcpy(static_cast<vst_stream_properties_t*>(ptr)->name, "Ring"); return 1;
     case VST_EFFECT_OPCODE_EVENT: {
         // The number of events, a word, then their places
         const int n = *static_cast<int32_t*>(ptr);

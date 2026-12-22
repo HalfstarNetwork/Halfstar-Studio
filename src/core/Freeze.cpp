@@ -1,4 +1,5 @@
 #include "Freeze.h"
+#include "PluginOutputs.h"
 #include "App.h"
 #include "audio/Sample.h"
 #include "audio/SoundBank.h"
@@ -153,6 +154,10 @@ bool track(int id, const std::function<bool(double)>& progress, QString* error) 
         auto g = a.project().lock();
         const Track* t = a.project().track(id);
         if (!t || id == MASTER_ID || t->kind == TrackKind::Bus || !t->frozen.isEmpty()) return false;
+        if (!outputs::of(a.project(), id).empty()) {
+            if (error) *error = QStringLiteral("some of its sounds go to tracks of their own, which would be silent.");
+            return false;
+        }
         name = t->name;
     }
     key = fingerprint(a.project(), id);
