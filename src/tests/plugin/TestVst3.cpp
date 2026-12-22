@@ -88,6 +88,7 @@ public:
         const tresult r = SingleComponentEffect::initialize(context);
         if (r != kResultOk) return r;
         addEventInput(STR16("Notes"), 1);
+        addEventOutput(STR16("Played"), 1);
         addAudioOutput(STR16("Main"), SpeakerArr::kStereo);
         addAudioOutput(STR16("Ring"), SpeakerArr::kStereo, kAux, 0);
         return kResultOk;
@@ -112,6 +113,10 @@ public:
             for (int32 i = 0; i < data.inputEvents->getEventCount(); ++i) {
                 Event e {};
                 data.inputEvents->getEvent(i, e);
+                // It gives each note back, a fifth above
+                if (e.type == Event::kNoteOnEvent) e.noteOn.pitch += 7;
+                if (e.type == Event::kNoteOffEvent) e.noteOff.pitch += 7;
+                if (data.outputEvents) data.outputEvents->addEvent(e);
                 m_held += e.type == Event::kNoteOnEvent ? 1 : e.type == Event::kNoteOffEvent ? -1 : 0;
             }
         const float levels[2][2] = { { 0.5f, 0.5f }, { 0.25f, -0.125f } };

@@ -464,7 +464,7 @@ formats; no code, sound or preset of other software.
 - [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
 - [x] The sounds that a plugin came with (its programs, VST3 too) are chosen in the app, above its knobs
 - [x] The other outputs of drum machines on tracks of their own (VST3 too), tried with a VST3 instrument made for the tests
-- [ ] The notes that a plugin plays (its arpeggiator, its patterns) recorded in a clip
+- [x] The notes that a plugin plays (its arpeggiator, its patterns) written in a clip, for any instrument
 
 # Bug hunt — the `fix/bug-hunt` branch
 
