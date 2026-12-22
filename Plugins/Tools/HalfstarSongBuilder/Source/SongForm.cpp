@@ -3,6 +3,7 @@
 #include "core/Automation.h"
 #include "core/Pads.h"
 #include "core/Section.h"
+#include "core/StepTools.h"
 
 #include <QFileInfo>
 #include <algorithm>
@@ -176,6 +177,7 @@ struct Loop {
 
     // Repeats between two ticks of the song; `anchor` is where the loop starts from its beginning
     void lay(Project& p, int anchor, int begin, int end) const {
+        if (end <= begin) return;
         if (period) {
             Clip c = clips.front();
             c.id = p.newId();
@@ -222,6 +224,50 @@ static bool stopsForBreath(Part part, Breath b) {
     return b == Breath::Bar && part <= Part::Bass;
 }
 
+// The last bar before a chorus: the drum that is there for that plays faster and faster. first: the clips from
+// this one on are its own; they get notes of their own, those of the rest of the song do not change
+static void fillBar(Project& p, const Track& t, size_t first, int from, int bar) {
+    Pattern fill;
+    fill.id = p.newId();
+    fill.length = bar;
+    for (size_t i = first; i < p.clips.size(); ++i) {
+        const Clip& c = p.clips[i];
+        const Pattern* pat = c.type == ClipType::Notes ? p.pattern(c.patternId) : nullptr;
+        if (!pat) continue;
+        const int period = std::max(TICKS_PER_STEP, pat->length);
+        fill.swing = pat->swing;
+        for (Note n : pat->notes) {
+            if (n.start >= period) continue;
+            for (int at = c.start + ((n.start - c.offset) % period + period) % period; at < c.start + c.length; at += period) {
+                n.start = at - from;
+                n.key = std::clamp(n.key + c.transpose, 0, 127);
+                fill.notes.push_back(n);
+            }
+        }
+    }
+    int key = fill.notes.empty() ? 60 : fill.notes.front().key;
+    std::vector<Note> others;
+    if (pads::is(t)) {          // on drum pads, the snare fills and the others go on
+        int pad = -1;
+        for (const char* role : { "snare", "clap", "rim", "perc" }) if (pad < 0) pad = pads::padFor(t, QLatin1String(role));
+        if (pad < 0) return;
+        key = pads::keyOf(pad);
+        std::copy_if(fill.notes.begin(), fill.notes.end(), std::back_inserter(others), [key](const Note& n) { return n.key != key; });
+        std::erase_if(fill.notes, [key](const Note& n) { return n.key != key; });
+    }
+    steps::ending(fill, steps::Ending::BuildUp, key, bar, 1);
+    fill.notes.insert(fill.notes.end(), others.begin(), others.end());
+    Clip c;
+    c.id = p.newId();
+    c.track = t.id;
+    c.start = from;
+    c.length = bar;
+    c.patternId = fill.id;
+    p.clips.erase(p.clips.begin() + std::ptrdiff_t(first), p.clips.end());
+    p.clips.push_back(std::move(c));
+    p.patterns.push_back(std::move(fill));
+}
+
 int write(Project& p, const Plan& plan, const Options& o) {
     const int bar = p.meter.barTicks(), loop = section::length(p);
     const int origin = o.after ? p.songLengthTicks() : 0;
@@ -252,6 +298,14 @@ int write(Project& p, const Plan& plan, const Options& o) {
         // A breath is never most of what is there
         const int rest = o.breath == Breath::Bar && now.bars >= 2 ? bar : p.meter.pulseTicks();
         const int half = now.bars > 1 ? (now.bars + 1) / 2 * bar : 0;
+        // The drum that fills the last bar: a snare rather than something else
+        int filler = -1;
+        if (breath && o.breath == Breath::Fill && now.bars >= 2)
+            for (const Part part : { Part::Snare, Part::Drums, Part::Percussion })
+                for (size_t r = 0; r < loops.size() && filler < 0; ++r) {
+                    const Track* t = p.track(loops[r].first->track);
+                    if (loops[r].first->part == part && plan.cells[s][r] != Out && t && t->isInstrument()) filler = int(r);
+                }
         int playing = 0;
         for (size_t r = 0; r < loops.size(); ++r) {
             const int cell = plan.cells[s][r];
@@ -259,7 +313,11 @@ int write(Project& p, const Plan& plan, const Options& o) {
             playing += cell == In;
             const int begin = cell == Late ? at + half : at;
             const int stop = breath && stopsForBreath(loops[r].first->part, o.breath) ? end - rest : end;
-            if (stop > begin) loops[r].second.lay(p, at, begin, stop);
+            if (int(r) != filler) { if (stop > begin) loops[r].second.lay(p, at, begin, stop); continue; }
+            loops[r].second.lay(p, at, begin, end - bar);
+            const size_t first = p.clips.size();
+            loops[r].second.lay(p, at, end - bar, end);
+            if (const Track* t = p.track(loops[r].first->track)) fillBar(p, *t, first, end - bar, bar);
         }
         for (const Loop& l : always) l.lay(p, at, at, end);
         p.markers.push_back({ at, now.name });

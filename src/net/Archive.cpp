@@ -17,7 +17,15 @@ static size_t readAt(void* f, mz_uint64 at, void* buf, size_t n) {
 }
 static size_t writeAt(void* f, mz_uint64 at, const void* buf, size_t n) {
     auto* file = static_cast<QFile*>(f);
-    return file->seek(qint64(at)) ? size_t(std::max<qint64>(0, file->write(static_cast<const char*>(buf), qint64(n)))) : 0;
+    if (!file->seek(qint64(at))) return 0;
+    // A disk that is nearly full takes a part of it, and only says so at the next one
+    size_t done = 0;
+    while (done < n) {
+        const qint64 now = file->write(static_cast<const char*>(buf) + done, qint64(n - done));
+        if (now <= 0) break;
+        done += size_t(now);
+    }
+    return done;
 }
 
 static bool safeName(const QString& name) {
@@ -57,7 +65,9 @@ bool extract(const QString& zip, const QString& folder, qint64 maxBytes, QString
         QFile out(path);
         if (!out.open(QIODevice::WriteOnly)) return fail(out.errorString());
         // the size announced is the size written, so the limit above holds
-        if (!mz_zip_reader_extract_to_callback(&z, i, writeAt, &out, 0) || out.size() != qint64(st.m_uncomp_size)) return fail(QStringLiteral("The archive is damaged."));
+        const bool whole = mz_zip_reader_extract_to_callback(&z, i, writeAt, &out, 0);
+        if (!out.flush() || out.error() != QFileDevice::NoError) return fail(out.errorString());      // the disk is full
+        if (!whole || out.size() != qint64(st.m_uncomp_size)) return fail(QStringLiteral("The archive is damaged."));
     }
     return true;
 }
@@ -84,6 +94,7 @@ bool create(const QString& folder, const QString& root, const QString& zip, QStr
     }
     ok = ok && mz_zip_writer_finalize_archive(&z);
     mz_zip_writer_end(&z);
+    ok = ok && out.flush() && out.error() == QFileDevice::NoError;
     return ok || fail(why.isEmpty() ? QStringLiteral("The archive could not be written.") : why);
 }
 

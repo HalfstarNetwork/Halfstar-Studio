@@ -59,6 +59,8 @@ public:
         add(QStringLiteral("Chop/1/16"), QStringLiteral("Chop"), [](auto& n, const auto&) { chop(n, PPQ / 4); });
         add(QStringLiteral("Chop/1/16 triplet"), QStringLiteral("Chop"), [](auto& n, const auto&) { chop(n, PPQ / 6); });
         add(QStringLiteral("Chop/1/32"), QStringLiteral("Chop"), [](auto& n, const auto&) { chop(n, PPQ / 8); });
+        for (const auto& [name, degrees] : { std::pair("A third above", 2), { "A third below", -2 }, { "A fourth below", -3 }, { "A sixth above", 5 }, { "A sixth below", -5 } })
+            add(QStringLiteral("Add a second voice/") + QLatin1String(name), QStringLiteral("Second voice"), [degrees](auto& n, const auto& c) { addVoice(n, Key(c.scaleRoot, c.scale, true), degrees); });
         add(QStringLiteral("Transform/Add an octave above"), QStringLiteral("Add octave"), [](auto& n, const auto&) { addOctave(n, 12); });
         add(QStringLiteral("Transform/Add an octave below"), QStringLiteral("Add octave"), [](auto& n, const auto&) { addOctave(n, -12); });
         add(QStringLiteral("Transform/Turn upside down"), QStringLiteral("Turn upside down"),

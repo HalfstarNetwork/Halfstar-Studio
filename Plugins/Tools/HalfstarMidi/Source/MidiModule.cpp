@@ -94,7 +94,7 @@ static void startMidiInput() {
     };
     Extensions::get().settingsPages.push_back(page);
     QObject::connect(&midi, &MidiInput::portChanged, &App::get(), [](const QString& name) {
-        emit App::get().statusMessage(QStringLiteral("MIDI keyboard connected: %1").arg(name));
+        if (!name.isEmpty()) emit App::get().statusMessage(QStringLiteral("MIDI keyboard connected: %1").arg(name));
     });
 }
 

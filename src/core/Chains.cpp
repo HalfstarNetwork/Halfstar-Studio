@@ -1,4 +1,5 @@
 #include "Chains.h"
+#include "core/SaveFile.h"
 #include "App.h"
 #include "PluginManager.h"
 
@@ -8,7 +9,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
-#include <QSaveFile>
 
 namespace halfstar::chains {
 
@@ -106,12 +106,7 @@ bool exists(const QString& name) { const QString f = fileFor(name); return !f.is
 bool save(const QString& name, const std::vector<EffectSlot>& effects, QString* error) {
     const QString path = fileFor(name);
     if (path.isEmpty()) { if (error) *error = QStringLiteral("Give the chain a name."); return false; }
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly) || f.write(QJsonDocument(toJson(effects, name.trimmed())).toJson()) < 0 || !f.commit()) {
-        if (error) *error = f.errorString();
-        return false;
-    }
-    return true;
+    return saveFile(path, QJsonDocument(toJson(effects, name.trimmed())).toJson(), error);
 }
 
 bool remove(const Chain& c) { return !c.factory && QFile::moveToTrash(c.path); }

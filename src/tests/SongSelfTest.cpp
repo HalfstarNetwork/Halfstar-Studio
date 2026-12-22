@@ -4,10 +4,12 @@
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
+#include "core/Pads.h"
 #include "core/Section.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <random>
 #include <set>
 
 namespace halfstar {
@@ -27,7 +29,7 @@ int runSongSelfTest() {
     auto& a = App::get();
     a.engine().prepareOffline();
     Project& p = a.project();
-    constexpr int BAR = TICKS_PER_BAR;
+    constexpr int BAR = TICKS_PER_BAR, STEP = TICKS_PER_STEP;
 
     // Four bars: drums and a melody that repeat a pattern, chords written in two clips, a voice, and a filter that moves
     int kick, hat, bass, keys, lead, second, voice;
@@ -158,6 +160,66 @@ int runSongSelfTest() {
     b.start();
     check(b.more() && b.after(), "what is already arranged is not replaced by default");
 
+    // A drum fill before each chorus, on a snare then on drum pads
+    for (const bool pads : { false, true }) {
+        song({ 4, 4 });
+        int snare;
+        std::vector<Note> beat;
+        {
+            auto g = p.lock();
+            snare = p.addTrack(TrackKind::Instrument, pads ? InstrumentType::DrumPads : InstrumentType::Sampler, pads ? QStringLiteral("Kit") : QStringLiteral("Snare")).id;
+            if (pads) { p.track(snare)->padSamples = { QStringLiteral("Kick.wav"), QStringLiteral("Snare.wav") }; }
+            Pattern* pat = p.pattern(p.addNoteClip(snare, 0, 4 * BAR, 2 * BAR).patternId);
+            for (int i = 0; i < 4; ++i) { Note n; n.start = PPQ + i * 2 * PPQ; n.key = pads ? pads::keyOf(1) : 60; pat->notes.push_back(n); }
+            if (pads) for (int i = 0; i < 8; ++i) { Note n; n.start = i * PPQ; n.key = pads::keyOf(0); pat->notes.push_back(n); }
+            beat = heardBetween(p, snare, 0, 4 * BAR);
+            Options o;
+            o.breath = Breath::Fill;
+            write(p, plan(songform::rows(p), forms()[0], false), o);
+            const auto last = heardBetween(p, snare, 31 * BAR, 32 * BAR), usual = heardBetween(p, snare, 24 * BAR, 28 * BAR), chorus = heardBetween(p, snare, 32 * BAR, 36 * BAR);
+            const auto fills = std::count_if(last.begin(), last.end(), [&](const Note& n) { return n.key == (pads ? pads::keyOf(1) : 60); });
+            const auto kicks = std::count_if(last.begin(), last.end(), [&](const Note& n) { return pads && n.key == pads::keyOf(0); });
+            check(fills == 8 && last.back().start >= BAR - STEP && kicks == (pads ? 4 : 0), pads ? "on drum pads, the snare fills and the kick goes on" : "the snare plays faster and faster before a chorus");
+            check(usual == beat && chorus == beat, "and as usual the rest of the time");
+        }
+        a.notifyChanged(true);
+    }
+
+    // Whatever is chosen on the grid: clips have a length, stay in the song and never cover each other
+    {
+        std::minstd_rand random(11);
+        const auto draw = [&random](int n) { return int((random() >> 4) % unsigned(n)); };
+        bool sound = true;
+        for (int round = 0; round < 150 && sound; ++round) {
+            song(round % 3 ? TimeSignature { 4, 4 } : TimeSignature { 7, 8 });
+            auto g = p.lock();
+            const int bar = p.meter.barTicks();
+            p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Snare"));
+            p.pattern(p.addNoteClip(p.tracks.back().id, 0, 4 * bar, bar).patternId)->notes = { Note {} };
+            p.loopStart = draw(3) * bar;
+            p.loopEnd = p.loopStart + (1 + draw(3)) * bar;
+            Plan q = plan(songform::rows(p), forms()[size_t(draw(int(forms().size())))], draw(2));
+            for (size_t s = 0; s < q.sections.size(); ++s) {
+                q.sections[s].bars = 1 + draw(9);
+                q.sections[s].breath = draw(2);
+                for (int& cell : q.cells[s]) cell = draw(3);
+            }
+            const int before = p.songLengthTicks();
+            Options o { Breath(draw(4)), draw(2) == 1 };
+            const int origin = write(p, q, o);
+            const int end = origin + q.bars() * bar;
+            sound &= origin == (o.after ? before : 0);
+            for (const Clip& c : p.clips) {
+                if (c.start < origin) continue;
+                sound &= c.length > 0 && c.offset >= 0 && c.start + c.length <= end && (c.type != ClipType::Notes || p.pattern(c.patternId));
+                for (const Clip& d : p.clips) sound &= c.id == d.id || c.track != d.track || c.type != d.type || d.start < origin || c.start >= d.start + d.length || d.start >= c.start + c.length;
+            }
+            if (!sound) fprintf(stderr, "     round %d\n", round);
+        }
+        check(sound, "whatever is chosen on the grid, the song holds together");
+        a.notifyChanged(true);
+    }
+
     // A loop in the middle of the song, that cuts its clips; three beats in a bar
     song({ 3, 4 });
     {
@@ -186,6 +248,7 @@ int runSongSelfTest() {
     check(opened == 0 && p.clips.empty(), "an empty loop section makes no song");
     failures += runFeelSelfTest();
     failures += runTransitionSelfTest();
+    failures += runVariationSelfTest();
     fprintf(stderr, failures ? "%d failed\n" : "All good\n", failures);
     return failures;
 }

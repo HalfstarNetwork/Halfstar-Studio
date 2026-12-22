@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "core/SaveFile.h"
 #include "Layers.h"
 #include "PluginOutputs.h"
 #include "NoteEffects.h"
@@ -7,7 +8,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <thread>
@@ -94,6 +94,7 @@ void Project::clear() {
     tempos.clear();
     meter = {};
     scaleRoot = 0;
+    tuning = {};
     scale = ScaleType::None;
     loopStart = 0;
     loopEnd = TICKS_PER_BAR;
@@ -814,6 +815,7 @@ QJsonObject Project::write(const QString& baseDir) const {
     }
     if (meter != TimeSignature {}) o["meter"] = meter.name();
     o["scaleRoot"] = scaleRoot;
+    if (!tuning.usual()) o["tuning"] = tuningToJson(tuning);
     o["scale"] = int(scale);
     o["loopStart"] = loopStart;
     o["loopEnd"] = loopEnd;
@@ -944,6 +946,7 @@ static void readCommon(Project& p, const QJsonObject& o) {
     p.meter = meter.size() == 2 ? TimeSignature { meter[0].toInt(), meter[1].toInt() } : TimeSignature {};
     if (!p.meter.valid()) p.meter = {};
     p.scaleRoot = o["scaleRoot"].toInt(0);
+    p.tuning = tuningFromJson(o["tuning"].toObject());
     p.scale = ScaleType(std::clamp(o["scale"].toInt(0), 0, int(ScaleType::Count) - 1));
     p.nextId = o["nextId"].toInt(1);
 }
@@ -1212,15 +1215,7 @@ bool Project::fromJsonV1(const QJsonObject& o, const QString& baseDir) {
 }
 
 bool Project::save(const QString& path, QString* err) const {
-    // Written next to the project, then put in its place at once: whatever happens meanwhile (full
-    // disk, power cut), the file is either the old version or the new one, never a part of it
-    QSaveFile f(path);
-    const QByteArray json = QJsonDocument(toJson(QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented);
-    if (!f.open(QIODevice::WriteOnly) || f.write(json) != json.size() || !f.commit()) {
-        if (err) *err = f.errorString();
-        return false;
-    }
-    return true;
+    return saveFile(path, QJsonDocument(toJson(QFileInfo(path).absolutePath())).toJson(QJsonDocument::Indented), err);
 }
 
 bool Project::load(const QString& path, QString* err) {

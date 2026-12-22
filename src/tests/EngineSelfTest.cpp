@@ -1229,6 +1229,43 @@ int runEngineSelfTest() {
         run({}, left, &error);
         for (const Finding& f : left) fprintf(stderr, "     trap: %s\n", qPrintable(f.title));
     }
+    // A key that is let go is let go, whatever happened since it was pressed
+    {
+        Project& p = b.fresh();
+        AudioEngine& e = b.app.engine();
+        const int one = p.addTrack(TrackKind::Instrument, instrumentForFeature(QStringLiteral("instrument:Synth")), QStringLiteral("One")).id;
+        const int two = p.addTrack(TrackKind::Instrument, instrumentForFeature(QStringLiteral("instrument:Synth")), QStringLiteral("Two")).id;
+        { auto g = p.lock(); for (const int id : { one, two }) p.track(id)->params = defaultValues(instrumentParams(p.track(id)->type)); }
+        b.app.notifyChanged(true);
+        e.shutdown();
+        std::vector<float> out(BLOCK * 2);
+        const auto level = [&](double seconds) {
+            float most = 0;
+            const int blocks = int(seconds * RATE / BLOCK);
+            for (int k = 0; k < blocks; ++k) { e.audioCallback(out.data(), BLOCK); if (k >= blocks - 8) for (const float v : out) most = std::max(most, std::abs(v)); }
+            return most;
+        };
+        const auto rings = [&] { return level(0.3) > 0.01f; };
+        const auto quiet = [&] { return level(6) < 1e-3f; };
+        e.liveNote(one, 60, 0.9f, true);
+        bool good = rings();
+        e.liveNote(two, 60, 0, false);          // another track was selected meanwhile
+        good &= quiet();
+        b.check(good, "a key ends on the track where it began");
+        e.liveNote(one, 62, 0.9f, true);
+        e.liveNote(one, 62, 0.9f, true);        // two keyboards on the same note
+        good = rings();
+        e.liveNote(one, 62, 0, false);
+        good &= quiet();
+        b.check(good, "a key pressed twice ends once and for all");
+        e.liveNote(one, 64, 0.9f, true);
+        good = rings();
+        e.play();
+        level(0.2);
+        e.stop();
+        e.stop();
+        b.check(good && level(0.2) < 1e-3f, "stop pressed twice: silence, at once");
+    }
     // Punch in and out: a phrase in the middle of a take is sung again
     {
         Project& p = b.fresh();
@@ -2412,6 +2449,7 @@ int runEngineSelfTest() {
         b.check(p.save(path, &err) && p.save(path, &err) && Project().load(path, &err), "a project is saved over itself");
         b.check(!p.save(b.dir.filePath(QStringLiteral("missing/Project.hstudio")), &err) && !err.isEmpty(), "a save that fails says so");
     }
+    b.failures += runTuningSelfTest();
     fprintf(stderr, b.failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     b.app.engine().shutdown();
     return b.failures;

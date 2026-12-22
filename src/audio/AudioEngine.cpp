@@ -3,6 +3,7 @@
 #include "core/Warp.h"
 #include "DrumPads.h"
 #include "SoundBankInstrument.h"
+#include "core/Pads.h"
 #include "core/PluginManager.h"
 #include "core/Takes.h"
 #include <limits>
@@ -22,6 +23,7 @@
 #include <cstring>
 
 #include "core/AudioCuts.h"
+#include "core/Arranging.h"
 #include "core/Automation.h"
 #include "core/Extensions.h"
 
@@ -304,6 +306,8 @@ void AudioEngine::stop() {
         if (m_punching && wasPlaying) m_position = double(m_recordFrom);    // to hear it at once
         // Second stop: back to the start of the loop section (or the song)
         if (!wasPlaying) m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
+        // and silence, whatever still rings: an echo that is held, a plugin that lost the end of a note
+        if (!wasPlaying) silence();
     }
     if (m_recording.exchange(false)) {
         finishRecording();
@@ -456,6 +460,17 @@ void AudioEngine::liveNote(int trackId, int key, float velocity, bool on) {
     using Clock = std::chrono::steady_clock;
     const double now = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
     std::lock_guard g(m_liveMutex);
+    const auto down = std::find(m_liveDown.begin(), m_liveDown.end(), std::pair(trackId, key));
+    if (on) {
+        // Struck again before it was let go (two keyboards, the mouse): it ends first
+        if (down != m_liveDown.end()) m_live.push_back({ trackId, key, 0.f, false });
+        else m_liveDown.push_back({ trackId, key });
+    } else if (down != m_liveDown.end()) m_liveDown.erase(down);
+    else if (const auto other = std::find_if(m_liveDown.begin(), m_liveDown.end(), [&](const auto& d) { return d.second == key; }); other != m_liveDown.end()) {
+        // Another track was selected while the key was down: it ends where it sounds
+        trackId = other->first;
+        m_liveDown.erase(other);
+    }
     m_live.push_back({ trackId, key, velocity, on });
     for (auto it = m_log.rbegin(); it != m_log.rend(); ++it)
         if (it->end < 0 && it->track == trackId && it->key == key) { it->end = now; break; }
@@ -852,6 +867,7 @@ void AudioEngine::syncRuntime() {
     for (const auto& t : m_project.tracks) if (const auto it = m_instruments.find(t.id); it != m_instruments.end()) {
         InstrumentRT& rt = *it->second;
         rt.notes.sync(t.noteEffects);
+        rt.drums = pads::is(t) || !arranging::drumRole(t).isEmpty();
         if (rt.notesFrom == t.notesFrom) continue;
         // The ends of the notes it plays for the other track will not come
         rt.notesFrom = t.notesFrom;
@@ -1257,6 +1273,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
                 if (!plays(id, *rt, e.track)) continue;
                 auto& ev = rt->events;
                 const bool same = !e.on && std::any_of(ev.begin(), ev.end(), [&](const NoteEvent& o) { return o.on && o.voiceTag == -1000 - e.key; });
+                // Struck again at once: the end of the first one does not take the second one with it
+                if (e.on) for (NoteEvent& o : ev) if (!o.on && o.voiceTag == -1000 - e.key) o.offset = 0;
                 ev.push_back({ same ? n - 1 : 0, e.on, e.key, e.vel, false, -1000 - e.key, true });
             }
         }
@@ -1370,6 +1388,9 @@ void AudioEngine::renderSub(int n, bool realtime) {
         auto& ev = rt.events;
         NoteChain::sort(ev);
         applyNoteEffects(rt, t, clock);
+        // The tuning of the song, on top of that of the note. Not for drums, nor for slices: their keys are not pitches
+        const bool sliced = t.type == InstrumentType::Sampler && t.params.size() > size_t(SamplerP::Slices) && t.params[SamplerP::Slices] >= 0.5f;
+        if (!rt.drums && !sliced && !m_project.tuning.usual()) for (NoteEvent& e : ev) if (e.on) e.tune += m_project.tuning.offset(e.key);
         float* L = rt.bufL.data();
         float* R = rt.bufR.data();
         std::fill_n(L, n, 0.f);
@@ -2096,6 +2117,12 @@ void AudioEngine::allNotesOff() {
         if (rt->plugin) rt->plugin->allNotesOff();
     }
     m_sounding.clear();
+}
+
+void AudioEngine::silence() {
+    allNotesOff();
+    for (auto& [id, rt] : m_instruments) if (rt->plugin) rt->plugin->reset();
+    for (auto& [id, rt] : m_effects) if (rt->plugin) rt->plugin->reset();
 }
 
 void AudioEngine::resetAllState() {

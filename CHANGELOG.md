@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip
 - *Sound › The song follows it*, on an audio clip: the bars, the metronome and the tempo of the song go with someone who plays without a metronome, or with an old record. What was recorded together stays together, and the bars are moved by a beat, or counted twice as fast or slow, in one click
-- Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus
+- Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus, or lead to it with a fill
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
 - Metronome (right-click its button): beep, wood or tick, its volume, clicks between the beats, only while recording, and one or two bars counted before a recording
@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Choosing a project and working on it are two different screens: no transport, menus or shortcuts of the editor behind the projects, and one button to go back to the song
 - Check the mix: what is wrong in a song, in plain words, with a button to repair each: clipping, wide bass, a voice under the music, rumble
 - Rough mix: listens to every track and puts its fader where such a track usually is, for a mix to start from
 - Make room: the mixer shows where another track covers the selected one, and has it step back there while this one plays
@@ -132,6 +133,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- Chords under a melody (Chords tab): hum a tune on an audio track, or write one, and get chords that hold its notes; ask again for other ones. A song without a key takes the one of the melody
+- Variation (Arrangement and Piano roll › *Tools*): a few notes of the loop section change, in the key and over the chords, and nowhere else. From a little to a lot, one version after the other, heard while you choose
+- Piano roll › *Write & edit* › *Add a second voice*: a third, a fourth or a sixth away, in the scale
+- Tunings (Piano roll › *Tuning of the song*): maqams with their quarter tones, just and old temperaments, 5 to 31 equal notes in an octave, an A of 432 or 442 Hz, and Scala files (.scl). Every instrument of Halfstar plays them, and plugins that know how to
 - Transitions (Arrangement): a rising noise or tone, a fall, an impact, or the reversed echo of a track, made to the exact length, in the key and the tempo of the song. Before one chorus, or all of them at once
 - Feel (Sequencer, or *Sound › Play my notes like it* on an audio clip): your notes take the timing and the accents of a swing, of another track or of a record, all the way or halfway, heard while you choose. A feel can be kept for other songs
 - Sequencer, *Row tools*: *Spread evenly* (3 hits in 8 steps, 5 in 16…: Euclidean rhythms) and *Fill at the end* (sixteenth notes, a roll, faster and faster, or by chance)
@@ -163,6 +168,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- What plugins add to the Arrangement and the Piano roll is in one *Tools* menu, with names instead of a row of icons that could leave the window
 - The lane under the Piano roll says the value under the mouse, and a right click puts it back
 - Welcome screen: every project and template shows a picture of its song, with its tracks, clips and notes; start from a template in one click, the ones you use come first; pin projects at the top, cards or list, search with Enter to open
 - Recordings follow the tempo when it changes afterwards
@@ -176,6 +182,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The Limiter lets nothing above its ceiling, even between two samples (true peaks): songs no longer clip on phones, on converters or once they are MP3s. It also turns the peaks down without cutting them, which sounds cleaner
+- The application froze when *Plugins* was clicked in the Browser: every installed plugin was opened, one after the other, and one that waits (for its licence, for example) stopped everything. They are now looked at in the background, by another process, and remembered; those that cannot be opened are named, with the reason
+- VST3 plugins on several tracks are only told to stop when the last one goes away
+- Notes that never ended: when a preset or Mono was changed while they sounded, when the song was started or another track selected with a key down in the Piano roll, when the Score was closed, and slides and repeated keys in plugins from elsewhere
+- An arpeggiator with Hold no longer plays for ever when a note is clicked with the song stopped, nor a MIDI keyboard that is unplugged with keys down; it plays again when it is back
+- Stop pressed twice silences everything at once: held echoes, tails, and plugins that lost the end of a note
+- With a full disk, a small project could be replaced by the beginning of itself, without a word. Projects, presets, effect chains, MIDI files, scores and lyrics are now written whole or not at all, and an autosave that fails is said
 - *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
 - Sequencer: *Fill every…* put a second hit on steps that are a little late or early
 - The application rests when nothing moves: the window was drawn again all the time, even with nothing playing

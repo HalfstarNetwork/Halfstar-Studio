@@ -70,6 +70,7 @@
 #include "quick/WaveformItem.h"
 #include "quick/PluginEditorItem.h"
 #include "quick/SongPreview.h"
+#include "vst/PluginScanner.h"
 #include "quick/GuideController.h"
 #include "quick/PadsController.h"
 #include "quick/SongPictureItem.h"
@@ -86,6 +87,7 @@
 #include <QWKQuick/qwkquickglobal.h>
 #include "ui/SplashScreen.h"
 #include <QElapsedTimer>
+#include <array>
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
@@ -110,6 +112,8 @@ int main(int argc, char* argv[]) {
     // Qt Quick: Basic style, customised in qml/ (no platform style)
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QApplication app(argc, argv);
+    // --describe-plugin <file> <answer>: says what a plugin is, in a process of its own (PluginScanner)
+    if (const QStringList a = QApplication::arguments(); a.size() == 4 && a[1] == QStringLiteral("--describe-plugin")) return halfstar::PluginScanner::describe(a[2], a[3]);
     {
         QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
         if (music.isEmpty()) music = QDir::homePath();
@@ -259,6 +263,14 @@ int main(int argc, char* argv[]) {
                 }
             check(ok, "basslines stay low and in the clip");
             ok = true;
+            {
+                std::vector<Note> line(3);
+                for (int i = 0; i < 3; ++i) { line[size_t(i)].start = i * PPQ; line[size_t(i)].key = std::array { 69, 71, 72 }[size_t(i)]; }
+                auto thirds = line, below = line;
+                songwriter::addVoice(thirds, key, 2);
+                songwriter::addVoice(below, key, -3);
+                check(thirds.size() == 6 && thirds[3].key == 72 && thirds[4].key == 74 && thirds[5].key == 76 && below[3].key == 64 && inKey(thirds) && inKey(below), "a second voice, in the key");
+            }
             for (int i = 0; i < int(songwriter::MelodyStyle::Count); ++i)
                 for (unsigned sd = 1; sd < 6; ++sd) ok &= inKey(songwriter::writeMelody(songwriter::MelodyStyle(i), spans, key, 4 * TICKS_PER_BAR, sd));
             check(ok, "melodies stay in key");

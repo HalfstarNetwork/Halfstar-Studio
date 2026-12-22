@@ -1,7 +1,7 @@
 #include "Flp.h"
+#include "core/SaveFile.h"
 
 #include <QDir>
-#include <QSaveFile>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -106,9 +106,8 @@ bool write(const QString& path, const exchange::Song& song, QStringList* notes, 
     }
     data(Playlist, playlist);
 
-    QSaveFile f(path);
     const QByteArray bytes = toBytes(file);
-    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) { if (error) *error = f.errorString(); return false; }
+    if (!saveFile(path, bytes, error)) return false;
     if (notes) {
         *notes << QStringLiteral("Every track is there twice: a recording, which is what you hear, and its notes on a channel that is turned off. To go on with an instrument of FL Studio, turn the channel on and put the instrument on it.");
         *notes << QStringLiteral("Effects of buses and of the master are not in the recordings.");

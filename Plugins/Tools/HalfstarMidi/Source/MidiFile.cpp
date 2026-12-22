@@ -1,4 +1,5 @@
 #include "MidiFile.h"
+#include "core/SaveFile.h"
 
 #include <QFile>
 #include <algorithm>
@@ -188,10 +189,7 @@ bool write(const QString& path, const std::vector<Track>& tracks, const Time& ti
         putBe(out, quint32(t.size()), 4);
         out.append(t);
     }
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) { if (error) *error = f.errorString(); return false; }
-    f.write(out);
-    return true;
+    return saveFile(path, out, error);
 }
 
 } // namespace halfstar::midi

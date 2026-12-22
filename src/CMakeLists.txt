@@ -9,6 +9,7 @@ set(HALFSTAR_SOURCES
     core/ProjectStore.cpp
     core/ProjectFiles.cpp
     core/Presets.cpp
+    core/SaveFile.cpp
     core/EffectGraph.cpp
     core/PluginManager.cpp
     core/PluginOptions.cpp
@@ -22,6 +23,7 @@ set(HALFSTAR_SOURCES
     tests/BugSelfTest.cpp
     tests/DamageSelfTest.cpp
     tests/EngineSelfTest.cpp
+    tests/TuningSelfTest.cpp
     tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
@@ -39,6 +41,7 @@ set(HALFSTAR_SOURCES
     tests/SongSelfTest.cpp
     tests/FeelSelfTest.cpp
     tests/TransitionSelfTest.cpp
+    tests/VariationSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp
@@ -77,6 +80,7 @@ set(HALFSTAR_SOURCES
     core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
+    core/Tuning.cpp
     core/Warp.cpp
     core/Beats.cpp
     core/Takes.cpp
@@ -98,6 +102,7 @@ set(HALFSTAR_SOURCES
     audio/Routing.cpp
     audio/Workers.cpp
     vst/PluginHost.cpp
+    vst/PluginScanner.cpp
     vst/Vst2Host.cpp
     vst/EditorWindow.cpp
     tests/Vst2SelfTest.cpp

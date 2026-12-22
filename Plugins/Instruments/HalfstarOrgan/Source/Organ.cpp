@@ -45,6 +45,7 @@ class Organ : public kit::InstrumentProcessor {
     std::array<Wheel, WHEELS> wheels;
     struct Hit { int wheel = -1; float level = 0; };
     std::array<Hit, 12> strikes;
+    std::array<float, 12> tuned {};         // semitones, for the wheels of each note name
     int held = 0;
     DelayLine line;
     float swirl = 0, dull = 0, dcIn = 0, dcOut = 0;
@@ -55,6 +56,16 @@ class Organ : public kit::InstrumentProcessor {
         while (w < 0) w += 12;          // there are no wheels there: the octave next to it, as in the instrument
         while (w >= WHEELS) w -= 12;
         return w;
+    }
+    // Another tuning turns the wheels of a key a little faster or slower. The drawbars share them between
+    // keys: those of a note that is held stay with it
+    void retune(int key, float tune) {
+        for (const int reach : REACH) {
+            const int name = (key + reach + 12) % 12;
+            bool taken = false;
+            for (int k = name; k < 128; k += 12) taken |= k != key && keys[size_t(k)].since >= 0;
+            if (!taken || name == key % 12) tuned[size_t(name)] = tune;
+        }
     }
     // Loudness of a drawbar: three decibels a step
     static float pulled(float v) { return v < 0.5f ? 0.f : std::pow(10.f, (v - 8) * 0.15f); }
@@ -89,6 +100,7 @@ public:
         // They were turning long before the song began
         for (int w = 0; w < WHEELS; ++w) wheels[size_t(w)] = { std::fmod(float(w) * 0.6180340f, 1.f), 0, 0 };
         strikes.fill({});
+        tuned.fill(0);
         held = 0;
         line.resize(int(m_sr * 0.004f) + 8);
         swirl = dull = dcIn = dcOut = 0;
@@ -99,6 +111,7 @@ protected:
         using namespace OrganP;
         Key& k = keys[size_t(std::clamp(e.key, 0, 127))];
         const float spread = m_p[Click] * 0.006f * m_sr;
+        retune(std::clamp(e.key, 0, 127), e.tune);
         for (int& c : k.closes) c = int(std::abs(rng.next()) * spread);
         if (!k.down) ++held;
         k.down = true;
@@ -137,7 +150,7 @@ protected:
             x.fill(0);
             for (int w = 0; w < WHEELS; ++w) {
                 Wheel& o = wheels[size_t(w)];
-                const float step = midiToHz(float(LOWEST + w)) * bent / m_sr;
+                const float step = midiToHz(float(LOWEST + w) + tuned[size_t((LOWEST + w) % 12)]) * bent / m_sr;
                 if (o.wanted <= 0 && o.level < 1e-5f) { o.level = 0; o.turns += step * float(many); o.turns -= std::floor(o.turns); continue; }
                 // Low wheels are not quite round, high ones are softer
                 const float third = w < 12 ? 0.12f : 0.f, weight = w > 60 ? 1 - float(w - 60) * 0.012f : 1.f;
@@ -152,7 +165,7 @@ protected:
             }
             for (auto& s : strikes) {
                 if (s.level < 1e-4f || s.wheel < 0) { s.level = 0; continue; }
-                const float step = midiToHz(float(LOWEST + s.wheel)) * bent / m_sr;
+                const float step = midiToHz(float(LOWEST + s.wheel) + tuned[size_t((LOWEST + s.wheel) % 12)]) * bent / m_sr;
                 float turns = wheels[size_t(s.wheel)].turns - step * float(many);
                 for (int i = 0; i < many; ++i) { x[size_t(i)] += loud * s.level * fastSine(turns); turns += step; s.level *= fall; }
             }

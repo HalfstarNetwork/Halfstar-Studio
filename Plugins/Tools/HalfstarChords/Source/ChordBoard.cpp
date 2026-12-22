@@ -1,5 +1,9 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "ChordBoard.h"
+#include "Fitting.h"
+#include "Transcriber.h"
+#include "audio/Sample.h"
+#include "core/Warp.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/NoteEdits.h"
@@ -8,6 +12,7 @@
 #include "ui/widgets/Meter.h"
 
 #include <QSettings>
+#include <QGuiApplication>
 #include <algorithm>
 #include <map>
 
@@ -266,6 +271,82 @@ void ChordBoard::clear() {
     a.notifyChanged(false);
     emit a.notesChanged(0);
     a.commit(QStringLiteral("Clear a chord"));
+}
+
+QVariantList ChordBoard::melodies() const {
+    QVariantList out;
+    auto g = App::get().project().lock();
+    const Project& p = App::get().project();
+    const int from = p.loopStart, to = from + section::length(p);
+    for (const Track& t : p.tracks) {
+        if (t.id == m_track || pads::is(t) || !arranging::drumRole(t).isEmpty()) continue;
+        const bool plays = std::any_of(p.clips.begin(), p.clips.end(), [&](const Clip& c) {
+            if (c.track != t.id || c.muted || c.start >= to || c.start + c.length <= from) return false;
+            const Pattern* pat = c.type == ClipType::Notes ? p.pattern(c.patternId) : nullptr;
+            return c.type == ClipType::Audio || (pat && !pat->notes.empty());
+        });
+        if (plays) out << QVariantMap { { "track", t.id }, { "name", t.name } };
+    }
+    return out;
+}
+
+std::vector<Note> ChordBoard::melodyOf(int track) const {
+    std::vector<Note> notes;
+    std::vector<Clip> sung;
+    int from, to;
+    double bpm;
+    {
+        auto g = App::get().project().lock();
+        const Project& p = App::get().project();
+        from = p.loopStart;
+        to = from + section::length(p);
+        bpm = p.tempoAt(from);
+        notes = arranging::songNotes(p, track);
+        for (const Clip& c : p.clips) if (c.track == track && c.type == ClipType::Audio && !c.muted && c.start < to && c.start + c.length > from) sung.push_back(c);
+    }
+    for (const Clip& c : sung) {        // a voice: its notes are heard first
+        const SamplePtr s = SampleCache::instance().get(c.audioPath);
+        if (!s) continue;
+        std::vector<float> mono(size_t(s->frames()));
+        for (size_t i = 0; i < mono.size(); ++i) mono[i] = 0.5f * (s->left[i] + s->right[i]);
+        for (const auto& h : transcriber::melody(mono, s->sampleRate)) {
+            const auto place = warp::placesOf(c, { h.start }, bpm), end = warp::placesOf(c, { h.end }, bpm);
+            if (place.empty()) continue;
+            Note n;
+            n.start = int(std::lround(place[0]));
+            n.length = std::max(1, end.empty() ? c.start + c.length - n.start : int(std::lround(end[0])) - n.start);
+            n.key = std::clamp(h.key + int(std::lround(c.pitch)), 0, 127);
+            notes.push_back(n);
+        }
+    }
+    std::erase_if(notes, [&](const Note& n) { return n.start + n.length <= from || n.start >= to; });
+    for (Note& n : notes) n.start -= from;
+    return notes;
+}
+
+void ChordBoard::under(int track) {
+    if (!m_track || track == m_track) return;
+    auto& a = App::get();
+    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+    const std::vector<Note> melody = melodyOf(track);
+    QGuiApplication::restoreOverrideCursor();
+    if (melody.empty()) { emit a.statusMessage(QStringLiteral("No melody was heard on this track. It works with one note at a time: a voice, a whistle, a lead.")); return; }
+    m_variant = track == m_melody ? m_variant + 1 : 0;
+    m_melody = track;
+    if (m_scale == ScaleType::None) {       // a song without a key takes the one of its melody
+        const Home home = homeOf(melody);
+        auto g = a.project().lock();
+        a.project().scaleRoot = m_root = home.root;
+        a.project().scale = m_scale = home.scale;
+    }
+    // One chord for each card: those that were split in two halves stay so
+    std::vector<std::pair<Slot, Chord>> what;
+    const auto whole = harmony::under(melody, m_bars, m_barTicks, m_barTicks, m_root, m_scale, Kind(m_kind), m_variant);
+    const auto halves = harmony::under(melody, m_bars * 2, m_barTicks / 2, m_barTicks, m_root, m_scale, Kind(m_kind), m_variant);
+    for (const Slot& s : m_slots) what.push_back({ s, s.length < m_barTicks ? halves[size_t(s.start / (m_barTicks / 2))] : whole[size_t(s.start / m_barTicks)] });
+    m_selected = 0;
+    writeSlots(what, QStringLiteral("Chords under a melody"));
+    emit a.statusMessage(m_variant ? QStringLiteral("Other chords for the same melody.") : QStringLiteral("Chords that hold the notes of this melody. Ask again for other ones, or change the cards one by one."));
 }
 
 bool ChordBoard::isHalf(int slot) const { return slot >= 0 && slot < int(m_slots.size()) && m_slots[size_t(slot)].length < m_barTicks; }

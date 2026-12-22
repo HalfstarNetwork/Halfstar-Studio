@@ -1,8 +1,12 @@
 #include "BugSelfTest.h"
+#include "MidiFile.h"
+#include "audio/Sample.h"
 #include "core/App.h"
 #include "core/Groups.h"
 #include "core/PluginManager.h"
+#include "core/Presets.h"
 #include "core/ProjectStore.h"
+#include "net/Archive.h"
 #include "quick/GuideController.h"
 #include "quick/Studio.h"
 #include "ui/TrackActions.h"
@@ -18,6 +22,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#ifdef Q_OS_LINUX
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 namespace halfstar {
 
@@ -378,6 +386,45 @@ void tour(Bench& b) {
     else QSettings().remove(QStringLiteral("ui/tourDone"));
 }
 
+// A disk without any room left: Linux can say so for files past a size
+void fullDisk(Bench& b) {
+#ifdef Q_OS_LINUX
+    QTemporaryDir dir;
+    const auto file = [&](const char* name) { return dir.filePath(QString::fromLatin1(name)); };
+    const auto contents = [](const QString& path) { QFile f(path); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); };
+    const QString kind = QStringLiteral("Selftest"), preset = presets::folder(kind) + QStringLiteral("/Full.hspreset");
+    QString error;
+    std::vector<midi::Track> tracks(1);
+    for (int i = 0; i < 200; ++i) { Note n; n.start = i * 24; n.length = 12; tracks[0].notes.push_back(n); }
+    QDir().mkpath(file("in"));
+    const std::vector<float> sound(4800, 0.1f);
+    bool ready = presets::save(kind, QStringLiteral("Full"), { 0.25f }, &error) && midi::write(file("song.mid"), tracks, {}, &error);
+    ready &= SampleCache::writeWav(file("in/sound.wav"), sound.data(), sound.data(), int(sound.size()), 48000, 16) && archive::create(file("in"), QString(), file("pack.zip"), &error);
+    Project project;
+    ready &= project.save(file("song.hstudio"), &error);
+    const QByteArray before = contents(preset), saved = contents(file("song.hstudio")), song = contents(file("song.mid"));
+
+    rlimit limit {};
+    getrlimit(RLIMIT_FSIZE, &limit);
+    const rlimit none { 64, limit.rlim_max };
+    const auto was = std::signal(SIGXFSZ, SIG_IGN);
+    setrlimit(RLIMIT_FSIZE, &none);     // from here to the end of it, nothing is written on the screen: it may be a file
+    QString told[5];
+    const bool wrote[5] = { presets::save(kind, QStringLiteral("Full"), std::vector<float>(100, 0.5f), &told[0]), midi::write(file("song.mid"), tracks, {}, &told[1]),
+                            SampleCache::writeWav(file("new.wav"), sound.data(), sound.data(), int(sound.size()), 48000, 16, &told[2]), archive::extract(file("pack.zip"), file("out"), 1 << 24, &told[3]), project.save(file("song.hstudio"), &told[4]) };
+    setrlimit(RLIMIT_FSIZE, &limit);
+    std::signal(SIGXFSZ, was);
+    b.check(ready && !wrote[0] && !told[0].isEmpty() && contents(preset) == before, "a full disk: a preset that cannot be saved leaves the one it had to replace");
+    b.check(!wrote[1] && !told[1].isEmpty() && contents(file("song.mid")) == song, "the same for a MIDI file");
+    b.check(!wrote[2] && !told[2].isEmpty() && !QFile::exists(file("new.wav")), "half a sound is not left behind");
+    b.check(!wrote[3] && !told[3].isEmpty() && !told[3].contains(QStringLiteral("damaged")), "an archive is not said to be damaged");
+    b.check(!wrote[4] && !told[4].isEmpty() && contents(file("song.hstudio")) == saved && !saved.isEmpty(), "and a small project is never replaced by the beginning of itself");
+    QFile::remove(preset);
+#else
+    Q_UNUSED(b)
+#endif
+}
+
 } // namespace
 
 int runBugSelfTest() {
@@ -388,6 +435,7 @@ int runBugSelfTest() {
     plugins(b);
     projects(b);
     tour(b);
+    fullDisk(b);
     b.app.newProject(QString());
     b.engine.shutdown();
     fprintf(stderr, b.failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");

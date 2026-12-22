@@ -12,7 +12,7 @@ class SongBuilder : public QObject {
     Q_PROPERTY(QVariantList forms READ forms CONSTANT)                      // [{ name, hint }]
     Q_PROPERTY(int form READ form WRITE setForm NOTIFY changed)
     Q_PROPERTY(bool shorter READ shorter WRITE setShorter NOTIFY changed)
-    Q_PROPERTY(int breath READ breath WRITE setBreath NOTIFY changed)       // 0 none, 1 a beat, 2 a bar
+    Q_PROPERTY(int breath READ breath WRITE setBreath NOTIFY changed)       // 0 none, 1 a beat, 2 a bar, 3 a fill
     Q_PROPERTY(bool after READ after WRITE setAfter NOTIFY changed)
     Q_PROPERTY(bool more READ more NOTIFY changed)                          // the Arrangement holds more than the loop
     Q_PROPERTY(QVariantList rows READ rows NOTIFY changed)                  // [{ name, part, color }]

@@ -51,10 +51,10 @@ void write(const QString& key, const QString& value) {
     }
     QDir().mkpath(QFileInfo(path()).absolutePath());
     QSaveFile f(path());
-    if (!f.open(QIODevice::WriteOnly)) return;
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Unbuffered)) return;
     f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
-    f.commit();
+    const QByteArray content = QJsonDocument(o).toJson(QJsonDocument::Compact);
+    if (f.write(content) == content.size()) f.commit();
 }
 
 } // namespace halfstar::SecretStore

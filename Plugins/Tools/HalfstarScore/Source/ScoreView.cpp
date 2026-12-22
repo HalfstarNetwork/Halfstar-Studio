@@ -347,7 +347,7 @@ void ScoreView::hear(int track, int key) {
     auto& e = App::get().engine();
     if (e.isPlaying()) return;
     e.liveNote(track, key, 0.8f, true);
-    QTimer::singleShot(260, this, [track, key] { App::get().engine().liveNote(track, key, 0.f, false); });
+    QTimer::singleShot(260, &App::get(), [track, key] { App::get().engine().liveNote(track, key, 0.f, false); });
 }
 
 bool ScoreView::writeNote(int track, int part, int staff, int tick, int key, bool with, const QString& label, float velocity) {

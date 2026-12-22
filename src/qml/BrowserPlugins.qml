@@ -114,6 +114,31 @@ ColumnLayout {
         }
     }
 
+    // Installed plugins are looked at in the background: everything can be used meanwhile
+    Text {
+        visible: plugins.scanning && plugins.scanText !== ""
+        Layout.fillWidth: true
+        Layout.leftMargin: 10
+        Layout.rightMargin: 10
+        elide: Text.ElideRight
+        text: "Looking at your plugins: " + plugins.scanText
+        color: Theme.textDim
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.fontSize - 1
+    }
+    Text {
+        visible: !plugins.scanning && plugins.problems !== ""
+        Layout.fillWidth: true
+        Layout.leftMargin: 10
+        Layout.rightMargin: 10
+        wrapMode: Text.WordWrap
+        text: "Some plugins could not be opened."
+        color: Theme.textDim
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.fontSize - 1
+        HoverHandler { id: overProblems }
+        Tip { on: overProblems.hovered; text: "Could not be opened\n" + plugins.problems + "\nThe folder button below scans again" }
+    }
     Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
     RowLayout {
         Layout.fillWidth: true

@@ -4,6 +4,7 @@ import Halfstar.Core
 
 T.MenuItem {
     id: item
+    property string iconName: ""
     property string shortcutText: action && action.shortcut ? String(action.shortcut) : ""
     implicitWidth: Math.max(200, label.implicitWidth + keys.implicitWidth + 64)
     implicitHeight: 26
@@ -36,6 +37,14 @@ T.MenuItem {
         text: "✓"
         font: item.font
         color: item.highlighted ? "#ffffff" : Theme.text
+    }
+    Icon {
+        x: 7
+        anchors.verticalCenter: parent.verticalCenter
+        visible: item.iconName !== "" && !item.checked
+        name: item.iconName
+        size: 13
+        color: !item.enabled ? Theme.textDim : item.highlighted ? "#ffffff" : Theme.text
     }
     arrow: Text {
         x: item.width - width - 10
