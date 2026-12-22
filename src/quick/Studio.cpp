@@ -731,6 +731,11 @@ bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRe
     return true;
 }
 
+void Studio::leaveEditor() {
+    releaseKeys();
+    if (App::get().engine().isPlaying()) App::get().engine().stop();
+}
+
 // Another window took the keyboard: the keys that are down will never be seen going up
 void Studio::releaseKeys() {
     for (const auto& [track, note] : std::as_const(m_heldKeys)) App::get().engine().liveNote(track, note, 0.f, false);
