@@ -1,5 +1,6 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "Notation.h"
+#include "core/NoteEdits.h"
 #include "core/Pads.h"
 
 #include <QHash>
@@ -303,6 +304,41 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
 
 } // namespace
 
+// The chords of all the tracks, by their name in the key
+static std::vector<Label> harmony(std::vector<Note> heard, const Score& score) {
+    std::sort(heard.begin(), heard.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
+    auto spans = noteedits::chords(heard, score.bars * score.barTicks());
+    // A bar where they are played note by note: all of them together, or each half
+    for (int bar = 0; bar < score.bars; ++bar) {
+        const int begin = bar * score.barTicks(), end = begin + score.barTicks();
+        if (std::any_of(spans.begin(), spans.end(), [&](const auto& c) { return c.start < end && c.end > begin; })) continue;
+        const auto name = [&](int from, int to) {
+            std::vector<int> keys;
+            for (const Note& n : heard) if (n.start < to && n.start + n.length > from) keys.push_back(n.key);
+            const QString found = noteedits::chordName(keys);
+            if (!found.isEmpty()) spans.push_back({ from, to, found });
+            return !found.isEmpty();
+        };
+        if (!name(begin, end)) { name(begin, (begin + end) / 2); name((begin + end) / 2, end); }
+    }
+    std::sort(spans.begin(), spans.end(), [](const auto& a, const auto& b) { return a.start < b.start; });
+    std::vector<Label> out;
+    for (const auto& c : spans) {
+        QString name = c.name;      // written with sharps: in the words of the key instead
+        const auto reword = [&](qsizetype at) {
+            const int pitch = int(QStringLiteral("C.D.EF.G.A.B").indexOf(name[at]));
+            const bool sharp = at + 1 < name.size() && name[at + 1] == QLatin1Char('#');
+            if (pitch < 0) return;
+            const Spelling n = spell(60 + pitch + (sharp ? 1 : 0), score.fifths);
+            name.replace(at, sharp ? 2 : 1, QString(QStringLiteral("CDEFGAB")[((n.diatonic % 7) + 7) % 7]) + QString(std::abs(n.alter), QChar(n.alter > 0 ? 0x266F : 0x266D)));
+        };
+        if (const qsizetype slash = name.lastIndexOf(QLatin1Char('/')); slash > 0) reword(slash + 1);
+        reword(0);
+        if (out.empty() || out.back().text != name) out.push_back({ c.start, name });
+    }
+    return out;
+}
+
 Score read(const Project& p, const std::vector<int>& tracks, int start, int bars, const Options& options) {
     Score score;
     score.start = start;
@@ -311,6 +347,7 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
     score.bpm = p.bpm;
     score.meter = p.meter;
     const int end = start + score.bars * score.barTicks();
+    std::vector<Note> heard;        // of all the melodic tracks: the harmony
     for (const int id : tracks) {
         const Track* t = p.track(id);
         if (!t || !t->isInstrument()) continue;
@@ -332,6 +369,8 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
                     s.head.key = std::clamp(n.key + c.transpose, 0, 127);
                     s.head.velocity = n.velocity;
                     s.head.roll = n.roll;
+                    s.head.marks = n.marks;
+                    s.head.slide = n.slide;
                     s.head.source = { c.id, int(i) };
                     s.head.track = id;
                     sounds.push_back(s);
@@ -357,6 +396,7 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
             score.parts.push_back(std::move(part));
             continue;
         }
+        if (options.chords) for (const Sound& s : sounds) { Note n; n.start = s.start; n.length = s.end - s.start; n.key = s.head.key; heard.push_back(n); }
         int low = 127, high = 0;
         double sum = 0;
         for (const Sound& s : sounds) { low = std::min(low, s.head.key); high = std::max(high, s.head.key); sum += s.head.key; }
@@ -391,6 +431,9 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
         }
         score.parts.push_back(std::move(part));
     }
+    if (options.sections)
+        for (const Marker& m : p.markers) if (m.tick >= start && m.tick < end) score.sections.push_back({ m.tick - start, m.name });
+    if (options.chords) score.chords = harmony(heard, score);
     return score;
 }
 

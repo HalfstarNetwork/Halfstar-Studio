@@ -1,6 +1,10 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "MusicXml.h"
+#include "net/Archive.h"
 
+#include <QDir>
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <QFile>
 #include <QSaveFile>
 #include <QXmlStreamReader>
@@ -33,10 +37,18 @@ static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, cons
         }
         if (h && h->cross) x.writeTextElement("notehead", "x");
         number("staff", staffNumber);
-        if (h && (h->tieIn || h->tieOut)) {
+        const int marks = h && !h->tieIn ? h->marks : 0;
+        if (h && (h->tieIn || h->tieOut || marks)) {
             x.writeStartElement("notations");
             if (h->tieIn) { x.writeEmptyElement("tied"); x.writeAttribute("type", "stop"); }
             if (h->tieOut) { x.writeEmptyElement("tied"); x.writeAttribute("type", "start"); }
+            if (marks) {
+                x.writeStartElement("articulations");
+                if (marks & Note::Accent) x.writeEmptyElement("accent");
+                if (marks & Note::Staccato) x.writeEmptyElement("staccato");
+                if (marks & Note::Tenuto) x.writeEmptyElement("tenuto");
+                x.writeEndElement();
+            }
             x.writeEndElement();
         }
     };
@@ -72,6 +84,34 @@ static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, cons
         x.writeEndElement();
     }
     (void)staff;
+}
+
+// "B♭m7/F"
+static void writeHarmony(QXmlStreamWriter& x, const Label& l, int begin) {
+    const auto note = [&](const QString& of, const char* step, const char* alter) {
+        x.writeTextElement(QLatin1String(step), of.left(1));
+        const int by = int(of.count(QChar(0x266F))) - int(of.count(QChar(0x266D)));
+        if (by) x.writeTextElement(QLatin1String(alter), QString::number(by));
+        return qsizetype(1 + std::abs(by));
+    };
+    QString name = l.text, bass;
+    if (const qsizetype slash = name.lastIndexOf(QLatin1Char('/')); slash > 0 && slash + 1 < name.size() && name[slash + 1].isLetter()) { bass = name.mid(slash + 1); name.truncate(slash); }
+    x.writeStartElement("harmony");
+    x.writeStartElement("root");
+    const QString kind = name.mid(note(name, "root-step", "root-alter"));
+    x.writeEndElement();
+    static const std::map<QString, const char*> kinds = {
+        { "", "major" }, { "m", "minor" }, { "dim", "diminished" }, { "aug", "augmented" }, { "7", "dominant" }, { "maj7", "major-seventh" }, { "m7", "minor-seventh" }, { "dim7", "diminished-seventh" },
+        { "m7b5", "half-diminished" }, { "m(maj7)", "major-minor" }, { "6", "major-sixth" }, { "m6", "minor-sixth" }, { "9", "dominant-ninth" }, { "maj9", "major-ninth" }, { "m9", "minor-ninth" },
+        { "sus2", "suspended-second" }, { "sus4", "suspended-fourth" }, { "m11", "minor-11th" }, { "13", "dominant-13th" } };
+    const auto it = kinds.find(kind);
+    x.writeStartElement("kind");
+    x.writeAttribute("text", kind);
+    x.writeCharacters(it != kinds.end() ? QLatin1String(it->second) : QLatin1String("other"));
+    x.writeEndElement();
+    if (!bass.isEmpty()) { x.writeStartElement("bass"); note(bass, "bass-step", "bass-alter"); x.writeEndElement(); }
+    if (l.tick > begin) x.writeTextElement("offset", QString::number(l.tick - begin));
+    x.writeEndElement();
 }
 
 bool writeXml(const QString& path, const Score& s, const QString& title, const QString& composer, QString* error) {
@@ -147,6 +187,17 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
             }
             const int begin = b * s.barTicks();
             int at = begin;
+            const auto here = [&](const Label& l) { return i == 0 && l.tick >= begin && l.tick < begin + s.barTicks(); };
+            for (const Label& l : s.sections) if (here(l)) {
+                x.writeStartElement("direction");
+                x.writeAttribute("placement", "above");
+                x.writeStartElement("direction-type");
+                x.writeTextElement("rehearsal", l.text);
+                x.writeEndElement();
+                if (l.tick > begin) number("offset", l.tick - begin);
+                x.writeEndElement();
+            }
+            for (const Label& l : s.chords) if (here(l)) writeHarmony(x, l, begin);
             const auto go = [&](int to) {
                 if (to == at) return;
                 x.writeStartElement(to < at ? "backup" : "forward");
@@ -176,7 +227,19 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
     const auto fail = [&](const QString& what) { if (error) *error = what; return false; };
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return fail(file.errorString());
-    if (file.peek(2) == "PK") return fail(QStringLiteral("This score is compressed (.mxl). Save it as uncompressed MusicXML (.musicxml) and try again."));
+    if (file.peek(2) == "PK") {        // .mxl: the score in a ZIP file, with a page that says which one it is
+        QTemporaryDir folder;
+        if (!folder.isValid() || !archive::extract(path, folder.path(), 256ll << 20, error)) return false;
+        QString score;
+        if (QFile list(folder.filePath(QStringLiteral("META-INF/container.xml"))); list.open(QIODevice::ReadOnly)) {
+            QXmlStreamReader c(&list);
+            while (!c.atEnd() && score.isEmpty()) if (c.readNext() == QXmlStreamReader::StartElement && c.name() == QLatin1String("rootfile")) score = c.attributes().value("full-path").toString();
+        }
+        const QString inside = QDir::cleanPath(folder.filePath(score));
+        if (score.isEmpty() || !inside.startsWith(QDir::cleanPath(folder.path()) + QLatin1Char('/')) || !QFileInfo(inside).isFile()) return fail(QStringLiteral("There is no score in this file."));
+        if (QFile again(inside); again.open(QIODevice::ReadOnly) && again.peek(2) == "PK") return fail(QStringLiteral("There is no score in this file."));
+        return readXml(inside, tracks, bpm, error, meter);
+    }
     QXmlStreamReader x(&file);
     std::map<QString, QString> names;
     bool any = false;
@@ -238,6 +301,7 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                 } else if (x.name() == QLatin1String("note")) {
                     double duration = 0;
                     const double loud = x.attributes().hasAttribute("dynamics") ? x.attributes().value("dynamics").toDouble() * 0.9 / 127 : 0.8;
+                    int marks = 0;
                     bool chord = false, rest = false, grace = false, tieStop = false, unpitched = false;
                     int octave = 4, voice = 1;
                     double alter = 0;
@@ -253,6 +317,15 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                                 else x.skipCurrentElement();
                             }
                         } else if (n == QLatin1String("duration")) duration = x.readElementText().toDouble() * PPQ / divisions;
+                        else if (n == QLatin1String("notations")) {
+                            while (x.readNextStartElement()) {
+                                if (x.name() != QLatin1String("articulations")) { x.skipCurrentElement(); continue; }
+                                while (x.readNextStartElement()) {
+                                    marks |= x.name() == QLatin1String("staccato") || x.name() == QLatin1String("staccatissimo") ? Note::Staccato : x.name().endsWith(QLatin1String("accent")) ? Note::Accent : x.name() == QLatin1String("tenuto") ? Note::Tenuto : 0;
+                                    x.skipCurrentElement();
+                                }
+                            }
+                        }
                         else if (n == QLatin1String("voice")) voice = x.readElementText().toInt();
                         else {
                             chord |= n == QLatin1String("chord");
@@ -279,6 +352,7 @@ bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, Q
                             note.length = std::max(1, int(std::lround(duration)));
                             note.key = key;
                             note.velocity = std::clamp(float(loud), 0.05f, 1.f);
+                            note.marks = marks;
                             track.notes.push_back(note);
                             held[{ key, voice }] = track.notes.size() - 1;
                         }

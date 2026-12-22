@@ -78,7 +78,7 @@ bool create(const QString& folder, const QString& root, const QString& zip, QStr
     while (ok && it.hasNext()) {
         QFile in(it.next());
         if (!in.open(QIODevice::ReadOnly)) { ok = false; why = in.errorString(); break; }
-        const QByteArray name = (root + QLatin1Char('/') + base.relativeFilePath(in.fileName())).toUtf8();
+        const QByteArray name = ((root.isEmpty() ? QString() : root + QLatin1Char('/')) + base.relativeFilePath(in.fileName())).toUtf8();
         // sounds hardly shrink: speed matters more
         ok = mz_zip_writer_add_read_buf_callback(&z, name.constData(), readAt, &in, mz_uint64(in.size()), nullptr, nullptr, 0, MZ_BEST_SPEED, nullptr, 0, nullptr, 0);
     }

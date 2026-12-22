@@ -25,6 +25,7 @@ class ScoreView : public CanvasItem {
     Q_PROPERTY(bool hasInstrument READ hasInstrument NOTIFY scoreChanged)
     Q_PROPERTY(QString headerText READ headerText NOTIFY scoreChanged)
     Q_PROPERTY(int selected READ selected NOTIFY selectionChanged)
+    Q_PROPERTY(int marks READ marks NOTIFY selectionChanged)                                // Note::Mark that all the selected notes have
     Q_PROPERTY(int scaleRoot READ scaleRoot NOTIFY scoreChanged)
     Q_PROPERTY(int scaleIndex READ scaleIndex NOTIFY scoreChanged)
     Q_PROPERTY(QStringList rootNames READ rootNames CONSTANT)
@@ -55,6 +56,7 @@ public:
     bool hasInstrument() const { return !m_engraver.score().parts.empty(); }
     QString headerText() const;
     int selected() const { return int(m_selection.size()); }
+    int marks() const;
     int scaleRoot() const;
     int scaleIndex() const;
     QStringList rootNames() const;
@@ -63,6 +65,9 @@ public:
 
     Q_INVOKABLE void setScale(int root, int scale);
     Q_INVOKABLE void setLoudness(double velocity);      // of the selected notes
+    Q_INVOKABLE void toggleMark(int mark);              // on the selected notes
+    void show(bool chords, bool sections, Engraver::Names names);
+    Q_INVOKABLE void showViewMenu();                    // what is written besides the notes
     Q_INVOKABLE void showFileMenu();
     Q_INVOKABLE void zoomToFit() override;
     bool exportPdf(const QString& path, QString* error);
@@ -132,6 +137,8 @@ private:
     double m_px = 7.5, m_before = 7.5;      // pixels to a staff space
     int m_duration = 4;
     bool m_dotted = false, m_triplet = false, m_keyboard = false, m_all = false, m_song = false, m_fitted = false;
+    bool m_chords = false, m_sections = true;
+    Engraver::Names m_names = Engraver::Names::None;
     int m_accidental = 0, m_staves = 0, m_smallest = 1;
     std::set<Source> m_selection;
     Drag m_drag = Drag::None;
