@@ -890,14 +890,23 @@ float AudioEngine::trackPeak(int trackId, int side) const {
 }
 
 void AudioEngine::writeScope(int trackId, const float* L, const float* R, int n) {
-    if (trackId != m_scopeTrack.load(std::memory_order_relaxed)) return;
-    unsigned at = m_scopeAt.load(std::memory_order_relaxed);
-    for (int i = 0; i < n; ++i) m_scope[(at++) % SCOPE_SIZE].store((L[i] + R[i]) * 0.5f, std::memory_order_relaxed);
-    m_scopeAt.store(at, std::memory_order_release);
+    for (Scope& scope : m_scopes) {
+        if (scope.track() != trackId) continue;
+        // Where the song was when this sound was asked for: plugins give it back a little later
+        const int slot = std::max(0, slotOf(trackId)), late = m_routing.departure(slot);
+        scope.write(L, R, n, [&](int i) {
+            if (!m_playing || m_countIn.load() > 0) return -1.f;
+            const NoteChain::Part& part = m_parts[m_partCount > 1 && i >= m_parts[1].at ? 1 : 0];
+            return float(std::max(0.0, part.tick + (i - part.at - late) * part.ticksPerSample));
+        });
+    }
 }
 void AudioEngine::readScope(float* out, int n) const {
-    const unsigned at = m_scopeAt.load(std::memory_order_acquire);
-    for (int i = 0; i < n; ++i) out[i] = m_scope[(at - unsigned(n) + unsigned(i)) % SCOPE_SIZE].load(std::memory_order_relaxed);
+    const unsigned head = m_scopes[0].head();
+    for (int i = 0; i < n; ++i) {
+        const auto p = m_scopes[0].at(head - unsigned(n) + unsigned(i));
+        out[i] = (p.left + p.right) * 0.5f;
+    }
 }
 
 float AudioEngine::effectReduction(int uid) const {
