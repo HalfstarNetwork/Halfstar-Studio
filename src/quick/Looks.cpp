@@ -21,6 +21,7 @@ static Look fromSpec(const StyleSpec& s) {
     l.knob = s.knob;
     l.fader = s.fader;
     l.slider = s.slider;
+    l.icons = s.icons.isEmpty() ? s.knob : s.icons;
     l.knobCap = QColor(s.knobCap);
     l.knobSkirt = QColor(s.knobSkirt);
     l.knobIndicator = QColor(s.knobIndicator);
@@ -35,7 +36,7 @@ static Look fromSpec(const StyleSpec& s) {
 static Look builtIn(const QString& name) {
     Look l;
     l.name = name;
-    if (name == QStringLiteral("Analog")) l.knob = l.fader = l.slider = QStringLiteral("analog");
+    if (name == QStringLiteral("Analog")) l.knob = l.fader = l.slider = l.icons = QStringLiteral("analog");
     l.glass = name == QStringLiteral("Glass");
     return l;
 }
@@ -49,6 +50,7 @@ QString LookManager::stylesDir() { return App::userDir() + QStringLiteral("/Styl
 QString LookManager::current() const { return Theme::look().name; }
 QString LookManager::slider() const { return Theme::look().slider; }
 bool LookManager::glass() const { return Theme::look().glass; }
+bool LookManager::relief() const { return Theme::look().analogIcons(); }
 
 bool LookManager::loadFile(const QString& file, StyleSpec& out, QString* err) const {
     QQmlComponent comp(m_engine, QUrl::fromLocalFile(file), QQmlComponent::PreferSynchronous);
@@ -61,7 +63,7 @@ bool LookManager::loadFile(const QString& file, StyleSpec& out, QString* err) co
     }
     out.name = spec->name.isEmpty() ? QFileInfo(file).completeBaseName() : spec->name;
     out.description = spec->description;
-    out.knob = spec->knob; out.fader = spec->fader; out.slider = spec->slider;
+    out.knob = spec->knob; out.fader = spec->fader; out.slider = spec->slider; out.icons = spec->icons;
     out.knobCap = spec->knobCap; out.knobSkirt = spec->knobSkirt; out.knobIndicator = spec->knobIndicator; out.faderCap = spec->faderCap;
     out.accent = spec->accent; out.window = spec->window; out.panel = spec->panel; out.panelAlt = spec->panelAlt;
     out.field = spec->field; out.border = spec->border; out.text = spec->text; out.textDim = spec->textDim;
@@ -74,7 +76,7 @@ bool LookManager::loadFile(const QString& file, StyleSpec& out, QString* err) co
 void LookManager::reload() {
     m_styles = {
         QVariantMap { { "name", "Modern" }, { "description", "Flat controls, clean and quiet." }, { "file", "" }, { "builtIn", true } },
-        QVariantMap { { "name", "Analog" }, { "description", "Metal knobs and console faders, like real studio gear." }, { "file", "" }, { "builtIn", true } },
+        QVariantMap { { "name", "Analog" }, { "description", "Metal knobs, console faders, buttons and icons in relief, like real studio gear." }, { "file", "" }, { "builtIn", true } },
         QVariantMap { { "name", "Glass" }, { "description", "Rounder controls and translucent menus, like macOS 26." }, { "file", "" }, { "builtIn", true } },
     };
     QDir().mkpath(stylesDir());
@@ -149,6 +151,7 @@ Style {
     knob: "analog"
     fader: "analog"
     slider: "analog"
+    icons: "analog"           // the buttons too
 
     // Knobs and faders
     knobCap: "#26272b"        // top of the knob

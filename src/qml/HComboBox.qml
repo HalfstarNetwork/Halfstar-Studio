@@ -45,6 +45,7 @@ T.ComboBox {
     background: Rectangle {
         radius: Looks.glass ? height / 2 : 7
         GlassSheen {}
+        ReliefSheen {}
         color: Theme.dark ? (control.hovered ? Qt.lighter(Theme.control, 1.08) : Theme.control) : "#ffffff"
         border.width: 1
         border.color: control.visualFocus || control.popup.visible ? Theme.accent : (Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12))

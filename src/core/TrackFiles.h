@@ -5,6 +5,8 @@
 #include "Project.h"
 
 #include <QStringList>
+#include <map>
+#include <vector>
 
 namespace halfstar::trackfiles {
 
@@ -20,6 +22,11 @@ bool load(const QString& name, Project& into, QString* error);
 void only(const Project& p, int track, Project& out);
 // Adds the tracks of such a project at the end of another one. A track sent to a bus that the song
 // already has goes there. Returns the id of the first one, 0 when there is nothing to add
-int add(Project& p, const Project& from);
+struct Moved {                          // where things of the file went
+    std::map<int, int> tracks;
+    std::vector<std::pair<QString, QString>> settings;     // beginnings of parameter ids: "tr/3/", "tr/12/"
+    QString param(const QString& id) const;     // empty: it is not one of these tracks
+};
+int add(Project& p, const Project& from, Moved* moved = nullptr);
 
 } // namespace halfstar::trackfiles

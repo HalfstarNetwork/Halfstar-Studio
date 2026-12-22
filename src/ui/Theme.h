@@ -49,10 +49,12 @@ struct Look {
     QString knob = QStringLiteral("flat");     // "flat" or "analog"
     QString fader = QStringLiteral("flat");
     QString slider = QStringLiteral("flat");
+    QString icons = QStringLiteral("flat");
     QColor knobCap, knobSkirt, knobIndicator, faderCap;   // invalid = default of the look
     QMap<QString, QColor> colors;                         // palette overrides: "accent", "panel", "window"...
     bool glass = false;                                   // rounder controls, translucent menus and windows
     bool analogKnob() const { return knob == QStringLiteral("analog"); }
+    bool analogIcons() const { return icons == QStringLiteral("analog"); }     // objects of a studio, buttons in relief
     bool analogFader() const { return fader == QStringLiteral("analog"); }
 };
 

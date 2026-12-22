@@ -8,8 +8,10 @@ Image {
     property int size: 16
     width: size
     height: size
-    sourceSize: Qt.size(size * 2, size * 2)
-    source: name ? "image://icons/" + name + "/" + String(color).slice(1) : ""
+    // Objects need a little more room than signs
+    scale: Looks.relief && !/^(win-|left|right|up|down|plus|minus|zoom|fit|follow)/.test(name) ? 1.2 : 1
+    sourceSize: Qt.size(size * 2 * scale, size * 2 * scale)
+    source: name ? "image://icons/" + name + "/" + String(color).slice(1) + (Looks.relief ? "/relief" : "") : ""
     smooth: true
     fillMode: Image.PreserveAspectFit
 }
