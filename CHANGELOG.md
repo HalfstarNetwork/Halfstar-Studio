@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Halfstar Granular: an instrument that turns any sound into a cloud of grains. Freeze a voice into a pad, go through a loop at any speed without changing its pitch, scatter, shimmer; eight presets, and a choir of its own until a sound is dropped on it
+- Plugin Kit: instruments can be given a sound, shown above their knobs
 - SoundFont instrument: plays .sf2, .sf3 and .sfz files. Drop one on a track or find it in the Browser, choose the instrument in its list; key and velocity zones, loops, envelopes, filters, sounds that take turns, articulations
 - Score: staccato, accents and tenuto, that are heard too; names of the chords in the key, sections of the song, slides; names of the notes in their heads (C D E or Do Ré Mi) to learn to read
 - Score: compressed MusicXML files (.mxl) are read; articulations, chords and sections are written to MusicXML
