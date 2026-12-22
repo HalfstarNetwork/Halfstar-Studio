@@ -19,6 +19,7 @@
 #include <QPageSize>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTimer>
 #include <algorithm>
@@ -37,6 +38,7 @@ ScoreView::ScoreView(QQuickItem* parent) : CanvasItem(parent) {
     m_song = s.value("score/wholeSong", false).toBool();
     m_smallest = std::clamp(s.value("score/smallest", 1).toInt(), 0, 2);
     m_chords = s.value("score/chords", false).toBool();
+    m_words = s.value("score/words", true).toBool();
     m_sections = s.value("score/sections", true).toBool();
     m_names = Engraver::Names(std::clamp(s.value("score/names", 0).toInt(), 0, 2));
     connect(&a, &App::projectChanged, this, &ScoreView::rebuild);
@@ -64,6 +66,12 @@ Score ScoreView::readScore(bool song) const {
     o.smallest = kSmallest[m_smallest];
     o.chords = m_chords;
     o.sections = m_sections;
+    if (m_words && std::any_of(p.lyrics.begin(), p.lyrics.end(), [](const LyricLine& l) { return l.sung(); })) {
+        // Of several tracks, the one that is called a voice, or else the selected one
+        static const QRegularExpression voice(QStringLiteral("voice|voix|vocal|chant|sing|lead|melod|mélod"), QRegularExpression::CaseInsensitiveOption);
+        for (const int id : tracks) if (const Track* t = p.track(id); t && !isPercussion(*t) && (id == a.selectedTrack() || !o.words)) o.words = id;
+        if (tracks.size() > 1) for (const int id : tracks) if (const Track* t = p.track(id); t && !isPercussion(*t) && t->name.contains(voice)) { o.words = id; break; }
+    }
     o.staves = m_all ? StaffChoice::Auto : StaffChoice(m_staves);
     const int start = song ? 0 : p.loopStart;
     const int bars = song ? std::max(4, p.songLengthTicks() / p.meter.barTicks()) : section::length(p) / p.meter.barTicks();
@@ -834,6 +842,12 @@ void ScoreView::show(bool chords, bool sections, Engraver::Names names) {
     rebuild();
 }
 
+void ScoreView::setWords(bool on) {
+    m_words = on;
+    QSettings().setValue("score/words", on);
+    rebuild();
+}
+
 void ScoreView::showViewMenu() {
     QMenu m;
     const auto add = [&](const QString& text, bool on, const std::function<void()>& fn) {
@@ -843,6 +857,7 @@ void ScoreView::showViewMenu() {
     };
     add(QStringLiteral("Names of the chords"), m_chords, [this] { show(!m_chords, m_sections, m_names); });
     add(QStringLiteral("Sections of the song"), m_sections, [this] { show(m_chords, !m_sections, m_names); });
+    add(QStringLiteral("Lyrics, when their lines are timed"), m_words, [this] { setWords(!m_words); });
     m.addSection(QStringLiteral("In the notes"));
     const auto names = [&](const QString& text, Engraver::Names n) { add(text, m_names == n, [this, n] { show(m_chords, m_sections, n); }); };
     names(QStringLiteral("Nothing"), Engraver::Names::None);

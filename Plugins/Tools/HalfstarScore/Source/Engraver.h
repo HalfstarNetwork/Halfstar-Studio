@@ -54,6 +54,7 @@ private:
         double y = 0, left = 0, right = 0;
         double chords = 0, sections = 0, tempo = 0;     // how far above the first staff they are written
         std::vector<double> staves;
+        double words = 0;       // how far under the top of the staff of the singer; 0: nobody sings here
         std::vector<BarBox> bars;
         double bottom() const { return y + (staves.empty() ? 0 : staves.back()) + 4; }
     };
@@ -77,6 +78,7 @@ private:
     void drawVoice(const System& sys, const BarBox& box, const Staff& staff, const Voice& voice, bool two, double top);
     double columnX(const BarBox& box, int tick) const;
     double clefAndKeyWidth(bool first) const;
+    void drawWords(const System& sys, double top);
 
     bool layPages(const Heading& heading);          // false: a line of music is higher than the sheet
 

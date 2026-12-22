@@ -20,7 +20,8 @@ static QString typeName(int base) {
     return QString::fromLatin1(names.at(base));
 }
 
-static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, const Staff& staff, int voice, int staffNumber, bool percussion) {
+static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, const Staff& staff, int voice, int staffNumber, bool percussion,
+                       const Word* word = nullptr, bool begins = true) {
     const auto number = [&](const char* name, int v) { x.writeTextElement(QString::fromLatin1(name), QString::number(v)); };
     const auto common = [&](const Head* h) {
         number("duration", e.end() - e.tick);
@@ -81,6 +82,13 @@ static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, cons
             x.writeEndElement();
         }
         common(&h);
+        if (word && i == 0) {       // what is sung
+            x.writeStartElement("lyric");
+            x.writeTextElement("syllabic", begins ? (word->goesOn ? "begin" : "single") : word->goesOn ? "middle" : "end");
+            x.writeTextElement("text", word->text);
+            if (word->until > word->tick) x.writeEmptyElement("extend");
+            x.writeEndElement();
+        }
         x.writeEndElement();
     }
     (void)staff;
@@ -144,6 +152,7 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
     const auto number = [&](const char* name, int v) { x.writeTextElement(QString::fromLatin1(name), QString::number(v)); };
     for (size_t i = 0; i < s.parts.size(); ++i) {
         const Part& part = s.parts[i];
+        size_t word = 0;        // the next one to write
         x.writeStartElement("part");
         x.writeAttribute("id", QStringLiteral("P%1").arg(i + 1));
         for (int b = 0; b < s.bars; ++b) {
@@ -209,7 +218,10 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
                 for (int v = 0; v < 2; ++v)
                     for (const Event& e : part.staves[k].bars[size_t(b)].voices[size_t(v)].events) {
                         go(e.tick);
-                        writeEvent(x, e, s, part.staves[k], int(k) * 4 + v + 1, int(k) + 1, part.staves[k].clef == Clef::Percussion);
+                        const bool sings = int(i) == s.singer && k == 0 && word < s.words.size() && s.words[word].tick == e.tick && !e.rest();
+                        writeEvent(x, e, s, part.staves[k], int(k) * 4 + v + 1, int(k) + 1, part.staves[k].clef == Clef::Percussion,
+                                   sings ? &s.words[word] : nullptr, word == 0 || !s.words[word - 1].goesOn);
+                        if (sings) ++word;
                         at = e.end();
                     }
             go(begin + s.barTicks());

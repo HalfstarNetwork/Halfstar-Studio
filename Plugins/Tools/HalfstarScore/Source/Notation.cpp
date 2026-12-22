@@ -1,5 +1,6 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "Notation.h"
+#include "core/Extensions.h"
 #include "core/NoteEdits.h"
 #include "core/Pads.h"
 
@@ -339,6 +340,44 @@ static std::vector<Label> harmony(std::vector<Note> heard, const Score& score) {
     return out;
 }
 
+// The words of the song on the notes of a staff: each line on the notes that are played from its time to the
+// one of the next, a syllable for each note
+static std::vector<Word> sing(const Project& p, const Staff& staff, int start) {
+    std::vector<int> notes;
+    for (const Bar& b : staff.bars) for (const Voice& v : b.voices) for (const Event& e : v.events)
+        if (std::any_of(e.heads.begin(), e.heads.end(), [](const Head& h) { return !h.tieIn; })) notes.push_back(e.tick);
+    std::sort(notes.begin(), notes.end());
+    notes.erase(std::unique(notes.begin(), notes.end()), notes.end());
+    std::vector<int> times;
+    for (const LyricLine& l : p.lyrics) if (l.tick >= 0) times.push_back(l.tick - start);
+    std::sort(times.begin(), times.end());
+    // A line is timed by hand: it begins on the nearest note, that may come a little before
+    const auto first = [&](int tick) {
+        auto n = std::lower_bound(notes.begin(), notes.end(), tick);
+        if (n != notes.begin() && tick - *std::prev(n) < PPQ / 2 && (n == notes.end() || tick - *std::prev(n) < *n - tick)) --n;
+        return n;
+    };
+    std::vector<Word> out;
+    for (const LyricLine& l : p.lyrics) {
+        if (!l.sung()) continue;
+        const auto next = std::upper_bound(times.begin(), times.end(), l.tick - start);
+        const auto a = first(l.tick - start), b = next == times.end() ? notes.end() : std::max(a, first(*next));
+        std::vector<Syllable> pieces;
+        if (const auto& cut = Extensions::get().syllables) pieces = cut(p, l.text);
+        else for (const QString& w : l.text.split(QLatin1Char(' '), Qt::SkipEmptyParts)) pieces.push_back({ w, false });
+        // More syllables than notes: the last note takes what is left. Fewer: the last syllable is held over the notes
+        size_t k = 0;
+        for (auto n = a; n != b && k < pieces.size(); ++n, ++k) {
+            Word w { *n, pieces[k].text, pieces[k].goesOn, *n };
+            if (n + 1 == b) for (; k + 1 < pieces.size(); ++k) { w.text += (w.goesOn ? QString() : QStringLiteral(" ")) + pieces[k + 1].text; w.goesOn = pieces[k + 1].goesOn; }
+            else if (k + 1 == pieces.size()) w.until = *(b - 1);
+            out.push_back(w);
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Word& x, const Word& y) { return x.tick < y.tick; });
+    return out;
+}
+
 Score read(const Project& p, const std::vector<int>& tracks, int start, int bars, const Options& options) {
     Score score;
     score.start = start;
@@ -429,6 +468,7 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
                 if (up || down) now = up ? up : down;
             }
         }
+        if (options.words == id) { score.singer = int(score.parts.size()); score.words = sing(p, part.staves.front(), start); }
         score.parts.push_back(std::move(part));
     }
     if (options.sections)
