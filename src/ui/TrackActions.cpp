@@ -303,7 +303,7 @@ void fillAddTrackMenu(QMenu* menu) {
     menu->addAction(QStringLiteral("Audio track (recording, loops)"), [] { addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Audio")); });
     menu->addAction(QStringLiteral("Bus (shared effects, groups)"), [] { addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus")); });
     menu->addSeparator();
-    menu->addAction(QStringLiteral("VST3 instrument… (Browser › Plugins)"), [] {
+    menu->addAction(QStringLiteral("Installed instrument, VST3 or VST2… (Browser › Plugins)"), [] {
         emit App::get().statusMessage(QStringLiteral("Open the Browser's \"Plugins\" tab and double-click an instrument."));
     });
 }

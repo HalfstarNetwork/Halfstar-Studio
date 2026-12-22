@@ -382,6 +382,17 @@ formats; no code, sound or preset of other software.
 - [x] Ready-made progressions by mood
 - [x] `--selftest-chords`, run by CI
 
+
+# VST2 plugins — the `feat/vst2` branch
+
+- [x] Instruments and effects in the older format, through a free description of its interface (Steinberg's SDK cannot be given away any more)
+- [x] The same as VST3 ones: list, window, automation, latency, sidechain, settings in the project
+- [x] Files with many plugins inside (shells); 32-bit files say why they cannot be used
+- [x] A plugin that crashes while it is looked at is left out next time; others are only opened once
+- [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
+- [ ] Programs of a VST2 plugin in the list of presets
+- [ ] The other outputs of drum machines on tracks of their own (VST3 too)
+
 # Bug hunt — the `fix/bug-hunt` branch
 
 Every bug gets a check in `--selftest-bugs` when it can be measured.
@@ -431,4 +442,4 @@ the clip stay as they were written.
 
 ## Chapter 3 — Recording in the middle of a song
 
-- [ ] Punch in and out: only a part of the song is recorded again
+- [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept

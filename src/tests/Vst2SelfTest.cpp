@@ -1,0 +1,206 @@
+// VST2 plugins: found, described, heard, automated and saved. With the path of plugins: tries those
+#include "Vst2SelfTest.h"
+#include "core/App.h"
+#include "core/Project.h"
+#include "vst/Vst2Host.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QSettings>
+#include <QTemporaryDir>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <thread>
+
+namespace halfstar {
+
+static float peak(const std::vector<float>& x) { float p = 0; for (const float v : x) p = std::max(p, std::abs(v)); return p; }
+
+// Any plugin: it has to be heard, to keep its settings, and to give finite numbers
+static bool tryOne(const QString& file) {
+    QString error;
+    const auto found = vst2::describe(file, &error);
+    if (found.isEmpty()) { fprintf(stderr, "FAIL %s: %s\n", qPrintable(file), qPrintable(error)); return false; }
+    bool good = true;
+    for (const auto& d : found) {
+        const auto p = PluginHost::load(d.path, d.instrument, 48000, 512, &error);
+        if (!p) { fprintf(stderr, "FAIL %s: %s\n", qPrintable(d.name), qPrintable(error)); good = false; continue; }
+        const auto params = p->parameters();
+        TransportInfo t;
+        t.playing = true;
+        std::vector<float> l(512), r(512);
+        float loudest = 0, after = 0;
+        bool finite = true;
+        for (int b = 0; b < 400; ++b) {
+            for (size_t i = 0; i < 512; ++i) l[i] = r[i] = d.instrument ? 0.f : 0.3f * float(std::sin(double(size_t(b) * 512 + i) * 0.05));
+            std::vector<NoteEvent> notes;
+            if (d.instrument && b == 2) notes.push_back({ 0, true, 60, 0.8f, false, 1 });
+            if (d.instrument && b == 90) notes.push_back({ 0, false, 60, 0.f, false, 1 });
+            p->process(l.data(), r.data(), 512, notes, t);
+            for (const float v : l) finite &= std::isfinite(v);
+            loudest = std::max(loudest, peak(l));
+            if (b > 380) after = std::max(after, peak(l));
+            t.ppqPosition += 512 / 48000.0 * t.bpm / 60;
+        }
+        bool kept = true;
+        if (!params.empty()) {
+            const auto& first = params.front();
+            p->setParameter(int(first.id), 0.25);
+            p->process(l.data(), r.data(), 512, {}, t);
+            const float set = p->parameterValue(first);
+            const QByteArray state = p->saveState();
+            const auto again = PluginHost::load(d.path, d.instrument, 48000, 512, &error);
+            if (again) again->loadState(state);
+            kept = again && std::abs(again->parameterValue(first) - set) < 0.02f;
+        }
+        const bool ok = finite && loudest > 1e-4f && kept && (!d.instrument || after < loudest);
+        good &= ok;
+        fprintf(stderr, "%s %s (%s, %s): %d settings, latency %d, peak %.3f, then %.4f%s%s\n", ok ? "PASS" : "FAIL", qPrintable(d.name), qPrintable(d.vendor), d.instrument ? "instrument" : "effect",
+                int(params.size()), p->latency(), double(loudest), double(after), finite ? "" : ", not finite", kept ? "" : ", settings lost");
+    }
+    return good;
+}
+
+int runVst2SelfTest(const QStringList& others) {
+    int failures = 0;
+    const auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+    if (!others.isEmpty()) {
+        for (const QString& f : others) failures += !tryOne(f);
+        return failures;
+    }
+    // Made with the application, in the folder of the build
+    QString file;
+    for (QDir d(QCoreApplication::applicationDirPath()); file.isEmpty(); ) {
+        for (const auto& f : QDir(d.filePath(QStringLiteral("tests"))).entryInfoList({ QStringLiteral("HsTestVst2.*") }, QDir::Files)) if (vst2::isPlugin(f.filePath())) file = f.absoluteFilePath();
+        if (!d.cdUp()) break;
+    }
+    if (file.isEmpty()) { fprintf(stderr, "The test plugins were not built: nothing to test\n"); return 0; }
+
+    QString error;
+    const auto found = vst2::describe(file, &error);
+    check(found.size() == 2 && found[0].name == QStringLiteral("Test Gain") && !found[0].instrument && found[1].name == QStringLiteral("Test Tone") && found[1].instrument && found[1].path.endsWith(QStringLiteral("#2")) && found[1].format == QStringLiteral("VST2"), "the plugins of a shell are found, with what they are");
+    if (found.size() != 2) return failures;
+    TransportInfo t;
+    t.bpm = 93;
+    t.playing = true;
+
+    // An effect
+    {
+        const auto p = PluginHost::load(found[0].path, false, 48000, 512, &error);
+        check(p && p->name() == QStringLiteral("Test Gain") && !p->isInstrument() && p->latency() == 32 && !p->hasEditor(), "an effect is loaded");
+        if (!p) return failures + 1;
+        std::vector<float> l(3000, 0.8f), r(3000, -0.4f);
+        p->process(l.data(), r.data(), 3000, {}, t);
+        check(std::abs(l[0] - 0.4f) < 1e-6f && std::abs(l[2999] - 0.4f) < 1e-6f && std::abs(r[2999] + 0.2f) < 1e-6f, "blocks longer than its own are cut and put together");
+        const auto params = p->parameters();
+        check(params.size() == 2 && params[0].name == QStringLiteral("Gain") && params[0].unit == QStringLiteral("%") && std::abs(params[0].value - 0.5f) < 1e-6f && std::abs(params[0].def - 0.5f) < 1e-6f, "its settings, with their names and values");
+        check(p->parameterText(0, 0.5) == QStringLiteral("half %") && p->parameterText(0, 0.9).isEmpty() && p->parameterText(99, 0.5).isEmpty(), "their value in words, when it is the one they have");
+        p->setParameter(0, 1.0);
+        std::fill(l.begin(), l.end(), 0.8f);
+        p->process(l.data(), r.data(), 64, {}, t);
+        check(std::abs(l[0] - 0.8f) < 1e-6f && p->takeFeedback().edits.empty(), "a setting is changed, and what the plugin says about it is not taken for the user");
+        p->editLikeWindow(0, 0.3);
+        const auto told = p->takeFeedback();
+        check(told.edits.size() == 1 && told.edits[0].id == 0 && std::abs(told.edits[0].value - 0.3) < 1e-6 && told.edits[0].done, "a knob turned in its window is told");
+        const QByteArray state = p->saveState();
+        const auto other = PluginHost::load(found[0].path, false, 48000, 512, &error);
+        other->loadState(state);
+        check(std::abs(other->parameterValue(params[0]) - 0.3f) < 1e-6f, "its settings are saved, without a block of data of its own");
+        other->loadState(QByteArray("rubbish"));
+        other->loadState(state.left(state.size() - 3));
+        other->loadState({});
+        check(std::abs(other->parameterValue(params[0]) - 0.3f) < 1e-6f, "damaged settings change nothing");
+        const auto tone = PluginHost::load(found[1].path, true, 48000, 512, &error);
+        tone->loadState(state);
+        check(tone && std::abs(tone->parameterValue(params[0]) - 0.5f) < 1e-6f, "nor do those of another plugin");
+    }
+    // An instrument
+    {
+        const auto p = PluginHost::load(found[1].path, true, 48000, 512, &error);
+        std::vector<float> l(512, 0.7f), r(512, 0.7f);
+        const auto play = [&](const std::vector<NoteEvent>& e) { std::fill(l.begin(), l.end(), 0.7f); p->process(l.data(), r.data(), 512, e, t); };
+        play({ { 100, true, 69, 1.f, false, 1 } });
+        check(l[99] == 0.f && l[100] == 0.5f && peak(l) == 0.5f, "a note begins on its sample, and only the main outputs are heard");
+        play({ { 50, true, 69, 1.f, false, 2 } });
+        play({ { 10, false, 69, 0.f, false, 1 } });
+        check(l[400] != 0.f, "the first of two notes on a key ends, the second goes on");
+        play({ { 10, false, 69, 0.f, false, 2 } });
+        check(l[9] != 0.f && l[10] == 0.f, "until its own end");
+        play({ { 0, true, 60, 1.f, false, 3 }, { 0, true, 64, 1.f, false, 4 } });
+        p->allNotesOff();
+        play({});
+        check(peak(l) == 0.f, "all the notes are stopped");
+        check(p->controllerParameter(129) >= 0 && p->controllerParameter(1) >= 0 && p->controllerParameter(7) < 0, "the wheels of a keyboard");
+        p->setParameter(p->controllerParameter(129), 1.0);
+        play({});
+        p->setParameter(0, 0.9);
+        play({});
+        const QByteArray state = p->saveState();
+        const auto other = PluginHost::load(found[1].path, true, 44100, 512, &error);
+        other->loadState(state);
+        check(std::abs(other->parameterValue(other->parameters()[0]) - 0.9f) < 1e-6f, "its own data are saved");
+        // Its settings are saved while it plays
+        std::atomic<bool> run { true };
+        std::thread audio([&] { std::vector<float> a(256), b(256); int i = 0; while (run) { p->process(a.data(), b.data(), 256, { { 0, i % 2 == 0, 50, 1.f, false, 9 } }, t); ++i; } });
+        for (int i = 0; i < 2000; ++i) { p->loadState(p->saveState()); p->setParameter(1, (i % 100) / 100.0); if (i % 50 == 0) p->reset(); p->takeFeedback(); }
+        run = false;
+        audio.join();
+        p->allNotesOff();
+        play({});
+        check(peak(l) == 0.f, "saving, loading and playing at once: no note is left ringing");
+    }
+    // Files that are not plugins, and those that are gone
+    {
+        QTemporaryDir folder(QDir::tempPath() + QStringLiteral("/Plugins #1 XXXXXX"));
+        const QString fake = folder.filePath(QStringLiteral("fake") + file.mid(file.lastIndexOf(QLatin1Char('.'))));
+        { QFile f(fake); if (f.open(QIODevice::WriteOnly)) f.write(QByteArray(5000, 'x') + "VSTPluginMain"); }
+        check(!PluginHost::load(fake, false, 48000, 512, &error) && !error.isEmpty() && !PluginHost::load(folder.filePath(QStringLiteral("gone")) + fake.mid(fake.lastIndexOf(QLatin1Char('.'))), false, 48000, 512, &error) && error.contains(QStringLiteral("not there")), "what cannot be loaded says why");
+        // The list: remembered, and safe after a crash
+        QSettings s;
+        const QVariant folders = s.value("vst3/folders"), known = s.value("vst2/known"), refused = s.value("vst2/refused");
+        const QString copy = folder.filePath(QFileInfo(file).fileName());
+        QFile::copy(file, copy);
+        s.setValue("vst3/folders", QStringList { folder.path() });
+        const auto here = [&] { int n = 0; for (const auto& d : vst2::scan()) n += d.path.startsWith(folder.path()); return n; };
+        check(here() == 2 && here() == 2, "plugins of a folder that was added are listed, others are left out");
+        check(PluginHost::load(copy + QStringLiteral("#2"), true, 48000, 512, &error) != nullptr, "a folder can have a # in its name");
+        s.setValue("vst2/looking", copy);
+        s.remove("vst2/known");
+        check(here() == 0 && !s.contains("vst2/looking"), "a plugin that stopped the application is not opened again");
+        for (const auto& [key, value] : { std::pair("vst3/folders", folders), { "vst2/known", known }, { "vst2/refused", refused } }) if (value.isValid()) s.setValue(key, value); else s.remove(key);
+    }
+    // In a project
+    {
+        auto& a = App::get();
+        a.engine().prepareOffline();
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int track;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            Track& tr = p.addTrack(TrackKind::Instrument, InstrumentType::Vst3, QStringLiteral("Tone"));
+            tr.pluginPath = found[1].path;
+            tr.pluginName = found[1].name;
+            track = tr.id;
+            Note n;
+            n.key = 69;
+            n.length = PPQ;
+            p.pattern(p.addNoteClip(track, 0, TICKS_PER_BAR).patternId)->notes.push_back(n);
+        }
+        a.notifyChanged(true);
+        const auto render = [&] { a.engine().setPosition(0); a.engine().play(); std::vector<float> out(2 * 9600); for (size_t i = 0; i < 9600; i += 480) a.engine().audioCallback(out.data() + 2 * i, 480); a.engine().stop(); return peak(out); };
+        const float heard = render();
+        a.engine().storePluginStates();
+        Project back;
+        check(heard > 0.05f && back.fromJson(p.toJson()) && back.track(track) && back.track(track)->pluginPath == found[1].path && !back.track(track)->pluginState.isEmpty(), "a VST2 instrument on a track is heard, and saved with the project");
+        a.engine().shutdown();
+    }
+    App::destroy();
+    fprintf(stderr, failures ? "%d failure(s)\n" : "VST2: everything is fine\n", failures);
+    return failures;
+}
+
+} // namespace halfstar

@@ -1,4 +1,5 @@
 #include "PluginHost.h"
+#include "Vst2Host.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -44,7 +45,7 @@ namespace halfstar::kit { DEF_CLASS_IID(ISoundReceiver) }
 
 namespace halfstar {
 
-QStringList PluginHost::searchPaths() {
+static QStringList vst3Paths() {
     QStringList paths;
 #ifdef _WIN32
     paths << "C:/Program Files/Common Files/VST3";
@@ -61,11 +62,17 @@ QStringList PluginHost::searchPaths() {
     return paths;
 }
 
+QStringList PluginHost::searchPaths() {
+    QStringList paths = vst3Paths();
+    for (const QString& p : vst2::searchPaths()) if (!paths.contains(p)) paths << p;
+    return paths;
+}
+
 #ifndef HALFSTAR_HAS_VST3
 
-bool PluginHost::available() { return false; }
-QList<PluginDescription> PluginHost::scan() { return {}; }
-std::unique_ptr<PluginInstance> PluginHost::load(const QString&, bool, float, int, QString* error) {
+static constexpr bool kHasVst3 = false;
+static QList<PluginDescription> scanVst3() { return {}; }
+static std::unique_ptr<PluginInstance> loadVst3(const QString&, float, int, QString* error) {
     if (error) *error = QStringLiteral("This build has no VST3 plugin support.");
     return nullptr;
 }
@@ -473,12 +480,12 @@ public:
     }
 };
 
-bool PluginHost::available() { return true; }
+static constexpr bool kHasVst3 = true;
 
-QList<PluginDescription> PluginHost::scan() {
+static QList<PluginDescription> scanVst3() {
     hostContext();
     QList<PluginDescription> list;
-    for (const QString& root : searchPaths()) {
+    for (const QString& root : vst3Paths()) {
         QDirIterator it(root, { "*.vst3" }, QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QString path = it.next();
@@ -498,12 +505,10 @@ QList<PluginDescription> PluginHost::scan() {
             }
         }
     }
-    std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
     return list;
 }
 
-std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantInstrument, float sampleRate,
-                                                 int maxBlock, QString* error) {
+static std::unique_ptr<PluginInstance> loadVst3(const QString& path, float sampleRate, int maxBlock, QString* error) {
     hostContext();
     std::string err;
     auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
@@ -533,7 +538,6 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
         if (error) *error = QStringLiteral("The plugin has no audio processor.");
         return nullptr;
     }
-    (void)wantInstrument;
 
     // Main stereo buses
     SpeakerArrangement stereo = SpeakerArr::kStereo;
@@ -576,5 +580,26 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
 }
 
 #endif
+
+#ifdef HALFSTAR_HAS_VST2
+static constexpr bool kHasVst2 = true;
+#else
+static constexpr bool kHasVst2 = false;
+#endif
+
+bool PluginHost::available() { return kHasVst3 || kHasVst2; }
+
+QList<PluginDescription> PluginHost::scan() {
+    auto list = scanVst3() + vst2::scan();
+    std::sort(list.begin(), list.end(), [](const PluginDescription& a, const PluginDescription& b) {
+        const int by = a.name.compare(b.name, Qt::CaseInsensitive);
+        return by ? by < 0 : a.format > b.format;       // VST3 first when a plugin has both
+    });
+    return list;
+}
+
+std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool, float sampleRate, int maxBlock, QString* error) {
+    return vst2::isPlugin(path) ? vst2::load(path, sampleRate, maxBlock, error) : loadVst3(path, sampleRate, maxBlock, error);
+}
 
 } // namespace halfstar
