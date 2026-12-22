@@ -217,12 +217,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Singer: how high it sings and how big its mouth is, one without the other, live; two more voices, a robot, a whisper
 - [x] Resonator: any sound played on tuned strings and tubes, in the key of the song
 
-## Chapter 14 — Weight and movement (taken by `feat/mixing-tools`)
+## Chapter 14 — Weight and movement
 
-- [ ] Rotary: the turning speaker of an organ, that takes its time to speed up and to slow down
-- [ ] Shifter: every frequency moved by as many hertz, up, down or both at once; from a slow swirl to a bell
-- [ ] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
-- [ ] Rider: a hand on the fader of a voice, that keeps it above the music
+- [x] Rotary: the turning speaker of an organ, that takes its time to speed up and to slow down
+- [x] Shifter: every frequency moved by as many hertz, up, down or both at once; from a slow swirl to a bell
+- [x] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
+- [x] Rider: a hand on the fader of a voice, that keeps it above the music
 
 ## Later
 
