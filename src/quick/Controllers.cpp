@@ -1,5 +1,6 @@
 #include "Controllers.h"
 #include "EffectGraphItem.h"
+#include "audio/Sample.h"
 #include "core/Gestures.h"
 #include "core/Modulation.h"
 #include "core/ParamHelp.h"
@@ -13,11 +14,14 @@
 #include "vst/PluginHost.h"
 
 #include <QCursor>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QMap>
 #include <QMenu>
 #include <QMessageBox>
+#include <QUrl>
 #include <algorithm>
 #include <functional>
 
@@ -233,6 +237,14 @@ void MixerController::setCurrentEffect(int uid) {
     emit currentChanged();
 }
 
+// What the editor of an effect shows when it takes a file
+static QVariantMap soundOf(const EffectSlot& e) {
+    const auto* plugin = e.type == EffectType::Vst3 ? nullptr : PluginManager::instance().provider(nativeProvides(e.type));
+    if (!plugin || plugin->file.isEmpty()) return {};
+    return { { "title", plugin->file.value("Title").toString() }, { "tip", plugin->file.value("Tip").toString() }, { "file", e.file }, { "name", QFileInfo(e.file).completeBaseName().left(32) },
+             { "lost", !e.file.isEmpty() && !QFileInfo::exists(e.file) } };
+}
+
 void MixerController::rebuild() {
     auto& a = App::get();
     const int track = a.selectedTrack();
@@ -254,6 +266,7 @@ void MixerController::rebuild() {
                                           { "enabled", !e.bypass },
                                           { "type", int(e.type) },
                                           { "vst", e.type == EffectType::Vst3 },
+                                          { "sound", soundOf(e) },
                                           { "graph", EffectGraphItem::kindOf(int(e.type)) },
                                           { "compared", !e.other.empty() }, { "onB", e.onB },
                                           { "kind", e.type == EffectType::Vst3 ? QString() : presets::kindFor(e.type) } };
@@ -578,6 +591,34 @@ void MixerController::setEffectEnabled(int uid, bool on) {
 void MixerController::openPluginEditor(int uid) {
     if (auto* p = App::get().engine().effectPlugin(uid)) p->showEditor();
     else QMessageBox::warning(nullptr, QStringLiteral("Plugin"), QStringLiteral("The plugin could not be loaded."));
+}
+
+void MixerController::chooseEffectSound(int uid) {
+    auto& a = App::get();
+    QString before, title;
+    { auto g = a.project().lock(); if (const EffectSlot* e = a.project().effect(a.selectedTrack(), uid)) { before = e->file; title = soundOf(*e).value("title").toString(); } }
+    const QString f = QFileDialog::getOpenFileName(nullptr, title, before.isEmpty() ? QString() : QFileInfo(before).absolutePath(), QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
+    if (!f.isEmpty()) setEffectSound(uid, f);
+}
+
+void MixerController::setEffectSound(int uid, const QString& given) {
+    const QString file = given.startsWith(QStringLiteral("file:")) ? QUrl(given).toLocalFile() : given;
+    auto& a = App::get();
+    if (!file.isEmpty() && !SampleCache::instance().get(file)) { QMessageBox::warning(nullptr, QStringLiteral("Sound"), QStringLiteral("This file cannot be read as a sound.")); return; }
+    {
+        auto g = a.project().lock();
+        EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
+        const auto* plugin = e ? PluginManager::instance().provider(nativeProvides(e->type)) : nullptr;
+        if (!plugin || plugin->file.isEmpty()) return;
+        e->file = file;
+        // The setting that listens to it
+        const auto& infos = effectParams(e->type);
+        for (size_t i = 0; i < infos.size() && i < e->params.size(); ++i)
+            if (infos[i].name == plugin->file.value("Param").toString())
+                if (const auto at = infos[i].choices.indexOf(plugin->file.value("Choice").toString()); at >= 0 && !file.isEmpty()) e->params[i] = float(at);
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Sound of an effect"));
 }
 
 void MixerController::setOutput(int index) {

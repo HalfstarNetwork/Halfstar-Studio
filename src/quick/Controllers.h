@@ -89,6 +89,8 @@ public:
     Q_INVOKABLE void removeEffect(int uid);
     Q_INVOKABLE void setEffectEnabled(int uid, bool on);
     Q_INVOKABLE void openPluginEditor(int uid);
+    Q_INVOKABLE void chooseEffectSound(int uid);            // for effects that take a file
+    Q_INVOKABLE void setEffectSound(int uid, const QString& file);      // a path or an address, "": none
     Q_INVOKABLE void setOutput(int index);
     Q_INVOKABLE void addSend(int busId);
     Q_INVOKABLE void setSendLevel(int busId, double level, bool commit);

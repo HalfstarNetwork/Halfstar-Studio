@@ -1,5 +1,6 @@
 #include "EffectGraphItem.h"
 #include "Hints.h"
+#include "audio/Sample.h"
 #include "core/App.h"
 #include "core/NativePlugins.h"
 #include "ui/ParamMenu.h"
@@ -77,6 +78,7 @@ std::array<int, 2> EffectGraphItem::ids() const { return { m_prefix.section('/',
 void EffectGraphItem::refresh() {
     if (!m_infos || m_prefix.isEmpty()) return;
     std::vector<float> values;
+    QString file;
     bool on = true;
     {
         auto& p = App::get().project();
@@ -86,12 +88,14 @@ void EffectGraphItem::refresh() {
         if (!e || int(e->type) != m_type) return;
         values = e->params;
         on = !e->bypass;
+        file = e->file;
     }
     if (values.size() < m_infos->size()) return;
-    if (values == m_values && on == m_on) return;
+    if (values == m_values && on == m_on && file == m_file) return;
     const bool could = !m_values.empty() && canAdd();
     m_values = std::move(values);
     m_on = on;
+    m_file = file;
     if (m_band >= 0 && m_graph->kind == EffectGraph::Kind::Eq && pointOf(m_band).isNull()) setBand(-1);
     if (could != canAdd()) emit bandsChanged();
     update();
@@ -637,7 +641,8 @@ void EffectGraphItem::paintDecay(QPainter& p) {
     const auto& t = Theme::c();
     const QString feature = nativeProvides(EffectType(m_type));
     std::vector<float> level(size_t(std::max(2, int(width() / 2)))), length(1);
-    if (!native::picture(feature, 0, m_values, level) || !native::picture(feature, 1, m_values, length)) return;
+    const SamplePtr sound = m_file.isEmpty() ? nullptr : SampleCache::instance().get(m_file);
+    if (!native::picture(feature, 0, m_values, level, sound.get()) || !native::picture(feature, 1, m_values, length, sound.get())) return;
     const QRectF r(0, 0, width(), height() - kLabels);
     const double late = m_graph->delay >= 0 ? double(m_values[size_t(m_graph->delay)]) / 1000 : 0, seconds = std::max(0.05, double(length[0]) * 10 + late);
     // Seconds

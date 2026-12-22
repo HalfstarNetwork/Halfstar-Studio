@@ -36,6 +36,24 @@ Item {
                 onClicked: Mixer.compareEffect(Mixer.currentEffect)
             }
         }
+        // The sound that some effects take: click to choose one, or drop it here
+        HButton {
+            id: sound
+            readonly property var given: editor.effect ? editor.effect.sound : ({})
+            visible: given.title !== undefined
+            Layout.fillWidth: true
+            iconName: "folder"
+            text: given.title === undefined ? "" : given.file ? given.name + (given.lost ? "  (missing)" : "") : given.title + "…"
+            primary: drop.containsDrag
+            tip: given.title === undefined ? "" : given.title + "\n" + given.tip + ". Click to choose a file, or drop a sound here"
+            onClicked: Mixer.chooseEffectSound(Mixer.currentEffect)
+            StudioDropArea {
+                id: drop
+                anchors.fill: parent
+                effects: false
+                onItemsDropped: (items) => { if (items.length) Mixer.setEffectSound(Mixer.currentEffect, items[0]) }
+            }
+        }
         EffectGraph {
             id: graph
             visible: kind !== ""
