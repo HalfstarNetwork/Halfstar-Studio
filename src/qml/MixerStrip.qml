@@ -7,6 +7,7 @@ import Halfstar.Core
 Rectangle {
     id: strip
     signal clicked()
+    signal touched()
     signal menuRequested()
     signal muteToggled(bool on)
     signal soloToggled(bool on)
@@ -25,13 +26,21 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         property real pressX: 0
         cursorShape: strip.dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
-        onPressed: (m) => { pressX = m.x; strip.clicked(); if (m.button === Qt.RightButton) strip.menuRequested() }
+        property bool later: false      // one of several that are picked: it is known at the end whether they are moved
+        onPressed: (m) => {
+            pressX = m.x
+            const more = m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)
+            later = model.selected && !more
+            if (later) strip.touched()
+            else strip.clicked()
+            if (m.button === Qt.RightButton) { later = false; strip.menuRequested() }
+        }
         onPositionChanged: (m) => {
             if (!(m.buttons & Qt.LeftButton) || model.isMaster) return
             if (!strip.dragging && Math.abs(m.x - pressX) > 8) strip.dragging = true
             if (strip.dragging) strip.reorderMoved(mapToItem(null, m.x, 0).x)
         }
-        onReleased: if (strip.dragging) { strip.dragging = false; strip.reorderDropped() }
+        onReleased: { if (strip.dragging) { strip.dragging = false; strip.reorderDropped() } else if (later) strip.clicked() }
         onCanceled: strip.dragging = false
         onDoubleClicked: if (model.isInstrument) tracks.openInstrument(model.trackId)
     }

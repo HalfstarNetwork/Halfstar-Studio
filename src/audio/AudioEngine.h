@@ -201,7 +201,7 @@ public:
         Level level = Level::AsMixed;
         float lufs = -14.f;
         int from = 0, to = 0;       // Range, in ticks
-        // One track only, before its fader, to these buffers (freezing, bouncing)
+        // One track only (0: the master), before its fader, to these buffers (freezing, bouncing)
         int track = 0;
         std::vector<float>* trackL = nullptr;
         std::vector<float>* trackR = nullptr;

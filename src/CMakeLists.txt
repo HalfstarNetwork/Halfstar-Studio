@@ -45,6 +45,7 @@ set(HALFSTAR_SOURCES
     tests/KeyChangeSelfTest.cpp
     tests/IdeaSelfTest.cpp
     tests/ChopSelfTest.cpp
+    tests/ChoirSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp
@@ -56,6 +57,7 @@ set(HALFSTAR_SOURCES
     core/Groups.cpp
     core/Layers.cpp
     core/Masking.cpp
+    core/Finish.cpp
     core/RoughMix.cpp
     core/MixCheck.cpp
     core/PluginOutputs.cpp

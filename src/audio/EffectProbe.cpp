@@ -10,7 +10,7 @@
 namespace halfstar {
 
 static constexpr double kRate = 48000;
-static constexpr int kBlock = 256;
+static constexpr int kBlock = EffectProbe::BLOCK;
 static constexpr double kPi = 3.14159265358979323846;
 
 EffectProbe::~EffectProbe() {
@@ -18,10 +18,10 @@ EffectProbe::~EffectProbe() {
     if (m_worker.joinable()) m_worker.join();
 }
 
-std::unique_ptr<PluginInstance> EffectProbe::load(EffectType type) {
+std::unique_ptr<PluginInstance> EffectProbe::load(EffectType type, float sampleRate) {
     const QString bundle = PluginManager::instance().nativeBundle(nativeProvides(type));
     QString error;
-    return bundle.isEmpty() ? nullptr : PluginHost::load(bundle, false, float(kRate), kBlock, &error);
+    return bundle.isEmpty() ? nullptr : PluginHost::load(bundle, false, sampleRate, kBlock, &error);
 }
 
 void EffectProbe::ask(const Request& r) {

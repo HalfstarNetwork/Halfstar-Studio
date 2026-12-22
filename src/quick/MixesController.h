@@ -2,6 +2,7 @@
 // QML singleton "Mixes": several mixes of the song, to compare (see core/Mixes.h)
 #include <QObject>
 #include <QVariantList>
+#include <QVariantMap>
 #include <vector>
 
 #include "core/MixCheck.h"
@@ -25,17 +26,24 @@ public:
     QVariantList findings() const;
     Q_INVOKABLE bool check();
     Q_INVOKABLE void repair(int index);
+    // The whole song is listened to, and its master set (core/Finish.h). tone: 0..1
+    Q_PROPERTY(QVariantMap finished READ finished NOTIFY finishedChanged)       // { before, after, peak, held, tone: [], error }
+    QVariantMap finished() const { return m_finished; }
+    Q_INVOKABLE void finish(double lufs, double tone, bool likeReference);
+    Q_INVOKABLE void forgetFinished() { m_finished.clear(); emit finishedChanged(); }
     Q_INVOKABLE void rename(int id);
     Q_INVOKABLE void remove(int id);
 
 signals:
     void changed();
     void checked();
+    void finishedChanged();
 
 private:
     void rebuild();
     void follow(const QString& label);      // the project changed: plugins, window and history
     QVariantList m_list;
+    QVariantMap m_finished;
     int m_current = 0;
     std::vector<mixcheck::Finding> m_findings;
     std::vector<bool> m_repaired;

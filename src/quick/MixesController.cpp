@@ -1,6 +1,8 @@
 #include "MixesController.h"
 #include "core/App.h"
+#include "core/Finish.h"
 #include "core/Mixes.h"
+#include "ReferenceController.h"
 
 #include "ui/TrackActions.h"
 
@@ -79,6 +81,19 @@ bool MixesController::check() {
     m_repaired.assign(m_findings.size(), false);
     emit checked();
     return ok;
+}
+
+void MixesController::finish(double lufs, double tone, bool likeReference) {
+    finish::Goal goal;
+    goal.lufs = float(lufs);
+    goal.tone = float(tone);
+    if (auto* r = ReferenceController::instance(); r && likeReference) goal.reference = r->sample();
+    finish::Report report;
+    QString error;
+    if (finishSong(goal, report, error))
+        m_finished = { { "before", double(report.before) }, { "after", double(report.after) }, { "peak", double(report.peak) }, { "held", report.held }, { "tone", report.tone }, { "error", QString() } };
+    else m_finished = { { "error", error.isEmpty() ? QStringLiteral("It was stopped.") : error } };
+    emit finishedChanged();
 }
 
 void MixesController::repair(int i) {

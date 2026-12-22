@@ -1,6 +1,7 @@
 #include "Gestures.h"
 #include "App.h"
 #include "Automation.h"
+#include "Groups.h"
 #include "Modulation.h"
 
 #include <QDateTime>
@@ -131,7 +132,57 @@ static float resting(const Project& p, const QString& id, float now) {
     return now;
 }
 
-void Gestures::set(const QString& id, float value, bool held) {
+// The volume or the pan of a track: those of the tracks that are picked with it
+void Gestures::gather(const QString& id) {
+    m_along = {};
+    const QString what = id.section(QLatin1Char('/'), 2);
+    if (!id.startsWith(QStringLiteral("tr/")) || (what != QStringLiteral("vol") && what != QStringLiteral("pan"))) return;
+    auto& a = App::get();
+    const int track = id.section(QLatin1Char('/'), 1, 1).toInt();
+    const auto all = a.tracksWith(track);
+    if (all.size() < 2) return;
+    auto g = a.project().lock();
+    Project& p = a.project();
+    const ParamRef own = resolveParam(p, id);
+    if (!own.valid()) return;
+    m_along.lead = id;
+    m_along.from = *own.value;
+    for (const int other : all) {
+        if (other == track) continue;
+        // Through a group that moves too: once is enough
+        const auto through = groups::parents(p, other), over = groups::parents(p, track);
+        if (std::any_of(through.begin(), through.end(), [&](int x) { return std::find(all.begin(), all.end(), x) != all.end(); })) continue;
+        if (std::find(over.begin(), over.end(), other) != over.end()) continue;
+        const QString param = QStringLiteral("tr/%1/%2").arg(other).arg(what);
+        if (const ParamRef r = resolveParam(p, param); r.valid()) m_along.others.push_back({ param, *r.value });
+    }
+}
+
+void Gestures::set(const QString& id, float value, bool held, bool alone) {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (alone) { setOne(id, value, held); return; }
+    if (m_along.lead != id || (!m_along.held && now - m_along.last > 700)) gather(id);
+    setOne(id, value, held);
+    if (m_along.lead != id) return;
+    m_along.held |= held;
+    m_along.last = now;
+    // Volumes keep the same number of decibels between them, pans the same distance
+    const bool volume = id.endsWith(QStringLiteral("/vol"));
+    for (const auto& [param, from] : m_along.others) {
+        const float to = !volume ? std::clamp(from + value - m_along.from, -1.f, 1.f)
+                       : m_along.from < 0.01f ? value : std::clamp(from * value / m_along.from, 0.f, 1.f);
+        setOne(param, to, held);
+        emit moved(param);
+    }
+}
+
+void Gestures::release(const QString& id) {
+    const auto others = m_along.lead == id ? std::exchange(m_along, {}).others : std::vector<std::pair<QString, float>>();
+    releaseOne(id);
+    for (const auto& [param, from] : others) releaseOne(param);
+}
+
+void Gestures::setOne(const QString& id, float value, bool held) {
     auto& a = App::get();
     auto g = a.project().lock();
     Project& p = a.project();
@@ -160,7 +211,7 @@ void Gestures::set(const QString& id, float value, bool held) {
     else gesture.points.push_back({ tick, norm });
 }
 
-void Gestures::release(const QString& id) {
+void Gestures::releaseOne(const QString& id) {
     const auto it = m_gestures.find(id);
     if (it == m_gestures.end()) return;
     auto& a = App::get();

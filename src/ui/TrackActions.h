@@ -36,6 +36,8 @@ bool isEffectItem(const QString& item);
 void renameTrack(int trackId);
 void freezeTrack(int trackId);               // records it, showing the progress
 void sampleInstrument(int trackId, bool detailed);   // to an SFZ file, on a new track (core/OwnInstruments.h)
+namespace finish { struct Goal; struct Report; }
+bool finishSong(const finish::Goal& goal, finish::Report& report, QString& error);      // the master, ready to leave (core/Finish.h)
 namespace mixcheck { struct Finding; }
 bool checkMix(std::vector<mixcheck::Finding>& found);      // with its progress in the status bar
 void roughMix();                             // every fader where such a track usually is (core/RoughMix.h)
@@ -43,7 +45,12 @@ void recordLive(int trackId);                // a new audio track that listens t
 QString sourceName(const Project& p, const Track& t);    // what an audio track is recorded from in the studio, empty: a microphone
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
+// On a track that is picked with others (App::tracksWith), these are for all of them
 void toggleSolo(int trackId, bool only);    // only: the others are no longer in solo
+void toggleMute(int trackId);
+void setMute(int trackId, bool on);
+void duplicateTracks(const std::vector<int>& tracks);
+void deleteTracks(const std::vector<int>& tracks);
 void clearMutes();                          // no track in mute or in solo
 void writePluginNotes(int trackId, int clipId = 0);     // the notes that a plugin plays, on a new track
 // A copy right after the track, without its clips. Returns its id

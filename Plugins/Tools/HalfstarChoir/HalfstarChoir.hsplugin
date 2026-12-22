@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarChoir",
+    "FriendlyName": "Backing Vocals",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Has a recorded voice sing its own backing vocals: thirds, sixths, octaves or a double, in the key of the song and with its chords. Each on its track, to correct note by note.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "mic",
+    "Provides": [
+        "tool:choir"
+    ]
+}

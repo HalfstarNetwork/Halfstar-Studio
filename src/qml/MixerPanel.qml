@@ -100,10 +100,11 @@ Rectangle {
                                     stripsRow.showGap(stripsView.contentX + stripsRow.dragX)
                                 }
                                 onDraggingChanged: if (!dragging) stripsRow.edge = 0
-                                readonly property bool chosen: model.selected
+                                readonly property bool chosen: model.current
                                 onChosenChanged: Qt.callLater(stripsView.showChosen)
                                 onReorderDropped: stripsRow.drop(model.trackId)
-                                onClicked: tracks.select(trackId)
+                                onClicked: tracks.pick(trackId)
+                                onTouched: tracks.select(trackId)
                                 onMuteToggled: (on) => tracks.setMuted(trackId, on)
                                 onSoloToggled: (on) => tracks.setSolo(trackId, on)
                             }
