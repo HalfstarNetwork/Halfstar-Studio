@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Piano roll: drag the left edge of a note, Ctrl+drag to copy, Alt to leave the grid, Shift+S to split at the playhead, Shift+J to join, Shift+M to mute
+- Piano roll: the names of the chords above the notes; with *Only notes of the scale*, chords go to the next chord of the scale when they are moved
+- Velocity lane: Shift+drag draws a line, for a crescendo
 - FLAC export (a plugin, on by default): exactly the quality of WAV, in about half the size, 16 or 24 bits
 - Groups of tracks (right-click a track › Group, or Ctrl+G): they go through one bus with its own fader and effects, fold to one line in the Arrangement and the Mixer, and can be put in one another. Drag a track in or out of a group
 - Write automation (Arrangement): what you do with the knobs, the faders and a MIDI controller while the song plays becomes automation, only where you touch them
@@ -67,6 +70,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
+- Piano roll: notes pasted in another clip land at the same place as in the first one
 - A square was visible behind the round corners of menus, lists and tooltips
 - Launcher: a damaged download is refused, and a computer that stops during an update keeps the previous version
 - VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved

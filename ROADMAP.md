@@ -208,3 +208,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Group tracks: they go through one bus, to mix and treat them together
 - [x] Fold a group: its tracks are hidden in the Arrangement and the Mixer, and still heard
 - [x] A track that is dragged into a group joins it
+
+## Chapter 8 — Faster in the Piano roll
+
+- [x] Both edges of a note, copies with Ctrl, off the grid with Alt
+- [x] Split at the playhead, join, mute notes
+- [x] Chords that stay in the scale when they move; their names above the notes
+- [x] A line in the velocity lane, for a crescendo
