@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Arrangement: timed lyrics are shown under the bars. Click a line to play from there, drag it to move it
 - Exported files say what they are: title, artist (kept for the next songs), tempo, key and lyrics, in MP3, FLAC and WAV; players show the exact length of MP3 files
 - Score: timed lyrics are written under the notes, one syllable for each, with hyphens and held syllables; they are in the PDF and in MusicXML files too
+- Sheet (*Lyrics › Sheet*): the words on paper with the chords of the song over the syllables where they change, found in what the tracks play, and the chords of the parts without words bar by bar; a capo for guitarists; PDF and ChordPro, which is read too
 - Lyrics follow the bars that are inserted, removed or duplicated, and are written together in sessions
 - Voice tab (*Sound › Correct its notes one by one*, on an audio clip): the notes that are sung, on a keyboard. Drag a wrong one, bring all of them to the key of the song, calm a vibrato; the timbre of the voice stays
 - Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away

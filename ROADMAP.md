@@ -322,6 +322,6 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 4 — A sheet to play from
 
-- [ ] The chords of the song over the words, found in what its tracks play, at the syllable where they change
-- [ ] Print the words (PDF), with or without their chords; a capo for guitarists
-- [ ] ChordPro files, for the applications of musicians
+- [x] The chords of the song over the words, found in what its tracks play, at the syllable where they change
+- [x] Print the words (PDF), with or without their chords; a capo for guitarists
+- [x] ChordPro files, for the applications of musicians
