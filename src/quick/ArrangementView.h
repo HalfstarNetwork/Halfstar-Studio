@@ -118,6 +118,7 @@ private:
     // Automation: the point under the mouse, or the handle that bends the way to the next one (-1: none)
     int pointAt(const Clip& c, const QPointF& pt) const;
     int bendAt(const Clip& c, const QPointF& pt) const;
+    bool onLine(const Clip& c, const QPointF& pt) const;
     int magnet(double tick) const;      // the grid line nearby, or the tick itself
     void editPoint(int clip, int point, const QString& label, const std::function<void(std::vector<AutoPoint>&, size_t)>& fn);
     void fillPointMenu(QMenu* menu, int clip, int point);

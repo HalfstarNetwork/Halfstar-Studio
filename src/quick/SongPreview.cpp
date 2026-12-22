@@ -4,6 +4,7 @@
 #include "core/Extensions.h"
 
 #include <QCoreApplication>
+#include <memory>
 
 namespace halfstar {
 
@@ -62,8 +63,9 @@ QString SongPreview::render(const QString& id) {
     Project song;
     buildFromTemplate(song, id);
     if (song.clips.empty()) return {};
-    AudioEngine engine(song);
-    engine.prepareOffline(App::get().engine().sampleRate());        // the same, or every sound in memory would be read again
+    // Not on the stack: with its buffers, it is larger than the one that Windows gives
+    const auto engine = std::make_unique<AudioEngine>(song);
+    engine->prepareOffline(App::get().engine().sampleRate());        // the same, or every sound in memory would be read again
     AudioEngine::ExportOptions opt;
     opt.part = AudioEngine::ExportOptions::Part::Section;
     opt.wavPath = m_folder.filePath(QStringLiteral("%1.wav").arg(++m_count));
@@ -71,7 +73,7 @@ QString SongPreview::render(const QString& id) {
     opt.level = AudioEngine::ExportOptions::Level::Loudness;        // all as loud as each other
     opt.lufs = -16.f;
     QString error;
-    const bool ok = engine.exportSong(opt, [&](double) { QCoreApplication::processEvents(); return m_current == id; }, &error);
+    const bool ok = engine->exportSong(opt, [&](double) { QCoreApplication::processEvents(); return m_current == id; }, &error);
     return ok ? opt.wavPath : QString();
 }
 

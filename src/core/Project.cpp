@@ -498,6 +498,7 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects, const QS
         f["uid"] = e.uid; f["type"] = int(e.type);
         if (isDynamic(e.type)) f["native"] = nativeProvides(e.type); // run-time type: stored by feature
         f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
+        if (e.trim != 0.f) f["trim"] = double(e.trim);
         if (!e.other.empty()) { f["other"] = floatsToJson(e.other); f["onB"] = e.onB; }
         if (!e.file.isEmpty()) f["file"] = relPath(e.file, baseDir);
         if (!e.pluginPath.isEmpty()) {
@@ -519,6 +520,7 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a, const QStrin
         e.type = f.contains("native") ? effectForFeature(f["native"].toString())
                                       : EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
         e.bypass = f["bypass"].toBool();
+        e.trim = std::clamp(float(f["trim"].toDouble()), -36.f, 36.f);
         e.file = absPath(f["file"].toString(), baseDir);
         e.params = floatsFromJson(f["params"], effectParams(e.type));
         if (f.contains("other")) { e.other = floatsFromJson(f["other"], effectParams(e.type)); e.onB = f["onB"].toBool(); }
@@ -864,6 +866,7 @@ QJsonObject Project::write(const QString& baseDir) const {
                 for (const WarpPoint& p : c.warp) list.append(QJsonArray { p.in, p.tick });
                 j["warp"] = list;
             }
+            if (!c.points.empty()) j["points"] = pointsToJson(c.points);
             if (c.takes > 1) { j["takes"] = c.takes; j["take"] = c.take; j["takeLength"] = c.takeLength; }
             break;
         case ClipType::Automation: {
