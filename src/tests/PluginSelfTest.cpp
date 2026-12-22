@@ -573,6 +573,49 @@ int runPluginSelfTest() {
         }
         verdict(names.size() > 20 && alone, "every plugin has a name of its own");
     }
+    // The organ and the electric pianos
+    {
+        struct Hit { double at; bool on; int key; float velocity; };
+        const auto play = [&](const char* feature, std::initializer_list<std::pair<const char*, float>> set, const std::vector<Hit>& hits, double seconds) {
+            std::vector<float> out, l(kBlock), r(kBlock);
+            const auto& infos = instrumentParams(instrumentForFeature(QLatin1String(feature)));
+            std::vector<float> values = defaultValues(infos);
+            for (const auto& [name, v] : set) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QLatin1String(name)) values[i] = v;
+            QString err;
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(QLatin1String(feature)), true, kRate, kBlock, &err);
+            if (!plug) return out;
+            sendParams(*plug, infos, values);
+            for (int b = 0; b < int(seconds * kRate / kBlock); ++b) {
+                std::fill(l.begin(), l.end(), 0.f);
+                std::fill(r.begin(), r.end(), 0.f);
+                std::vector<NoteEvent> ev;
+                for (const Hit& h : hits) if (const int at = int(h.at * kRate); at / kBlock == b) ev.push_back({ at % kBlock, h.on, h.key, h.velocity, false, h.key });
+                plug->process(l.data(), r.data(), kBlock, ev, TransportInfo { 120.0, 0.0, true });
+                out.insert(out.end(), l.begin(), l.end());
+            }
+            return out;
+        };
+        const auto tone = [](const std::vector<float>& x, double from, double seconds, double hz) { double c = 0, s = 0; const size_t a = size_t(from * kRate), n = size_t(seconds * kRate); for (size_t i = 0; i < n && a + i < x.size(); ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10((c * c + s * s) / double(n) / double(n) * 16 + 1e-20); };
+        const auto most = [](const std::vector<float>& x, double from) { float m = 0; for (size_t i = size_t(from * kRate); i < x.size(); ++i) m = std::max(m, std::abs(x[i])); return m; };
+        const double c = 440 * std::exp2(-9 / 12.0);
+        if (PluginManager::instance().hasFeature(QStringLiteral("instrument:Organ"))) {
+            const auto x = play("instrument:Organ", { { "16'", 8 }, { "5 1/3'", 0 }, { "8'", 4 }, { "4'", 0 }, { "Percussion", 0 }, { "Leakage", 0 }, { "Vibrato", 0 }, { "Drive", 0 } }, { { 0, true, 60, 0.8f }, { 1.5, false, 60, 0 } }, 2.2);
+            verdict(std::abs(tone(x, 0.4, 1, c / 2) - tone(x, 0.4, 1, c) - 12) < 0.7 && tone(x, 0.4, 1, c * 2) < tone(x, 0.4, 1, c) - 30 && most(x, 1.8) < 1e-4f, "Organ: a drawbar is three decibels a step, and nothing is left when the key is up");
+            const auto y = play("instrument:Organ", { { "16'", 0 }, { "5 1/3'", 0 }, { "8'", 0 }, { "Percussion", 1 }, { "Vibrato", 0 }, { "Leakage", 0 } }, { { 0, true, 60, 1 }, { 1, true, 64, 1 }, { 1.4, false, 60, 0 }, { 1.4, false, 64, 0 }, { 1.7, true, 60, 1 } }, 2.2);
+            verdict(tone(y, 0, 0.15, 2 * c) > -35 && tone(y, 1, 0.15, 2 * c * std::exp2(4 / 12.0)) < tone(y, 0, 0.15, 2 * c) - 25 && std::abs(tone(y, 1.7, 0.15, 2 * c) - tone(y, 0, 0.15, 2 * c)) < 2, "Organ: only the first key of a chord is struck");
+        } else verdict(false, "Organ is there");
+        if (PluginManager::instance().hasFeature(QStringLiteral("instrument:Keys"))) {
+            bool tuned = true, barks = true;
+            for (int piano = 0; piano < 3; ++piano) {
+                const auto soft = play("instrument:Keys", { { "Piano", float(piano) }, { "Depth", 0 } }, { { 0, true, 60, 0.2f }, { 2, false, 60, 0 } }, 3);
+                const auto hard = play("instrument:Keys", { { "Piano", float(piano) }, { "Depth", 0 } }, { { 0, true, 60, 1.f }, { 2, false, 60, 0 } }, 3);
+                tuned &= tone(hard, 0.1, 1, c) > tone(hard, 0.1, 1, c * std::exp2(12 / 1200.0)) + 1 && tone(hard, 0.1, 1, c) > tone(hard, 0.1, 1, c * std::exp2(-12 / 1200.0)) + 1 && most(hard, 2.7) < 2e-3f && most(hard, 0) < 1.f;
+                if (piano < 2) barks &= tone(hard, 0.1, 0.5, 2 * c) - tone(hard, 0.1, 0.5, c) > tone(soft, 0.1, 0.5, 2 * c) - tone(soft, 0.1, 0.5, c) + 6;
+            }
+            verdict(tuned, "Keys: three pianos in tune, that stop when the key is up");
+            verdict(barks, "Keys: hit harder, it is not only louder");
+        } else verdict(false, "Keys is there");
+    }
     // Every knob of ours says what it does, to somebody who has never seen one
     {
         QStringList silent;
