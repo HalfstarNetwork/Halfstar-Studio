@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Keys",
+    "name": "Muted funk",
+    "values": {
+        "Piano": 2,
+        "Hammer": 0.5,
+        "Bark": 0.45,
+        "Bell": 0.45,
+        "Warmth": 0.5,
+        "Decay": 0.3,
+        "Release": 0.03,
+        "Mechanics": 0.3,
+        "Touch": 0.8,
+        "Speed": 4.5,
+        "Depth": 0,
+        "Drive": 0.1,
+        "Tone": 9000,
+        "Volume": 0.7
+    }
+}
