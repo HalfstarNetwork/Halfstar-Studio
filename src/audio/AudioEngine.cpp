@@ -515,7 +515,8 @@ void AudioEngine::syncRuntime() {
         QString file;                                 // the sound it is given
     };
     std::vector<PlugReq> plugReqs;
-    std::vector<std::pair<int, QString>> given;       // to effects that are already there
+    struct Given { bool instrument; int id; QString file; };
+    std::vector<Given> given;                         // to plugins that are already there
     auto& plugins = PluginManager::instance();
     auto needsEffect = [&](const EffectSlot& e) {
         QString path = e.type == EffectType::Vst3 ? e.pluginPath : plugins.nativeBundle(nativeProvides(e.type));
@@ -528,7 +529,7 @@ void AudioEngine::syncRuntime() {
         if (it == m_effects.end() || it->second->type != e.type || it->second->pluginPath != path || !it->second->plugin)
             plugReqs.push_back({ false, e.uid, path, e.type == EffectType::Vst3 ? e.pluginState : QByteArray(), e.type != EffectType::Vst3, nullptr,
                                  e.params, &effectParams(e.type), e.file });
-        else if (it->second->file != e.file) given.push_back({ e.uid, e.file });
+        else if (it->second->file != e.file) given.push_back({ false, e.uid, e.file });
     };
     struct Frozen { int id; QString path; SamplePtr s; };
     std::vector<Frozen> frozen;
@@ -557,7 +558,8 @@ void AudioEngine::syncRuntime() {
                 if (path.isEmpty())
                     m_lastError = QStringLiteral("The %1 plugin is missing or disabled (Tools › Plugins).").arg(instrumentName(t.type));
                 else if (fresh || it->second->pluginPath != path || !it->second->plugin)
-                    plugReqs.push_back({ true, t.id, path, {}, true, nullptr, t.params, &instrumentParams(t.type) });
+                    plugReqs.push_back({ true, t.id, path, {}, true, nullptr, t.params, &instrumentParams(t.type), t.samplePath });
+                else if (it->second->samplePath != t.samplePath) given.push_back({ true, t.id, t.samplePath });
             }
         }
         for (auto& e : m_project.master.effects) needsEffect(e);
@@ -596,11 +598,11 @@ void AudioEngine::syncRuntime() {
     }
 
     // The plugin copies the sound, and goes on playing meanwhile
-    for (const auto& [uid, file] : given) {
+    for (const auto& [instrument, id, file] : given) {
         const auto s = SampleCache::instance().get(file);
-        auto& rt = *m_effects.at(uid);
-        if (s) rt.plugin->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate); else rt.plugin->setSound(nullptr, nullptr, 0, m_sr);
-        rt.file = file;
+        PluginInstance& plugin = instrument ? *m_instruments.at(id)->plugin : *m_effects.at(id)->plugin;
+        if (s) plugin.setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate); else plugin.setSound(nullptr, nullptr, 0, m_sr);
+        (instrument ? m_instruments.at(id)->samplePath : m_effects.at(id)->file) = file;
     }
 
     // 2) Swap under the lock
@@ -655,6 +657,7 @@ void AudioEngine::syncRuntime() {
             if (it == m_instruments.end()) continue;
             it->second->plugin = std::move(r.inst);
             it->second->pluginPath = r.path;
+            it->second->samplePath = r.file;
             it->second->native = r.native;
             it->second->sent.clear();
             it->second->sentExposed.clear();

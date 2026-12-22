@@ -1,0 +1,22 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarGranular",
+    "FriendlyName": "Halfstar Granular",
+    "Version": "2026.0.3",
+    "Category": "Instruments",
+    "Description": "Turns any sound into a cloud of grains: frozen pads from a voice, textures from a loop, glittering keys from a guitar.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "star",
+    "Color": "#b06fd8",
+    "Bundle": "Halfstar Granular.vst3",
+    "DefaultPreset": "Frozen cloud",
+    "File": { "Title": "Load a sound", "Tip": "The sound the grains are taken from: a voice, a chord, a loop, a noise. Without one, a choir of its own plays" },
+    "Graph": { "Kind": "sound", "Position": "Position", "Spread": "Spray" },
+    "Provides": [
+        "instrument:Granular"
+    ]
+}

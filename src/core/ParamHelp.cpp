@@ -194,6 +194,20 @@ QString paramHelp(const QString& full, const QString& group) {
         };
         return band.value(name.section(QLatin1Char(' '), 0, -2));
     }
+    if (group == QStringLiteral("Place") || group == QStringLiteral("Grains") || name == QStringLiteral("Scatter") || name == QStringLiteral("Octaves")) {   // Granular
+        static const QHash<QString, QString> grains = {
+            { "Position", "Where in the sound the grains are taken. Make it move with an LFO or automation" },
+            { "Speed", "How fast it goes through the sound: 0 stands still, 1 is the speed of the sound itself, below 0 goes backwards. The pitch does not change" },
+            { "Spray", "How far around the position the grains are taken: a little for a clear sound, a lot for a cloud" },
+            { "Grain size", "Length of each grain: short buzzes and crackles, long is smooth" },
+            { "Density", "How many grains are heard at once" },
+            { "Shape", "How each grain begins and ends" },
+            { "Backwards", "How many of the grains are played backwards" },
+            { "Scatter", "Each grain is a little higher or lower, by chance" },
+            { "Octaves", "Some of the grains jump an octave, most of them up: it shimmers" },
+        };
+        return grains.value(name);
+    }
     if (group == QStringLiteral("Slicer") && name != QStringLiteral("Slicing")) return {};
     if (group.startsWith(QStringLiteral("LFO ")) || group.startsWith(QStringLiteral("Movement "))) {
         static const QHash<QString, QString> move = {

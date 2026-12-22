@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Granular",
+    "name": "Stretched voice",
+    "type": "Keys",
+    "values": {
+        "Position": 0.0,
+        "Speed": 0.35,
+        "Spray": 0.015,
+        "Grain size": 0.09,
+        "Density": 5.0,
+        "Width": 0.3,
+        "Attack": 0.02,
+        "Release": 0.3
+    }
+}

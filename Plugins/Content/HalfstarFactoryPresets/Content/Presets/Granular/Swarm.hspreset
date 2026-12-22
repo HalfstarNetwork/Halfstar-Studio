@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Granular",
+    "name": "Swarm",
+    "type": "Lead",
+    "values": {
+        "Position": 0.4,
+        "Spray": 0.05,
+        "Grain size": 0.05,
+        "Density": 10.0,
+        "Scatter": 0.35,
+        "Width": 0.9,
+        "Attack": 0.01,
+        "Release": 0.35
+    }
+}

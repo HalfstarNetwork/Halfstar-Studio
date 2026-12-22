@@ -119,7 +119,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Later
 
-- [~] Granular instrument (`feat/sound-engines`)
+- [x] Granular instrument (`feat/sound-engines`)
 
 # Mixing tools and sound design — the `feat/mixing-tools` branch
 
@@ -197,7 +197,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 3 — Granular
 
-- [ ] An instrument that plays a sound as a cloud of grains: position, size, density, spray, pitch
+- [x] An instrument that plays a sound as a cloud of grains: position, size, density, spray, pitch
+- [x] Any instrument plugin can be given a sound
 
 # Movement and control — the `feat/modulation` branch
 
