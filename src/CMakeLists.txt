@@ -53,6 +53,7 @@ set(HALFSTAR_SOURCES
     core/Tempo.cpp
     core/Warp.cpp
     core/Takes.cpp
+    core/SongTags.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
     audio/SampleEdit.cpp
