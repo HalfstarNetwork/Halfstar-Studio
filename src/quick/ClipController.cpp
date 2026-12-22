@@ -215,7 +215,7 @@ void ClipController::reverse() {
         if (!c) continue;
         // The name of the file changes, not the one shown
         if (c->name.isEmpty()) c->name = QFileInfo(h.clip.audioPath).completeBaseName();
-        sampling::reverseClip(*c, path, h.sound->seconds(), a.project().bpm);
+        sampling::reverseClip(*c, path, h.sound->seconds(), a.project().tempoAt(c->start));
         any = true;
     }
     if (!any) return;
@@ -231,7 +231,7 @@ void ClipController::normalize() {
         auto g = a.project().lock();
         Clip* c = a.project().clip(h.clip.id);
         if (!c) continue;
-        const double all = std::max(1, sampling::sourceTicks(*c, h.sound->seconds(), a.project().bpm));
+        const double all = std::max(1, sampling::sourceTicks(*c, h.sound->seconds(), a.project().tempoAt(c->start)));
         const float peak = edit::peak(*h.sound, c->offset / all, (c->offset + c->length) / all);
         if (peak < 1e-4f) continue;
         c->gain = std::min(3.98f, 0.98f / peak);    // +12 dB, as the gain of a clip

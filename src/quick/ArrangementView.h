@@ -121,6 +121,9 @@ private:
     int sourceLengthTicks(const Clip& c) const;
     void drawClip(QPainter& p, const ArrangementStyle& style, const Clip& c, bool selected, const QRect& vis);
     QRectF toggleRect(const Row& row, int which, double x) const { return QRectF(x + HEADER_W - 49 + which * 21, row.y + (row.h >= FADER_MIN_H ? 7.0 : (row.h - 18) / 2.0), 19, 17); } // 0 = mute, 1 = solo
+    void drawTempos(QPainter& p, const QRect& vis);
+    void fillTempoMenu(QMenu* menu, int tick);      // tick: the start of a bar
+    void editTempo(const QString& label, const std::function<void(Project&)>& fn);
     void drawSections(QPainter& p, const QRect& vis);
     void sectionContextMenu(int tick, const QPoint& globalPos);
     void fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick);

@@ -69,7 +69,7 @@ Every panel is a tab of the same window, can be closed and brought back from the
 
 **Starter templates** by category: *Beats* (Trap, Drill, Phonk, Rage, Boom bap, Afrobeats, Amapiano, Jersey club), *Electronic* (House, Techno, Hard techno, EDM, UK garage, Drum & bass, Dubstep), *Songs* (Pop, R&B, Reggaeton, Synthwave), *Chill* (Lo-fi, Ambient), *Start* (Basic, Empty).
 
-**Also included**: project library with autosave and versions, your own templates, a search for sounds that moved, vocal recording with count-in, Capture (keeps what you just played, even without recording), tap tempo, time signatures (3/4, 6/8, 7/8…), metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **FLAC** (16/24-bit), **MP3** (up to 320 kbps) and **stem** export of the song or a seamless loop, at the loudness of streaming services, command palette (`Ctrl+K`), dark and light themes, and a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ.
+**Also included**: project library with autosave and versions, your own templates, a search for sounds that moved, vocal recording with count-in, Capture (keeps what you just played, even without recording), tap tempo, tempo changes, time signatures (3/4, 6/8, 7/8…), metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **FLAC** (16/24-bit), **MP3** (up to 320 kbps) and **stem** export of the song or a seamless loop, at the loudness of streaming services, command palette (`Ctrl+K`), dark and light themes, and a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ.
 
 ## Download
 

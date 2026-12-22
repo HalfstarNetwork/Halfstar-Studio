@@ -15,6 +15,7 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include "Tempo.h"
 #include <array>
 #include <functional>
 #include <mutex>
@@ -204,6 +205,11 @@ public:
     QString notes;
     QDateTime createdAt = QDateTime::currentDateTime();
     double bpm = 120.0;
+    std::vector<TempoPoint> tempos; // changes on the way, sorted; bpm: until the first one
+    TempoMap tempoMap() const { return TempoMap(bpm, tempos); }
+    double tempoAt(double tick) const { return tempoMap().bpmAt(tick); }
+    void setTempo(int tick, double bpm);        // of the part of the song that is there
+    void addTempo(TempoPoint t);                // instead of the one at this place
     TimeSignature meter;
     int scaleRoot = 0;
     ScaleType scale = ScaleType::None;
