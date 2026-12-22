@@ -89,6 +89,7 @@ signals:
     void projectReplaced();         // another project was opened or created
     void projectChanged();          // anything may have changed (load, undo...)
     void notesChanged(int patternId);   // notes edited (no engine resync needed)
+    void notePlayed(int track, int key, float velocity);     // on a MIDI keyboard, as it is pressed
     void trackSelected(int id);
     void padSelected(int pad);
     void clipSelected(int id);

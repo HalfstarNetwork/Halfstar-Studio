@@ -122,7 +122,7 @@
           <li><span>Double-click the <b>Keys</b> or <b>808</b> clip in the Arrangement to open it in the <b>Piano roll</b>, and draw notes. With a scale set, every note stays in key.</span></li>
           <li><span>In the <b>Arrangement</b> (<kbd>F5</kbd>), press <kbd>Ctrl</kbd>+<kbd>D</kbd> on a clip to repeat it. Copies are <i>linked</i>: change one, all of them follow.</span></li>
           <li><span>Turn the loop off (the loop button in the title bar) to play the whole song, then balance the levels in the <b>Mixer</b> (<kbd>F9</kbd>).</span></li>
-          <li><span>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> to export a WAV or MP3 file.</span></li>
+          <li><span>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> to export a WAV, FLAC or MP3 file.</span></li>
         </ol>
       </div>
       <div class="notice ok"><b>Nothing to lose.</b>Every action can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, the project is saved automatically every two minutes, and older versions are kept (see <a href="#projects">Projects and versions</a>).</div>
@@ -222,17 +222,25 @@
       </figure>
       <dl class="meta">
         <dt>Click</dt><dd>Adds a note, or moves the note under the mouse.</dd>
-        <dt>Right edge</dt><dd>Drag it to change the length.</dd>
+        <dt>Left and right edges</dt><dd>Drag them to change where a note starts, or its length.</dd>
+        <dt><kbd>Ctrl</kbd>+drag</dt><dd>Copies the selected notes. <kbd>Ctrl</kbd>+click adds a note to the selection, or takes it out.</dd>
+        <dt><kbd>Alt</kbd>+drag</dt><dd>Leaves the grid, for a note a little early or late.</dd>
         <dt>Right-click</dt><dd>Deletes a note.</dd>
         <dt><kbd>Shift</kbd>+drag</dt><dd>Selects several notes.</dd>
         <dt><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>V</kbd> / <kbd>D</kbd></dt><dd>Copy, paste, duplicate.</dd>
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Transpose the selection by a semitone (<kbd>Shift</kbd>: an octave).</dd>
+        <dt><kbd>Shift</kbd>+<kbd>S</kbd> / <kbd>J</kbd> / <kbd>M</kbd></dt><dd>Splits the notes at the playhead, joins the selected notes of the same key, mutes them.</dd>
         <dt>Double-click</dt><dd>Turns a note into a <b>slide</b> — the 808 glides into the next note.</dd>
       </dl>
       <h3>Scale and chords</h3>
       <div class="doc">
-        <p>Choose a <b>scale</b> to highlight its notes; with <b>In key</b> on, new notes always land on it. With a <b>chord</b> selected, one click places the whole chord. <b>Slide</b> makes new notes glide from the previous one (808 and mono instruments).</p>
-        <p><b>Ghosts</b> shows, in grey behind your notes, what the other melodic tracks play at the same time: write a bassline or a melody over the chords without guessing.</p>
+        <p>The <b>names of the chords</b> are written above the notes. In the options (the gear), <b>Only notes of the scale</b> puts new notes on it, and also those that are moved: a whole chord goes to the next chord of the scale.</p>
+        <p>Choose a <b>scale</b> to highlight its notes. With a <b>chord</b> selected, one click places the whole chord. <b>Slide</b> makes new notes glide from the previous one (808 and mono instruments).</p>
+        <p>In grey behind your notes is what the other melodic tracks play at the same time: write a bassline or a melody over the chords without guessing. The options can hide it.</p>
+      </div>
+      <h3>Velocity and chance</h3>
+      <div class="doc">
+        <p>Under the notes, drag the bars to set how loud each one is; with notes selected, only these change. <kbd>Shift</kbd>+drag draws a line across them, for a crescendo.</p>
       </div>
       <h3>Write &amp; edit</h3>
       <div class="doc">
@@ -246,6 +254,23 @@
         <dt>Transform · Velocity</dt><dd>Octaves, upside down, backwards, twice as fast or slow, fit to the scale, fades.</dd>
         <dt>Humanize · Quantize · Legato</dt><dd>Loosens or tightens the timing (<kbd>Ctrl</kbd>+<kbd>Q</kbd> for a quick quantize), or joins notes together.</dd>
         <dt>MIDI</dt><dd>Imports and exports <code>.mid</code> files.</dd>
+      </dl>
+      <h3 id="score">Score</h3>
+      <div class="doc">
+        <p>The <b>Score</b> tab (<i>Window › Score</i>) shows the same notes on staves, as on paper: rests, chords, two voices, ties, triplets, drums, key and dynamics are worked out from what is played. Whatever you change here changes in the Piano roll and the Sequencer, and the other way round. Show the section or the whole song, the selected track or the <b>full score</b>.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/score-light.webp" alt="The Score tab showing the keys of the trap template on two staves" loading="lazy">
+        <img class="on-dark" src="images/score-dark.webp" alt="The Score tab showing the keys of the trap template on two staves" loading="lazy">
+        <figcaption>The keys of the trap template, written for two hands.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Click</dt><dd>Writes a note of the length chosen above. Above or below another note, it makes a chord. <kbd>Alt</kbd>: in a second voice.</dd>
+        <dt>Drag a note</dt><dd>Up and down by the notes of the key, sideways in time. Right-click deletes it.</dd>
+        <dt><kbd>Shift</kbd>+drag</dt><dd>Selects several notes: lengths, accidentals and dynamics then apply to them.</dd>
+        <dt><kbd>Ctrl</kbd>+click</dt><dd>Plays from there.</dd>
+        <dt><kbd>Enter</kbd></dt><dd>Writes with the keyboard: <kbd>A</kbd> to <kbd>G</kbd> or a MIDI keyboard for the notes, <kbd>Shift</kbd> to add to the chord, <kbd>1</kbd> to <kbd>6</kbd> for the length, <kbd>.</kbd> a dot, <kbd>T</kbd> a triplet, <kbd>+</kbd> <kbd>−</kbd> <kbd>=</kbd> sharp, flat, natural, <kbd>R</kbd> a rest, <kbd>Backspace</kbd> to go back.</dd>
+        <dt>Print and exchange</dt><dd>PDF on A4 sheets, and MusicXML to and from MuseScore, Sibelius, Finale or Dorico.</dd>
       </dl>
     </section>
 
@@ -424,6 +449,7 @@
             <tr><td><b>Stereo</b></td><td>Widens a sound and keeps its low end in the middle.</td></tr>
             <tr><td><b>Doubler</b></td><td>Up to four copies of a voice, slightly late and out of tune, spread left and right.</td></tr>
             <tr><td><b>Utility</b></td><td>Volume, mono, one side only, left and right swapped, phase, rumble filter.</td></tr>
+            <tr><td><b>Rooms</b></td><td>Real places: a vocal booth, a bedroom, a club, a concert hall, a church… and a plate, a spring, reversed or gated. Change their <i>Size</i>, their <i>Decay</i>, your <i>Distance</i>; <b>Duck</b> keeps the voice clear and lets the room bloom after it.</td></tr>
             <tr><td><b>Reverb</b></td><td>Puts the sound in a room, a hall or a huge space.</td></tr>
             <tr><td><b>Delay</b></td><td>Echoes synced to the tempo, with ping-pong.</td></tr>
             <tr><td><b>Saturation</b></td><td>Warmth and grit.</td></tr>
@@ -459,6 +485,7 @@
           <thead><tr><th>Format</th><th>Options</th><th>For</th></tr></thead>
           <tbody>
             <tr><td><b>WAV</b></td><td>16-bit, 24-bit, 32-bit float</td><td>Mastering, distribution, archiving</td></tr>
+            <tr><td><b>FLAC</b></td><td>16-bit, 24-bit</td><td>The same quality as WAV in about half the size</td></tr>
             <tr><td><b>MP3</b></td><td>192, 256 or 320 kbps</td><td>Sharing</td></tr>
             <tr><td><b>Stems</b></td><td>One WAV file per track</td><td>Mixing elsewhere, sending to an engineer</td></tr>
           </tbody>
@@ -540,7 +567,7 @@
         <figcaption>Tools › Plugins. <i>Your plugins folder</i> is where third-party Halfstar plugins go.</figcaption>
       </figure>
       <div class="doc">
-        <p>Developers can write their own with the Halfstar Plugin Kit: see <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/blob/main/Plugins/README.md">Plugins/README.md</a>.</p>
+        <p>Developers can write their own with the Halfstar Plugin Kit: see <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/blob/main/Plugins/README.md">Plugins/README.md</a>. A plugin can even add its own <b>tab</b>, next to the Piano roll and the Mixer: the Score is one.</p>
       </div>
       <h3 id="community">Community</h3>
       <figure class="shot">

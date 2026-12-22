@@ -37,6 +37,7 @@ struct Note {
     int roll = 1;           // repeats within the note length (hi-hat rolls, triplets)
     bool slide = false;     // glide from the previous note (808, mono synth)
     float chance = 1.f;     // how often it plays: 1 always, 0.5 one time out of two, drawn at each repeat
+    bool mute = false;      // it stays but is not heard
 };
 
 struct EffectSlot {

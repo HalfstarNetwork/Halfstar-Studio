@@ -4,7 +4,7 @@
 
 | Kind | What it is | How it is installed |
 |---|---|---|
-| `pack` | Files only: sounds, presets. No program is accepted | One click, inside Halfstar Studio |
+| `pack` | Files only: sounds, presets. No program is accepted, nor interface files (`.qml`) | One click, inside Halfstar Studio |
 | `plugin` | A Halfstar plugin that runs code (VST3 built with the [Plugin Kit](../../Plugins/README.md)) | One click, after a warning. The source code must be public |
 | `vst` | A VST3 plugin made elsewhere, free or with a free version | A button opens its official page |
 

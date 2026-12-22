@@ -812,7 +812,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (!running) renderFrozen(t0, 0, n, tps, false);
 
     // Instruments: each track renders into its own mixer slot
-    TransportInfo ti { m_project.bpm, t0 / PPQ, running, m_project.beats, m_project.beatUnit };
+    TransportInfo ti { m_project.bpm, t0 / PPQ, running, m_offline, m_project.beats, m_project.beatUnit };
     for (int i = 0; i + 1 < slotCount; ++i) {
         const Track& t = m_project.tracks[size_t(i)];
         if (!t.isInstrument()) continue;
@@ -937,7 +937,7 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
         const double repBase = double(clipStart) - c.offset + double(rep) * plen;
         for (size_t ni = 0; ni < pat.notes.size(); ++ni) {
             const Note& note = pat.notes[ni];
-            if (note.start >= plen) continue;
+            if (note.start >= plen || note.mute) continue;
             double nStart = repBase + note.start;
             if (swingTicks > 0 && note.start % (2 * TICKS_PER_STEP) == TICKS_PER_STEP) nStart += swingTicks;
             const double nEnd = repBase + std::min(note.start + note.length, plen);
@@ -1089,7 +1089,7 @@ void AudioEngine::processMixer(int n) {
     updateRouting(slotCount);
     const bool history = int(m_history.size()) >= slotCount;
 
-    TransportInfo ti { m_project.bpm, m_position.load() / PPQ, m_playing.load(), m_project.beats, m_project.beatUnit };
+    TransportInfo ti { m_project.bpm, m_position.load() / PPQ, m_playing.load(), m_offline, m_project.beats, m_project.beatUnit };
     std::vector<NoteEvent> noEvents;
     auto runEffects = [&](Track& tr, int slot) {
         float* L = m_bus[size_t(slot)][0].data();
@@ -1408,6 +1408,14 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         }
     }
 
+    if (!opt.flacPath.isEmpty()) {
+        const auto* enc = Extensions::get().encoder(QStringLiteral("flac"));
+        if (!enc) {
+            if (error) *error = QStringLiteral("FLAC export needs the \"FLAC Export\" plugin (Tools › Plugins).");
+            return false;
+        }
+        if (!enc->encode(opt.flacPath, outL.data(), outR.data(), size_t(frames), int(m_sr), opt.flacBits, error)) return false;
+    }
     if (!opt.mp3Path.isEmpty()) {
         // Compressed formats come from plugins (Plugins/Tools/HalfstarMp3)
         const auto* enc = Extensions::get().encoder(QStringLiteral("mp3"));

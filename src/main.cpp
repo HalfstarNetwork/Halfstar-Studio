@@ -13,11 +13,14 @@
 #include "tests/PluginSelfTest.h"
 #include "tests/ProjectFilesSelfTest.h"
 #include "tests/SamplingSelfTest.h"
+#include "tests/ScoreSelfTest.h"
 #include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "core/PluginManager.h"
 #include "vst/PluginHost.h"
 #include <cmath>
+#include <functional>
+#include <tuple>
 #include <random>
 #include "core/Presets.h"
 #include <QDir>
@@ -30,6 +33,7 @@
 #include "quick/Items.h"
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
+#include "quick/NotesController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
 #include "quick/Controllers.h"
@@ -124,7 +128,7 @@ int main(int argc, char* argv[]) {
     halfstar::App::create();
 
     // Automation modes (tests, continuous integration)
-    //   --export <file.wav|.mp3>   renders the demo project and exits
+    //   --export <file.wav|.mp3|.flac>   renders the demo project and exits
     //   --screenshot <file.png>    grabs the main window and exits
     const QStringList args = QApplication::arguments();
     //   --selftest-tools            checks chords, arpeggiator, generators, MIDI files and presets
@@ -175,6 +179,32 @@ int main(int argc, char* argv[]) {
                 midi::read(mid, parts, &bpm, &err);
             }
             check(true, "damaged MIDI files are refused without harm");
+        }
+        // FLAC: what is read back is what was written, to the last bit
+        if (const auto* flac = Extensions::get().encoder(QStringLiteral("flac"))) {
+            const QString file = QDir::temp().filePath(QStringLiteral("halfstar-selftest.flac"));
+            const auto roundTrip = [&](int bits, const std::vector<float>& l, const std::vector<float>& r) {
+                if (!flac->encode(file, l.data(), r.data(), l.size(), 48000, bits, &err)) return false;
+                const SamplePtr s = SampleCache::decodeFile(file, 48000);
+                if (!s || s->left.size() != l.size()) return false;
+                const float close = bits == 24 ? 1.01f / (1 << 23) : 2.6f / (1 << 15);     // rounding, and the noise of 16 bits
+                for (size_t i = 0; i < l.size(); ++i) if (std::abs(s->left[i] - std::clamp(l[i], -1.f, 1.f)) > close || std::abs(s->right[i] - std::clamp(r[i], -1.f, 1.f)) > close) return false;
+                return true;
+            };
+            std::vector<float> l(70001), r(70001);
+            unsigned seed = 1;
+            const auto noise = [&] { seed = seed * 1664525u + 1013904223u; return float(int(seed)) / 2147483648.f; };
+            const auto fill = [&](const std::function<std::pair<float, float>(size_t)>& at) { for (size_t i = 0; i < l.size(); ++i) std::tie(l[i], r[i]) = at(i); };
+            fill([](size_t i) { return std::pair(0.5f * float(std::sin(double(i) * 0.05)), 0.4f * float(std::sin(double(i) * 0.051 + 1))); });
+            check(roundTrip(24, l, r) && roundTrip(16, l, r), "FLAC: a melody");
+            check(QFileInfo(file).size() < 70001 * 4 * 0.7, "FLAC: smaller than WAV");
+            fill([&](size_t) { return std::pair(noise() * 1.2f, noise() * 1.2f); });
+            check(roundTrip(24, l, r) && roundTrip(16, l, r), "FLAC: loud noise, over the limit");
+            fill([&](size_t i) { return i % 20000 < 9000 ? std::pair(0.f, 0.f) : std::pair(i % 7000 < 50 ? 1.f : 0.f, i % 5000 < 3 ? -1.f : 1e-4f); });
+            check(roundTrip(24, l, r) && roundTrip(16, l, r), "FLAC: silence and clicks");
+            l.resize(3);
+            r.resize(3);
+            check(roundTrip(24, l, r), "FLAC: three samples");
         }
         // Songwriter: everything it writes is in key and in time
         {
@@ -320,6 +350,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-sessions"))) return halfstar::runSessionSelfTest() ? 1 : 0;
     //   --selftest-modulation       macros, LFOs and MIDI controllers
     if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
+    //   --selftest-score            notes written on staves, MusicXML, the Score editor
+    if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-stress"))); i > 0)
         return halfstar::runStressSelfTest(std::max(1, args.value(i + 1, QStringLiteral("20")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt());
@@ -538,6 +570,7 @@ int main(int argc, char* argv[]) {
         a.newProject(ti > 0 && ti + 1 < args.size() ? args[ti + 1] : QStringLiteral("halfstar.trap"));
         halfstar::AudioEngine::ExportOptions opt;
         opt.wavPath = args[exportIdx + 1];
+        if (opt.wavPath.endsWith(".flac")) { opt.flacPath = opt.wavPath; opt.wavPath.clear(); }
         if (opt.wavPath.endsWith(".mp3")) { opt.mp3Path = opt.wavPath; opt.wavPath.clear(); }
         QString e;
         const bool ok = a.engine().exportSong(opt, nullptr, &e);
@@ -583,6 +616,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");
         qmlRegisterType<halfstar::TrackLevels>("Halfstar.Core", 1, 0, "TrackLevels");
         qmlRegisterType<halfstar::SongOverview>("Halfstar.Core", 1, 0, "SongOverview");
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Notes", new halfstar::NotesController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Clips", new halfstar::ClipController(&app));
         qmlRegisterType<halfstar::StepGraph>("Halfstar.Core", 1, 0, "StepGraph");
         qmlRegisterType<halfstar::SpectrumItem>("Halfstar.Core", 1, 0, "Spectrum");

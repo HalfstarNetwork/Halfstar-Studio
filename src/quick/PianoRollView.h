@@ -5,6 +5,7 @@
 #include "CanvasItem.h"
 #include "core/Project.h"
 
+#include <QElapsedTimer>
 #include <functional>
 #include <set>
 
@@ -17,11 +18,11 @@ class PianoRollView : public CanvasItem {
     Q_PROPERTY(bool snapToScale READ snapToScale WRITE setSnapToScale NOTIFY optionsChanged)
     Q_PROPERTY(int chordMode READ chordMode WRITE setChordMode NOTIFY optionsChanged)
     Q_PROPERTY(bool ghostNotes READ ghostNotes WRITE setGhostNotes NOTIFY optionsChanged)
+    Q_PROPERTY(bool showChords READ showChords WRITE setShowChords NOTIFY optionsChanged)     // their names, above the notes
     Q_PROPERTY(QStringList snapNames READ snapNames CONSTANT)
     Q_PROPERTY(QStringList rootNames READ rootNames CONSTANT)
     Q_PROPERTY(QStringList scaleNames READ scaleNames CONSTANT)
     Q_PROPERTY(QStringList chordNames READ chordNames CONSTANT)
-    Q_PROPERTY(bool hasTools READ hasTools CONSTANT)
     Q_PROPERTY(int scaleRoot READ scaleRoot NOTIFY headerChanged)
     Q_PROPERTY(int scaleIndex READ scaleIndex NOTIFY headerChanged)
     Q_PROPERTY(QString headerText READ headerText NOTIFY headerChanged)
@@ -59,13 +60,14 @@ public:
     void setSnapToScale(bool on);
     bool ghostNotes() const { return m_ghostNotes; }
     void setGhostNotes(bool on);
+    bool showChords() const { return m_showChords; }
+    void setShowChords(bool on);
     int chordMode() const { return m_chordMode; }
     void setChordMode(int c);
     QStringList snapNames() const;
     QStringList rootNames() const;
     QStringList scaleNames() const;
     QStringList chordNames() const;
-    bool hasTools() const;
     int scaleRoot() const;
     int scaleIndex() const;
     QString headerText() const;
@@ -79,6 +81,10 @@ public:
     Q_INVOKABLE void zoomToFit() override;
     Q_INVOKABLE void writeRepeats();
     Q_INVOKABLE void showToolsMenu();
+    // On the selected notes, or on all of them
+    Q_INVOKABLE void splitAtPlayhead();
+    Q_INVOKABLE void joinNotes();
+    Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void ensureVisibleKey(int key);
     void centerOnNotes();   // or around middle C for an empty clip
 
@@ -111,9 +117,12 @@ protected:
 
 private:
     bool m_ownEdit = false;
-    enum class Drag { None, Move, Resize, Select, Erase, Keyboard, Seek };
+    enum class Drag { None, Move, Resize, ResizeLeft, Select, Erase, Keyboard, Seek };
     void refresh() { update(); emit selectionChanged(); }
-    int noteAt(const QPointF& p, bool* nearRightEdge = nullptr) const;
+    int noteAt(const QPointF& p, int* edge = nullptr) const;   // edge: -1 on the left one, 1 on the right one
+    void change(const QString& label, const std::function<bool(std::vector<Note>&)>& fn);
+    int moved(int key, int semitones) const;     // in the scale when notes have to stay in it
+    int movedTogether(const std::vector<Note>& from, int semitones) const;
     std::vector<Note>* notes();
     void follow();
     void fitSection();
@@ -125,12 +134,16 @@ private:
     bool m_slideMode = false;
     bool m_snapToScale = false;
     bool m_ghostNotes = true;
+    bool m_showChords = true;
     int m_chordMode = -1;
     bool m_centerPending = false;
     Drag m_drag = Drag::None;
     QPointF m_pressPos, m_curPos;
     int m_pressTick = 0, m_pressKey = 0;
     std::vector<Note> m_origNotes;
+    int m_unpick = -1;              // clicked with Ctrl: leaves the selection if it is not dragged
+    bool m_copies = false;          // dragged with Ctrl: a copy moves
+    QElapsedTimer m_drawn;          // since a note was drawn
     int m_previewKey = -1;
     bool m_changed = false;
 };
@@ -149,9 +162,16 @@ protected:
     void mousePressEvent(QMouseEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
+    void hoverEnterEvent(QHoverEvent*) override;
 private:
     void edit(QPointF p);
     QRectF modeRect(int i) const;
+    void line(QPointF from, QPointF to);
+    float valueAt(double y) const;
+    void set(Note& n, float v) const;
+    std::vector<Note> m_before;     // while a line is drawn (Shift)
+    QPointF m_from, m_to;
+    bool m_line = false;
     int m_mode = 0;         // 0 velocity, 1 chance
     PianoRollView* m_roll = nullptr;
     bool m_changed = false;

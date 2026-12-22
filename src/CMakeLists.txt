@@ -23,6 +23,7 @@ set(HALFSTAR_SOURCES
     tests/SamplingSelfTest.cpp
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
+    tests/ScoreSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
@@ -44,6 +45,7 @@ set(HALFSTAR_SOURCES
     core/Sampling.cpp
     core/Bounce.cpp
     core/Freeze.cpp
+    core/NoteEdits.cpp
     core/StepTools.cpp
     core/Takes.cpp
     audio/Sample.cpp
@@ -83,6 +85,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp
     quick/ClipController.cpp
+    quick/NotesController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/WaveformItem.cpp

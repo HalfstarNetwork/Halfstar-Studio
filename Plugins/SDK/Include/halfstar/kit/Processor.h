@@ -23,6 +23,7 @@ struct ProcessContext {
     double bpm = 120.0;
     double ppqPosition = 0.0;
     bool playing = false;
+    bool offline = false;         // an export: take the time it needs, the result must be the same each time
     float bend = 0.f;             // instruments: semitones added to every note, now (pitch wheel)
     const float* sideL = nullptr; // sidechain input, when connected
     const float* sideR = nullptr;

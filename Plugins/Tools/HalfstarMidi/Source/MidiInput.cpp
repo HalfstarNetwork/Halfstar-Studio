@@ -129,7 +129,7 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
         const int track = a.selectedTrack();
         a.engine().liveNote(track, d1, d2 / 127.f, true);
         m_held.push_back({ d1, a.engine().positionTicks(), d2 / 127.f, track, m_record && a.engine().isPlaying(), true });
-        QMetaObject::invokeMethod(this, [this] { emit activity(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, track, key = int(d1), velocity = d2 / 127.f] { emit activity(); emit App::get().notePlayed(track, key, velocity); }, Qt::QueuedConnection);
         return;
     }
     if (it == m_held.end()) return;

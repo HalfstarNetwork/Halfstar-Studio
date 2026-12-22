@@ -1,0 +1,16 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarFlac",
+    "FriendlyName": "FLAC Export",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Exports songs as FLAC files: the exact quality of WAV, in about half the size.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Provides": [
+        "format:flac"
+    ]
+}

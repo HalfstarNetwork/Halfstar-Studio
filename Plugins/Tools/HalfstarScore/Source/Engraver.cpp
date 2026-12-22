@@ -1,0 +1,567 @@
+// Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
+#include "Engraver.h"
+#include "MusicFont.h"
+
+#include <QFont>
+#include <QFontMetricsF>
+#include <QPainter>
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+namespace halfstar::score {
+
+static constexpr double kHeadW = 1.18, kStem = 0.12, kStaffLine = 0.13, kLedger = 0.16, kBarLine = 0.16, kBeam = 0.5, kBeamGap = 0.75;
+
+static double headWidth(const Value& v) { return v.base == 1 ? 1.69 : kHeadW; }
+static double lineY(double top, int line) { return top + 4 - line * 0.5; }
+
+// Room after a note: longer notes get more, but not as much as they last
+static double roomFor(int ticks) { return 1.9 + 1.3 * std::log2(std::max(ticks, 12) / 12.0); }
+
+static char32_t accidentalSign(Accidental a) {
+    switch (a) {
+    case Accidental::Sharp: return glyph::Sharp;
+    case Accidental::Flat: return glyph::Flat;
+    case Accidental::Natural: return glyph::Natural;
+    case Accidental::DoubleSharp: return glyph::DoubleSharp;
+    case Accidental::DoubleFlat: return glyph::DoubleFlat;
+    default: return 0;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Laying out
+// ---------------------------------------------------------------------------
+double Engraver::clefAndKeyWidth(bool first) const { return 3.6 + std::abs(m_score.fifths) * 1.0 + (m_score.fifths ? 0.6 : 0) + (first ? 2.6 : 0); }
+
+void Engraver::glyphAt(int page, char32_t code, double x, double y, const Source& source, int from, int to, double size) {
+    Sign s { Sign::Glyph };
+    s.code = code;
+    s.a = { x, y };
+    s.size = size;
+    s.source = source;
+    s.from = from;
+    s.to = to;
+    sign(page, s);
+}
+
+void Engraver::line(int page, QPointF a, QPointF b, double width) {
+    Sign s { Sign::Line };
+    s.a = a;
+    s.b = b;
+    s.size = width;
+    sign(page, s);
+}
+
+double Engraver::columnX(const BarBox& box, int tick) const {
+    const auto& c = box.columns;
+    for (size_t i = 0; i + 1 < c.size(); ++i)
+        if (tick < c[i + 1].tick) return c[i].x + (c[i + 1].x - c[i].x) * double(tick - c[i].tick) / std::max(1, c[i + 1].tick - c[i].tick);
+    return c.empty() ? box.x : c.back().x;
+}
+
+void Engraver::lay(const Score& score, const Heading& heading) {
+    m_score = score;
+    size_t staves = 0;
+    for (const Part& p : score.parts) staves += p.staves.size();
+    m_density = staves <= 3 ? 1 : staves <= 5 ? 1.2 : 1.4;
+    while (!layPages(heading) && m_density < 6) m_density *= 1.12;
+}
+
+bool Engraver::layPages(const Heading& heading) {
+    const Score& score = m_score;
+    const double PAGE_W = pageWidth(), PAGE_H = pageHeight(), MARGIN = 8.5 * m_density, big = m_density;
+    m_systems.clear();
+    m_signs.clear();
+    m_heads.clear();
+    m_staves.clear();
+    for (size_t p = 0; p < score.parts.size(); ++p)
+        for (size_t s = 0; s < score.parts[p].staves.size(); ++s) m_staves.push_back({ int(p), int(s) });
+    const auto staffOf = [&](size_t i) -> const Staff& { return m_score.parts[size_t(m_staves[i].part)].staves[size_t(m_staves[i].staff)]; };
+
+    // Width of each bar, from the notes of all its staves
+    struct Measure { std::vector<Column> columns; double width; };      // x from the start of the bar
+    std::vector<Measure> measures;
+    for (int b = 0; b < score.bars; ++b) {
+        std::map<int, double> ticks;       // room before the note, for accidentals and for heads side by side
+        for (size_t i = 0; i < m_staves.size(); ++i)
+            for (const Voice& v : staffOf(i).bars[size_t(b)].voices)
+                for (const Event& e : v.events) {
+                    if (e.fullBar) continue;
+                    double before = 0;
+                    int accidentals = 0;
+                    for (const Head& h : e.heads) accidentals += h.accidental != Accidental::None;
+                    if (accidentals) before = 0.9 + 0.8 * (std::min(accidentals, 4) - 1);
+                    ticks[e.tick] = std::max(ticks[e.tick], before);
+                }
+        Measure m;
+        double x = 1.3;
+        const int begin = b * TICKS_PER_BAR, end = begin + TICKS_PER_BAR;
+        if (ticks.empty()) { m.columns = { { begin, 1.3 }, { end, 9 } }; m.width = 9; measures.push_back(m); continue; }
+        for (auto it = ticks.begin(); it != ticks.end(); ++it) {
+            x += it->second;
+            if (it == ticks.begin() && it->first > begin) m.columns.push_back({ begin, x }), x += roomFor(it->first - begin);
+            m.columns.push_back({ it->first, x });
+            const auto next = std::next(it);
+            x += roomFor((next == ticks.end() ? end : next->first) - it->first);
+        }
+        m.columns.push_back({ end, x });
+        m.width = x;
+        measures.push_back(m);
+    }
+
+    // Room above and below each staff: high notes and low notes never meet the staff next to them
+    const size_t staves = m_staves.size();
+    const auto reach = [&](size_t i, int from, int to, bool above) {
+        double most = 0;
+        for (int b = from; b < to; ++b)
+            for (const Voice& v : staffOf(i).bars[size_t(b)].voices)
+                for (const Event& e : v.events)
+                    for (const Head& h : e.heads) most = std::max(most, above ? (h.line - 8) * 0.5 + 1 + (h.line < 12 ? 2.8 : 0) : -h.line * 0.5 + 1 + (h.line > -4 ? 2.8 : 0));
+        return std::max(most, 0.0);
+    };
+
+    // Lines of music, then pages
+    const bool several = m_score.parts.size() > 1;
+    const double names = several ? 9 : 0;
+    double y = MARGIN + (heading.title.isEmpty() ? 3 : 9.5 * big + 4.5);
+    int page = 0;
+    bool fits = true;
+    const auto newPage = [&] { m_signs.emplace_back(); m_heads.emplace_back(); };
+    newPage();
+    for (int b = 0; b < score.bars && staves;) {
+        const bool first = b == 0;
+        const double left = MARGIN + (first ? names : several ? 2 : 0), start = left + clefAndKeyWidth(first), right = PAGE_W - MARGIN;
+        const double room = right - start;
+        int to = b;
+        double natural = 0;
+        // Four bars to a line read best; more when they are nearly empty would only look crowded
+        while (to < score.bars && to - b < 6 && (to == b || natural + measures[size_t(to)].width <= room)) natural += measures[size_t(to++)].width;
+        if (to < score.bars && to - b == 5) { --to; natural -= measures[size_t(to)].width; }
+        System sys;
+        sys.left = left;
+        sys.right = right;
+        double stretch = room / natural;
+        if (to == score.bars && stretch > 1.6 && to - b < 4) { stretch = 1.6; sys.right = start + natural * stretch; }
+        double at = 0;
+        for (size_t i = 0; i < staves; ++i) {
+            if (i) at += 4 + std::max(m_staves[i].part == m_staves[i - 1].part ? 6.5 : staves > 3 ? 5.0 : 8.0, reach(i - 1, b, to, false) + reach(i, b, to, true) + 1.5);
+            sys.staves.push_back(at);
+        }
+        const double above = std::max(3.0, reach(0, b, to, true)), below = std::max(4.0, reach(staves - 1, b, to, false) + 2);
+        if (above + at + 4 + below > PAGE_H - 2 * MARGIN - (first ? 9.5 * big + 4.5 : 2)) fits = false;
+        if (y + above + at + 4 + below > PAGE_H - MARGIN && !m_systems.empty() && m_systems.back().page == page) { ++page; newPage(); y = MARGIN + 2; }
+        sys.page = page;
+        sys.y = y + above;
+        y = sys.y + at + 4 + below + 2;
+        double x = start;
+        for (int k = b; k < to; ++k) {
+            BarBox box { k, x, measures[size_t(k)].width * stretch, measures[size_t(k)].columns };
+            for (Column& c : box.columns) c.x = x + c.x * stretch;
+            box.columns.back().x = x + box.w;
+            x += box.w;
+            sys.bars.push_back(box);
+        }
+        m_systems.push_back(sys);
+        b = to;
+    }
+    m_pages = page + 1;
+    if (!fits && m_density < 6) return false;
+
+    // --- Signs ---
+    const auto text = [&](int at, const QString& what, QPointF where, double size, int align, bool bold = false, bool italic = false) {
+        if (what.isEmpty()) return;
+        Sign s { Sign::Text };
+        s.text = what;
+        s.a = where;
+        s.size = size;
+        s.align = align;
+        s.bold = bold;
+        s.italic = italic;
+        sign(at, s);
+    };
+    text(0, heading.title, { PAGE_W / 2, MARGIN + 4 * big }, 3.4 * big, 0, true);
+    text(0, heading.subtitle, { PAGE_W / 2, MARGIN + 7.4 * big }, 1.9 * big, 0);
+    text(0, heading.composer, { PAGE_W - MARGIN, MARGIN + 9.6 * big }, 1.7 * big, 1, false, true);
+    if (m_pages > 1) for (int i = 0; i < m_pages; ++i) text(i, QString::number(i + 1), { PAGE_W / 2, PAGE_H - 4 * big }, 1.5 * big, 0);
+
+    for (size_t n = 0; n < m_systems.size(); ++n) {
+        const System& sys = m_systems[n];
+        const double bottom = sys.bottom();
+        if (n == 0) {
+            const double ty = sys.y - 3.4;
+            glyphAt(0, glyph::MetronomeQuarter, sys.left, ty, {}, -1, -1, 0.75);
+            text(0, QStringLiteral("= %1").arg(QString::number(std::round(m_score.bpm * 10) / 10)) + (m_score.swing ? QStringLiteral("   Swing") : QString()), { sys.left + 1.7, ty + 0.2 }, 1.7, -1, true);
+        } else {
+            text(sys.page, QString::number(sys.bars.front().bar + 1), { sys.left, sys.y - 1.2 }, 1.3, -1, false, true);
+        }
+        if (staves > 1) line(sys.page, { sys.left, sys.y - kStaffLine / 2 }, { sys.left, bottom + kStaffLine / 2 }, kBarLine);
+        for (size_t i = 0; i < staves; ++i) {
+            const Staff& staff = staffOf(i);
+            const Part& part = m_score.parts[size_t(m_staves[i].part)];
+            const double top = sys.y + sys.staves[i];
+            for (int k = 0; k < 5; ++k) line(sys.page, { sys.left, top + k }, { sys.right, top + k }, kStaffLine);
+            if (m_staves[i].staff == 0) {
+                const double last = top + (part.staves.size() == 2 ? sys.staves[i + 1] - sys.staves[i] : 0) + 4;
+                if (several && n == 0) text(sys.page, QFontMetricsF(QFont()).elidedText(part.name, Qt::ElideRight, 90), { sys.left - 1.8, (top + last) / 2 + 0.6 }, 1.7, 1);
+                if (part.staves.size() == 2) {
+                    Sign s { Sign::Glyph };
+                    s.code = glyph::Brace;
+                    s.a = { sys.left - 1.3, last };
+                    s.b = { 1, (last - top) / 4 };          // a brace is as high as its staves
+                    sign(sys.page, s);
+                }
+            }
+            // Clef, key, time
+            double x = sys.left + 0.7;
+            const bool low = staff.clef == Clef::Bass || staff.clef == Clef::BassDown;
+            const char32_t clef = staff.clef == Clef::Bass ? glyph::FClef : staff.clef == Clef::BassDown ? glyph::FClef8vb : staff.clef == Clef::TrebleUp ? glyph::GClef8va
+                                : staff.clef == Clef::Percussion ? glyph::PercussionClef : glyph::GClef;
+            glyphAt(sys.page, clef, x, staff.clef == Clef::Percussion ? top + 2 : low ? top + 1 : top + 3);
+            x += 3.4;
+            if (staff.clef != Clef::Percussion) {
+                static const int sharps[7] = { 8, 5, 9, 6, 3, 7, 4 }, flats[7] = { 4, 7, 3, 6, 2, 5, 1 };
+                for (int k = 0; k < std::abs(m_score.fifths); ++k) {
+                    glyphAt(sys.page, m_score.fifths > 0 ? glyph::Sharp : glyph::Flat, x, lineY(top, (m_score.fifths > 0 ? sharps[k] : flats[k]) - (low ? 2 : 0)));
+                    x += 1.0;
+                }
+            }
+            if (n == 0) for (const double dy : { 1.0, 3.0 }) glyphAt(sys.page, char32_t(glyph::Time0 + 4), sys.left + clefAndKeyWidth(true) - 2.5, top + dy);
+            for (const BarBox& box : sys.bars) drawBar(sys, box, i, staff, top);
+        }
+        // Bar lines go through the staves of a part
+        for (const BarBox& box : sys.bars)
+            for (size_t i = 0; i < staves; ++i) {
+                const bool joined = i + 1 < staves && m_staves[i + 1].part == m_staves[i].part;
+                const double top = sys.y + sys.staves[i], end = joined ? sys.y + sys.staves[i + 1] : top + 4, x = box.x + box.w;
+                if (box.bar + 1 == m_score.bars) {
+                    line(sys.page, { x - 1.0, top }, { x - 1.0, end }, kBarLine);
+                    line(sys.page, { x - 0.25, top - kStaffLine / 2 }, { x - 0.25, end + (joined ? 0 : kStaffLine / 2) }, 0.5);
+                } else line(sys.page, { x, top }, { x, end }, kBarLine);
+            }
+    }
+    return true;
+}
+
+void Engraver::drawBar(const System& sys, const BarBox& box, size_t, const Staff& staff, double top) {
+    const Bar& bar = staff.bars[size_t(box.bar)];
+    const bool two = !bar.voices[1].events.empty();
+    for (const Voice& v : bar.voices) drawVoice(sys, box, staff, v, two, top);
+    if (bar.dynamic) {
+        static const char32_t marks[] = { 0, 0xE52A, 0xE52B, 0xE520, 0xE52C, 0xE52D, 0xE522, 0xE52F, 0xE530 };
+        double low = top + 4;
+        for (const Voice& v : bar.voices) for (const Event& e : v.events) for (const Head& h : e.heads) low = std::max(low, lineY(top, h.line) + (v.stems < 0 ? 3.8 : v.stems > 0 || h.line < 4 ? 0.8 : 3.2));
+        for (const Voice& v : bar.voices)
+            for (const Event& e : v.events) if (!e.rest()) { glyphAt(sys.page, marks[bar.dynamic], columnX(box, e.tick) - 0.2, low + 2.1); return; }
+    }
+}
+
+void Engraver::drawVoice(const System& sys, const BarBox& box, const Staff& staff, const Voice& voice, bool two, double top) {
+    struct Chord { const Event* e; double x; int up; double tip; };     // tip: end of the stem
+    const auto stemOf = [&](const Event& e) {
+        if (voice.stems) return voice.stems;
+        const int low = e.heads.front().line, high = e.heads.back().line;
+        return high - 4 > 4 - low ? -1 : low == 4 && high == 4 ? -1 : high - 4 == 4 - low ? -1 : 1;
+    };
+    std::vector<Chord> chords;
+    for (const Event& e : voice.events) {
+        if (e.fullBar) {
+            if (!two) glyphAt(sys.page, glyph::RestWhole, box.x + box.w / 2 - 0.56, top + 1);
+            continue;
+        }
+        const double x = columnX(box, e.tick);
+        if (e.rest()) {
+            static const std::map<int, char32_t> signs = { { 2, glyph::RestHalf }, { 4, glyph::RestQuarter }, { 8, glyph::Rest8 }, { 16, glyph::Rest16 }, { 32, glyph::Rest32 }, { 1, glyph::RestWhole } };
+            glyphAt(sys.page, signs.at(e.value.base), x, top + 2 - (two ? voice.stems * 2 : 0) - (e.value.base == 1 ? 1 : 0));
+            if (e.value.dots) glyphAt(sys.page, glyph::Dot, x + 1.5, top + 1.5);
+            continue;
+        }
+        chords.push_back({ &e, x, stemOf(e), 0 });
+    }
+    // One direction for all the notes of a beam
+    for (size_t i = 0; i < chords.size();) {
+        size_t j = i + 1;
+        while (j < chords.size() && chords[i].e->beam >= 0 && chords[j].e->beam == chords[i].e->beam) ++j;
+        if (j - i > 1 && !voice.stems) {
+            int far = 0, up = -1;
+            for (size_t k = i; k < j; ++k) for (const Head& h : chords[k].e->heads) if (std::abs(h.line - 4) > far) { far = std::abs(h.line - 4); up = h.line < 4 ? 1 : -1; }
+            for (size_t k = i; k < j; ++k) chords[k].up = up;
+        }
+        i = j;
+    }
+
+    for (Chord& c : chords) {
+        const Event& e = *c.e;
+        const double w = headWidth(e.value);
+        const int end = e.end();
+        // Heads a step apart go on both sides of the stem
+        std::vector<double> dx(e.heads.size(), 0);
+        if (c.up > 0) { for (size_t k = 1; k < e.heads.size(); ++k) if (e.heads[k].line - e.heads[k - 1].line <= 1 && dx[k - 1] == 0) dx[k] = w - 0.06; }
+        else for (size_t k = e.heads.size(); k-- > 1;) if (e.heads[k].line - e.heads[k - 1].line <= 1 && dx[k] == 0) dx[k - 1] = -w + 0.06;
+        const double leftmost = std::min(0.0, *std::min_element(dx.begin(), dx.end())), rightmost = std::max(0.0, *std::max_element(dx.begin(), dx.end()));
+        std::vector<int> stacks;    // accidentals: the last line used in each column
+        for (size_t k = e.heads.size(); k-- > 0;) {
+            const Head& h = e.heads[k];
+            const double y = lineY(top, h.line), x = c.x + dx[k];
+            const char32_t code = h.cross && e.value.base > 2 ? glyph::CrossHead : e.value.base == 1 ? glyph::WholeHead : e.value.base == 2 ? glyph::HalfHead : glyph::BlackHead;
+            glyphAt(sys.page, code, x, y, h.source, e.tick, end);
+            m_heads[size_t(sys.page)].push_back({ QRectF(x, y - 0.5, w, 1), h, e.tick, e.value.ticks() });
+            for (int l = -2; l >= h.line; l -= 2) line(sys.page, { c.x + leftmost - 0.4, lineY(top, l) }, { c.x + rightmost + w + 0.4, lineY(top, l) }, kLedger);
+            for (int l = 10; l <= h.line; l += 2) line(sys.page, { c.x + leftmost - 0.4, lineY(top, l) }, { c.x + rightmost + w + 0.4, lineY(top, l) }, kLedger);
+            if (const char32_t a = accidentalSign(h.accidental)) {
+                size_t column = 0;
+                while (column < stacks.size() && stacks[column] - h.line < 6) ++column;
+                if (column == stacks.size()) stacks.push_back(h.line); else stacks[column] = h.line;
+                glyphAt(sys.page, a, c.x + leftmost - 1.25 - double(column) * 1.05, y, h.source, e.tick, end);
+            }
+            if (e.value.dots) glyphAt(sys.page, glyph::Dot, c.x + rightmost + w + 0.45, h.line % 2 ? y : y - 0.5, h.source, e.tick, end);
+            // Ties: to the next head, or out of the line of music
+            const double under = c.up > 0 ? 1 : -1;
+            const int side = e.heads.size() > 1 ? (k + 1 > e.heads.size() / 2 && e.heads.size() - k <= e.heads.size() / 2 ? -1 : 1) : int(under);
+            if (h.tieOut) {
+                double to = sys.right;
+                for (const BarBox& b : sys.bars) if (end >= b.bar * TICKS_PER_BAR && end < (b.bar + 1) * TICKS_PER_BAR) to = columnX(b, end) - 0.15;
+                Sign s { Sign::Tie };
+                s.a = { x + w + (e.value.dots ? 0.9 : 0.12), y + side * 0.35 };
+                s.b = { std::max(to, s.a.x() + 1), y + side * 0.35 };
+                s.size = side * std::min(1.1, 0.45 + 0.06 * (s.b.x() - s.a.x()));
+                sign(sys.page, s);
+            }
+            if (h.tieIn && box.bar == sys.bars.front().bar && e.tick == box.bar * TICKS_PER_BAR) {
+                Sign s { Sign::Tie };
+                s.a = { x - 1.9, y + side * 0.35 };
+                s.b = { x - 0.15, y + side * 0.35 };
+                s.size = side * 0.5;
+                sign(sys.page, s);
+            }
+        }
+        // Stems reach the middle line at least
+        const double high = lineY(top, e.heads.back().line), low = lineY(top, e.heads.front().line);
+        const double extra = e.value.base == 32 ? 0.75 : 0;
+        c.tip = c.up > 0 ? std::min(high - 3.5 - extra, top + 2) : std::max(low + 3.5 + extra, top + 2);
+    }
+
+    const auto stem = [&](const Chord& c, double tip) {
+        const Event& e = *c.e;
+        if (e.value.base == 1) return;
+        const double x = c.up > 0 ? c.x + kHeadW - kStem / 2 : c.x + kStem / 2;
+        const double from = lineY(top, c.up > 0 ? e.heads.front().line : e.heads.back().line) + (e.heads.front().cross ? 0 : c.up > 0 ? -0.17 : 0.17);
+        line(sys.page, { x, from }, { x, tip }, kStem);
+        int roll = 1;
+        for (const Head& h : e.heads) roll = std::max(roll, h.roll);
+        if (roll > 1 && !e.heads.front().tieIn) glyphAt(sys.page, char32_t(glyph::Tremolo1 + (roll <= 2 ? 0 : roll <= 4 ? 1 : 2)), x, tip + (c.up > 0 ? 1.6 : -1.6));
+    };
+    for (size_t i = 0; i < chords.size();) {
+        size_t j = i + 1;
+        while (j < chords.size() && chords[i].e->beam >= 0 && chords[j].e->beam == chords[i].e->beam) ++j;
+        const int up = chords[i].up;
+        if (j - i < 2) {
+            stem(chords[i], chords[i].tip);
+            const int base = chords[i].e->value.base;
+            if (base >= 8) {
+                const char32_t flag = base == 8 ? (up > 0 ? glyph::Flag8Up : glyph::Flag8Down) : base == 16 ? (up > 0 ? glyph::Flag16Up : glyph::Flag16Down) : up > 0 ? glyph::Flag32Up : glyph::Flag32Down;
+                glyphAt(sys.page, flag, up > 0 ? chords[i].x + kHeadW - kStem : chords[i].x, chords[i].tip);
+            }
+            i = j;
+            continue;
+        }
+        // The beam follows the first and the last note, gently, and leaves every stem long enough
+        const double x0 = chords[i].x, x1 = chords[j - 1].x;
+        const auto edge = [&](const Chord& c) { return lineY(top, up > 0 ? c.e->heads.back().line : c.e->heads.front().line); };
+        const double slope = std::clamp((edge(chords[j - 1]) - edge(chords[i])) * 0.5, -1.0, 1.0) / std::max(1.0, x1 - x0);
+        double y0 = chords[i].tip;
+        int beams = 1;
+        for (size_t k = i; k < j; ++k) beams = std::max(beams, chords[k].e->value.base == 32 ? 3 : chords[k].e->value.base == 16 ? 2 : 1);
+        for (size_t k = i; k < j; ++k) {
+            const double need = edge(chords[k]) - up * (2.6 + 0.6 * (beams - 1)) - slope * (chords[k].x - x0);
+            y0 = up > 0 ? std::min(y0, need) : std::max(y0, need);
+        }
+        const auto yAt = [&](double x) { return y0 + slope * (x - x0); };
+        const double shift = up > 0 ? kHeadW - kStem / 2 : kStem / 2;
+        for (size_t k = i; k < j; ++k) stem(chords[k], yAt(chords[k].x));
+        const auto beam = [&](double from, double to, int level) {
+            Sign s { Sign::Beam };
+            const double dy = up * (level * kBeamGap + kBeam / 2);
+            s.a = { from + shift, yAt(from) + dy };
+            s.b = { to + shift, yAt(to) + dy };
+            s.size = kBeam;
+            sign(sys.page, s);
+        };
+        beam(x0, x1, 0);
+        for (int level = 1; level < beams; ++level)
+            for (size_t k = i; k < j;) {
+                const auto has = [&](size_t n) { return chords[n].e->value.base >= (level == 1 ? 16 : 32); };
+                if (!has(k)) { ++k; continue; }
+                size_t n = k;
+                while (n + 1 < j && has(n + 1)) ++n;
+                if (n > k) beam(chords[k].x, chords[n].x, level);
+                else if (k > i) beam(chords[k].x - 1.1, chords[k].x, level);
+                else beam(chords[k].x, chords[k].x + 1.1, level);
+                k = n + 1;
+            }
+        i = j;
+    }
+
+    // Beats counted in three
+    for (int beat = box.bar * 4; beat < box.bar * 4 + 4; ++beat) {
+        const Event* first = nullptr;
+        const Event* last = nullptr;
+        bool beamed = true;
+        for (const Event& e : voice.events) if (e.value.triplet && e.tick / PPQ == beat) { if (!first) first = &e; last = &e; beamed &= e.beam >= 0; }
+        if (!first) continue;
+        const double a = columnX(box, first->tick), b = columnX(box, last->tick) + kHeadW;
+        double y = top - 1.2;
+        int up = 1;
+        for (const Chord& c : chords) if (c.e->tick / PPQ == beat) { up = c.up; break; }
+        for (const Chord& c : chords)
+            if (c.e->tick / PPQ == beat) y = up > 0 ? std::min(y, c.tip - 1.3) : std::max(std::max(y, top + 5.4), c.tip + 1.4);
+        glyphAt(sys.page, glyph::Triplet3, (a + b) / 2 - 0.5, y + 0.7, {}, -1, -1, 0.85);
+        if (!beamed || first == last) {
+            const double hook = up > 0 ? 0.7 : -0.7, middle = (a + b) / 2;
+            if (middle - a > 1.2) {
+                line(sys.page, { a - 0.1, y }, { middle - 0.9, y }, 0.12);
+                line(sys.page, { middle + 0.9, y }, { b + 0.1, y }, 0.12);
+            }
+            line(sys.page, { a - 0.1, y }, { a - 0.1, y + hook }, 0.12);
+            line(sys.page, { b + 0.1, y }, { b + 0.1, y + hook }, 0.12);
+        }
+    }
+    (void)staff;
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+void Engraver::paint(QPainter& p, int page, const std::set<Source>& selection, int playedTick, const Ink& ink) const {
+    if (page < 0 || page >= m_pages) return;
+    auto& font = MusicFont::get();
+    p.setRenderHint(QPainter::Antialiasing);
+    for (const Sign& s : m_signs[size_t(page)]) {
+        const bool selected = s.source.index >= 0 && selection.count(s.source), played = playedTick >= 0 && s.from >= 0 && playedTick >= s.from && playedTick < s.to;
+        const QColor c = selected ? ink.selected : played ? ink.played : ink.ink;
+        switch (s.kind) {
+        case Sign::Glyph:
+            p.save();
+            p.translate(s.a);
+            if (s.code == glyph::Brace) p.scale(std::min(3.0, 0.7 + s.b.y() * 0.6), s.b.y());
+            else p.scale(s.size, s.size);
+            p.fillPath(font.path(s.code), c);
+            p.restore();
+            break;
+        case Sign::Line:
+            p.setPen(QPen(c, s.size, Qt::SolidLine, Qt::FlatCap));
+            p.drawLine(s.a, s.b);
+            break;
+        case Sign::Beam: {
+            const double h = s.size / 2;
+            QPainterPath shape;
+            shape.moveTo(s.a.x() - kStem / 2, s.a.y() - h);
+            shape.lineTo(s.b.x() + kStem / 2, s.b.y() - h);
+            shape.lineTo(s.b.x() + kStem / 2, s.b.y() + h);
+            shape.lineTo(s.a.x() - kStem / 2, s.a.y() + h);
+            shape.closeSubpath();
+            p.fillPath(shape, c);
+            break;
+        }
+        case Sign::Tie: {
+            const double third = (s.b.x() - s.a.x()) / 4, bulge = s.size * 1.35, thick = s.size > 0 ? 0.22 : -0.22;
+            QPainterPath shape(s.a);
+            shape.cubicTo({ s.a.x() + third, s.a.y() + bulge }, { s.b.x() - third, s.b.y() + bulge }, s.b);
+            shape.cubicTo({ s.b.x() - third, s.b.y() + bulge - thick }, { s.a.x() + third, s.a.y() + bulge - thick }, s.a);
+            p.fillPath(shape, c);
+            p.setPen(QPen(c, 0.07));
+            p.drawPath(shape);
+            break;
+        }
+        case Sign::Text: {
+            // Drawn as a shape too, from a large size: letters keep their place whatever the zoom
+            QFont f;
+            f.setFamilies({ QStringLiteral("Georgia"), QStringLiteral("Times New Roman"), QStringLiteral("Liberation Serif"), QStringLiteral("DejaVu Serif") });
+            f.setStyleHint(QFont::Serif);
+            f.setPixelSize(100);
+            f.setBold(s.bold);
+            f.setItalic(s.italic);
+            const double k = s.size / 100, w = QFontMetricsF(f).horizontalAdvance(s.text);
+            QPainterPath shape;
+            shape.addText(s.align < 0 ? 0 : s.align > 0 ? -w : -w / 2, 0, f, s.text);
+            p.save();
+            p.translate(s.a);
+            p.scale(k, k);
+            p.fillPath(shape, c);
+            p.restore();
+            break;
+        }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Finding things
+// ---------------------------------------------------------------------------
+const Engraver::HeadBox* Engraver::headAt(int page, const QPointF& at) const {
+    if (page < 0 || page >= m_pages) return nullptr;
+    const HeadBox* best = nullptr;
+    double nearest = 1e9;
+    for (const HeadBox& h : m_heads[size_t(page)]) {
+        if (!h.box.adjusted(-0.25, -0.12, 0.25, 0.12).contains(at)) continue;
+        const QPointF d = at - h.box.center();
+        if (const double far = std::hypot(d.x(), d.y()); far < nearest) { nearest = far; best = &h; }
+    }
+    return best;
+}
+
+std::vector<const Engraver::HeadBox*> Engraver::headsIn(int page, const QRectF& r) const {
+    std::vector<const HeadBox*> out;
+    if (page >= 0 && page < m_pages) for (const HeadBox& h : m_heads[size_t(page)]) if (r.intersects(h.box)) out.push_back(&h);
+    return out;
+}
+
+Engraver::Place Engraver::placeAt(int page, const QPointF& at) const {
+    Place out;
+    double nearest = 9;     // staff spaces from the middle of a staff
+    for (size_t n = 0; n < m_systems.size(); ++n) {
+        const System& sys = m_systems[n];
+        if (sys.page != page) continue;
+        for (size_t i = 0; i < sys.staves.size(); ++i) {
+            const double top = sys.y + sys.staves[i], far = std::abs(at.y() - top - 2);
+            if (far >= nearest) continue;
+            for (const BarBox& box : sys.bars) {
+                if (at.x() < box.x || at.x() >= box.x + box.w) continue;
+                nearest = far;
+                out = { true, m_staves[i].part, m_staves[i].staff, box.bar, 0, int(std::lround((top + 4 - at.y()) * 2)), false, int(n) };
+                const double x = at.x() - kHeadW / 2;
+                const auto& c = box.columns;
+                out.tick = c.front().tick;
+                for (size_t k = 0; k + 1 < c.size(); ++k)
+                    if (x >= c[k].x) out.tick = c[k].tick + (c[k + 1].tick - c[k].tick) * std::clamp((x - c[k].x) / std::max(0.01, c[k + 1].x - c[k].x), 0.0, 0.999);
+                // On top of notes that are there: with them
+                for (size_t k = 0; k + 1 < c.size(); ++k) if (std::abs(x - c[k].x) < 0.8) { out.tick = c[k].tick; out.onColumn = true; }
+            }
+        }
+    }
+    return out;
+}
+
+double Engraver::staffTop(int system, int part, int staff) const {
+    const System& sys = m_systems[size_t(system)];
+    for (size_t i = 0; i < m_staves.size(); ++i) if (m_staves[i].part == part && m_staves[i].staff == staff) return sys.y + sys.staves[i];
+    return sys.y;
+}
+
+QPointF Engraver::pointOf(const Place& place) const {
+    if (!place.valid || place.system >= int(m_systems.size())) return {};
+    for (const BarBox& box : m_systems[size_t(place.system)].bars)
+        if (box.bar == int(place.tick) / TICKS_PER_BAR) return { columnX(box, int(place.tick)) + kHeadW / 2, lineY(staffTop(place.system, place.part, place.staff), place.line) };
+    return {};
+}
+
+Engraver::Spot Engraver::spotOf(double tick) const {
+    for (const System& sys : m_systems)
+        for (const BarBox& box : sys.bars)
+            if (tick >= box.bar * TICKS_PER_BAR && tick < (box.bar + 1) * TICKS_PER_BAR)
+                return { sys.page, columnX(box, int(tick)) + kHeadW / 2, sys.y - 2, sys.bottom() + 2 };
+    return {};
+}
+
+} // namespace halfstar::score

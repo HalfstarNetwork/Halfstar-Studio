@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Rooms: a convolution reverb. Thirteen places (vocal booth, bedroom, studio, club, concert hall, church, plate, spring, reversed, gated…) whose size, walls and distance can be changed; it steps back while the sound plays (Duck); eleven presets; its graph shows how the sound dies
+- Plugin Kit: convolution without latency, a graph for reverbs, and `ctx.offline` for exports
+- Piano roll: drag the left edge of a note, Ctrl+drag to copy, Alt to leave the grid, Shift+S to split at the playhead, Shift+J to join, Shift+M to mute
+- Piano roll: the names of the chords above the notes; with *Only notes of the scale*, chords go to the next chord of the scale when they are moved
+- Velocity lane: Shift+drag draws a line, for a crescendo
+- Score plugin: write and read music on staves, on sheets of paper. Rests, chords, two voices, ties, triplets, beams, accidentals, keys, drums and dynamics; one track, a piano or the full score; with the mouse, the letters or a MIDI keyboard
+- Scores are saved as PDF, and as MusicXML for MuseScore, Sibelius, Finale or Dorico; MusicXML files open as tracks
+- Plugins can add their own tabs, compiled or made of one QML file (example: `examples/plugins/PadGrid`)
+- FLAC export (a plugin, on by default): exactly the quality of WAV, in about half the size, 16 or 24 bits
 - Groups of tracks (right-click a track › Group, or Ctrl+G): they go through one bus with its own fader and effects, fold to one line in the Arrangement and the Mixer, and can be put in one another. Drag a track in or out of a group
 - Write automation (Arrangement): what you do with the knobs, the faders and a MIDI controller while the song plays becomes automation, only where you touch them
 - Pitch bend: a setting of every instrument track, to turn by hand, automate or move with an LFO; the pitch wheel of a keyboard bends the notes (from 1 semitone to an octave, Settings › MIDI), and its modulation wheel adds a vibrato
@@ -72,6 +81,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A MIDI file cut in the middle of its tempo is no longer read past its end
 - Audio clips keep the attack of their sound: a short fade softened the first hit of drum loops
 - Folding a group, or comparing the settings of an effect, no longer unfreezes a track
+- Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
+- Piano roll: notes pasted in another clip land at the same place as in the first one
 - A square was visible behind the round corners of menus, lists and tooltips
 - Launcher: a damaged download is refused, and a computer that stops during an update keeps the previous version
 - VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved

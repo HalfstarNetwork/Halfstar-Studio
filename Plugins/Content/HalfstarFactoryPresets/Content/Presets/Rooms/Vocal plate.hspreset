@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rooms",
+    "name": "Vocal plate",
+    "values": {
+        "Place": 9.0,
+        "Size": 1.0,
+        "Decay": 0.8,
+        "Distance": 0.5,
+        "Brightness": 0.5,
+        "Pre-delay": 35.0,
+        "Low cut": 250.0,
+        "High cut": 9000.0,
+        "Width": 1.0,
+        "Duck": 0.35,
+        "Mix": 0.2
+    }
+}

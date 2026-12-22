@@ -1,0 +1,305 @@
+// Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
+#include "MusicXml.h"
+
+#include <QFile>
+#include <QSaveFile>
+#include <QXmlStreamReader>
+#include <QXmlStreamWriter>
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+namespace halfstar::score {
+
+static QString typeName(int base) {
+    static const std::map<int, const char*> names = { { 1, "whole" }, { 2, "half" }, { 4, "quarter" }, { 8, "eighth" }, { 16, "16th" }, { 32, "32nd" } };
+    return QString::fromLatin1(names.at(base));
+}
+
+static void writeEvent(QXmlStreamWriter& x, const Event& e, const Score& s, const Staff& staff, int voice, int staffNumber, bool percussion) {
+    const auto number = [&](const char* name, int v) { x.writeTextElement(QString::fromLatin1(name), QString::number(v)); };
+    const auto common = [&](const Head* h) {
+        number("duration", e.end() - e.tick);
+        if (h && h->tieIn) { x.writeEmptyElement("tie"); x.writeAttribute("type", "stop"); }
+        if (h && h->tieOut) { x.writeEmptyElement("tie"); x.writeAttribute("type", "start"); }
+        number("voice", voice);
+        if (!e.fullBar) x.writeTextElement("type", typeName(e.value.base));
+        if (e.value.dots) x.writeEmptyElement("dot");
+        if (e.value.triplet) {
+            x.writeStartElement("time-modification");
+            number("actual-notes", 3);
+            number("normal-notes", 2);
+            x.writeEndElement();
+        }
+        if (h && h->cross) x.writeTextElement("notehead", "x");
+        number("staff", staffNumber);
+        if (h && (h->tieIn || h->tieOut)) {
+            x.writeStartElement("notations");
+            if (h->tieIn) { x.writeEmptyElement("tied"); x.writeAttribute("type", "stop"); }
+            if (h->tieOut) { x.writeEmptyElement("tied"); x.writeAttribute("type", "start"); }
+            x.writeEndElement();
+        }
+    };
+    if (e.rest()) {
+        x.writeStartElement("note");
+        x.writeEmptyElement("rest");
+        if (e.fullBar) x.writeAttribute("measure", "yes");
+        common(nullptr);
+        x.writeEndElement();
+        return;
+    }
+    for (size_t i = 0; i < e.heads.size(); ++i) {
+        const Head& h = e.heads[i];
+        x.writeStartElement("note");
+        x.writeAttribute("dynamics", QString::number(std::round(h.velocity * 127 / 0.9 * 10) / 10));     // 100 is a velocity of 90
+        if (i) x.writeEmptyElement("chord");
+        static const char* letters = "CDEFGAB";
+        if (percussion) {
+            const int d = h.line + 37;
+            x.writeStartElement("unpitched");
+            x.writeTextElement("display-step", QString(QLatin1Char(letters[d % 7])));
+            number("display-octave", d / 7 - 1);
+            x.writeEndElement();
+        } else {
+            const Spelling n = spell(h.key, s.fifths);
+            x.writeStartElement("pitch");
+            x.writeTextElement("step", QString(QLatin1Char(letters[((n.diatonic % 7) + 7) % 7])));
+            if (n.alter) number("alter", n.alter);
+            number("octave", int(std::floor(n.diatonic / 7.0)) - 1);
+            x.writeEndElement();
+        }
+        common(&h);
+        x.writeEndElement();
+    }
+    (void)staff;
+}
+
+bool writeXml(const QString& path, const Score& s, const QString& title, const QString& composer, QString* error) {
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) { if (error) *error = file.errorString(); return false; }
+    QXmlStreamWriter x(&file);
+    x.setAutoFormatting(true);
+    x.setAutoFormattingIndent(1);
+    x.writeStartDocument("1.0", false);
+    x.writeDTD("<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">");
+    x.writeStartElement("score-partwise");
+    x.writeAttribute("version", "4.0");
+    x.writeStartElement("work");
+    x.writeTextElement("work-title", title);
+    x.writeEndElement();
+    x.writeStartElement("identification");
+    if (!composer.isEmpty()) { x.writeStartElement("creator"); x.writeAttribute("type", "composer"); x.writeCharacters(composer); x.writeEndElement(); }
+    x.writeStartElement("encoding");
+    x.writeTextElement("software", "Halfstar Studio");
+    x.writeEndElement();
+    x.writeEndElement();
+    x.writeStartElement("part-list");
+    for (size_t i = 0; i < s.parts.size(); ++i) {
+        x.writeStartElement("score-part");
+        x.writeAttribute("id", QStringLiteral("P%1").arg(i + 1));
+        x.writeTextElement("part-name", s.parts[i].name);
+        x.writeEndElement();
+    }
+    x.writeEndElement();
+    const auto number = [&](const char* name, int v) { x.writeTextElement(QString::fromLatin1(name), QString::number(v)); };
+    for (size_t i = 0; i < s.parts.size(); ++i) {
+        const Part& part = s.parts[i];
+        x.writeStartElement("part");
+        x.writeAttribute("id", QStringLiteral("P%1").arg(i + 1));
+        for (int b = 0; b < s.bars; ++b) {
+            x.writeStartElement("measure");
+            x.writeAttribute("number", QString::number(b + 1));
+            if (b == 0) {
+                x.writeStartElement("attributes");
+                number("divisions", PPQ);
+                x.writeStartElement("key");
+                number("fifths", s.fifths);
+                x.writeEndElement();
+                x.writeStartElement("time");
+                number("beats", 4);
+                number("beat-type", 4);
+                x.writeEndElement();
+                number("staves", int(part.staves.size()));
+                for (size_t k = 0; k < part.staves.size(); ++k) {
+                    const Clef c = part.staves[k].clef;
+                    x.writeStartElement("clef");
+                    x.writeAttribute("number", QString::number(k + 1));
+                    const bool low = c == Clef::Bass || c == Clef::BassDown;
+                    x.writeTextElement("sign", c == Clef::Percussion ? "percussion" : low ? "F" : "G");
+                    if (c != Clef::Percussion) number("line", low ? 4 : 2);
+                    if (c == Clef::BassDown || c == Clef::TrebleUp) number("clef-octave-change", c == Clef::BassDown ? -1 : 1);
+                    x.writeEndElement();
+                }
+                x.writeEndElement();
+                if (i == 0) {
+                    x.writeStartElement("direction");
+                    x.writeAttribute("placement", "above");
+                    x.writeStartElement("direction-type");
+                    x.writeStartElement("metronome");
+                    x.writeTextElement("beat-unit", "quarter");
+                    x.writeTextElement("per-minute", QString::number(s.bpm));
+                    x.writeEndElement();
+                    x.writeEndElement();
+                    x.writeEmptyElement("sound");
+                    x.writeAttribute("tempo", QString::number(s.bpm));
+                    x.writeEndElement();
+                }
+            }
+            const int begin = b * TICKS_PER_BAR;
+            int at = begin;
+            const auto go = [&](int to) {
+                if (to == at) return;
+                x.writeStartElement(to < at ? "backup" : "forward");
+                number("duration", std::abs(to - at));
+                x.writeEndElement();
+                at = to;
+            };
+            for (size_t k = 0; k < part.staves.size(); ++k)
+                for (int v = 0; v < 2; ++v)
+                    for (const Event& e : part.staves[k].bars[size_t(b)].voices[size_t(v)].events) {
+                        go(e.tick);
+                        writeEvent(x, e, s, part.staves[k], int(k) * 4 + v + 1, int(k) + 1, part.staves[k].clef == Clef::Percussion);
+                        at = e.end();
+                    }
+            go(begin + TICKS_PER_BAR);
+            x.writeEndElement();
+        }
+        x.writeEndElement();
+    }
+    x.writeEndElement();
+    x.writeEndDocument();
+    if (!file.commit()) { if (error) *error = file.errorString(); return false; }
+    return true;
+}
+
+bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, QString* error) {
+    const auto fail = [&](const QString& what) { if (error) *error = what; return false; };
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return fail(file.errorString());
+    if (file.peek(2) == "PK") return fail(QStringLiteral("This score is compressed (.mxl). Save it as uncompressed MusicXML (.musicxml) and try again."));
+    QXmlStreamReader x(&file);
+    std::map<QString, QString> names;
+    bool any = false;
+    const auto percussion = [](const QChar step, int octave) {      // a line of the staff, as a General MIDI drum
+        const int line = int(QStringLiteral("CDEFGAB").indexOf(step)) + 7 * (octave + 1) - 37;
+        return line <= 2 ? 36 : line <= 5 ? 38 : line >= 10 ? 49 : 42;
+    };
+    while (!x.atEnd()) {
+        if (x.readNext() != QXmlStreamReader::StartElement) continue;
+        if (x.name() == QLatin1String("score-timewise")) return fail(QStringLiteral("This kind of MusicXML (timewise) is not supported."));
+        if (x.name() == QLatin1String("score-partwise")) { any = true; continue; }
+        if (x.name() == QLatin1String("score-part")) {
+            const QString id = x.attributes().value("id").toString();
+            while (x.readNextStartElement()) {
+                if (x.name() == QLatin1String("part-name")) names[id] = x.readElementText();
+                else x.skipCurrentElement();
+            }
+            continue;
+        }
+        if (x.name() != QLatin1String("part")) continue;
+        NoteTrack track;
+        track.name = names[x.attributes().value("id").toString()];
+        double divisions = 1, bar = 0;
+        std::map<std::pair<int, int>, size_t> held;       // key and voice of the notes a tie goes on from
+        while (x.readNextStartElement()) {
+            if (x.name() != QLatin1String("measure")) { x.skipCurrentElement(); continue; }
+            double at = bar, longest = bar, chordStart = bar;
+            while (x.readNextStartElement()) {
+                if (x.name() == QLatin1String("attributes")) {
+                    while (x.readNextStartElement()) {
+                        if (x.name() == QLatin1String("divisions")) divisions = std::max(1e-6, x.readElementText().toDouble());
+                        else x.skipCurrentElement();
+                    }
+                } else if (x.name() == QLatin1String("backup") || x.name() == QLatin1String("forward")) {
+                    const double sign = x.name() == QLatin1String("backup") ? -1 : 1;
+                    while (x.readNextStartElement()) {
+                        if (x.name() == QLatin1String("duration")) at += sign * x.readElementText().toDouble() * PPQ / divisions;
+                        else x.skipCurrentElement();
+                    }
+                    at = std::max(at, bar);
+                    longest = std::max(longest, at);
+                } else if (x.name() == QLatin1String("sound")) {
+                    if (bpm && x.attributes().hasAttribute("tempo") && *bpm <= 0) *bpm = x.attributes().value("tempo").toDouble();
+                    x.skipCurrentElement();
+                } else if (x.name() == QLatin1String("direction")) {
+                    while (x.readNextStartElement()) {
+                        if (x.name() == QLatin1String("sound") && bpm && *bpm <= 0) *bpm = x.attributes().value("tempo").toDouble();
+                        x.skipCurrentElement();
+                    }
+                } else if (x.name() == QLatin1String("note")) {
+                    double duration = 0;
+                    const double loud = x.attributes().hasAttribute("dynamics") ? x.attributes().value("dynamics").toDouble() * 0.9 / 127 : 0.8;
+                    bool chord = false, rest = false, grace = false, tieStop = false, unpitched = false;
+                    int octave = 4, voice = 1;
+                    double alter = 0;
+                    QChar step = 'C';
+                    while (x.readNextStartElement()) {
+                        const auto n = x.name();
+                        if (n == QLatin1String("pitch") || n == QLatin1String("unpitched")) {
+                            unpitched = n == QLatin1String("unpitched");
+                            while (x.readNextStartElement()) {
+                                if (x.name().endsWith(QLatin1String("step"))) { const QString t = x.readElementText().trimmed(); if (!t.isEmpty()) step = t[0]; }
+                                else if (x.name().endsWith(QLatin1String("octave"))) octave = x.readElementText().toInt();
+                                else if (x.name() == QLatin1String("alter")) alter = x.readElementText().toDouble();
+                                else x.skipCurrentElement();
+                            }
+                        } else if (n == QLatin1String("duration")) duration = x.readElementText().toDouble() * PPQ / divisions;
+                        else if (n == QLatin1String("voice")) voice = x.readElementText().toInt();
+                        else {
+                            chord |= n == QLatin1String("chord");
+                            rest |= n == QLatin1String("rest");
+                            grace |= n == QLatin1String("grace");
+                            tieStop |= n == QLatin1String("tie") && x.attributes().value("type") == QLatin1String("stop");
+                            x.skipCurrentElement();
+                        }
+                    }
+                    if (grace) continue;
+                    if (!chord) chordStart = at;
+                    if (!rest) {
+                        const int letter = int(QStringLiteral("CDEFGAB").indexOf(step.toUpper()));
+                        const int key = unpitched ? percussion(step, octave) : std::clamp(soundOf((octave + 1) * 7 + std::max(0, letter), int(std::lround(alter))), 0, 127);
+                        const auto it = held.find({ key, voice });
+                        if (tieStop && it != held.end() && std::abs(track.notes[it->second].start + track.notes[it->second].length - chordStart) < 3) {
+                            track.notes[it->second].length += int(std::lround(duration));
+                        } else if (duration > 0) {
+                            Note note;
+                            note.start = int(std::lround(chordStart));
+                            note.length = std::max(1, int(std::lround(duration)));
+                            note.key = key;
+                            note.velocity = std::clamp(float(loud), 0.05f, 1.f);
+                            track.notes.push_back(note);
+                            held[{ key, voice }] = track.notes.size() - 1;
+                        }
+                    }
+                    if (!chord) at += duration;
+                    longest = std::max(longest, at);
+                } else {
+                    x.skipCurrentElement();
+                }
+            }
+            bar = longest;
+        }
+        tracks.push_back(std::move(track));
+    }
+    if (x.hasError()) return fail(QStringLiteral("The file is damaged: %1").arg(x.errorString()));
+    if (!any) return fail(QStringLiteral("This file is not a MusicXML score."));
+    return true;
+}
+
+Score fromNotes(const std::vector<NoteTrack>& tracks, double bpm) {
+    Project p;
+    p.clear();
+    p.bpm = bpm;
+    std::vector<int> ids;
+    int end = TICKS_PER_BAR;
+    for (const NoteTrack& t : tracks) for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
+    const int bars = (end + TICKS_PER_BAR - 1) / TICKS_PER_BAR;
+    for (const NoteTrack& t : tracks) {
+        const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, t.name).id;
+        p.pattern(p.addNoteClip(id, 0, bars * TICKS_PER_BAR, bars * TICKS_PER_BAR).patternId)->notes = t.notes;
+        ids.push_back(id);
+    }
+    return read(p, ids, 0, bars, {});
+}
+
+} // namespace halfstar::score

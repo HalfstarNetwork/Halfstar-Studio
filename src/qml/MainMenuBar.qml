@@ -44,7 +44,7 @@ T.MenuBar {
         T.Action { text: "Find missing sounds…"; onTriggered: Studio.dialogRequested("missingSounds") }
         T.Action { text: "Show project folder"; onTriggered: Studio.showProjectFolder("") }
         HMenuSeparator {}
-        T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: Shortcuts.keys.export; onTriggered: Studio.showExport() }
+        T.Action { text: "Export (WAV / FLAC / MP3 / stems)…"; shortcut: Shortcuts.keys.export; onTriggered: Studio.showExport() }
         T.Action { text: "Back up the project online…"; onTriggered: Studio.shareRequested("", "") }
         HMenuSeparator {}
         T.Action { text: "Quit"; onTriggered: menuBar.workspace.window.close() }
@@ -71,6 +71,18 @@ T.MenuBar {
         T.Action { text: "Piano roll"; shortcut: Shortcuts.keys.pianoroll; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("pianoroll") >= 0 : false; onTriggered: menuBar.workspace.showPanel("pianoroll") }
         T.Action { text: "Mixer"; shortcut: Shortcuts.keys.mixer; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("mixer") >= 0 : false; onTriggered: menuBar.workspace.showPanel("mixer") }
         T.Action { text: "Control"; shortcut: Shortcuts.keys.control; checkable: true; checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf("control") >= 0 : false; onTriggered: menuBar.workspace.showPanel("control") }
+        // Editors of the plugins
+        Instantiator {
+            model: Plugins.views("tab")
+            delegate: HMenuItem {
+                text: modelData.title
+                checkable: true
+                checked: menuBar.workspace ? menuBar.workspace.openKeys.indexOf(modelData.key) >= 0 : false
+                onTriggered: menuBar.workspace.showPanel(modelData.key)
+            }
+            onObjectAdded: (index, object) => windowMenu.insertItem(7 + index, object)
+            onObjectRemoved: (index, object) => windowMenu.removeItem(object)
+        }
         HMenu {
             id: instrumentsMenu
             title: "Instruments"

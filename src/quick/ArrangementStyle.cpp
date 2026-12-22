@@ -104,7 +104,7 @@ void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     for (int rep = 0; rep * period < clip.length + clip.offset; ++rep)
         for (const Note& n : pattern.notes) {
             const int at = rep * period + n.start - clip.offset;
-            if (at < 0 || at >= clip.length || n.start >= period) continue;
+            if (n.mute || at < 0 || at >= clip.length || n.start >= period) continue;
             const double y = hits ? in.center().y() - h / 2 : in.top() + (hi - n.key + pad) / rows * (in.height() - h);
             const double w = hits ? std::clamp(n.length * m_px - 1, 2.0, 4.0) : std::max(2.0, n.length * m_px - 1);
             crisp::fill(m_p, QRectF(m_xOf(clip.start + at), y, w, h), c.content);

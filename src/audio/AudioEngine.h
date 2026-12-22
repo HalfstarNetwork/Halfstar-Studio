@@ -115,8 +115,9 @@ public:
 
     // Offline export of the whole song. Non-empty stemsDir => one WAV per track.
     struct ExportOptions {
-        QString wavPath, mp3Path, stemsDir;
-        int bits = 24;
+        QString wavPath, mp3Path, flacPath, stemsDir;
+        int bits = 24;             // of the WAV files
+        int flacBits = 24;
         int mp3Kbps = 320;
         double tailSeconds = 2.0;
         enum class Part { Song, Section, SeamlessSection, Range };

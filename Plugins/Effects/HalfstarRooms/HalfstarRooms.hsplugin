@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarRooms",
+    "FriendlyName": "Halfstar Rooms",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Convolution reverb: thirteen places, from a vocal booth to a church, a plate, a spring, reversed and gated. Change their size, their walls and where you stand.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "reverb",
+    "Bundle": "Halfstar Rooms.vst3",
+    "MenuGroup": "Space",
+    "Provides": [
+        "effect:Rooms"
+    ],
+    "Graph": { "Kind": "decay", "Delay": "Pre-delay" }
+}

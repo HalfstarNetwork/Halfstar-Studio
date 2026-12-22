@@ -1,0 +1,15 @@
+{
+    "FileVersion": 1,
+    "Name": "PadGrid",
+    "FriendlyName": "Pad grid",
+    "Version": "1.0",
+    "Category": "Tools",
+    "Description": "Example: an editor made of one QML file. Click a pad to write its note where the playhead is.",
+    "CreatedBy": "Halfstar Network",
+    "License": "Apache-2.0",
+    "Type": "Content",
+    "Provides": [ "tool:padgrid" ],
+    "Views": [
+        { "Title": "Pad grid", "Icon": "grid", "File": "Interface/PadGrid.qml", "Tip": "Thirty-two pads to play and write notes" }
+    ]
+}

@@ -495,7 +495,8 @@ static QJsonArray notesToJson(const std::vector<Note>& notes) {
     QJsonArray a;
     for (auto& n : notes) {
         QJsonArray x { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 };
-        if (n.chance < 1.f) x.append(double(n.chance));
+        if (n.chance < 1.f || n.mute) x.append(double(n.chance));
+        if (n.mute) x.append(1);
         a.append(x);
     }
     return a;
@@ -509,6 +510,7 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
         n.start = x[0].toInt(); n.length = std::max(1, x[1].toInt()); n.key = x[2].toInt();
         n.velocity = float(x[3].toDouble(0.8)); n.roll = std::max(1, x[4].toInt(1)); n.slide = x[5].toInt() != 0;
         n.chance = std::clamp(float(x.at(6).toDouble(1.0)), 0.f, 1.f);
+        n.mute = x.at(7).toInt() != 0;
         out.push_back(n);
     }
     return out;

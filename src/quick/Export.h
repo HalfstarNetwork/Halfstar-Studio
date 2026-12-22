@@ -8,6 +8,7 @@ class ExportController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
     Q_PROPERTY(bool mp3Available READ mp3Available CONSTANT)
+    Q_PROPERTY(bool flacAvailable READ flacAvailable CONSTANT)
     Q_PROPERTY(QString lastFile READ lastFile NOTIFY busyChanged)
     Q_PROPERTY(QString report READ report NOTIFY busyChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -17,6 +18,7 @@ public:
     QString folder() const { return m_folder; }
     void setFolder(const QString& f) { if (f != m_folder) { m_folder = f; emit folderChanged(); } }
     bool mp3Available() const;
+    bool flacAvailable() const;
     QString report() const { return m_report; }         // loudness of the file, in plain words
     QString lastFile() const { return m_lastFile; }     // the WAV, or the MP3 without one
     Q_INVOKABLE int defaultMp3() const;                 // from the options of the MP3 plugin
@@ -31,7 +33,7 @@ public:
     Q_INVOKABLE QStringList parts() const;      // whole song, loop section (with its bars)...
     // part: index in parts(). level: 0 as mixed, 1 highest peak at -1 dB, otherwise a loudness (LUFS)
     // Returns an error message, or an empty string on success
-    Q_INVOKABLE QString run(const QString& name, bool wav, int bits, bool mp3, int kbps, bool stems, int part, double level);
+    Q_INVOKABLE QString run(const QString& name, bool wav, int bits, bool flac, int flacBits, bool mp3, int kbps, bool stems, int part, double level);
 
 signals:
     void folderChanged();

@@ -23,6 +23,7 @@ struct TransportInfo {
     double bpm = 140.0;
     double ppqPosition = 0.0;  // position in beats (quarter notes)
     bool playing = false;
+    bool offline = false;      // an export
     int beats = 4, beatUnit = 4;    // time signature
 };
 

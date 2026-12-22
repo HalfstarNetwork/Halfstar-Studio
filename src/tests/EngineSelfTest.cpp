@@ -317,6 +317,8 @@ int runEngineSelfTest() {
         Project back;
         back.fromJson(p.toJson());
         b.check(back.patterns.front().notes[1].chance == 0.5f && back.patterns.front().notes[0].chance == 1.f, "chances are saved");
+        for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
+        b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
     }
     // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
     {

@@ -149,6 +149,7 @@ public:
             m_ctx.playing = (pc->state & Vst::ProcessContext::kPlaying) != 0;
         }
 
+        m_ctx.offline = data.processMode == kOffline;
         [[maybe_unused]] const dsp::NoDenormals noDenormals;
         m_proc->process(L, R, n, m_values.data(), m_ctx, m_events.data(), int(m_events.size()));
         m_events.clear();

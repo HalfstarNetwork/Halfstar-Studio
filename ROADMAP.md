@@ -74,8 +74,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Later
 
-- [ ] FLAC export (taken by `feat/modulation`)
-- [ ] Tempo changes
+- [x] FLAC export (`feat/modulation`)
+- [ ] Tempo changes (taken by `feat/modulation`; time signatures are done, see chapter 9)
 - [x] Track groups that fold (`feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
@@ -166,6 +166,20 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Rows of the Sequencer with their own length (polymeter)
 - [x] Extend the section to where the rows meet
 
+## Chapter 8 — Written music
+
+- [x] Plugins add their own tabs: compiled, or one QML file
+- [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
+- [x] PDF and MusicXML, both ways
+- [ ] Words under the notes, slurs and articulations
+- [ ] Time signatures: the project has them now (`Project::barTicks()`), the Score is still written in 4/4
+
+## Chapter 9 — Rooms
+
+- [x] Convolution in the Plugin Kit, without latency
+- [x] Rooms: thirteen places computed from their size and their walls, with a graph
+- [ ] Impulse responses of your own
+
 ## Later
 
 
@@ -211,3 +225,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Group tracks: they go through one bus, to mix and treat them together
 - [x] Fold a group: its tracks are hidden in the Arrangement and the Mixer, and still heard
 - [x] A track that is dragged into a group joins it
+
+## Chapter 8 — Faster in the Piano roll
+
+- [x] Both edges of a note, copies with Ctrl, off the grid with Alt
+- [x] Split at the playhead, join, mute notes
+- [x] Chords that stay in the scale when they move; their names above the notes
+- [x] A line in the velocity lane, for a crescendo

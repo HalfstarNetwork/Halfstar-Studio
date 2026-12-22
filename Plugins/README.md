@@ -215,9 +215,13 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 `Shape` is a shape (`Bell`, `Low shelf`, `High shelf`, `Low cut 12`, `High cut 48`, `Notch`…) or the name of a list parameter whose choices are such names, with `Off` for a band that is not used. Filter the sound with `dsp::EqBand` (`halfstar/kit/EqBand.h`): the curve is drawn with the same code. `--selftest-plugins` checks that both agree.
 
-`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, `{ "Kind": "decay", "Delay": "Pre-delay" }` how the sound of a reverb dies (its `picture` function gives the level for 0, 60 dB from top to bottom, and the length in tens of seconds for 1: see `HalfstarRooms`), and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
 
 **Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves. See `HalfstarWave`.
+
+**Convolution**: `dsp::Convolver` and `dsp::Impulse` (`halfstar/kit/Convolver.h`) apply an impulse response of any length without latency, and go from one to another without a click. `HalfstarRooms` computes its own in a thread, and gives them to the audio thread without ever making it wait.
+
+**Exports**: `ctx.offline` is true while a song is exported. What a plugin usually leaves to another thread must then be done at once, so that the file is the same each time.
 
 **Sidechain**: set `sidechain` in the `PluginDefinition` and add an `Int` parameter whose unit is `track`: it becomes a list of the tracks, and the one that is chosen arrives in `ctx.sideL` and `ctx.sideR`.
 
@@ -253,3 +257,35 @@ A module registers what it adds in `Extensions` (`src/core/Extensions.h`): note 
 shapes, drum grooves, pattern generators, file formats, templates, settings pages. The smallest
 examples are `Tools/HalfstarGrooves` (data only) and `Tools/HalfstarSongwriter` (note tools that
 follow the chords of the other tracks).
+
+## Adding a tab
+
+A plugin can have its own tabs, among the Arrangement, the Piano roll and the Mixer. They are in the
+Window menu and the command palette, and go away when the plugin is turned off. There are two ways.
+
+**One QML file, nothing to compile.** Name it in the descriptor:
+
+```json
+"Type": "Content",
+"Views": [
+    { "Title": "Pad grid", "Icon": "grid", "File": "Interface/PadGrid.qml", "Tip": "Pads to play and write notes" }
+]
+```
+
+The file has the controls and colours of the app (`import Halfstar.Core`: `Toolbar`, `HButton`, `Theme`…) and
+the notes of the selected track in `Notes` (`src/quick/NotesController.h`): `Notes.notes`, `Notes.position`,
+`add`, `change`, `remove`, `play`, and `commit("Label")` to make one step of the history. `Canvas` and shaders
+draw anything. A complete example is in [`examples/plugins/PadGrid`](../examples/plugins/PadGrid): copy the
+folder to your plugins folder (Tools › Plugins › Your plugins folder) and turn it on. As it is a program, such
+a plugin is off until its user turns it on, and it cannot be shared as a pack.
+
+**An editor module, for heavier drawing.** A module can draw with C++ at the full resolution of the screen.
+`Tools/HalfstarScore`, which writes music on staves, is the one to read:
+
+1. `ScoreView` inherits `CanvasItem` (`src/quick/CanvasItem.h`), which brings scrolling, zoom, trackpads and
+   sharp drawing at any scale: implement `contentSize()`, `paintCanvas()` and the mouse functions.
+2. `ScoreModule.cpp` registers it with `qmlRegisterType`, loads the plugin's own font from its `Content`
+   folder, and adds a `PluginView` whose place is `"tab"` to `Extensions::views`.
+3. `Interface/ScorePanel.qml` puts it on screen with its tools.
+4. `Notation`, `Engraver` and `MusicXml` know nothing of the interface: they are tested alone
+   (`--selftest-score`).

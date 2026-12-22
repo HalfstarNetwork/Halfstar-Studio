@@ -164,6 +164,7 @@ public:
     std::vector<std::pair<int, double>> pendingParams;
     std::vector<std::pair<int, double>> outputs;
     bool hasSideBus = false;
+    bool halfstar = false;      // made with the Plugin Kit
     std::unique_ptr<PluginEditorWindow> editor;
 
     // Three parts of a plugin never talk to each other directly: its window, its sound (audio
@@ -334,6 +335,8 @@ public:
         while (done < n) {
             int m = std::min(n - done, int(inL.size()));
             data.numSamples = m;
+            // Other plugins were told at their setup that they play live, and may not expect a change
+            data.processMode = halfstar && t.offline ? kOffline : kRealtime;
             data.processContext = &context;
             data.inputEvents = &events;
             data.inputParameterChanges = &inChanges;
@@ -483,6 +486,7 @@ std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool wantI
         if (ci.category() != kVstAudioEffectClass) continue;
         inst->provider = std::make_unique<PlugProvider>(mod->getFactory(), ci, true);
         if (!inst->provider->initialize()) { inst->provider.reset(); continue; }
+        inst->halfstar = ci.vendor() == "Halfstar Network";
         inst->m_name = QString::fromStdString(ci.name());
         inst->m_instrument = QString::fromStdString(ci.subCategoriesString()).contains("Instrument");
         break;
