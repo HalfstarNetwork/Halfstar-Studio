@@ -510,3 +510,7 @@ the clip stay as they were written.
 - [x] Remove the silences of a recording: one clip per phrase
 - [x] Crossfade clips that touch or overlap
 - [x] Join clips into one: recordings, and notes
+
+## Chapter 8 — Expression
+
+- [x] Pressure of the keys (aftertouch) on macros and settings, and given to VST2 and VST3 plugins

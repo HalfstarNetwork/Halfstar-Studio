@@ -96,7 +96,7 @@ Rectangle {
                                             tip: "Name of the macro"
                                             onEditingFinished: { if (text !== card.info.name) Control.renameMacro(card.macro, text); focus = false }
                                         }
-                                        HIconButton { iconName: "midi"; implicitWidth: 28; tip: "Learn from a MIDI controller\nThen move the knob that should turn this macro"; onClicked: Control.learnMacro(card.macro) }
+                                        HIconButton { iconName: "midi"; implicitWidth: 28; tip: "Learn from a MIDI controller\nThen move the knob that should turn this macro, or press a key of your keyboard harder"; onClicked: Control.learnMacro(card.macro) }
                                     }
                                     Note { visible: card.info.targets.length === 0; Layout.fillWidth: true; text: "Moves nothing yet" }
                                     Repeater {

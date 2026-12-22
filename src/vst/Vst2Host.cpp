@@ -71,8 +71,8 @@ struct Events {                     // the pointers follow the counter, in the s
     vst_event_t* list[kMaxEvents] = {};
 };
 
-// Settings that are not of the plugin: the wheels of a keyboard
-constexpr int kWheel = 0x7f000001, kModulation = 0x7f000002;
+// Settings that are not of the plugin: the wheels of a keyboard, and how hard its keys are held down
+constexpr int kWheel = 0x7f000001, kModulation = 0x7f000002, kPressure = 0x7f000003;
 
 intptr_t VST_FUNCTION_INTERFACE hostCallback(vst_effect_t* effect, int32_t opcode, int32_t index, int64_t value, const char* ptr, float opt);
 
@@ -245,7 +245,7 @@ public:
         for (auto& p : m_pending) if (p.first == id) { p.second = normalized; return; }
         m_pending.push_back({ id, normalized });
     }
-    int controllerParameter(int controller) const override { return !m_instrument ? -1 : controller == 129 ? kWheel : controller == 1 ? kModulation : -1; }
+    int controllerParameter(int controller) const override { return !m_instrument ? -1 : controller == 129 ? kWheel : controller == 1 ? kModulation : controller == 128 ? kPressure : -1; }
 
     std::vector<PluginParam> parameters() override {
         std::vector<PluginParam> out;
@@ -533,6 +533,7 @@ private:
         for (const auto& [id, value] : m_applying) {
             if (id == kWheel) { const int v = std::clamp(int(std::lround(value * 16383)), 0, 16383); addMidi(0xe0, v & 0x7f, v >> 7, 0); }
             else if (id == kModulation) addMidi(0xb0, 1, std::clamp(int(std::lround(value * 127)), 0, 127), 0);
+            else if (id == kPressure) addMidi(0xd0, std::clamp(int(std::lround(value * 127)), 0, 127), 0, 0);
             else if (id >= 0 && id < m_effect->num_params && m_effect->set_parameter) m_effect->set_parameter(m_effect, uint32_t(id), float(value));
         }
         t_byHost = false;

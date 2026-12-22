@@ -864,7 +864,7 @@ void AudioEngine::syncRuntime() {
             it->second->native = r.native;
             it->second->sent.clear();
             it->second->sentExposed.clear();
-            it->second->sentBend = it->second->sentModulation = 0.f;
+            it->second->sentBend = it->second->sentModulation = it->second->sentPressure = 0.f;
         } else {
             if (!fxSeen.count(r.id)) continue;
             auto& slot = m_effects[r.id];
@@ -1329,6 +1329,11 @@ void AudioEngine::applyBend(InstrumentRT& rt, const Track& t) {
         if (modulation != rt.sentModulation) { rt.sentModulation = modulation; rt.plugin->setParameter(own, modulation); }
     } else if (modulation > 0.f) {
         bend += 0.5f * modulation * float(std::sin(m_vibrato * TWO_PI));
+    }
+    const float pressure = played ? m_wheelPressure.load() : 0.f;
+    if (rt.plugin && !rt.native && pressure != rt.sentPressure) {
+        rt.sentPressure = pressure;
+        if (const int param = rt.plugin->controllerParameter(kPressure); param >= 0) rt.plugin->setParameter(param, pressure);
     }
     if (rt.inst) { rt.inst->setBend(bend); return; }
     if (!rt.plugin || bend == rt.sentBend) return;
