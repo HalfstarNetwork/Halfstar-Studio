@@ -1412,6 +1412,48 @@ int runEngineSelfTest() {
             b.check(once == 96 && p.clips[0].fadeOut == 96 && p.clips[1].fadeIn == 96, "an overlap is the length of its crossfade");
         }
 
+        // The volume line of a recording
+        {
+            p.clips.clear();
+            const QString flat = b.sound(QStringLiteral("line.wav"), 200000, [](int i) { return i < 100000 ? 0.2f : 0.1f; });
+            Clip c;
+            c.id = p.newId();
+            c.type = ClipType::Audio;
+            c.track = voice;
+            c.length = TICKS_PER_BAR + 96;
+            c.audioPath = flat;
+            c.tempoSync = false;
+            p.clips.push_back(c);
+            const int id = c.id;
+            b.app.notifyChanged(true);
+            const Stereo plain = b.play(3 * RATE);
+            b.app.selectClip(id);
+            ClipController clip;
+            clip.setVolumeLine(true);
+            b.check(clip.volumeLine() && p.clips[0].points.size() == 2 && worst(plain, b.play(3 * RATE)) < 1e-6f, "a new volume line changes nothing");
+            // Down 12 dB on the second beat, back on the third, silent at the end of the bar
+            { auto g = p.lock(); p.clips[0].points = { { 0, 0.75f }, { 96, 0.75f }, { 97, 0.5f }, { 192, 0.5f }, { 193, 0.75f }, { 288, 0.75f }, { 384, 0.f } }; }
+            b.app.notifyChanged(false);
+            b.app.commit(QStringLiteral("test"));
+            const Stereo shaped = b.play(3 * RATE);
+            const float full = plain[30000];
+            b.check(std::abs(shaped[12000] - full) < 1e-5f && std::abs(shaped[36000] / full - 0.2512f) < 1e-3f && std::abs(shaped[60000] - full) < 1e-5f && shaped[84000] < full * 0.2f && shaped[97000] == 0, "a part softer, another as it was, silence");
+            b.check(biggestStep(Stereo(shaped.begin(), shaped.begin() + 94000), 300) < 0.002f, "without a click");
+            const auto pieces = [&] { clips::split(p, id, 100); clips::split(p, id, 50); return p.clips.size() == 3; };
+            b.check(pieces(), "cut in three");
+            b.app.notifyChanged(true);
+            b.check(worst(shaped, b.play(3 * RATE)) == 0, "cut in pieces, it is the same to the last bit");
+            b.app.undo();
+            b.app.redo();
+            Project read;
+            b.check(read.fromJson(p.toJson()) && read.clips[0].points.size() == 7 && read.toJson() == p.toJson(), "it is saved");
+            Clip back = p.clips[0];
+            back.points = { { 0, 0.2f, 0.5f }, { 96, 0.9f } };
+            back.offset = 0;
+            sampling::reverseClip(back, flat, 2.0, 120);
+            b.check(back.points.size() == 2 && back.points[0].tick == 288 && back.points[0].value == 0.9f && back.points[1].tick == 384 && std::abs(automation::valueAt(back.points, 384 - 30) - automation::valueAt({ { 0, 0.2f, 0.5f }, { 96, 0.9f } }, 30)) < 1e-3f, "backwards with its sound");
+        }
+
         // Note clips: their repeats, their transposition and their swing become notes
         p.clips.clear();
         const int keys = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Keys")).id;

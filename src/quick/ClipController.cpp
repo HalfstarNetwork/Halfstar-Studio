@@ -89,6 +89,23 @@ void ClipController::setTake(int take) {
     if (take != this->take()) edit(QStringLiteral("Take %1").arg(take + 1), true, false, [take](Clip& c) { if (c.takes > 1) takes::choose(c, take); });
 }
 qreal ClipController::tempo() const { return read<qreal>(0, [](const Clip& c) { return qreal(c.sourceBpm); }); }
+bool ClipController::volumeLine() const {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    for (const int id : a.selectedClips()) if (const Clip* c = a.project().clip(id); c && c->type == ClipType::Audio && !c->points.empty()) return true;
+    return false;
+}
+
+void ClipController::setVolumeLine(bool on) {
+    if (on == volumeLine()) return;
+    edit(on ? QStringLiteral("Volume line") : QStringLiteral("Remove the volume line"), true, false, [on](Clip& c) {
+        if (c.type != ClipType::Audio) return;
+        if (!on) c.points.clear();
+        else if (c.points.empty()) cuts::startLine(c);
+    });
+    if (on) emit App::get().statusMessage(QStringLiteral("Click the line to add a point and drag it. Double-click a point to remove it, right-click it for an exact value."));
+}
+
 bool ClipController::linked() const {
     return read<bool>(false, [](const Clip& c) { return c.type == ClipType::Notes && App::get().project().linkedCount(c.patternId) > 1; });
 }

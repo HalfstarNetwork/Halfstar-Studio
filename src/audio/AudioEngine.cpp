@@ -1537,12 +1537,23 @@ void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, doubl
     const bool begins = skipped && first < fade && first + n > 0 && !joint(c, false);
     const Clip* next = clipLenSamples - double(first + n) < fade ? joint(c, true) : nullptr;
     const long long over = next ? (long long)(std::floor(samples(next->start, t0) + 0.48)) : 0;
+    // The volume line, read every 32 samples of the sound and straight in between: the same however the song is cut in blocks
+    constexpr long long STRIDE = 32;
+    const bool line = !c.points.empty();
+    long long read = -1;
+    float line0 = 1.f, line1 = 1.f;
+    const auto lineAt = [&](long long rel) { return cuts::lineGain(automation::valueAt(c.points, c.offset + (map.constant() ? double(rel) * tps : t0 - c.start + double(rel - first) * tps))); };
     for (int i = 0; i < n; ++i) {
         const long long rel = first + i, idx = origin + i;
         if (rel < 0) continue;
         if ((next ? over + i >= 0 : double(rel) >= clipLenSamples) || idx >= s.frames()) break;
         if (idx < 0) continue;
         float g = c.gain;
+        if (line) {
+            const long long at = idx - idx % STRIDE;        // counted in the sound: the same in both parts of a cut
+            if (at != read) { read = at; line0 = lineAt(at - origin + first); line1 = lineAt(at + STRIDE - origin + first); }
+            g *= line0 + (line1 - line0) * float(idx - at) / float(STRIDE);
+        }
         if (begins && rel < fade) g *= float(rel) / float(fade);     // the start of the sound itself keeps its attack
         const double remain = clipLenSamples - double(rel);
         if (!next && remain < fade) g *= float(remain / fade);

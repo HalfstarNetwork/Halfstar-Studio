@@ -39,7 +39,8 @@ public:
     void audio(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const std::vector<float>& peaks, double sourceTicks, const QRectF& visible);
     void warpPoints(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
     void fades(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
-    void automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles);
+    // volume: the line of an audio clip, over its waveform
+    void automation(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles, bool volume = false);
     // Where the points of an automation clip are, and the handles that bend the segments
     static QRectF automationArea(const QRectF& r) { return QRectF(r.left() + 2, r.top() + BAND_H + 3, r.width() - 4, r.height() - BAND_H - 5); }
     bool bendHandle(const QRectF& r, const Clip& clip, size_t segment, QPointF* place) const;   // false: none, too small or flat

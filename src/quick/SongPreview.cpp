@@ -63,7 +63,8 @@ QString SongPreview::render(const QString& id) {
     Project song;
     buildFromTemplate(song, id);
     if (song.clips.empty()) return {};
-    const auto engine = std::make_unique<AudioEngine>(song);       // too big for the stack of a Windows thread
+    // Not on the stack: with its buffers, it is larger than the one that Windows gives
+    const auto engine = std::make_unique<AudioEngine>(song);
     engine->prepareOffline(App::get().engine().sampleRate());        // the same, or every sound in memory would be read again
     AudioEngine::ExportOptions opt;
     opt.part = AudioEngine::ExportOptions::Part::Section;

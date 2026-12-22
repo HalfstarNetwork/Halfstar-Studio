@@ -52,12 +52,23 @@ void setClipTempo(Clip& c, double bpm) {
         c.fadeIn = scaled(c.fadeIn);
         c.fadeOut = scaled(c.fadeOut);
         for (WarpPoint& p : c.warp) p.tick = scaled(p.tick);
+        for (AutoPoint& p : c.points) p.tick = scaled(p.tick);
     }
     c.sourceBpm = bpm;
 }
 
 void reverseClip(Clip& c, const QString& path, double seconds, double projectBpm) {
-    c.offset = std::max(0, sourceTicks(c, seconds, projectBpm) - c.offset - c.length);
+    const int all = sourceTicks(c, seconds, projectBpm);
+    c.offset = std::max(0, all - c.offset - c.length);
+    // The volume line too: what was the way to a point is now the way from it
+    std::vector<AutoPoint> line(c.points.rbegin(), c.points.rend());
+    for (size_t i = 0; i < line.size(); ++i) {
+        line[i].tick = all - line[i].tick;
+        const AutoPoint before = i + 1 < line.size() ? line[i + 1] : AutoPoint {};
+        line[i].curve = -before.curve;
+        line[i].hold = false;
+    }
+    c.points = std::move(line);
     c.audioPath = path;
     c.warp.clear();
     c.voice.clear();
