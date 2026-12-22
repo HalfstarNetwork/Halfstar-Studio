@@ -435,6 +435,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 28 — Playing by hand
+
+- [x] The letters an octave higher or lower; only the notes of the scale; the touch of a MIDI keyboard
+- [x] Capture follows the timing chosen for recording
+
 ## Chapter 27 — What you play is written
 
 - [x] Record on an instrument, whatever it is played with; each pass over a loop is a step of its own for Undo
@@ -702,6 +707,10 @@ the clip stay as they were written.
 
 - [x] Build a song like a finished one: its parts are heard, with their length and what plays in them, in a song made on a computer or played by hand
 - [ ] Tried with many released songs
+
+## Chapter 13 — Movements that lead somewhere
+
+- [x] Transitions that move a track or the whole song: filter, bass, fades, echo, reverb, turntable, back in place on the first beat of the next part
 
 # The craft of a beat — the `feat/beat-craft` branch
 

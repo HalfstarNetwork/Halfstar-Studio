@@ -13,7 +13,7 @@ public:
         auto* b = m_board = new TransitionBoard(&App::get());
         auto& x = Extensions::get();
         x.actions.push_back({ name, QStringLiteral("Add a transition…"), QStringLiteral("speed"), QStringLiteral("arrangement"),
-                              QStringLiteral("Transition\nA rising noise, a fall, an impact or a reversed echo, to lead to the next part of the song"), [b] { b->start(); } });
+                              QStringLiteral("Transition\nA rising noise, a fall, an impact, a filter that opens, a fade or an echo on the last word, to lead to the next part of the song"), [b] { b->start(); } });
         x.views.push_back({ name, QStringLiteral("window"), QStringLiteral("TransitionsWindow.qml"), b });
     }
     void shutdown() override {

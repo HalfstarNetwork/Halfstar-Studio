@@ -78,6 +78,9 @@ class Studio : public QObject {
     Q_PROPERTY(bool recordsNotes READ recordsNotes NOTIFY transportChanged)     // what is played on an instrument, not a microphone
     Q_PROPERTY(int noteGrid READ noteGrid NOTIFY transportChanged)              // ticks, 0: as they are played (core/NoteRecorder.h)
     Q_PROPERTY(bool noteHalfway READ noteHalfway NOTIFY transportChanged)
+    // Playing by hand (core/Playing.h)
+    Q_PROPERTY(int keyOctave READ keyOctave NOTIFY transportChanged)
+    Q_PROPERTY(bool playInScale READ playInScale WRITE setPlayInScale NOTIFY transportChanged)
     // Only the loop section is recorded, after some bars of the song
     Q_PROPERTY(bool punch READ punch WRITE setPunch NOTIFY transportChanged)
     Q_PROPERTY(int punchBars READ punchBars WRITE setPunchBars NOTIFY transportChanged)
@@ -157,6 +160,10 @@ public:
     Q_INVOKABLE void setRecordArmed(bool on);
     Q_INVOKABLE void recordVoice();     // the microphone, whatever is selected
     Q_INVOKABLE void setNoteTiming(int grid, bool halfway);
+    Q_INVOKABLE void shiftKeys(int octaves);    // the letters of the computer keyboard
+    int keyOctave() const;
+    bool playInScale() const;
+    void setPlayInScale(bool on);
     Q_INVOKABLE void setLooping(bool on);
     Q_INVOKABLE void setMetronome(bool on);
     Q_INVOKABLE void setBpm(double bpm);

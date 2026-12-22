@@ -76,6 +76,8 @@ T.ApplicationWindow {
     Shortcut { sequence: Shortcuts.keys.previousPart; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("previous") }
     Shortcut { sequence: Shortcuts.keys.nextPart; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("next") }
     Shortcut { sequence: Shortcuts.keys.loopSelection; context: Qt.ApplicationShortcut; onActivated: Studio.loopSelection() }
+    Shortcut { sequence: Shortcuts.keys.octaveDown; context: Qt.ApplicationShortcut; onActivated: Studio.shiftKeys(-1) }
+    Shortcut { sequence: Shortcuts.keys.octaveUp; context: Qt.ApplicationShortcut; onActivated: Studio.shiftKeys(1) }
     Shortcut { sequence: Shortcuts.keys.tap; enabled: !home.visible; context: Qt.ApplicationShortcut; autoRepeat: false; onActivated: Studio.tapTempo() }
 
     ColumnLayout {

@@ -254,6 +254,7 @@ int runSongSelfTest() {
     failures += runChopSelfTest();
     failures += runChoirSelfTest();
     failures += runEarSelfTest();
+    failures += runMoveSelfTest();
     fprintf(stderr, failures ? "%d failed\n" : "All good\n", failures);
     return failures;
 }

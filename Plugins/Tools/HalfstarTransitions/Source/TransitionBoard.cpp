@@ -19,7 +19,32 @@ QStringList TransitionBoard::places() const {
     QStringList out;
     const int bar = barTicks();
     for (const Place& p : m_places) out << (p.name.isEmpty() ? QStringLiteral("Bar %1").arg(p.tick / bar + 1) : QStringLiteral("%1, bar %2").arg(p.name).arg(p.tick / bar + 1));
+    if (moves()) out << QStringLiteral("The end of the song");
     return out;
+}
+
+QStringList TransitionBoard::targets() const {
+    QStringList out;
+    for (const Target& t : m_targets) out << t.name;
+    return out;
+}
+
+void TransitionBoard::setKind(int k) {
+    const bool same = k == m_kind;
+    m_kind = std::clamp(k, 0, sounds() + int(moves::Move::Count) - 1);
+    if (same) return;
+    m_problem.clear();
+    if (!moves()) {
+        if (atEnd()) m_place = std::max(0, m_place - 1);
+        emit changed();
+        return;
+    }
+    // As long as it usually is
+    using moves::Move;
+    const Move move = Move(m_kind - sounds());
+    m_length = move == Move::Throw || move == Move::Stop ? 0 : move == Move::Thin || move == Move::Wash ? 3 : move == Move::FadeOut ? 5 : 4;
+    if (move == Move::FadeOut) { m_place = int(m_places.size()); m_target = 0; }
+    emit changed();
 }
 
 QString TransitionBoard::part() const { return m_place >= 0 && m_place < int(m_places.size()) ? m_places[size_t(m_place)].name : QString(); }
@@ -30,7 +55,7 @@ int TransitionBoard::alike() const {
 }
 
 void TransitionBoard::setPlace(int i) {
-    if (i < 0 || i >= int(m_places.size())) return;
+    if (i < 0 || i >= int(m_places.size()) + int(moves())) return;
     m_place = i;
     emit changed();
 }
@@ -42,7 +67,14 @@ QVariantList TransitionBoard::kinds() const {
              kind(QStringLiteral("Reversed echo"), m_sourceName.isEmpty() ? QStringLiteral("Before the part: the echo of a track, backwards. Select a track first")
                                                                          : QStringLiteral("Before the part: the echo of what “%1” plays there, backwards").arg(m_sourceName)),
              kind(QStringLiteral("Fall"), QStringLiteral("On the first beat: a noise that goes down and away")),
-             kind(QStringLiteral("Impact"), QStringLiteral("On the first beat: a deep hit, tuned to the key of the song")) };
+             kind(QStringLiteral("Impact"), QStringLiteral("On the first beat: a deep hit, tuned to the key of the song")),
+             kind(QStringLiteral("Filter opens"), QStringLiteral("Muffled as behind a door, then clearer and clearer until the part begins")),
+             kind(QStringLiteral("Bass leaves"), QStringLiteral("The low notes go away little by little, and are back on the first beat: it lands harder")),
+             kind(QStringLiteral("Fade in"), QStringLiteral("From silence to its own volume")),
+             kind(QStringLiteral("Fade out"), QStringLiteral("Down to silence: the end of a song, or a track that makes room")),
+             kind(QStringLiteral("Echo on the end"), QStringLiteral("The last word or the last hit goes to an echo that goes on into the part")),
+             kind(QStringLiteral("Into the distance"), QStringLiteral("More and more reverb, and dry again on the first beat")),
+             kind(QStringLiteral("Turntable stops"), QStringLiteral("Slower and lower until it stands still, as when a hand holds the record")) };
 }
 
 QStringList TransitionBoard::lengths() const {
@@ -61,6 +93,14 @@ void TransitionBoard::start() {
         const Track* t = p.track(a.selectedTrack());
         m_source = t && a.selectedTrack() != MASTER_ID && t->name != kTrack ? a.selectedTrack() : 0;
         m_sourceName = m_source ? t->name : QString();
+        m_targets = { { MASTER_ID, QStringLiteral("Everything") } };
+        m_target = 0;
+        for (const Track& o : p.tracks) {
+            if (o.name.startsWith(kTrack) || moves::isOurs(o)) continue;
+            if (o.id == m_source) m_target = int(m_targets.size());
+            m_targets.push_back({ o.id, o.name });
+        }
+        m_end = p.songLengthTicks();
         // The part that comes next
         const double now = a.engine().positionTicks();
         m_place = int(m_places.size()) - 1;
@@ -69,6 +109,12 @@ void TransitionBoard::start() {
     m_problem.clear();
     emit changed();
     emit openRequested();
+}
+
+int TransitionBoard::lengthTicks(const Project& p) const {
+    const int bar = p.meter.barTicks();
+    const int ticks[] = { p.meter.pulseTicks(), bar / 2, bar, 2 * bar, 4 * bar, 8 * bar };
+    return ticks[std::clamp(m_length, 0, 5)];
 }
 
 TransitionBoard::Made TransitionBoard::make(int tick) {
@@ -80,10 +126,8 @@ TransitionBoard::Made TransitionBoard::make(int tick) {
     {
         auto g = a.project().lock();
         const Project& p = a.project();
-        const int bar = p.meter.barTicks();
         beat = p.meter.pulseTicks();
-        const int ticks[] = { beat, bar / 2, bar, 2 * bar, 4 * bar, 8 * bar };
-        out.length = ticks[std::clamp(m_length, 0, 5)];
+        out.length = lengthTicks(p);
         if (sweeps::before(kind)) out.length = std::min(out.length, tick);      // not before the song
         out.start = sweeps::before(kind) ? tick - out.length : tick;
         if (out.length < TICKS_PER_STEP) { m_problem = QStringLiteral("There is no room before the first bar of the song."); return out; }
@@ -128,7 +172,7 @@ TransitionBoard::Made TransitionBoard::make(int tick) {
 }
 
 void TransitionBoard::listen() {
-    if (m_places.empty()) return;
+    if (m_places.empty() || moves()) return;
     m_problem.clear();
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
     const Made made = make(m_places[size_t(m_place)].tick);
@@ -139,6 +183,28 @@ void TransitionBoard::listen() {
 
 void TransitionBoard::stop() { App::get().engine().stopPreview(); }
 
+bool TransitionBoard::addMove(const std::vector<int>& where) {
+    auto& a = App::get();
+    if (m_target < 0 || m_target >= int(m_targets.size())) return false;
+    const Target target = m_targets[size_t(m_target)];
+    int count, first;
+    {
+        auto g = a.project().lock();
+        const std::vector<int> places = atEnd() ? std::vector<int> { m_end } : where;
+        const int length = lengthTicks(a.project());
+        first = places.front();
+        count = moves::write(a.project(), moves::Move(m_kind - sounds()), target.track, places, length, atEnd(), &m_problem);
+        first = std::max(0, first - length);
+    }
+    if (!count) { emit changed(); return false; }
+    if (!a.engine().isPlaying()) a.engine().setPosition(first);      // to hear it at once
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Add a movement"));
+    emit a.statusMessage(QStringLiteral("Press play to hear it. Its curve is under “%1” in the Arrangement, to be changed or removed as any clip.").arg(target.track == MASTER_ID ? QStringLiteral("Master") : target.name));
+    emit changed();
+    return true;
+}
+
 bool TransitionBoard::add() {
     if (m_places.empty()) return false;
     m_problem.clear();
@@ -146,6 +212,7 @@ bool TransitionBoard::add() {
     std::vector<int> where;
     for (size_t i = 0; i < m_places.size(); ++i)
         if (int(i) == m_place || (m_everywhere && !part().isEmpty() && m_places[i].name == part())) where.push_back(m_places[i].tick);
+    if (moves()) return addMove(where);
     std::vector<Made> made;
     QGuiApplication::setOverrideCursor(Qt::WaitCursor);
     for (const int tick : where) if (Made m = make(tick); !m.path.isEmpty()) made.push_back(std::move(m));

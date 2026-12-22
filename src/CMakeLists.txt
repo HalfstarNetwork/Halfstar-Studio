@@ -47,6 +47,7 @@ set(HALFSTAR_SOURCES
     tests/ChopSelfTest.cpp
     tests/ChoirSelfTest.cpp
     tests/EarSelfTest.cpp
+    tests/MoveSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp
@@ -91,6 +92,7 @@ set(HALFSTAR_SOURCES
     core/Warp.cpp
     core/Beats.cpp
     core/NoteRecorder.cpp
+    core/Playing.cpp
     core/Takes.cpp
     core/SongTags.cpp
     audio/Sample.cpp
