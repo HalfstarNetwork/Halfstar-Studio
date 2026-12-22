@@ -105,6 +105,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory
 - The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
 - VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again
 - VST3 plugins in mono heard nothing; plugins are told the place in the song in samples too
