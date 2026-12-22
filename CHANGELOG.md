@@ -175,6 +175,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The application froze when *Plugins* was clicked in the Browser: every installed plugin was opened, one after the other, and one that waits (for its licence, for example) stopped everything. They are now looked at in the background, by another process, and remembered; those that cannot be opened are named, with the reason
+- VST3 plugins on several tracks are only told to stop when the last one goes away
 - *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
 - Sequencer: *Fill every…* put a second hit on steps that are a little late or early
 - The application rests when nothing moves: the window was drawn again all the time, even with nothing playing

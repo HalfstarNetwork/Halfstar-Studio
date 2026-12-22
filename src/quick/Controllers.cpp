@@ -12,7 +12,7 @@
 #include "ui/TrackActions.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
-#include "vst/PluginHost.h"
+#include "vst/PluginScanner.h"
 
 #include <QCursor>
 #include <QFileDialog>
@@ -361,10 +361,13 @@ void MixerController::showAddEffectMenu() {
     menu.addAction(QStringLiteral("Installed plugin (VST3, VST2)…"), [this] {
         QStringList names;
         QList<PluginDescription> fxs;
-        for (auto& d : PluginHost::scan()) if (!d.instrument) { fxs << d; names << (d.format == QStringLiteral("VST3") ? d.name : d.name + QStringLiteral(" (VST2)")); }
+        auto& scanner = PluginScanner::instance();
+        scanner.refresh();
+        for (auto& d : scanner.list()) if (!d.instrument) { fxs << d; names << (d.format == QStringLiteral("VST3") ? d.name : d.name + QStringLiteral(" (VST2)")); }
         if (fxs.isEmpty()) {
             QMessageBox::information(nullptr, QStringLiteral("Installed plugins"),
-                                     PluginHost::available() ? QStringLiteral("No effect found in:\n") + PluginHost::searchPaths().join("\n")
+                                     scanner.running() ? QStringLiteral("Your plugins are being looked at, in the background. Try again in a moment.")
+                                                       : PluginHost::available() ? QStringLiteral("No effect found in:\n") + PluginHost::searchPaths().join("\n")
                                                              : QStringLiteral("This build cannot load plugins."));
             return;
         }

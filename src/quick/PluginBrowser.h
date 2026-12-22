@@ -17,7 +17,9 @@ class PluginBrowser : public QObject {
     Q_PROPERTY(QString kind READ kind WRITE setKind NOTIFY changed)       // all, instruments, effects, favorites, installed
     Q_PROPERTY(QString family READ family WRITE setFamily NOTIFY changed) // "" = every family
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY changed)
-    Q_PROPERTY(bool scanned READ scanned NOTIFY changed)
+    Q_PROPERTY(bool scanning READ scanning NOTIFY progress)
+    Q_PROPERTY(QString scanText READ scanText NOTIFY progress)      // "Serum, 12 left"
+    Q_PROPERTY(QString problems READ problems NOTIFY progress)      // those that could not be opened, and why
     Q_PROPERTY(QString folders READ folders NOTIFY changed)
 public:
     explicit PluginBrowser(QObject* parent = nullptr);
@@ -30,10 +32,13 @@ public:
     void setFamily(const QString& f);
     QString search() const { return m_search; }
     void setSearch(const QString& s);
-    bool scanned() const { return m_scanned; }
+    bool scanning() const;
+    QString scanText() const;
+    QString problems() const;
     QString folders() const;
 
-    Q_INVOKABLE void scan();
+    // In the background; the list fills as plugins are found
+    Q_INVOKABLE void scan();                          // also tries again those that had a problem
     Q_INVOKABLE void ensureScanned();                 // once, the first time the page is shown
     Q_INVOKABLE void addFolder();
     Q_INVOKABLE void add(const QString& item);        // instrument: new track; effect: on the selected track
@@ -42,6 +47,7 @@ public:
 
 signals:
     void changed();
+    void progress();
 
 private:
     struct Entry {
@@ -51,6 +57,7 @@ private:
     bool matchesKind(const Entry& e, const QString& kind) const;
     bool matchesSearch(const Entry& e) const;
     void addOwn();
+    void addInstalled();
     void rebuild();
     QList<Entry> m_entries;
     QVariantList m_sections;

@@ -70,6 +70,7 @@
 #include "quick/WaveformItem.h"
 #include "quick/PluginEditorItem.h"
 #include "quick/SongPreview.h"
+#include "vst/PluginScanner.h"
 #include "quick/GuideController.h"
 #include "quick/PadsController.h"
 #include "quick/SongPictureItem.h"
@@ -110,6 +111,8 @@ int main(int argc, char* argv[]) {
     // Qt Quick: Basic style, customised in qml/ (no platform style)
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QApplication app(argc, argv);
+    // --describe-plugin <file> <answer>: says what a plugin is, in a process of its own (PluginScanner)
+    if (const QStringList a = QApplication::arguments(); a.size() == 4 && a[1] == QStringLiteral("--describe-plugin")) return halfstar::PluginScanner::describe(a[2], a[3]);
     {
         QString music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
         if (music.isEmpty()) music = QDir::homePath();

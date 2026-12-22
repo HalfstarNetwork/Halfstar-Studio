@@ -6,7 +6,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
+#include <cstdlib>
 #include <cstring>
+#include <thread>
 #include <vector>
 #ifdef _WIN32
 #include <windows.h>
@@ -173,6 +176,11 @@ extern "C" __declspec(dllexport)
 extern "C" __attribute__((visibility("default")))
 #endif
 vst_effect_t* VST_FUNCTION_INTERFACE VSTPluginMain(vst_host_callback_t host) {
+    // Plugins as there are: one that waits for ever, one that crashes
+    if (const char* mood = std::getenv("HALFSTAR_TEST_MOOD")) {
+        if (std::strcmp(mood, "wait") == 0) for (;;) std::this_thread::sleep_for(std::chrono::seconds(1));
+        if (std::strcmp(mood, "crash") == 0) std::abort();
+    }
     const intptr_t wanted = host(nullptr, VST_HOST_OPCODE_CURRENT_EFFECT_ID, 0, 0, nullptr, 0);
     auto* p = new Plugin;
     p->host = host;

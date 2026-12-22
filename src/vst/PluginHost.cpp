@@ -18,6 +18,10 @@
 #include <QTimer>
 #include <QWidget>
 
+#include <map>
+#include <memory>
+#include <mutex>
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -73,7 +77,7 @@ QStringList PluginHost::searchPaths() {
 #ifndef HALFSTAR_HAS_VST3
 
 static constexpr bool kHasVst3 = false;
-static QList<PluginDescription> scanVst3() { return {}; }
+static QList<PluginDescription> describeVst3(const QString&) { return {}; }
 static std::unique_ptr<PluginInstance> loadVst3(const QString&, float, int, QString* error) {
     if (error) *error = QStringLiteral("This build has no VST3 plugin support.");
     return nullptr;
@@ -591,28 +595,33 @@ public:
 
 static constexpr bool kHasVst3 = true;
 
-static QList<PluginDescription> scanVst3() {
+// A file is told that it begins once, and that it ends when nothing of it is used any more: the SDK
+// says both each time that it is opened, and not every plugin counts them
+static VST3::Hosting::Module::Ptr moduleOf(const QString& path, std::string& error) {
+    static std::mutex mutex;
+    static std::map<QString, std::weak_ptr<VST3::Hosting::Module>> open;
+    const std::lock_guard g(mutex);
+    if (auto module = open[path].lock()) return module;
+    auto module = VST3::Hosting::Module::create(path.toStdString(), error);
+    open[path] = module;
+    return module;
+}
+
+static QList<PluginDescription> describeVst3(const QString& path) {
     hostContext();
     QList<PluginDescription> list;
-    for (const QString& root : vst3Paths()) {
-        QDirIterator it(root, { "*.vst3" }, QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            const QString path = it.next();
-            if (path.contains(".vst3/")) continue; // inside a bundle
-            std::string err;
-            auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
-            if (!mod) continue;
-            for (auto& ci : mod->getFactory().classInfos()) {
-                if (ci.category() != kVstAudioEffectClass) continue;
-                PluginDescription d;
-                d.name = QString::fromStdString(ci.name());
-                d.vendor = QString::fromStdString(ci.vendor());
-                d.path = path;
-                d.instrument = QString::fromStdString(ci.subCategoriesString()).contains("Instrument");
-                list.push_back(d);
-                break;
-            }
-        }
+    std::string error;
+    const auto module = moduleOf(path, error);
+    if (!module) return list;
+    for (auto& ci : module->getFactory().classInfos()) {
+        if (ci.category() != kVstAudioEffectClass) continue;
+        PluginDescription d;
+        d.name = QString::fromStdString(ci.name());
+        d.vendor = QString::fromStdString(ci.vendor());
+        d.path = path;
+        d.instrument = QString::fromStdString(ci.subCategoriesString()).contains("Instrument");
+        list.push_back(d);
+        break;
     }
     return list;
 }
@@ -620,7 +629,7 @@ static QList<PluginDescription> scanVst3() {
 static std::unique_ptr<PluginInstance> loadVst3(const QString& path, float sampleRate, int maxBlock, QString* error) {
     hostContext();
     std::string err;
-    auto mod = VST3::Hosting::Module::create(path.toStdString(), err);
+    auto mod = moduleOf(path, err);
     if (!mod) {
         if (error) *error = QStringLiteral("Could not load the plugin: %1").arg(QString::fromStdString(err));
         return nullptr;
@@ -700,14 +709,7 @@ static constexpr bool kHasVst2 = false;
 
 bool PluginHost::available() { return kHasVst3 || kHasVst2; }
 
-QList<PluginDescription> PluginHost::scan() {
-    auto list = scanVst3() + vst2::scan();
-    std::sort(list.begin(), list.end(), [](const PluginDescription& a, const PluginDescription& b) {
-        const int by = a.name.compare(b.name, Qt::CaseInsensitive);
-        return by ? by < 0 : a.format > b.format;       // VST3 first when a plugin has both
-    });
-    return list;
-}
+QList<PluginDescription> PluginHost::describe(const QString& path) { return vst2::isPlugin(path) ? vst2::describeFile(path) : describeVst3(path); }
 
 std::unique_ptr<PluginInstance> PluginHost::load(const QString& path, bool, float sampleRate, int maxBlock, QString* error) {
     return vst2::isPlugin(path) ? vst2::load(path, sampleRate, maxBlock, error) : loadVst3(path, sampleRate, maxBlock, error);
