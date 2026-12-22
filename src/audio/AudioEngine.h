@@ -184,6 +184,8 @@ public:
         // How loud each track is after its fader, by its place in the mixer (0: the master). No file is written
         std::vector<Loudness>* loudness = nullptr;
         int onlyClip = 0;           // the other clips of this track are not heard
+        struct Played { double tick; bool on; int key; float velocity; };
+        std::vector<Played>* played = nullptr;      // the notes that the plugin of this track plays itself
     };
     // What audio clips of one track give together, with their gains and fades, before the effects of the track
     void renderClips(const std::vector<int>& ids, int from, int to, std::vector<float>& L, std::vector<float>& R);
@@ -479,6 +481,8 @@ private:
     // Before the fader, when a track is being frozen
     int m_captureTrack = 0;
     int m_onlyClip = 0;                     // the only one heard on m_captureTrack, 0: all of them
+    std::vector<ExportOptions::Played>* m_capturePlayed = nullptr;
+    std::vector<NoteEvent> m_pluginNotes;
     std::vector<float>* m_captureL = nullptr;
     std::vector<float>* m_captureR = nullptr;
 };

@@ -143,7 +143,7 @@ T.Popup {
                     Item { implicitHeight: 6; Layout.columnSpan: 2 }
                     RowLayout {
                         Layout.columnSpan: 2
-                        HButton { text: "Show the guided tour again"; onClicked: Prefs.resetTour() }
+                        HButton { text: "Start the guided tour"; onClicked: { dlg.close(); Guide.start() } }
                         HButton { primary: true; text: "Support the project on GitHub Sponsors"; onClicked: Studio.openUrl("https://github.com/sponsors/oscar-soirey") }
                     }
                 }

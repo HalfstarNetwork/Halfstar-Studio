@@ -30,6 +30,7 @@
 #include <QLineEdit>
 #include <QMap>
 #include <QMenu>
+#include <QProgressDialog>
 #include <QMessageBox>
 #include <QRegularExpression>
 #include <QUrl>
@@ -433,8 +434,20 @@ void freezeTrack(int trackId) {
 void sampleInstrument(int trackId, bool detailed) {
     const QString name = trackName(trackId);
     QString error, file;
-    render(QStringLiteral("Sampling %1").arg(name), [&](const auto& progress) { file = own::sample(trackId, detailed ? own::detailed() : own::light(), progress, &error); return !file.isEmpty(); });
+    // It can take a minute with a heavy plugin: it says how far it is, and can be given up
+    QProgressDialog dialog(QStringLiteral("Recording the notes of %1…").arg(name), QStringLiteral("Cancel"), 0, 100, QApplication::activeWindow());
+    dialog.setWindowTitle(QStringLiteral("Sample this instrument"));
+    dialog.setWindowModality(Qt::ApplicationModal);
+    dialog.setMinimumDuration(600);
+    file = own::sample(trackId, detailed ? own::detailed() : own::light(), [&](double done) {
+        dialog.setValue(std::min(99, int(done * 100)));
+        QCoreApplication::processEvents();
+        return !dialog.wasCanceled();
+    }, &error);
+    const bool cancelled = dialog.wasCanceled();
+    dialog.reset();
     auto& a = App::get();
+    if (cancelled && file.isEmpty()) { emit a.statusMessage(QStringLiteral("%1 was not sampled: nothing was kept.").arg(name)); return; }
     if (file.isEmpty()) { emit a.statusMessage(QStringLiteral("%1 could not be sampled. %2").arg(name, error)); return; }
     {
         auto g = a.project().lock();
@@ -478,6 +491,14 @@ void bounceClip(int clipId) {
     const bool ok = render(QStringLiteral("Bouncing the clip"), [&](const auto& progress) { return bounce::clip(clipId, progress, &error) != 0; });
     emit App::get().statusMessage(ok ? QStringLiteral("The clip is now a recording too, on the track below. The original is muted.")
                                      : QStringLiteral("The clip could not be bounced. %1").arg(error));
+}
+
+void writePluginNotes(int trackId, int clipId) {
+    const QString name = trackName(trackId);
+    QString error;
+    const bool ok = render(QStringLiteral("Listening to %1").arg(name), [&](const auto& progress) { return bounce::notes(trackId, clipId, progress, &error) != 0; });
+    emit App::get().statusMessage(ok ? QStringLiteral("The notes that %1 plays are in a clip, on a track below: choose its instrument. The original is muted.").arg(name)
+                                     : QStringLiteral("The notes of %1 could not be written. %2").arg(name, error));
 }
 
 void moveTrack(int trackId, int beforeId) {
@@ -619,7 +640,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
     QString name;
     bool sampled = false;
-    bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false, audio = false;
+    bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false, audio = false, plugin = false;
     int input = 0;
     {
         auto g = a.project().lock();
@@ -630,6 +651,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         frozen = !t->frozen.isEmpty();
         bus = t->kind == TrackKind::Bus;
         sampled = own::canBeSampled(*t);
+        plugin = instrument && t->type == InstrumentType::Vst3;
         audio = t->kind == TrackKind::Audio;
         input = t->input;
     }
@@ -707,6 +729,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         if (frozen) m.addAction(QStringLiteral("Unfreeze"), [trackId] { freeze::thaw(trackId); });
         else if (!bus) m.addAction(QStringLiteral("Freeze (uses no processor)"), [trackId] { freezeTrack(trackId); });
         m.addAction(QStringLiteral("Bounce to an audio track"), [trackId] { bounceTrack(trackId); });
+        if (plugin) m.addAction(QStringLiteral("Write the notes the plugin plays"), [trackId] { writePluginNotes(trackId); });
         if (sampled) {
             auto* own = m.addMenu(QStringLiteral("Sample this instrument"));
             own->addAction(QStringLiteral("Light: a note out of four"), [trackId] { sampleInstrument(trackId, false); });

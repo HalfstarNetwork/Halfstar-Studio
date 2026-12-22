@@ -75,11 +75,6 @@ void SettingsController::restart() {
     QCoreApplication::quit();
 }
 
-void SettingsController::resetTour() {
-    QSettings().setValue("ui/tourDone", false);
-    emit App::get().statusMessage(QStringLiteral("The guided tour will start next time Halfstar Studio opens."));
-}
-
 QString SettingsController::folder(const QString& key) const {
     if (key == QStringLiteral("folders/projects")) return QSettings().value(key, App::projectsDir()).toString();
     if (key == QStringLiteral("export/folder")) return QSettings().value(key, App::userDir() + "/Exports").toString();

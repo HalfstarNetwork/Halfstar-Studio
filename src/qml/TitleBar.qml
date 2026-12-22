@@ -144,7 +144,7 @@ Rectangle {
             visible: !bar.menusOpen
             spacing: 4
             HIconButton { id: stopButton; filled: true; implicitWidth: 36; iconName: "stop"; tip: Shortcuts.withKey("Stop", Shortcuts.keys.stop) + "\nPress twice to go back to the start of the loop"; onClicked: Studio.stop() }
-            HIconButton { id: playButton; filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: Shortcuts.withKey("Play / Pause", Shortcuts.keys.play); onClicked: Studio.togglePlay() }
+            HIconButton { id: playButton; filled: true; implicitWidth: 36; iconName: Studio.playing ? "stop" : "play"; checkable: true; checked: Studio.playing; tip: Shortcuts.withKey("Play / Pause", Shortcuts.keys.play); onClicked: Studio.togglePlay(); GuideRing { name: "play"; anchors.margins: -3 } }
             HIconButton {
                 id: recordButton
                 filled: true; implicitWidth: 36; checkable: true; checked: Studio.recordArmed
