@@ -35,7 +35,9 @@ Rectangle {
     readonly property bool showCapture: spare >= 84 + meterButton.implicitWidth
     readonly property bool showTap: spare >= 88 + meterButton.implicitWidth + tapButton.implicitWidth
     readonly property bool showLevels: spare >= 158 + meterButton.implicitWidth + tapButton.implicitWidth
-    readonly property real titleRoom: 60 + Math.max(0, spare - (showLevels ? 170 + meterButton.implicitWidth + tapButton.implicitWidth : 1e6))
+    // The name of the project takes what is left
+    readonly property real titleRoom: 60 + Math.max(0, spare - (showLevels ? 170 + meterButton.implicitWidth + tapButton.implicitWidth : showTap ? 100 + meterButton.implicitWidth + tapButton.implicitWidth
+                                                                : showCapture ? 96 + meterButton.implicitWidth : showMeter ? 56 + meterButton.implicitWidth : showMetronome ? 52 : 12))
 
     RowLayout {
         anchors.fill: parent
