@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Crisp hi-hat",
+    "type": "Drums",
+    "values": {
+        "Drum": 3.0,
+        "Brightness": 0.6,
+        "Variation": 0.25
+    }
+}

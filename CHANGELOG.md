@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Chords tab (*Window › Chords*): the chords of the selected track as cards, read from its notes. Choose others in the key, or colours from elsewhere, with dots on those that follow well; voicings that move as little as possible, twelve rhythms, a bass note, half bars, and ready-made progressions by mood. All of it is written as notes
+- Halfstar Drum: a synth for one drum at a time. Ten of them, from kick to shaker, with the same few knobs (punch, length, colour, noise, click, drive…), played in key or not, drawn as you turn them; eighteen presets. Grooves know which drum it plays
 - Note effects, above the knobs of every instrument: Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize and Key range change the notes on their way to the instrument, while the song plays. What you wrote stays as it is, until you choose *Write to the clips*. Their settings are automated and moved like any other, with 23 presets
 - Plugins can add note effects of their own (`NoteEffectType`)
 - The tracks are shared between the cores of the processor: bigger songs play without crackles, exports are faster. The sound is the same to the last bit
@@ -111,6 +112,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Grooves and drum pads: sounds called “Open hi-hat” or “HiHat Open” were taken for closed hi-hats
 - The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
 - VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again
 - VST3 plugins in mono heard nothing; plugins are told the place in the song in samples too

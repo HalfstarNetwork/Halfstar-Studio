@@ -17,8 +17,7 @@ WaveShapeItem::WaveShapeItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAcceptHoverEvents(true);
     setAntialiasing(true);
-    setCursor(Qt::SizeVerCursor);
-    connect(this, &WaveShapeItem::sourceChanged, this, [this] { m_values.clear(); refresh(); });
+    connect(this, &WaveShapeItem::sourceChanged, this, [this] { setCursor(m_position < 0 ? Qt::ArrowCursor : Qt::SizeVerCursor); m_values.clear(); refresh(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) refresh(); });    // knobs, automation, undo
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
 }
@@ -70,6 +69,7 @@ void WaveShapeItem::mouseDoubleClickEvent(QMouseEvent*) {
     App::get().commit(QStringLiteral("Reset Position"));
 }
 void WaveShapeItem::hoverEnterEvent(QHoverEvent*) {
+    if (m_position < 0) { Hints::instance()->enter(this, QStringLiteral("%1\nWhat the instrument plays with these settings").arg(m_name)); return; }
     Hints::instance()->enter(this, QStringLiteral("Wave %1\nOne turn of the wave. It changes shape along its table: drag up or down to move in it, Shift for fine moves").arg(m_name));
 }
 void WaveShapeItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
@@ -81,7 +81,8 @@ void WaveShapeItem::paint(QPainter* pp) {
     if (m_values.empty()) return;
     const QString feature = nativeProvides(InstrumentType(m_type));
     // The table seen from the side: its first wave in front, the last one behind
-    const double depthX = width() * 0.16, depthY = height() * 0.34, w = width() - depthX - 24, h = height() - depthY - 20;
+    const bool deep = m_position >= 0;      // a wave that does not move has no depth
+    const double depthX = deep ? width() * 0.16 : 0, depthY = deep ? height() * 0.34 : 0, w = width() - depthX - 24, h = height() - depthY - 20;
     std::vector<float> values = m_values, wave(kPoints);
     const auto path = [&](float position, QPainterPath& out) {
         if (m_position >= 0) values[size_t(m_position)] = position;

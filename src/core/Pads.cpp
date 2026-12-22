@@ -64,11 +64,13 @@ void swap(Project& p, int trackId, int a, int b) {
 // ---------------------------------------------------------------------------
 QString role(const QString& text) {
     static const QList<std::pair<QString, QString>> words = {
-        { "open hat", "openhat" }, { "openhat", "openhat" }, { "hat", "hat" }, { "kick", "kick" }, { "clap", "clap" }, { "snap", "clap" },
+        { "hat", "hat" }, { "kick", "kick" }, { "clap", "clap" }, { "snap", "clap" },
         { "snare", "snare" }, { "rim", "rim" }, { "shaker", "shaker" }, { "tambourine", "shaker" }, { "log drum", "bass" },
         { "perc", "perc" }, { "conga", "perc" }, { "bongo", "perc" }, { "cowbell", "perc" }, { "tom", "perc" }, { "woodblock", "perc" },
         { "metal", "perc" }, { "squeak", "perc" } };
     const QString n = text.toLower();
+    // "Open Hat", "Open hi-hat", "HiHat Open 01"
+    if (n.contains(QStringLiteral("hat")) && n.contains(QStringLiteral("open"))) return QStringLiteral("openhat");
     for (const auto& [word, r] : words) if (n.contains(word)) return r;
     return {};
 }

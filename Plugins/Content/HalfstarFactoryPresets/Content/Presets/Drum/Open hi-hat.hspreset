@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Open hi-hat",
+    "type": "Drums",
+    "values": {
+        "Drum": 4.0
+    }
+}

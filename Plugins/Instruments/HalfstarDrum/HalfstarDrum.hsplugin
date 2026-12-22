@@ -1,0 +1,21 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDrum",
+    "FriendlyName": "Halfstar Drum",
+    "Version": "2026.0.3",
+    "Category": "Instruments",
+    "Description": "Makes one drum from scratch: kick, snare, clap, hi-hat, cymbal, tom, rim, cowbell or shaker, to tune, stretch and dirty as you like.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "grid",
+    "Color": "#d9534f",
+    "Bundle": "Halfstar Drum.vst3",
+    "DefaultPreset": "Round kick",
+    "Graph": { "Kind": "wave", "Waves": [ { "Name": "Hit" } ] },
+    "Provides": [
+        "instrument:Drum"
+    ]
+}
