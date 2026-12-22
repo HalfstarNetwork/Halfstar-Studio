@@ -230,11 +230,14 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
+        int notesFrom = 0;         // a layer: the track whose notes it plays too
         NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;
         int latency = 0;           // samples
         float sentBend = 0.f, sentModulation = 0.f;
     };
+    bool plays(int id, const InstrumentRT& rt, int track) const;
+    void sendNote(int track, const NoteEvent& e);      // to its instrument and to its layers
     void applyBend(InstrumentRT& rt, const Track& t);
     std::atomic<int> m_wheelTrack { 0 };
     std::atomic<float> m_wheelBend { 0.f }, m_wheelModulation { 0.f };
