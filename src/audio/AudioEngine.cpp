@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "core/Warp.h"
 #include "DrumPads.h"
 #include "SoundBankInstrument.h"
 #include "core/PluginManager.h"
@@ -571,14 +572,16 @@ void AudioEngine::syncRuntime() {
             if (c.tempoSync && c.sourceBpm > 1) {
                 const double from = c.start - c.offset, to = c.start + c.length;     // from the first tick of the sound
                 ratio = c.sourceBpm / map.bpmAt(from);
-                if (!map.steady(from, to)) {
-                    std::set<double> ticks { from, std::max(to, from + 1) };
+                if (!map.steady(from, to) || !c.warp.empty()) {
+                    // (a little further than the clip: what is longer goes on at the same pace)
+                    std::set<double> ticks { from, std::max(to, from + 1), std::max(to, from + 1) + PPQ };
+                    for (const WarpPoint& p : c.warp) if (p.tick < to - from) ticks.insert(from + p.tick);
                     for (size_t i = 0; i < m_project.tempos.size(); ++i) {
                         const TempoPoint& t = m_project.tempos[i];
                         const double end = t.glide && i + 1 < m_project.tempos.size() ? m_project.tempos[i + 1].tick : t.tick;
                         for (double at = t.tick; at <= end; at += PPQ / 4) if (at > from && at < to) ticks.insert(at);
                     }
-                    for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), (at - from) * 60.0 / (PPQ * c.sourceBpm) });
+                    for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), warp::secondsAt(c, at - from) });
                 }
             }
             clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by) });

@@ -211,6 +211,8 @@ private:
         }
         v.close();
         if (!release::swap(base, &err)) { fail(err); return; }
+        // From the next start on. When it cannot be done, this launcher goes on doing its work
+        release::renewLauncher(base, &err);
         install::registerUninstall(base, version);
         launch();
     }
@@ -279,6 +281,35 @@ int selfTest() {
     QDir(dir.path()).rename(QStringLiteral("app"), QStringLiteral("app.old"));
     release::recover(dir.path());
     check(read() == "2", "after a power cut in the middle, the previous version is put back");
+
+    // The launcher replaces itself
+    const auto file = [&](const QString& path, const char* text) {
+        QDir().mkpath(QFileInfo(dir.filePath(path)).absolutePath());
+        QFile f(dir.filePath(path));
+        if (f.open(QIODevice::WriteOnly)) f.write(text);
+    };
+    const auto text = [&](const QString& path) { QFile f(dir.filePath(path)); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("-"); };
+    file(QStringLiteral("Launcher.exe"), "old program");
+    file(QStringLiteral("Qt.dll"), "old library");
+    file(QStringLiteral("platforms/windows.dll"), "same");
+    check(!release::renewLauncher(dir.path(), &error) && error.isEmpty(), "a version without its launcher changes nothing");
+    file(QStringLiteral("app/Qt.dll"), "new library");
+    file(QStringLiteral("app/platforms/windows.dll"), "same");
+    file(QStringLiteral("app/launcher/Launcher.exe"), "new program");
+    file(QStringLiteral("app/launcher/extra/New.dll"), "added");
+    file(QStringLiteral("app/launcher/files.txt"), "Launcher.exe\tlauncher/Launcher.exe\r\nQt.dll\tQt.dll\nplatforms/windows.dll\tplatforms/windows.dll\nextra/New.dll\tlauncher/extra/New.dll\nGone.dll\tGone.dll\n");
+    check(!release::renewLauncher(dir.path(), &error) && !error.isEmpty() && text(QStringLiteral("Launcher.exe")) == "old program" && text(QStringLiteral("Qt.dll")) == "old library", "a launcher that is not complete is not installed");
+    file(QStringLiteral("app/launcher/files.txt"), "Launcher.exe\tlauncher/Launcher.exe\r\nQt.dll\tQt.dll\nplatforms/windows.dll\tplatforms/windows.dll\nextra/New.dll\tlauncher/extra/New.dll\n");
+    check(release::renewLauncher(dir.path(), &error) && text(QStringLiteral("Launcher.exe")) == "new program" && text(QStringLiteral("Qt.dll")) == "new library" && text(QStringLiteral("extra/New.dll")) == "added"
+          && text(QStringLiteral("launcher.old/Launcher.exe")) == "old program" && !QFileInfo::exists(dir.filePath(QStringLiteral("launcher.old/platforms"))), "the launcher is replaced by the one of the new version");
+    check(!release::renewLauncher(dir.path(), &error) && error.isEmpty(), "once");
+    release::recover(dir.path());
+    check(!QFileInfo::exists(dir.filePath(QStringLiteral("launcher.old"))) && text(QStringLiteral("Launcher.exe")) == "new program", "the one before is deleted at the next start");
+    file(QStringLiteral("app/launcher/files.txt"), "../outside.txt\tQt.dll\n");
+    check(!release::renewLauncher(dir.path(), &error) && !error.isEmpty() && !QFileInfo::exists(dir.filePath(QStringLiteral("../outside.txt"))), "nothing is written outside of its folder");
+    // What all of this rests on
+    const QString self = QCoreApplication::applicationFilePath(), aside = self + QStringLiteral(".moved");
+    check(QFile::rename(self, aside) && !QFileInfo::exists(self) && QFile::rename(aside, self), "a program that runs can be moved");
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     return failures ? 1 : 0;
 }

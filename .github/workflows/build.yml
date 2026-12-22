@@ -109,6 +109,14 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Startup exited with code $($p.ExitCode)" }
           if (-not (Test-Path $shot)) { throw "Screenshot missing" }
 
+      - name: Launcher self-test (updates that fail, damaged downloads, its own update)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "build/msvc/launcher/Release/Halfstar Studio.exe" -ArgumentList "--selftest" `
+                             -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP/launcher.txt"
+          Get-Content "$env:RUNNER_TEMP/launcher.txt"
+          if ($p.ExitCode -ne 0) { throw "Launcher self-test failed ($($p.ExitCode))" }
+
       - name: Network libraries are shipped (community, sharing)
         shell: pwsh
         run: |

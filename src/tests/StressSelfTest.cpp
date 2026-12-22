@@ -17,6 +17,7 @@
 #include "core/NoteEdits.h"
 #include "core/Sampling.h"
 #include "core/Section.h"
+#include "core/Warp.h"
 #include "core/StepTools.h"
 #include "ui/TrackActions.h"
 
@@ -104,7 +105,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(57)) {
+        switch (pick(58)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -150,6 +151,15 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 49: last = QStringLiteral("group"); if (a.project().tracks.size() < 24) groupTrack(track); break;
         case 50: edit("groups", true, [&](Project& p) { const int other = p.tracks[size_t(pick(int(p.tracks.size())))].id; if (pick(3) == 0) groups::leave(p, track); else if (pick(4) == 0) groups::dissolve(p, track); else groups::join(p, track, other); }); break;
         case 51: last = QStringLiteral("fold"); foldGroup(track, pick(2)); break;
+        case 57: edit("warp", true, [&](Project& p) {
+            Clip* c = p.clip(clip);
+            if (!c || c->type != ClipType::Audio) return;
+            const int what = pick(4);
+            if (what == 0) warp::tighten(*c, { 0.1, 0.32, 0.6, 0.61, 1.2, 1.9 }, 24, 1, p.bpm);
+            else if (what == 1) warp::add(*c, pick(800));
+            else if (what == 2) warp::move(*c, size_t(pick(4)), pick(800));
+            else warp::remove(*c, size_t(pick(4)));
+        }); break;
         case 55: last = QStringLiteral("launch"); { std::vector<std::pair<int, int>> what; { auto g = a.project().lock(); for (const Clip& c : a.project().clips) if (c.type != ClipType::Automation && pick(4) == 0) what.push_back({ c.track, pick(4) ? c.id : 0 }); } a.engine().launch(what, pick(3) * PPQ); } break;
         case 56: last = QStringLiteral("leave live"); if (pick(2)) a.engine().leaveLive(); else { const auto heard = a.engine().heardLive(); if (a.project().clips.size() < 200) edit("keep live", true, [&](Project& p) { live::write(p, heard); }); } break;
         case 54: edit("tempo change", false, [&](Project& p) { if (p.tempos.size() > 5 || !pick(3)) { if (!p.tempos.empty()) p.tempos.erase(p.tempos.begin() + pick(int(p.tempos.size()))); } else p.addTempo({ pick(20) * TICKS_PER_BAR, 60.0 + pick(120), pick(2) == 1 }); }); break;

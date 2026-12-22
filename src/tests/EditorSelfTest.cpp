@@ -243,6 +243,48 @@ int runEditorSelfTest() {
         view.keep();
         check(!e.isLive() && a.canUndo(), "what was played is kept");
     }
+    // Parts of a sound that are moved by hand
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int id;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.tracks.clear();
+            Clip c;
+            c.id = id = p.newId();
+            c.type = ClipType::Audio;
+            c.track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Guitar")).id;
+            c.length = 2 * TICKS_PER_BAR;
+            c.sourceBpm = 120;
+            c.audioPath = QStringLiteral("guitar.wav");
+            p.clips.push_back(c);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("clip"));
+        QQuickWindow window;
+        ArrangementView song(window.contentItem());
+        song.setSize(QSizeF(1500, 400));
+        song.pxPerTick = 1.5;
+        song.setSnapChoice(TICKS_PER_STEP);
+        a.selectClip(id);
+        const auto at = [&](double tick, bool handle) { return QPointF(song.xOf(tick) - song.scrollX, ArrangementView::RULER_H + (handle ? song.laneH() - 5 : song.laneH() / 2)); };
+        const auto twice = [&](QPointF pos) { click(song, pos); send(song, QEvent::MouseButtonDblClick, pos, Qt::LeftButton, Qt::NoModifier); send(song, QEvent::MouseButtonRelease, pos, Qt::LeftButton, Qt::NoModifier); };
+        const auto points = [&]() -> const std::vector<WarpPoint>& { return p.clip(id)->warp; };
+        twice(at(200, false));
+        twice(at(400, false));
+        check(points().size() == 2 && points()[0].tick == 200 && std::abs(points()[0].in - 200 * 60.0 / (PPQ * 120)) < 1e-6, "a double-click on a sound holds a moment");
+        const double held = points()[0].in;
+        drag(song, at(200, true), at(214, true));
+        check(points()[0].tick == 216 && points()[0].in == held && p.clip(id)->start == 0, "it is dragged to the grid, and the clip stays");
+        drag(song, at(216, true), at(221, true), Qt::AltModifier);
+        check(points()[0].tick == 221 && p.clips.size() == 1, "Alt: off the grid, and no copy");
+        a.undo();
+        check(points()[0].tick == 216, "undo");
+        twice(at(216, true));
+        check(points().size() == 1 && points()[0].tick == 400, "a double-click on the handle lets it go");
+    }
     // Other time signatures
     {
         a.newProject(QStringLiteral("halfstar.basic"));
