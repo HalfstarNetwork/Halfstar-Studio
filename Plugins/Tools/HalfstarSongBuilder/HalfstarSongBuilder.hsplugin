@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSongBuilder",
+    "FriendlyName": "Song Builder",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Turns a loop into a whole song: an intro, verses, choruses and an ending, where each track comes in when a track like it usually does. You choose the form and change what you like before it is written.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "song",
+    "Provides": [
+        "tool:songbuilder"
+    ]
+}

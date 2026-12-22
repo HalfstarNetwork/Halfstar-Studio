@@ -29,7 +29,7 @@ write each kind. The core (`src/`) does not need to change.
 
 Before opening a pull request, run the self-tests:
 `"Halfstar Studio.exe" --selftest-bugs`, `--selftest-engine`, `--selftest-editors`, `--selftest-notefx`, `--selftest-modulation`,
-`--selftest-plugins`, `--selftest-tools`, `--selftest-sampling`, `--selftest-score`, `--selftest-lyrics`, `--selftest-chords`, `--selftest-vst2` and `--selftest-projects`.
+`--selftest-plugins`, `--selftest-tools`, `--selftest-sampling`, `--selftest-score`, `--selftest-lyrics`, `--selftest-chords`, `--selftest-song`, `--selftest-vst2` and `--selftest-projects`.
 
 ## Sounds
 
