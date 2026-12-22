@@ -416,6 +416,7 @@ formats; no code, sound or preset of other software.
 - [x] Sign in to Halfstar in the browser, from the title bar or the welcome screen (core, optional)
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
+- [x] Tried with a real account
 - [ ] What the account is for, later: to be decided
 
 # Chords of a song — the `feat/lyrics` branch
@@ -513,3 +514,11 @@ the clip stay as they were written.
 ## Chapter 8 — Expression
 
 - [x] Pressure of the keys (aftertouch) on macros and settings, and given to VST2 and VST3 plugins
+
+## Chapter 9 — Machines around the studio (taken by `feat/machines`)
+
+- [ ] MIDI clock: drum machines and synths start, stop and keep time with the song
+
+## Chapter 10 — The volume of a recording (taken by `feat/machines`)
+
+- [ ] A volume line drawn on an audio clip: a word up, a breath down, before the effects of the track
