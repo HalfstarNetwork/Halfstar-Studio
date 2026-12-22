@@ -56,6 +56,7 @@ int dropOnTrack(int trackId, const QString& item);
 void setPadSound(int trackId, int pad, const QString& item);
 // Is it a sound file / an instrument spec?
 bool isSoundItem(const QString& item);
+bool isBankItem(const QString& item);        // a SoundFont or an SFZ file: an instrument too
 bool isInstrumentItem(const QString& item);
 // Small square color swatch + name, for headers
 QString trackKindLabel(const Track& t);

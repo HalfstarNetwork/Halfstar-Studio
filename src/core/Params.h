@@ -68,7 +68,7 @@ struct PluginParam {
 // value from NATIVE_TYPE_BASE up at run time (see instrumentForFeature): it describes its own
 // parameters, so adding one never touches the core. Projects store such plugins by feature.
 constexpr int NATIVE_TYPE_BASE = 1000;
-enum class InstrumentType { Sampler = 0, Bass808 = 1, Synth = 2, Vst3 = 3, DrumPads = 4 };
+enum class InstrumentType { Sampler = 0, Bass808 = 1, Synth = 2, Vst3 = 3, DrumPads = 4, SoundFont = 5 };
 // Values are stored in projects: never reorder them
 enum class EffectType { EQ = 0, Compressor, Reverb, Delay, Saturation, Filter, Limiter, Chorus, Vst3, PitchCorrect, Count };
 
@@ -97,6 +97,8 @@ std::vector<float> defaultValues(const std::vector<ParamInfo>& infos);
 // Parameter indices (for readable DSP code)
 namespace SamplerP { enum { Pitch, Fine, Attack, Decay, Sustain, Release, OneShot, Reverse, CutItself,
                             Cutoff, Resonance, Start, Slices, RootKey, End, Loop, LoopStart, Crossfade, Count }; }
+// SoundFont and SFZ files (audio/SoundBank.h)
+namespace BankP { enum { Transpose, Fine, Gain, Width, Velocity, Attack, Release, Cutoff, Resonance, Vibrato, Mono, Count }; }
 // Of each drum pad, sixteen times in a row (see core/Pads.h)
 namespace PadP { enum { Level, Pan, Pitch, Decay, Cutoff, Start, Choke, Reverse, Count }; }
 

@@ -176,7 +176,7 @@ QList<BrowserModel::Row> BrowserModel::listDir(const QString& path, int depth) c
     QDir d(path);
     for (const QFileInfo& fi : d.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase))
         out.push_back({ fi.absoluteFilePath(), fi.fileName(), depth, true, false, {} });
-    for (const QFileInfo& fi : d.entryInfoList({ "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff" }, QDir::Files, QDir::Name | QDir::IgnoreCase))
+    for (const QFileInfo& fi : d.entryInfoList({ "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff", "*.sf2", "*.sf3", "*.sfz" }, QDir::Files, QDir::Name | QDir::IgnoreCase))
         out.push_back({ fi.absoluteFilePath(), fi.completeBaseName(), depth, false, false, {} });
     return out;
 }
@@ -205,7 +205,7 @@ void BrowserModel::refresh() {
     } else {
         // a folder of the computer, with its sub-folders (bounded: it may be a whole disk)
         m_rows.clear();
-        QDirIterator it(m_root, { "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff" }, QDir::Files, QDirIterator::Subdirectories);
+        QDirIterator it(m_root, { "*.wav", "*.mp3", "*.flac", "*.ogg", "*.aif", "*.aiff", "*.sf2", "*.sf3", "*.sfz" }, QDir::Files, QDirIterator::Subdirectories);
         QElapsedTimer clock;
         clock.start();
         while (it.hasNext() && m_rows.size() < kMaxResults && clock.elapsed() < 400) {
@@ -315,7 +315,8 @@ void BrowserModel::toggle(int row) {
 void BrowserModel::activate(int row) {
     if (row < 0 || row >= m_rows.size()) return;
     if (m_rows[row].dir) { toggle(row); return; }
-    if (QSettings().value("browser/preview", true).toBool()) App::get().engine().previewSample(m_rows[row].path);
+    // A SoundFont is a whole instrument: it is heard once it is on a track
+    if (!isBankItem(m_rows[row].path) && QSettings().value("browser/preview", true).toBool()) App::get().engine().previewSample(m_rows[row].path);
 }
 
 void BrowserModel::addToProject(int row) {

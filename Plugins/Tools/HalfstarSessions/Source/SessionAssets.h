@@ -2,6 +2,7 @@
 // Files of a shared project. What travels never holds a path of somebody's computer:
 //   a sound    "asset:<sha256>/<name>"   found here, among our own sounds, or asked for
 //   a plugin   "vst3:<file name>"        looked for among the plugins installed here
+//   a SoundFont "bank:<file name>"       looked for where the last one was loaded from
 #include <QHash>
 #include <QMultiHash>
 #include <QSet>
@@ -30,6 +31,7 @@ public:
 
 private:
     void indexLibrary();
+    QString bankPath(const QString& name);
     QString m_folder;
     struct Known { qint64 size, time; QString hash; };
     QHash<QString, Known> m_hashes;             // path -> what it holds
@@ -37,6 +39,7 @@ private:
     QHash<QString, QString> m_waiting;          // place where a missing sound is waited for -> its ref
     QMultiHash<QString, QString> m_library;     // file name -> sounds of our packs
     QHash<QString, QString> m_plugins;          // file name -> plugin
+    QHash<QString, QString> m_banks;            // file name -> SoundFont
     bool m_indexed = false, m_scanned = false;
 };
 

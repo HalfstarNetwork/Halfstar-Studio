@@ -21,6 +21,7 @@ set(HALFSTAR_SOURCES
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
+    tests/SoundBankSelfTest.cpp
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
@@ -54,6 +55,10 @@ set(HALFSTAR_SOURCES
     audio/SampleEdit.cpp
     audio/Instruments.cpp
     audio/DrumPads.cpp
+    audio/SoundBank.cpp
+    audio/SoundBankInstrument.cpp
+    audio/SoundFontFile.cpp
+    audio/SfzFile.cpp
     audio/AudioEngine.cpp
     audio/Loudness.cpp
     audio/Routing.cpp

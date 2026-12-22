@@ -1,9 +1,11 @@
 #include "Freeze.h"
 #include "App.h"
 #include "audio/Sample.h"
+#include "audio/SoundBank.h"
 
 #include <QCryptographicHash>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -16,10 +18,18 @@ namespace halfstar::freeze {
 
 // The sound itself, wherever its file is: a project that is saved moves its sounds
 static QString soundKey(const QString& path) {
+    if (soundbank::isBank(path)) return QFileInfo(path).fileName();
     const SamplePtr s = SampleCache::instance().get(path);
     if (!s) return path;
     const QByteArray peaks(reinterpret_cast<const char*>(s->peaks.data()), qsizetype(s->peaks.size() * sizeof(float)));
     return QString::number(s->frames()) + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(peaks, QCryptographicHash::Md5).toHex());
+}
+
+// A SoundFont is known by its size and its beginning: it can weigh a gigabyte
+static QString bankKey(const QString& path) {
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return path;
+    return QString::number(f.size()) + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(f.read(1 << 16), QCryptographicHash::Md5).toHex());
 }
 
 static void describe(const Project& p, const QJsonObject& json, int id, std::set<int>& seen, QJsonArray& out) {
@@ -44,7 +54,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
         effects[i] = e;
     }
     own["effects"] = effects;
-    if (!t->samplePath.isEmpty()) own["sample"] = soundKey(t->samplePath);
+    if (!t->samplePath.isEmpty()) own["sample"] = t->type == InstrumentType::SoundFont ? bankKey(t->samplePath) : soundKey(t->samplePath);
     for (size_t i = 0; i < t->padSamples.size(); ++i) if (!t->padSamples[i].isEmpty()) own[QStringLiteral("pad%1").arg(i + 1)] = soundKey(t->padSamples[i]);
     out.append(own);
 

@@ -139,6 +139,19 @@ const std::vector<ParamInfo>& instrumentParams(InstrumentType t) {
         P("Loop start", 0, 0.99f, 0, ParamKind::Linear, "%", "Loop"),
         P("Crossfade", 0, 0.5f, 0.02f, ParamKind::Linear, "s", "Loop"),
     };
+    static const std::vector<ParamInfo> bank = {
+        P("Transpose", -24, 24, 0, ParamKind::Int, "st", "Sound"),
+        P("Fine tune", -100, 100, 0, ParamKind::Linear, "ct", "Sound"),
+        P("Gain", -24, 24, 0, ParamKind::Linear, "dB", "Sound"),
+        P("Width", 0, 1, 1, ParamKind::Linear, "%", "Sound"),
+        P("Velocity", 0, 1, 1, ParamKind::Linear, "%", "Playing"),
+        P("Attack", 0.001f, 2.f, 0.001f, ParamKind::Log, "s", "Envelope"),
+        P("Release", 0.1f, 10.f, 1.f, ParamKind::Log, "x", "Envelope"),
+        P("Cutoff", 20, 20000, 20000, ParamKind::Log, "Hz", "Filter"),
+        P("Resonance", 0, 1, 0, ParamKind::Linear, "%", "Filter"),
+        P("Vibrato", 0, 1, 0, ParamKind::Linear, "%", "Playing"),
+        B("One note at a time", false, "Playing"),
+    };
     static const std::vector<ParamInfo> pads = [] {
         std::vector<ParamInfo> l;
         for (int i = 1; i <= 16; ++i) {
@@ -161,6 +174,7 @@ const std::vector<ParamInfo>& instrumentParams(InstrumentType t) {
     switch (t) {
     case InstrumentType::Sampler: return sampler;
     case InstrumentType::DrumPads: return pads;
+    case InstrumentType::SoundFont: return bank;
     case InstrumentType::Bass808: return b808;
     case InstrumentType::Synth: return synth;
     default: return isDynamic(t) ? native::params(int(t)) : none;
@@ -199,6 +213,7 @@ QString instrumentName(InstrumentType t) {
     case InstrumentType::Synth: return QStringLiteral("Synth");
     case InstrumentType::Vst3: return QStringLiteral("VST3");
     case InstrumentType::DrumPads: return QStringLiteral("Drum pads");
+    case InstrumentType::SoundFont: return QStringLiteral("SoundFont");
     }
     return isDynamic(t) ? native::name(int(t)) : QString();
 }
