@@ -1,4 +1,5 @@
 #include "Sample.h"
+#include "Voice.h"
 
 #include <QCryptographicHash>
 #include <QFile>
@@ -102,11 +103,31 @@ SamplePtr SampleCache::get(const QString& path, QString* error) {
     return s;
 }
 
-SamplePtr SampleCache::stretched(const QString& path, double ratio, float semitones) {
-    SamplePtr src = get(path);
+SamplePtr SampleCache::source(const QString& path, const VoiceNotes* notes, QString& key) {
+    key = path;
+    if (!notes || std::none_of(notes->begin(), notes->end(), [](const VoiceNote& n) { return n.moved(); })) return get(path);
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    for (const VoiceNote& n : *notes) if (n.moved()) hash.addData(QByteArray::number(n.from) + ' ' + QByteArray::number(n.to) + ' ' + QByteArray::number(n.pitch) + ' ' + QByteArray::number(n.target) + ' ' + QByteArray::number(n.steady) + '\n');
+    key = path + QStringLiteral("|v") + QString::fromLatin1(hash.result().toHex());
+    {
+        std::lock_guard g(m_mutex);
+        if (const auto it = m_stretchCache.find(key); it != m_stretchCache.end()) return it.value();
+    }
+    const SamplePtr s = get(path);
+    const auto heard = voice::contourOf(path);
+    if (!s || !heard) return s;
+    const SamplePtr out = voice::retuned(*s, *heard, *notes);
+    std::lock_guard g(m_mutex);
+    m_stretchCache.insert(key, out);
+    return out;
+}
+
+SamplePtr SampleCache::stretched(const QString& path, double ratio, float semitones, const VoiceNotes* voice) {
+    QString name;
+    SamplePtr src = source(path, voice, name);
     if (!src) return nullptr;
     if (std::abs(ratio - 1.0) < 1e-4 && std::abs(semitones) < 1e-3) return src;
-    const QString key = QStringLiteral("%1|%2|%3").arg(path).arg(ratio, 0, 'f', 5).arg(semitones, 0, 'f', 3);
+    const QString key = QStringLiteral("%1|%2|%3").arg(name).arg(ratio, 0, 'f', 5).arg(semitones, 0, 'f', 3);
     {
         std::lock_guard g(m_mutex);
         auto it = m_stretchCache.find(key);
@@ -150,11 +171,12 @@ SamplePtr SampleCache::stretched(const QString& path, double ratio, float semito
     return out;
 }
 
-SamplePtr SampleCache::warped(const QString& path, const std::vector<Place>& by, float semitones) {
-    SamplePtr src = get(path);
+SamplePtr SampleCache::warped(const QString& path, const std::vector<Place>& by, float semitones, const VoiceNotes* voice) {
+    QString name;
+    SamplePtr src = source(path, voice, name);
     if (!src || by.size() < 2) return src;
     const QByteArray bytes(reinterpret_cast<const char*>(by.data()), qsizetype(by.size() * sizeof(Place)));
-    const QString key = QStringLiteral("%1|w%2|%3").arg(path, QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex())).arg(semitones, 0, 'f', 3);
+    const QString key = QStringLiteral("%1|w%2|%3").arg(name, QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex())).arg(semitones, 0, 'f', 3);
     {
         std::lock_guard g(m_mutex);
         const auto it = m_stretchCache.find(key);

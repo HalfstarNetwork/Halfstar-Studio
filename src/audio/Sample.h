@@ -8,6 +8,8 @@
 
 namespace halfstar {
 
+struct VoiceNote;
+
 struct Sample {
     QString path;
     std::vector<float> left, right;
@@ -28,10 +30,12 @@ public:
     // Loads (or returns from cache) a file, resampled to the engine rate
     SamplePtr get(const QString& path, QString* error = nullptr);
     // Tempo-stretched / transposed version (signalsmith-stretch), cached
-    SamplePtr stretched(const QString& path, double ratio, float semitones);
+    // voice: the notes that were moved in it first (audio/Voice.h)
+    using VoiceNotes = std::vector<VoiceNote>;
+    SamplePtr stretched(const QString& path, double ratio, float semitones, const VoiceNotes* voice = nullptr);
     // The same with a tempo that changes: by[i] = { place in the result, place in the sound }, in seconds
     struct Place { double out, in; };
-    SamplePtr warped(const QString& path, const std::vector<Place>& by, float semitones);
+    SamplePtr warped(const QString& path, const std::vector<Place>& by, float semitones, const VoiceNotes* voice = nullptr);
     // Forgets the sounds that nobody uses any more once they take more than this many bytes
     void trim(size_t bytes = 512u << 20);
     void clear();
@@ -48,6 +52,8 @@ public:
     static std::vector<float> detectTransients(const Sample& s, int maxSlices = 32);
 
 private:
+    // The file with its notes moved; key becomes that of this version
+    SamplePtr source(const QString& path, const VoiceNotes* voice, QString& key);
     float m_sr = 48000.f;
     std::mutex m_mutex;
     QHash<QString, SamplePtr> m_cache;
