@@ -5,6 +5,8 @@
 
 #include <QCoreApplication>
 
+#include <memory>
+
 namespace halfstar {
 
 SongPreview::SongPreview(QObject* parent) : QObject(parent) {
@@ -59,10 +61,13 @@ void SongPreview::next() {
 }
 
 QString SongPreview::render(const QString& id) {
-    Project song;
+    // Not on the stack: an engine is larger than what Windows gives
+    const auto project = std::make_unique<Project>();
+    Project& song = *project;
     buildFromTemplate(song, id);
     if (song.clips.empty()) return {};
-    AudioEngine engine(song);
+    const auto own = std::make_unique<AudioEngine>(song);
+    AudioEngine& engine = *own;
     engine.prepareOffline(App::get().engine().sampleRate());        // the same, or every sound in memory would be read again
     AudioEngine::ExportOptions opt;
     opt.part = AudioEngine::ExportOptions::Part::Section;
