@@ -225,9 +225,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 4 — Drums made from scratch (`feat/sound-tools`)
 
-- [~] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
-- [ ] Presets by style; the drum is drawn above its knobs
-- [ ] An open hi-hat stops when it is hit again; a kick is played in key
+- [x] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
+- [x] Presets by style; the drum is drawn above its knobs
+- [x] An open hi-hat stops when it is hit again; a kick is played in key
 
 # Movement and control — the `feat/modulation` branch
 

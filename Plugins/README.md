@@ -25,7 +25,7 @@ Plugins/
 │   └── ThirdParty/         open-source DSP used by some plugins (Airwindows, Plaits)
 ├── Instruments/            native VST3 instruments
 │   ├── HalfstarSynth/  Halfstar808/  HalfstarFM/
-│   └── HalfstarAcoustic/  HalfstarMacro/  HalfstarWave/  HalfstarGranular/
+│   └── HalfstarAcoustic/  HalfstarMacro/  HalfstarWave/  HalfstarGranular/  HalfstarDrum/
 ├── Effects/                native VST3 effects
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
@@ -217,7 +217,7 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 `{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, `{ "Kind": "decay", "Delay": "Pre-delay" }` how the sound of a reverb dies (its `picture` function gives the level for 0, 60 dB from top to bottom, and the length in tens of seconds for 1: see `HalfstarRooms`), `{ "Kind": "tuner", "Reference": "A is" }` the note given by the meter (its key times 0.375: see `HalfstarTuner`), and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
 
-**Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves. See `HalfstarWave`.
+**Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves; without it, the picture is only looked at. See `HalfstarWave`.
 
 **Convolution**: `dsp::Convolver` and `dsp::Impulse` (`halfstar/kit/Convolver.h`) apply an impulse response of any length without latency, and go from one to another without a click. `HalfstarRooms` computes its own in a thread, and gives them to the audio thread without ever making it wait.
 
