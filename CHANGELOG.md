@@ -102,6 +102,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Welcome screen: every project and template shows a picture of its song, with its tracks, clips and notes; start from a template in one click, the ones you use come first; pin projects at the top, cards or list, search with Enter to open
 - Recordings follow the tempo when it changes afterwards
 - The Sampler keeps the highs of transposed sounds
 - Launcher: the installed version opens at once if you want (Open now, Update later), and a slow or missing connection no longer keeps you waiting; the download shows its size

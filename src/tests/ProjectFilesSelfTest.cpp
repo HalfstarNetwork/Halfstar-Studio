@@ -4,10 +4,12 @@
 #include "core/ProjectFiles.h"
 #include "core/SongTags.h"
 #include "core/ProjectStore.h"
+#include "core/SongPicture.h"
 
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -46,6 +48,29 @@ int runProjectFilesSelfTest() {
         p.track(kick)->effects.push_back(e);
         const QString hall = wav(QStringLiteral("New/Hall.wav"), 300);
         check(files::missing(p).size() == 2 && files::relink(p, { root }) == 1 && QDir::cleanPath(p.track(kick)->effects[0].file) == QDir::cleanPath(hall), "the sound of an effect is found again too");
+    }
+
+    // The picture of a song on the welcome screen
+    {
+        Project s;
+        const int drums = s.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Drums")).id, voice = s.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+        s.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus"));
+        check(SongPicture::of(s).length == 0, "an empty song has no picture");
+        const int pattern = s.addNoteClip(drums, 0, 4 * TICKS_PER_BAR, TICKS_PER_BAR).patternId;
+        Note low, high;
+        low.key = 40;
+        high.key = 52;
+        high.start = PPQ;
+        s.pattern(pattern)->notes = { low, high };
+        Clip c;
+        c.id = s.newId();
+        c.type = ClipType::Audio;
+        c.track = voice;
+        c.start = TICKS_PER_BAR;
+        s.clips.push_back(c);
+        const SongPicture view = SongPicture::of(s);
+        const auto notes = std::count_if(view.marks.begin(), view.marks.end(), [](const SongPicture::Mark& m) { return m.pitch >= 0; });
+        check(view.rows == 2 && view.length == 4 * TICKS_PER_BAR && notes == 8 && view.marks[1].pitch == 0 && view.marks[2].pitch == 1 && view.marks.back().sound && view.marks.back().row == 1, "the picture of a song has its tracks, its clips and the notes that repeat");
     }
 
     // A template, then a project made with it, which lives without it

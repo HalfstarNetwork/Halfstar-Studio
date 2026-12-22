@@ -221,13 +221,13 @@ endif()
 # ---------------------------------------------------------------------------
 # Plugins
 # ---------------------------------------------------------------------------
-file(GLOB _categories LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/*)
+file(GLOB _categories CONFIGURE_DEPENDS LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/*)
 foreach(_cat IN LISTS _categories)
     get_filename_component(_catname ${_cat} NAME)
     if(NOT IS_DIRECTORY ${_cat} OR _catname STREQUAL "SDK")
         continue()
     endif()
-    file(GLOB _plugins LIST_DIRECTORIES true ${_cat}/*)
+    file(GLOB _plugins CONFIGURE_DEPENDS LIST_DIRECTORIES true ${_cat}/*)
     foreach(_plugin IN LISTS _plugins)
         if(EXISTS ${_plugin}/CMakeLists.txt)
             add_subdirectory(${_plugin})
