@@ -211,6 +211,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
 - [x] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 
+## Chapter 13 — Another voice (taken by `feat/mixing-tools`)
+
+- [ ] Voice: how high it sings and how big its mouth is, one without the other, live; two more voices, a robot, a whisper
+- [ ] Resonator: any sound played on tuned strings and tubes, in the key of the song
+
 ## Later
 
 
