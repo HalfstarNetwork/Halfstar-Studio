@@ -121,6 +121,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] One row per pad in the Sequencer; the Piano roll names the keys after their sounds
 - [x] Grooves fill the pads of the selected track
 
+## Chapter 7 — Finding the right sound
+
+- [x] The Browser plays loops at the tempo and in the key of the project, on the beats of the song
+- [x] Filters: loops, single sounds, in the key of the project
+- [x] Find the sounds that sound like another one
+- [x] As many folders as wanted; their sounds are listened to once, in the background
+- [x] Stretched loops keep their hits on the beat, to the millisecond
+
 ## Later
 
 - [x] Granular instrument (`feat/sound-engines`)
@@ -320,6 +328,13 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
 - [ ] Words under the notes in the Score, one syllable for each note, and in MusicXML
 
+# Halfstar account — the `feat/halfstar-account` branch
+
+- [x] Sign in to Halfstar in the browser, from the title bar or the welcome screen (core, optional)
+- [x] The name and the picture of the account; kept without internet, forgotten when signing out
+- [x] Checked in `--selftest-online`, with a stand-in for the site
+- [ ] What the account is for, later: to be decided
+
 # Bug hunt — the `fix/bug-hunt` branch
 
 Every bug gets a check in `--selftest-bugs` when it can be measured.
@@ -335,7 +350,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 ## Next
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed
-- [ ] Online: two requests at the same time, a full disk
+- [ ] Online: a full disk
 - [ ] The sound card that is unplugged
 - [ ] The thread sanitizer
 - [ ] Review of the Arrangement, the Sequencer and the Mixer

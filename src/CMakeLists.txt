@@ -13,6 +13,7 @@ set(HALFSTAR_SOURCES
     core/PluginOptions.cpp
     net/SecretStore.cpp
     net/OAuthAccount.cpp
+    net/HalfstarAccount.cpp
     net/Archive.cpp
     net/Registry.cpp
     core/NativePlugins.cpp
@@ -50,6 +51,7 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
+    core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
     core/Warp.cpp

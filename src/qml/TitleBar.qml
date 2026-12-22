@@ -12,6 +12,7 @@ Rectangle {
     property alias minimizeButton: minBtn
     property alias maximizeButton: maxBtn
     property alias closeButton: closeBtn
+    property alias accountMenu: accountMenu
     property list<Item> interactive
     // Panels known to the window (for the Window menu)
     property var workspace
@@ -20,7 +21,7 @@ Rectangle {
 
     // In a narrow window, what matters least steps back so that the window buttons never leave the
     // screen: first the menus, behind one button, then these, from the last one
-    readonly property var extras: [signature, searchButton, tapButton, levelMeter]
+    readonly property var extras: [signature, account, searchButton, tapButton, levelMeter]
     readonly property bool listening: Studio.recordArmed && Studio.hasInput
     readonly property int fitting: {
         let left = width - 80       // margins, separator and the space between groups
@@ -217,16 +218,24 @@ Rectangle {
                     }
                 }
             }
-            HButton { id: tapButton; visible: bar.fitting >= 3; text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
+            HButton { id: tapButton; visible: bar.fitting >= 4; text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
             HIconButton { id: loopButton; Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
             HIconButton { id: metronomeButton; filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
-            LevelMeter { id: levelMeter; visible: bar.fitting >= 4; Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
+            LevelMeter { id: levelMeter; visible: bar.fitting >= 5; Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
         }
 
         Item { Layout.fillWidth: true }
 
-        HIconButton { id: searchButton; visible: bar.fitting >= 2; iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
+        HIconButton { id: searchButton; visible: bar.fitting >= 3; iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
         HIconButton { id: gearButton; iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
+        HIconButton {
+            id: account
+            visible: bar.fitting >= 2
+            tip: accountMenu.visible ? "" : Account.connected ? Account.name + "\nYour Halfstar account" : "Halfstar account\nSign in to see your name and your picture here. Optional"
+            contentItem: Item { AccountPicture { anchors.centerIn: parent; size: 22 } }
+            onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
+            AccountMenu { id: accountMenu; x: account.width - width; y: account.height + 6 }
+        }
         Item { width: 6 }
 
         // Window buttons

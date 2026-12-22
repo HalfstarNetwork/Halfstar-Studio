@@ -11,6 +11,7 @@ Rectangle {
     property int page: 0
 
     BrowserModel { id: browser }
+    Connections { target: browser; function onFilterChanged() { tree.currentIndex = -1; tree.positionViewAtBeginning() } }
     Connections { target: Params; function onPresetsChanged() { browser.reloadInstruments() } }
     // Ctrl+F from anywhere in the window
     function focusSearch() { searchField.forceActiveFocus(); searchField.selectAll() }
@@ -31,6 +32,7 @@ Rectangle {
         required property var modelData
         required property int index
         property int highlightedRow: -1
+        signal removed()
         width: ListView.view ? ListView.view.width : 0
         enabled: !modelData.header
         height: modelData.header ? 26 : 28
@@ -46,6 +48,13 @@ Rectangle {
             leftPadding: sd.modelData.header ? 4 : 10
         }
         background: Rectangle { radius: 5; color: sd.highlighted ? Theme.accent : "transparent" }
+        HIconButton {
+            visible: sd.modelData.removable === true
+            anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: 22; implicitHeight: 22
+            iconName: "win-close"; iconSize: 9; tip: "Remove this folder from the list\nThe files stay on the computer"
+            onClicked: sd.removed()
+        }
     }
 
     ColumnLayout {
@@ -132,7 +141,46 @@ Rectangle {
                 textRole: "name"
                 currentIndex: browser.placeIndex
                 onActivated: (i) => browser.choosePlace(i)
-                delegate: StyleDelegate { highlightedRow: places.highlightedIndex }
+                delegate: StyleDelegate {
+                    highlightedRow: places.highlightedIndex
+                    onRemoved: { const list = browser, row = index; places.popup.close(); list.removeFolder(row) }   // this row goes with the popup
+                }
+            }
+            // What to show: loops or single hits, in the key of the project
+            RowLayout {
+                visible: browser.similarTo === ""
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                spacing: 4
+                Repeater {
+                    model: [["Loops", "Only loops"], ["One-shots", "Only single sounds: drums, notes, effects"]]
+                    FilterChip { text: modelData[0]; tip: modelData[1]; checked: browser.kind === index + 1; onClicked: browser.kind = checked ? 0 : index + 1 }
+                }
+                FilterChip {
+                    text: "In key"
+                    enabled: browser.projectKey !== ""
+                    opacity: enabled ? 1 : 0.45
+                    checked: browser.inKey
+                    tip: "Only sounds whose notes go with " + browser.projectKey
+                    onClicked: browser.inKey = !checked
+                    HoverHandler { id: keyHover; enabled: true }
+                    Tip { on: keyHover.hovered && browser.projectKey === ""; text: "In key\nChoose the scale of the project in the Piano roll first" }
+                }
+                Item { Layout.fillWidth: true }
+            }
+            RowLayout {
+                visible: browser.similarTo !== ""
+                Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 10
+                Text {
+                    Layout.fillWidth: true
+                    text: "Sounds like “" + browser.similarTo + "”"
+                    elide: Text.ElideRight
+                    color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold
+                }
+                HIconButton { implicitWidth: 24; implicitHeight: 24; iconName: "win-close"; iconSize: 10; tip: "Back to the list"; onClicked: browser.closeSimilar() }
             }
             HListView {
                 id: tree
@@ -154,6 +202,19 @@ Rectangle {
                 Keys.onRightPressed: if (currentIndex >= 0 && browser.data(browser.index(currentIndex, 0), 260)) browser.toggle(currentIndex)
                 Keys.onLeftPressed: if (currentIndex >= 0 && browser.data(browser.index(currentIndex, 0), 260)) browser.toggle(currentIndex)
                 Keys.onReturnPressed: if (currentIndex >= 0) browser.addToProject(currentIndex)
+                Keys.onEscapePressed: browser.stop()
+                HMenu {
+                    id: soundMenu
+                    property int row: -1
+                    property bool favorite: false
+                    HMenuItem { text: "Find similar sounds"; onTriggered: browser.findSimilar(soundMenu.row) }
+                    HMenuSeparator {}
+                    HMenuItem { text: "Use on the selected track"; onTriggered: browser.useOnTrack(soundMenu.row) }
+                    HMenuItem { text: "Add as a new track"; onTriggered: browser.addToProject(soundMenu.row) }
+                    HMenuSeparator {}
+                    HMenuItem { text: soundMenu.favorite ? "Remove from the favourites" : "Add to the favourites"; onTriggered: browser.toggleFavorite(soundMenu.row) }
+                    HMenuItem { text: "Show in its folder"; onTriggered: browser.showInFolder(soundMenu.row) }
+                }
                 delegate: Rectangle {
                     id: row
                     width: tree.width
@@ -207,8 +268,19 @@ Rectangle {
                         id: dragArea
                         anchors.fill: parent
                         drag.target: model.isDir ? null : dragProxy
-                        onClicked: { tree.forceActiveFocus(); tree.currentIndex = index; browser.activate(index) }
-                        onDoubleClicked: browser.addToProject(index)
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: (m) => {
+                            if (m.button === Qt.RightButton) {
+                                if (model.isDir) return
+                                tree.currentIndex = index
+                                soundMenu.row = index
+                                soundMenu.favorite = model.favorite
+                                soundMenu.popup()
+                                return
+                            }
+                            tree.forceActiveFocus(); tree.currentIndex = index; browser.activate(index)
+                        }
+                        onDoubleClicked: (m) => { if (m.button === Qt.LeftButton) browser.addToProject(index) }
                     }
                     Star {
                         anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
@@ -223,17 +295,38 @@ Rectangle {
                     width: tree.width - 40
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: browser.search !== "" ? "No sound matches “" + browser.search + "”." : "Nothing here yet."
+                    text: browser.pending > 0 && (browser.similarTo !== "" || browser.kind || browser.inKey) ? "Listening to your sounds…\n" + browser.pending + " to go"
+                        : browser.search !== "" ? "No sound matches “" + browser.search + "”." : browser.kind || browser.inKey ? "No such sound here." : "Nothing here yet."
                     color: Theme.textDim
                     font.family: Theme.fontFamily
                     font.pointSize: Theme.fontSize
                 }
             }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 10
+                Layout.rightMargin: 10
+                spacing: 8
+                HCheckBox {
+                    text: "Match the project"
+                    tip: "Match the project\nLoops are heard at the tempo and in the key of the project, and in time with the song while it plays"
+                    checked: browser.match
+                    onToggled: browser.match = checked
+                }
+                Item { Layout.fillWidth: true }
+                HSlider {
+                    Layout.preferredWidth: 70
+                    from: 0; to: 1; value: browser.volume
+                    tip: "Volume of the sounds of the Browser: " + Math.round(value * 100) + " %"
+                    onMoved: browser.volume = value
+                }
+            }
             Text {
                 Layout.fillWidth: true
                 Layout.margins: 10
+                Layout.topMargin: 0
                 wrapMode: Text.WordWrap
-                text: "Click or ↑ ↓: listen · Double-click: new track · Drag onto a track to use it there"
+                text: "Click or ↑ ↓: listen · Double-click: new track · Right-click: similar sounds · Drag onto a track to use it there"
                 color: Theme.textDim
                 font.family: Theme.fontFamily
                 font.pointSize: Theme.fontSize - 1

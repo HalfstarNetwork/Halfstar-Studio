@@ -30,7 +30,7 @@
 
 - **Easy to learn**: one window, editors organized in closable tabs (no floating windows to lose), tooltips everywhere and starter projects ready to play.
 - **Made for every genre**: starter projects, sound packs, instrument presets and grooves for trap, drill, phonk, boom bap, afrobeats, amapiano, reggaeton, jersey club, house, UK garage, techno, drum & bass, dubstep, synthwave, pop, R&B, lo-fi and ambient; scale snapping so you never hit a wrong note, sidechain, and stem export.
-- **Free and open**: Apache 2.0 licensed, no subscription, no account.
+- **Free and open**: Apache 2.0 licensed, no subscription, no account needed.
 - **Built from plugins**: instruments and effects are real **VST3** plugins (use them in other DAWs too), and tools, file formats, sound libraries, presets and templates are plugins you can turn on and off — like engine plugins in Unreal. Your own VST3 plugins load right next to them.
 
 ## Features
@@ -49,7 +49,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, a reference song to compare with, plugin delay compensation |
 | **Control** | Eight macros that move several settings at once, LFOs in time with the song on any knob, knobs of MIDI controllers |
 | **Instruments** | Each instrument opens in its own tab |
-| **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
+| **Browser** | Sounds and instruments by style, search, favourites, similar sounds, loops heard at the tempo and in the key of the project, drag and drop, VST3 plugins |
 | **Community** | Packs, plugins and free VST3s from inside the app, open to contributions ([docs/registry](docs/registry/README.md)) |
 | **Sharing** | Exports to SoundCloud and Google Drive, project backups |
 
@@ -166,6 +166,7 @@ src/                 the core
 ├── core/            project model, parameters, project library, plugin manager, extension points
 ├── audio/           real-time engine (sequencer, mixer, recording, export), sampler
 ├── vst/             VST3 host
+├── net/             online accounts (OAuth), the Halfstar account, community registry, archives
 ├── quick/           Qt Quick back end: controllers and painted editors (arrangement, sequencer, piano roll, mixer)
 ├── qml/             the interface in QML: window, title bar, panels, dialogs
 └── ui/              theme, icons, track actions and the splash screen
