@@ -6,6 +6,7 @@
 #include "core/PluginManager.h"
 #include "core/Arranging.h"
 #include "core/Section.h"
+#include "core/StepTools.h"
 #include "core/Modulation.h"
 #include "core/NoteEdits.h"
 #include "quick/ArrangementStyle.h"
@@ -819,6 +820,27 @@ int runEditorSelfTest() {
         const bool lower = soft() == 1;
         a.undo();
         check(lower && int(a.history().size()) == steps + 1 && soft() == 0, "the notches of the wheel are undone at once");
+        // Timing: late is down, and the step stays where it is in the grid
+        {
+            StepGraph graph(window.contentItem());
+            graph.setSize(QSizeF(1200, 126));
+            graph.setView(&view);
+            const int before = graph.mode();
+            a.selectTrack(second);
+            graph.setMode(4);
+            const auto step = [&](int s) { Note n; n.start = -1000; view.readStep(second, s, &n); return n.start; };
+            const int was = step(3);
+            drag(graph, QPointF(view.stepX(3) + 4, 63), QPointF(view.stepX(3) + 4, 119));
+            check(was == 3 * TICKS_PER_STEP && step(3) == was + steps::MOST_OFF, "a step is played late, and stays on its step");
+            drag(graph, QPointF(view.stepX(3) + 4, 63), QPointF(view.stepX(3) + 4, 9));
+            check(step(3) == was - steps::MOST_OFF, "or early");
+            drag(graph, QPointF(view.stepX(0) + 4, 63), QPointF(view.stepX(0) + 4, 9));
+            check(step(0) == 0, "but not before the first one");
+            a.undo();       // the drag on the first step changed nothing
+            a.undo();
+            check(step(3) == was, "and back on the grid with undo");
+            graph.setMode(before);
+        }
         // Mute, twice in a hurry
         int opened = 0;
         const auto heard = QObject::connect(&a, &App::instrumentRequested, [&] { ++opened; });
