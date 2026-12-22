@@ -3,6 +3,8 @@
 #include "core/App.h"
 #include "core/Automation.h"
 #include "core/Groups.h"
+#include "core/Arranging.h"
+#include "core/Section.h"
 #include "core/Modulation.h"
 #include "core/NoteEdits.h"
 #include "quick/ArrangementStyle.h"
@@ -217,6 +219,54 @@ int runEditorSelfTest() {
         drag(lane, QPointF(roll.xOf(0) - roll.scrollX, 68 * 0.9), QPointF(roll.xOf(192) - roll.scrollX, 0), Qt::ShiftModifier);
         check(std::abs(notes()[0].velocity - 0.1f) < 0.03f && std::abs(notes()[1].velocity - 0.55f) < 0.03f && notes()[2].velocity > 0.97f, "Shift+drag in the velocity lane draws a crescendo");
     }
+    // Other time signatures
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int drum, melody;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.patterns.clear();
+            p.loopStart = 2 * TICKS_PER_BAR;
+            p.loopEnd = 4 * TICKS_PER_BAR;
+            drum = p.tracks.front().id;
+            melody = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Tune")).id;
+            p.addNoteClip(drum, 2 * TICKS_PER_BAR, 2 * TICKS_PER_BAR, TICKS_PER_BAR);
+            Note n;
+            p.pattern(p.addNoteClip(melody, 2 * TICKS_PER_BAR, TICKS_PER_BAR).patternId)->notes = { n };
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        { auto g = p.lock(); section::setMeter(p, { 3, 4 }); }
+        a.notifyChanged(false);
+        a.commit(QStringLiteral("3/4"));
+        check(p.loopStart == 2 * 288 && p.loopEnd == 4 * 288 && section::text(p) == QStringLiteral("Bars 3 – 4"), "3/4: the section keeps its bars");
+        check(p.clips[0].start == 2 * 288 && p.clips[0].length == 2 * 288 && p.pattern(p.clips[0].patternId)->length == 288, "an empty clip follows");
+        check(p.clips[1].start == 2 * TICKS_PER_BAR && p.clips[1].length == TICKS_PER_BAR, "one with notes stays where it is");
+        QQuickWindow window;
+        SequencerView view(window.contentItem());
+        view.setSize(QSizeF(1200, 500));
+        check(view.steps() == 24 && view.stepX(12) - view.stepX(11) > view.stepX(8) - view.stepX(7), "the Sequencer has twelve steps to a bar");
+        ArrangementView song(window.contentItem());
+        song.setSize(QSizeF(1200, 800));
+        check(song.snap(300) == 288, "clips stick to the bars of the song");
+        Project back;
+        check(back.fromJson(p.toJson()) && back.meter == TimeSignature { 3, 4 }, "the time signature is saved");
+        Pattern beat;
+        beat.length = 2 * 288;
+        arranging::writeSteps(beat, QStringLiteral("X...x...o...x..x"), 0, 288);
+        check(beat.notes.size() == 6 && beat.notes[3].start == 288 && beat.notes[3].velocity > 0.9f, "a groove begins again with each bar");
+        a.undo();
+        check(p.meter == TimeSignature {} && p.loopEnd == 4 * TICKS_PER_BAR, "undo");
+        using noteedits::fromFour;
+        Note whole, last;
+        whole.length = 384;
+        last.start = 360;
+        last.length = 24;
+        const auto three = fromFour({ whole, last }, 288), five = fromFour({ whole, last }, 480);
+        check(three.size() == 1 && three[0].length == 288 && five.size() == 2 && five[0].length == 480, "music written in 4/4 fits other bars");
+    }
     // Names of chords
     {
         using noteedits::chordName;
@@ -291,6 +341,16 @@ int runEditorSelfTest() {
         int inner;
         { auto g = p.lock(); inner = groups::create(p, { t[3] }, QStringLiteral("Hats")); groups::join(p, drums, inner); }
         check(groups::parents(p, t[3]) == std::vector<int>({ drums, inner }) && !groups::groupOf(p, drums), "a group can be in a group, not in itself");
+        {
+            // By way of a bus that is no group
+            Project q;
+            q.clear();
+            const int bus = q.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Bus")).id, member = q.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+            const int group = groups::create(q, { member }, QStringLiteral("Voices"));
+            q.track(group)->output = bus;
+            groups::join(q, bus, group);
+            check(q.track(bus)->output == MASTER_ID, "nor hold the bus it goes through");
+        }
         foldGroup(drums, true);
         check(groups::hidden(p, t[3]) && groups::hidden(p, inner) && !groups::hidden(p, drums), "a folded group hides all it contains");
         QQuickWindow window;
