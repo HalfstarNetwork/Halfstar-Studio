@@ -1,12 +1,14 @@
 #include "Bounce.h"
 #include "App.h"
 #include "Modulation.h"
+#include "PluginOutputs.h"
 #include "audio/Sample.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace halfstar::bounce {
@@ -147,5 +149,98 @@ static int run(int trackId, int clipId, const std::function<bool(double)>& progr
 
 int track(int id, const std::function<bool(double)>& progress, QString* error) { return run(id, 0, progress, error); }
 int clip(int id, const std::function<bool(double)>& progress, QString* error) { return run(0, id, progress, error); }
+
+int notes(int trackId, int clipId, const std::function<bool(double)>& progress, QString* error) {
+    auto& a = App::get();
+    a.engine().storePluginStates();
+    using Options = AudioEngine::ExportOptions;
+    Options opt;
+    {
+        auto g = a.project().lock();
+        const Project& p = a.project();
+        if (clipId) {
+            const Clip* c = a.project().clip(clipId);
+            if (!c || c->type != ClipType::Notes) return 0;
+            trackId = c->track;
+            opt.onlyClip = clipId;
+            opt.part = Options::Part::Range;
+            opt.from = c->start;
+            opt.to = c->start + c->length;
+        } else {
+            // Some plugins play their patterns without any clip
+            const bool empty = std::none_of(p.clips.begin(), p.clips.end(), [&](const Clip& c) { return c.track == trackId && c.type == ClipType::Notes; });
+            opt.part = Options::Part::Range;
+            opt.from = empty ? p.loopStart : 0;
+            opt.to = empty ? std::max(p.loopStart + p.meter.barTicks(), p.loopEnd) : p.meter.roundUp(p.songLengthTicks());
+        }
+        const Track* t = p.track(trackId);
+        if (!t || t->type != InstrumentType::Vst3 || !t->isInstrument()) return 0;
+        if (!t->frozen.isEmpty()) { if (error) *error = QStringLiteral("Unfreeze its track first."); return 0; }
+    }
+    std::vector<Options::Played> played;
+    opt.track = trackId;
+    opt.played = &played;
+    opt.tailSeconds = 0;
+    if (!a.engine().exportSong(opt, progress, error)) return 0;
+
+    // From what starts and what ends to notes. One key at a time: a key that is played again ends the one before
+    std::vector<Note> list;
+    std::array<int, 128> held;
+    held.fill(-1);
+    const auto end = [&](int key, int at) {
+        if (int& i = held[size_t(key)]; i >= 0) { list[size_t(i)].length = std::max(1, at - list[size_t(i)].start); i = -1; }
+    };
+    for (const auto& e : played) {
+        const int at = std::clamp(int(std::lround(e.tick)), opt.from, opt.to);
+        if (e.key < 0 || e.key > 127) continue;
+        end(e.key, at);
+        if (!e.on || at >= opt.to) continue;
+        Note n;
+        n.start = at;
+        n.key = e.key;
+        n.velocity = std::clamp(e.velocity, 0.05f, 1.f);
+        held[size_t(e.key)] = int(list.size());
+        list.push_back(n);
+    }
+    for (int key = 0; key < 128; ++key) end(key, opt.to);
+    if (list.empty()) {
+        if (error) *error = QStringLiteral("It gives no notes: its “MIDI out” may have to be turned on in its window, and many plugins have none.");
+        return 0;
+    }
+
+    int made;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        Track* t = p.track(trackId);
+        if (!t) return 0;
+        const int bar = p.meter.barTicks();
+        const int first = std::min_element(list.begin(), list.end(), [](const Note& x, const Note& y) { return x.start < y.start; })->start;
+        const int start = clipId ? opt.from : std::max(opt.from, first / bar * bar);
+        Track n;
+        n.id = p.newId();
+        n.kind = TrackKind::Instrument;
+        n.type = InstrumentType::Synth;
+        n.params = defaultValues(instrumentParams(n.type));
+        n.name = p.uniqueTrackName(t->name + QStringLiteral(" notes"));
+        n.color = t->color;
+        n.volume = t->volume;
+        n.pan = t->pan;
+        n.output = t->output;
+        const auto others = outputs::of(p, trackId);
+        if (Clip* from = p.clip(clipId)) from->muted = true;
+        else t->muted = true;
+        const int id = p.insertTrack(p.trackIndex(others.empty() ? trackId : others.back()) + 1, n);
+        Clip& c = p.addNoteClip(id, start, opt.to - start, opt.to - start);
+        for (Note& x : list) x.start -= start;
+        p.pattern(c.patternId)->notes = std::move(list);
+        made = c.id;
+        ++p.structureVersion;
+    }
+    a.notifyChanged(true);
+    a.selectClip(made);
+    a.commit(QStringLiteral("Notes of a plugin"));
+    return made;
+}
 
 } // namespace halfstar::bounce

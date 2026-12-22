@@ -56,6 +56,9 @@ public:
     virtual void useOutputs(const std::vector<int>& pairs) { (void)pairs; }     // in order; not while it plays
     // process() adds them to these buffers. Said before each block
     void hearOutputs(const Listener* list, size_t count) { m_listeners.assign(list, list + std::min(count, MAX_LISTENERS)); }
+    // The notes that it plays itself (an arpeggiator, a pattern) are added here by process(), nullptr:
+    // nobody listens
+    void hearNotes(std::vector<NoteEvent>* to) { m_notesTo = to; }
     virtual void allNotesOff() {}
     // For plugins that take a sound (kit::Processor::setSound), samples 0: none
     virtual void setSound(const float* left, const float* right, int samples, float sampleRate) { (void)left; (void)right; (void)samples; (void)sampleRate; }
@@ -88,6 +91,7 @@ public:
 protected:
     PluginInstance() { m_listeners.reserve(MAX_LISTENERS); }
     std::vector<Listener> m_listeners;
+    std::vector<NoteEvent>* m_notesTo = nullptr;
 };
 
 class PluginHost {

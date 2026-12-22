@@ -38,6 +38,7 @@ void freezeTrack(int trackId);               // records it, showing the progress
 void sampleInstrument(int trackId, bool detailed);   // to an SFZ file, on a new track (core/OwnInstruments.h)
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
+void writePluginNotes(int trackId, int clipId = 0);     // the notes that a plugin plays, on a new track
 // A copy right after the track, without its clips. Returns its id
 int duplicateTrack(int trackId);
 // Groups (core/Groups.h): a new one around a track; hides or shows its tracks

@@ -45,6 +45,7 @@ set(HALFSTAR_SOURCES
     core/Gestures.cpp
     core/Groups.cpp
     core/Layers.cpp
+    core/Masking.cpp
     core/PluginOutputs.cpp
     core/Mixes.cpp
     core/TrackFiles.cpp

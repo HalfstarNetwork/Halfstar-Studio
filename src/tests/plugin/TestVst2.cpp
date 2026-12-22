@@ -30,6 +30,19 @@ struct Plugin {
     float chunk[2] = {};
     int opened = 0;
     void* window = nullptr;         // where it was asked to draw
+    // A note of its own, told to the host
+    void tell(vst_effect_t* e, int status, int note, int velocity, int offset) const {
+        vst_event_midi_t event;
+        std::memset(&event, 0, sizeof event);
+        event.event.type = VST_EVENT_TYPE_MIDI;
+        event.event.size = int32_t(sizeof event);
+        event.event.offset = offset;
+        event.midi.data[0] = char(status);
+        event.midi.data[1] = char(note);
+        event.midi.data[2] = char(velocity);
+        struct { int32_t count; intptr_t reserved; void* list[2]; } all { 1, 0, { &event, nullptr } };
+        host(e, 8, 0, 0, reinterpret_cast<const char*>(&all), 0);
+    }
 };
 // An editor: a plain orange square with a smaller blue one, in the window of the host
 constexpr int WIDTH = 520, HEIGHT = 300;
@@ -83,6 +96,15 @@ void VST_FUNCTION_INTERFACE process(vst_effect_t* e, const float* const* in, flo
         out[3][i] = -0.125f;
     }
     p.events.clear();
+    // Its arpeggiator: an octave above what is held, a note each sixteenth while the song plays
+    const auto* t = reinterpret_cast<const double*>(p.host(e, 7, 0, 0, nullptr, 0));
+    const bool runs = t && reinterpret_cast<const int*>(t + 8)[5] & 2;
+    for (int i = 0; runs && p.key >= 0 && i < n; ++i) {
+        const double perSample = t[4] / 60 / p.rate * 4, step = t[3] * 4 + i * perSample;
+        const double part = step + 1e-6 - std::floor(step + 1e-6);
+        if (part < perSample) p.tell(e, 0x90, p.key + 12, 100, i);
+        else if (part >= 0.5 && part < 0.5 + perSample) p.tell(e, 0x80, p.key + 12, 0, i);
+    }
 }
 
 intptr_t VST_FUNCTION_INTERFACE control(vst_effect_t* e, int32_t opcode, int32_t index, intptr_t value, void* ptr, float opt) {

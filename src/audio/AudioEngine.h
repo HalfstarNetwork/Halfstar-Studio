@@ -158,6 +158,8 @@ public:
     void setScope(int trackId) { m_scopes[0].watch(trackId); }
     void readScope(float* out, int n) const;
     // Two other tracks that can be looked at in detail, sample by sample (Meters tab)
+    // Another track next to the one of the mixer, to see where one covers the other
+    Scope& against() { return m_scopes.back(); }
     static constexpr int WATCHED = 2;
     Scope& watched(int i) { return m_scopes[size_t(1 + i)]; }
 
@@ -180,6 +182,8 @@ public:
         std::vector<float>* trackL = nullptr;
         std::vector<float>* trackR = nullptr;
         int onlyClip = 0;           // the other clips of this track are not heard
+        struct Played { double tick; bool on; int key; float velocity; };
+        std::vector<Played>* played = nullptr;      // the notes that the plugin of this track plays itself
     };
     // What audio clips of one track give together, with their gains and fades, before the effects of the track
     void renderClips(const std::vector<int>& ids, int from, int to, std::vector<float>& L, std::vector<float>& R);
@@ -296,7 +300,7 @@ private:
     std::atomic<float> m_bareGain { 1.f };
     // Notes of clips being heard, with the tick where they end
     void writeScope(int trackId, const float* L, const float* R, int n);
-    std::array<Scope, 1 + WATCHED> m_scopes;
+    std::array<Scope, 1 + WATCHED + 1> m_scopes;
     struct SoundingNote { int track, key, tag; double off; };
     std::vector<SoundingNote> m_sounding;
     struct LiveEvent { int track; int key; float vel; bool on; };
@@ -474,6 +478,8 @@ private:
     // Before the fader, when a track is being frozen
     int m_captureTrack = 0;
     int m_onlyClip = 0;                     // the only one heard on m_captureTrack, 0: all of them
+    std::vector<ExportOptions::Played>* m_capturePlayed = nullptr;
+    std::vector<NoteEvent> m_pluginNotes;
     std::vector<float>* m_captureL = nullptr;
     std::vector<float>* m_captureR = nullptr;
 };
