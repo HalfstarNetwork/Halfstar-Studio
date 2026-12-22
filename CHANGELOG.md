@@ -76,6 +76,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- OGG files, which the Browser shows, could not be played
 - Frozen tracks and 32-bit WAV files louder than 0 dB were cut off: they keep their peaks
 - A recording, an export or a frozen track that does not fit on the disk is reported, instead of leaving a damaged file
 - Recordings begin and end without a click
