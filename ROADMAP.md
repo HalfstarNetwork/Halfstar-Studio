@@ -202,8 +202,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 4 — Recordings in time
 
-- [~] Quantize audio clips: the hits and the words of a recording move to the grid, all the way or a part of it, without changing the pitch
-- [ ] See where they were found, in the Arrangement
+- [x] Quantize audio clips: the hits and the words of a recording move to the grid, all the way or a part of it, without changing the pitch
+- [x] See where they were found, in the Arrangement
 
 # Movement and control — the `feat/modulation` branch
 
