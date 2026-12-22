@@ -319,3 +319,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The lines of the song under the bars of the Arrangement: heard with a click, moved with the mouse
 - [x] Title, artist, tempo, key and lyrics written in the exported files (MP3, FLAC, WAV)
 - [x] Words under the notes in the Score, one syllable for each note, and in MusicXML
+
+## Chapter 4 — A sheet to play from
+
+- [ ] The chords of the song over the words, found in what its tracks play, at the syllable where they change
+- [ ] Print the words (PDF), with or without their chords; a capo for guitarists
+- [ ] ChordPro files, for the applications of musicians

@@ -28,6 +28,8 @@ Rectangle {
     readonly property bool microphone: Studio.recordArmed && Studio.hasInput      // its level, and hearing it
     readonly property bool showPosition: spare >= 0
     readonly property bool showProject: spare >= -118
+    readonly property bool showInput: microphone && spare >= -226
+    readonly property bool showSearch: spare >= -310
     readonly property bool showMetronome: spare >= 40
     readonly property bool showMeter: spare >= 44 + meterButton.implicitWidth
     readonly property bool showCapture: spare >= 84 + meterButton.implicitWidth
@@ -122,7 +124,7 @@ Rectangle {
             HIconButton { visible: bar.showCapture; filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
             // While recording is armed: how loud the microphone is, and hearing it
             Rectangle {
-                visible: bar.microphone
+                visible: bar.showInput
                 Layout.leftMargin: 6
                 implicitWidth: 74
                 implicitHeight: 6
@@ -191,7 +193,7 @@ Rectangle {
 
         Item { Layout.fillWidth: true }
 
-        HIconButton { iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
+        HIconButton { visible: bar.showSearch; iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
         HIconButton { iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
         Item { width: 6 }
 
