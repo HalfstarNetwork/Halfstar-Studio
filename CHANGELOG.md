@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - The tracks are shared between the cores of the processor: bigger songs play without crackles, exports are faster. The sound is the same to the last bit
+- Record several tracks at once, each from its own input of the sound card: press *Record*, then the red dots of the other audio tracks. Right-click a track › *Record from* to choose its input
+- Halfstar account: sign in from the title bar or the welcome screen, in your browser, to see your name and your picture in Halfstar Studio. Optional: everything works without it
 - Hear yourself while you record: the headphones next to *Record* send the microphone through the effects of its track. The level of the microphone is shown as soon as recording is armed, and a howl is cut by itself
 - Lyrics tab (*Window › Lyrics*): the words of the song next to its music. Syllables and rhymes of each line as you type, in English and in French; press Enter while the song plays to time the lines, or place them on the sections of the Arrangement; a prompter in large letters to sing them, with a count-in; text, LRC and SRT files
 - Rhymes beside the lyrics: while a line is written, the words that rhyme with the one before, in English and in French, the most common first; then those that nearly do. A click writes one

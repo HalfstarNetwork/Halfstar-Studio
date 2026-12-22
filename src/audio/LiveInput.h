@@ -11,8 +11,8 @@ class LiveInput {
 public:
     static constexpr size_t SIZE = 1 << 14;
 
-    // From the microphone: stereo, interleaved. peak: 0..1
-    void push(const float* in, int frames);
+    // From the microphone, interleaved: which of its channels go left and right (-1: silence)
+    void push(const float* in, int frames, int channels = 2, int left = 0, int right = 1);
     // Adds the voice to what is there. block: frames asked at once by the speakers, period: given at once
     // by the microphone. Silent until enough has arrived
     void pull(float* L, float* R, int n, bool on, int block, int period, float sampleRate);

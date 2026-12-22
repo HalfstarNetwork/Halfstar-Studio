@@ -20,6 +20,7 @@
 #include "quick/SpectrumAnalyser.h"
 
 #include <QFile>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <algorithm>
 #include <atomic>
@@ -480,6 +481,49 @@ int runEngineSelfTest() {
         bool howled = false;
         for (int k = 0; k < 60 && !howled; ++k) { input.push(in.data(), 512); input.pull(l.data(), r.data(), 512, true, 512, 512, RATE); howled = input.howled(); }
         b.check(howled, "a howl is cut");
+    }
+    // A band: each track from its own input of the sound card
+    {
+        Project& p = b.fresh();
+        p.looping = false;
+        AudioEngine& e = b.app.engine();
+        int ids[3] {};
+        {
+            auto g = p.lock();
+            const int inputs[] = { 2, -3, 7 };
+            for (int i = 0; i < 3; ++i) { Track& t = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Mic / 1")); t.input = inputs[i]; ids[i] = t.id; }
+        }
+        QSettings settings;
+        const QVariant countIn = settings.value("recording/countIn");
+        settings.setValue("recording/countIn", false);
+        e.setRecordingsDir(b.dir.path());
+        e.setRecordArmed(true, ids[0]);
+        const bool added = e.recordOn(ids[1], true) && e.recordOn(ids[2], true) && e.recordedTracks() == 3 && e.isRecordedOn(ids[1]);
+        e.shutdown();                   // no sound card here, whatever the computer has
+        e.setInputChannels(4);
+        e.setPosition(0);
+        e.play();
+        std::vector<float> in(BLOCK * 4), out(BLOCK * 2);
+        for (size_t i = 0; i < in.size(); ++i) in[i] = 0.1f * float(i % 4 + 1);
+        for (int k = 0; k < 200; ++k) { e.audioCallback(out.data(), BLOCK); e.captureCallback(in.data(), BLOCK); }
+        const bool refused = !e.recordOn(ids[1], false);
+        e.stop();
+        e.setRecordArmed(false, 0);
+        e.setInputChannels(0);
+        e.setRecordingsDir({});
+        if (countIn.isValid()) settings.setValue("recording/countIn", countIn); else settings.remove("recording/countIn");
+        b.check(added && refused && !e.isRecordedOn(ids[0]), "tracks are added to a recording, not while it runs");
+        const float wanted[3][2] = { { 0.2f, 0.2f }, { 0.3f, 0.4f }, { 0, 0 } };
+        bool good = p.clips.size() == 3;
+        for (size_t i = 0; good && i < 3; ++i) {
+            const Clip& c = p.clips[i];
+            const SamplePtr s = SampleCache::instance().get(c.audioPath);
+            good = s && c.track == ids[i] && c.start == p.clips[0].start && c.length == p.clips[0].length && s->frames() > RATE
+                && std::abs(s->left[RATE / 2] - wanted[i][0]) < 1e-3f && std::abs(s->right[RATE / 2] - wanted[i][1]) < 1e-3f;
+        }
+        b.check(good, "several tracks are recorded at once, each from its own input");
+        Project again;
+        b.check(again.fromJson(p.toJson()) && again.track(ids[1]) && again.track(ids[1])->input == -3, "the input of a track is saved");
     }
     // A recording is brought to the grid
     {

@@ -52,6 +52,7 @@ T.Popup {
         add("Redo", "Edit", Shortcuts.keys.redo, () => Studio.redo())
         add("History…", "Edit", Shortcuts.keys.history, () => Studio.dialogRequested("history"))
         add("Settings…", "Edit", Shortcuts.keys.settings, () => Studio.showSettings())
+        add(Account.connected ? "Halfstar account: " + Account.name : "Sign in with Halfstar…", "Edit", "", () => Studio.dialogRequested("account"))
         add("Play / pause", "Transport", Shortcuts.keys.play, () => Studio.togglePlay())
         add("Stop", "Transport", Shortcuts.keys.stop, () => Studio.stop())
         add("Loop playback", "Transport", Shortcuts.keys.loop, () => Studio.setLooping(!Studio.looping))
