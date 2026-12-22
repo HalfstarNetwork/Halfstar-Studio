@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Choosing a project and working on it are two different screens: no transport, menus or shortcuts of the editor behind the projects, and one button to go back to the song
 - Check the mix: what is wrong in a song, in plain words, with a button to repair each: clipping, wide bass, a voice under the music, rumble
 - Rough mix: listens to every track and puts its fader where such a track usually is, for a mix to start from
 - Make room: the mixer shows where another track covers the selected one, and has it step back there while this one plays
@@ -132,6 +133,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- Tunings (Piano roll › *Tuning of the song*): maqams with their quarter tones, just and old temperaments, 5 to 31 equal notes in an octave, an A of 432 or 442 Hz, and Scala files (.scl). Every instrument of Halfstar plays them, and plugins that know how to
 - Transitions (Arrangement): a rising noise or tone, a fall, an impact, or the reversed echo of a track, made to the exact length, in the key and the tempo of the song. Before one chorus, or all of them at once
 - Feel (Sequencer, or *Sound › Play my notes like it* on an audio clip): your notes take the timing and the accents of a swing, of another track or of a record, all the way or halfway, heard while you choose. A feel can be kept for other songs
 - Sequencer, *Row tools*: *Spread evenly* (3 hits in 8 steps, 5 in 16…: Euclidean rhythms) and *Fill at the end* (sixteenth notes, a roll, faster and faster, or by chance)
@@ -163,6 +165,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- What plugins add to the Arrangement and the Piano roll is in one *Tools* menu, with names instead of a row of icons that could leave the window
 - The lane under the Piano roll says the value under the mouse, and a right click puts it back
 - Welcome screen: every project and template shows a picture of its song, with its tracks, clips and notes; start from a template in one click, the ones you use come first; pin projects at the top, cards or list, search with Enter to open
 - Recordings follow the tempo when it changes afterwards
@@ -178,6 +181,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - The application froze when *Plugins* was clicked in the Browser: every installed plugin was opened, one after the other, and one that waits (for its licence, for example) stopped everything. They are now looked at in the background, by another process, and remembered; those that cannot be opened are named, with the reason
 - VST3 plugins on several tracks are only told to stop when the last one goes away
+- Notes that never ended: when a preset or Mono was changed while they sounded, when the song was started or another track selected with a key down in the Piano roll, when the Score was closed, and slides and repeated keys in plugins from elsewhere
+- Stop pressed twice silences everything at once: held echoes, tails, and plugins that lost the end of a note
 - With a full disk, a small project could be replaced by the beginning of itself, without a word. Projects, presets, effect chains, MIDI files, scores and lyrics are now written whole or not at all, and an autosave that fails is said
 - *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
 - Sequencer: *Fill every…* put a second hit on steps that are a little late or early

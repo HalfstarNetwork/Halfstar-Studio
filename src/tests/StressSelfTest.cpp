@@ -275,6 +275,45 @@ int runStressSelfTest(int seconds, unsigned seed) {
     }
     run = false;
     audio.join();
+    // Stopped, it falls silent: whatever was done to the notes that sounded, none of them stays
+    if (failure.isEmpty()) {
+        std::vector<float> out(2 * 512);
+        const auto level = [&](double secondsLeft) {
+            float most = 0;
+            const int blocks = int(secondsLeft * a.engine().sampleRate() / 512);
+            for (int i = 0; i < blocks; ++i) {
+                a.engine().audioCallback(out.data(), 512);
+                if (i >= blocks - 40) for (const float v : out) most = std::max(most, std::abs(v));
+            }
+            return most;
+        };
+        std::vector<int> ids;
+        {
+            auto g = a.project().lock();
+            for (Track& t : a.project().tracks) {
+                ids.push_back(t.id);
+                t.effects.clear();          // an echo may be held, that is what it is for
+                t.muted = t.solo = false;
+                t.volume = 0.8f;
+            }
+            a.project().master.effects.clear();
+            a.project().lfos.clear();
+        }
+        a.notifyChanged(true);
+        for (const int id : ids) for (int k = 0; k < 128; ++k) a.engine().liveNote(id, k, 0, false);
+        a.engine().stop();
+        if (const float left = level(30); left > 2e-3f) {
+            QStringList who;
+            for (const int id : ids) {
+                { auto g = a.project().lock(); for (Track& t : a.project().tracks) t.muted = t.id != id; }
+                if (level(0.6) > 1e-3f) { auto g = a.project().lock(); const Track* t = a.project().track(id); who << QStringLiteral("%1 (%2)").arg(t->name, nativeProvides(t->type)); }
+            }
+            { auto g = a.project().lock(); for (Track& t : a.project().tracks) t.muted = false; }
+            failure = QStringLiteral("half a minute after stop it still sounds: %1").arg(who.join(QStringLiteral(", ")));
+        }
+        a.engine().stop();
+        if (const float left = level(0.5); failure.isEmpty() && left > 1e-3f) failure = QStringLiteral("stop pressed twice is not silent");
+    }
     a.engine().stop();
     fprintf(stderr, "%s %lld edits, %lld audio blocks, seed %u%s\n", failure.isEmpty() ? "PASS" : "FAIL", count, blocks.load(), seed,
             failure.isEmpty() ? "" : qPrintable(QStringLiteral(": %1 (after: %2)").arg(failure, last)));

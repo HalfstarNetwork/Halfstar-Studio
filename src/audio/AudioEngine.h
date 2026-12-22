@@ -270,6 +270,7 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
+        bool drums = false;        // no other tuning for them
         int notesFrom = 0;         // a layer: the track whose notes it plays too
         NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;
@@ -355,6 +356,7 @@ private:
     void renderAudioClips(double t0, int at, int n, double ticksPerSample);
     void processMixer(int n);
     void allNotesOff();             // the project is locked
+    void silence();                 // nothing rings any more, the tails of the effects neither. The project is locked
     void applyNoteEffects(InstrumentRT& rt, const Track& t, NoteClock clock);
     std::array<NoteChain::Part, 2> m_parts {};      // of the block: two when the song loops in it
     int m_partCount = 0;
@@ -407,6 +409,7 @@ private:
 
     mutable std::mutex m_liveMutex;
     std::vector<LiveEvent> m_live;
+    std::vector<std::pair<int, int>> m_liveDown;    // track and key, until the key is let go
     struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
     std::vector<LoggedNote> m_log;
     std::atomic<float> m_cpuLoad { 0.f };

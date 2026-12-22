@@ -147,7 +147,7 @@ private:
     int m_unpick = -1;              // clicked with Ctrl: leaves the selection if it is not dragged
     bool m_copies = false;          // dragged with Ctrl: a copy moves
     QElapsedTimer m_drawn;          // since a note was drawn
-    int m_previewKey = -1;
+    int m_previewKey = -1, m_previewTrack = 0;       // the key that is heard, and where it began
     bool m_changed = false;
 };
 
