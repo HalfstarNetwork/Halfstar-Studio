@@ -345,7 +345,7 @@ void ArrangementView::drawClip(QPainter& p, const ArrangementStyle& style, const
     switch (c.type) {
     case ClipType::Notes: {
         title = c.name.isEmpty() ? (tr ? tr->name : QString()) : c.name;
-        if (const int links = pr.linkedCount(c.patternId); links > 1) title += QStringLiteral("  ⟳%1").arg(links);
+        if (const int links = m_patterns.value(c.patternId).second; links > 1) title += QStringLiteral("  ⟳%1").arg(links);
         if (c.transpose) title += QStringLiteral("  %1%2 st").arg(c.transpose > 0 ? QStringLiteral("+") : QString()).arg(c.transpose);
         break;
     }
@@ -360,9 +360,9 @@ void ArrangementView::drawClip(QPainter& p, const ArrangementStyle& style, const
     if (c.muted) title.prepend(QStringLiteral("(muted) "));
     painter.frame(r, colors, title, selected, scrollX + HEADER_W + 5.0);
     if (c.type == ClipType::Notes) {
-        if (const Pattern* pat = pr.pattern(c.patternId)) painter.notes(r, colors, c, *pat);
+        if (const Pattern* pat = m_patterns.value(c.patternId).first) painter.notes(r, colors, c, *pat, vis);
     } else if (c.type == ClipType::Audio) {
-        if (const SamplePtr sample = SampleCache::instance().get(c.audioPath)) painter.audio(r, colors, c, sample->peaks, sourceLengthTicks(c), vis);
+        if (const SamplePtr sample = SampleCache::instance().shown(c.audioPath)) painter.audio(r, colors, c, sample->peaks, sourceLengthTicks(c), vis);
         painter.warpPoints(r, colors, c, selected || c.id == m_hoverClip);
         painter.fades(r, colors, c, selected || c.id == m_hoverClip);
         painter.automation(r, colors, c, selected || c.id == m_hoverClip, true);
@@ -502,6 +502,10 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     for (const Row& row : m_rows) if (row.param.isEmpty()) { drawGroupLane(p, row, vis); pr.letSoundPass(); }
     for (const Row& row : m_rows) crisp::fill(p, QRectF(HEADER_W, row.y + row.h - 1, cw() - HEADER_W, 1), style.lineLane);
     // Clips
+    m_patterns.clear();
+    m_patterns.reserve(qsizetype(pr.patterns.size()));
+    for (const Pattern& pattern : pr.patterns) m_patterns.insert(pattern.id, { &pattern, 0 });
+    for (const auto& c : pr.clips) if (c.type == ClipType::Notes) if (const auto it = m_patterns.find(c.patternId); it != m_patterns.end()) ++it->second;
     for (auto& c : pr.clips) {
         pr.letSoundPass();
         const QRectF r = clipRect(c);
