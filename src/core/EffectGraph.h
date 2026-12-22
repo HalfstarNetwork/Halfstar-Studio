@@ -10,7 +10,7 @@
 namespace halfstar {
 
 struct EffectGraph {
-    enum class Kind { None, Eq, Dynamics, Reduction, Filter, Bands };
+    enum class Kind { None, Eq, Dynamics, Reduction, Filter, Bands, Decay };
     // Numbers of parameters (-1: the effect does not have it)
     struct Band {
         int shape = -1, freq = -1, gain = -1, q = -1;
@@ -24,6 +24,8 @@ struct EffectGraph {
     float knee = 0;         // dB
     int type = -1, frequency = -1, resonance = -1, mix = -1;    // filter: low-pass, high-pass, band-pass
     std::vector<int> splits, gains;                             // bands: one gain more than there are splits
+
+    int delay = -1;                                             // decay: milliseconds before the sound comes back
 
     bool ownGroups() const { return !bands.empty() && !bands.front().group.isEmpty(); }
 

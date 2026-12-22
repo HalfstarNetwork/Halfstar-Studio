@@ -54,6 +54,9 @@ static EffectGraph read(EffectType type) {
         read("Splits", g.splits);
         read("Gains", g.gains);
         if (!g.splits.empty() && g.gains.size() == g.splits.size() + 1) g.kind = EffectGraph::Kind::Bands;
+    } else if (kind == QStringLiteral("decay")) {
+        g.delay = param(plugin->graph, "Delay");
+        g.kind = EffectGraph::Kind::Decay;
     } else if (kind == QStringLiteral("reduction")) {
         g.kind = EffectGraph::Kind::Reduction;
     }
