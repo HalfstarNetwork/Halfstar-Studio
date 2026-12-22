@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Strum",
+    "name": "Gentle guitar",
+    "values": {
+        "Between strings": 22,
+        "Direction": 0,
+        "Softer": 0.25
+    }
+}

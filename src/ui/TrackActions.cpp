@@ -181,6 +181,11 @@ int duplicateTrack(int trackId) {
             e.uid = p.newId();
             places.push_back({ from, QStringLiteral("fx/%1/%2/").arg(copy.id).arg(e.uid) });
         }
+        for (auto& s : copy.noteEffects) {
+            const QString from = QStringLiteral("nf/%1/%2/").arg(trackId).arg(s.uid);
+            s.uid = p.newId();
+            places.push_back({ from, QStringLiteral("nf/%1/%2/").arg(copy.id).arg(s.uid) });
+        }
         id = p.insertTrack(p.trackIndex(trackId) + 1, copy);
         for (const auto& [from, to] : places) modulation::copyLinks(p, from, to);
     }

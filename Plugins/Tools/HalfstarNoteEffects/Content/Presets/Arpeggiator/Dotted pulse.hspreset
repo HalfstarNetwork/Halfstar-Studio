@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "Dotted pulse",
+    "values": {
+        "Order": 3,
+        "Octaves": 2,
+        "Rate": 8,
+        "Length": 0.8,
+        "Accent": 0.35
+    }
+}

@@ -20,6 +20,7 @@ set(HALFSTAR_SOURCES
     tests/EditorSelfTest.cpp
     tests/BugSelfTest.cpp
     tests/EngineSelfTest.cpp
+    tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
@@ -52,6 +53,7 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
+    core/NoteEffects.cpp
     core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
@@ -107,6 +109,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementLyrics.cpp
     quick/ClipController.cpp
     quick/NotesController.cpp
+    quick/NoteEffectsController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/WaveformItem.cpp

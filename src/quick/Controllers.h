@@ -16,11 +16,12 @@ class ParamBridge : public QObject {
 public:
     explicit ParamBridge(QObject* parent = nullptr);
     int revision() const { return m_revision; }
-    // [{ id, name, kind ("knob" | "toggle" | "choice" | "track"), choices, group }]
+    // [{ id, name, kind ("knob" | "toggle" | "choice" | "track"), choices, group, help }]
     Q_INVOKABLE QString help(const QString& name, const QString& group = {}) const;   // what a knob does
     Q_INVOKABLE QVariantList effectParams(int effectType, const QString& prefix) const;
     Q_INVOKABLE QVariantList instrumentParams(int instrumentType, const QString& prefix) const;
     static QVariantList knobsOf(const QString& prefix);     // of a VST3 plugin: "tr/3/v/", "fx/1/7/v/"
+    Q_INVOKABLE QVariantList noteEffectParams(const QString& type, const QString& prefix) const;
     Q_INVOKABLE QVariantList lfoParams(const QString& prefix) const;
     // [{ number, name }]: the tracks that can drive an effect
     Q_INVOKABLE QVariantList sidechainTracks(const QString& prefix) const;

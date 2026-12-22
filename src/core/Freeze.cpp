@@ -73,7 +73,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     // Macros and LFOs that move its settings: all of them count then, one can move another
     const auto ours = [&](const QString& param) {
         if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) return false;
-        return param.startsWith(fader) || param.startsWith(QStringLiteral("fx/%1/").arg(id));
+        return param.startsWith(fader) || param.startsWith(QStringLiteral("fx/%1/").arg(id)) || param.startsWith(QStringLiteral("nf/%1/").arg(id));
     };
     bool moved = std::any_of(p.lfos.begin(), p.lfos.end(), [&](const Lfo& l) { return ours(l.param); });
     for (const Macro& m : p.macros) moved |= std::any_of(m.targets.begin(), m.targets.end(), [&](const MacroTarget& t) { return ours(t.param); });
@@ -97,6 +97,8 @@ QString fingerprint(const Project& p, int track) {
     const QJsonObject json = p.toJson();
     std::set<int> seen;
     QJsonArray all { json["bpm"], json["tempos"] };
+    // Note effects follow the key of the song
+    if (std::any_of(p.tracks.begin(), p.tracks.end(), [](const Track& t) { return !t.noteEffects.empty(); })) all.append(QJsonArray { json["scaleRoot"], json["scale"] });
     describe(p, json, track, seen, all);
     return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(all).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex());
 }

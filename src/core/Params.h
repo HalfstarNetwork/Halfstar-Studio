@@ -31,6 +31,7 @@ struct ParamInfo {
     QString unit;        // "dB", "s", "Hz", "%", "st"...
     QStringList choices; // for ParamKind::Choice
     QString group;       // visual grouping in the inspector
+    QString help {};     // what it does, shown as a hint. Empty: looked up by its name (ParamHelp.cpp)
 
     float toValue(float norm) const {
         norm = std::clamp(norm, 0.f, 1.f);

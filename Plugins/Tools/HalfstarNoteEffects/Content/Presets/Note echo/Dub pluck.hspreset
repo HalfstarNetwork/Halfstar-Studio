@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Note echo",
+    "name": "Dub pluck",
+    "values": {
+        "Time": 5,
+        "Repeats": 5,
+        "Fade": 0.7
+    }
+}

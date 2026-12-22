@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Velocity",
+    "name": "Softer touch",
+    "values": {
+        "Dynamics": 0.6,
+        "Louder": -0.15
+    }
+}
