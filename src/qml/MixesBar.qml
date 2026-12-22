@@ -60,5 +60,12 @@ Toolbar {
         tip: "Check the mix\nListens to the whole song and says in plain words what is wrong: clipping, low notes that are not in the middle, a voice under the music… each with a button to repair it"
         onClicked: if (Mixes.check()) Studio.dialogRequested("mixCheck")
     }
+    HButton {
+        flat: true
+        iconName: "star"
+        text: "Finish the song"
+        tip: "Finish the song\nWhen the mix is good: listens to the whole song, then sets an EQ and a limiter on the Master, for streaming or for a club. You see what was done, and undo gives your master back"
+        onClicked: Studio.dialogRequested("finish")
+    }
     Item { Layout.fillWidth: true }
 }
