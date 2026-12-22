@@ -3,6 +3,7 @@
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
 #include "audio/SoundBank.h"
+#include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "core/Sampling.h"
 #include "ui/TrackActions.h"
@@ -91,6 +92,41 @@ QString InstrumentController::hint() const {
         return App::get().engine().bankError(m_track);
     }
     return {};
+}
+
+// What a plugin that takes a sound says about it ("File" in its descriptor)
+static QJsonObject takesSound(const Track* t) {
+    const auto* plugin = t && t->isInstrument() && isNative(t->type) ? PluginManager::instance().provider(nativeProvides(t->type)) : nullptr;
+    return plugin ? plugin->file : QJsonObject();
+}
+QVariantMap InstrumentController::givenSound() const {
+    auto g = App::get().project().lock();
+    const Track* t = App::get().project().track(m_track);
+    const QJsonObject file = takesSound(t);
+    if (file.isEmpty()) return {};
+    return { { "title", file.value("Title").toString() }, { "tip", file.value("Tip").toString() }, { "file", t->samplePath },
+             { "name", QFileInfo(t->samplePath).completeBaseName().left(32) }, { "lost", !t->samplePath.isEmpty() && !QFileInfo::exists(t->samplePath) } };
+}
+void InstrumentController::chooseSound() {
+    const QVariantMap now = givenSound();
+    const QString before = now.value("file").toString();
+    const QString f = QFileDialog::getOpenFileName(nullptr, now.value("title").toString(), before.isEmpty() ? QString() : QFileInfo(before).absolutePath(),
+                                                   QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
+    if (!f.isEmpty()) giveSound(f);
+}
+void InstrumentController::giveSound(const QString& pathOrUrl) {
+    const QString path = pathOrUrl.startsWith(QStringLiteral("file:")) ? QUrl(pathOrUrl).toLocalFile() : pathOrUrl;
+    auto& a = App::get();
+    if (!path.isEmpty() && !SampleCache::instance().get(path)) { QMessageBox::warning(nullptr, QStringLiteral("Sound"), QStringLiteral("This file cannot be read as a sound.")); return; }
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(m_track);
+        if (takesSound(t).isEmpty()) return;
+        t->samplePath = path;
+        ++a.project().structureVersion;
+    }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Sound of an instrument"));
 }
 
 QString InstrumentController::bankPath() const {

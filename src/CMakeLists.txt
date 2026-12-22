@@ -87,6 +87,7 @@ set(HALFSTAR_SOURCES
     quick/SpectrumItem.cpp
     quick/EffectGraphItem.cpp
     quick/WaveShapeItem.cpp
+    quick/SoundMapItem.cpp
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp

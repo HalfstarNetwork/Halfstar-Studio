@@ -4,6 +4,7 @@
 #include <QColor>
 #include <QObject>
 #include <QString>
+#include <QVariantMap>
 #include <functional>
 
 namespace halfstar {
@@ -23,6 +24,7 @@ class InstrumentController : public QObject {
     Q_PROPERTY(QString presetKind READ presetKind NOTIFY changed)
     Q_PROPERTY(QString prefix READ prefix NOTIFY changed)
     Q_PROPERTY(QString hint READ hint NOTIFY changed)
+    Q_PROPERTY(QVariantMap givenSound READ givenSound NOTIFY changed)       // of a plugin that takes one: title, tip, file, name, lost
     Q_PROPERTY(QStringList bankPresets READ bankPresets NOTIFY changed)     // of a SoundFont
     Q_PROPERTY(int bankPreset READ bankPreset WRITE setBankPreset NOTIFY changed)
 public:
@@ -39,12 +41,15 @@ public:
     QString presetKind() const;
     QString prefix() const { return QStringLiteral("tr/%1/p/").arg(m_track); }
     QString hint() const;
+    QVariantMap givenSound() const;
     QStringList bankPresets() const;
     int bankPreset() const;
     void setBankPreset(int preset);
 
     Q_INVOKABLE void loadSampleDialog();
     Q_INVOKABLE void loadSample(const QString& pathOrUrl);
+    Q_INVOKABLE void chooseSound();
+    Q_INVOKABLE void giveSound(const QString& pathOrUrl);    // "": none
     Q_INVOKABLE void loadBankDialog();
     Q_INVOKABLE void loadBank(const QString& pathOrUrl);
     Q_INVOKABLE void slicesToLoop();
