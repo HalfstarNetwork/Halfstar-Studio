@@ -599,6 +599,15 @@ the clip stay as they were written.
 
 - [x] Hits spread evenly (Euclidean rhythms) and fills at the end of a row, in the Sequencer
 
+## Chapter 5 — Into the next part
+
+- [ ] Transitions (a plugin): rising noises and tones, falls and impacts, made to the length, the tempo and the key of the song; before one chorus, or all of them
+- [ ] The reversed echo of a track, that leads to what it plays next
+
+## Chapter 6 — Before you share it
+
+- [ ] A song is listened to before it is exported: what is too loud, what disappears in mono, silences and tracks that were forgotten, each with what to do about it
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean
