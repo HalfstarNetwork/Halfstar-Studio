@@ -79,7 +79,8 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a.engine(), &AudioEngine::recordingFinished, this, [this](int clip) {
         int takes = 1;
         { auto g = App::get().project().lock(); if (const Clip* c = App::get().project().clip(clip)) takes = c->takes; }
-        setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: choose the best one under the Arrangement.").arg(takes) : QStringLiteral("Recording added to the audio track."));
+        setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: choose the best one under the Arrangement.").arg(takes)
+            : App::get().engine().recordedTracks() > 1 ? QStringLiteral("%1 tracks recorded.").arg(App::get().engine().recordedTracks()) : QStringLiteral("Recording added to the audio track."));
     });
     connect(&a.engine(), &AudioEngine::recordingFailed, this, [this](const QString& why) { setStatus(QStringLiteral("The recording could not be written: %1").arg(why), 0); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
@@ -184,7 +185,11 @@ void Studio::setRecordArmed(bool on) {
         if (t && t->kind == TrackKind::Audio) track = t->id;
         else for (auto& o : a.project().tracks) if (o.kind == TrackKind::Audio) { track = o.id; break; }
     }
+    // Tracks that were recorded together are again, when one of them is chosen
+    if (!on && a.engine().recordedTracks() > 0) m_recordedTogether = a.engine().recordTracks();
     a.engine().setRecordArmed(on, track);
+    if (on && std::find(m_recordedTogether.begin(), m_recordedTogether.end(), track) != m_recordedTogether.end())
+        for (const int id : m_recordedTogether) if (id != track) a.engine().recordOn(id, true);
     if (on) setStatus(a.engine().hasInput() ? QStringLiteral("Recording armed: press Play to record on the audio track.")
                                             : QStringLiteral("No microphone found."));
     emit transportChanged();

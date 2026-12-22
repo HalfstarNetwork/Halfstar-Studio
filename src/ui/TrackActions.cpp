@@ -434,10 +434,30 @@ static void addGroupActions(QMenu& m, int trackId) {
     }
 }
 
+// Which microphone, or which input of the sound card, a track is recorded from
+static void addInputActions(QMenu& m, int trackId, int now) {
+    auto* menu = m.addMenu(QStringLiteral("Record from"));
+    const auto entry = [&](const QString& label, int input) {
+        auto* act = menu->addAction(label, [trackId, input] {
+            editTrack(trackId, QStringLiteral("Input of the track"), [input](Track& t) { t.input = input; });
+            App::get().engine().refreshInputs();
+        });
+        act->setCheckable(true);
+        act->setChecked(input == now);
+    };
+    entry(QStringLiteral("The microphone"), 0);
+    menu->addSeparator();
+    const int count = std::max(App::get().engine().inputCount(), now > 0 ? now : now < 0 ? 1 - now : 0);
+    for (int i = 1; i <= count; ++i) entry(QStringLiteral("Input %1").arg(i), i);
+    menu->addSeparator();
+    for (int i = 1; i < count; i += 2) entry(QStringLiteral("Inputs %1 and %2, in stereo").arg(i).arg(i + 1), -i);
+}
+
 void showTrackMenu(int trackId, const QPoint& globalPos) {
     auto& a = App::get();
     QString name;
-    bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false;
+    bool instrument = false, master = trackId == MASTER_ID, frozen = false, bus = false, audio = false;
+    int input = 0;
     {
         auto g = a.project().lock();
         const Track* t = a.project().track(trackId);
@@ -446,6 +466,8 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         instrument = t->isInstrument();
         frozen = !t->frozen.isEmpty();
         bus = t->kind == TrackKind::Bus;
+        audio = t->kind == TrackKind::Audio;
+        input = t->input;
     }
     QMenu m;
     if (instrument) m.addAction(QStringLiteral("Open instrument"), [trackId] { App::get().openInstrument(trackId); });
@@ -457,6 +479,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         });
     }
 
+    if (audio) addInputActions(m, trackId, input);
     if (!master) addGroupActions(m, trackId);
 
     // Generators and note tools from plugins (Compose Tools), applied to the clip on the loop section
