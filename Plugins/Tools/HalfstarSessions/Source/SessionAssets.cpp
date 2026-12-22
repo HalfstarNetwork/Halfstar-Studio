@@ -1,4 +1,5 @@
 #include "SessionAssets.h"
+#include "audio/SoundBank.h"
 #include "core/PluginManager.h"
 #include "vst/PluginHost.h"
 
@@ -9,10 +10,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSettings>
 
 namespace halfstar::sessions {
 
-static const QString kAsset = QStringLiteral("asset:"), kPlugin = QStringLiteral("vst3:");
+static const QString kAsset = QStringLiteral("asset:"), kPlugin = QStringLiteral("vst3:"), kBank = QStringLiteral("bank:");
 
 static QString plainName(const QString& s) {
     QString n = QFileInfo(QString(s).replace(QLatin1Char('\\'), QLatin1Char('/'))).fileName();
@@ -47,6 +49,9 @@ QString SessionAssets::placeFor(const QString& hash, const QString& name) const 
 
 QString SessionAssets::soundRef(const QString& path) {
     if (path.isEmpty()) return {};
+    // SoundFonts are too large to be sent: everybody uses their own copy, known by its name
+    if (path.startsWith(kBank)) return path;
+    if (soundbank::isBank(path)) { m_banks[plainName(path)] = path; return kBank + plainName(path); }
     if (const auto it = m_waiting.constFind(path); it != m_waiting.constEnd()) return *it;
     const QFileInfo f(path);
     if (!f.isFile() || !allowed(path)) return {};
@@ -70,6 +75,7 @@ void SessionAssets::indexLibrary() {
 
 QString SessionAssets::soundPath(const QString& ref, bool* missing) {
     if (missing) *missing = false;
+    if (ref.startsWith(kBank)) return bankPath(plainName(ref.mid(kBank.size())));
     QString hash, name;
     if (!parse(ref, &hash, &name)) return {};
     if (const QString f = m_files.value(hash); !f.isEmpty() && QFileInfo::exists(f)) return f;
@@ -83,6 +89,15 @@ QString SessionAssets::soundPath(const QString& ref, bool* missing) {
     const QString wait = placeFor(hash, name) + QStringLiteral(".waiting");
     m_waiting[wait] = kAsset + hash + QLatin1Char('/') + name;
     return wait;
+}
+
+// Next to the last SoundFont that was loaded. Not here: the name stays, so that it is not lost for the others
+QString SessionAssets::bankPath(const QString& name) {
+    if (!soundbank::isBank(name)) return {};
+    if (const QString f = m_banks.value(name); !f.isEmpty() && QFileInfo::exists(f)) return f;
+    if (const QString folder = QSettings().value(QStringLiteral("soundfont/folder")).toString(); !folder.isEmpty())
+        if (const QString f = folder + QLatin1Char('/') + name; QFileInfo::exists(f)) return m_banks[name] = f;
+    return kBank + name;
 }
 
 void SessionAssets::add(const QString& hash, const QString& path) { m_files[hash] = path; }

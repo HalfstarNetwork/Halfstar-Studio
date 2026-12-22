@@ -648,6 +648,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
             if (isDynamic(t.type)) j["native"] = nativeProvides(t.type);
             j["params"] = floatsToJson(t.params);
             if (!t.samplePath.isEmpty()) j["sample"] = relPath(t.samplePath, baseDir);
+            if (t.bankPreset) j["bankPreset"] = t.bankPreset;
             // One field per pad, so that two people can change two pads in a session
             for (size_t i = 0; i < t.padSamples.size(); ++i)
                 if (!t.padSamples[i].isEmpty()) j[QStringLiteral("pad%1").arg(i + 1)] = relPath(t.padSamples[i], baseDir);
@@ -751,9 +752,10 @@ static void readCommon(Project& p, const QJsonObject& o) {
 }
 
 static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDir, const char* typeKey) {
-    t.type = j.contains("native") ? instrumentForFeature(j["native"].toString()) : InstrumentType(std::clamp(j[typeKey].toInt(), 0, 4));
+    t.type = j.contains("native") ? instrumentForFeature(j["native"].toString()) : InstrumentType(std::clamp(j[typeKey].toInt(), 0, int(InstrumentType::SoundFont)));
     t.params = floatsFromJson(j["params"], instrumentParams(t.type));
     t.samplePath = absPath(j["sample"].toString(), baseDir);
+    t.bankPreset = std::max(0, j["bankPreset"].toInt());
     if (t.type == InstrumentType::DrumPads)
         for (int i = 1; i <= 16; ++i) t.padSamples.push_back(absPath(j[QStringLiteral("pad%1").arg(i)].toString(), baseDir));
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));

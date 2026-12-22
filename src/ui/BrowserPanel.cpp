@@ -39,6 +39,7 @@ bool BrowserPanel::isAudio(const QString& path) {
 }
 
 int BrowserPanel::addSampleChannel(const QString& path) {
+    if (isBankItem(path)) return dropOnTrack(0, path);
     return addTrack(TrackKind::Instrument, InstrumentType::Sampler, QFileInfo(path).completeBaseName(), path);
 }
 

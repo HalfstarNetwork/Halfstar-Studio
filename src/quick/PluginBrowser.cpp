@@ -65,6 +65,12 @@ void PluginBrowser::addOwn() {
     s.icon = QStringLiteral("grid");
     s.color = QStringLiteral("#d9822b");
     m_entries.insert(1, s);
+    s.id = s.name = QStringLiteral("SoundFont");
+    s.description = QStringLiteral("Plays SoundFont (.sf2) and SFZ files: thousands of free instruments, from pianos to orchestras.");
+    s.item = QStringLiteral("native:SoundFont");
+    s.icon = QStringLiteral("piano");
+    s.color = QStringLiteral("#3f9e8f");
+    m_entries.insert(2, s);
 }
 
 bool PluginBrowser::matchesKind(const Entry& e, const QString& kind) const {
@@ -179,7 +185,7 @@ void PluginBrowser::add(const QString& item) {
 }
 
 void PluginBrowser::listen(const QString& item) {
-    if (!item.startsWith(QStringLiteral("native:")) || item == QStringLiteral("native:Sampler") || item == QStringLiteral("native:Drum pads")) return;
+    if (!item.startsWith(QStringLiteral("native:")) || item == QStringLiteral("native:Sampler") || item == QStringLiteral("native:Drum pads") || item == QStringLiteral("native:SoundFont")) return;
     if (!QSettings().value("browser/preview", true).toBool()) return;
     const InstrumentType type = instrumentForFeature(QStringLiteral("instrument:") + item.mid(7));
     App::get().engine().previewInstrument(type, initialParams(type), type == InstrumentType::Bass808 ? 36 : 60);

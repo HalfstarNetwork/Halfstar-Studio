@@ -99,6 +99,7 @@ public:
     // Plugins (main thread)
     PluginInstance* trackPlugin(int trackId);
     PluginInstance* effectPlugin(int uid);
+    QString bankError(int trackId) const;   // what is wrong with the SoundFont of a track (main thread)
     // The plugin behind a setting: "tr/<id>/..." or "fx/<track>/<uid>/..."
     PluginInstance* pluginOf(const QString& paramId);
     // What was done in the windows of the plugins since the last time (called by a timer)
@@ -189,6 +190,8 @@ private:
         QString pluginPath;
         QString samplePath;
         std::vector<QString> padSamples;
+        int bankPreset = 0;
+        QString bankError;
         bool native = false;       // native VST3 plugin driven by the project's parameters
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
@@ -286,6 +289,7 @@ private:
     void renderFrozen(double t0, int at, int n, double ticksPerSample, bool playing);
     std::map<int, SamplePtr> m_audioClips; // clip id -> ready (stretched) buffer
     unsigned m_syncedVersion = 0;
+    float m_runtimeRate = 0;               // sample rate of the instruments and effects that are loaded
 
     mutable std::mutex m_liveMutex;
     std::vector<LiveEvent> m_live;

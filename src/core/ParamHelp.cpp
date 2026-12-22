@@ -16,6 +16,11 @@ QString paramHelp(const QString& full, const QString& group) {
         { "Gain", "Volume, in decibels" },
         { "Width", "From mono to very wide in stereo" },
         { "Mono below", "Keeps the bass in the centre under this frequency, so it hits everywhere" },
+        // SoundFonts
+        { "Transpose", "Higher or lower, in semitones: 12 is an octave" },
+        { "Velocity", "How much softer the soft notes are. At 0 % every note is as loud" },
+        { "Vibrato", "Makes long notes tremble, like a singer or a violin" },
+        { "One note at a time", "A new note stops the previous one, for bass lines and leads" },
         // LFO and macros
         { "Shape/LFO", "The way the setting moves" },
         { "Rate/LFO", "How long a cycle lasts, in time with the song" },

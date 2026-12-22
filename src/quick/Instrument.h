@@ -4,8 +4,11 @@
 #include <QColor>
 #include <QObject>
 #include <QString>
+#include <functional>
 
 namespace halfstar {
+
+struct Track;
 
 class InstrumentController : public QObject {
     Q_OBJECT
@@ -20,6 +23,8 @@ class InstrumentController : public QObject {
     Q_PROPERTY(QString presetKind READ presetKind NOTIFY changed)
     Q_PROPERTY(QString prefix READ prefix NOTIFY changed)
     Q_PROPERTY(QString hint READ hint NOTIFY changed)
+    Q_PROPERTY(QStringList bankPresets READ bankPresets NOTIFY changed)     // of a SoundFont
+    Q_PROPERTY(int bankPreset READ bankPreset WRITE setBankPreset NOTIFY changed)
 public:
     explicit InstrumentController(QObject* parent = nullptr);
     int trackId() const { return m_track; }
@@ -34,9 +39,14 @@ public:
     QString presetKind() const;
     QString prefix() const { return QStringLiteral("tr/%1/p/").arg(m_track); }
     QString hint() const;
+    QStringList bankPresets() const;
+    int bankPreset() const;
+    void setBankPreset(int preset);
 
     Q_INVOKABLE void loadSampleDialog();
     Q_INVOKABLE void loadSample(const QString& pathOrUrl);
+    Q_INVOKABLE void loadBankDialog();
+    Q_INVOKABLE void loadBank(const QString& pathOrUrl);
     Q_INVOKABLE void slicesToLoop();
     Q_INVOKABLE void openPluginEditor();
     // Sampler: a new file replaces the sound, the original is kept. "crop" (from Start to End),
@@ -51,6 +61,8 @@ signals:
 
 private:
     void updateSlices();
+    QString bankPath() const;
+    void editBank(const QString& label, const std::function<void(Track&)>& change);
     int m_track = 0;
 };
 

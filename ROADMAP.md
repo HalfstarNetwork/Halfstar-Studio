@@ -190,10 +190,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 2 — SoundFonts
 
-- [ ] An instrument that plays SoundFont (.sf2) and SFZ files: thousands of free instruments
-- [ ] Choose the preset by name; key and velocity zones, loops, envelopes, filter
-- [ ] Drop a file on a track, find them in the Browser; projects keep them
-- [ ] A self-test, run by CI
+- [x] An instrument that plays SoundFont (.sf2) and SFZ files: thousands of free instruments
+- [x] Choose the preset by name; key and velocity zones, loops, envelopes, filter
+- [x] Drop a file on a track, find them in the Browser; projects keep them
+- [x] Self-tests, damaged files included, in `--selftest-sampling`
 
 ## Chapter 3 — Granular
 
