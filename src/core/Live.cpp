@@ -54,6 +54,25 @@ std::vector<Scene> scenes(const Project& p) {
     return out;
 }
 
+QString clipParam(int clip) { return QStringLiteral("live/clip/%1").arg(clip); }
+QString sceneParam(int tick) { return QStringLiteral("live/scene/%1").arg(tick); }
+QString stopParam() { return QStringLiteral("live/stop/0"); }
+bool isParam(const QString& param) { return param.startsWith(QLatin1String("live/")); }
+
+QString paramLabel(const Project& p, const QString& param) {
+    const QStringList at = param.split(QLatin1Char('/'));
+    if (at.size() < 3 || at[0] != QLatin1String("live")) return {};
+    const int n = at[2].toInt();
+    if (at[1] == QLatin1String("stop")) return QStringLiteral("Live: stop all");
+    if (at[1] == QLatin1String("scene")) {
+        for (const Scene& s : scenes(p)) if (s.start == n) return QStringLiteral("Live: %1").arg(s.name);
+        return QStringLiteral("Live: bar %1").arg(n / p.meter.barTicks() + 1);
+    }
+    const auto c = std::find_if(p.clips.begin(), p.clips.end(), [n](const Clip& o) { return o.id == n; });
+    const Track* t = c != p.clips.end() ? p.track(c->track) : nullptr;
+    return t ? QStringLiteral("Live: %1, bar %2").arg(c->name.isEmpty() ? t->name : c->name).arg(c->start / p.meter.barTicks() + 1) : QString();
+}
+
 int write(Project& p, const std::vector<Heard>& heard) {
     double first = 1e18;
     for (const Heard& h : heard) if (h.to > h.from) first = std::min(first, h.from);

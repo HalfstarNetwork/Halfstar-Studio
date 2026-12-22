@@ -33,9 +33,9 @@ void ControlController::rebuild() {
             if (const ParamRef ref = resolveParam(p, l.param); ref.valid())
                 lfos << QVariantMap { { "id", l.id }, { "param", l.param }, { "label", ref.label }, { "on", l.on }, { "prefix", modulation::lfoParam(l.id, 0).chopped(1) } };
         for (const MidiLink& l : p.midiLinks)
-            if (const ParamRef ref = resolveParam(p, l.param); ref.valid())
-                links << QVariantMap { { "param", l.param }, { "label", ref.label }, { "controller", MidiLinks::describe(p, l.param) } };
-        if (const ParamRef ref = resolveParam(p, MidiLinks::instance().learning()); ref.valid()) learning = ref.label;
+            if (const QString label = MidiLinks::label(p, l.param); !label.isEmpty())
+                links << QVariantMap { { "param", l.param }, { "label", label }, { "controller", MidiLinks::describe(p, l.param) } };
+        learning = MidiLinks::label(p, MidiLinks::instance().learning());
     }
     if (macros == m_macros && lfos == m_lfos && links == m_links && learning == m_learning) return;
     m_macros = macros;

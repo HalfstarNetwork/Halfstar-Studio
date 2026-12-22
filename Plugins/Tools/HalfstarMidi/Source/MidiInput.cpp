@@ -120,6 +120,10 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
     const bool off = kind == 0x80 || (kind == 0x90 && d2 == 0);
     if (!on && !off) return;
     const auto it = std::find_if(m_held.begin(), m_held.end(), [&](const Held& h) { return h.key == d1; });
+    if (on && MidiLinks::instance().usesNote(status & 0x0f, d1)) {      // a pad that launches a clip: it is not played
+        QMetaObject::invokeMethod(&a, [channel = status & 0x0f, d1] { MidiLinks::instance().note(channel, d1); }, Qt::QueuedConnection);
+        return;
+    }
     if (on) {
         if (it != m_held.end()) {       // played again under the pedal
             const Held before = *it;
