@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Time signatures: 3/4, 6/8, 5/4, 7/8 and others, next to the tempo. The editors, the metronome, the count-in, the grooves, Songwriter, the Score and the plugins count with them
 - Piano roll: drag the left edge of a note, Ctrl+drag to copy, Alt to leave the grid, Shift+S to split at the playhead, Shift+J to join, Shift+M to mute
 - Piano roll: the names of the chords above the notes; with *Only notes of the scale*, chords go to the next chord of the scale when they are moved
 - Velocity lane: Shift+drag draws a line, for a crescendo
@@ -73,6 +74,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- A bus could be put in a group that goes through it, which silenced both
+- MusicXML: a note tied over a bar line stays one note when it changes voice
 - Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
 - Piano roll: notes pasted in another clip land at the same place as in the first one
 - A square was visible behind the round corners of menus, lists and tooltips
