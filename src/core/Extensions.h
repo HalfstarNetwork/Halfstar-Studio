@@ -73,6 +73,7 @@ struct Groove {
 struct NoteTrack {
     QString name;
     std::vector<Note> notes;
+    int written = 0;    // Track::written: semitones from what is heard to what is read
 };
 
 // Note file import/export (MIDI...)

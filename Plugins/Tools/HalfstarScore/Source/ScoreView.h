@@ -66,7 +66,10 @@ public:
     Q_INVOKABLE void setScale(int root, int scale);
     Q_INVOKABLE void setLoudness(double velocity);      // of the selected notes
     Q_INVOKABLE void toggleMark(int mark);              // on the selected notes
+    Q_INVOKABLE void slur();                            // the selected notes in one breath, or each on its own again
+    Q_INVOKABLE void swell(int way);                    // louder and louder (1), softer and softer (-1), from the first to the last
     void show(bool chords, bool sections, Engraver::Names names);
+    void setWritten(int semitones);                     // the selected track, for a player who does not hear what is written
     void setWords(bool on);                             // the lyrics, under the notes of the track that sings
     Q_INVOKABLE void showViewMenu();                    // what is written besides the notes
     Q_INVOKABLE void showFileMenu();
@@ -131,6 +134,7 @@ private:
     bool typeLetter(QKeyEvent* e);
     void enter(int part, int key, bool chord, float velocity);       // at the caret, which goes on
     int currentPart() const;
+    const Part& partOf(int track) const;
     void played(int track, int key, float velocity);                // on a MIDI keyboard
     void showCaret();
 

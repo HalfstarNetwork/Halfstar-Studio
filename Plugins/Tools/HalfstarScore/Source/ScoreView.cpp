@@ -82,7 +82,10 @@ Heading ScoreView::heading() const {
     auto& p = App::get().project();
     Heading h;
     h.title = p.title;
-    if (!m_all) if (const Track* t = p.track(App::get().selectedTrack())) h.subtitle = t->name;
+    if (!m_all) if (const Track* t = p.track(App::get().selectedTrack())) {
+        h.subtitle = t->name;
+        for (const Reader& r : readers()) if (r.written == t->written && r.written % 12) h.subtitle += QStringLiteral(" (in %1)").arg(QString::fromUtf8(r.name).section(QLatin1Char(':'), 0, 0));
+    }
     h.composer = pluginOption(QStringLiteral("HalfstarScore"), QStringLiteral("composer")).toString();
     return h;
 }
@@ -189,11 +192,11 @@ void ScoreView::setAccidental(int a) {
         // On notes that are there: this line, with that sign
         const int sign = m_accidental;
         m_accidental = 0;
-        const int fifths = m_engraver.score().fifths;
         edit(QStringLiteral("Accidental"), [&](Project& p) {
             eachSelected(p, [&](Note& n, const Clip& c) {
-                const Spelling s = spell(n.key + c.transpose, fifths);
-                n.key = std::clamp(soundOf(s.diatonic, sign == 1 ? 1 : sign == 2 ? -1 : 0) - c.transpose, 0, 127);
+                const Part& part = partOf(c.track);
+                const Spelling s = spell(n.key + c.transpose + part.written, part.fifths);
+                n.key = std::clamp(soundOf(s.diatonic, sign == 1 ? 1 : sign == 2 ? -1 : 0) - part.written - c.transpose, 0, 127);
             });
             return true;
         });
@@ -214,6 +217,24 @@ void ScoreView::setWholeSong(bool on) {
 }
 void ScoreView::setStaves(int s) { m_staves = std::clamp(s, 0, 3); emit optionsChanged(); rebuild(); }
 void ScoreView::setSmallest(int s) { m_smallest = std::clamp(s, 0, 2); QSettings().setValue("score/smallest", m_smallest); emit optionsChanged(); rebuild(); }
+
+const Part& ScoreView::partOf(int track) const {
+    static const Part none;
+    for (const Part& p : m_engraver.score().parts) if (p.track == track) return p;
+    return none;
+}
+
+void ScoreView::setWritten(int semitones) {
+    auto& a = App::get();
+    const int track = a.selectedTrack();
+    edit(QStringLiteral("Written for another instrument"), [&](Project& p) {
+        Track* t = p.track(track);
+        if (!t || !t->isInstrument() || t->written == semitones) return false;
+        t->written = std::clamp(semitones, -36, 36);
+        return true;
+    });
+    rebuild();
+}
 
 // ---------------------------------------------------------------------------
 // From a place on the paper to a note
@@ -247,8 +268,8 @@ int ScoreView::keyAt(int part, int staff, int line, int accidental) const {
         return best;
     }
     const int diatonic = bottomLine(clef) + line;
-    const int alter = accidental == 1 ? 1 : accidental == 2 ? -1 : accidental == 3 ? 0 : alterOf(diatonic, s.fifths);
-    return std::clamp(soundOf(diatonic, alter), 0, 127);
+    const int alter = accidental == 1 ? 1 : accidental == 2 ? -1 : accidental == 3 ? 0 : alterOf(diatonic, s.parts[size_t(part)].fifths);
+    return std::clamp(soundOf(diatonic, alter) - s.parts[size_t(part)].written, 0, 127);
 }
 int ScoreView::keyFor(const Engraver::Place& place) const { return keyAt(place.part, place.staff, place.line, m_accidental); }
 
@@ -403,9 +424,61 @@ void ScoreView::setLoudness(double velocity) {
 
 int ScoreView::marks() const {
     const auto notes = picked();
-    int all = notes.empty() ? 0 : 7;
-    for (const Picked& n : notes) all &= n.note.marks;
+    int all = notes.empty() ? 0 : Note::AllMarks;
+    // A slur ends on a note that does not have it
+    int last = 0, first = INT_MAX;
+    for (const Picked& n : notes) { last = std::max(last, n.tick); first = std::min(first, n.tick); }
+    for (const Picked& n : notes) all &= n.note.marks | (n.tick == last && last > first ? Note::Slur : 0);
     return all;
+}
+
+void ScoreView::slur() {
+    const auto notes = picked();
+    if (notes.empty()) return;
+    const bool on = !(marks() & Note::Slur);
+    std::map<int, int> last, first;             // of each track
+    for (const Picked& n : notes) {
+        last[n.track] = std::max(last.count(n.track) ? last[n.track] : 0, n.tick);
+        first[n.track] = std::min(first.count(n.track) ? first[n.track] : INT_MAX, n.tick);
+    }
+    edit(QStringLiteral("Slur"), [&](Project& p) {
+        std::set<int> changed;
+        for (const Picked& o : notes) {
+            const Clip* c = p.clip(o.source.clip);
+            Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
+            if (!pat || o.source.index >= int(pat->notes.size())) continue;
+            Note& n = pat->notes[size_t(o.source.index)];
+            if (on && o.tick == last[o.track] && last[o.track] > first[o.track]) continue;     // it ends here
+            if (!on && n.marks & Note::Slur && n.length % 6 == 3) n.length -= 3;        // what it held over the next one
+            n.marks = on ? n.marks | Note::Slur : n.marks & ~Note::Slur;
+            changed.insert(c->patternId);
+        }
+        if (on) for (const int id : changed) breathe(p.pattern(id)->notes);
+        return !changed.empty();
+    });
+}
+
+void ScoreView::swell(int way) {
+    const auto notes = picked();
+    int first = INT_MAX, last = 0;
+    for (const Picked& n : notes) { first = std::min(first, n.tick); last = std::max(last, n.tick); }
+    if (notes.empty() || last <= first) { emit App::get().statusMessage(QStringLiteral("Select several notes, one after the other.")); return; }
+    double from = 0;
+    int count = 0;
+    for (const Picked& n : notes) if (n.tick == first) { from += n.note.velocity; ++count; }
+    from /= count;
+    // Three steps of loudness, as far as there is room
+    double to = from + way * 0.36;
+    if (to > 1) { to = 1; from = std::min(from, 0.7); }
+    if (to < 0.12) { to = 0.12; from = std::max(from, 0.42); }
+    edit(way > 0 ? QStringLiteral("Louder and louder") : QStringLiteral("Softer and softer"), [&](Project& p) {
+        for (const Picked& o : notes) {
+            const Clip* c = p.clip(o.source.clip);
+            Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
+            if (pat && o.source.index < int(pat->notes.size())) pat->notes[size_t(o.source.index)].velocity = float(from + (to - from) * double(o.tick - first) / double(last - first));
+        }
+        return true;
+    });
 }
 
 void ScoreView::toggleMark(int mark) {
@@ -536,7 +609,6 @@ void ScoreView::canvasMove(QMouseEvent* e) {
     m_lastLines = lines;
     m_lastTicks = ticks;
     auto& a = App::get();
-    const int fifths = m_engraver.score().fifths;
     int heardTrack = 0, heardKey = -1;
     {
         auto g = a.project().lock();
@@ -555,8 +627,9 @@ void ScoreView::canvasMove(QMouseEvent* e) {
                 n.key = o.note.key;
             } else {
                 // The next line of the key: a sharp that was written does not follow
-                const Spelling s = spell(o.note.key + c->transpose, fifths);
-                n.key = std::clamp(soundOf(s.diatonic + lines, alterOf(s.diatonic + lines, fifths)) - c->transpose, 0, 127);
+                const Part& part = partOf(o.track);
+                const Spelling s = spell(o.note.key + c->transpose + part.written, part.fifths);
+                n.key = std::clamp(soundOf(s.diatonic + lines, alterOf(s.diatonic + lines, part.fifths)) - part.written - c->transpose, 0, 127);
             }
             if (heardKey < 0) { heardTrack = o.track; heardKey = n.key + c->transpose; }
         }
@@ -610,11 +683,12 @@ bool ScoreView::typeLetter(QKeyEvent* e) {
     if (s.parts.empty() || letter < 0) return false;
     // The nearest one to the note before
     const int part = currentPart();
-    const Spelling last = spell(m_lastKey, s.fifths);
+    const int fifths = s.parts[size_t(part)].fifths, written = s.parts[size_t(part)].written;
+    const Spelling last = spell(m_lastKey + written, fifths);
     int diatonic = last.diatonic - (((last.diatonic - letter) % 7) + 7) % 7;
     if (last.diatonic - diatonic > 3) diatonic += 7;
-    const int alter = m_accidental == 1 ? 1 : m_accidental == 2 ? -1 : m_accidental == 3 ? 0 : alterOf(diatonic, s.fifths);
-    int key = std::clamp(soundOf(diatonic, alter), 0, 127);
+    const int alter = m_accidental == 1 ? 1 : m_accidental == 2 ? -1 : m_accidental == 3 ? 0 : alterOf(diatonic, fifths);
+    int key = std::clamp(soundOf(diatonic, alter) - written, 0, 127);
     if (s.parts[size_t(part)].staves[0].clef == Clef::Percussion) { auto g = App::get().project().lock(); key = keyAt(part, 0, letter + 1, 0); }
     enter(part, key, e->modifiers() & Qt::ShiftModifier, 0.8f);
     return true;
@@ -697,6 +771,7 @@ void ScoreView::keyPressEvent(QKeyEvent* e) {
         m_caret = std::clamp(m_caret + (e->key() == Qt::Key_Right ? 1 : -1) * valueTicks(), 0, bars);
         showCaret();
         return;
+    case Qt::Key_S: if (!m_selection.empty()) { slur(); return; } break;
     default: break;
     }
     if (m_keyboard) {       // else letters and digits play the instrument, as everywhere
@@ -858,6 +933,17 @@ void ScoreView::showViewMenu() {
     add(QStringLiteral("Names of the chords"), m_chords, [this] { show(!m_chords, m_sections, m_names); });
     add(QStringLiteral("Sections of the song"), m_sections, [this] { show(m_chords, !m_sections, m_names); });
     add(QStringLiteral("Lyrics, when their lines are timed"), m_words, [this] { setWords(!m_words); });
+    // The part of a clarinet or a saxophone, in its own key
+    int now = 0;
+    bool melodic = false;
+    { auto g = App::get().project().lock(); if (const Track* t = App::get().project().track(App::get().selectedTrack()); t && t->isInstrument()) { now = t->written; melodic = !isPercussion(*t); } }
+    QMenu* written = m.addMenu(QStringLiteral("Written for"));
+    written->setEnabled(melodic);
+    for (const Reader& r : readers()) {
+        QAction* a = written->addAction(QString::fromUtf8(r.name), this, [this, r] { setWritten(r.written); });
+        a->setCheckable(true);
+        a->setChecked(now == r.written);
+    }
     m.addSection(QStringLiteral("In the notes"));
     const auto names = [&](const QString& text, Engraver::Names n) { add(text, m_names == n, [this, n] { show(m_chords, m_sections, n); }); };
     names(QStringLiteral("Nothing"), Engraver::Names::None);
@@ -888,7 +974,19 @@ MusicSign::MusicSign(QQuickItem* parent) : CrispItem(parent) {
     connect(this, &MusicSign::changed, this, [this] { update(); });
 }
 void MusicSign::paint(QPainter* p) {
-    const QPainterPath& path = MusicFont::get().path(char32_t(m_code));
+    // The font has no bows and no hairpins: 1 a slur, 2 louder, 3 softer
+    QPainterPath drawn;
+    if (m_code == 1) { drawn.moveTo(-1.4, 0.4); drawn.cubicTo(-0.7, -0.75, 0.7, -0.75, 1.4, 0.4); drawn.cubicTo(0.7, -0.45, -0.7, -0.45, -1.4, 0.4); }
+    if (m_code == 2 || m_code == 3) {
+        const double tip = m_code == 2 ? -1.3 : 1.3;
+        QPainterPath lines(QPointF(-tip, -0.55));
+        lines.lineTo(tip, 0);
+        lines.lineTo(-tip, 0.55);
+        QPainterPathStroker pen;
+        pen.setWidth(0.17);
+        drawn = pen.createStroke(lines);
+    }
+    const QPainterPath& path = drawn.isEmpty() ? MusicFont::get().path(char32_t(m_code)) : drawn;
     const QRectF box = path.boundingRect();
     p->translate(width() / 2, height() / 2);
     p->scale(m_size, m_size);

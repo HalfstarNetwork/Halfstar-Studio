@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Keys",
+    "name": "Soul reeds",
+    "values": {
+        "Piano": 1,
+        "Hammer": 0.45,
+        "Bark": 0.6,
+        "Bell": 0.45,
+        "Warmth": 0.5,
+        "Decay": 1,
+        "Release": 0.12,
+        "Mechanics": 0.3,
+        "Touch": 0.8,
+        "Speed": 5.6,
+        "Depth": 0.35,
+        "Drive": 0.1,
+        "Tone": 9000,
+        "Volume": 0.7
+    }
+}

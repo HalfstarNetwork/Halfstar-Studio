@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarKeys",
+    "FriendlyName": "Halfstar Keys",
+    "Version": "2026.0.3",
+    "Category": "Instruments",
+    "Description": "Electric pianos: metal tines, reeds or strings in front of a pickup. Soft they sing, hit hard they bark.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "piano",
+    "Color": "#4a90d0",
+    "Bundle": "Halfstar Keys.vst3",
+    "DefaultPreset": "Late night tines",
+    "Provides": [
+        "instrument:Keys"
+    ]
+}

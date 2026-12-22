@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Organ",
+    "name": "Rock wall",
+    "values": {
+        "16'": 8,
+        "5 1/3'": 8,
+        "8'": 8,
+        "4'": 6,
+        "2 2/3'": 0,
+        "2'": 0,
+        "1 3/5'": 0,
+        "1 1/3'": 0,
+        "1'": 0,
+        "Percussion": 0,
+        "Loudness": 0.6,
+        "Fall": 0.3,
+        "Key click": 0.6,
+        "Leakage": 0.2,
+        "Vibrato": 0,
+        "Depth": 0.5,
+        "Drive": 0.8,
+        "Tone": 9000,
+        "Volume": 0.7
+    }
+}
