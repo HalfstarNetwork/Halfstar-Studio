@@ -243,6 +243,23 @@
         <dt>Humanize · Quantize · Legato</dt><dd>Loosens or tightens the timing (<kbd>Ctrl</kbd>+<kbd>Q</kbd> for a quick quantize), or joins notes together.</dd>
         <dt>MIDI</dt><dd>Imports and exports <code>.mid</code> files.</dd>
       </dl>
+      <h3 id="score">Score</h3>
+      <div class="doc">
+        <p>The <b>Score</b> tab (<i>Window › Score</i>) shows the same notes on staves, as on paper: rests, chords, two voices, ties, triplets, drums, key and dynamics are worked out from what is played. Whatever you change here changes in the Piano roll and the Sequencer, and the other way round. Show the section or the whole song, the selected track or the <b>full score</b>.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/score-light.webp" alt="The Score tab showing the keys of the trap template on two staves" loading="lazy">
+        <img class="on-dark" src="images/score-dark.webp" alt="The Score tab showing the keys of the trap template on two staves" loading="lazy">
+        <figcaption>The keys of the trap template, written for two hands.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Click</dt><dd>Writes a note of the length chosen above. Above or below another note, it makes a chord. <kbd>Alt</kbd>: in a second voice.</dd>
+        <dt>Drag a note</dt><dd>Up and down by the notes of the key, sideways in time. Right-click deletes it.</dd>
+        <dt><kbd>Shift</kbd>+drag</dt><dd>Selects several notes: lengths, accidentals and dynamics then apply to them.</dd>
+        <dt><kbd>Ctrl</kbd>+click</dt><dd>Plays from there.</dd>
+        <dt><kbd>Enter</kbd></dt><dd>Writes with the keyboard: <kbd>A</kbd> to <kbd>G</kbd> or a MIDI keyboard for the notes, <kbd>Shift</kbd> to add to the chord, <kbd>1</kbd> to <kbd>6</kbd> for the length, <kbd>.</kbd> a dot, <kbd>T</kbd> a triplet, <kbd>+</kbd> <kbd>−</kbd> <kbd>=</kbd> sharp, flat, natural, <kbd>R</kbd> a rest, <kbd>Backspace</kbd> to go back.</dd>
+        <dt>Print and exchange</dt><dd>PDF on A4 sheets, and MusicXML to and from MuseScore, Sibelius, Finale or Dorico.</dd>
+      </dl>
     </section>
 
     <!-- ===================================================================== -->
@@ -534,7 +551,7 @@
         <figcaption>Tools › Plugins. <i>Your plugins folder</i> is where third-party Halfstar plugins go.</figcaption>
       </figure>
       <div class="doc">
-        <p>Developers can write their own with the Halfstar Plugin Kit: see <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/blob/main/Plugins/README.md">Plugins/README.md</a>.</p>
+        <p>Developers can write their own with the Halfstar Plugin Kit: see <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/blob/main/Plugins/README.md">Plugins/README.md</a>. A plugin can even add its own <b>tab</b>, next to the Piano roll and the Mixer: the Score is one.</p>
       </div>
       <h3 id="community">Community</h3>
       <figure class="shot">

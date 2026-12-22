@@ -40,6 +40,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | Tab | What you can do |
 |---|---|
 | **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, chance per step, one-click grooves by style, volume and pan on every row, rows with their own length (polymeter) |
+| **Score** | The same notes on staves, as on paper: write with the mouse, the letters or a MIDI keyboard; chords, two voices, triplets, drums, dynamics, piano and full scores; PDF and MusicXML (MuseScore, Sibelius, Dorico…) |
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes with curves and steps, loop section, named song sections, duplicate or insert bars on every track |
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, plugin delay compensation |

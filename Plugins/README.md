@@ -252,3 +252,35 @@ A module registers what it adds in `Extensions` (`src/core/Extensions.h`): note 
 shapes, drum grooves, pattern generators, file formats, templates, settings pages. The smallest
 examples are `Tools/HalfstarGrooves` (data only) and `Tools/HalfstarSongwriter` (note tools that
 follow the chords of the other tracks).
+
+## Adding a tab
+
+A plugin can have its own tabs, among the Arrangement, the Piano roll and the Mixer. They are in the
+Window menu and the command palette, and go away when the plugin is turned off. There are two ways.
+
+**One QML file, nothing to compile.** Name it in the descriptor:
+
+```json
+"Type": "Content",
+"Views": [
+    { "Title": "Pad grid", "Icon": "grid", "File": "Interface/PadGrid.qml", "Tip": "Pads to play and write notes" }
+]
+```
+
+The file has the controls and colours of the app (`import Halfstar.Core`: `Toolbar`, `HButton`, `Theme`…) and
+the notes of the selected track in `Notes` (`src/quick/NotesController.h`): `Notes.notes`, `Notes.position`,
+`add`, `change`, `remove`, `play`, and `commit("Label")` to make one step of the history. `Canvas` and shaders
+draw anything. A complete example is in [`examples/plugins/PadGrid`](../examples/plugins/PadGrid): copy the
+folder to your plugins folder (Tools › Plugins › Your plugins folder) and turn it on. As it is a program, such
+a plugin is off until its user turns it on, and it cannot be shared as a pack.
+
+**An editor module, for heavier drawing.** A module can draw with C++ at the full resolution of the screen.
+`Tools/HalfstarScore`, which writes music on staves, is the one to read:
+
+1. `ScoreView` inherits `CanvasItem` (`src/quick/CanvasItem.h`), which brings scrolling, zoom, trackpads and
+   sharp drawing at any scale: implement `contentSize()`, `paintCanvas()` and the mouse functions.
+2. `ScoreModule.cpp` registers it with `qmlRegisterType`, loads the plugin's own font from its `Content`
+   folder, and adds a `PluginView` whose place is `"tab"` to `Extensions::views`.
+3. `Interface/ScorePanel.qml` puts it on screen with its tools.
+4. `Notation`, `Engraver` and `MusicXml` know nothing of the interface: they are tested alone
+   (`--selftest-score`).
