@@ -64,6 +64,8 @@ public:
     Q_INVOKABLE void tuneToProject();                  // to the key of the project
     Q_INVOKABLE void useKeyForProject();
     Q_INVOKABLE void reverse();
+    // What was played a little early or late goes to the grid. ticks: 0 as it was recorded
+    Q_INVOKABLE void tighten(int ticks, double strength);
     Q_INVOKABLE void normalize();                      // with the gain of the clip
     Q_INVOKABLE void sliceToSampler();
     Q_INVOKABLE void open();                           // in the piano roll

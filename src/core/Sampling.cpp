@@ -1,4 +1,5 @@
 #include "Sampling.h"
+#include "Warp.h"
 
 #include <QFileInfo>
 #include <algorithm>
@@ -36,6 +37,7 @@ std::vector<Note> sliceNotes(const std::vector<float>& slices, double seconds, d
 }
 
 int sourceTicks(const Clip& c, double seconds, double projectBpm) {
+    if (c.tempoSync && !c.warp.empty()) return int(std::lround(warp::tickAt(c, seconds)));
     return int(std::lround(seconds * (c.tempoSync && c.sourceBpm > 1 ? c.sourceBpm : projectBpm) / 60.0 * PPQ));
 }
 
@@ -49,6 +51,7 @@ void setClipTempo(Clip& c, double bpm) {
         c.takeLength = scaled(c.takeLength);
         c.fadeIn = scaled(c.fadeIn);
         c.fadeOut = scaled(c.fadeOut);
+        for (WarpPoint& p : c.warp) p.tick = scaled(p.tick);
     }
     c.sourceBpm = bpm;
 }
@@ -56,6 +59,7 @@ void setClipTempo(Clip& c, double bpm) {
 void reverseClip(Clip& c, const QString& path, double seconds, double projectBpm) {
     c.offset = std::max(0, sourceTicks(c, seconds, projectBpm) - c.offset - c.length);
     c.audioPath = path;
+    c.warp.clear();
     c.takes = 1;            // backwards, only the take that was chosen is left
     c.take = c.takeLength = 0;
     std::swap(c.fadeIn, c.fadeOut);
@@ -65,9 +69,12 @@ int clipToSampler(Project& p, int clipId, const std::vector<float>& slices, doub
     const Clip* source = p.clip(clipId);
     if (!source || source->type != ClipType::Audio || slices.size() < 2) return 0;
     const Clip c = *source;     // adding a track or a clip moves the others in memory
+    // The slices are played where the clip puts them
+    const bool warped = c.tempoSync && !c.warp.empty();
     // Only what the clip plays: its start and its end are slices too
     const double all = std::max(1, sourceTicks(c, seconds, p.tempoAt(c.start)));
-    const float head = float(std::clamp(c.offset / all, 0.0, 1.0)), tail = float(std::clamp((c.offset + c.length) / all, 0.0, 1.0));
+    const auto part = [&](double tick) { return float(std::clamp(warped ? warp::secondsAt(c, tick) / std::max(0.01, seconds) : tick / all, 0.0, 1.0)); };
+    const float head = part(c.offset), tail = part(c.offset + c.length);
     const float close = float(0.01 / std::max(0.01, seconds));   // 10 ms
     std::vector<float> cut { head };
     for (const float f : slices) if (f > head + close && f < tail - close) cut.push_back(f);
@@ -88,6 +95,11 @@ int clipToSampler(Project& p, int clipId, const std::vector<float>& slices, doub
     const int root = int(t.params[SamplerP::RootKey]);
     const double bpm = c.tempoSync && c.sourceBpm > 1 ? c.sourceBpm : p.tempoAt(c.start);
     std::vector<Note> notes = sliceNotes(cut, seconds, bpm, root);
+    if (warped)
+        for (size_t i = 0; i < notes.size(); ++i) {
+            notes[i].start = int(std::lround(warp::tickAt(c, double(cut[i]) * seconds)));
+            notes[i].length = std::max(1, int(std::lround(warp::tickAt(c, (i + 1 < cut.size() ? double(cut[i + 1]) : 1.0) * seconds))) - notes[i].start);
+        }
     for (Note& n : notes) n.start -= c.offset;
     std::erase_if(notes, [&](const Note& n) { return n.start < 0 || n.start >= c.length - 1; });
     for (Note& n : notes) n.length = std::min(n.length, c.length - n.start);

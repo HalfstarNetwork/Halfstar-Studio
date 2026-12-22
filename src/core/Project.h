@@ -133,6 +133,12 @@ struct AutoPoint {
     bool hold = false;      // keeps the value until the next point
 };
 
+// A moment of a sound that is heard at a chosen place (see core/Warp.h)
+struct WarpPoint {
+    double in = 0;          // seconds in the file
+    int tick = 0;           // from the beginning of the sound
+};
+
 struct Clip {
     int id = 0;
     ClipType type = ClipType::Notes;
@@ -150,6 +156,7 @@ struct Clip {
     QString audioPath;
     bool tempoSync = true;  // stretch to the project tempo
     double sourceBpm = 0;   // original tempo of the loop
+    std::vector<WarpPoint> warp;    // sorted; when it follows the tempo
     float gain = 1.f;
     float pitch = 0.f;      // semitones
     int fadeIn = 0, fadeOut = 0; // ticks

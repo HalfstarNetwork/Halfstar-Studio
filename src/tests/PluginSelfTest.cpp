@@ -8,6 +8,7 @@
 #include "vst/PluginHost.h"
 #include "halfstar/kit/Convolver.h"
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
@@ -199,6 +200,11 @@ int runPluginSelfTest() {
         check(ok && count >= 10, "effect chains");
         Project p;
         const int track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+        std::vector<EffectSlot> own { chains::load(chains::list().front()).front() };
+        own[0].file = QCoreApplication::applicationFilePath();
+        check(chains::fromJson(chains::toJson(own)).front().file == own[0].file, "a chain keeps the sound given to an effect");
+        own[0].file += QStringLiteral(".gone");
+        check(chains::fromJson(chains::toJson(own)).front().file.isEmpty(), "and does without it when it is gone");
         std::vector<EffectSlot> many(20, chains::load(chains::list().front()).front());
         check(chains::apply(p, track, many, false) == 20 && chains::apply(p, track, many, false) == 12 && chains::apply(p, track, many, true) == 20, "a chain respects the room of a track");
         std::set<int> ids;

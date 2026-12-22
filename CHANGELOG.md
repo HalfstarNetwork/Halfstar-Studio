@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Lyrics tab (*Window › Lyrics*): the words of the song next to its music. Syllables and rhymes of each line as you type, in English and in French; press Enter while the song plays to time the lines, or place them on the sections of the Arrangement; a prompter in large letters to sing them, with a count-in; text, LRC and SRT files
 - Lyrics follow the bars that are inserted, removed or duplicated, and are written together in sessions
+- Tighten the timing of a recording (*Sound* menu of an audio clip): its hits go to the grid (triplets too), fully or halfway. By hand too: double-click the waveform to hold a moment, and drag its triangle
 - The launcher updates itself, with the version of the application it installs
 - Halfstar Granular: an instrument that turns any sound into a cloud of grains. Freeze a voice into a pad, go through a loop at any speed without changing its pitch, scatter, shimmer; eight presets, and a choir of its own until a sound is dropped on it
 - Plugin Kit: instruments can be given a sound, shown above their knobs
@@ -72,6 +73,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Recording over a loop keeps every pass as a take; cut the clip and choose a take for each part
 - Choice of the microphone in Settings › Audio
 - Freeze a track (right-click its name): it plays a recording of itself and uses no processor; changing its notes, its effects or the tempo unfreezes it
+- Time signatures: 3/4, 6/8, 12/8, 5/4, 7/8… next to the tempo; the grids, the metronome, the grooves, MIDI files and VST3 plugins follow
+- Bounce a track or a clip to an audio track (right-click): the original is kept, muted
 - Effect chains: thirteen ready-made ones for voices, drums, basses, pads and the master, your own, and copy and paste of effects between tracks
 - Loudness (LUFS) and true peak: live on the master, and for each exported file
 - Export: only the loop section, or a seamless loop with its tails folded over the beginning; level of the file (as mixed, −14 LUFS, −9 LUFS, −1 dB); dither for 16-bit files
@@ -90,6 +93,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Frozen drum pads stay frozen when the project is saved for the first time
+- Notes at a change of tempo are placed to the sample, and exported where they were heard
+- Community: a plugin updated or removed while it was running could come back in its old version at the next start
+- A MIDI file cut in the middle of its tempo is no longer read past its end
+- Audio clips keep the attack of their sound: a short fade softened the first hit of drum loops
+- Folding a group, or comparing the settings of an effect, no longer unfreezes a track
 - After the sample rate was changed in the settings, instruments that were already loaded played out of tune
 - OGG files, which the Browser shows, could not be played
 - Frozen tracks and 32-bit WAV files louder than 0 dB were cut off: they keep their peaks

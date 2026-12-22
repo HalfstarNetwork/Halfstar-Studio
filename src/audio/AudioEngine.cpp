@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "core/Warp.h"
 #include "DrumPads.h"
 #include "SoundBankInstrument.h"
 #include "core/PluginManager.h"
@@ -571,14 +572,16 @@ void AudioEngine::syncRuntime() {
             if (c.tempoSync && c.sourceBpm > 1) {
                 const double from = c.start - c.offset, to = c.start + c.length;     // from the first tick of the sound
                 ratio = c.sourceBpm / map.bpmAt(from);
-                if (!map.steady(from, to)) {
-                    std::set<double> ticks { from, std::max(to, from + 1) };
+                if (!map.steady(from, to) || !c.warp.empty()) {
+                    // (a little further than the clip: what is longer goes on at the same pace)
+                    std::set<double> ticks { from, std::max(to, from + 1), std::max(to, from + 1) + PPQ };
+                    for (const WarpPoint& p : c.warp) if (p.tick < to - from) ticks.insert(from + p.tick);
                     for (size_t i = 0; i < m_project.tempos.size(); ++i) {
                         const TempoPoint& t = m_project.tempos[i];
                         const double end = t.glide && i + 1 < m_project.tempos.size() ? m_project.tempos[i + 1].tick : t.tick;
                         for (double at = t.tick; at <= end; at += PPQ / 4) if (at > from && at < to) ticks.insert(at);
                     }
-                    for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), (at - from) * 60.0 / (PPQ * c.sourceBpm) });
+                    for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), warp::secondsAt(c, at - from) });
                 }
             }
             clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by) });
@@ -804,7 +807,7 @@ void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
     m_outL = outL; m_outR = outR; m_outPos = 0;
     int done = 0;
     while (done < n) {
-        const int m = std::min(SUB_BLOCK, n - done);
+        const int m = untilTempoChange(std::min(SUB_BLOCK, n - done));
         renderSub(m, realtime);
         done += m;
         m_outPos += m;
@@ -820,6 +823,20 @@ const TempoMap& AudioEngine::tempo() {
         m_tempo = m_project.tempoMap();
     }
     return m_tempo;
+}
+
+// A block ends where the tempo changes: notes near it are as exact as anywhere else, and an export
+// has them at the same sample as what was heard
+int AudioEngine::untilTempoChange(int n) {
+    const TempoMap& map = tempo();
+    if (map.constant() || !m_playing || m_countIn.load() > 0) return n;
+    const double now = m_position.load();
+    for (const TempoPoint& point : m_tempoPoints) {
+        if (point.tick <= now) continue;
+        const double samples = std::ceil(map.secondsBetween(now, point.tick) * m_sr - 0.02);
+        return samples >= 1 && samples < n ? int(samples) : n;
+    }
+    return n;
 }
 
 void AudioEngine::renderSub(int n, bool realtime) {
@@ -1007,7 +1024,7 @@ void AudioEngine::applyBend(InstrumentRT& rt, const Track& t) {
 void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
     if (n <= 0 || t1 <= t0) return;
     for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Notes || c.muted) continue;
+        if (c.type != ClipType::Notes || !isPlayed(c)) continue;
         if (c.start >= t1 || c.start + c.length <= t0 - 1) continue;
         const Pattern* p = m_project.pattern(c.patternId);
         if (p) addClipEvents(c, *p, t0, t1, n, tps);
@@ -1087,7 +1104,7 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
 
 void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     if (n <= 0) return;
-    for (const Clip& c : m_project.clips) if (c.type == ClipType::Audio && !c.muted) renderAudioClip(c, t0, at, n, tps);
+    for (const Clip& c : m_project.clips) if (c.type == ClipType::Audio && isPlayed(c)) renderAudioClip(c, t0, at, n, tps);
 }
 
 void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, double tps) {
@@ -1116,7 +1133,7 @@ void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, doubl
         if (double(rel) >= clipLenSamples || idx >= s.frames()) break;
         if (idx < 0) continue;
         float g = c.gain;
-        if (rel < fade) g *= float(rel) / float(fade);
+        if (rel < fade && skipped > 0) g *= float(rel) / float(fade);     // the start of the sound itself keeps its attack
         const double remain = clipLenSamples - double(rel);
         if (remain < fade) g *= float(remain / fade);
         // equal-power curves: overlapping fades keep the level
@@ -1450,8 +1467,9 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         auto g = m_project.lock();
         totalTicks = m_project.songLengthTicks();
         if (opt.part != Part::Song) {
-            startTick = m_project.loopStart;
-            totalTicks = std::max(m_project.meter.barTicks(), m_project.loopEnd - m_project.loopStart);
+            const bool range = opt.part == Part::Range;
+            startTick = range ? opt.from : m_project.loopStart;
+            totalTicks = range ? std::max(1, opt.to - opt.from) : std::max(m_project.meter.barTicks(), m_project.loopEnd - m_project.loopStart);
         } else if (totalTicks <= 0) {
             totalTicks = std::max(m_project.meter.barTicks(), m_project.loopEnd);
         }
@@ -1492,11 +1510,13 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
             }
             m_stemCapture = stems.empty() ? nullptr : &stems;
             m_captureTrack = opt.track;
+            m_onlyClip = opt.onlyClip;
             m_captureL = opt.trackL;
             m_captureR = opt.trackR;
             renderBlock(m_tmpL.data(), m_tmpR.data(), n, false);
             m_stemCapture = nullptr;
             m_captureL = m_captureR = nullptr;
+            m_onlyClip = 0;
             late = m_routing.departure(0);
         }
         outL.insert(outL.end(), m_tmpL.begin(), m_tmpL.begin() + n);

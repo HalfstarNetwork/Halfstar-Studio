@@ -102,7 +102,7 @@ protected:
     void keyPressEvent(QKeyEvent*) override;
 
 private:
-    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint, AutoBend };
+    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint, AutoBend, Warp };
     void syncLooping();
     void followPlayhead();
     bool m_follow = true;
@@ -110,6 +110,7 @@ private:
     int rowOfClip(const Clip& c) const;
     int clipAt(const QPointF& p, bool* nearRight = nullptr, bool* nearLeft = nullptr) const;
     int fadeHandleAt(const Clip& c, const QPointF& pt) const;
+    int warpPointAt(const Clip& c, const QPointF& pt) const;    // -1: none
     // Automation: the point under the mouse, or the handle that bends the way to the next one (-1: none)
     int pointAt(const Clip& c, const QPointF& pt) const;
     int bendAt(const Clip& c, const QPointF& pt) const;

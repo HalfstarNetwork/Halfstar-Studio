@@ -1,4 +1,5 @@
 #include "ArrangementStyle.h"
+#include "core/Warp.h"
 #include "core/Automation.h"
 #include "CrispItem.h"
 
@@ -118,18 +119,41 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     const double mid = in.center().y(), h = in.height() / 2;
     const double x0 = m_xOf(clip.start);
     m_p.setPen(c.content);
+    // Where in the sound a tick of the clip is, 0..1
+    const bool warped = clip.tempoSync && !clip.warp.empty();
+    const double seconds = warped ? warp::secondsAt(clip, sourceTicks) : 1;
+    const auto place = [&](double tick) { return warped ? warp::secondsAt(clip, tick) / seconds : tick / sourceTicks; };
     const int from = int(std::max(in.left(), visible.left())), to = int(std::min(in.right(), visible.right() + 1));
     for (int x = from; x < to; ++x) {
         const double tick = (x - x0) / m_px + clip.offset, next = tick + 1 / m_px;
         if (tick < 0 || tick >= sourceTicks) continue;
         // the loudest peak under this pixel: zoomed out, no transient disappears
-        const size_t a = std::min(size_t(tick / sourceTicks * peaks.size()), peaks.size() - 1);
-        const size_t b = std::clamp(size_t(next / sourceTicks * peaks.size()), a + 1, std::max(peaks.size(), a + 1));
+        const size_t a = std::min(size_t(place(tick) * double(peaks.size())), peaks.size() - 1);
+        const size_t b = std::clamp(size_t(place(next) * double(peaks.size())), a + 1, std::max(peaks.size(), a + 1));
         float v = 0;
         for (size_t i = a; i < b && i < peaks.size(); ++i) v = std::max(v, peaks[i]);
         const double y = std::min(h, v * h * clip.gain);
         crisp::line(m_p, QPointF(x, mid - y), QPointF(x, mid + y));
     }
+}
+
+void ClipPainter::warpPoints(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles) {
+    if (!clip.tempoSync) return;
+    QColor line = c.content;
+    line.setAlpha(handles ? 150 : 60);
+    m_p.save();
+    for (const WarpPoint& w : clip.warp) {
+        const double x = std::round(m_xOf(clip.start + w.tick - clip.offset));
+        if (x < r.left() || x > r.right()) continue;
+        crisp::fill(m_p, QRectF(x, r.top() + BAND_H, 1, r.height() - BAND_H - 1), line);
+        if (!handles) continue;
+        m_p.setRenderHint(QPainter::Antialiasing);
+        m_p.setPen(Qt::NoPen);
+        m_p.setBrush(c.content);
+        m_p.drawPolygon(QPolygonF({ QPointF(x - 4, r.bottom() - 1), QPointF(x + 5, r.bottom() - 1), QPointF(x + 0.5, r.bottom() - 8) }));
+        m_p.setRenderHint(QPainter::Antialiasing, false);
+    }
+    m_p.restore();
 }
 
 void ClipPainter::fades(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles) {
