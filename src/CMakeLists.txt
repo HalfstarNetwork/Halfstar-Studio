@@ -44,6 +44,7 @@ set(HALFSTAR_SOURCES
     tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
     core/Section.cpp
+    core/SongPicture.cpp
     core/Pads.cpp
     core/Keymap.cpp
     core/Sampling.cpp
@@ -98,6 +99,7 @@ set(HALFSTAR_SOURCES
     quick/SpectrumItem.cpp
     quick/EffectGraphItem.cpp
     quick/WaveShapeItem.cpp
+    quick/SongPictureItem.cpp
     quick/SoundMapItem.cpp
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
