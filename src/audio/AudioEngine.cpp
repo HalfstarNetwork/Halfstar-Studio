@@ -392,7 +392,7 @@ void AudioEngine::previewInstrument(InstrumentType type, const std::vector<float
 void AudioEngine::warmUp(PluginInstance& plugin, const std::vector<float>& params, const std::vector<ParamInfo>& infos) {
     std::vector<float> sent, l(SUB_BLOCK, 0.f), r(SUB_BLOCK, 0.f);
     pushParams(plugin, sent, params, infos);
-    plugin.process(l.data(), r.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false });
+    plugin.process(l.data(), r.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false, true });
 }
 
 void AudioEngine::renderInstrumentPreview(int n) {
@@ -494,8 +494,10 @@ void AudioEngine::syncRuntime() {
         bool instrument; int id; QString path; QByteArray state; bool native; std::unique_ptr<PluginInstance> inst;
         std::vector<float> params;                    // native plugins
         const std::vector<ParamInfo>* infos = nullptr;
+        QString file;                                 // the sound it is given
     };
     std::vector<PlugReq> plugReqs;
+    std::vector<std::pair<int, QString>> given;       // to effects that are already there
     auto& plugins = PluginManager::instance();
     auto needsEffect = [&](const EffectSlot& e) {
         QString path = e.type == EffectType::Vst3 ? e.pluginPath : plugins.nativeBundle(nativeProvides(e.type));
@@ -507,7 +509,8 @@ void AudioEngine::syncRuntime() {
         auto it = m_effects.find(e.uid);
         if (it == m_effects.end() || it->second->type != e.type || it->second->pluginPath != path || !it->second->plugin)
             plugReqs.push_back({ false, e.uid, path, e.type == EffectType::Vst3 ? e.pluginState : QByteArray(), e.type != EffectType::Vst3, nullptr,
-                                 e.params, &effectParams(e.type) });
+                                 e.params, &effectParams(e.type), e.file });
+        else if (it->second->file != e.file) given.push_back({ e.uid, e.file });
     };
     struct Frozen { int id; QString path; SamplePtr s; };
     std::vector<Frozen> frozen;
@@ -567,7 +570,16 @@ void AudioEngine::syncRuntime() {
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
         if (r.inst && !r.state.isEmpty()) r.inst->loadState(r.state);
         if (!r.inst) m_lastError = err;
+        if (r.inst && !r.file.isEmpty()) if (const auto s = SampleCache::instance().get(r.file)) r.inst->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate);
         if (r.inst && r.native && r.infos) warmUp(*r.inst, r.params, *r.infos);
+    }
+
+    // The plugin copies the sound, and goes on playing meanwhile
+    for (const auto& [uid, file] : given) {
+        const auto s = SampleCache::instance().get(file);
+        auto& rt = *m_effects.at(uid);
+        if (s) rt.plugin->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate); else rt.plugin->setSound(nullptr, nullptr, 0, m_sr);
+        rt.file = file;
     }
 
     // 2) Swap under the lock
@@ -625,6 +637,7 @@ void AudioEngine::syncRuntime() {
             slot->plugin = std::move(r.inst);
             slot->pluginPath = r.path;
             slot->native = r.native;
+            slot->file = r.file;
             slot->sidechain = r.native ? sidechainParam(slot->type) : -1;
             slot->sent.clear();
             slot->sentExposed.clear();

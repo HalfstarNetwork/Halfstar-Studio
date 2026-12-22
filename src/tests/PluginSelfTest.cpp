@@ -405,8 +405,70 @@ int runPluginSelfTest() {
         const auto still = play(4, 2, false, hum, {}), moved = play(4, 2, false, hum, wander);
         fprintf(stderr, "     roughness %.5f, moving %.5f\n", roughness(still), roughness(moved));
         verdict(still != moved && roughness(moved) < 4 * roughness(still) + 1e-4, "Rooms: a place that changes while it is heard does not click");
+        // A sound of one's own: what comes in is heard again as many times as it has peaks, as loud
+        {
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+            std::vector<float> own(30000, 0.f), values = defaultValues(infos), out;
+            own[700] = 0.8f;            // the silence before it does not count
+            own[700 + 4800] = 0.4f;
+            own[700 + 24000] = -0.2f;
+            const auto run = [&](int blocks) {
+                out.clear();
+                std::vector<float> l(kBlock), r(kBlock);
+                for (int b = 0; b < blocks; ++b) {
+                    for (int i = 0; i < kBlock; ++i) l[size_t(i)] = r[size_t(i)] = b == 0 && i == 0 ? 1.f : 0.f;
+                    plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true, true });
+                    out.insert(out.end(), l.begin(), l.end());
+                }
+            };
+            bool ok = false;
+            if (plug) {
+                values[number("Place")] = float(infos[number("Place")].choices.indexOf(QStringLiteral("Your own")));
+                values[number("Mix")] = 1;
+                values[number("Low cut")] = 20;
+                values[number("High cut")] = 20000;
+                sendParams(*plug, infos, values);
+                run(20);
+                const bool dry = std::abs(out[0]) > 0.4f;       // no file: the sound as it is
+                plug->setSound(own.data(), own.data(), int(own.size()), kRate);
+                plug->reset();
+                run(200);
+                const auto peak = [&](int at) { float most = 0; for (int i = std::max(0, at - 2); i <= at + 2; ++i) if (std::abs(out[size_t(i)]) > std::abs(most)) most = out[size_t(i)]; return most; };
+                fprintf(stderr, "     own: %.3f %.3f %.3f %.3f, dry %d\n", double(peak(0)), double(peak(4800)), double(peak(24000)), double(peak(12000)), int(dry));
+                ok = dry && peak(0) > 0.3f && std::abs(peak(4800) / peak(0) - 0.5f) < 0.06f && std::abs(peak(24000) / peak(0) + 0.25f) < 0.06f && std::abs(peak(12000)) < 0.01f;
+            }
+            verdict(ok, "Rooms: an impulse response from a file");
+        }
         std::vector<float> level(50), length(1);
         verdict(native::picture(nativeProvides(t), 0, defaultValues(infos), level) && native::picture(nativeProvides(t), 1, defaultValues(infos), length) && level[2] > 0.6f && level[45] < 0.25f && length[0] > 0.03f && length[0] < 0.12f, "Rooms draws how its sound dies");
+    }
+    // A loudspeaker of one's own: one that repeats after 100 samples makes the amplifier repeat
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Amp"))) {
+        const auto t = effectForFeature(QStringLiteral("effect:Amp"));
+        const auto& infos = effectParams(t);
+        QString err;
+        const auto play = [&](const char* speaker) {
+            std::vector<float> out, l(kBlock), r(kBlock), own(400, 0.f), values = defaultValues(infos);
+            own[20] = own[120] = 0.5f;
+            for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QStringLiteral("Speaker")) values[i] = float(infos[i].choices.indexOf(QLatin1String(speaker)));
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+            if (!plug) return out;
+            plug->setSound(own.data(), own.data(), int(own.size()), kRate);
+            sendParams(*plug, infos, values);
+            dsp::Rng rng;
+            for (int b = 0; b < 200; ++b) {
+                if (b == 100) plug->setSound(own.data(), own.data(), int(own.size()), kRate);       // another file while it plays
+                for (int i = 0; i < kBlock; ++i) l[size_t(i)] = r[size_t(i)] = 0.1f * rng.next();
+                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true });
+                out.insert(out.end(), l.begin(), l.end());
+            }
+            return out;
+        };
+        const auto none = play("None"), own = play("Your own");
+        double wrong = 0, all = 0;
+        const double each = 0.8 / std::sqrt(2.0);
+        for (size_t i = 400; i < own.size() && i < none.size(); ++i) { const double want = (none[i] + none[i - 100]) * each; wrong += (own[i] - want) * (own[i] - want); all += want * want; }
+        verdict(all > 0 && wrong < 1e-6 * all, "Amp: a loudspeaker from a file");
     }
     // The tubes of an amplifier add harmonics of the note, and nothing else that can be heard
     if (PluginManager::instance().hasFeature(QStringLiteral("effect:Amp"))) {

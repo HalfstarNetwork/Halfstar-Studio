@@ -176,7 +176,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Convolution in the Plugin Kit, without latency
 - [x] Rooms: thirteen places computed from their size and their walls, with a graph
-- [ ] Impulse responses of your own
+- [x] Impulse responses of your own, in Rooms and in the Amp
 
 ## Later
 

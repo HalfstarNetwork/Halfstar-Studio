@@ -1,9 +1,12 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 // Halfstar Amp — VST3 plugin built with the Halfstar Plugin Kit.
+#include "halfstar/kit/Convolver.h"
 #include "halfstar/kit/Dsp.h"
 #include "halfstar/kit/Vst3Plugin.h"
 
 #include <array>
+#include <atomic>
+#include <memory>
 
 namespace halfstar::plugins {
 
@@ -20,7 +23,7 @@ static const kit::ParamTable& table() {
         P("Middle", -12, 12, 0, Kind::Linear, "dB", "Tone"),
         P("Treble", -12, 12, 0, Kind::Linear, "dB", "Tone"),
         P("Presence", -12, 12, 0, Kind::Linear, "dB", "Tone"),
-        C("Speaker", { "Small 1x10", "Open 2x12", "Closed 4x12", "Bass 8x10", "None" }, 1, "Speaker"),
+        C("Speaker", { "Small 1x10", "Open 2x12", "Closed 4x12", "Bass 8x10", "None", "Your own" }, 1, "Speaker"),
         P("Microphone", 0, 1, 0.35f, Kind::Linear, "%", "Speaker"),
         P("Output", -24, 24, 0, Kind::Linear, "dB", "Output"),
     };
@@ -109,6 +112,21 @@ class Amp : public kit::Processor {
             for (Biquad* f : { &tight, &bass, &middle, &treble, &presence, &cut, &thump, &hollow, &bite }) fn(*f);
         }
     };
+    // A loudspeaker of one's own: its impulse response. It comes to the audio thread through `ready`;
+    // the one before goes away with the next one
+    std::unique_ptr<Impulse> cab, nextCab;
+    std::atomic<Impulse*> ready { nullptr }, old { nullptr };
+    Convolver room;
+    static constexpr float LONGEST = 0.5f;      // seconds: a loudspeaker, not a hall
+
+    void takeCab() {
+        if (nextCab && room.current() == nextCab.get()) { std::swap(cab, nextCab); old = nextCab.release(); }
+        if (nextCab || old.load()) return;
+        if (Impulse* i = ready.exchange(nullptr)) {
+            if (cab) { nextCab.reset(i); room.change(i); }
+            else { cab.reset(i); room.start(i); }
+        }
+    }
     const TubeCurve& curve = TubeCurve::get();
     std::array<Channel, 2> ch;
     std::array<float, AmpP::Count> last {};
@@ -140,8 +158,28 @@ class Amp : public kit::Processor {
     }
 
 public:
+    ~Amp() override { delete ready.load(); delete old.load(); }
+    void setSound(const kit::Sound& sound) override {
+        float most = 0;
+        for (int i = 0; i < sound.samples; ++i) most = std::max({ most, std::abs(sound.left[i]), std::abs(sound.right[i]) });
+        int begin = 0;      // without the time the sound took to come to the microphone
+        while (begin < sound.samples && std::max(std::abs(sound.left[begin]), std::abs(sound.right[begin])) < most * 0.02f) ++begin;
+        const int n = std::min(sound.samples - begin, int(sound.sampleRate * LONGEST));
+        std::array<std::vector<float>, 2> h { std::vector<float>(size_t(std::max(1, n)), 0.f), std::vector<float>(size_t(std::max(1, n)), 0.f) };
+        if (n <= 0 || most <= 0) h[0][0] = h[1][0] = 1;     // none: nothing changes
+        else for (size_t c = 0; c < 2; ++c) {
+            const float* from = (c ? sound.right : sound.left) + begin;
+            double energy = 1e-12;
+            for (int i = 0; i < n; ++i) energy += double(from[i]) * from[i];
+            for (int i = 0; i < n; ++i) h[c][size_t(i)] = from[i] * float(0.8 / std::sqrt(energy)) * std::min(1.f, float(n - i) / float(std::max(1, n / 8)));
+        }
+        auto made = std::make_unique<Impulse>(h[0].data(), h[1].data(), int(h[0].size()));
+        delete old.exchange(nullptr);
+        delete ready.exchange(made.release());
+    }
     void prepare(float s) override {
         sr = s;
+        room.prepare(int(sr * LONGEST) + 64);
         static constexpr float q[4] = { 0.5098f, 0.6013f, 0.9f, 2.5629f };
         const float top = std::min(18000.f, sr * 0.42f);
         for (auto& c : ch) {
@@ -158,6 +196,7 @@ public:
     }
     void reset() override {
         for (auto& c : ch) c.each([](auto& f) { f.reset(); });
+        room.reset();
         first = true;
     }
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext&, const kit::NoteEvent*, int) override {
@@ -168,7 +207,8 @@ public:
         drive.target = dbToGain((v.low + (v.high - v.low) * p[Gain]) / float(v.stages));
         level.target = v.level * dbToGain(p[Output] + 2 - 5 * p[Gain]);
         if (first) { drive.reset(drive.target); level.reset(level.target); first = false; }
-        const bool box = p[Speaker] < 3.5f;
+        takeCab();
+        const bool box = p[Speaker] < 3.5f, own = p[Speaker] > 4.5f && room.current();
         for (int i = 0; i < n; ++i) {
             const float d = drive.next(), g = level.next();
             for (int side = 0; side < 2; ++side) {
@@ -192,6 +232,7 @@ public:
                 io = y * g;
             }
         }
+        if (own) room.process(L, R, L, R, n);
     }
 };
 

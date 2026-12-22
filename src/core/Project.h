@@ -67,6 +67,7 @@ struct EffectSlot {
     QString pluginName;
     QByteArray pluginState;
     std::vector<PluginParam> exposed;   // its settings that have a knob
+    QString file;               // the sound given to a plugin that takes one (impulse responses)
 };
 
 // Post-fader send to a bus track (e.g. a shared reverb)

@@ -56,6 +56,7 @@ QByteArray heard(Project& p, const QTemporaryDir& folder) {
     doc::Doc d = doc::flatten(p.toJson());
     for (auto it = d.begin(); it != d.end(); ++it)
         if (it.key().endsWith(QLatin1String("/sample")) || it.key().contains(QLatin1String("/pad")) || it.key().endsWith(QLatin1String("/audio"))) it.value() = assets.soundRef(it.value().toString());
+        else if (it.key().contains(QLatin1String("/fx/")) && it.value().toObject().contains("file")) { QJsonObject o = it.value().toObject(); o["file"] = assets.soundRef(o["file"].toString()); it.value() = o; }
     return QJsonDocument(doc::toJson(d)).toJson(QJsonDocument::Indented);
 }
 
@@ -209,14 +210,36 @@ int runSessionSelfTest() {
         const auto got = [&](Player& p) { for (const auto& x : p.project.tracks) if (x.name == QStringLiteral("Mine")) { QFile f(x.samplePath), g(wav); return x.samplePath != wav && f.open(QIODevice::ReadOnly) && g.open(QIODevice::ReadOnly) && f.readAll() == g.readAll(); } return false; };
         check(until([&] { return got(host) && got(ben); }, 15000), "a sound reaches the server, then the others");
         check(until([&] { return calm() && same(); }), "and the project stays the same everywhere");
+        // The impulse response of an effect too
+        const QString room = mine.filePath(QStringLiteral("My room.wav"));
+        { QFile f(room); f.open(QIODevice::WriteOnly); QByteArray b("RIFF"); for (int i = 0; i < 300000; ++i) b += char(rng()); f.write(b); }
+        {
+            EffectSlot e;
+            e.uid = anna.project.newId();
+            e.type = EffectType::Reverb;
+            e.params = defaultValues(effectParams(e.type));
+            e.file = room;
+            anna.project.tracks.back().effects.push_back(e);
+        }
+        anna.session->projectEdited();
+        const auto gotRoom = [&](Player& p) { for (const auto& x : p.project.tracks) for (const auto& e : x.effects) if (!e.file.isEmpty()) { QFile f(e.file), g(room); return e.file != room && f.open(QIODevice::ReadOnly) && g.open(QIODevice::ReadOnly) && f.readAll() == g.readAll(); } return false; };
+        check(until([&] { return gotRoom(host) && gotRoom(ben); }, 15000), "the sound of an effect reaches them too");
         // a path of somebody else's computer never comes in
         Track& bad = ben.project.addTrack(TrackKind::Instrument, InstrumentType::Vst3, QStringLiteral("Bad"));
         bad.pluginPath = QStringLiteral("//server/share/Evil.vst3");
         bad.samplePath = QStringLiteral("/etc/passwd");
+        {
+            EffectSlot e;
+            e.uid = ben.project.newId();
+            e.type = EffectType::Delay;
+            e.params = defaultValues(effectParams(e.type));
+            e.file = QStringLiteral("/etc/hostname");
+            bad.effects.push_back(e);
+        }
         ben.session->projectEdited();
         until([&] { for (const auto& x : host.project.tracks) if (x.name == QStringLiteral("Bad")) return true; return false; });
         bool clean = false;
-        for (const auto& x : host.project.tracks) if (x.name == QStringLiteral("Bad")) clean = x.samplePath.isEmpty() && !x.pluginPath.contains(QLatin1Char('/')) && !x.pluginPath.contains(QLatin1Char('\\'));
+        for (const auto& x : host.project.tracks) if (x.name == QStringLiteral("Bad")) clean = x.samplePath.isEmpty() && x.effects.size() == 1 && x.effects[0].file.isEmpty() && !x.pluginPath.contains(QLatin1Char('/')) && !x.pluginPath.contains(QLatin1Char('\\'));
         check(clean, "paths of another computer do not come in");
     }
 

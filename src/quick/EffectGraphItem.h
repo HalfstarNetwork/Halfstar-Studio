@@ -87,6 +87,7 @@ private:
     const EffectGraph* m_graph = nullptr;
     const std::vector<ParamInfo>* m_infos = nullptr;
     std::vector<float> m_values;
+    QString m_file;                         // the sound it was given
     bool m_on = true;
     int m_band = -1, m_hover = -1, m_drag = -1;
     QPointF m_grab;                         // from the mouse to the point

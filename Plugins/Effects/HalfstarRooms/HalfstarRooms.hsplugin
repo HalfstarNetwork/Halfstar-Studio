@@ -16,5 +16,6 @@
     "Provides": [
         "effect:Rooms"
     ],
+    "File": { "Title": "Impulse response", "Param": "Place", "Choice": "Your own", "Tip": "The sound of a place, recorded: a clap in a hall, a plate, a loudspeaker. Any sound works: a cymbal, a voice, a door" },
     "Graph": { "Kind": "decay", "Delay": "Pre-delay" }
 }

@@ -193,6 +193,7 @@ private:
         bool native = false;
         std::vector<float> sent;
         std::vector<SentParam> sentExposed;
+        QString file;              // the sound it was given
         int sidechain = -1;        // parameter with the number of the track that drives it
         std::atomic<float> reduction { 0.f };
         int latency = 0;

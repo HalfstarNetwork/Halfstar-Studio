@@ -1,6 +1,7 @@
 // Halfstar Plugin Kit — generic VST3 wrapper around a kit::Processor.
 #include "halfstar/kit/Vst3Plugin.h"
 #include "halfstar/kit/Dsp.h"
+#include "halfstar/kit/SoundReceiver.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -25,6 +26,8 @@ using namespace Steinberg;
 using namespace Steinberg::Vst;
 
 namespace halfstar::kit {
+
+DEF_CLASS_IID(ISoundReceiver)
 
 namespace {
 
@@ -61,7 +64,7 @@ private:
     const ParamSpec& m_spec;
 };
 
-class KitEffect : public SingleComponentEffect {
+class KitEffect : public SingleComponentEffect, public ISoundReceiver {
 public:
     explicit KitEffect(const PluginDefinition& def)
         : m_def(def), m_table(def.params()), m_proc(def.create()) {
@@ -164,6 +167,17 @@ public:
         }
         return kResultOk;
     }
+
+    tresult PLUGIN_API setSound(const float* left, const float* right, int32 samples, float sampleRate) override {
+        m_proc->setSound(left && right && samples > 0 ? Sound { left, right, samples, sampleRate } : Sound {});
+        return kResultOk;
+    }
+    tresult PLUGIN_API queryInterface(const TUID id, void** obj) override {
+        QUERY_INTERFACE(id, obj, ISoundReceiver::iid, ISoundReceiver)
+        return SingleComponentEffect::queryInterface(id, obj);
+    }
+    uint32 PLUGIN_API addRef() override { return SingleComponentEffect::addRef(); }
+    uint32 PLUGIN_API release() override { return SingleComponentEffect::release(); }
 
     tresult PLUGIN_API setState(IBStream* state) override {
         IBStreamer s(state, kLittleEndian);
@@ -309,9 +323,9 @@ extern "C" SMTG_EXPORT_SYMBOL const char* halfstarPluginDescription() {
     return json.c_str();
 }
 
-extern "C" SMTG_EXPORT_SYMBOL int halfstarPluginPicture(int which, const float* params, float* out, int n) {
+extern "C" SMTG_EXPORT_SYMBOL int halfstarPluginPicture(int which, const float* params, const float* left, const float* right, int samples, float sampleRate, float* out, int n) {
     static const auto defs = halfstar::kit::moduleDefinitions();
-    return !defs.empty() && defs.front().picture && defs.front().picture(which, params, out, n);
+    return !defs.empty() && defs.front().picture && defs.front().picture(which, params, { left, right, samples, sampleRate }, out, n);
 }
 
 // ---------------------------------------------------------------------------

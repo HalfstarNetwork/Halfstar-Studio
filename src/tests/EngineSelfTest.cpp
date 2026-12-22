@@ -18,6 +18,8 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <QThread>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -734,6 +736,38 @@ int runEngineSelfTest() {
         b.listen(96000);
         b.check(level(b.listen(96000), 90000, 96000) > 0.24f, "a muted automation clip does nothing");
         b.app.engine().stop();
+    }
+    // The sound given to an effect: heard, changed while the effect is there, and taken away
+    {
+        const auto echo = [](int late) { return [late](int i) { return i == 0 ? 0.5f : i == late ? 0.45f : 0.f; }; };
+        const QString near = b.sound(QStringLiteral("near.wav"), 9000, echo(3000)), far = b.sound(QStringLiteral("far.wav"), 9000, echo(7000));
+        Project& p = b.fresh();
+        const int track = b.audioTrack(p, QStringLiteral("Tick"), tick);
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = effectForFeature(QStringLiteral("effect:Rooms"));
+        const auto& infos = effectParams(e.type);
+        e.params = defaultValues(infos);
+        for (size_t i = 0; i < infos.size(); ++i) {
+            if (infos[i].name == QStringLiteral("Place")) e.params[i] = float(infos[i].choices.indexOf(QStringLiteral("Your own")));
+            if (infos[i].name == QStringLiteral("Mix")) e.params[i] = 1;
+        }
+        const auto heard = [&](const QString& file) {
+            p.track(track)->effects.front().file = file;
+            // Live, it is made ready by another thread: this test goes faster than time
+            b.play(4800);
+            QThread::msleep(200);
+            b.play(9600);
+            const Stereo x = b.play(24000);
+            const auto at = [&](int i) { return level(x, size_t(i - 60), size_t(i + 60)) > 0.04f; };
+            return std::array { at(1000), at(4000), at(8000) };
+        };
+        if (!infos.empty()) {
+            { auto g = p.lock(); p.track(track)->effects.push_back(e); }
+            b.check(heard(near) == std::array { true, true, false }, "an effect plays the sound it was given");
+            b.check(heard(far) == std::array { true, false, true }, "another one, while the effect is there");
+            b.check(heard({}) == std::array { true, false, false }, "and none");
+        }
     }
     // Two sounds with the same name and the same size stay two sounds in the project folder
     {
