@@ -102,6 +102,14 @@ ColumnLayout {
             onClicked: fx.writeToClips()
         }
         HButton {
+            visible: fx.machines || fx.machine !== ""
+            flat: fx.machine === ""
+            iconName: "midi"
+            text: fx.machine !== "" ? (fx.machine.length > 28 ? "…" + fx.machine.slice(-27) : fx.machine) : "Machine"
+            tip: fx.machine !== "" ? "Played by " + fx.machine + "\nThe notes go to this machine and its channel, and the instrument below is silent. Record the machine on an audio track to have its sound in the song" : "Machine\nThe notes play a synth or a drum machine outside the computer, instead of the instrument"
+            onClicked: fx.showMachines()
+        }
+        HButton {
             visible: fx.notesFrom === ""
             flat: true
             iconName: "copy"

@@ -417,6 +417,59 @@ int runEngineSelfTest() {
         b.app.engine().stop();
         b.check(biggestStep(x, 0) < 0.012f, "it is turned while the song plays without a click");
     }
+    // A track that plays a machine outside the computer
+    {
+        Project& p = b.fresh();
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Outside")).id, late = b.audioTrack(p, QStringLiteral("Late"), tick);
+        p.track(track)->samplePath = tick;
+        p.track(track)->machine = QStringLiteral("Synth");
+        p.track(track)->machineChannel = 3;
+        const int clip = p.addNoteClip(track, 0, TICKS_PER_BAR).id;
+        for (int i = 0; i < 4; ++i) { Note n; n.start = i * PPQ; n.length = 24; n.key = 60 + i; n.velocity = 0.5f; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        p.track(late)->muted = true;
+        AudioEngine& e = b.app.engine();
+        b.app.notifyChanged(true);
+        MachineFeed& feed = e.machines();
+        feed.listen(true);
+        struct Got { std::vector<MachineEvent> ons, offs; int silences = 0; };
+        const auto play = [&](int samples) {
+            b.listen(BLOCK);
+            MachineEvent m;
+            while (feed.pop(m)) {}
+            const Stereo x = b.play(samples);
+            Got got;
+            while (feed.pop(m)) {
+                if (m.kind == MachineEvent::On) got.ons.push_back(m);
+                else if (m.kind == MachineEvent::Off) got.offs.push_back(m);
+                else if (m.kind == MachineEvent::Silence) ++got.silences;
+            }
+            return std::pair(got, level(x, 0, size_t(samples)));
+        };
+        const auto [first, heard] = play(96000);
+        bool right = first.ons.size() >= 4 && first.offs.size() >= 4 && first.silences > 0 && heard == 0;
+        for (int i = 0; right && i < 4; ++i) {
+            right &= first.ons[size_t(i)].key == 60 + i && std::abs(first.ons[size_t(i)].at - first.ons[0].at - i * 0.5) < 1e-4 && std::abs(first.offs[size_t(i)].at - first.ons[size_t(i)].at - 0.125) < 1e-4;
+            right &= first.ons[size_t(i)].tag == first.offs[size_t(i)].tag;
+        }
+        b.check(right, "a machine gets the notes of its track, and the instrument is silent");
+        p.track(track)->muted = true;
+        b.check(play(48000).first.ons.empty(), "a muted track does not play its machine");
+        p.track(track)->muted = false;
+        AudioEngine::ExportOptions opt;
+        opt.wavPath = b.dir.filePath(QStringLiteral("outside.wav"));
+        QString err;
+        MachineEvent m;
+        while (feed.pop(m)) {}
+        e.exportSong(opt, nullptr, &err);
+        int sent = 0;
+        while (feed.pop(m)) sent += m.kind == MachineEvent::On;
+        feed.listen(false);
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(sent == 0 && back.track(track)->machine == QStringLiteral("Synth") && back.track(track)->machineChannel == 3, "nor does an export, and the machine is saved");
+        p.track(track)->machine.clear();
+        b.check(level(b.play(48000), 0, 48000) > 0, "its instrument is heard again without it");
+    }
     // Sends taken before the fader
     {
         Project& p = b.fresh();

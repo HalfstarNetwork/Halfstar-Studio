@@ -1172,6 +1172,7 @@ void AudioEngine::audioCallback(float* out, int frames) {
     if (m_offline) return;      // an export began while we waited: this block would be missing from the file
     if (!m_syncedVersion) return;           // nothing is loaded yet
     const auto started = std::chrono::steady_clock::now();
+    m_machines.tell(std::chrono::duration<double>(started.time_since_epoch()).count(), m_soundAt);
     int done = 0;
     while (done < frames) {
         const int n = std::min(frames - done, MAX_BLOCK);
@@ -1418,6 +1419,12 @@ void AudioEngine::renderSub(int n, bool realtime) {
         std::fill_n(L, n, 0.f);
         std::fill_n(R, n, 0.f);
         applyBend(rt, t);
+        if (const bool outside = !t.machine.isEmpty(); outside != rt.outside) {
+            rt.outside = outside;       // the end of a note would go to the other one
+            if (rt.inst) rt.inst->allNotesOff();
+            if (rt.plugin) rt.plugin->allNotesOff();
+        }
+        if (rt.outside) return;         // its notes leave the computer, see playMachine
         if (rt.inst) {
             if (ev.empty() && rt.inst->isSilent()) return;
             rt.inst->process(L, R, n, ev, t);
@@ -1493,9 +1500,33 @@ void AudioEngine::renderSub(int n, bool realtime) {
         if (m_previewLeft <= 0) m_previewing = false;
     }
 
+    // Machines outside the computer. Not from the threads that share the tracks: one at a time writes in the feed
+    if (realtime && !m_exporting) {
+        for (int i = 0; i + 1 < slotCount; ++i)
+            if (const Track& t = m_project.tracks[size_t(i)]; !t.machine.isEmpty()) if (InstrumentRT* rt = instrumentOf(t)) playMachine(*rt, t, i + 1);
+        m_soundAt += n / double(m_sr);
+    }
+
     if (!m_exporting) renderInstrumentPreview(n);
 
     processMixer(n);
+}
+
+// The notes of this block, for the machine of the track. They leave when the rest of the block is heard
+void AudioEngine::playMachine(InstrumentRT& rt, const Track& t, int slot) {
+    const int out = m_routing.output(slot);
+    const bool heard = !m_routing.muted(slot) && (out < 0 || m_routing.open(slot, out));
+    const double begins = m_soundAt + m_routing.arrival(0) / double(m_sr) + t.delay * 0.001;
+    const int wheel = m_wheelTrack.load();
+    const bool played = wheel && (wheel == t.id || wheel == t.notesFrom);
+    // As nearly every machine: two semitones at the end of the wheel
+    const float bend = std::clamp((t.bend + (played ? m_wheelBend.load() : 0.f)) / 2.f, -1.f, 1.f), modulation = played ? m_wheelModulation.load() : 0.f;
+    if (bend != rt.machineBend) m_machines.push({ MachineEvent::Bend, t.id, 0, 0, rt.machineBend = bend, played ? MachineEvent::NOW : begins });
+    if (modulation != rt.machineModulation) m_machines.push({ MachineEvent::Modulation, t.id, 0, 0, rt.machineModulation = modulation });
+    for (const NoteEvent& e : rt.events) {
+        if (e.on && !heard) continue;
+        m_machines.push({ e.on ? MachineEvent::On : MachineEvent::Off, t.id, std::clamp(e.key, 0, 127), e.voiceTag, e.velocity, e.live ? MachineEvent::NOW : std::max(0.0, begins + e.offset / double(m_sr)) });
+    }
 }
 
 // Pitch bend of the track, plus the wheels of the keyboard that plays it
@@ -2133,6 +2164,7 @@ void AudioEngine::playReference(int n) {
 }
 
 void AudioEngine::allNotesOff() {
+    m_machines.push({ MachineEvent::Silence });
     for (auto& [id, rt] : m_instruments) {
         rt->notes.reset();
         if (rt->inst) rt->inst->allNotesOff();
