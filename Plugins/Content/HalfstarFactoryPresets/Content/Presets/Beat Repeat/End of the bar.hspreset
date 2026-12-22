@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Beat Repeat",
+    "name": "End of the bar",
+    "values": {
+        "Hold": 0,
+        "Every": 2,
+        "Lasts": 2,
+        "Earlier": 0,
+        "Chance": 1,
+        "Slice": 3,
+        "Vary": 0,
+        "Backwards": 0,
+        "Pitch": 0,
+        "Fade away": 0,
+        "Mix": 1
+    }
+}

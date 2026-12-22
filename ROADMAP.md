@@ -603,5 +603,5 @@ the clip stay as they were written.
 
 ## Chapter 4 — Broken on purpose
 
-- [ ] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
-- [ ] Vinyl: the dust, the wear and the unsteady motor of an old record
+- [x] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
+- [x] Vinyl: the dust, the wear and the unsteady motor of an old record

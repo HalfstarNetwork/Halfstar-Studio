@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Beat Repeat",
+    "name": "Falling roll",
+    "values": {
+        "Hold": 0,
+        "Every": 3,
+        "Lasts": 2,
+        "Earlier": 0,
+        "Chance": 1,
+        "Slice": 5,
+        "Vary": 0,
+        "Backwards": 0,
+        "Pitch": -1.5,
+        "Fade away": 0.2,
+        "Mix": 1
+    }
+}
