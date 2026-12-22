@@ -1505,6 +1505,11 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         a.commit(QStringLiteral("Loop section"));
     });
     if (type != ClipType::Automation) m.addAction(QStringLiteral("Bounce to an audio track"), this, [id] { bounceClip(id); });
+    if (type == ClipType::Notes) {
+        int plugin = 0;
+        { auto g = a.project().lock(); if (const Clip* c = a.project().clip(id)) if (const Track* t = a.project().track(c->track); t && t->isInstrument() && t->type == InstrumentType::Vst3) plugin = t->id; }
+        if (plugin) m.addAction(QStringLiteral("Write the notes the plugin plays"), this, [plugin, id] { writePluginNotes(plugin, id); });
+    }
     m.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, [this] { toggleMute(); });
     m.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, [this] { splitAtPlayhead(); });
     if (type != ClipType::Automation) m.addAction(QStringLiteral("Join the selected clips\tShift+J"), this, [] { ClipController::join(); })->setEnabled(App::get().selectedClips().size() > 1);

@@ -218,6 +218,7 @@ public:
     HostProcessData data;
     EventList events { 1024 };     // the default (50) loses notes
     std::vector<std::pair<int, int>> sounding;   // key, tag of the notes that were started
+    EventList played { 1024 };
     ParameterChanges inChanges, outChanges;
     ProcessContext context {};
     QString m_name;
@@ -434,6 +435,8 @@ public:
             data.inputEvents = &events;
             data.inputParameterChanges = &inChanges;
             data.outputParameterChanges = &outChanges;
+            played.clear();
+            data.outputEvents = &played;
             if (data.numInputs > 0 && data.inputs[0].numChannels >= 2) {
                 std::copy(L + done, L + done + m, data.inputs[0].channelBuffers32[0]);
                 std::copy(R + done, R + done + m, data.inputs[0].channelBuffers32[1]);
@@ -462,6 +465,13 @@ public:
                     const float* r = other.numChannels > 1 ? other.channelBuffers32[1] : l;
                     for (int i = 0; i < m; ++i) { to.left[done + i] += l[i]; to.right[done + i] += r[i]; }
                 }
+            }
+            if (m_notesTo) for (int32 i = 0; i < played.getEventCount(); ++i) {
+                Event e {};
+                if (played.getEvent(i, e) != kResultOk) continue;
+                const int at = done + std::clamp<int>(e.sampleOffset, 0, m - 1);
+                if (e.type == Event::kNoteOnEvent) m_notesTo->push_back({ at, e.noteOn.velocity > 0.f, e.noteOn.pitch, e.noteOn.velocity });
+                else if (e.type == Event::kNoteOffEvent) m_notesTo->push_back({ at, false, e.noteOff.pitch, 0.f });
             }
             for (int32 i = 0; i < outChanges.getParameterCount(); ++i) {
                 IParamValueQueue* q = outChanges.getParameterData(i);
@@ -645,6 +655,7 @@ static std::unique_ptr<PluginInstance> loadVst3(const QString& path, float sampl
     }
     if (nOut > 0) inst->component->activateBus(kAudio, kOutput, 0, true);
     if (inst->component->getBusCount(kEvent, kInput) > 0) inst->component->activateBus(kEvent, kInput, 0, true);
+    if (inst->component->getBusCount(kEvent, kOutput) > 0) inst->component->activateBus(kEvent, kOutput, 0, true);
 
     ProcessSetup setup { kRealtime, kSample32, std::min(maxBlock, 1024), double(sampleRate) };
     if (inst->processor->setupProcessing(setup) != kResultOk) {
