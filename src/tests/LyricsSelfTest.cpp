@@ -1,0 +1,192 @@
+// The Lyrics plugin: syllables and rhymes, lines that keep their time, files, undo and shared projects
+#include "LyricsSelfTest.h"
+#include "LyricsController.h"
+#include "core/App.h"
+#include "core/Arranging.h"
+#include "core/PluginManager.h"
+#include "core/ProjectDoc.h"
+
+#include <QRegularExpression>
+#include <cstdio>
+#include <set>
+
+namespace halfstar {
+
+using namespace lyrics;
+
+int runLyricsSelfTest() {
+    int failures = 0;
+    const auto check = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+    auto& a = App::get();
+    a.engine().prepareOffline();
+    auto& speech = Speech::get();
+    const auto* plugin = PluginManager::instance().find(QStringLiteral("HalfstarLyrics"));
+    check(plugin && speech.load(plugin->contentDir(QStringLiteral("Words/english.txt"))), "the dictionary of English words");
+
+    // How words sound
+    {
+        const auto count = [&](const char* line, Language l, int wanted) {
+            const int n = speech.syllables(QString::fromUtf8(line), l);
+            if (n != wanted) fprintf(stderr, "     \"%s\": %d syllables, not %d\n", line, n, wanted);
+            return n == wanted;
+        };
+        const auto rhymes = [&](const char* x, const char* y, Language l) { return speech.ending(QString::fromUtf8(x), l) == speech.ending(QString::fromUtf8(y), l); };
+        const auto en = Language::English, fr = Language::French, other = Language::Other;
+        check(count("I'm walking through the city lights tonight", en, 10) & count("Don't stop!", en, 2) & count("singin' in the rain", en, 5) & count("", en, 0) & count("... - 1, 2", en, 0), "syllables of English lines");
+        check(rhymes("in the night", "hold me tight", en) && rhymes("Above", "my love,", en) && rhymes("the city", "so pretty", en) && !rhymes("love", "move", en) && !rhymes("though", "through", en), "English rhymes, by sound and not by letters");
+        check(count("Je marche seul", fr, 3) & count("les petites filles", fr, 4) & count("L'amour est un oiseau rebelle", fr, 8) & count("Aujourd'hui maintenant", fr, 6) & count("une nation", fr, 3), "syllables of French lines");
+        check(count("Ils chantent", fr, 2) & count("le vent", fr, 2) & count("elles aiment", fr, 2) & count("un moment", fr, 3), "the silent end of French verbs");
+        check(rhymes("pour toujours", "mon amour", fr) && rhymes("il pleut", "un peu", fr) && rhymes("je chantais", "la forêt", fr) && rhymes("sur le chemin", "demain", fr) && rhymes("le vent", "longtemps", fr) && rhymes("le soleil", "les merveilles", fr) && !rhymes("la nuit", "le jour", fr) && !rhymes("la ville", "la fille", fr), "French rhymes");
+        check(count("Bésame mucho", other, 5) & count("te quiero", other, 3) && rhymes("corazón", "canción", other), "other languages, as they are written");
+        check(guessLanguage(QStringLiteral("I know that you want it all")) == en && guessLanguage(QStringLiteral("Je sais que tu m'aimes, mon amour")) == fr && guessLanguage(QStringLiteral("la vida es un carnaval, hay que vivir cantando")) == other, "the language of the words is recognized");
+    }
+    // Rhymes of a verse
+    {
+        std::vector<LyricLine> l;
+        for (const char* t : { "[Verse]", "All through the night", "I think of you", "Hold on so tight", "Say something true", "Orange", "", "Under the light" }) l.push_back({ int(l.size()) + 1, -1, QString::fromUtf8(t) });
+        const auto info = analyse(l, Language::English);
+        check(info[0].heading && info[1].rhyme == 0 && info[2].rhyme == 1 && info[3].rhyme == 0 && info[4].rhyme == 1 && info[5].rhyme < 0 && info[7].rhyme < 0, "the rhymes of a verse get letters, each verse has its own");
+    }
+    // Lines keep their time while the text is edited
+    {
+        Project p;
+        setText(p, QStringLiteral("one\ntwo\nthree\nfour"));
+        const int second = p.lyrics[1].id;
+        for (int i = 0; i < 4; ++i) p.lyrics[size_t(i)].tick = i * 100;
+        const auto ticks = [&] { QString s; for (const auto& l : p.lyrics) s += QString::number(l.tick) + QLatin1Char(' '); return s.trimmed(); };
+        setText(p, QStringLiteral("one\ntwo more\nthree\nfour"));
+        check(ticks() == QStringLiteral("0 100 200 300") && p.lyrics[1].id == second, "a line that is corrected keeps its time");
+        setText(p, QStringLiteral("one\ntwo\n\nnew\nthree\nfour"));
+        check(ticks() == QStringLiteral("0 100 -1 -1 200 300"), "new lines have none");
+        setText(p, QStringLiteral("zero\none\nthree\nfour!"));
+        check(ticks() == QStringLiteral("-1 0 200 300"), "lines added, removed and corrected at once");
+        setText(p, QString());
+        check(p.lyrics.empty() && text(p).isEmpty(), "everything can be erased");
+        setText(p, QStringLiteral("a\nb\n"));
+        check(text(p) == QStringLiteral("a\nb\n"), "the text comes back as it was written");
+        std::set<int> ids;
+        for (const auto& l : p.lyrics) ids.insert(l.id);
+        check(ids.size() == p.lyrics.size() && !ids.count(0), "each line has its own id");
+    }
+    // The song: sections, bars added and removed, saved, shared
+    {
+        Project p;
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Lead")).id;
+        const int bar = p.meter.barTicks();
+        p.addNoteClip(track, 0, 16 * bar);
+        p.markers = { { 0, QStringLiteral("Verse 1") }, { 4 * bar, QStringLiteral("Chorus") }, { 8 * bar, QStringLiteral("Verse 2") }, { 12 * bar, QStringLiteral("Chorus") } };
+        setText(p, QStringLiteral("[Couplet]\na\nb\n\n[Refrain]\nc\nd\ne\nf\n[Chorus]\ng\n[Solo]\nh"));
+        check(placeOnSections(p) == 7 && p.lyrics[1].tick == 0 && p.lyrics[2].tick == 2 * bar && p.lyrics[5].tick == 4 * bar && p.lyrics[8].tick == 7 * bar && p.lyrics[10].tick == 12 * bar && p.lyrics[12].tick < 0, "lines are placed on the sections of the same name");
+        p.lyrics[2].tick = 3 * bar;
+        check(placeOnSections(p) == 0 && p.lyrics[2].tick == 3 * bar, "parts that are timed are left alone");
+        check(lineAt(p.lyrics, 3 * bar - 1) == 1 && lineAt(p.lyrics, 3 * bar) == 2 && lineAfter(p.lyrics, 2) == 5 && lineAfter(p.lyrics, 12) == -1, "the line that is sung, and the next one");
+        arranging::insertTime(p, 3 * bar, bar);
+        check(p.lyrics[1].tick == 0 && p.lyrics[2].tick == 4 * bar && p.lyrics[5].tick == 5 * bar, "words follow the bars that are inserted");
+        arranging::removeTime(p, 3 * bar, 4 * bar);
+        check(p.lyrics[2].tick == 3 * bar && p.lyrics[5].tick == 4 * bar, "and those that are removed");
+        const size_t lines = p.lyrics.size();
+        arranging::duplicateTime(p, 4 * bar, 8 * bar);
+        check(p.lyrics.size() == lines + 6 && text(p).count(QStringLiteral("[Refrain]")) == 2 && p.lyrics[11].text == QStringLiteral("c") && p.lyrics[11].tick == 8 * bar && p.lyrics[16].tick == 16 * bar, "a chorus that is duplicated brings its words");
+        arranging::removeTime(p, 8 * bar, 12 * bar);
+        check(p.lyrics.size() == lines + 6 && p.lyrics[11].tick == -1 && p.lyrics[16].tick == 12 * bar, "the words of bars that are removed are kept, without a time");
+        Project back;
+        check(back.fromJson(p.toJson()) && back.lyrics == p.lyrics && back.nextId >= p.nextId, "lyrics are saved");
+        // Two people write two different lines
+        const QJsonObject before = p.toJson();
+        Project me, you;
+        me.fromJson(before);
+        you.fromJson(before);
+        me.lyrics[1].text = QStringLiteral("mine");
+        you.lyrics[5].text = QStringLiteral("yours");
+        you.lyrics.erase(you.lyrics.begin() + 7);
+        doc::Doc d = doc::flatten(before);
+        const doc::Changes c1 = doc::diff(d, doc::flatten(me.toJson())), c2 = doc::diff(d, doc::flatten(you.toJson()));
+        doc::apply(d, c1);
+        doc::apply(d, c2);
+        Project both;
+        check(c1.size() == 1 && both.fromJson(doc::build(d, before)) && both.lyrics.size() == p.lyrics.size() - 1 && both.lyrics[1].text == QStringLiteral("mine") && both.lyrics[5].text == QStringLiteral("yours"), "two people write at the same time");
+    }
+    // Files
+    {
+        Project p;
+        p.bpm = 120;        // a bar lasts two seconds
+        setText(p, QStringLiteral("[Verse]\nHello\nworld\n\nlast"));
+        p.lyrics[1].tick = 0;
+        p.lyrics[2].tick = TICKS_PER_BAR + PPQ;
+        p.lyrics[4].tick = 31 * TICKS_PER_BAR;
+        const QString lrc = toLrc(p), srt = toSrt(p);
+        check(lrc.contains(QStringLiteral("[00:00.00]Hello\n[00:02.50]world\n[01:02.00]last\n")) && !lrc.contains(QStringLiteral("Verse")), "LRC");
+        check(srt.startsWith(QStringLiteral("1\n00:00:00,000 --> 00:00:02,500\nHello\n\n2\n00:00:02,500 --> 00:00:10,500\nworld\n\n3\n00:01:02,000 -->")), "subtitles");
+        Project q;
+        q.bpm = 120;
+        check(fromLrc(q, lrc) && q.lyrics.size() == 3 && q.lyrics[1].text == QStringLiteral("world") && q.lyrics[1].tick == p.lyrics[2].tick && q.lyrics[2].tick == p.lyrics[4].tick, "LRC files are read back");
+        check(fromLrc(q, QStringLiteral("[ar:Me]\n[00:10.00][00:04.0]Again\r\n[00:06]<00:06.10>word <00:06.50>by word\n")) && q.lyrics.size() == 3 && q.lyrics[0].text == QStringLiteral("Again") && q.lyrics[0].tick == 2 * TICKS_PER_BAR && q.lyrics[1].text == QStringLiteral("word by word"), "lines that come back, words that are timed one by one");
+        check(!fromLrc(q, QStringLiteral("[Chorus]\nNo time here")) && q.lyrics.size() == 3, "a text without times is not an LRC file");
+        p.tempos = { { 2 * TICKS_PER_BAR, 60, false } };
+        p.lyrics[4].tick = 3 * TICKS_PER_BAR;
+        check(toLrc(p).contains(QStringLiteral("[00:08.00]last")), "times follow the changes of tempo");
+        Project none;
+        setText(none, QStringLiteral("words"));
+        check(toLrc(none).isEmpty() && toSrt(none).isEmpty(), "nothing to write without times");
+    }
+    // The tab: typing, undo, timing by hand while the song plays
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        a.engine().prepareOffline();
+        LyricsController c;
+        int replaced = 0;
+        QObject::connect(&c, &LyricsController::textReplaced, [&] { ++replaced; });
+        const int steps = int(a.history().size());
+        c.edit(QStringLiteral("o"));
+        const int first = int(a.history().size());
+        for (const char* t : { "on", "one", "one ", "one" }) c.edit(QString::fromLatin1(t));
+        check(a.isModified() && first == steps + 1 && int(a.history().size()) == first && replaced == 0, "typing does not fill the history");
+        c.edit(QStringLiteral("one\ntwo"));
+        c.edit(QStringLiteral("one\ntwo\nthree"));
+        check(int(a.history().size()) == first + 2 && c.rowCount() == 3, "each line is one step of it");
+        c.finish();
+        check(int(a.history().size()) == first + 2, "and nothing more");
+        c.edit(QStringLiteral("one\ntwo\nthree\nfour"));
+        c.edit(QStringLiteral("one\ntwo\nthree\nfour!"));
+        a.undo();
+        check(c.text().endsWith(QStringLiteral("four")), "undo of a line that is still being typed");
+        a.undo();
+        check(c.text() == QStringLiteral("one\ntwo\nthree") && replaced == 2 && c.rowCount() == 3, "undo takes back what was just typed, and nothing else");
+        a.redo();
+        check(c.text().endsWith(QStringLiteral("four")) && c.rowCount() == 4, "redo");
+
+        std::vector<float> buf(2 * 480);
+        const auto play = [&](int blocks) { for (int i = 0; i < blocks; ++i) a.engine().audioCallback(buf.data(), 480); };
+        { auto g = a.project().lock(); a.project().looping = true; }
+        c.startTiming(-1);
+        check(c.timing() && c.next() == 0 && a.engine().isPlaying() && !a.project().looping, "timing begins with the first line, on the whole song");
+        play(100); c.tap();
+        play(100); c.tap();
+        const int second = a.project().lyrics[1].tick;
+        play(50); c.tap();
+        c.back();
+        check(c.next() == 2 && a.project().lyrics[2].tick < 0 && a.project().lyrics[1].tick == second && second > a.project().lyrics[0].tick && a.project().lyrics[0].tick > 0, "one step back");
+        play(200); c.tap();
+        play(50); c.tap();
+        check(!c.timing() && c.timed() == 4 && a.project().looping, "it ends with the last line, and looping comes back");
+        a.engine().stop();
+        a.undo();
+        check(c.timed() == 0 && c.rowCount() == 4, "timing is one step of the history");
+        a.redo();
+        c.goTo(1);
+        check(std::abs(a.engine().positionTicks() - second) < 1 && c.current() == 1, "a click on a line goes there");
+        c.nudge(1, 1);
+        check(a.project().lyrics[1].tick == second + TICKS_PER_STEP, "the wheel moves a line");
+        c.clearTime(1, true);
+        check(c.timed() == 1, "times are forgotten from a line");
+        c.edit(QStringLiteral("not kept"));
+        a.newProject(QStringLiteral("halfstar.basic"));
+        c.finish();
+        check(c.empty() && c.text().isEmpty() && !a.isModified(), "another project has its own words");
+    }
+    fprintf(stderr, failures ? "%d failure(s)\n" : "Lyrics: everything is fine\n", failures);
+    App::destroy();
+    return failures;
+}
+
+} // namespace halfstar

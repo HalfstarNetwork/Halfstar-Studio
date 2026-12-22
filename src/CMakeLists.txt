@@ -25,6 +25,7 @@ set(HALFSTAR_SOURCES
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
+    tests/LyricsSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
