@@ -335,18 +335,17 @@ void PianoRollView::shiftNotes(std::vector<Note>& list, const std::vector<Note>&
 }
 
 void PianoRollView::preview(int key, bool on) {
-    auto& a = App::get();
-    if (a.engine().isPlaying()) return;
-    if (!on) {
-        if (m_previewKey >= 0) a.engine().liveNote(currentTrack(), m_previewKey, 0, false);
+    auto& e = App::get().engine();
+    // What began ends, on its own track: the song may play and another track be selected by now
+    if (m_previewKey >= 0 && (!on || m_previewKey != key)) {
+        e.liveNote(m_previewTrack, m_previewKey, 0, false);
         m_previewKey = -1;
-        return;
     }
-    if (m_previewKey == key) return;
+    if (!on || m_previewKey == key || e.isPlaying()) return;
     if (!QSettings().value("pianoroll/audition", true).toBool()) return;
-    if (m_previewKey >= 0) a.engine().liveNote(currentTrack(), m_previewKey, 0, false);
-    a.engine().liveNote(currentTrack(), key, 0.8f, true);
+    m_previewTrack = currentTrack();
     m_previewKey = key;
+    e.liveNote(m_previewTrack, key, 0.8f, true);
 }
 
 void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
