@@ -28,6 +28,7 @@
 #include "core/Takes.h"
 #include "core/Gestures.h"
 #include "core/NoteRecorder.h"
+#include "core/Playing.h"
 #include "quick/StepGraph.h"
 #include "quick/TakesItem.h"
 #include "quick/Studio.h"
@@ -1394,6 +1395,59 @@ int runEditorSelfTest() {
         e.setRecordArmed(false, 0);
         e.setClick(usual);
         NoteRecorder::setTiming(usualTiming);
+    }
+    // Playing by hand
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        auto& hand = Playing::instance();
+        const bool wasIn = hand.inScale();
+        const int wasTouch = hand.touch();
+        int synth, pads;
+        {
+            auto g = p.lock();
+            p.scale = ScaleType::Major;
+            p.scaleRoot = 0;
+            synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Hand")).id;
+            pads = p.addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Hits")).id;
+        }
+        a.notifyChanged(true);
+        a.selectTrack(synth);
+        hand.setInScale(true);
+        const bool moved = hand.key(60) == 60 && hand.key(61) == 60 && hand.key(66) == 65 && hand.key(127) == 127 && hand.key(1) == 0;
+        a.selectTrack(pads);
+        const bool drums = hand.key(61) == 61;
+        a.selectTrack(synth);
+        { auto g = p.lock(); p.scale = ScaleType::None; }
+        emit a.projectChanged();
+        const bool none = hand.key(61) == 61;
+        hand.setInScale(false);
+        check(moved && drums && none, "only notes of the scale, except for drums");
+        hand.setTouch(Playing::Light);
+        const float light = hand.velocity(0.3f);
+        hand.setTouch(Playing::Heavy);
+        const float heavy = hand.velocity(0.3f);
+        hand.setTouch(Playing::Always);
+        check(light > 0.4f && heavy < 0.2f && hand.velocity(0.1f) == hand.velocity(0.9f), "light, heavy, or always the same");
+        hand.setTouch(wasTouch);
+        hand.setInScale(wasIn);
+        // Letters: from an octave to the next, and a key that is down ends the note that it began
+        Studio studio;
+        a.engine().takePlayed(true);
+        studio.shiftKeys(1);
+        const bool up = studio.keyOctave() == 1;
+        for (int i = 0; i < 5; ++i) studio.shiftKeys(1);
+        const bool stops = studio.keyOctave() == 3;
+        studio.shiftKeys(-3);
+        const int before = int(a.engine().capturedNotes(synth).size());
+        studio.pianoKey(Qt::Key_Z, 0x2C, true, false);
+        studio.shiftKeys(1);
+        studio.pianoKey(Qt::Key_Z, 0x2C, false, false);
+        studio.pianoKey(Qt::Key_Z, 0x2C, true, false);
+        studio.pianoKey(Qt::Key_Z, 0x2C, false, false);
+        studio.shiftKeys(-1);
+        const auto notes = a.engine().capturedNotes(synth);
+        check(up && stops && int(notes.size()) == before + 2 && notes.back().key == notes[notes.size() - 2].key + 12, "the letters play an octave higher or lower");
     }
     // Without a mouse, and without a screen
     {

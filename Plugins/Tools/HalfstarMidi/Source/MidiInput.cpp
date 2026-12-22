@@ -2,6 +2,7 @@
 #include "core/App.h"
 #include "core/Gestures.h"
 #include "core/MidiLinks.h"
+#include "core/Playing.h"
 
 #include <QMetaObject>
 #include <QSettings>
@@ -23,6 +24,7 @@ MidiInput::MidiInput() {
     }
     m_record = QSettings().value("midi/record", false).toBool();
     App::get().engine().setNotesRecorded(m_record);
+    Playing::instance();        // made on the main thread
     connect(&m_look, &QTimer::timeout, this, &MidiInput::look);
     m_look.start(1000);
 }
@@ -67,8 +69,7 @@ void MidiInput::close() {
 }
 
 void MidiInput::letGo() {
-    for (const Held& h : m_held) release(h);
-    m_held.clear();
+    for (const Held& h : std::exchange(m_held, {})) release(h);
     m_pedal = false;
 }
 
@@ -173,9 +174,12 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
             release(before);
         }
         const int track = a.selectedTrack();
-        a.engine().liveNote(track, d1, d2 / 127.f, true, true);
-        m_held.push_back({ d1, track, true });
-        QMetaObject::invokeMethod(this, [this, track, key = int(d1), velocity = d2 / 127.f] { emit activity(); emit App::get().notePlayed(track, key, velocity); }, Qt::QueuedConnection);
+        const auto& hand = Playing::instance();
+        const int note = hand.key(d1);
+        const float strength = hand.velocity(d2 / 127.f);
+        a.engine().liveNote(track, note, strength, true, true);
+        m_held.push_back({ d1, note, track, true });
+        QMetaObject::invokeMethod(this, [this, track, key = note, velocity = strength] { emit activity(); emit App::get().notePlayed(track, key, velocity); }, Qt::QueuedConnection);
         return;
     }
     if (it == m_held.end()) return;
@@ -195,6 +199,9 @@ void MidiInput::press(int channel, int value) {
     QMetaObject::invokeMethod(&App::get(), [channel, value] { MidiInput::instance().pressure(channel, value); }, Qt::QueuedConnection);
 }
 
-void MidiInput::release(const Held& h) { App::get().engine().liveNote(h.track, h.key, 0.f, false); }
+void MidiInput::release(const Held& h) {
+    // Two keys can play the same note, when it is moved to the scale: it goes on until both are up
+    if (std::none_of(m_held.begin(), m_held.end(), [&](const Held& o) { return o.note == h.note && o.track == h.track; })) App::get().engine().liveNote(h.track, h.note, 0.f, false);
+}
 
 } // namespace halfstar

@@ -1,4 +1,5 @@
 #include "Studio.h"
+#include "core/Playing.h"
 #include "core/ClipEditing.h"
 #include "vst/PluginGuard.h"
 #include "core/Gestures.h"
@@ -83,6 +84,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a.engine(), &AudioEngine::transportChanged, this, &Studio::transportChanged);
     connect(&a.engine(), &AudioEngine::transportChanged, this, [this] { m_notes.follow(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] { m_notes.follow(); });
+    connect(&Playing::instance(), &Playing::changed, this, &Studio::transportChanged);
     // Another track is chosen before Play: it is the one to record
     connect(&a, &App::trackSelected, this, [this](int id) {
         auto& e = App::get().engine();
@@ -400,14 +402,14 @@ void Studio::capture() {
         setStatus(QStringLiteral("Nothing to capture: play something on the selected instrument first (computer keyboard, piano keys or MIDI)."));
         return;
     }
+    const auto timing = NoteRecorder::timing();
     int clipId = 0, bar = 0;
     {
         auto g = a.project().lock();
         Project& p = a.project();
         int end = 0;
         for (Note& n : notes) {
-            // light quantize: starts on the sixteenth grid, lengths as played
-            n.start = int(std::lround(double(n.start) / TICKS_PER_STEP)) * TICKS_PER_STEP;
+            n.start = std::max(0, timing.start(n.start));       // tidied up as a recording is, lengths as played
             end = std::max(end, n.start + TICKS_PER_STEP);
         }
         const int length = p.meter.roundUp(end);
@@ -838,8 +840,10 @@ bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRe
     if (!pressed) {
         // the note it started, whatever track is selected now
         if (const auto held = m_heldKeys.constFind(semi); held != m_heldKeys.constEnd()) {
-            a.engine().liveNote(held->first, held->second, 0.f, false);
+            const auto note = *held;
             m_heldKeys.erase(held);
+            // Two letters can play the same note of the scale: it goes on until both are up
+            if (std::none_of(m_heldKeys.cbegin(), m_heldKeys.cend(), [&](const auto& other) { return other == note; })) a.engine().liveNote(note.first, note.second, 0.f, false);
         }
         return true;
     }
@@ -847,10 +851,31 @@ bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRe
     const int track = a.selectedTrack();
     int base;
     { auto g = a.project().lock(); base = (defaultKey(track) / 12) * 12; }
-    const int note = std::clamp(base + semi, 0, 127);
+    const auto& hand = Playing::instance();
+    const int note = hand.key(std::clamp(base + 12 * hand.octave() + semi, 0, 127));
     m_heldKeys.insert(semi, { track, note });
     a.engine().liveNote(track, note, 0.85f, true, true);
     return true;
+}
+
+int Studio::keyOctave() const { return Playing::instance().octave(); }
+bool Studio::playInScale() const { return Playing::instance().inScale(); }
+
+void Studio::shiftKeys(int octaves) {
+    auto& hand = Playing::instance();
+    hand.setOctave(hand.octave() + octaves);
+    const int o = hand.octave();
+    setStatus(o == 0 ? QStringLiteral("The letters of your keyboard play the usual octave.")
+                     : QStringLiteral("The letters of your keyboard play %1 octave%2 %3.").arg(std::abs(o)).arg(std::abs(o) == 1 ? "" : "s", o > 0 ? QStringLiteral("higher") : QStringLiteral("lower")));
+}
+
+void Studio::setPlayInScale(bool on) {
+    Playing::instance().setInScale(on);
+    QString scale;
+    { auto& p = App::get().project(); auto g = p.lock(); if (p.scale != ScaleType::None) scale = scaleName(p.scale); }
+    setStatus(!on ? QStringLiteral("Every key plays its own note.")
+              : scale.isEmpty() ? QStringLiteral("The song has no scale yet: choose one in the Piano roll, and no key will play a wrong note.")
+                                : QStringLiteral("What you play stays in the scale of the song: a wrong note goes to the closest one."));
 }
 
 void Studio::leaveEditor() {

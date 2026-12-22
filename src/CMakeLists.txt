@@ -91,6 +91,7 @@ set(HALFSTAR_SOURCES
     core/Warp.cpp
     core/Beats.cpp
     core/NoteRecorder.cpp
+    core/Playing.cpp
     core/Takes.cpp
     core/SongTags.cpp
     audio/Sample.cpp

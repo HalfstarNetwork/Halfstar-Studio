@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Playing by hand: the letters of the keyboard an octave higher or lower (Alt+Page up, Alt+Page down), only the notes of the scale, and the touch of a MIDI keyboard, for soft or heavy hands
 - Record writes what you play on the selected instrument, with a MIDI keyboard, the computer keyboard, the pads or the keys on the screen. Right-click it for the timing of the notes: sixteenths, triplets, halfway to keep your feel, or as you play them
 - Build a song *Like a song…*: choose a finished song that you like; its intro, verses, choruses and bridge are heard, and yours takes the same form, to be corrected before it is written
 - Several tracks at once: Ctrl+click or Shift+click their names, in the Mixer, the Arrangement or the Sequencer. Their faders, pans, mutes and solos then move together, and they are moved, grouped, coloured, frozen, copied and deleted together
@@ -200,6 +201,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Capture always moved the notes to sixteenths: it follows the timing chosen for recording
 - Notes played on a MIDI keyboard were only recorded when a box was ticked in the settings, always on sixteenths, late by the delay of the sound card, and lost when the song was stopped before the key went up. Each pass over a loop is now one step for Undo
 - Nothing was selected after the selected track was deleted
 - The metronome no longer goes through the effects of the master, nor counts in the loudness of the song

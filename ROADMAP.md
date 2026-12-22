@@ -435,6 +435,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 28 — Playing by hand
+
+- [x] The letters an octave higher or lower; only the notes of the scale; the touch of a MIDI keyboard
+- [x] Capture follows the timing chosen for recording
+
 ## Chapter 27 — What you play is written
 
 - [x] Record on an instrument, whatever it is played with; each pass over a loop is a step of its own for Undo
