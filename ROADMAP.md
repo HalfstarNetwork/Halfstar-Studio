@@ -121,6 +121,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] One row per pad in the Sequencer; the Piano roll names the keys after their sounds
 - [x] Grooves fill the pads of the selected track
 
+## Chapter 7 — Finding the right sound
+
+- [x] The Browser plays loops at the tempo and in the key of the project, on the beats of the song
+- [x] Filters: loops, single sounds, in the key of the project
+- [x] Find the sounds that sound like another one
+- [x] As many folders as wanted; their sounds are listened to once, in the background
+- [x] Stretched loops keep their hits on the beat, to the millisecond
+
 ## Later
 
 - [x] Granular instrument (`feat/sound-engines`)
@@ -325,3 +333,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The chords of the song over the words, found in what its tracks play, at the syllable where they change
 - [x] Print the words (PDF), with or without their chords; a capo for guitarists
 - [x] ChordPro files, for the applications of musicians
+
+# Halfstar account — the `feat/halfstar-account` branch
+
+- [x] Sign in to Halfstar in the browser, from the title bar or the welcome screen (core, optional)
+- [x] The name and the picture of the account; kept without internet, forgotten when signing out
+- [x] Checked in `--selftest-online`, with a stand-in for the site
+- [ ] What the account is for, later: to be decided

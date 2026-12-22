@@ -12,6 +12,7 @@ Rectangle {
     property alias minimizeButton: minBtn
     property alias maximizeButton: maxBtn
     property alias closeButton: closeBtn
+    property alias accountMenu: accountMenu
     property list<Item> interactive
     // Panels known to the window (for the Window menu)
     property var workspace
@@ -24,7 +25,7 @@ Rectangle {
 
     // In a narrow window, what can be found elsewhere leaves first: the buttons of the window always stay.
     // spare: what is left once the essential has its place (an item that is hidden keeps its implicitWidth)
-    readonly property real spare: width - (logo.implicitWidth + menus.implicitWidth + 108 + 3 * 40 + 118 + bpmField.implicitWidth + 46 + 2 * 36 + minBtn.implicitWidth * 3 + 95 + (microphone ? 124 : 0))
+    readonly property real spare: width - (logo.implicitWidth + menus.implicitWidth + 108 + 3 * 40 + 118 + bpmField.implicitWidth + 46 + 3 * 36 + minBtn.implicitWidth * 3 + 95 + (microphone ? 124 : 0))
     readonly property bool microphone: Studio.recordArmed && Studio.hasInput      // its level, and hearing it
     readonly property bool showPosition: spare >= 0
     readonly property bool showProject: spare >= -118
@@ -197,6 +198,13 @@ Rectangle {
 
         HIconButton { visible: bar.showSearch; iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
         HIconButton { iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
+        HIconButton {
+            id: account
+            tip: accountMenu.visible ? "" : Account.connected ? Account.name + "\nYour Halfstar account" : "Halfstar account\nSign in to see your name and your picture here. Optional"
+            contentItem: Item { AccountPicture { anchors.centerIn: parent; size: 22 } }
+            onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
+            AccountMenu { id: accountMenu; x: account.width - width; y: account.height + 6 }
+        }
         Item { width: 6 }
 
         // Window buttons

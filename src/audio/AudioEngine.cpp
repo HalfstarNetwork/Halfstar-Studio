@@ -50,7 +50,11 @@ AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m
     poll->start(30);
 }
 
-AudioEngine::~AudioEngine() { shutdown(); }
+AudioEngine::~AudioEngine() {
+    shutdown();
+    m_previewJobs.clear();
+    m_previewJobs.waitForDone();
+}
 
 static QStringList deviceNames(bool capture) {
     QStringList list;
@@ -369,20 +373,41 @@ void AudioEngine::allLiveNotesOff() {
     }
 }
 
-void AudioEngine::previewSample(const QString& path) {
-    SamplePtr s = SampleCache::instance().get(path);
+void AudioEngine::previewSample(const QString& path, double ratio, float semitones, bool inTime) {
+    stopPreview();
+    if (std::abs(ratio - 1.0) < 1e-4 && std::abs(semitones) < 1e-3) { startPreview(SampleCache::instance().get(path), inTime); return; }
+    const unsigned asked = m_previewAsked;
+    m_previewJobs.setMaxThreadCount(1);
+    m_previewJobs.clear();      // the sounds that were passed over
+    m_previewJobs.start([=, this] {
+        if (asked != m_previewAsked) return;
+        const SamplePtr s = SampleCache::instance().stretched(path, ratio, semitones);
+        QMetaObject::invokeMethod(this, [=, this] { if (asked == m_previewAsked) startPreview(s, inTime); }, Qt::QueuedConnection);
+    });
+}
+
+void AudioEngine::startPreview(const SamplePtr& s, bool inTime) {
     std::unique_ptr<InstrumentPreview> old;
-    auto g = m_project.lock();
-    old = std::move(m_instrumentPreview);
-    m_preview = s;
-    m_previewPos = 0;
-    g.unlock();
+    SamplePtr last = s;
+    {
+        auto g = m_project.lock();
+        old = std::move(m_instrumentPreview);
+        std::swap(m_preview, last);
+        m_previewPos = m_previewDone = 0;
+        m_previewLeft = s ? s->frames() : 0;
+        m_previewInTime = inTime;
+        m_previewing = m_previewLeft > 0;
+    }
+    last.reset();
+    SampleCache::instance().trim();
 }
 
 void AudioEngine::stopPreview() {
+    ++m_previewAsked;       // one that is being prepared does not start
     std::unique_ptr<InstrumentPreview> old; // destroyed after the lock is released
     auto g = m_project.lock();
-    m_preview.reset();
+    m_previewLeft = 0;
+    m_previewing = false;
     old = std::move(m_instrumentPreview);
     g.unlock();
 }
@@ -395,7 +420,9 @@ void AudioEngine::previewInstrument(InstrumentType type, const std::vector<float
     next->key = key;
     warmUp(*next->plugin, params, instrumentParams(type));
     auto g = m_project.lock();
-    m_preview.reset();
+    ++m_previewAsked;
+    m_previewLeft = 0;
+    m_previewing = false;
     std::swap(m_instrumentPreview, next);
     g.unlock(); // the previous one is destroyed here, outside the lock
 }
@@ -419,7 +446,7 @@ void AudioEngine::renderInstrumentPreview(int n) {
     float l[SUB_BLOCK] = {}, r[SUB_BLOCK] = {};
     // the transport counts as running, so beat-synced movement is heard
     p.plugin->process(l, r, n, ev, TransportInfo { m_project.bpm, p.samples / double(m_sr) * m_project.bpm / 60.0, true });
-    for (int i = 0; i < n; ++i) { m_bus[0][0][size_t(i)] += l[i] * 0.8f; m_bus[0][1][size_t(i)] += r[i] * 0.8f; }
+    for (int i = 0; i < n; ++i) { m_bus[0][0][size_t(i)] += l[i] * m_previewVolume; m_bus[0][1][size_t(i)] += r[i] * m_previewVolume; }
     p.samples += n;
 }
 
@@ -996,17 +1023,27 @@ void AudioEngine::renderSub(int n, bool realtime) {
         }
     }
     if (countIn && (m_countIn -= n) <= 0) { m_countIn = 0; m_recording = true; }
-    if (m_preview) {
+    if (m_previewLeft > 0 && !m_exporting) {
         const Sample& s = *m_preview;
+        const int frames = s.frames(), fade = std::min(frames / 2, int(m_sr * 0.004f));
+        if (m_previewInTime && running) {
+            // where the loop would be had it played since the start of the song
+            const double at = std::fmod((t0 - m_routing.arrival(0) * tps) / tps, double(frames));
+            m_previewPos = std::clamp(int(at < 0 ? at + frames : at), 0, frames - 1);
+        }
+        m_previewInTime = false;
+        const float volume = m_previewVolume;
         float* dl = m_bus[0][0].data();
         float* dr = m_bus[0][1].data();
-        for (int i = 0; i < n; ++i) {
-            const int idx = int(m_previewPos);
-            if (idx >= s.frames()) { m_preview.reset(); break; }
-            dl[i] += s.left[size_t(idx)] * 0.8f;
-            dr[i] += s.right[size_t(idx)] * 0.8f;
-            m_previewPos += 1;
+        for (int i = 0; i < n && m_previewLeft > 0; ++i, --m_previewLeft, ++m_previewDone) {
+            // taken in the middle, it starts and ends without a click
+            const float in = m_previewPos == m_previewDone ? 1.f : std::min(1.f, float(m_previewDone) / float(fade));
+            const float g = volume * std::min(in, std::min(1.f, float(m_previewLeft) / float(std::max(1, fade))));
+            dl[i] += s.left[size_t(m_previewPos)] * g;
+            dr[i] += s.right[size_t(m_previewPos)] * g;
+            if (++m_previewPos >= frames) m_previewPos = 0;
         }
+        if (m_previewLeft <= 0) m_previewing = false;
     }
 
     if (!m_exporting) renderInstrumentPreview(n);

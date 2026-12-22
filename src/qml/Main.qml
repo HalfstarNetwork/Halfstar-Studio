@@ -118,7 +118,7 @@ T.ApplicationWindow {
         function onDialogRequested(name) {
             if (name === "projectInfo") { projectInfoDialog.edit(""); return }
             const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
-                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds, "history": historyDialog }[name]
+                        "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds, "history": historyDialog, "account": titleBar.accountMenu }[name]
             if (d) d.open()
         }
     }
