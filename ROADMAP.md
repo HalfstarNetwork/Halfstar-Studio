@@ -71,7 +71,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [ ] Bounce a track or a clip to a new audio track
 
-- [ ] FLAC export
+- [ ] FLAC export (taken by `feat/modulation`)
 - [ ] Time signatures other than 4/4, tempo changes
 - [x] Track groups that fold (`feat/modulation`)
 
