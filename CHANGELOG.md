@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- Layers: several instruments on the notes of one track (*Layer*, in the instrument tab, or right-click a track › *Layers*). The notes are written once; each layer is a track with its own mix, effects and note effects, and can take its own copy of the notes
 - Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
 - Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 - Punch in and out (right-click the Record button › *Record only the loop section*): the song starts one, two or four bars before, only the loop section is recorded, in place of what the track had there, and everything stops by itself. What was sung before and after stays under the edges of the clip
@@ -44,6 +45,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement. Right-click a clip or a scene to launch it with a pad of a MIDI controller
 - The whole song is exported as MIDI, and MIDI songs bring their time signature and changes of tempo
 - SoundFont instrument: plays .sf2, .sf3 and .sfz files. Drop one on a track or find it in the Browser, choose the instrument in its list; key and velocity zones, loops, envelopes, filters, sounds that take turns, articulations
+- Sample this instrument (menu of a track): any synth or plugin becomes a light SFZ instrument on a new track, with its strengths, loops and releases
+- SoundFont › From recordings…: notes recorded one by one become an instrument; their pitch is heard, and they are spread on the keyboard. Drums get one key each
 - Score: staccato, accents and tenuto, that are heard too; names of the chords in the key, sections of the song, slides; names of the notes in their heads (C D E or Do Ré Mi) to learn to read
 - Score: compressed MusicXML files (.mxl) are read; articulations, chords and sections are written to MusicXML
 - Reference song (Mixer › Master): switch between your mix and a finished song, as loud as it, with its tone drawn over the spectrum of the mix. It is never exported, shared nor copied into the project

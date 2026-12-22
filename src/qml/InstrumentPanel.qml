@@ -74,6 +74,7 @@ Rectangle {
             }
             HIconButton { visible: presets.visible; iconName: "right"; tip: "Next preset"; enabled: inst.bankPreset + 1 < inst.bankPresets.length; onClicked: inst.bankPreset = inst.bankPreset + 1 }
             HButton { visible: inst.type === "soundfont"; primary: inst.bankPresets.length === 0; text: "Load a file…"; tip: "Load a SoundFont\nPlays the instruments of an .sf2, .sf3 or .sfz file"; onClicked: inst.loadBankDialog() }
+            HButton { visible: inst.type === "soundfont"; text: "From recordings…"; tip: "Make an instrument from recordings\nChoose sounds that each play one note: it is heard, and they are spread on the keyboard. Drums get one key each"; onClicked: inst.makeBank() }
             HButton { visible: inst.type === "vst3"; primary: true; text: "Open " + inst.pluginName + " editor"; onClicked: inst.openPluginEditor() }
         }
 

@@ -62,7 +62,8 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     const QString fader = QStringLiteral("tr/%1/").arg(id);
     for (const auto& v : json["clips"].toArray()) {
         QJsonObject c = v.toObject();
-        if (c["track"].toInt() != id) continue;
+        const bool layered = t->notesFrom && c["track"].toInt() == t->notesFrom && c.contains("pattern");
+        if (c["track"].toInt() != id && !layered) continue;
         const QString param = c["param"].toString();
         if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) continue;
         for (const char* k : { "name", "color" }) c.remove(QLatin1String(k));

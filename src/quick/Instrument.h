@@ -52,6 +52,7 @@ public:
     Q_INVOKABLE void giveSound(const QString& pathOrUrl);    // "": none
     Q_INVOKABLE void loadBankDialog();
     Q_INVOKABLE void loadBank(const QString& pathOrUrl);
+    Q_INVOKABLE void makeBank();            // from recordings of notes
     Q_INVOKABLE void slicesToLoop();
     Q_INVOKABLE void openPluginEditor();
     // Sampler: a new file replaces the sound, the original is kept. "crop" (from Start to End),
