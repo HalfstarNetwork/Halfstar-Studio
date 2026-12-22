@@ -65,6 +65,7 @@ private:
     void paintEq(QPainter& p);
     void paintCurve(QPainter& p, const QRectF& r);
     void paintDecay(QPainter& p);
+    void paintTuner(QPainter& p);
     void paintReduction(QPainter& p, const QRectF& r);
     void paintPoint(QPainter& p, int band, const QColor& c);
     QRectF curveArea() const;
@@ -88,6 +89,7 @@ private:
     const std::vector<ParamInfo>* m_infos = nullptr;
     std::vector<float> m_values;
     QString m_file;                         // the sound it was given
+    float m_key = 0;                        // tuner: the note that is heard, 0 when there is none
     bool m_on = true;
     int m_band = -1, m_hover = -1, m_drag = -1;
     QPointF m_grab;                         // from the mouse to the point

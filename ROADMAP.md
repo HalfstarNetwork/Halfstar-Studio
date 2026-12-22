@@ -73,6 +73,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Bounce a track or a clip to a new audio track
 - [x] Time signatures other than 4/4
 
+## Chapter 10 — Big songs
+
+- [x] The tracks are shared between the cores of the processor, the sound stays the same
+
 ## Later
 
 - [x] FLAC export (`feat/modulation`)
@@ -197,10 +201,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Denoise: the hiss, the fan and the hum of a room go away, the voice stays
 - [x] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
 
-## Chapter 11 — In tune, and only when needed (taken by `feat/mixing-tools`)
+## Chapter 11 — In tune, and only when needed
 
-- [ ] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
-- [ ] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
+- [x] Tuner: the note and how far it is, for a guitar, a bass, an 808 or a voice
+- [x] Dynamic EQ: bands that only move when their frequencies get loud, or when another track plays
 
 ## Later
 
@@ -222,6 +226,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] An instrument that plays a sound as a cloud of grains: position, size, density, spray, pitch
 - [x] Any instrument plugin can be given a sound
+
+## Chapter 4 — Drums made from scratch (`feat/sound-tools`)
+
+- [~] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
+- [ ] Presets by style; the drum is drawn above its knobs
+- [ ] An open hi-hat stops when it is hit again; a kick is played in key
 
 # Movement and control — the `feat/modulation` branch
 

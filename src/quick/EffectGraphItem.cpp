@@ -39,6 +39,7 @@ QString EffectGraphItem::kindOf(int type) {
     case EffectGraph::Kind::Filter: return QStringLiteral("filter");
     case EffectGraph::Kind::Bands: return QStringLiteral("bands");
     case EffectGraph::Kind::Decay: return QStringLiteral("decay");
+    case EffectGraph::Kind::Tuner: return QStringLiteral("tuner");
     default: return {};
     }
 }
@@ -105,6 +106,11 @@ void EffectGraphItem::tick() {
     if (!isVisible() || !m_graph || m_graph->kind == EffectGraph::Kind::None) return;
     refresh();      // automation, knobs
     if (m_graph->kind == EffectGraph::Kind::Decay) return;
+    if (m_graph->kind == EffectGraph::Kind::Tuner) {
+        const float key = m_on ? App::get().engine().effectReduction(ids()[1]) / 0.375f : 0.f;
+        if (key != m_key) { m_key = key; update(); }
+        return;
+    }
     if (overSpectrum()) {
         if (++m_frame & 1) return;
         if (m_spectrum.update(ids()[0])) update();
@@ -422,7 +428,11 @@ void EffectGraphItem::hoverMoveEvent(QHoverEvent* e) {
     else setCursor(across >= 0 ? Qt::SizeHorCursor : Qt::SizeVerCursor);
     QString hint;
     QRectF part = QRectF(0, 0, width(), height());
-    if (m_graph->kind == EffectGraph::Kind::Eq) {
+    if (m_graph->kind == EffectGraph::Kind::Tuner) {
+        hint = QStringLiteral("Tuner\nPlay one note. Too low: the mark is on the left. Too high: on the right. It turns green when the note is right");
+    } else if (m_graph->kind == EffectGraph::Kind::Eq && m_graph->moves && at < 0) {
+        hint = QStringLiteral("Dynamic EQ\nHow far each band goes when its frequencies are louder than its threshold. The rest of the time the sound is not changed");
+    } else if (m_graph->kind == EffectGraph::Kind::Eq) {
         if (at >= 0) hint = m_graph->bands[size_t(at)].q >= 0 ? QStringLiteral("EQ band\nDrag it: left or right for the frequency, up or down for the volume. Wheel: wider or narrower. Double-click: flat. Right-click: more")
                                                                  : QStringLiteral("EQ band\nDrag it: left or right for the frequency, up or down for the volume. Double-click: flat. Right-click: automation, LFO, macros, MIDI");
         else hint = canAdd() ? QStringLiteral("Equalizer\nLow notes on the left, high ones on the right. Up makes them louder, down quieter. Double-click to add a band")
@@ -472,6 +482,7 @@ void EffectGraphItem::paint(QPainter* pp) {
     }
     case EffectGraph::Kind::Reduction: paintReduction(p, QRectF(0, 0, width(), height())); break;
     case EffectGraph::Kind::Decay: paintDecay(p); break;
+    case EffectGraph::Kind::Tuner: paintTuner(p); break;
     default: break;
     }
 }
@@ -635,6 +646,34 @@ void EffectGraphItem::paintCurve(QPainter& p, const QRectF& r) {
     p.restore();
     paintPoint(p, Ratio, color);
     paintPoint(p, Threshold, color);
+}
+
+void EffectGraphItem::paintTuner(QPainter& p) {
+    const auto& t = Theme::c();
+    const bool heard = m_key > 0;
+    const int key = int(std::lround(m_key));
+    const double cents = heard ? 100.0 * double(m_key - float(key)) : 0, middle = width() / 2, wide = width() / 2 - 24, y = height() - 30;
+    const bool right = heard && std::abs(cents) < 3;
+    const QColor good(0x3f, 0xb9, 0x6b), color = !heard ? t.textDim : right ? good : t.accent;
+    for (int c = -50; c <= 50; c += 10) {
+        const double x = middle + wide * c / 50.0, h = c == 0 ? 20 : c % 50 == 0 ? 14 : 8;
+        crisp::fill(p, QRectF(x - (c == 0 ? 1 : 0.5), y - h / 2, c == 0 ? 2 : 1, h), c == 0 ? (right ? good : t.text) : t.textDim);
+    }
+    p.setPen(t.textDim);
+    p.setFont(Theme::uiFont(7));
+    p.drawText(QRectF(middle - wide - 20, y + 9, 40, 14), Qt::AlignCenter, QStringLiteral("-50"));
+    p.drawText(QRectF(middle + wide - 20, y + 9, 40, 14), Qt::AlignCenter, QStringLiteral("+50"));
+    p.setPen(color);
+    p.setFont(Theme::uiFont(26, QFont::DemiBold));
+    p.drawText(QRectF(0, 6, width(), y - 18), Qt::AlignCenter, heard ? noteName(key) : QStringLiteral("–"));
+    p.setFont(Theme::monoFont(8.5));
+    if (!heard) { p.drawText(QRectF(0, y + 8, width(), 16), Qt::AlignCenter, QStringLiteral("Play one note")); return; }
+    crisp::fill(p, QRectF(middle + wide * cents / 50.0 - 2, y - 12, 4, 24), color);
+    p.drawText(QRectF(0, y + 8, width(), 16), Qt::AlignCenter, right ? QStringLiteral("In tune") : QStringLiteral("%1%2 cents").arg(cents > 0 ? QStringLiteral("+") : QString()).arg(int(std::lround(cents))));
+    // As a frequency, for synths and filters
+    const double a = m_graph->reference >= 0 ? double(m_values[size_t(m_graph->reference)]) : 440;
+    p.setPen(t.textDim);
+    p.drawText(QRectF(0, 6, width() - 8, 16), Qt::AlignRight, QStringLiteral("%1 Hz").arg(a * std::exp2((double(m_key) - 69) / 12), 0, 'f', 1));
 }
 
 void EffectGraphItem::paintDecay(QPainter& p) {

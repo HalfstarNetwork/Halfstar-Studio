@@ -63,6 +63,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
     auto pick = [&](int n) { return n <= 0 ? 0 : int(rng() % unsigned(n)); };
     a.newProject(QStringLiteral("halfstar.trap"));
     a.engine().prepareOffline();
+    a.engine().setCores(3, true);
 
     std::atomic<bool> run { true };
     std::atomic<int> bad { 0 };
