@@ -45,7 +45,8 @@ public:
     // The last one that was measured, empty before
     const Picture& picture() const { return m_picture; }
 
-    static std::unique_ptr<PluginInstance> load(EffectType type);       // main thread
+    static constexpr int BLOCK = 256;       // samples given to it at once, at the most
+    static std::unique_ptr<PluginInstance> load(EffectType type, float sampleRate = 48000);     // main thread
     static Picture measure(PluginInstance& plugin, const Request& r, const std::atomic<bool>* stop = nullptr);
 
 signals:
