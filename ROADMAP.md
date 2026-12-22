@@ -66,7 +66,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
 - [x] The thread sanitizer: nothing found
 - [x] Review of the community packs and the launcher
-- [~] Review of the Browser (taken by `feat/sound-tools`)
+- [x] Review of the Browser
 
 ## Chapter 9 — From notes to sound
 
@@ -251,9 +251,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 6 — A Browser that knows your sounds (`feat/sound-tools`)
 
-- [~] Your own instruments in *Browser › Instruments*, heard with a click like the others; SoundFonts are heard too
-- [ ] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
-- [ ] Favourites that come from any folder can be searched
+- [x] Your own instruments in *Browser › Instruments*, heard with a click like the others; SoundFonts are heard too
+- [x] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
+- [x] Favourites that come from any folder can be searched
 
 # Movement and control — the `feat/modulation` branch
 
