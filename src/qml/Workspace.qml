@@ -155,6 +155,7 @@ Item {
                         title: model.title
                         iconName: model.icon
                         active: index === ws.current
+                        place: model.key
                         tip: ({ "arrangement": Shortcuts.withKey("Arrangement", Shortcuts.keys.arrangement) + "\nThe song: clips of every track on the timeline",
                                 "sequencer": Shortcuts.withKey("Sequencer", Shortcuts.keys.sequencer) + "\nDrums and patterns: one row per track, one cell per step",
                                 "pianoroll": Shortcuts.withKey("Piano roll", Shortcuts.keys.pianoroll) + "\nMelodies, chords and basslines of the selected track",

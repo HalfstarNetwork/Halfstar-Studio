@@ -100,6 +100,7 @@ T.ApplicationWindow {
                 Keys.onPressed: (e) => { if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && Studio.pianoKey(e.key, e.nativeScanCode, true, e.isAutoRepeat)) e.accepted = true }
                 Keys.onReleased: (e) => { if (!(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && Studio.pianoKey(e.key, e.nativeScanCode, false, e.isAutoRepeat)) e.accepted = true }
             }
+            GuideCard { visible: Guide.step >= 0 && !home.visible }
             Home {
                 id: home
                 anchors.fill: parent

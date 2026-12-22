@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Guided tour: your first song in six small things to do, in your own project. A card says what and where, and goes on when you have done it. Offered with the first project, and always in the *Help* menu
 - The notes that a plugin plays itself (its arpeggiator, its patterns) written in a clip: *Write the notes the plugin plays*, on its track or on a clip. They can then be edited, or given to another instrument
 - Listen to a template before choosing it: a play button on its card, on the welcome screen and in *New project*
 - *Sound › Follow the timing of*, on an audio clip: a double, a choir or a second guitar follows the timing of another track, word by word
@@ -157,9 +158,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - The application rests when nothing moves: the window was drawn again all the time, even with nothing playing (about ten times less work for the processor and the graphics card, longer battery life)
 - Songs use much less of the processor: the Limiter, the Compressor, Halfstar Synth, 808 and Acoustic do the same work in about half the time, and exports are faster
-- Texts of the editors are drawn faster, above all on computers with many fonts
 - Reduced to the taskbar, the application does nearly nothing, unless a song plays
 - FL Studio, Live, MIDI and MusicXML files that are damaged: notes at impossible places, or a tempo that is not a number, no longer get into the project
+- Everything is drawn faster: the settings and the list of the fonts of the computer were read again for each text
+- Songs with many loops open faster: their sounds are read and stretched on all the cores
+- On Windows, listening to a template before choosing it closed the application
+- Settings: the button of the guided tour did nothing
 - The program could stay in memory when it ended while the sounds of the Browser were still being listened to
 - A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent
 - The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded

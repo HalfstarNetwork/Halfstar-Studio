@@ -32,7 +32,6 @@ public:
     Q_INVOKABLE double fontSize() const;
     Q_INVOKABLE void setFont(const QString& family, double size);
     Q_INVOKABLE void restart();
-    Q_INVOKABLE void resetTour();
 
     // Folders
     Q_INVOKABLE QString folder(const QString& key) const;

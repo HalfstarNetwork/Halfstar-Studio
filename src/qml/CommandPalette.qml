@@ -75,6 +75,7 @@ T.Popup {
         add("Community packs and plugins…", "Tools", "", () => Studio.communityRequested())
         add("Back up the project online…", "Project", "", () => Studio.shareRequested("", ""))
         for (const m of Plugins.menu()) add(m.text, "Plugins", "", () => m.action >= 0 ? Plugins.run(m.action) : Plugins.optionsRequested(m.plugin))
+        add("Guided tour: your first song", "Help", "", () => Guide.start())
         add("Getting started and shortcuts", "Help", Shortcuts.keys.help, () => Studio.showGettingStarted())
         add("Documentation", "Help", "", () => Studio.openUrl("https://halfstarnetwork.github.io/Halfstar-Studio/"))
         add("About Halfstar Studio", "Help", "", () => Studio.showAbout())

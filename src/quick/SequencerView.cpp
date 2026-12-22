@@ -342,12 +342,25 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
             if (y + rowH() < vis.top() || y > vis.bottom()) continue;
             if (current(line)) crisp::fill(pa, QRectF(HEADER_W, y, cw(), rowH()), t.panelAlt);
             const QColor col = tr->color.isValid() ? tr->color : t.accent;
+            // The clips of the row, looked for once: a song has thousands of them, and a row dozens of steps
+            std::vector<const Clip*> inRow;
+            const int end = pr.loopStart + n * TICKS_PER_STEP;
+            for (const Clip& c : pr.clips) if (c.type == ClipType::Notes && c.track == tr->id && c.start < end && c.start + c.length > pr.loopStart) inRow.push_back(&c);
+            const auto clipAt = [&](int tick) {     // as Project::noteClipAt()
+                const Clip* best = nullptr;
+                for (const Clip* c : inRow) if (tick >= c->start && tick < c->start + c->length && (!best || c->start > best->start)) best = c;
+                return best;
+            };
+            const Clip* c = nullptr;
+            const Pattern* p = nullptr;
             for (int s = 0; s < n; ++s) {
                 const int tick = pr.loopStart + s * TICKS_PER_STEP;
                 const QRectF r(stepX(s), y + 4, stepW() - 3, rowH() - 8);
                 if (r.right() < vis.left() || r.left() > vis.right()) continue;
-                const Clip* c = pr.noteClipAt(tr->id, tick);
-                const Pattern* p = c ? pr.pattern(c->patternId) : nullptr;
+                if (const Clip* now = clipAt(tick); now != c) {
+                    c = now;
+                    p = c ? pr.pattern(c->patternId) : nullptr;
+                }
                 const Note* on = nullptr;
                 if (p) {
                     const int local = localTick(*c, *p, tick);

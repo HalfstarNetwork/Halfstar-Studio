@@ -12,7 +12,10 @@
 
 #include <QDir>
 #include <QFile>
+#include <QApplication>
+#include <QProgressDialog>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -445,6 +448,16 @@ void ownInstruments(const QTemporaryDir& dir) {
         auto g = app.project().lock();
         check(app.project().tracks.size() == 1, "and undone in one step");
         if (made.startsWith(own::folder() + QLatin1Char('/'))) QDir(QFileInfo(made).absolutePath()).removeRecursively();
+    }
+    // Cancel, in the window that shows how far it is
+    {
+        QTimer cancel;
+        QObject::connect(&cancel, &QTimer::timeout, [] { for (QWidget* w : QApplication::topLevelWidgets()) if (auto* d = qobject_cast<QProgressDialog*>(w)) d->cancel(); });
+        cancel.start(1);
+        const QStringList before = own::list();
+        sampleInstrument(id, false);
+        auto g = app.project().lock();
+        check(app.project().tracks.size() == 1 && own::list() == before, "cancelled: no track, no file");
     }
     // Recordings: the note is heard, whatever the name says of the octave
     QStringList files;

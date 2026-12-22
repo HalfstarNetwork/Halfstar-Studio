@@ -36,6 +36,12 @@ public:
     // The same with a tempo that changes: by[i] = { place in the result, place in the sound }, in seconds
     struct Place { double out, in; };
     SamplePtr warped(const QString& path, const std::vector<Place>& by, float semitones, const VoiceNotes* voice = nullptr);
+    // Has many of them ready at once, on all the cores: opening a song waits for the longest one, not for
+    // their sum. by: as in warped(), empty for a tempo that does not change
+    struct Request { QString path; double ratio = 1; float semitones = 0; const std::vector<Place>* by = nullptr; const VoiceNotes* voice = nullptr; };
+    void prepare(const std::vector<Request>& wanted);
+    // For drawing, many times per second: a file that cannot be read is not tried again each time
+    SamplePtr shown(const QString& path);
     // Forgets the sounds that nobody uses any more once they take more than this many bytes
     void trim(size_t bytes = 512u << 20);
     void clear();
@@ -60,6 +66,7 @@ private:
     std::mutex m_mutex;
     QHash<QString, SamplePtr> m_cache;
     QHash<QString, SamplePtr> m_stretchCache;
+    QHash<QString, qint64> m_unreadable;    // when shown() last tried
 };
 
 } // namespace halfstar

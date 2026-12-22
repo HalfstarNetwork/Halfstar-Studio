@@ -1,6 +1,5 @@
 #include "Theme.h"
 
-#include <QMutex>
 #include <QApplication>
 #include <QFontDatabase>
 #include <QPalette>
@@ -8,13 +7,13 @@
 #include <QStyleHints>
 #include <QWidget>
 #include <QMenu>
+#include <memory>
 #include <cmath>
 #include <algorithm>
 
 #ifdef _WIN32
 #include <dwmapi.h>
 #endif
-#include <optional>
 
 namespace halfstar {
 
@@ -139,62 +138,47 @@ void Theme::loadFonts() {
     for (const char* w : { "Regular", "Medium", "SemiBold", "Bold" })
         QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(w)));
     m_fontsLoaded = true;
+    m_fonts.reset();
 }
 
-// The fonts chosen in the settings. They are asked for at every text that is drawn, also by the thread
-// that draws: reading the settings and the list of the fonts of the computer each time is slow
-namespace {
-struct Fonts { QFont ui, mono; qreal size = 9.5; };
-QMutex g_fontsLock;
-std::optional<Fonts> g_fonts;
+// Asked for at each text that is drawn, thousands of times per second: the settings and the list of
+// the fonts of the computer are read once, and again when the font is changed
+struct Theme::Fonts { QFont ui, mono; qreal size = 9.5; };
 
-Fonts readFonts() {
-    Fonts f;
-    const QSettings s;
-    f.size = std::clamp(s.value("ui/fontSize", 9.5).toDouble(), 8.0, 13.0);
+const Theme::Fonts& Theme::fonts() {
+    Theme& theme = instance();
+    if (theme.m_fonts) return *theme.m_fonts;
+    auto fonts = std::make_shared<Fonts>();
+    const QSettings settings;
+    fonts->size = std::clamp(settings.value("ui/fontSize", 9.5).toDouble(), 8.0, 13.0);
     const QStringList families = QFontDatabase::families();
-    f.ui = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
-    // Tabular figures for counters: the system monospace font
-    f.mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    if (s.value("ui/font", QStringLiteral("Inter")).toString() == QStringLiteral("Inter") && families.contains(QStringLiteral("Inter"))) {
-        f.ui.setFamily(QStringLiteral("Inter"));
+    fonts->ui = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
+    if (settings.value("ui/font", QStringLiteral("Inter")).toString() == QStringLiteral("Inter") && families.contains(QStringLiteral("Inter"))) {
+        fonts->ui.setFamily(QStringLiteral("Inter"));
     } else {
 #ifdef Q_OS_WIN
-        f.ui.setFamily(families.contains(QStringLiteral("Segoe UI Variable Text")) ? QStringLiteral("Segoe UI Variable Text") : QStringLiteral("Segoe UI"));
+        fonts->ui.setFamily(families.contains(QStringLiteral("Segoe UI Variable Text")) ? QStringLiteral("Segoe UI Variable Text") : QStringLiteral("Segoe UI"));
 #endif
     }
+    // Tabular figures for counters: the system monospace font
+    fonts->mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
 #ifdef Q_OS_WIN
-    f.mono.setFamily(families.contains(QStringLiteral("Cascadia Mono")) ? QStringLiteral("Cascadia Mono") : QStringLiteral("Consolas"));
+    fonts->mono.setFamily(families.contains(QStringLiteral("Cascadia Mono")) ? QStringLiteral("Cascadia Mono") : QStringLiteral("Consolas"));
 #endif
-    f.mono.setStyleHint(QFont::Monospace);
-    return f;
+    fonts->mono.setStyleHint(QFont::Monospace);
+    theme.m_fonts = fonts;
+    return *theme.m_fonts;
 }
-Fonts fonts() {
-    const QMutexLocker lock(&g_fontsLock);
-    if (!g_fonts) g_fonts = readFonts();
-    return *g_fonts;
-}
-void forgetFonts() {
-    const QMutexLocker lock(&g_fontsLock);
-    g_fonts.reset();
-}
-} // namespace
 
 qreal Theme::baseFontSize() { return fonts().size; }
 
-QFont Theme::uiFont(qreal pt, int weight) {
-    Fonts f = fonts();
-    f.ui.setPointSizeF(pt * f.size / 9.5);
-    f.ui.setWeight(QFont::Weight(weight));
-    return f.ui;
+static QFont sized(QFont f, qreal pt, int weight) {
+    f.setPointSizeF(pt * Theme::baseFontSize() / 9.5);
+    f.setWeight(QFont::Weight(weight));
+    return f;
 }
-
-QFont Theme::monoFont(qreal pt, int weight) {
-    Fonts f = fonts();
-    f.mono.setPointSizeF(pt * f.size / 9.5);
-    f.mono.setWeight(QFont::Weight(weight));
-    return f.mono;
-}
+QFont Theme::uiFont(qreal pt, int weight) { return sized(fonts().ui, pt, weight); }
+QFont Theme::monoFont(qreal pt, int weight) { return sized(fonts().mono, pt, weight); }
 
 QFont Theme::displayFont(qreal pt, int weight) {
     return uiFont(pt, weight);
@@ -230,7 +214,7 @@ void Theme::setFont(const QString& family, qreal pointSize) {
     QSettings s;
     s.setValue("ui/font", family);
     s.setValue("ui/fontSize", pointSize);
-    forgetFonts();
+    m_fonts.reset();
     apply(m_mode);
 }
 
@@ -297,7 +281,7 @@ void Theme::apply(const QString& mode) {
         qApp->installEventFilter(new PopupStyler(qApp));
     }
 
-    forgetFonts();
+    m_fonts.reset();
     QFont appFont = uiFont(9.5);
     appFont.setHintingPreference(QFont::PreferVerticalHinting);
     QApplication::setFont(appFont);
