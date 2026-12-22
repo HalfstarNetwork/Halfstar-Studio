@@ -7,6 +7,7 @@
 #include "core/Arranging.h"
 #include "core/Extensions.h"
 #include "tests/EditorSelfTest.h"
+#include "tests/BugSelfTest.h"
 #include "tests/EngineSelfTest.h"
 #include "tests/ModulationSelfTest.h"
 #include "tests/OnlineSelfTest.h"
@@ -355,6 +356,8 @@ int main(int argc, char* argv[]) {
     }
     //   --selftest-engine           timing, solo, fades and delay compensation, measured on the sound
     if (args.contains(QStringLiteral("--selftest-engine"))) return halfstar::runEngineSelfTest() ? 1 : 0;
+    //   --selftest-bugs             bugs that were fixed and must not come back
+    if (args.contains(QStringLiteral("--selftest-bugs"))) return halfstar::runBugSelfTest() ? 1 : 0;
     //   --selftest-editors          mouse gestures in the editors
     if (args.contains(QStringLiteral("--selftest-editors"))) return halfstar::runEditorSelfTest() ? 1 : 0;
     //   --selftest-plugins          plays every native instrument, effect and factory preset
@@ -725,6 +728,9 @@ int main(int argc, char* argv[]) {
         if (args.contains(QStringLiteral("--new-project"))) emit studio->newProjectRequested();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
+            // --size 900x560: in a window of that size
+            if (const int zi = int(args.indexOf(QStringLiteral("--size"))); window && zi > 0 && zi + 1 < args.size())
+                if (const QStringList wh = args[zi + 1].split(QLatin1Char('x')); wh.size() == 2) window->resize(wh[0].toInt(), wh[1].toInt());
             // keep the (virtual) pointer off the window so no tooltip or hover shows in the picture
             if (window) {
                 QCursor::setPos(window->screen(), QPoint(-500, -500));
