@@ -3,6 +3,7 @@
 #include "EngineSelfTest.h"
 #include "core/Chains.h"
 #include "core/Masking.h"
+#include "core/Finish.h"
 #include "core/MixCheck.h"
 #include "core/RoughMix.h"
 #include "quick/SpectrumAnalyser.h"
@@ -1378,6 +1379,36 @@ int runEngineSelfTest() {
         for (const auto& [id, db] : ends[0]) apart = std::max(apart, std::abs(db - ends[1][id]));
         fprintf(stderr, "     %.1f dB apart at the most, the song at %.1f LUFS\n", double(apart), double(after));
         b.check(moved > 3 && ends[0].size() > 3 && apart < 1.5f, "the same mix, wherever the faders were");
+    }
+    // A song that is ready to leave: its loudness, its peaks, and a tone that comes nearer
+    {
+        using namespace finish;
+        const Tone& usual = usualTone();
+        bool still = true;
+        for (const Band& x : bandsFor(usual, usual, 1, 6)) still &= x.gain == 0;
+        Tone dull = usual, louder = usual;
+        for (int i = 0; i < BANDS; ++i) { louder[size_t(i)] += 20; if (bandHz(i) > 3000) dull[size_t(i)] -= 8; }
+        for (const Band& x : bandsFor(louder, usual, 1, 6)) still &= x.gain == 0;
+        const auto brighter = bandsFor(dull, usual, 1, 6);
+        b.check(still && brighter.back().gain > 2 && brighter.front().gain < 1 && bandsFor(dull, usual, 0, 6).back().gain == 0, "the tone moves where it is far from the one that is wanted, and only there");
+        for (const char* song : { "halfstar.trap", "halfstar.ambient" }) for (const float goal : { -14.f, -8.f }) {
+            b.app.newProject(QLatin1String(song));
+            Project& p = b.app.project();
+            Goal g;
+            g.lufs = goal;
+            Report first, second;
+            QString error;
+            const bool ok = finish::run(g, {}, first, &error);
+            const size_t count = p.master.effects.size();
+            b.app.notifyChanged(true);
+            AudioEngine::ExportReport r;
+            b.app.engine().exportSong({}, {}, &error, &r);
+            const bool again = finish::run(g, {}, second, &error);
+            fprintf(stderr, "     %s to %.0f LUFS: %.1f, then %.1f%s; exported at %.1f, peaks at %.1f; again %.1f. %s\n", song, double(goal), double(first.before), double(first.after), first.held ? " (held)" : "",
+                    double(r.lufs), double(r.truePeak), double(second.after), qPrintable(first.tone.join(QStringLiteral(" / "))));
+            b.check(ok && again && (std::abs(first.after - goal) < 0.5f || (first.held && first.after < goal)) && std::abs(r.lufs - first.after) < 0.4f && r.truePeak < -0.7f, "a finished song is as loud as asked, and its peaks stay under -1 dB");
+            b.check(p.master.effects.size() == count && std::abs(second.after - first.after) < 0.3f && std::abs(second.before - first.after) < 0.4f && p.master.effects.back().type == EffectType::Limiter, "done twice, it is only done once");
+        }
     }
     // What is wrong in a mix, and the buttons that repair it
     {
