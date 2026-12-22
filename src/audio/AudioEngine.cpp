@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "core/Turns.h"
 #include "core/Warp.h"
 #include "DrumPads.h"
 #include "SoundBankInstrument.h"
@@ -284,6 +285,7 @@ void AudioEngine::play() {
     m_loudness.reset();
     m_loudShort = m_loudSong = m_loudPeak = Loudness::SILENCE;
     ++m_pass;
+    m_loops = 0;
     for (SlotGain& s : m_gains) { s.outWait = -1; s.waits.fill(-1); }       // nothing is heard yet: straight to the right delay
     m_playing = true;
     emit transportChanged();
@@ -1240,7 +1242,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
         const double end = std::max(start + m_project.meter.barTicks(), double(m_project.loopEnd));
         if (loop && (t0 >= end || t0 < start)) {
             // The last block stopped exactly at the end
-            if (t0 >= end && t0 < end + n * tps) { ++m_pass; if (m_recording) ++m_recordWraps; }
+            if (t0 >= end && t0 < end + n * tps) { ++m_pass; ++m_loops; if (m_recording) ++m_recordWraps; }
             endSounding(0);
             t0 = start;
         }
@@ -1257,6 +1259,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             std::map<int, std::vector<NoteEvent>> first;
             for (auto& [id, rt] : m_instruments) { first[id] = std::move(rt->events); rt->events.clear(); }
             ++m_pass;
+            ++m_loops;
             if (m_recording) ++m_recordWraps;
             const double t1b = later(start, n - split), then = map.constant() ? tps : pace(start, t1b, n - split);
             collectEvents(start, t1b, n - split, then);
@@ -1515,6 +1518,13 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                 h ^= h >> 16;
                 if (float(h) * (1.f / 4294967296.f) >= note.chance) continue;
             }
+            // Whose turn it is takes some looking around: only when it matters, for the notes that begin or end here
+            int turn = -1;
+            const auto itsTurn = [&] {
+                if (note.every == 1) return true;
+                if (turn < 0) turn = turns::plays(note, m_liveOn ? rep : turns::timesBefore(m_project, c, rep, m_loops));
+                return turn == 1;
+            };
             const int rolls = std::max(1, note.roll);
             const double sub = double(note.length) / rolls;
             for (int r = 0; r < rolls; ++r) {
@@ -1529,12 +1539,12 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                     sendNote(c.track, { offset, false, key, 0.f, false, tag });
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
-                if (here(on)) {
+                if (here(on) && itsTurn()) {
                     sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
-                if (here(off)) stop(sampleOf(off));
-                else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt) stop(std::max(0, n - 1));
+                if (here(off)) { if (itsTurn()) stop(sampleOf(off)); }
+                else if (m_cutAt > 0 && on < m_cutAt && off >= m_cutAt && itsTurn()) stop(std::max(0, n - 1));
             }
         }
     }
@@ -2109,6 +2119,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         m_exporting = true;
         m_exportingLoop = seamless;
         m_pass = 0;     // the same draw for every export of a song
+        m_loops = 0;
         m_position = startTick;
         m_playing = true;
     }

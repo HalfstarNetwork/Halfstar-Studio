@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vinyl",
+    "name": "Well kept",
+    "values": {
+        "Dust": 0.15,
+        "Surface": 0.15,
+        "Wear": 0.15,
+        "Width": 0.9,
+        "Speed": 0,
+        "Warp": 0.12,
+        "Unsteady": 0.05,
+        "Motor": 1,
+        "Stop time": 0.8,
+        "Mix": 1
+    }
+}

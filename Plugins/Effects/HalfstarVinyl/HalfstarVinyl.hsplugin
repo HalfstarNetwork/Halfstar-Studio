@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarVinyl",
+    "FriendlyName": "Halfstar Vinyl",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "An old record on an old turntable: dust, wear, an unsteady motor, and a switch to stop it.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "vinyl",
+    "Bundle": "Halfstar Vinyl.vst3",
+    "MenuGroup": "Drive and character",
+    "Provides": [
+        "effect:Vinyl"
+    ]
+}

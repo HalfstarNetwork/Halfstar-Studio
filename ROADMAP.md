@@ -598,9 +598,9 @@ the clip stay as they were written.
 
 ## Chapter 3 — Loops that do not repeat
 
-- [ ] Notes that wait for their turn: one time out of two, the last of four, only the first time
+- [x] Notes that wait for their turn: one time out of two, the last of four, only the first time
 
 ## Chapter 4 — Broken on purpose
 
-- [ ] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
-- [ ] Vinyl: the dust, the wear and the unsteady motor of an old record
+- [x] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
+- [x] Vinyl: the dust, the wear and the unsteady motor of an old record
