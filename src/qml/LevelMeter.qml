@@ -15,8 +15,11 @@ Item {
         anchors.fill: parent
         spacing: 1
         Repeater {
-            model: [meter.levelL, meter.levelR]
+            model: 2      // never the levels themselves: a new model makes new bars
             Rectangle {
+                id: well
+                required property int index
+                readonly property real at: meter.pos(index ? meter.levelR : meter.levelL)
                 width: meter.width
                 height: (meter.height - 1) / 2
                 radius: 1
@@ -24,8 +27,8 @@ Item {
                 Rectangle {
                     height: parent.height
                     radius: 1
-                    width: parent.width * meter.pos(modelData)
-                    color: meter.pos(modelData) > 60 / 66 ? "#ff453a" : meter.pos(modelData) > 54 / 66 ? "#ffd60a" : "#30d158"
+                    width: Math.round(parent.width * well.at)       // the window is only drawn again when a pixel changes
+                    color: well.at > 60 / 66 ? "#ff453a" : well.at > 54 / 66 ? "#ffd60a" : "#30d158"
                 }
             }
         }
