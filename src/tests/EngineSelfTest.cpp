@@ -8,6 +8,7 @@
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
 #include "core/Modulation.h"
+#include "core/Pads.h"
 #include "core/ProjectFiles.h"
 #include "core/ProjectStore.h"
 #include "core/Section.h"
@@ -590,6 +591,23 @@ int runEngineSelfTest() {
         b.app.engine().stop();
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
+    }
+    // Drum pads stay frozen when saving moves their sounds into the project
+    {
+        Project& p = b.fresh();
+        const int drums = p.addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Pads")).id;
+        p.track(drums)->params = defaultValues(instrumentParams(InstrumentType::DrumPads));
+        pads::setSound(*p.track(drums), 0, b.sound(QStringLiteral("pad.wav"), 4800, [](int i) { return std::sin(float(i) * 0.05f); }));
+        Note n;
+        n.key = pads::keyOf(0);
+        p.pattern(p.addNoteClip(drums, 0, TICKS_PER_BAR).patternId)->notes = { n };
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        QString err;
+        const bool frozen = freeze::track(drums, nullptr, &err);
+        ProjectStore::collectSamples(p, b.dir.filePath(QStringLiteral("pads project")));
+        b.app.commit(QStringLiteral("saved"));
+        b.check(frozen && !p.track(drums)->frozen.isEmpty(), "drum pads stay frozen when the project is saved");
     }
     // A track or a clip turned into a recording sounds the same, at the same place
     {

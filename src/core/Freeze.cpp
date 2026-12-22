@@ -34,21 +34,18 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded" };
     if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
     for (const QString& k : leftOut) own.remove(k);
-    // The settings an effect is compared with are not heard
+    // The settings an effect is compared with are not heard; the sound given to it is
     QJsonArray effects = own["effects"].toArray();
     for (qsizetype i = 0; i < effects.size(); ++i) {
         QJsonObject e = effects[i].toObject();
         e.remove(QStringLiteral("other"));
         e.remove(QStringLiteral("onB"));
+        if (e.contains("file") && i < qsizetype(t->effects.size())) e["file"] = soundKey(t->effects[size_t(i)].file);
         effects[i] = e;
     }
     own["effects"] = effects;
     if (!t->samplePath.isEmpty()) own["sample"] = soundKey(t->samplePath);
-    if (QJsonArray effects = own["effects"].toArray(); !effects.isEmpty()) {
-        for (qsizetype i = 0; i < effects.size() && i < qsizetype(t->effects.size()); ++i)
-            if (QJsonObject e = effects[i].toObject(); e.contains("file")) { e["file"] = soundKey(t->effects[size_t(i)].file); effects[i] = e; }
-        own["effects"] = effects;
-    }
+    for (size_t i = 0; i < t->padSamples.size(); ++i) if (!t->padSamples[i].isEmpty()) own[QStringLiteral("pad%1").arg(i + 1)] = soundKey(t->padSamples[i]);
     out.append(own);
 
     std::set<int> patterns;
