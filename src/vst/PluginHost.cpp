@@ -338,8 +338,8 @@ public:
         performEdit(id, normalized);
         endEdit(id);
     }
-    int wheelParam = -1, modulationParam = -1;
-    int controllerParameter(int c) const override { return c == kPitchBend ? wheelParam : c == kCtrlModWheel ? modulationParam : -1; }
+    int wheelParam = -1, modulationParam = -1, pressureParam = -1;
+    int controllerParameter(int c) const override { return c == kPitchBend ? wheelParam : c == kCtrlModWheel ? modulationParam : c == kAfterTouch ? pressureParam : -1; }
     double outputValue(int id) const override {
         for (auto& o : outputValues) if (o.first == id) return o.second;
         return 0.0;
@@ -624,6 +624,7 @@ static std::unique_ptr<PluginInstance> loadVst3(const QString& path, float sampl
         ParamID id = 0;
         if (midi->getMidiControllerAssignment(0, 0, kPitchBend, id) == kResultTrue) inst->wheelParam = int(id);
         if (midi->getMidiControllerAssignment(0, 0, kCtrlModWheel, id) == kResultTrue) inst->modulationParam = int(id);
+        if (midi->getMidiControllerAssignment(0, 0, kAfterTouch, id) == kResultTrue) inst->pressureParam = int(id);
     }
     inst->outputValues.reserve(16);
     inst->inL.assign(size_t(setup.maxSamplesPerBlock), 0.f);
