@@ -78,7 +78,7 @@ jobs:
       - name: Online features and stress self-tests
         shell: pwsh
         run: |
-          foreach ($test in @("--selftest-engine", "--selftest-editors", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-lyrics", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
+          foreach ($test in @("--selftest-engine", "--selftest-editors", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-lyrics", "--selftest-chords", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
             $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList $test `
                                -Wait -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
             Get-Content "$env:RUNNER_TEMP/more.txt"
