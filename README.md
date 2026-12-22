@@ -41,7 +41,7 @@
 | **Record** | Voices and instruments, several inputs at once, takes, timing and pitch corrected by hand or by themselves |
 | **Play** | 11 instruments (synths, 808, drum synth, sampler, drum pads, acoustic, SoundFont…), 15 sound packs, note effects, MIDI controllers, a Live tab to launch clips |
 | **Mix** | More than 30 effects, buses, groups and sidechain, LFOs and macros on any knob, loudness, meters and a reference song |
-| **Finish** | WAV, FLAC, MP3, stems, MIDI and sheet music, at the loudness of streaming services |
+| **Finish** | WAV, FLAC, MP3, stems, MIDI and sheet music, at the loudness of streaming services. Two optional plugins open and write .flp and .als projects |
 | **Extend** | Your own **VST3** and **VST2** plugins; everything we make is a plugin too, to turn on, off, or [write yourself](Plugins/README.md) |
 
 <p align="center">

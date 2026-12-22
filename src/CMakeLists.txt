@@ -29,10 +29,12 @@ set(HALFSTAR_SOURCES
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
+    tests/ExchangeSelfTest.cpp
     tests/LyricsSelfTest.cpp
     tests/ChordsSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
+    core/Exchange.cpp
     core/Arranging.cpp
     core/Automation.cpp
     core/Chains.cpp

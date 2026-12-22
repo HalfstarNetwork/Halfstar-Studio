@@ -65,6 +65,7 @@ public:
     QString projectPath() const { return m_path; }
     bool isModified() const { return m_modified; }
     void newProject(const QString& templateId = QString()); // default template when empty
+    void takeProject(const Project& p);                     // made elsewhere: not saved yet
     // Saves an untitled project into its own folder in the projects directory
     bool saveAsNew(const QString& name, QString* err);
     // source: file to read (e.g. an autosave); defaults to path
@@ -82,6 +83,7 @@ public:
 
     // Something changed that the history does not keep (the inside of a plugin): it has to be saved
     void markModified();
+    void startAgain();
 
     // Notifies the UI and resyncs the engine
     void notifyChanged(bool structural = true);
