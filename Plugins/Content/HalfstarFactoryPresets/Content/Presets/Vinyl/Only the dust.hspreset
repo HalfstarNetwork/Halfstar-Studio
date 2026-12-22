@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Vinyl",
+    "name": "Only the dust",
+    "values": {
+        "Dust": 0.5,
+        "Surface": 0.4,
+        "Wear": 0,
+        "Width": 1,
+        "Speed": 0,
+        "Warp": 0,
+        "Unsteady": 0,
+        "Motor": 1,
+        "Stop time": 0.8,
+        "Mix": 1
+    }
+}
