@@ -21,7 +21,7 @@ T.AbstractButton {
         font.weight: Font.DemiBold
         color: b.checked ? b.onTextColor : b.hovered ? Theme.text : Theme.textDim
     }
-    background: Rectangle { radius: 4; color: b.checked ? b.onColor : b.hovered ? Theme.controlHover : Theme.control }
+    background: Rectangle { radius: 4; color: b.checked ? b.onColor : b.hovered ? Theme.controlHover : Theme.control; ReliefSheen { pressed: b.checked } }
     Accessible.name: b.tip.split("\n")[0] || b.text
     Accessible.description: b.tip.split("\n").slice(1).join(" ")
     Keys.onReturnPressed: b.press()
