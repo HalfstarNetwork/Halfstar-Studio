@@ -18,13 +18,66 @@ void setLength(Pattern& p, int steps) {
     p.length = now;
 }
 
+// The step a note is on: it can be a little early or late
+static int stepOf(const Note& n) { return (n.start + TICKS_PER_STEP / 2) / TICKS_PER_STEP * TICKS_PER_STEP; }
+
+static Note hit(int at, int key, float velocity) {
+    Note n;
+    n.start = at;
+    n.length = TICKS_PER_STEP;
+    n.key = key;
+    n.velocity = velocity;
+    return n;
+}
+
 void fill(Pattern& p, int every, int key) {
     for (int at = 0; at < length(p); at += every * TICKS_PER_STEP) {
-        if (std::any_of(p.notes.begin(), p.notes.end(), [at](const Note& n) { return n.start == at; })) continue;
-        Note n;
-        n.start = at;
-        n.length = TICKS_PER_STEP;
-        n.key = key;
+        if (std::any_of(p.notes.begin(), p.notes.end(), [at](const Note& n) { return stepOf(n) == at; })) continue;
+        p.notes.push_back(hit(at, key, Note {}.velocity));
+    }
+}
+
+void write(Pattern& p, const std::vector<Note>& notes, int key, bool pads) {
+    if (pads) std::erase_if(p.notes, [key](const Note& n) { return n.key == key; });
+    else p.notes.clear();
+    for (Note n : notes) { n.key = key; p.notes.push_back(n); }
+}
+
+void spread(Pattern& p, int hits, int over, int key) {
+    over = std::max(1, over);
+    hits = std::clamp(hits, 1, over);
+    const int len = length(p);
+    std::erase_if(p.notes, [len](const Note& n) { return n.start < len; });
+    // The remainder of a division shares the steps out as evenly as they can be, the first hit on the first step
+    for (int s = 0; s * TICKS_PER_STEP < len; ++s)
+        if (const int at = s % over; at * hits % over < hits) p.notes.push_back(hit(s * TICKS_PER_STEP, key, at == 0 ? 0.95f : 0.75f));
+}
+
+void ending(Pattern& p, Ending how, int key, int barTicks, unsigned seed) {
+    const int len = length(p), part = std::min(len, how == Ending::Sixteenths || how == Ending::Roll ? PPQ : barTicks);
+    const int from = (len - part + TICKS_PER_STEP - 1) / TICKS_PER_STEP * TICKS_PER_STEP;
+    std::erase_if(p.notes, [&](const Note& n) { return stepOf(n) >= from && n.start < len; });
+    const int steps = std::max(1, (len - from) / TICKS_PER_STEP);
+    std::minstd_rand random(seed);
+    const auto draw = [&random](int n) { return int(random() % unsigned(n)); };
+    for (int s = 0; s < steps; ++s) {
+        const float x = float(s + 1) / float(steps);
+        Note n = hit(from + s * TICKS_PER_STEP, key, 0.45f + 0.5f * x);
+        switch (how) {
+        case Ending::Roll:
+            n.roll = x > 0.5f ? 3 : 2;
+            break;
+        case Ending::BuildUp:   // twice as fast in each half, then in each quarter
+            if (x <= 0.5f ? s % 4 != 0 : x <= 0.75f && s % 2 != 0) continue;
+            if (x > 0.875f) n.roll = 2;
+            break;
+        case Ending::Chance:
+            if (draw(100) >= int(35 + 45 * x)) continue;
+            n.velocity = 0.5f + 0.05f * float(draw(10));
+            if (draw(5) == 0) n.roll = 2 + draw(2);
+            break;
+        default: break;
+        }
         p.notes.push_back(n);
     }
 }
@@ -38,9 +91,6 @@ void reverse(Pattern& p) {
     const int len = length(p);
     for (Note& n : p.notes) if (n.start < len) n.start = ((len - TICKS_PER_STEP - n.start) % len + len) % len;
 }
-
-// The step a note is on: it can be a little early or late
-static int stepOf(const Note& n) { return (n.start + TICKS_PER_STEP / 2) / TICKS_PER_STEP * TICKS_PER_STEP; }
 
 void humanize(Pattern& p, float amount, unsigned seed) {
     std::mt19937 rng(seed);
