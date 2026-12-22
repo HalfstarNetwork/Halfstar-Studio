@@ -104,6 +104,7 @@ public:
     void setCores(int count, bool always = false);
     void setCoresFromSettings();
     // One bar of clicks before a recording starts
+    bool isExporting() const { return m_offline.load(); }
     bool countingIn() const { return m_countIn.load() > 0; }
     // Listens to a sound. A loop can be brought to the tempo and the key of the project (ratio: how
     // much longer it gets); while the song plays, it then falls on the same beats
@@ -143,6 +144,15 @@ public:
     // Metering (track id, MASTER_ID for the master)
     float trackPeak(int trackId, int side) const;
     float effectReduction(int uid) const;
+    // The effects of this track are measured while they play (-1: none): how much louder each of them
+    // and all of them make it, in decibels. False: nothing was heard yet
+    void measureLoudness(int trackId);
+    bool effectLoudness(int uid, float* db) const;
+    bool chainLoudness(float* db) const;
+    // Hear a track without its effects, at the gain that makes it as loud as with them. -1: all as usual.
+    // Never in an export
+    void playBare(int trackId, float gainDb);
+    int bareTrack() const { return m_bare; }
     // Signal of one track for the analyser (mono), the last SCOPE_SIZE samples at most
     static constexpr int SCOPE_SIZE = 8192;
     void setScope(int trackId) { m_scopes[0].watch(trackId); }
@@ -252,6 +262,21 @@ private:
     std::atomic<int> m_wheelTrack { 0 };
     std::atomic<float> m_wheelBend { 0.f }, m_wheelModulation { 0.f }, m_wheelPressure { 0.f };
     double m_vibrato = 0;          // place in the vibrato, 0..1
+    // How loud a sound is before and after something: to an ear, over the last seconds, without the silences
+    struct Compared {
+        struct Ear {
+            dsp::Biquad cut, bright;
+            double power = 0;
+            double hear(const float* L, const float* R, int n);
+        };
+        Ear before, after;
+        int64_t heard = 0;
+        int turn = -1;
+        double passing = 0;
+        std::atomic<float> gain { 1000.f };     // decibels between the two; 1000: not known yet
+        void enter(const float* L, const float* R, int n, float sr, int now);
+        void leave(const float* L, const float* R, int n, float sr);
+    };
     struct EffectRT {
         EffectType type = EffectType::EQ;
         std::unique_ptr<PluginInstance> plugin;
@@ -263,7 +288,12 @@ private:
         int sidechain = -1;        // parameter with the number of the track that drives it
         std::atomic<float> reduction { 0.f };
         int latency = 0;
+        Compared loudness;
+        float trim = -1.f;         // gain after it, now; below 0: not played yet
     };
+    Compared m_chain;                           // all the effects of the track that is looked at
+    std::atomic<int> m_measured { -1 }, m_measureTurn { 0 }, m_bare { -1 };
+    std::atomic<float> m_bareGain { 1.f };
     // Notes of clips being heard, with the tick where they end
     void writeScope(int trackId, const float* L, const float* R, int n);
     std::array<Scope, 1 + WATCHED> m_scopes;
@@ -402,9 +432,12 @@ private:
     static constexpr int HISTORY = 1 << 15;
     Routing m_routing;
     std::vector<std::array<std::vector<float>, 2>> m_history;  // empty while no plugin adds latency
-    std::vector<int> m_slotTracks;                             // track of each slot at the last sync
+    std::vector<int> m_slotTracks;                             // track of each slot
     unsigned m_historyAt = 0;
     void updateRouting(int slotCount);
+    void followTracks();
+    InstrumentRT* instrumentOf(const Track& t) const;
+    EffectRT* effectOf(const EffectSlot& e) const;
     void readDelayed(int slot, int delay, int n, float* L, float* R) const;
     int recordingDelay() const;     // samples between what is played and what the microphone sends back
     std::vector<float> m_tmpL, m_tmpR;

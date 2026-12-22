@@ -28,6 +28,7 @@ class ClipController : public QObject {
     Q_PROPERTY(int takes READ takes NOTIFY changed)              // recorded over a loop: how many
     Q_PROPERTY(int take READ take WRITE setTake NOTIFY changed)  // 0 = the first
     Q_PROPERTY(qreal tempo READ tempo NOTIFY changed)            // of the loop, when it follows the project
+    Q_PROPERTY(bool volumeLine READ volumeLine WRITE setVolumeLine NOTIFY changed)      // drawn on audio clips
     Q_PROPERTY(bool linked READ linked NOTIFY changed)
     Q_PROPERTY(QStringList palette READ palette CONSTANT)
 public:
@@ -52,6 +53,8 @@ public:
     void setTake(int take);
     qreal tempo() const;
     bool linked() const;
+    bool volumeLine() const;
+    void setVolumeLine(bool on);
     QStringList palette() const;
 
     // key: transpose, gain, pitch, fadeIn, fadeOut, tempo. commit: the user let go of the control

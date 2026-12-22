@@ -53,6 +53,7 @@ class MixerController : public QObject {
     Q_PROPERTY(QString trackName READ trackName NOTIFY changed)
     Q_PROPERTY(bool isMaster READ isMaster NOTIFY changed)
     Q_PROPERTY(bool frozen READ frozen NOTIFY changed)
+    Q_PROPERTY(bool bare READ bare WRITE setBare NOTIFY changed)        // the track is heard without its effects
     Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst, graph, compared, onB }]
     Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
@@ -89,6 +90,11 @@ public:
     void resetEffect(int uid);
     // Two settings of the same effect: goes to the other one. The first time, both are the same
     Q_INVOKABLE void compareEffect(int uid);
+    // The effect as loud as the sound without it, from what was just heard; again: as it comes
+    Q_INVOKABLE void sameLoudness(int uid);
+    // The track without any of its effects, as loud as with them, until it is turned off or another one is selected
+    Q_INVOKABLE void setBare(bool on);
+    bool bare() const { return m_bareOn; }
     Q_INVOKABLE void removeEffect(int uid);
     Q_INVOKABLE void setEffectEnabled(int uid, bool on);
     Q_INVOKABLE void openPluginEditor(int uid);
@@ -96,7 +102,6 @@ public:
     Q_INVOKABLE void setEffectSound(int uid, const QString& file);      // a path or an address, "": none
     Q_INVOKABLE void setOutput(int index);
     Q_INVOKABLE void addSend(int busId);
-    Q_INVOKABLE void setSendLevel(int busId, double level, bool commit);
     Q_INVOKABLE void removeSend(int busId);
 
 signals:
@@ -112,6 +117,7 @@ private:
     QVariantList m_effects, m_outputs, m_sends, m_sendTargets;
     int m_outputIndex = 0;
     int m_current = -1;
+    bool m_bareOn = false;
 };
 
 } // namespace halfstar

@@ -113,7 +113,7 @@
       <figure class="shot">
         <img class="on-light" src="images/new-project-light.webp" alt="The New project page: categories at the top, starter templates with a picture of their song" loading="lazy">
         <img class="on-dark" src="images/new-project-dark.webp" alt="The New project page: categories at the top, starter templates with a picture of their song" loading="lazy">
-        <figcaption>New project: every template comes with tracks, sounds and a tempo for its genre. <i>Basic</i> and <i>Empty</i> start from scratch.</figcaption>
+        <figcaption>New project: every template comes with tracks, sounds and a tempo for its genre. The play button on its card lets you hear it first. <i>Basic</i> and <i>Empty</i> start from scratch.</figcaption>
       </figure>
       <div class="doc">
         <ol class="steps">
@@ -196,7 +196,7 @@
       </dl>
       <h3>The graph</h3>
       <div class="doc">
-        <p>Under the grid, one bar per step of the selected row: draw its <b>velocity</b>, its <b>pitch</b>, its <b>rolls</b> or its <b>chance</b>; right-click to go back to the default. <b>Row tools</b> fills, shifts, reverses, accents, humanizes or copies the whole row.</p>
+        <p>Under the grid, one bar per step of the selected row: draw its <b>velocity</b>, its <b>pitch</b>, its <b>rolls</b>, its <b>chance</b> or its <b>timing</b>; right-click to go back to the default. With <b>Timing</b>, a step plays a few milliseconds early (up) or late (down): a snare that drags behind the beat, hi-hats that push. <b>Row tools</b> fills, shifts, reverses, accents, humanizes or copies the whole row.</p>
         <p><b>Chance</b> is how often a step plays. At 60 % it is heard about six times out of ten, drawn again at each repeat: hi-hats and percussion stop sounding like a machine. The lane under the Piano roll does the same for melodies (click <b>Chance</b> on its left).</p>
         <p>The button next to it sets the <b>length of the row</b>. A row of 12 steps against one of 16 falls in another place at every bar: hi-hats that turn, percussions in three over a beat in four. Its repeats are paler. When the section is too short for the rows to meet again, the same menu extends it.</p>
       </div>
@@ -273,6 +273,8 @@
         <dt>Signs</dt><dd>With notes selected: how loud they are (<i>p</i> to <i>ff</i>), <b>staccato</b> (short), <b>accent</b> (louder) and <b>tenuto</b> (held). What is written is heard.</dd>
         <dt>Show</dt><dd>The gear shows the names of the chords and the sections of the song, and writes the <b>name of each note</b> in its head: C D E, or Do Ré Mi.</dd>
         <dt>Lyrics</dt><dd>When the lines of the <a href="#lyrics">Lyrics</a> tab have a time, their words are under the notes, one syllable for each. With all the tracks, they go to the one whose name says it sings (Vocal, Voice, Lead…), or to the selected one.</dd>
+        <dt>Breath</dt><dd>Select notes and press <kbd>S</kbd>: they are tied by a slur, and each lasts until the next one. The two hairpins make the selection swell or fade; music that already does is written with them.</dd>
+        <dt>Other instruments</dt><dd>The gear › <i>Written for</i>: the part of a clarinet, a saxophone or a horn, in the key they read. It sounds the same, on the screen as in MusicXML.</dd>
         <dt>Print and exchange</dt><dd>PDF on A4 sheets, and MusicXML to and from MuseScore, Sibelius, Finale or Dorico.</dd>
       </dl>
 
@@ -418,6 +420,8 @@
         <div class="card"><h3>Halfstar 808</h3><p>The sub-bass of hip-hop: punch, glide between notes, drive and click.</p></div>
         <div class="card"><h3>Halfstar Acoustic</h3><p>Ten recorded instruments: piano, nylon guitar, upright bass, violins, cellos, flute, trumpet, harp, marimba and glockenspiel. <i>Wobble</i> gives them a worn-tape sound.</p></div>
         <div class="card"><h3>Halfstar FM</h3><p>Four operators: electric pianos, house organs, bells, garage basses, amapiano log drums, and dubstep basses that wobble in time.</p></div>
+        <div class="card"><h3>Halfstar Organ</h3><p>Nine drawbars, from the deep <i>16'</i> to the whistle of the <i>1'</i>, a percussion on the first key of a chord, and the click of the contacts. Put a <b>Rotary</b> after it, or drop the chain <i>Organ speaker</i> on its track.</p></div>
+        <div class="card"><h3>Halfstar Keys</h3><p>Electric pianos with metal tines, reeds or strings. Played softly they sing, hit hard they bark: <i>Bark</i> says how close the metal comes to the pickup.</p></div>
         <div class="card"><h3>Halfstar Wave</h3><p>Waves that change shape while they play. Drag the picture of a wave up or down to move in its table, then let a <i>Movement</i> do it: <i>From</i> an LFO, the second envelope, the velocity or chance, <i>To</i> the wave, the filter, the pitch…</p></div>
         <div class="card"><h3>Halfstar Macro</h3><p>Sixteen sound models behind four knobs: string machine, plucked strings, struck bells, wavetables, voices, chiptune, swarms…</p></div>
         <div class="card"><h3>Your plugins</h3><p>Any VST3 or VST2 instrument installed on your computer, in 64 bits. When it leaves the choice of its sounds to the application, they are listed above its knobs. <i>Outputs</i> gives a sound of a drum machine a track of its own: choose the output there, then send the sound to it in the window of the plugin. Its editor fills the Instrument window; <i>Own window</i> takes it out, and <i>Settings › Editing</i> decides where it opens. To automate one of its knobs, turn it there, then click <i>Automate</i> above it: it gets a lane in the Arrangement. When the editor has its own window, the page shows the knobs you chose.</p></div>
@@ -505,8 +509,13 @@
         <dl class="meta">
           <dt>Remove the silences</dt><dd>Right-click a recording: one clip per phrase is left, and the noise of the room between them is gone. A word was cut? Drag the edge of its clip.</dd>
           <dt>Crossfade <kbd>Shift</kbd>+<kbd>X</kbd></dt><dd>Select clips that overlap or touch: each one melts into the next, without a click. For two takes, let them overlap on a breath.</dd>
+          <dt>Volume line</dt><dd>Click a recording and tick <b>Volume line</b> under the Arrangement. Click the line to add a point, drag it down on a breath or up on a word that is lost. Double-click a point to remove it, right-click it for its exact value. The effects of the track come after: a compressor has less to do.</dd>
           <dt>Join <kbd>Shift</kbd>+<kbd>J</kbd></dt><dd>Makes one clip of the selected ones. Recordings become a single file, before the effects of the track; note clips become one, with their repeats.</dd>
         </dl>
+      </div>
+      <h3 id="clock">Drum machines and synths</h3>
+      <div class="doc">
+        <p>Choose your machine in <a href="#settings">Settings › MIDI</a> › <b>Send the MIDI clock to</b>, and <i>external clock</i> or <i>MIDI sync</i> on the machine itself. It then starts and stops with the song and keeps its tempo. It plays a little early? Make it <b>wait</b> a few milliseconds.</p>
       </div>
       <h3>MIDI keyboards</h3>
       <div class="doc">
@@ -534,7 +543,7 @@
         <dt>Meter</dt><dd>Green is fine, yellow is loud, red means the track clips: lower the fader.</dd>
         <dt>M / S</dt><dd>Mute silences the track, Solo plays only the soloed tracks.</dd>
         <dt>Output</dt><dd>Where the track goes: the Master, or a bus. <b>Nowhere</b>: the track is not heard, but the effects of other tracks can still listen to it. A hidden kick keeps a pad pumping even when the real one stops. Solo lets you hear it.</dd>
-        <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb.</dd>
+        <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb. Right-click its knob to automate it: open it for one word, and only this word goes to the echo.</dd>
       </dl>
       <h3 id="mixes">Try another mix</h3>
       <div class="doc">
@@ -552,7 +561,7 @@
       </div>
       <h3>Effects</h3>
       <div class="doc">
-        <p>Press <b>+ Effect</b> to add up to 32 effects per track, or drag them from the Browser; drag one to put it elsewhere in the chain, right-click it to copy, paste, duplicate or reset it. <b>A/B</b> keeps two settings of an effect: change B, then click to hear one or the other. All built-in effects are VST3 plugins:</p>
+        <p>Press <b>+ Effect</b> to add up to 32 effects per track, or drag them from the Browser; drag one to put it elsewhere in the chain, right-click it to copy, paste, duplicate or reset it. <b>A/B</b> keeps two settings of an effect: change B, then click to hear one or the other. What is louder always seems better: play the song, then click <b>=</b> on an effect to set it as loud as the sound without it. <b>Bare</b> lets you hear the track without any of its effects, at the same loudness. All built-in effects are VST3 plugins:</p>
         <table>
           <thead><tr><th>Effect</th><th>What it does</th></tr></thead>
           <tbody>
@@ -642,7 +651,7 @@
       </div>
       <h3>SoundCloud and Google Drive</h3>
       <div class="doc">
-        <p>When an export is finished, send it to <b>SoundCloud</b> or <b>Google Drive</b> from the same window. The first time, you sign in in your web browser: Halfstar Studio never sees your password. <i>File › Back up the project online</i> sends the whole project, with its sounds, to Google Drive. Both are plugins that are off at first: turn on the one you want in <i>Tools › Plugins</i>, then restart.</p>
+        <p>When an export is finished, send it to <b>SoundCloud</b> or <b>Google Drive</b> from the same window. The first time, click <b>Sign in</b> and finish in your web browser: there is nothing to set up, and Halfstar Studio never sees your password. <i>File › Back up the project online</i> sends the whole project, with its sounds, to Google Drive. Both are plugins that are off at first: turn on the one you want in <i>Tools › Plugins</i>, then restart.</p>
       </div>
     </section>
 

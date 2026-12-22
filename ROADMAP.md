@@ -77,6 +77,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The tracks are shared between the cores of the processor, the sound stays the same
 - [x] The sound does not wait for edits, saving and drawing, measured on 80 tracks and 150 000 notes
+- [x] The song goes on while something is loaded
 
 ## Later
 
@@ -187,7 +188,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
 - [x] Articulations, chords, sections, slides; names of the notes to learn to read
-- [ ] Slurs (words under the notes: another branch)
+- [x] Slurs: chapter 15
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
@@ -224,11 +225,21 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
 - [x] Rider: a hand on the fader of a voice, that keeps it above the music
 
-## Chapter 15 — Music that breathes (taken by `feat/mixing-tools`)
+## Chapter 15 — Music that breathes
 
-- [ ] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
-- [ ] Music that swells and fades, written with its hairpins
-- [ ] Parts for a clarinet, a saxophone or a horn, written in their own key
+- [x] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
+- [x] Music that swells and fades, written with its hairpins
+- [x] Parts for a clarinet, a saxophone or a horn, written in their own key
+
+## Chapter 16 — Keyboards of the stage
+
+- [x] Organ: drawbars, wheels, percussion, key click; made for the Rotary
+- [x] Keys: electric pianos with tines, reeds and strings, heard by their pickups
+
+## Chapter 17 — Better, or only louder?
+
+- [x] An effect at the same loudness as without it: a button on each effect, so that what is louder does not win
+- [x] The whole chain of a track against the bare sound, at the same loudness
 
 ## Later
 
@@ -270,8 +281,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 7 — Throws (`feat/sound-tools`)
 
-- [~] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
-- [ ] A track that is muted by automation
+- [x] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
+
+## Chapter 8 — Feel (`feat/sound-tools`)
+
+- [x] Timing of each step in the graph of the Sequencer: early, late, humanized, for a whole row
 
 # Movement and control — the `feat/modulation` branch
 
@@ -417,6 +431,9 @@ formats; no code, sound or preset of other software.
 - [x] Sign in to Halfstar in the browser, from the title bar or the welcome screen (core, optional)
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
+- [x] Tried with a real account
+- [x] Google Drive and SoundCloud: one button and the browser, nothing to set up
+- [ ] Halfstar Studio registered with Google and SoundCloud (by its publisher, see Plugins/README.md)
 - [ ] What the account is for, later: to be decided
 
 # Chords of a song — the `feat/lyrics` branch
@@ -455,7 +472,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 
 - [x] Pictures of the songs on projects and templates
 - [x] Templates on the first page, the last ones used first; projects pinned at the top; cards or list
-- [ ] Listen to a template before choosing it
+- [x] Listen to a template before choosing it (`feat/modulation`)
 
 ## Chapter 3 — Damaged files, and a lighter application
 
@@ -470,7 +487,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [ ] Online: a full disk
 - [x] The sound card that is unplugged
 - [x] The thread sanitizer, on the stress test, the sampler and the bugs: nothing found
-- [~] Review of the Arrangement, the Sequencer and the Mixer (taken by `feat/sound-tools`)
+- [x] Review of the Arrangement, the Sequencer and the Mixer
 
 # Notes that play themselves — the `feat/note-effects` branch
 
@@ -521,3 +538,13 @@ the clip stay as they were written.
 ## Chapter 8 — Expression
 
 - [x] Pressure of the keys (aftertouch) on macros and settings, and given to VST2 and VST3 plugins
+
+## Chapter 9 — Machines around the studio
+
+- [x] MIDI clock: drum machines and synths start, stop and keep time with the song
+- [ ] Tried with a real machine
+- [ ] Following the clock of a machine
+
+## Chapter 10 — The volume of a recording
+
+- [x] A volume line drawn on an audio clip: a word up, a breath down, before the effects of the track

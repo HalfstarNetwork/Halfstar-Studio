@@ -102,7 +102,7 @@ QVariantList PluginsController::options(const QString& plugin) const {
     if (!d || !d->enabled) return out;
     for (const auto& o : d->options)
         out << QVariantMap { { "id", o.id }, { "label", o.label }, { "hint", o.hint }, { "kind", o.kind }, { "choices", o.choices }, { "min", o.min }, { "max", o.max }, { "step", o.step },
-                             { "suffix", o.suffix }, { "value", pluginOption(plugin, o.id) } };
+                             { "suffix", o.suffix }, { "advanced", o.advanced }, { "value", pluginOption(plugin, o.id) } };
     return out;
 }
 

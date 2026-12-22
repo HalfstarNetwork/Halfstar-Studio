@@ -1,0 +1,20 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarOrgan",
+    "FriendlyName": "Halfstar Organ",
+    "Version": "2026.0.3",
+    "Category": "Instruments",
+    "Description": "An organ with its nine drawbars and its ninety-one wheels that never stop: gospel, jazz, rock, reggae. Add a Rotary after it.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "piano",
+    "Color": "#b0703c",
+    "Bundle": "Halfstar Organ.vst3",
+    "DefaultPreset": "Warm drawbars",
+    "Provides": [
+        "instrument:Organ"
+    ]
+}

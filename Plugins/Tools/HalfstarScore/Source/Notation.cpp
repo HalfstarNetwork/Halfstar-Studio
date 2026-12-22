@@ -28,6 +28,13 @@ int keySignature(int root, ScaleType scale) {
     return major[((home % 12) + 12) % 12];
 }
 
+const std::vector<Reader>& readers() {
+    static const std::vector<Reader> all = {
+        { "What is heard", 0 }, { "B\u266d: clarinet, trumpet, soprano saxophone", 2 }, { "A: clarinet in A", 3 }, { "F: horn, English horn", 7 }, { "E\u266d: alto saxophone", 9 },
+        { "B\u266d: tenor saxophone, bass clarinet", 14 }, { "E\u266d: baritone saxophone", 21 }, { "An octave higher: guitar, double bass", 12 }, { "An octave lower: piccolo", -12 } };
+    return all;
+}
+
 // The line of fifths: F is -1, C 0, G 1... B 5, F sharp 6, B flat -2
 static int stepOnFifths(int i) { static const int step[7] = { 3, 0, 4, 1, 5, 2, 6 }; return step[((i + 1) % 7 + 7) % 7]; }
 static int alterOnFifths(int i) { return int(std::floor((i + 1) / 7.0)); }
@@ -223,7 +230,30 @@ void beam(Voice& v, int& next, int begin, const TimeSignature& meter) {
     group(std::max(PPQ, meter.pulseTicks()), false);
 }
 
-Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smallest, const TimeSignature& meter) {
+// Music that gets louder, or softer, note after note. Hands that are never quite even, and accents, do not count
+std::vector<Swell> findSwells(const std::vector<Sound>& sounds) {
+    std::map<int, std::pair<double, int>> at;
+    for (const Sound& s : sounds) { auto& [sum, n] = at[s.start]; sum += s.head.velocity; ++n; }
+    std::vector<std::pair<int, double>> v;
+    for (const auto& [tick, x] : at) v.push_back({ tick, x.first / x.second });
+    std::vector<Swell> out;
+    for (size_t i = 0; i + 3 < v.size();) {
+        size_t next = i + 1;
+        for (const double way : { 1.0, -1.0 }) {
+            size_t j = i;
+            double most = 0;
+            while (j + 1 < v.size() && (v[j + 1].second - v[j].second) * way > 0.004) { most = std::max(most, (v[j + 1].second - v[j].second) * way); ++j; }
+            const double all = (v[j].second - v[i].second) * way;
+            if (j < i + 3 || all < 0.18 || most > all * 0.6 || v[j].first - v[i].first < PPQ) continue;
+            out.push_back({ v[i].first, v[j].first, way > 0 });
+            next = j;
+        }
+        i = next;
+    }
+    return out;
+}
+
+Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smallest, const TimeSignature& meter, int written = 0) {
     const int barTicks = meter.barTicks();
     Staff staff;
     staff.clef = clef;
@@ -236,6 +266,14 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
     }
     std::erase_if(sounds, [&](const Sound& s) { return s.start >= bars * barTicks; });
     const auto voices = findVoices(sounds);
+    for (const auto& voice : voices)
+        for (size_t i = 0; i < voice.size();) {
+            const auto goesOn = [&](size_t k) { return std::any_of(voice[k].heads.begin(), voice[k].heads.end(), [](const Head& h) { return h.marks & Note::Slur; }) && k + 1 < voice.size() && voice[k + 1].start - voice[k].end <= PPQ / 2; };
+            size_t j = i;
+            while (goesOn(j)) ++j;
+            if (j > i) staff.slurs.push_back({ voice[i].start, voice[j].start, voice[i].heads.front().source, voice[j].heads.front().source });
+            i = std::max(j, i + 1);
+        }
     int nextBeam = 0;
     for (size_t v = 0; v < 2; ++v) {
         int at = 0;
@@ -258,6 +296,7 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
         }
         if (at < bars * barTicks) put(at, bars * barTicks, {});
     }
+    staff.swells = findSwells(sounds);
     int dynamic = 0;
     for (size_t number = 0; number < staff.bars.size(); ++number) {
         Bar& b = staff.bars[number];
@@ -282,7 +321,7 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
             std::map<int, int> now;
             for (Event* e : order)
                 for (Head& h : e->heads) {
-                    const Spelling s = spell(h.key, fifths);
+                    const Spelling s = spell(h.key + written, fifths);
                     const auto it = now.find(s.diatonic);
                     const int before = it != now.end() ? it->second : alterOf(s.diatonic, fifths);
                     if (!h.tieIn && before != s.alter)
@@ -290,13 +329,17 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
                     if (!h.tieIn) now[s.diatonic] = s.alter;
                 }
         }
-        // How loud the bar is, when it is not as loud as before
+        // How loud the bar is, when it is not as loud as before. A hairpin says it while it lasts
+        const int barStart = int(number) * barTicks;
+        if (std::any_of(staff.swells.begin(), staff.swells.end(), [&](const Swell& w) { return w.from < barStart && w.to > barStart; })) { dynamic = 0; continue; }
+        const auto begins = std::find_if(staff.swells.begin(), staff.swells.end(), [&](const Swell& w) { return w.from >= barStart && w.from < barStart + barTicks; });
+        const int until = begins != staff.swells.end() ? begins->from : barStart + barTicks;
         double loud = 0;
         int count = 0;
-        for (const Voice& v : b.voices) for (const Event& e : v.events) for (const Head& h : e.heads) if (!h.tieIn) { loud += h.velocity; ++count; }
+        for (const Voice& v : b.voices) for (const Event& e : v.events) for (const Head& h : e.heads) if (!h.tieIn && e.tick <= until) { loud += h.velocity; ++count; }
         if (count) {
             const double level = loud / count * 8;      // 0.8: mf to f
-            const int mark = std::clamp(int(std::ceil(level - 0.4)), 1, 8);
+            const int mark = std::clamp(int(std::ceil(level - 0.42)), 1, 8);
             if (!dynamic || std::abs(level + 0.1 - dynamic) > 0.9) if (mark != dynamic) { b.dynamic = mark; dynamic = mark; }
         }
     }
@@ -306,7 +349,7 @@ Staff write(std::vector<Sound> sounds, Clef clef, int bars, int fifths, int smal
 } // namespace
 
 // The chords of all the tracks, by their name in the key
-static std::vector<Label> harmony(std::vector<Note> heard, const Score& score) {
+static std::vector<Label> harmony(std::vector<Note> heard, const Score& score, int written, int fifths) {
     std::sort(heard.begin(), heard.end(), [](const Note& a, const Note& b) { return a.start < b.start; });
     const auto spans = noteedits::harmony(heard, score.bars, score.barTicks());
     std::vector<Label> out;
@@ -316,7 +359,7 @@ static std::vector<Label> harmony(std::vector<Note> heard, const Score& score) {
             const int pitch = int(QStringLiteral("C.D.EF.G.A.B").indexOf(name[at]));
             const bool sharp = at + 1 < name.size() && name[at + 1] == QLatin1Char('#');
             if (pitch < 0) return;
-            const Spelling n = spell(60 + pitch + (sharp ? 1 : 0), score.fifths);
+            const Spelling n = spell(60 + pitch + (sharp ? 1 : 0) + written, fifths);
             name.replace(at, sharp ? 2 : 1, QString(QStringLiteral("CDEFGAB")[((n.diatonic % 7) + 7) % 7]) + QString(std::abs(n.alter), QChar(n.alter > 0 ? 0x266F : 0x266D)));
         };
         if (const qsizetype slash = name.lastIndexOf(QLatin1Char('/')); slash > 0) reword(slash + 1);
@@ -364,6 +407,18 @@ static std::vector<Word> sing(const Project& p, const Staff& staff, int start) {
     return out;
 }
 
+void breathe(std::vector<Note>& notes) {
+    for (Note& n : notes) {
+        if (!(n.marks & Note::Slur)) continue;
+        const int end = n.start + n.length;
+        const Note* next = nullptr;
+        for (const Note& o : notes) if (!o.mute && o.start > n.start && o.start >= end - TICKS_PER_STEP / 2 && o.start <= end + PPQ / 2 && (!next || o.start < next->start)) next = &o;
+        if (!next) continue;
+        const bool again = std::any_of(notes.begin(), notes.end(), [&](const Note& o) { return o.start == next->start && o.key == n.key; });
+        n.length = next->start - n.start + (again ? 0 : 3);
+    }
+}
+
 Score read(const Project& p, const std::vector<int>& tracks, int start, int bars, const Options& options) {
     Score score;
     score.start = start;
@@ -404,6 +459,8 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
         Part part;
         part.track = id;
         part.name = t->name;
+        if (!isPercussion(*t)) part.written = t->written;
+        part.fifths = part.written ? keySignature(((p.scaleRoot + part.written) % 12 + 12) % 12, p.scale) : score.fifths;
         if (isPercussion(*t)) {
             for (Sound& s : sounds) {
                 const DrumPlace d = drumPlace(drumRole(*t, s.head.key), pads::is(*t) ? 2 + std::max(0, pads::padOf(s.head.key)) % 7 : 4);
@@ -425,27 +482,28 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
         int low = 127, high = 0;
         double sum = 0;
         for (const Sound& s : sounds) { low = std::min(low, s.head.key); high = std::max(high, s.head.key); sum += s.head.key; }
-        const double middle = sounds.empty() ? (t->type == InstrumentType::Bass808 ? 40 : 66) : sum / double(sounds.size());
+        const double middle = sounds.empty() ? (t->type == InstrumentType::Bass808 ? 40 : 66) : sum / double(sounds.size()) + part.written;
         std::vector<Clef> clefs;
         switch (options.staves) {
         case StaffChoice::Treble: clefs = { Clef::Treble }; break;
         case StaffChoice::Bass: clefs = { Clef::Bass }; break;
         case StaffChoice::Grand: clefs = { Clef::Treble, Clef::Bass }; break;
         default:
-            if (!sounds.empty() && low < 53 && high > 67) clefs = { Clef::Treble, Clef::Bass };
+            if (!sounds.empty() && !part.written && low < 53 && high > 67) clefs = { Clef::Treble, Clef::Bass };
             else clefs = { middle < 38 ? Clef::BassDown : middle < 58 ? Clef::Bass : middle > 88 ? Clef::TrebleUp : Clef::Treble };
         }
         for (size_t i = 0; i < clefs.size(); ++i) {
             std::vector<Sound> own;
             for (Sound s : sounds) {
                 if (clefs.size() == 2 && (s.head.key >= 60) != (i == 0)) continue;
-                s.head.line = spell(s.head.key, score.fifths).diatonic - bottomLine(clefs[i]);
+                s.head.line = spell(s.head.key + part.written, part.fifths).diatonic - bottomLine(clefs[i]);
                 own.push_back(s);
             }
-            part.staves.push_back(write(own, clefs[i], score.bars, score.fifths, options.smallest, p.meter));
+            part.staves.push_back(write(own, clefs[i], score.bars, part.fifths, options.smallest, p.meter, part.written));
         }
         if (part.staves.size() == 2) {
-            // One dynamic for both hands
+            // One dynamic for both hands, and one hairpin
+            std::erase_if(part.staves[1].swells, [&](const Swell& w) { return std::any_of(part.staves[0].swells.begin(), part.staves[0].swells.end(), [&](const Swell& o) { return o.from < w.to && w.from < o.to; }); });
             int now = 0;
             for (size_t b = 0; b < size_t(score.bars); ++b) {
                 int &up = part.staves[0].bars[b].dynamic, &down = part.staves[1].bars[b].dynamic;
@@ -459,7 +517,7 @@ Score read(const Project& p, const std::vector<int>& tracks, int start, int bars
     }
     if (options.sections)
         for (const Marker& m : p.markers) if (m.tick >= start && m.tick < end) score.sections.push_back({ m.tick - start, m.name });
-    if (options.chords) score.chords = harmony(heard, score);
+    if (options.chords) score.chords = score.parts.size() == 1 ? harmony(heard, score, score.parts[0].written, score.parts[0].fifths) : harmony(heard, score, 0, score.fifths);
     return score;
 }
 

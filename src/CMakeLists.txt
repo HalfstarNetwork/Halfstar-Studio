@@ -131,6 +131,7 @@ set(HALFSTAR_SOURCES
     quick/Instrument.cpp
     quick/WaveformItem.cpp
     quick/PluginEditorItem.cpp
+    quick/SongPreview.cpp
     quick/PadsController.cpp
     quick/Browser.cpp
     quick/PluginBrowser.cpp
@@ -205,9 +206,18 @@ target_compile_definitions(HalfstarStudio PRIVATE
     HALFSTAR_CHANNEL="${HALFSTAR_CHANNEL}")
 
 # Identifiers of the online services this build is registered with (from the environment of the
-# release build). Without them, users can enter their own in the options of the plugins.
+# release build, or from secrets/google.json and secrets/soundcloud.json, that git leaves out).
+# People then only sign in in their browser. Without them, these services cannot be used, unless
+# someone enters identifiers of their own in the advanced options of the plugins.
 foreach(_key SOUNDCLOUD_ID SOUNDCLOUD_SECRET GOOGLE_ID GOOGLE_SECRET)
     string(STRIP "$ENV{HALFSTAR_${_key}}" _value)
+    string(REGEX REPLACE "_.*$" "" _service "${_key}")
+    string(TOLOWER "${_service}" _service)
+    set(_file "${CMAKE_SOURCE_DIR}/secrets/${_service}.json")
+    if(_value STREQUAL "" AND EXISTS "${_file}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_file}")
+        file(READ "${_file}" _value)
+    endif()
     # The JSON file given by the service, pasted as a whole, works too
     string(REGEX REPLACE "^.*_" "" _field "${_key}")
     string(TOLOWER "client_${_field}" _field)

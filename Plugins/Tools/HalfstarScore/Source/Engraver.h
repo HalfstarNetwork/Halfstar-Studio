@@ -79,6 +79,10 @@ private:
     double columnX(const BarBox& box, int tick) const;
     double clefAndKeyWidth(bool first) const;
     void drawWords(const System& sys, double top);
+    // Once the notes have their place: what goes over several of them
+    void drawSlurs(size_t staffIndex);
+    void drawDynamics(size_t staffIndex);
+    double lowest(size_t staffIndex, size_t system, double from, double to) const;    // under the notes and the slurs, between two places
 
     bool layPages(const Heading& heading);          // false: a line of music is higher than the sheet
 
@@ -91,6 +95,13 @@ private:
     std::vector<std::vector<HeadBox>> m_heads;
     struct StaffRef { int part, staff; };
     std::vector<StaffRef> m_staves;
+    const Staff& staffOf(size_t i) const { return m_score.parts[size_t(m_staves[i].part)].staves[size_t(m_staves[i].staff)]; }
+    // The chords as they were drawn, with their stems and their signs
+    struct Stop { size_t staff, system; int tick; double x, width, top, bottom; int up, stems; bool tied; std::vector<Source> sources; };
+    std::vector<Stop> m_stops;
+    struct Low { size_t staff, system; double from, to, y; };
+    std::vector<Low> m_lows;                        // the slurs that hang under the notes
+    size_t m_staffNow = 0, m_systemNow = 0;
 };
 
 } // namespace halfstar::score

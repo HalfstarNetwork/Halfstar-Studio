@@ -245,7 +245,7 @@ void Studio::setMeter(int beats, int unit) {
     a.commit(QStringLiteral("Time signature"));
     setStatus(QStringLiteral("The song counts in %1. The notes that are there stay where they are.").arg(meter()));
 }
-void Studio::commitBpm() { App::get().commit(QStringLiteral("Tempo")); }
+void Studio::commitBpm() { App::get().commit(QStringLiteral("Tempo"), true); }
 
 int Studio::cpu() const { return m_cpu; }
 bool Studio::countingIn() const { return App::get().engine().countingIn(); }

@@ -216,6 +216,7 @@ void ParamBridge::setFavorite(const QString& kind, const QString& name, bool on)
 // Mixer
 // ===========================================================================
 MixerController::MixerController(QObject* parent) : QObject(parent) {
+    connect(&App::get(), &App::projectReplaced, this, [this] { setBare(false); });
     auto& a = App::get();
     connect(&App::get(), &App::effectAdded, this, [this](int trackId, int uid) {
         if (trackId != App::get().selectedTrack()) return;
@@ -266,6 +267,8 @@ static QVariantMap soundOf(const EffectSlot& e) {
 void MixerController::rebuild() {
     auto& a = App::get();
     const int track = a.selectedTrack();
+    a.engine().measureLoudness(track);
+    if (m_bareOn && a.engine().bareTrack() != track) { a.engine().playBare(-1, 0); m_bareOn = false; }
     m_effects.clear();
     m_outputs.clear();
     m_sends.clear();
@@ -281,7 +284,7 @@ void MixerController::rebuild() {
                 m_effects << QVariantMap{ { "uid", e.uid },
                                           { "name", e.type == EffectType::Vst3 ? e.pluginName : effectName(e.type) },
                                           { "icon", look.icon }, { "color", look.color },
-                                          { "enabled", !e.bypass },
+                                          { "enabled", !e.bypass }, { "trim", double(e.trim) },
                                           { "type", int(e.type) },
                                           { "vst", e.type == EffectType::Vst3 },
                                           { "sound", soundOf(e) },
@@ -309,7 +312,7 @@ void MixerController::rebuild() {
                 m_outputs << QVariantMap{ { "id", NO_OUTPUT }, { "name", QStringLiteral("Nowhere (sidechain only)") } };
                 for (auto& s : t->sends)
                     m_sends << QVariantMap{ { "target", s.target }, { "name", names.value(s.target, QString::number(s.target)) },
-                                            { "level", s.level } };
+                                            { "param", QStringLiteral("tr/%1/send/%2").arg(track).arg(s.target) } };
             }
         }
     }
@@ -584,6 +587,43 @@ void MixerController::compareEffect(int uid) {
     emit a.projectChanged();
 }
 
+void MixerController::sameLoudness(int uid) {
+    auto& a = App::get();
+    bool set = false;
+    float louder = 0;
+    {
+        auto g = a.project().lock();
+        EffectSlot* e = a.project().effect(a.selectedTrack(), uid);
+        if (!e) return;
+        if (e->trim != 0.f) e->trim = 0;
+        else {
+            set = true;
+            if (e->bypass || !a.engine().effectLoudness(uid, &louder)) louder = 1000;
+            else {
+                e->trim = std::clamp(-std::round(louder * 10) / 10, -36.f, 36.f);
+                if (e->trim == 0.f) louder = 500;
+            }
+        }
+    }
+    if (set && louder > 900) { emit a.statusMessage(QStringLiteral("Play the song for a moment, with this effect on: it has to be heard first.")); return; }
+    if (set && louder > 400) { emit a.statusMessage(QStringLiteral("This effect is already as loud as the sound without it.")); return; }
+    a.commit(set ? QStringLiteral("Same loudness") : QStringLiteral("Loudness as it comes"));
+    emit a.projectChanged();
+}
+
+void MixerController::setBare(bool on) {
+    auto& a = App::get();
+    if (on == m_bareOn) return;
+    float louder = 0;
+    if (on) {
+        auto g = a.project().lock();
+        if (!a.engine().chainLoudness(&louder)) { louder = 0; emit a.statusMessage(QStringLiteral("Not heard yet: play the song with the effects first, and the bare sound will be as loud.")); }
+    }
+    a.engine().playBare(on ? a.selectedTrack() : -1, louder);
+    m_bareOn = on;
+    emit changed();
+}
+
 void MixerController::removeEffect(int uid) {
     auto& a = App::get();
     {
@@ -648,28 +688,14 @@ void MixerController::setOutput(int index) {
 void MixerController::addSend(int busId) {
     auto& a = App::get();
     { auto g = a.project().lock(); if (Track* t = a.project().track(a.selectedTrack())) t->sends.push_back({ busId, 0.4f }); }
+    a.notifyChanged(false);
     a.commit(QStringLiteral("Add send"));
-}
-
-void MixerController::setSendLevel(int busId, double level, bool commit) {
-    auto& a = App::get();
-    {
-        auto g = a.project().lock();
-        if (Track* t = a.project().track(a.selectedTrack()))
-            for (auto& s : t->sends) if (s.target == busId) s.level = float(level);
-    }
-    if (commit) a.commit(QStringLiteral("Send level"));
 }
 
 void MixerController::removeSend(int busId) {
     auto& a = App::get();
-    {
-        auto g = a.project().lock();
-        if (Track* t = a.project().track(a.selectedTrack())) {
-            auto& v = t->sends;
-            v.erase(std::remove_if(v.begin(), v.end(), [busId](const Send& s) { return s.target == busId; }), v.end());
-        }
-    }
+    { auto g = a.project().lock(); a.project().removeSend(a.selectedTrack(), busId); }
+    a.notifyChanged(false);
     a.commit(QStringLiteral("Remove send"));
 }
 

@@ -22,6 +22,7 @@ QList<PluginOption> parseOptions(const QJsonArray& list) {
         p.max = o["Max"].toDouble(100);
         p.step = o["Step"].toDouble(1);
         p.suffix = o["Suffix"].toString();
+        p.advanced = o["Advanced"].toBool();
         if (!p.id.isEmpty()) out << p;
     }
     return out;

@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Listen to a template before choosing it: a play button on its card, on the welcome screen and in *New project*
 - *Sound › Follow the timing of*, on an audio clip: a double, a choir or a second guitar follows the timing of another track, word by word
 - Outputs of a plugin: the snare, the kick or the hats of a drum machine (VST3 or VST2) each on a track of their own, with its fader, effects and sends. Click *Outputs* above the knobs of the plugin. They are muted, soloed, copied and removed with their instrument
 - Singer: a voice higher or lower with the same singer, or another singer on the same notes, live; two more voices at an interval, a robot, a whisper
@@ -13,12 +14,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Same loudness: a button on each effect sets it as loud as the sound without it, and Bare plays the track without its effects at the same loudness
+- Organ: nine drawbars, wheels that never stop, percussion, key click and chorus; two chains with the Rotary
+- Keys: electric pianos with tines, reeds or strings, that bark when they are hit hard
+- Score: slurs that are heard, crescendos and diminuendos with their hairpins, and parts written for a clarinet, a saxophone, a horn…
+- MusicXML: slurs, dynamics and hairpins, in and out; the scores of transposing instruments are heard at the right pitch
 - An effect with a key and a scale takes those of the song when it is added, whoever made it
 - The editor of VST instruments is shown in the Instrument window. It is as large as the window allows, with its own proportions, and nothing else is on the page. *Automate* gives a lane to the last knob that was turned. *Own window* takes it out, and it comes back when that window is closed (*Settings › Editing* to always have a window of its own, as before)
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
 - ALS projects, a plugin to turn on too: opens Ableton Live sets (Arrangement, or the scenes of the Session view one after the other; warping, sends, groups, volume and tempo that move) and exports songs as .als
 - What could not be taken over from another studio is said when the project opens; instruments and factory sounds of other software are replaced by similar ones of Halfstar
+- MIDI clock (*Settings › MIDI*): a drum machine or a synth starts, stops and keeps the tempo with the song, changes of tempo and loops included
+- Google Drive and SoundCloud: one button, and you sign in in your browser. The fields for developers are behind *Advanced*, and a sign-in can be cancelled
 - Pressure of the keys (aftertouch): press harder to turn a macro or any setting, learned as a knob is; plugins from elsewhere receive it too
+- Volume line of audio clips (*Volume line*, under the Arrangement): turn up a word or turn down a breath, before the effects of the track
 - Recordings cut and joined (Arrangement): *Remove the silences* leaves one clip per phrase; *Crossfade* (Shift+X) melts clips that touch or overlap; *Join* (Shift+J) makes one clip of several, recordings or notes
 - Tracks for other songs (right-click a track › *Save track for other songs*): the instrument, its sounds, note effects, effects, LFOs, layers and the buses it is sent to, one click away in *Add track › My tracks*
 - Several mixes of a song (*Try another mix*, in the Mixer): keep the one you have, change what you like in a copy, and go from one to the other while the song plays. Volumes, pans, mutes, sends and effects, plugins included
@@ -60,6 +69,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sample this instrument (menu of a track): any synth or plugin becomes a light SFZ instrument on a new track, with its strengths, loops and releases
 - SoundFont › From recordings…: notes recorded one by one become an instrument; their pitch is heard, and they are spread on the keyboard. Drums get one key each
 - Browser: the instruments you made are listed with the presets; a click on a SoundFont or an SFZ file lets you hear it; one search for the packs, your folders and your recordings; new files appear by themselves
+- Sequencer: Timing, in the graph, plays each step a few milliseconds early or late; *Row tools* pushes, lays back or humanizes a whole row, and brings it back on the grid
+- Sends have a knob like the others: automation, LFOs, macros and MIDI controllers, to send only one word or one hit to an echo
+- Arrangement, Piano roll and Sequencer: a clip, a note or a selection that is dragged past the edge makes the view scroll
+- Mixer: the master stays in sight while the other tracks scroll, and a track chosen in another tab comes into view
 - Score: staccato, accents and tenuto, that are heard too; names of the chords in the key, sections of the song, slides; names of the notes in their heads (C D E or Do Ré Mi) to learn to read
 - Score: compressed MusicXML files (.mxl) are read; articulations, chords and sections are written to MusicXML
 - Reference song (Mixer › Master): switch between your mix and a finished song, as loud as it, with its tone drawn over the spectrum of the mix. It is never exported, shared nor copied into the project
@@ -145,6 +158,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Texts of the editors are drawn faster, above all on computers with many fonts
 - Reduced to the taskbar, the application does nearly nothing, unless a song plays
 - FL Studio, Live, MIDI and MusicXML files that are damaged: notes at impossible places, or a tempo that is not a number, no longer get into the project
+- The program could stay in memory when it ended while the sounds of the Browser were still being listened to
+- A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent
+- The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded
+- Mixer: a send that was just added or removed is shown at once
+- Sequencer: *Clear the section* only clears the bars on the screen; it emptied the whole pattern, and only the first clip of the section
+- Sequencer: steps are no longer skipped when they are painted with a quick mouse
+- Mute or Solo clicked twice quickly no longer opens the instrument
+- A clip or a note no longer sticks to the mouse when another window came in front while it was dragged
+- The notches of the wheel, on a step or on the tempo, are undone at once; a click on the loop can be undone; a click on one of several selected clips keeps only this one
 - A recording that is cut in two sounds as if it was not: each cut left a tiny hole
 - Browser: favourites that are not in a sound pack are found by the search; a search with more than 300 sounds says that there are others
 - Closing the application also closes the windows of plugins: it went on running behind them

@@ -2,6 +2,8 @@
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
 #include "core/App.h"
+#include "core/TrackFiles.h"
+#include "quick/Controllers.h"
 #include "core/Arranging.h"
 #include "core/AudioCuts.h"
 #include "core/Automation.h"
@@ -25,6 +27,7 @@
 #include "quick/MixesController.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
+#include "quick/SongPreview.h"
 #include "ui/TrackActions.h"
 #include "WaveMeter.h"
 
@@ -33,7 +36,9 @@
 #include <QJsonDocument>
 #include <QPainter>
 #include <QJsonObject>
+#include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <algorithm>
@@ -190,6 +195,36 @@ int runEngineSelfTest() {
             for (size_t i = 1000; i < 48000; ++i) ok &= std::abs(x[i] - x[i - 1] - 1.f / 96000.f) < 2e-6f;
         }
         b.check(ok, "no sample of a clip is doubled or skipped");
+    }
+    // Throws: a send that automation opens for one beat
+    {
+        Project& p = b.fresh();
+        const int voice = b.audioTrack(p, QStringLiteral("Voice"), flat), echo = b.bus(p, QStringLiteral("Echo"));
+        p.track(voice)->output = NO_OUTPUT;
+        MixerController mixer;
+        b.app.notifyChanged(true);
+        b.app.selectTrack(voice);
+        mixer.addSend(echo);
+        b.check(mixer.sends().size() == 1, "a new send is in the Mixer at once");
+        const QString param = QStringLiteral("tr/%1/send/%2").arg(voice).arg(echo);
+        *resolveParam(p, param).value = 0;
+        const int clip = b.app.createAutomation(param);
+        p.clip(clip)->start = 0;
+        p.clip(clip)->length = TICKS_PER_BAR;
+        p.clip(clip)->points = { { 0, 0 }, { 191, 0 }, { 192, 1 }, { 288, 1 }, { 289, 0 } };
+        const Stereo x = b.play(96000);
+        b.check(level(x, 1000, 47000) < 1e-5f && std::abs(level(x, 49000, 71000) - 0.25f) < 1e-3f && level(x, 74000, 95000) < 1e-5f, "one beat goes to the echo, and nothing else");
+        // Kept for another song, where the bus has another number
+        Project other;
+        modulation::addLfo(p, param);
+        trackfiles::add(other, p);
+        b.check(other.lfos.size() == 1 && other.lfos[0].param != param && resolveParam(other, other.lfos[0].param).valid(), "what moves a send follows it to another song");
+        mixer.removeSend(echo);
+        b.check(mixer.sends().isEmpty() && !p.clip(clip) && p.lfos.empty() && !p.track(voice)->automation.contains(param), "a send leaves with what moves it");
+        b.app.undo();
+        b.check(resolveParam(p, param).valid() && p.clip(clip), "and comes back with it");
+        p.removeTrack(echo);
+        b.check(!p.clip(clip) && p.track(voice)->sends.empty(), "so does the bus");
     }
     // Solo
     {
@@ -603,6 +638,32 @@ int runEngineSelfTest() {
         fprintf(stderr, "     one core: %.2f s, shared: %.2f s\n", alone, shared);
         b.check(different.isEmpty(), qPrintable(QStringLiteral("tracks computed at once sound the same %1").arg(different.join(QLatin1Char(' ')))));
     }
+    // Templates are heard on the welcome screen, and the project that is open knows nothing of it
+    {
+        Project& p = b.fresh();
+        b.app.notifyChanged(true);
+        b.app.engine().prepareOffline(RATE);
+        const QJsonObject before = p.toJson();
+        SongPreview listen;
+        const auto wait = [&] { QElapsedTimer clock; clock.start(); while (clock.elapsed() < 60000 && (listen.preparing() || !b.app.engine().isPreviewing()) && !listen.current().isEmpty()) QCoreApplication::processEvents(QEventLoop::AllEvents, 20); return clock.elapsed(); };
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        const auto first = wait();
+        const float loud = level(b.listen(96000), 0, 96000);
+        b.check(listen.current() == QStringLiteral("halfstar.trap") && loud > 0.05f, "a template is heard before it is chosen");
+        b.check(p.toJson() == before && !b.app.engine().isPlaying(), "the project that is open is as it was");
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        b.check(listen.current().isEmpty() && !b.app.engine().isPreviewing(), "it stops");
+        listen.toggle(QStringLiteral("halfstar.trap"));
+        const auto second = wait();
+        fprintf(stderr, "     heard after %lld ms, then %lld ms\n", (long long)first, (long long)second);
+        b.check(second < 200, "it is ready the second time");
+        // Another one is wanted while the first is being prepared
+        listen.toggle(QStringLiteral("halfstar.house"));
+        QTimer::singleShot(60, &listen, [&] { listen.toggle(QStringLiteral("halfstar.lofi")); });
+        wait();
+        b.check(listen.current() == QStringLiteral("halfstar.lofi") && b.app.engine().isPreviewing(), "the last one that was asked for is heard");
+        listen.stop();
+    }
     // A band: each track from its own input of the sound card
     {
         Project& p = b.fresh();
@@ -645,6 +706,56 @@ int runEngineSelfTest() {
         b.check(good, "several tracks are recorded at once, each from its own input");
         Project again;
         b.check(again.fromJson(p.toJson()) && again.track(ids[1]) && again.track(ids[1])->input == -3, "the input of a track is saved");
+    }
+    // An effect as loud as the sound without it, measured while it plays
+    {
+        Project& p = b.fresh();
+        AudioEngine& e = b.app.engine();
+        const int id = b.audioTrack(p, QStringLiteral("Tone"), b.sound(QStringLiteral("tone.wav"), 8 * 96000, [](int i) { return float(0.1 * std::sin(2 * M_PI * 440 * i / 48000.0)); }), 8);
+        int uid = 0;
+        {
+            auto g = p.lock();
+            EffectSlot fx;
+            fx.uid = uid = p.newId();
+            fx.type = EffectType::EQ;
+            fx.params = defaultValues(effectParams(fx.type));
+            const auto& infos = effectParams(fx.type);
+            for (size_t i = 0; i < infos.size(); ++i) { if (infos[i].name == QStringLiteral("Mid freq")) fx.params[i] = 440; if (infos[i].name == QStringLiteral("Mid")) fx.params[i] = 9; }
+            p.track(id)->effects.push_back(fx);
+        }
+        b.app.notifyChanged(true);
+        e.shutdown();
+        std::vector<float> out(BLOCK * 2);
+        const auto listen = [&](double seconds) {       // the loudness of its second half
+            double sum = 0;
+            const int blocks = int(seconds * RATE / BLOCK);
+            for (int k = 0; k < blocks; ++k) { e.audioCallback(out.data(), BLOCK); if (k >= blocks / 2) for (int i = 0; i < BLOCK; ++i) sum += double(out[size_t(i) * 2]) * out[size_t(i) * 2]; }
+            return 10 * std::log10(sum / double((blocks - blocks / 2) * BLOCK) + 1e-20);
+        };
+        const auto bypass = [&](bool on) { auto g = p.lock(); p.track(id)->effects[0].bypass = on; };
+        e.measureLoudness(-1);
+        e.measureLoudness(id);
+        e.setPosition(0);
+        e.play();
+        float one = 0, all = 0;
+        const bool early = e.effectLoudness(uid, &one);
+        const double loud = listen(3);
+        const bool known = e.effectLoudness(uid, &one) && e.chainLoudness(&all);
+        b.check(!early && known && std::abs(one - 9) < 0.5f && std::abs(all - one) < 0.05f, "how much louder an effect makes the sound");
+        e.playBare(id, all);
+        const double bare = listen(1);
+        e.playBare(-1, 0);
+        b.check(std::abs(bare - loud) < 0.3, "the track without its effects, as loud as with them");
+        { auto g = p.lock(); p.track(id)->effects[0].trim = -one; }
+        const double trimmed = listen(1);
+        bypass(true);
+        const double plain = listen(1);
+        bypass(false);
+        e.stop();
+        b.check(std::abs(trimmed - plain) < 0.3 && loud > plain + 8, "an effect on and off at the same loudness");
+        Project again;
+        b.check(again.fromJson(p.toJson()) && again.track(id) && std::abs(again.track(id)->effects[0].trim + one) < 0.01f, "and it is saved");
+        e.measureLoudness(-1);
     }
     // Punch in and out: a phrase in the middle of a take is sung again
     {
@@ -999,6 +1110,17 @@ int runEngineSelfTest() {
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
     }
+    // A plugin that is heard on other tracks too is not frozen: they would be silent
+    {
+        Project& p = b.fresh();
+        const int synth = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Drums")).id;
+        Track& other = p.addTrack(TrackKind::Bus, InstrumentType::Synth, QStringLiteral("Snare"));
+        other.outputOf = synth;
+        other.outputPair = 1;
+        b.app.notifyChanged(true);
+        QString err;
+        b.check(!freeze::track(synth, nullptr, &err) && !err.isEmpty() && p.track(synth)->frozen.isEmpty(), "a plugin with other outputs is not frozen");
+    }
     // Drum pads stay frozen when saving moves their sounds into the project
     {
         Project& p = b.fresh();
@@ -1015,6 +1137,61 @@ int runEngineSelfTest() {
         ProjectStore::collectSamples(p, b.dir.filePath(QStringLiteral("pads project")));
         b.app.commit(QStringLiteral("saved"));
         b.check(frozen && !p.track(drums)->frozen.isEmpty(), "drum pads stay frozen when the project is saved");
+    }
+    // The sound goes on while something is added, moved or removed: loading a plugin takes time
+    {
+        const auto listenThrough = [&](const std::function<void(Project&, int)>& change, bool delayed) {
+            Project& p = b.fresh();
+            p.loopEnd = 4 * TICKS_PER_BAR;
+            std::vector<int> ids;
+            for (int i = 0; i < 3; ++i) {
+                const QString file = b.sound(QStringLiteral("on%1.wav").arg(i), 4 * 96000, [i](int k) { return 0.2f * std::sin(float(k) * (0.01f + 0.013f * float(i))); });
+                ids.push_back(b.audioTrack(p, QStringLiteral("On %1").arg(i), file, 4));
+            }
+            if (delayed) {      // the two others wait for this one
+                EffectSlot e;
+                e.uid = p.newId();
+                e.type = EffectType::Limiter;
+                e.params = defaultValues(effectParams(e.type));
+                p.track(ids[1])->effects.push_back(e);
+            }
+            b.app.notifyChanged(true);
+            b.start();
+            Stereo out = b.listen(48000);
+            {
+                auto g = p.lock();
+                change(p, ids[0]);
+                ++p.structureVersion;
+            }
+            const Stereo loading = b.listen(48000);     // the engine does not know yet
+            b.app.notifyChanged(true);
+            const Stereo after = b.listen(48000);
+            b.app.engine().stop();
+            out.insert(out.end(), loading.begin(), loading.end());
+            out.insert(out.end(), after.begin(), after.end());
+            return out;
+        };
+        listenThrough([](Project&, int) {}, false);     // the faders are in place from now on
+        for (const bool delayed : { false, true }) {
+            const Stereo still = listenThrough([](Project&, int) {}, delayed);
+            const auto same = [&](const Stereo& x) { float w = 0; for (size_t i = 0; i < x.size(); ++i) w = std::max(w, std::abs(x[i] - still[i])); return w < 1e-4f; };
+            b.check(level(still, 48000, 96000) > 0.1f && same(listenThrough([](Project& p, int) {
+                Track t;
+                t.id = p.newId();
+                t.kind = TrackKind::Instrument;
+                t.type = InstrumentType::Synth;
+                t.name = QStringLiteral("New");
+                EffectSlot e;
+                e.uid = p.newId();
+                e.type = EffectType::Reverb;
+                e.params = defaultValues(effectParams(e.type));
+                t.effects.push_back(e);
+                p.insertTrack(0, t);
+            }, delayed)), delayed ? "adding a track does not stop the others, that wait for each other" : "adding a track does not stop the others");
+            b.check(same(listenThrough([](Project& p, int first) { p.moveTrack(first, 0); }, delayed)), "nor does moving one");
+        }
+        const Stereo removed = listenThrough([](Project& p, int first) { p.removeTrack(first); }, false);
+        b.check(level(removed, 48100, 96000) > 0.1f && biggestStep(removed, 100) < 0.21f, "nor does removing one");
     }
     // A big song: 80 tracks, 2400 patterns, 150 000 notes
     {
@@ -1283,6 +1460,48 @@ int runEngineSelfTest() {
             const int once = p.clips[0].fadeOut;
             ClipController::crossfade();
             b.check(once == 96 && p.clips[0].fadeOut == 96 && p.clips[1].fadeIn == 96, "an overlap is the length of its crossfade");
+        }
+
+        // The volume line of a recording
+        {
+            p.clips.clear();
+            const QString flat = b.sound(QStringLiteral("line.wav"), 200000, [](int i) { return i < 100000 ? 0.2f : 0.1f; });
+            Clip c;
+            c.id = p.newId();
+            c.type = ClipType::Audio;
+            c.track = voice;
+            c.length = TICKS_PER_BAR + 96;
+            c.audioPath = flat;
+            c.tempoSync = false;
+            p.clips.push_back(c);
+            const int id = c.id;
+            b.app.notifyChanged(true);
+            const Stereo plain = b.play(3 * RATE);
+            b.app.selectClip(id);
+            ClipController clip;
+            clip.setVolumeLine(true);
+            b.check(clip.volumeLine() && p.clips[0].points.size() == 2 && worst(plain, b.play(3 * RATE)) < 1e-6f, "a new volume line changes nothing");
+            // Down 12 dB on the second beat, back on the third, silent at the end of the bar
+            { auto g = p.lock(); p.clips[0].points = { { 0, 0.75f }, { 96, 0.75f }, { 97, 0.5f }, { 192, 0.5f }, { 193, 0.75f }, { 288, 0.75f }, { 384, 0.f } }; }
+            b.app.notifyChanged(false);
+            b.app.commit(QStringLiteral("test"));
+            const Stereo shaped = b.play(3 * RATE);
+            const float full = plain[30000];
+            b.check(std::abs(shaped[12000] - full) < 1e-5f && std::abs(shaped[36000] / full - 0.2512f) < 1e-3f && std::abs(shaped[60000] - full) < 1e-5f && shaped[84000] < full * 0.2f && shaped[97000] == 0, "a part softer, another as it was, silence");
+            b.check(biggestStep(Stereo(shaped.begin(), shaped.begin() + 94000), 300) < 0.002f, "without a click");
+            const auto pieces = [&] { clips::split(p, id, 100); clips::split(p, id, 50); return p.clips.size() == 3; };
+            b.check(pieces(), "cut in three");
+            b.app.notifyChanged(true);
+            b.check(worst(shaped, b.play(3 * RATE)) == 0, "cut in pieces, it is the same to the last bit");
+            b.app.undo();
+            b.app.redo();
+            Project read;
+            b.check(read.fromJson(p.toJson()) && read.clips[0].points.size() == 7 && read.toJson() == p.toJson(), "it is saved");
+            Clip back = p.clips[0];
+            back.points = { { 0, 0.2f, 0.5f }, { 96, 0.9f } };
+            back.offset = 0;
+            sampling::reverseClip(back, flat, 2.0, 120);
+            b.check(back.points.size() == 2 && back.points[0].tick == 288 && back.points[0].value == 0.9f && back.points[1].tick == 384 && std::abs(automation::valueAt(back.points, 384 - 30) - automation::valueAt({ { 0, 0.2f, 0.5f }, { 96, 0.9f } }, 30)) < 1e-3f, "backwards with its sound");
         }
 
         // Note clips: their repeats, their transposition and their swing become notes

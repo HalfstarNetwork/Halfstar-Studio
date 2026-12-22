@@ -6,6 +6,7 @@
 #include "core/PluginManager.h"
 #include "core/Arranging.h"
 #include "core/Section.h"
+#include "core/StepTools.h"
 #include "core/Modulation.h"
 #include "core/NoteEdits.h"
 #include "quick/ArrangementStyle.h"
@@ -26,11 +27,13 @@
 #include "ui/TrackActions.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QImage>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <QWheelEvent>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -769,6 +772,125 @@ int runEditorSelfTest() {
         check(std::abs(p.track(track)->params[1] - 0.7f) < 0.01f, "the wave is dragged through its table");
         a.undo();
         check(std::abs(p.track(track)->params[1] - 0.5f) < 1e-6f, "and comes back with undo");
+    }
+    // Small things of the Sequencer and of the Arrangement
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int first, second, pattern;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.patterns.clear();
+            p.loopStart = TICKS_PER_BAR;
+            p.loopEnd = 2 * TICKS_PER_BAR;
+            first = p.tracks[0].id;
+            second = p.tracks[1].id;
+            const Clip c = p.addNoteClip(first, 0, 4 * TICKS_PER_BAR);      // four bars, only the second one is on the screen
+            pattern = c.patternId;
+            for (int bar = 0; bar < 4; ++bar) { Note n; n.start = bar * TICKS_PER_BAR + TICKS_PER_STEP; n.length = TICKS_PER_STEP; p.pattern(pattern)->notes.push_back(n); }
+            p.addNoteClip(second, TICKS_PER_BAR, TICKS_PER_BAR);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        QQuickWindow window;
+        SequencerView view(window.contentItem());
+        view.setSize(QSizeF(1200, 500));
+        view.clearSection();
+        std::vector<int> left;
+        for (const Note& n : p.pattern(pattern)->notes) left.push_back(n.start / TICKS_PER_BAR);
+        check(left == std::vector<int> { 0, 2, 3 }, "Clear the section leaves the other bars of a long pattern");
+        a.undo();
+        check(p.pattern(pattern)->notes.size() == 4, "undo brings them back");
+        // Painting with a mouse that jumps
+        const auto cell = [&](int step, int row) { return QPointF(view.stepX(step) + 4, SequencerView::RULER_H + row * view.rowHeight + 10); };
+        send(view, QEvent::MouseButtonPress, cell(0, 1), Qt::LeftButton, Qt::NoModifier);
+        send(view, QEvent::MouseMove, cell(8, 1), Qt::NoButton, Qt::NoModifier);
+        send(view, QEvent::MouseButtonRelease, cell(8, 1), Qt::LeftButton, Qt::NoModifier);
+        const Clip* c = p.noteClipAt(second, TICKS_PER_BAR);
+        check(c && p.pattern(c->patternId)->notes.size() == 9, "a quick drag paints every step on its way");
+        // The wheel: one step of the history
+        const int steps = int(a.history().size());
+        for (int i = 0; i < 4; ++i) {
+            const QPointF at = cell(2, 1);
+            QWheelEvent w(at, at, {}, { 0, -120 }, Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(&view, &w);
+        }
+        const auto soft = [&] { int n = 0; for (const Note& x : p.pattern(p.noteClipAt(second, TICKS_PER_BAR)->patternId)->notes) n += x.velocity < 0.65f; return n; };
+        const bool lower = soft() == 1;
+        a.undo();
+        check(lower && int(a.history().size()) == steps + 1 && soft() == 0, "the notches of the wheel are undone at once");
+        // Timing: late is down, and the step stays where it is in the grid
+        {
+            StepGraph graph(window.contentItem());
+            graph.setSize(QSizeF(1200, 126));
+            graph.setView(&view);
+            const int before = graph.mode();
+            a.selectTrack(second);
+            graph.setMode(4);
+            const auto step = [&](int s) { Note n; n.start = -1000; view.readStep(second, s, &n); return n.start; };
+            const int was = step(3);
+            drag(graph, QPointF(view.stepX(3) + 4, 63), QPointF(view.stepX(3) + 4, 119));
+            check(was == 3 * TICKS_PER_STEP && step(3) == was + steps::MOST_OFF, "a step is played late, and stays on its step");
+            drag(graph, QPointF(view.stepX(3) + 4, 63), QPointF(view.stepX(3) + 4, 9));
+            check(step(3) == was - steps::MOST_OFF, "or early");
+            drag(graph, QPointF(view.stepX(0) + 4, 63), QPointF(view.stepX(0) + 4, 9));
+            check(step(0) == 0, "but not before the first one");
+            a.undo();       // the drag on the first step changed nothing
+            a.undo();
+            check(step(3) == was, "and back on the grid with undo");
+            graph.setMode(before);
+        }
+        // Mute, twice in a hurry
+        int opened = 0;
+        const auto heard = QObject::connect(&a, &App::instrumentRequested, [&] { ++opened; });
+        send(view, QEvent::MouseButtonDblClick, QPointF(26, SequencerView::RULER_H + 15), Qt::LeftButton, Qt::NoModifier);
+        const int byMute = opened;
+        send(view, QEvent::MouseButtonDblClick, QPointF(100, SequencerView::RULER_H + 15), Qt::LeftButton, Qt::NoModifier);
+        check(!byMute && opened == 1, "a double click on Mute does not open the instrument, one on the name does");
+        QObject::disconnect(heard);
+    }
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int one, two;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.patterns.clear();
+            one = p.addNoteClip(p.tracks[0].id, 0, TICKS_PER_BAR).id;
+            two = p.addNoteClip(p.tracks[1].id, 0, TICKS_PER_BAR).id;
+            p.addNoteClip(p.tracks[1].id, 60 * TICKS_PER_BAR, TICKS_PER_BAR);
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        QQuickWindow window;
+        ArrangementView view(window.contentItem());
+        view.setSize(QSizeF(900, 600));
+        const auto on = [&](int row, double tick) { return QPointF(view.xOf(tick) - view.scrollX, view.rows()[size_t(row)].y + view.rows()[size_t(row)].h / 2 - view.scrollY); };
+        a.selectClips({ one, two }, one);
+        const int steps = int(a.history().size());
+        click(view, on(0, TICKS_PER_BAR / 2.0));
+        check(a.selectedClips() == std::set<int> { one } && int(a.history().size()) == steps, "a click on one of several clips keeps only this one");
+        // Held past the edge, the view follows
+        send(view, QEvent::MouseButtonPress, on(0, TICKS_PER_BAR / 2.0), Qt::LeftButton, Qt::NoModifier);
+        send(view, QEvent::MouseMove, QPointF(960, on(0, 0).y()), Qt::NoButton, Qt::NoModifier);
+        const int before = p.clip(one)->start;
+        QElapsedTimer t;
+        t.start();
+        while (view.scrollX < 300 && t.elapsed() < 5000) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        check(view.scrollX >= 300 && p.clip(one)->start > before, "a clip held past the edge makes the view scroll, and goes with it");
+        send(view, QEvent::MouseButtonRelease, QPointF(960, on(0, 0).y()), Qt::LeftButton, Qt::NoModifier);
+        const int stopped = view.scrollX;
+        t.restart();
+        while (t.elapsed() < 120) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        check(view.scrollX == stopped, "until it is let go");
+        // One click in the loop band is in the history
+        view.setScrollX(0);
+        click(view, QPointF(view.xOf(3 * TICKS_PER_BAR + 10), ArrangementView::RULER_H - 4));
+        const bool looped = p.loopStart == 3 * TICKS_PER_BAR && p.loopEnd == 4 * TICKS_PER_BAR;
+        a.undo();
+        check(looped && p.loopStart != 3 * TICKS_PER_BAR, "a click on the loop is undone");
     }
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     a.engine().shutdown();

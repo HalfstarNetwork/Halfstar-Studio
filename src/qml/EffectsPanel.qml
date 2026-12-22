@@ -60,13 +60,8 @@ Rectangle {
                 model: Mixer.sends
                 RowLayout {
                     spacing: 8
-                    Text { text: "→ " + modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim; Layout.preferredWidth: 110; elide: Text.ElideRight }
-                    HSlider {
-                        Layout.fillWidth: true
-                        value: modelData.level
-                        onMoved: Mixer.setSendLevel(modelData.target, value, false)
-                        onPressedChanged: if (!pressed) Mixer.setSendLevel(modelData.target, value, true)
-                    }
+                    Knob { compact: true; paramId: modelData.param }      // right-click: automate it, for a word that goes to the echo
+                    Text { text: "→ " + modelData.name; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim; Layout.fillWidth: true; elide: Text.ElideRight }
                     HIconButton { iconName: "trash"; tip: "Remove this send"; onClicked: Mixer.removeSend(modelData.target) }
                 }
             }
@@ -99,6 +94,14 @@ Rectangle {
             HButton { text: "Effect"; iconName: "plus"; tip: "Add an effect\nEffects are applied from top to bottom"; flat: true; onClicked: Mixer.showAddEffectMenu() }
             HButton { text: "Chains"; iconName: "link"; tip: "Effect chains\nReady-made effects for a voice, drums, a bass or the master, and your own. Also copies the effects of a track to another"; flat: true; onClicked: Mixer.showChainMenu() }
             Item { Layout.fillWidth: true }
+            HButton {
+                visible: Mixer.effects.length > 0
+                flat: !Mixer.bare
+                primary: Mixer.bare
+                text: "Bare"
+                tip: "The track without its effects\nAs loud as with them, once it has been heard: is it better, or was it only louder? Exports keep the effects"
+                onClicked: Mixer.bare = !Mixer.bare
+            }
             Text { text: Mixer.effects.length + " / " + Mixer.maxEffects; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize - 1; color: Theme.textDim; Layout.rightMargin: 6 }
         }
         HListView {
@@ -178,6 +181,14 @@ Rectangle {
                         Icon { anchors.centerIn: parent; name: modelData.icon; size: 14; color: "#ffffff" }
                     }
                     Text { Layout.fillWidth: true; text: modelData.name; elide: Text.ElideRight; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: modelData.enabled ? Theme.text : Theme.textDim }
+                    HButton {
+                        visible: rowHover.hovered || modelData.trim !== 0
+                        implicitHeight: 24
+                        flat: modelData.trim === 0
+                        text: modelData.trim === 0 ? "=" : (modelData.trim > 0 ? "+" : "−") + Math.abs(modelData.trim).toFixed(1) + " dB"
+                        tip: modelData.trim === 0 ? "Same loudness\nPlay the song, then click: the effect is set as loud as the sound without it, so that on and off can be compared" : "Same loudness: on\nClick to hear the effect as it comes"
+                        onClicked: { const uid = modelData.uid; Qt.callLater(() => Mixer.sameLoudness(uid)) }
+                    }
                     HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "up"; iconSize: 13; tip: "Move up\nEffects are applied from top to bottom"; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, -1) }
                     HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "down"; iconSize: 13; tip: "Move down\nEffects are applied from top to bottom"; visible: rowHover.hovered; onClicked: Mixer.moveEffect(modelData.uid, 1) }
                     HIconButton { implicitWidth: 26; implicitHeight: 26; iconName: "trash"; iconSize: 13; tip: "Remove this effect"; visible: rowHover.hovered; onClicked: Mixer.removeEffect(modelData.uid) }

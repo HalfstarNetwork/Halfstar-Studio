@@ -67,7 +67,9 @@ int place(Project& p, int track, const Recording& r) {
 
 void choose(Clip& c, int take) {
     take = std::clamp(take, 0, std::max(0, c.takes - 1));
-    c.offset += (take - c.take) * c.takeLength;     // the same place in another pass
+    const int by = (take - c.take) * c.takeLength;  // the same place in another pass
+    c.offset += by;
+    if (c.type == ClipType::Audio) for (AutoPoint& p : c.points) p.tick += by;
     c.take = take;
 }
 

@@ -67,6 +67,7 @@ protected:
     void paintCanvas(QPainter& p, const QRect& vis) override;
     void canvasPress(QMouseEvent*) override;
     void canvasMove(QMouseEvent*) override;
+    Qt::Orientations dragScrolls() const override;
     QString canvasHint(const QPointF& pos, QRectF* part) const override;
     void canvasRelease(QMouseEvent*) override;
     void canvasHoverLeave() override { if (m_hoverAdd) { m_hoverAdd = false; update(); } }
@@ -93,7 +94,7 @@ private:
     int m_dropRow = -1;
     bool m_hoverAdd = false;
     int m_paintRow = -1;
-    int m_paintState = -1;   // -1 not dragging, 0/1 state being painted
+    int m_paintState = -1, m_paintStep = -1;   // -1 not dragging, 0/1 state being painted
     bool m_changed = false;
     // Volume and pan knobs in the track headers
     QRectF knobRect(int row, int which) const;   // 0 = pan, 1 = volume

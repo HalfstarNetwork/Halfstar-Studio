@@ -1,5 +1,6 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 // Halfstar MIDI — MIDI keyboards (live play and recording) and .mid import/export.
+#include "MidiClock.h"
 #include "MidiFile.h"
 #include "MidiInput.h"
 #include "core/App.h"
@@ -22,20 +23,35 @@ static QStringList bendNames() {
              QStringLiteral("7 semitones"), QStringLiteral("One octave") };
 }
 
+static QStringList delayNames() {
+    QStringList l { QStringLiteral("No") };
+    for (const int ms : { 5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200 }) l << QStringLiteral("%1 ms").arg(ms);
+    return l;
+}
+
 static void startMidiInput() {
     auto& midi = MidiInput::instance();
     const QString saved = QSettings().value("midi/input").toString();
     if (QSettings().value("midi/enabled", true).toBool()) {
         if (!midi.open(saved) && !saved.isEmpty()) midi.open(QString());
     }
+    auto& clock = MidiClock::instance();
+    if (const QString machine = QSettings().value("midi/clock").toString(); !machine.isEmpty()) clock.open(machine);
     SettingsPageSpec page;
     page.name = QStringLiteral("MIDI");
-    page.subtitle = QStringLiteral("Play and record with a MIDI keyboard.");
+    page.subtitle = QStringLiteral("Play and record with a MIDI keyboard, and keep machines in time with the song.");
     page.fields = [] {
         auto& midi = MidiInput::instance();
         QStringList ports { QStringLiteral("None") };
         ports << midi.ports();
         const QString cur = midi.currentPort().isEmpty() ? QStringLiteral("None") : midi.currentPort();
+        auto& clock = MidiClock::instance();
+        // One that is not plugged in keeps its place in the list
+        const QString machine = QSettings().value("midi/clock").toString();
+        QStringList machines { QStringLiteral("None") };
+        machines << clock.ports();
+        if (!machine.isEmpty() && !machines.contains(machine)) machines << machine;
+        const QStringList delays = delayNames();
         return QVariantList {
             QVariantMap { { "id", "port" }, { "kind", "choice" }, { "label", QStringLiteral("MIDI keyboard") },
                           { "options", ports }, { "value", cur } },
@@ -43,6 +59,12 @@ static void startMidiInput() {
                           { "value", midi.recording() } },
             QVariantMap { { "id", "bend" }, { "kind", "choice" }, { "label", QStringLiteral("Pitch wheel") },
                           { "options", bendNames() }, { "value", bendNames().value(int(std::find(kBends.begin(), kBends.end(), midi.bendRange()) - kBends.begin())) } },
+            QVariantMap { { "id", "clock" }, { "kind", "choice" }, { "label", QStringLiteral("Send the MIDI clock to") },
+                          { "options", machines }, { "value", machine.isEmpty() ? QStringLiteral("None") : machine } },
+            QVariantMap { { "id", "clockDelay" }, { "kind", "choice" }, { "label", QStringLiteral("The machine is early: wait") },
+                          { "options", delays }, { "value", clock.delay() ? QStringLiteral("%1 ms").arg(clock.delay()) : delays.first() } },
+            QVariantMap { { "id", "clockTip" }, { "kind", "hint" },
+                          { "label", QStringLiteral("A drum machine or a synth then starts, stops and keeps the tempo with the song. Choose “external clock” or “MIDI sync” on the machine.") } },
             QVariantMap { { "id", "tip" }, { "kind", "hint" },
                           { "label", midi.ports().isEmpty()
                                 ? QStringLiteral("No MIDI keyboard detected. Plug it in, then reopen Settings.")
@@ -56,6 +78,14 @@ static void startMidiInput() {
             if (name == QStringLiteral("None")) { midi.close(); QSettings().setValue("midi/enabled", false); return; }
             QSettings().setValue("midi/enabled", true);
             midi.open(name);
+        } else if (id == QStringLiteral("clock")) {
+            auto& clock = MidiClock::instance();
+            const QString name = v.toString() == QStringLiteral("None") ? QString() : v.toString();
+            QSettings().setValue("midi/clock", name);
+            clock.close();
+            if (!name.isEmpty()) emit App::get().statusMessage(clock.open(name) ? QStringLiteral("%1 follows the song").arg(name) : QStringLiteral("%1 could not be opened. Is it plugged in, or used by another application?").arg(name));
+        } else if (id == QStringLiteral("clockDelay")) {
+            MidiClock::instance().setDelay(v.toString().section(QLatin1Char(' '), 0, 0).toInt());
         } else if (id == QStringLiteral("bend")) {
             QSettings().setValue("midi/bendRange", kBends[size_t(std::max(0, int(bendNames().indexOf(v.toString()))))]);
         } else if (id == QStringLiteral("record")) {
@@ -155,7 +185,10 @@ public:
         Extensions::get().noteFormats.push_back(f);
         startMidiInput();
     }
-    void shutdown() override { MidiInput::instance().close(); }
+    void shutdown() override {
+        MidiInput::instance().close();
+        MidiClock::instance().close();
+    }
 };
 
 HALFSTAR_IMPLEMENT_MODULE(MidiModule, "HalfstarMidi");

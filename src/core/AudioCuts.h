@@ -1,6 +1,7 @@
 #pragma once
 // Recordings cut and put together again: the silences of a take, the joints between clips.
 #include "ClipEditing.h"
+#include "Params.h"
 
 namespace halfstar {
 struct Sample;
@@ -21,6 +22,12 @@ clips::Ids keep(Project& p, int clip, const std::vector<Part>& parts);
 // give a little of what was cut away, when there is some: how long their sound is, by id, in ticks.
 // Returns how many joints
 int crossfade(Project& p, const clips::Ids& ids, const std::map<int, int>& soundLengths);
+
+// The volume line of an audio clip (Clip::points): up to 12 dB louder, down to silence
+const ParamInfo& lineInfo();
+constexpr float LINE_FLAT = 0.75f;              // where nothing changes
+float lineGain(float value);
+void startLine(Clip& c);                        // flat, from one end of the clip to the other
 
 // The end of one clip and the beginning of the next are the same sound, uncut
 bool seamless(const Clip& a, const Clip& b);

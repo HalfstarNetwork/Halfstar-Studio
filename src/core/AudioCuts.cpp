@@ -84,10 +84,22 @@ clips::Ids keep(Project& p, int id, const std::vector<Part>& parts) {
     return out;
 }
 
+const ParamInfo& lineInfo() {
+    static const ParamInfo info { QStringLiteral("Volume"), -36.f, 12.f, 0.f, ParamKind::Linear, QStringLiteral("dB") };
+    return info;
+}
+
+float lineGain(float value) {
+    if (value <= 0.f) return 0.f;
+    return std::pow(10.f, (value - LINE_FLAT) * 48.f / 20.f) * std::min(1.f, value * 20.f);     // to silence at the very bottom
+}
+
+void startLine(Clip& c) { c.points = { { c.offset, LINE_FLAT }, { c.offset + c.length, LINE_FLAT } }; }
+
 bool seamless(const Clip& a, const Clip& b) {
     return a.type == ClipType::Audio && b.type == ClipType::Audio && a.track == b.track && a.start + a.length == b.start && a.offset + a.length == b.offset
         && a.gain == b.gain && a.pitch == b.pitch && a.tempoSync == b.tempoSync && a.sourceBpm == b.sourceBpm && a.fadeOut == 0 && b.fadeIn == 0
-        && a.warp.size() == b.warp.size() && a.voice.size() == b.voice.size() && a.audioPath == b.audioPath;
+        && a.warp.size() == b.warp.size() && a.voice.size() == b.voice.size() && a.points.size() == b.points.size() && a.audioPath == b.audioPath;
 }
 
 int crossfade(Project& p, const clips::Ids& ids, const std::map<int, int>& soundLengths) {

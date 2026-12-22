@@ -61,8 +61,8 @@ struct Note {
     bool slide = false;     // glide from the previous note (808, mono synth)
     float chance = 1.f;     // how often it plays: 1 always, 0.5 one time out of two, drawn at each repeat
     bool mute = false;      // it stays but is not heard
-    // How it is played, as signs on a score (added up): short, louder, held
-    enum Mark { Staccato = 1, Accent = 2, Tenuto = 4 };
+    // How it is played, as signs on a score (added up): short, louder, held, in one breath with the next one
+    enum Mark { Staccato = 1, Accent = 2, Tenuto = 4, Slur = 8, AllMarks = 15 };
     int marks = 0;
     bool operator==(const Note&) const = default;
 };
@@ -71,6 +71,7 @@ struct EffectSlot {
     int uid = 0;
     EffectType type = EffectType::EQ;
     bool bypass = false;
+    float trim = 0.f;           // decibels after the effect: as loud as without it (0: as it comes)
     std::vector<float> params;
     std::vector<float> other;   // settings to compare with (A/B), empty: none yet
     bool onB = false;           // which of the two `params` holds
@@ -125,6 +126,7 @@ struct Track {
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
     std::vector<NoteSlot> noteEffects;      // instruments, in the order the notes go through them
+    int written = 0;                // instruments: semitones from what is heard to what is written on its score (a clarinet: 2)
     int notesFrom = 0;              // an instrument that also plays the notes of this track (core/Layers.h)
     // A bus filled by an instrument from elsewhere (core/PluginOutputs.h): its track, and which of its outputs,
     // 1 for the first after the main one. 0: a bus as any other
@@ -195,12 +197,12 @@ struct Clip {
     double sourceBpm = 0;   // original tempo of the loop
     std::vector<VoiceNote> voice;   // sorted; empty: as it was sung
     std::vector<WarpPoint> warp;    // sorted; when it follows the tempo
-    float gain = 1.f;
+    float gain = 1.f;       // on top of it, a volume line: `points` below (see core/AudioCuts.h)
     float pitch = 0.f;      // semitones
     int fadeIn = 0, fadeOut = 0; // ticks
     // Recorded over a loop (core/Takes.h): the passes follow each other in the file, takeLength ticks apart
     int takes = 1, take = 0, takeLength = 0;
-    // Automation
+    // Automation. Audio clips have points without a parameter: their volume line
     QString paramId;
     std::vector<AutoPoint> points;
 };
@@ -363,6 +365,7 @@ public:
 
     Track& addTrack(TrackKind kind, InstrumentType type, const QString& name);
     void removeTrack(int id);
+    void removeSend(int track, int bus);        // with what moves it
     // Puts a track before another one (beforeId 0 = at the end). The sound does not change:
     // buses are mixed in the order of their routing, and sidechains keep their source.
     void moveTrack(int id, int beforeId);
@@ -416,7 +419,7 @@ private:
 };
 
 // --- Generic parameter access by text id (automation, knobs) ---
-// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
+// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/send/<bus>", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
 // (track id 0 = master), "nf/<trackId>/<uid>/<n>" (note effect), "macro/0/<n>", "lfo/0/<id>/<n>".
 // VST3 plugins from elsewhere: "tr/<id>/v/<id given by the plugin>", "fx/<trackId>/<uid>/v/<...>"
 struct ParamRef {

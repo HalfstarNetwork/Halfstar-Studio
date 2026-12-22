@@ -42,7 +42,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     // What is only shown, and the mix: it is applied after the recording. The mix of the tracks that
     // drive a sidechain counts
     const bool root = seen.size() == 1;
-    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded", "input" };
+    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded", "input", "written" };
     if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
     for (const QString& k : leftOut) own.remove(k);
     // The settings an effect is compared with are not heard; the sound given to it is
@@ -61,12 +61,13 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
 
     std::set<int> patterns;
     const QString fader = QStringLiteral("tr/%1/").arg(id);
+    const auto mix = [&](const QString& param) { return (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) || param.startsWith(fader + QStringLiteral("send/")); };
     for (const auto& v : json["clips"].toArray()) {
         QJsonObject c = v.toObject();
         const bool layered = t->notesFrom && c["track"].toInt() == t->notesFrom && c.contains("pattern");
         if (c["track"].toInt() != id && !layered) continue;
         const QString param = c["param"].toString();
-        if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) continue;
+        if (mix(param)) continue;
         for (const char* k : { "name", "color" }) c.remove(QLatin1String(k));
         if (c.contains("audio")) c["audio"] = soundKey(c["audio"].toString());
         if (c.contains("pattern")) patterns.insert(c["pattern"].toInt());
@@ -74,7 +75,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     }
     // Macros and LFOs that move its settings: all of them count then, one can move another
     const auto ours = [&](const QString& param) {
-        if (root && (param == fader + QStringLiteral("vol") || param == fader + QStringLiteral("pan"))) return false;
+        if (mix(param)) return false;
         return param.startsWith(fader) || param.startsWith(QStringLiteral("fx/%1/").arg(id)) || param.startsWith(QStringLiteral("nf/%1/").arg(id));
     };
     bool moved = std::any_of(p.lfos.begin(), p.lfos.end(), [&](const Lfo& l) { return ours(l.param); });
@@ -156,6 +157,10 @@ bool track(int id, const std::function<bool(double)>& progress, QString* error) 
         if (!t || id == MASTER_ID || t->kind == TrackKind::Bus || !t->frozen.isEmpty()) return false;
         if (!outputs::of(a.project(), id).empty()) {
             if (error) *error = QStringLiteral("some of its sounds go to tracks of their own, which would be silent.");
+            return false;
+        }
+        if (std::any_of(a.project().tracks.begin(), a.project().tracks.end(), [id](const Track& o) { return o.outputOf == id; })) {
+            if (error) *error = QStringLiteral("Its other outputs play on tracks of their own.");      // they would be silent
             return false;
         }
         name = t->name;

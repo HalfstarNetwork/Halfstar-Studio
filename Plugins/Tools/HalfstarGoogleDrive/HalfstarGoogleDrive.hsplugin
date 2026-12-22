@@ -17,7 +17,7 @@
     ],
     "Options": [
         { "Id": "folder", "Label": "Folder in your Drive", "Kind": "text", "Default": "Halfstar Studio" },
-        { "Id": "clientId", "Label": "Client ID", "Kind": "text", "Hint": "Only to use your own Google application (type “Desktop app”, Drive API enabled)." },
-        { "Id": "clientSecret", "Label": "Client secret", "Kind": "secret" }
+        { "Id": "clientId", "Label": "Client ID", "Advanced": true, "Kind": "text", "Hint": "Only to use your own Google application (type “Desktop app”, Drive API enabled)." },
+        { "Id": "clientSecret", "Label": "Client secret", "Advanced": true, "Kind": "secret" }
     ]
 }

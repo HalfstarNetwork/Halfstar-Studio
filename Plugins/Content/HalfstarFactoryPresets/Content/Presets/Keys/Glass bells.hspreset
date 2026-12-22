@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Keys",
+    "name": "Glass bells",
+    "values": {
+        "Piano": 0,
+        "Hammer": 0.7,
+        "Bark": 0.15,
+        "Bell": 0.95,
+        "Warmth": 0.5,
+        "Decay": 1,
+        "Release": 0.12,
+        "Mechanics": 0.3,
+        "Touch": 0.8,
+        "Speed": 3,
+        "Depth": 0.4,
+        "Drive": 0.1,
+        "Tone": 9000,
+        "Volume": 0.7
+    }
+}

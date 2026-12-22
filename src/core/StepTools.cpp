@@ -39,6 +39,9 @@ void reverse(Pattern& p) {
     for (Note& n : p.notes) if (n.start < len) n.start = ((len - TICKS_PER_STEP - n.start) % len + len) % len;
 }
 
+// The step a note is on: it can be a little early or late
+static int stepOf(const Note& n) { return (n.start + TICKS_PER_STEP / 2) / TICKS_PER_STEP * TICKS_PER_STEP; }
+
 void humanize(Pattern& p, float amount, unsigned seed) {
     std::mt19937 rng(seed);
     std::uniform_real_distribution<float> d(-amount, amount);
@@ -46,11 +49,11 @@ void humanize(Pattern& p, float amount, unsigned seed) {
 }
 
 void accent(Pattern& p, int every) {
-    for (Note& n : p.notes) n.velocity = n.start % (every * TICKS_PER_STEP) == 0 ? 0.95f : 0.6f;
+    for (Note& n : p.notes) n.velocity = stepOf(n) % (every * TICKS_PER_STEP) == 0 ? 0.95f : 0.6f;
 }
 
 void vary(Pattern& p, int every, float chance) {
-    for (Note& n : p.notes) n.chance = n.start % (every * TICKS_PER_STEP) == 0 ? 1.f : chance;
+    for (Note& n : p.notes) n.chance = stepOf(n) % (every * TICKS_PER_STEP) == 0 ? 1.f : chance;
 }
 
 void ramp(Pattern& p, bool up) {
@@ -58,6 +61,18 @@ void ramp(Pattern& p, bool up) {
         const float x = float(n.start) / float(length(p));
         n.velocity = 0.3f + 0.7f * (up ? x : 1.f - x);
     }
+}
+
+int offsetOf(const Note& n) { return n.start - stepOf(n); }
+
+void setOffset(Note& n, int ticks) { n.start = std::max(0, stepOf(n) + std::clamp(ticks, -MOST_OFF, MOST_OFF)); }
+
+void nudge(Pattern& p, int ticks) { for (Note& n : p.notes) setOffset(n, offsetOf(n) + ticks); }
+
+void loosen(Pattern& p, int ticks, unsigned seed) {
+    std::minstd_rand random(seed);
+    std::uniform_int_distribution<int> by(-ticks, ticks);
+    for (Note& n : p.notes) setOffset(n, offsetOf(n) + by(random));
 }
 
 } // namespace halfstar::steps

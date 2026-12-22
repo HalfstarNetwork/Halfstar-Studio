@@ -16,4 +16,10 @@ void accent(Pattern& p, int every);                  // loud on the beat, softer
 void vary(Pattern& p, int every, float chance);      // what is not on the beat plays only some of the time
 void ramp(Pattern& p, bool up);                      // crescendo / decrescendo
 
+// Timing: how many ticks a note is before (negative) or after its step, less than half a step
+constexpr int MOST_OFF = TICKS_PER_STEP / 2 - 1;
+int offsetOf(const Note& n);
+void setOffset(Note& n, int ticks);         // stays on its step; the first one cannot be early
+void nudge(Pattern& p, int ticks);          // every note, on top of what it has
+void loosen(Pattern& p, int ticks, unsigned seed);      // each one by chance, up to this much
 } // namespace halfstar::steps

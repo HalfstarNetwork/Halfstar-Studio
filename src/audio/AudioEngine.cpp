@@ -45,6 +45,7 @@ AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m
     m_project.automated.reserve(256);
     m_bus.resize(MAX_TRACKS);
     m_slotOut.resize(MAX_TRACKS);
+    m_slotTracks.reserve(MAX_TRACKS);
     for (auto& t : m_bus) for (auto& b : t) b.assign(SUB_BLOCK, 0.f);
     for (auto& t : m_slotOut) for (auto& b : t) b.assign(SUB_BLOCK, 0.f);
     m_tmpL.assign(MAX_BLOCK, 0.f);
@@ -798,7 +799,20 @@ void AudioEngine::syncRuntime() {
         (instrument ? m_instruments.at(id)->samplePath : m_effects.at(id)->file) = file;
     }
 
-    // 2) Swap under the lock
+    // Plugins that work on what comes next need the last samples of the others: with room for new tracks
+    bool late = !m_history.empty();
+    const auto delays = [](const std::unique_ptr<PluginInstance>& p) { return p && p->latency() > 0; };
+    for (const auto& r : plugReqs) late |= delays(r.inst);
+    for (const auto& [id, rt] : m_instruments) late |= delays(rt->plugin);
+    for (const auto& [uid, rt] : m_effects) late |= delays(rt->plugin);
+    decltype(m_history) more;
+    if (late) for (size_t have = m_history.size(), want = std::min<size_t>(m_project.tracks.size() + 9, MAX_TRACKS); have + more.size() < want;)
+        for (auto& side : more.emplace_back()) side.assign(HISTORY, 0.f);
+
+    // 2) Swap under the lock. What is replaced is freed after it: a plugin can take its time to leave
+    std::vector<std::unique_ptr<InstrumentRT>> goneInstruments;
+    std::vector<std::unique_ptr<EffectRT>> goneEffects;
+    std::vector<std::unique_ptr<PluginInstance>> gonePlugins;
     auto g = m_project.lock();
     std::map<int, bool> seen;
     for (auto& t : m_project.tracks) {
@@ -806,6 +820,7 @@ void AudioEngine::syncRuntime() {
         seen[t.id] = true;
         auto& slot = m_instruments[t.id];
         if (!slot || slot->type != t.type) {
+            goneInstruments.push_back(std::move(slot));
             slot = std::make_unique<InstrumentRT>();
             slot->type = t.type;
             slot->inst = createInstrument(t.type);
@@ -824,8 +839,11 @@ void AudioEngine::syncRuntime() {
         if (rt.inst) rt.inst->allNotesOff();
         if (rt.plugin) rt.plugin->allNotesOff();
     }
-    for (auto it = m_instruments.begin(); it != m_instruments.end();)
-        it = seen.count(it->first) ? std::next(it) : m_instruments.erase(it);
+    for (auto it = m_instruments.begin(); it != m_instruments.end();) {
+        if (seen.count(it->first)) { ++it; continue; }
+        goneInstruments.push_back(std::move(it->second));
+        it = m_instruments.erase(it);
+    }
     for (auto& l : loads) {
         auto it = m_instruments.find(l.id);
         if (it == m_instruments.end()) continue;
@@ -851,14 +869,17 @@ void AudioEngine::syncRuntime() {
     std::map<int, EffectType> fxSeen;
     for (auto& t : m_project.tracks) if (t.frozen.isEmpty()) for (auto& e : t.effects) fxSeen[e.uid] = e.type;
     for (auto& e : m_project.master.effects) fxSeen[e.uid] = e.type;
-    for (auto it = m_effects.begin(); it != m_effects.end();)
-        it = fxSeen.count(it->first) && fxSeen[it->first] == it->second->type ? std::next(it) : m_effects.erase(it);
+    for (auto it = m_effects.begin(); it != m_effects.end();) {
+        if (fxSeen.count(it->first) && fxSeen[it->first] == it->second->type) { ++it; continue; }
+        goneEffects.push_back(std::move(it->second));
+        it = m_effects.erase(it);
+    }
 
     for (auto& r : plugReqs) {
         if (r.instrument) {
             auto it = m_instruments.find(r.id);
             if (it == m_instruments.end()) continue;
-            it->second->plugin = std::move(r.inst);
+            gonePlugins.push_back(std::exchange(it->second->plugin, std::move(r.inst)));
             it->second->pluginPath = r.path;
             it->second->samplePath = r.file;
             it->second->native = r.native;
@@ -870,7 +891,7 @@ void AudioEngine::syncRuntime() {
             auto& slot = m_effects[r.id];
             if (!slot) { slot = std::make_unique<EffectRT>(); }
             slot->type = fxSeen[r.id];
-            slot->plugin = std::move(r.inst);
+            gonePlugins.push_back(std::exchange(slot->plugin, std::move(r.inst)));
             slot->pluginPath = r.path;
             slot->native = r.native;
             slot->file = r.file;
@@ -898,28 +919,18 @@ void AudioEngine::syncRuntime() {
     }
     m_frozen = std::move(nowFrozen);
 
-    int latencies = 0;
-    for (auto& [id, rt] : m_instruments) latencies += rt->latency = rt->plugin ? rt->plugin->latency() : 0;
-    for (auto& [uid, rt] : m_effects) latencies += rt->latency = rt->plugin ? rt->plugin->latency() : 0;
-    std::vector<int> slotTracks { MASTER_ID };
-    for (const auto& t : m_project.tracks) if (int(slotTracks.size()) < MAX_TRACKS) slotTracks.push_back(t.id);
+    for (auto& [id, rt] : m_instruments) rt->latency = rt->plugin ? rt->plugin->latency() : 0;
+    for (auto& [uid, rt] : m_effects) rt->latency = rt->plugin ? rt->plugin->latency() : 0;
     if (m_loudnessRate != m_sr) { m_loudness.prepare(m_sr); m_loudnessRate = m_sr; }
-    if (latencies > 0) while (m_history.size() < slotTracks.size()) {
-        auto& h = m_history.emplace_back();
-        for (auto& side : h) side.assign(HISTORY, 0.f);
-    }
-    // A slot given to another track starts afresh
-    for (size_t i = 0; i < slotTracks.size(); ++i) {
-        if (i < m_slotTracks.size() && m_slotTracks[i] == slotTracks[i]) continue;
-        m_gains[i] = {};
-        if (i < m_history.size()) for (auto& side : m_history[i]) std::fill(side.begin(), side.end(), 0.f);
-    }
-    m_slotTracks = std::move(slotTracks);
+    for (auto& h : more) m_history.push_back(std::move(h));
+    followTracks();
 
-    m_audioClips.clear();
-    for (auto& c : clipPreps) if (c.s) m_audioClips[c.id] = c.s;
+    std::map<int, SamplePtr> clips;
+    for (auto& c : clipPreps) if (c.s) clips[c.id] = c.s;
+    m_audioClips.swap(clips);               // the sounds that nobody plays any more are freed after the lock too
     m_syncedVersion = m_project.structureVersion;
     g.unlock();
+    clips.clear();
     // Every tempo tried left a copy of the loops
     SampleCache::instance().trim(size_t(1) << 30);
 }
@@ -1013,6 +1024,58 @@ float AudioEngine::effectReduction(int uid) const {
     return it != m_effects.end() ? it->second->reduction.load() : 0.f;
 }
 
+double AudioEngine::Compared::Ear::hear(const float* L, const float* R, int n) {
+    double sum = 0;
+    for (int i = 0; i < n; ++i) {
+        const float l = bright.process(cut.process(L[i], 0), 0), r = bright.process(cut.process(R[i], 1), 1);
+        sum += double(l) * l + double(r) * r;
+    }
+    return sum / std::max(1, n);
+}
+void AudioEngine::Compared::enter(const float* L, const float* R, int n, float sr, int now) {
+    if (turn != now) {
+        turn = now;
+        heard = 0;
+        gain = 1000.f;
+        for (Ear* e : { &before, &after }) {
+            e->power = 0;
+            e->cut.reset();
+            e->bright.reset();
+            e->cut.set(dsp::Biquad::HighPass, sr, 60, 0.5f);
+            e->bright.set(dsp::Biquad::HighShelf, sr, 1700, 0.7071f, 4);
+        }
+    }
+    passing = before.hear(L, R, n);
+}
+void AudioEngine::Compared::leave(const float* L, const float* R, int n, float sr) {
+    const double out = after.hear(L, R, n);
+    if (passing < 1e-6) return;         // a silence says nothing
+    const double part = std::max(double(n) / double(heard + n), double(n) / (4.0 * double(sr)));
+    heard += n;
+    before.power += (passing - before.power) * part;
+    after.power += (out - after.power) * part;
+    if (heard > int64_t(sr) && after.power > 1e-10) gain = float(10 * std::log10(after.power / before.power));
+}
+
+void AudioEngine::measureLoudness(int trackId) {
+    if (m_measured.exchange(trackId) != trackId) ++m_measureTurn;
+}
+bool AudioEngine::effectLoudness(int uid, float* db) const {
+    const auto it = m_effects.find(uid);
+    const float g = it != m_effects.end() ? it->second->loudness.gain.load() : 1000.f;
+    if (g < 999) *db = g;
+    return g < 999;
+}
+bool AudioEngine::chainLoudness(float* db) const {
+    const float g = m_chain.gain;
+    if (g < 999) *db = g;
+    return g < 999;
+}
+void AudioEngine::playBare(int trackId, float gainDb) {
+    m_bareGain = dsp::dbToGain(std::clamp(gainDb, -36.f, 36.f));
+    m_bare = trackId;
+}
+
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
@@ -1043,7 +1106,7 @@ void AudioEngine::audioCallback(float* out, int frames) {
     if (m_offline) return;
     auto g = m_project.lockForSound();
     if (m_offline) return;      // an export began while we waited: this block would be missing from the file
-    if (m_project.structureVersion != m_syncedVersion) return; // waiting for syncRuntime()
+    if (!m_syncedVersion) return;           // nothing is loaded yet
     const auto started = std::chrono::steady_clock::now();
     int done = 0;
     while (done < frames) {
@@ -1232,11 +1295,11 @@ void AudioEngine::renderSub(int n, bool realtime) {
     m_transport = ti;
     int jobs = 0;
     for (int i = 0; i + 1 < slotCount; ++i)
-        if (const Track& t = m_project.tracks[size_t(i)]; t.isInstrument() && m_instruments.count(t.id)) m_jobs[size_t(jobs++)] = i;
+        if (instrumentOf(m_project.tracks[size_t(i)])) m_jobs[size_t(jobs++)] = i;
     share(jobs, [&](int job) {
         const int i = m_jobs[size_t(job)];
         const Track& t = m_project.tracks[size_t(i)];
-        InstrumentRT& rt = *m_instruments.find(t.id)->second;
+        InstrumentRT& rt = *instrumentOf(t);
         auto& ev = rt.events;
         NoteChain::sort(ev);
         applyNoteEffects(rt, t, clock);
@@ -1349,7 +1412,7 @@ void AudioEngine::applyNoteEffects(InstrumentRT& rt, const Track& t, NoteClock c
         if (rt.inst) rt.inst->allNotesOff();
         if (rt.plugin) rt.plugin->allNotesOff();
     }
-    if (rt.notes.active()) rt.notes.process(rt.events, t.noteEffects, m_parts.data(), m_partCount, clock);
+    if (rt.notes.active() && rt.notes.follows(t.noteEffects)) rt.notes.process(rt.events, t.noteEffects, m_parts.data(), m_partCount, clock);
 }
 
 void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
@@ -1526,12 +1589,23 @@ void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, doubl
     const bool begins = skipped && first < fade && first + n > 0 && !joint(c, false);
     const Clip* next = clipLenSamples - double(first + n) < fade ? joint(c, true) : nullptr;
     const long long over = next ? (long long)(std::floor(samples(next->start, t0) + 0.48)) : 0;
+    // The volume line, read every 32 samples of the sound and straight in between: the same however the song is cut in blocks
+    constexpr long long STRIDE = 32;
+    const bool line = !c.points.empty();
+    long long read = -1;
+    float line0 = 1.f, line1 = 1.f;
+    const auto lineAt = [&](long long rel) { return cuts::lineGain(automation::valueAt(c.points, c.offset + (map.constant() ? double(rel) * tps : t0 - c.start + double(rel - first) * tps))); };
     for (int i = 0; i < n; ++i) {
         const long long rel = first + i, idx = origin + i;
         if (rel < 0) continue;
         if ((next ? over + i >= 0 : double(rel) >= clipLenSamples) || idx >= s.frames()) break;
         if (idx < 0) continue;
         float g = c.gain;
+        if (line) {
+            const long long at = idx - idx % STRIDE;        // counted in the sound: the same in both parts of a cut
+            if (at != read) { read = at; line0 = lineAt(at - origin + first); line1 = lineAt(at + STRIDE - origin + first); }
+            g *= line0 + (line1 - line0) * float(idx - at) / float(STRIDE);
+        }
         if (begins && rel < fade) g *= float(rel) / float(fade);     // the start of the sound itself keeps its attack
         const double remain = clipLenSamples - double(rel);
         if (!next && remain < fade) g *= float(remain / fade);
@@ -1591,21 +1665,64 @@ void AudioEngine::readDelayed(int slot, int delay, int n, float* L, float* R) co
     }
 }
 
+// What plays a track or an effect. While a change is being loaded, what is ready goes on: nullptr for
+// what is new, or is about to be replaced by something else
+AudioEngine::InstrumentRT* AudioEngine::instrumentOf(const Track& t) const {
+    if (!t.isInstrument()) return nullptr;
+    const auto it = m_instruments.find(t.id);
+    if (it == m_instruments.end() || it->second->type != t.type) return nullptr;
+    return t.type == InstrumentType::Vst3 && it->second->pluginPath != t.pluginPath ? nullptr : it->second.get();
+}
+AudioEngine::EffectRT* AudioEngine::effectOf(const EffectSlot& e) const {
+    const auto it = m_effects.find(e.uid);
+    if (it == m_effects.end() || !it->second->plugin || it->second->type != e.type) return nullptr;
+    return e.type == EffectType::Vst3 && it->second->pluginPath != e.pluginPath ? nullptr : it->second.get();
+}
+
+// The slots of the mixer are numbered in the order of the tracks: when it changes, what each track
+// left there (its gains, its last samples) goes with it. Nothing is allocated
+void AudioEngine::followTracks() {
+    const int count = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
+    const auto idAt = [&](int slot) { return slot ? m_project.tracks[size_t(slot - 1)].id : MASTER_ID; };
+    const auto bring = [&](int from, int to) {      // the ones between them move by one
+        const auto turn = [&](auto& list) { std::rotate(list.begin() + to, list.begin() + from, list.begin() + from + 1); };
+        turn(m_slotTracks);
+        turn(m_gains);
+        turn(m_slotOut);
+        if (from < int(m_history.size())) turn(m_history);
+    };
+    for (int s = 0; s < count; ++s) {
+        const int id = idAt(s), known = int(m_slotTracks.size());
+        if (s < known && m_slotTracks[size_t(s)] == id) continue;
+        int from = s;
+        while (from < known && m_slotTracks[size_t(from)] != id) ++from;
+        if (from == known) {                        // a new track: in a slot that is free, and empty
+            if (known == MAX_TRACKS) from = known - 1; else m_slotTracks.push_back(id);
+            m_slotTracks[size_t(from)] = id;
+            m_gains[size_t(from)] = {};
+            for (auto& side : m_slotOut[size_t(from)]) std::fill(side.begin(), side.end(), 0.f);
+            if (from < int(m_history.size())) for (auto& side : m_history[size_t(from)]) std::fill(side.begin(), side.end(), 0.f);
+        }
+        if (from != s) bring(from, s);
+    }
+    m_slotTracks.resize(size_t(count));
+}
+
 void AudioEngine::updateRouting(int slotCount) {
     std::array<int, MAX_TRACKS> latency {};
     const auto effects = [&](const Track& t) {
         int sum = 0;
-        if (!t.frozen.isEmpty()) return sum;
-        for (const auto& e : t.effects)
-            if (!e.bypass) if (const auto it = m_effects.find(e.uid); it != m_effects.end()) sum += it->second->latency;
+        if (m_frozen.count(t.id) || (!m_offline && t.id == m_bare)) return sum;
+        for (const auto& e : t.effects) if (const EffectRT* rt = e.bypass ? nullptr : effectOf(e)) sum += rt->latency;
         return sum;
     };
     latency[0] = effects(m_project.master);
     for (int s = 1; s < slotCount; ++s) {
         const Track& t = m_project.tracks[size_t(s - 1)];
         latency[size_t(s)] = effects(t);
-        if (!t.isInstrument() && !t.outputOf) continue;
-        if (const auto it = m_instruments.find(t.outputOf ? t.outputOf : t.id); it != m_instruments.end()) latency[size_t(s)] += it->second->latency;
+        // (an output of a plugin is as late as the plugin, that plays on another track)
+        const Track* player = t.outputOf ? m_project.track(t.outputOf) : &t;
+        if (const InstrumentRT* rt = player ? instrumentOf(*player) : nullptr) latency[size_t(s)] += rt->latency;
     }
     m_routing.update(m_project, latency, slotCount);
 }
@@ -1614,6 +1731,7 @@ void AudioEngine::updateRouting(int slotCount) {
 // tracks, in the order of their routing, wherever they are in the list.
 void AudioEngine::processMixer(int n) {
     const int slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
+    followTracks();
     updateRouting(slotCount);
     const bool history = int(m_history.size()) >= slotCount;
 
@@ -1622,16 +1740,22 @@ void AudioEngine::processMixer(int n) {
     auto runEffects = [&](Track& tr, int slot) {
         float* L = m_bus[size_t(slot)][0].data();
         float* R = m_bus[size_t(slot)][1].data();
-        if (!tr.frozen.isEmpty()) return;       // they are in the recording
+        if (m_frozen.count(tr.id)) return;      // they are in the recording
+        if (!m_offline && tr.id == m_bare) {
+            const float to = m_bareGain;
+            for (int i = 0; i < n; ++i) { L[i] *= to; R[i] *= to; }
+            return;
+        }
+        const bool measured = !m_offline && tr.id == m_measured;
+        const int turn = m_measureTurn;
+        if (measured) m_chain.enter(L, R, n, float(m_sr), turn);
         std::array<std::array<float, SUB_BLOCK>, 2> side;
         int now = m_routing.departure(slot);    // delay of the signal at each point of the chain
-        for (const auto& e : tr.effects)
-            if (!e.bypass) if (const auto it = m_effects.find(e.uid); it != m_effects.end()) now -= it->second->latency;
+        for (const auto& e : tr.effects) if (const EffectRT* rt = e.bypass ? nullptr : effectOf(e)) now -= rt->latency;
         for (auto& e : tr.effects) {
-            if (e.bypass) continue;
-            auto it = m_effects.find(e.uid);
-            if (it == m_effects.end() || !it->second->plugin) continue;
-            EffectRT& rt = *it->second;
+            EffectRT* loaded = e.bypass ? nullptr : effectOf(e);
+            if (!loaded) continue;
+            EffectRT& rt = *loaded;
             const float* sideL = nullptr;
             const float* sideR = nullptr;
             if (rt.native) {
@@ -1651,10 +1775,16 @@ void AudioEngine::processMixer(int n) {
                     }
                 }
             } else pushExposed(*rt.plugin, rt.sentExposed, e.exposed);
+            if (measured) rt.loudness.enter(L, R, n, float(m_sr), turn);
             rt.plugin->process(L, R, n, noEvents, ti, sideL, sideR);
+            if (measured) rt.loudness.leave(L, R, n, float(m_sr));
+            const float trim = e.trim == 0.f ? 1.f : dsp::dbToGain(e.trim), from = rt.trim < 0 ? trim : rt.trim;
+            if (trim != 1.f || from != 1.f) for (int i = 0; i < n; ++i) { const float g = from + (trim - from) * float(i + 1) / float(n); L[i] *= g; R[i] *= g; }
+            rt.trim = trim;
             now += rt.latency;
             if (rt.native) rt.reduction = float(rt.plugin->outputValue(kMeterParamId) * 48.0);
         }
+        if (measured) m_chain.leave(L, R, n, float(m_sr));
     };
     // The voice of the singer, on its track; on the master when that will be made for the recording
     if (!m_offline && hasInput()) for (auto& t : m_takings) {
@@ -1764,10 +1894,9 @@ void AudioEngine::processMixer(int n) {
             if (m_routing.rank(s) != r) continue;
             int later[MAX_EFFECTS_PER_TRACK], count = 0;
             for (const auto& e : track(s).effects) {
-                if (e.bypass) continue;
-                const auto it = m_effects.find(e.uid);
-                if (it == m_effects.end() || it->second->sidechain < 0 || size_t(it->second->sidechain) >= e.params.size()) continue;
-                const int src = int(e.params[size_t(it->second->sidechain)]);
+                const EffectRT* rt = e.bypass ? nullptr : effectOf(e);
+                if (!rt || rt->sidechain < 0 || size_t(rt->sidechain) >= e.params.size()) continue;
+                const int src = int(e.params[size_t(rt->sidechain)]);
                 if (src <= 0 || src >= slotCount || src == s || m_routing.rank(src) != r) continue;
                 if (src < s) turn[size_t(s)] = std::max(turn[size_t(s)], turn[size_t(src)] + 1);
                 else if (count < MAX_EFFECTS_PER_TRACK) later[count++] = src;

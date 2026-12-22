@@ -1,0 +1,21 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Keys",
+    "name": "Funk strings",
+    "values": {
+        "Piano": 2,
+        "Hammer": 0.8,
+        "Bark": 0.45,
+        "Bell": 0.8,
+        "Warmth": 0.5,
+        "Decay": 1,
+        "Release": 0.03,
+        "Mechanics": 0.3,
+        "Touch": 0.8,
+        "Speed": 4.5,
+        "Depth": 0,
+        "Drive": 0.1,
+        "Tone": 9000,
+        "Volume": 0.7
+    }
+}
