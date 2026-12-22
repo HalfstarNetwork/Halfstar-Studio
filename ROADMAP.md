@@ -86,7 +86,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Every instrument and effect with its settings anywhere: an export is always the same file
 - [x] Instruments that play the same whatever the sound card asks for
 - [x] Automation, LFOs and written gestures in time with the sound, when a plugin needs time
-- [ ] The same for a compressor driven by a track whose plugins need time: it ducks a little late
+- [x] A compressor driven by a track whose plugins need time waits for it: it ducked a little late
 
 ## Later
 

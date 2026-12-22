@@ -195,6 +195,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- A compressor or a pump driven by another track ducked late, by the time that the plugins of this track need, or by a block of the sound card when it was further down or a bus: it is now exact, to the sample
 - The metronome no longer goes through the effects of the master, nor counts in the loudness of the song
 - Two recordings made in the same second no longer have the same file
 - Automation and LFOs of faders and effects came too early, up to some hundredths of a second, when a plugin of the track needs time to work
