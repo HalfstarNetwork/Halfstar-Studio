@@ -114,11 +114,12 @@ struct Send {
 
 enum class TrackKind { Instrument = 0, Audio = 1, Bus = 2 };
 
-// The sounds of a drum pad after its first one, and which of them a hit plays (core/Pads.h)
+// What a drum pad has besides its first sound and its settings (core/Pads.h)
 struct PadMore {
     enum Pick { InTurn, ByChance, ByStrength, Together, PickCount };
-    QStringList sounds;
-    int pick = InTurn;
+    QStringList sounds;         // the ones after the first
+    int pick = InTurn;          // which of them a hit plays
+    bool muted = false, solo = false;       // among the pads of its track
     bool operator==(const PadMore&) const = default;
 };
 

@@ -709,6 +709,10 @@ the clip stay as they were written.
 - [x] Build a song like a finished one: its parts are heard, with their length and what plays in them, in a song made on a computer or played by hand
 - [ ] Tried with many released songs
 
+## Chapter 13 — Movements that lead somewhere
+
+- [x] Transitions that move a track or the whole song: filter, bass, fades, echo, reverb, turntable, back in place on the first beat of the next part
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean
@@ -752,3 +756,4 @@ the clip stay as they were written.
 
 - [x] A pad on a track of its own, with its fader and its effects
 - [x] Several sounds on a pad: in turn, by chance, by strength or together
+- [x] Mute and solo of each pad, in the Sequencer

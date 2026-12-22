@@ -598,12 +598,37 @@ void toggleMute(int trackId) {
     setMute(trackId, on);
 }
 
+void togglePadMute(int trackId, int pad) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); Track* t = a.project().track(trackId); if (!t) return; pads::setMuted(*t, pad, !pads::muted(*t, pad)); }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Mute a pad"));
+}
+
+void togglePadSolo(int trackId, int pad, bool only) {
+    auto& a = App::get();
+    {
+        auto g = a.project().lock();
+        Track* t = a.project().track(trackId);
+        if (!t) return;
+        bool alone = pads::solo(*t, pad);
+        for (int i = 0; i < pads::COUNT; ++i) alone &= i == pad || !pads::solo(*t, i);
+        pads::setSolo(*t, pad, only ? !alone : !pads::solo(*t, pad), only);
+    }
+    emit a.projectChanged();
+    a.commit(QStringLiteral("Solo of a pad"));
+}
+
 void clearMutes() {
     auto& a = App::get();
     int count = 0;
     {
         auto g = a.project().lock();
-        for (Track& t : a.project().tracks) { count += t.muted || t.solo; t.muted = t.solo = false; }
+        for (Track& t : a.project().tracks) {
+            count += t.muted || t.solo;
+            t.muted = t.solo = false;
+            for (PadMore& m : t.padMore) { count += m.muted || m.solo; m.muted = m.solo = false; }
+        }
     }
     if (!count) { emit a.statusMessage(QStringLiteral("Every track is already heard.")); return; }
     emit a.projectChanged();

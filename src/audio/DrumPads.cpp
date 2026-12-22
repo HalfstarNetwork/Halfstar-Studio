@@ -9,6 +9,13 @@ bool DrumPadsInstrument::isSilent() const {
     return true;
 }
 
+void DrumPadsInstrument::begin(const Track& ch) {
+    m_done = 0;
+    m_p = ch.params.size() >= size_t(pads::COUNT * PadP::Count) ? ch.params.data() : nullptr;
+    for (int i = 0; i < pads::COUNT; ++i) m_silent[size_t(i)] = pads::silent(ch, i);
+    for (Voice& v : m_voices) if (v.active && m_silent[size_t(v.pad)]) v.choked = true;
+}
+
 // The song always begins with the same sounds, and an export is what was heard
 void DrumPadsInstrument::allNotesOff() {
     for (Voice& v : m_voices) v.active = false;
@@ -18,7 +25,7 @@ void DrumPadsInstrument::allNotesOff() {
 
 void DrumPadsInstrument::noteOn(const NoteEvent& e, const Track& ch) {
     const int pad = pads::padOf(e.key);
-    if (pad < 0 || !m_p) return;
+    if (pad < 0 || !m_p || m_silent[size_t(pad)]) return;
     std::array<const SamplePtr*, pads::MOST> there;
     int count = 0;
     for (const SamplePtr& s : m_sounds[size_t(pad)]) if (s && s->frames() >= 2) there[size_t(count++)] = &s;

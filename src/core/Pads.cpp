@@ -42,6 +42,25 @@ QString name(const Track& t, int pad) {
 
 bool empty(const Track& t) { return std::all_of(t.padSamples.begin(), t.padSamples.end(), [](const QString& p) { return p.isEmpty(); }); }
 
+bool muted(const Track& t, int pad) { return pad >= 0 && pad < int(t.padMore.size()) && t.padMore[size_t(pad)].muted; }
+bool solo(const Track& t, int pad) { return pad >= 0 && pad < int(t.padMore.size()) && t.padMore[size_t(pad)].solo; }
+bool silent(const Track& t, int pad) {
+    // An empty pad left in solo silences nobody
+    for (int i = 0; i < int(t.padMore.size()) && !solo(t, pad); ++i) if (t.padMore[size_t(i)].solo && !path(t, i).isEmpty()) return true;
+    return muted(t, pad);
+}
+void setMuted(Track& t, int pad, bool on) {
+    if (pad < 0 || pad >= COUNT) return;
+    t.padMore.resize(COUNT);
+    t.padMore[size_t(pad)].muted = on;
+}
+void setSolo(Track& t, int pad, bool on, bool alone) {
+    if (pad < 0 || pad >= COUNT) return;
+    t.padMore.resize(COUNT);
+    if (alone) for (PadMore& m : t.padMore) m.solo = false;
+    t.padMore[size_t(pad)].solo = on;
+}
+
 int firstFree(const Track& t) {
     for (int i = 0; i < COUNT; ++i) if (path(t, i).isEmpty()) return i;
     return -1;

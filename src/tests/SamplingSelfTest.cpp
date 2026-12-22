@@ -424,6 +424,22 @@ void drumPads() {
         check(differ && std::set<int>(chance.begin(), chance.end()).size() == 3 && hits(PadMore::ByChance, even) == chance, "by chance, never the same twice, and the same song each time");
         check(hits(PadMore::ByStrength, { 0.2f, 0.5f, 0.9f, 1.f }) == std::vector<int>({ 1, 2, 4, 4 }), "soft and hard hits");
         check(hits(PadMore::Together, { 1.f }) == std::vector<int> { 7 }, "all together");
+        // Mute and solo, among the pads
+        pads::setSounds(more, 2, { QStringLiteral("/another.wav") });
+        pads::setSounds(more, 4, { QStringLiteral("/one.wav") });
+        pads::setSounds(more, 9, {});
+        pads::setMuted(more, 4, true);
+        const bool muted = hits(PadMore::Together, { 1.f }) == std::vector<int> { 0 };
+        pads::setMuted(more, 4, false);
+        pads::setSolo(more, 2, true, false);
+        const bool other = hits(PadMore::Together, { 1.f }) == std::vector<int> { 0 };
+        pads::setSolo(more, 4, true, false);
+        const bool both = hits(PadMore::Together, { 1.f }) == std::vector<int> { 7 } && !pads::silent(more, 2);
+        pads::setSolo(more, 4, true, true);
+        check(muted && other && both && pads::silent(more, 2), "a pad is muted, or in solo, among the others");
+        pads::setSolo(more, 4, false, true);
+        pads::setSolo(more, 9, true, false);
+        check(!pads::silent(more, 2), "an empty pad in solo silences nobody");
     }
 
     // Two pads change places: what was written sounds the same
@@ -435,6 +451,7 @@ void drumPads() {
     const QString kick = pads::path(*p.track(id), 0);
     pads::setSounds(*p.track(id), 0, { kick, QStringLiteral("/kick 2.wav"), QStringLiteral("/kick 3.wav") });
     pads::setPick(*p.track(id), 0, PadMore::ByStrength);
+    pads::setMuted(*p.track(id), 0, true);
     const auto setting = [&](int pad) { return QStringLiteral("tr/%1/p/%2").arg(id).arg(pads::param(pad, PadP::Pitch)); };
     modulation::addLfo(p, setting(0));
     modulation::link(p, 0, setting(6));
@@ -446,7 +463,7 @@ void drumPads() {
     Project q;
     check(q.fromJson(p.toJson()) && q.track(id)->padSamples == p.track(id)->padSamples && q.track(id)->params == p.track(id)->params, "pads are saved");
     check(q.referencedFiles().contains(kick) && q.referencedFiles().contains(QStringLiteral("/kick 3.wav")), "their sounds are files of the project");
-    check(pads::sounds(*q.track(id), 6).size() == 3 && pads::pick(*q.track(id), 6) == PadMore::ByStrength && pads::sounds(*q.track(id), 0).size() == 1, "a pad moves and is saved with all its sounds");
+    check(pads::sounds(*q.track(id), 6).size() == 3 && pads::pick(*q.track(id), 6) == PadMore::ByStrength && pads::muted(*q.track(id), 6) && !pads::muted(*q.track(id), 0) && pads::sounds(*q.track(id), 0).size() == 1, "a pad moves and is saved with all its sounds");
     // Two people change two pads at the same time
     Project mine = {}, yours = {};
     mine.fromJson(p.toJson());

@@ -883,6 +883,8 @@ QJsonObject Project::write(const QString& baseDir) const {
             for (size_t i = 0; i < t.padSamples.size(); ++i)
                 if (!t.padSamples[i].isEmpty()) j[QStringLiteral("pad%1").arg(i + 1)] = relPath(t.padSamples[i], baseDir);
             for (size_t i = 0; i < t.padMore.size(); ++i) {
+                if (t.padMore[i].muted) j[QStringLiteral("pad%1muted").arg(i + 1)] = true;
+                if (t.padMore[i].solo) j[QStringLiteral("pad%1solo").arg(i + 1)] = true;
                 if (t.padMore[i].sounds.isEmpty()) continue;
                 QJsonArray sounds;
                 for (const QString& f : t.padMore[i].sounds) sounds.append(relPath(f, baseDir));
@@ -1017,6 +1019,8 @@ static void readInstrument(Track& t, const QJsonObject& j, const QString& baseDi
             for (const auto& f : j[QStringLiteral("pad%1more").arg(i)].toArray())
                 if (const QString path = absPath(f.toString(), baseDir); !path.isEmpty() && more.sounds.size() < pads::MOST - 1) more.sounds << path;
             more.pick = std::clamp(j[QStringLiteral("pad%1pick").arg(i)].toInt(), 0, int(PadMore::PickCount) - 1);
+            more.muted = j[QStringLiteral("pad%1muted").arg(i)].toBool();
+            more.solo = j[QStringLiteral("pad%1solo").arg(i)].toBool();
         }
     for (auto s : j["slices"].toArray()) t.slicePoints.push_back(float(s.toDouble()));
     t.noteEffects = noteEffectsFromJson(j["noteEffects"].toArray());

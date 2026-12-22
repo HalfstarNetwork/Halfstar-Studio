@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- *Add a transition* also moves what already plays: a filter that opens, the bass that leaves and comes back on the first beat, a fade in or out, an echo on the last word, more and more reverb, a turntable that stops. On one track or on everything, written as automation that can be changed
 - Playing by hand: the letters of the keyboard an octave higher or lower (Alt+Page up, Alt+Page down), only the notes of the scale, and the touch of a MIDI keyboard, for soft or heavy hands
 - Halfstar Guitar, a new instrument: electric, steel, nylon and bass guitars whose strings really vibrate, without a single recording. Chords are strummed down and up, notes are muted with the palm, hammered, pulled off and slid, and a second guitarist can play on the other side. Seventeen presets, and chains to plug it in an amp
 - Record writes what you play on the selected instrument, with a MIDI keyboard, the computer keyboard, the pads or the keys on the screen. Right-click it for the timing of the notes: sixteenths, triplets, halfway to keep your feel, or as you play them
@@ -24,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus, or lead to it with a fill
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
-- Drum pads: a pad can have a track of its own (*Outputs*), with its fader and its effects, and up to eight sounds, played one after the other, by chance, by strength or all together
+- Drum pads: a pad can have a track of its own (*Outputs*), with its fader and its effects, and up to eight sounds, played one after the other, by chance, by strength or all together. In the Sequencer, each pad is muted or in solo by itself
 - Record the studio itself: *Record what it plays, live*, on a track or on the Master, keeps as sound what you do with the knobs while the song plays. *Record from*, on an audio track, has the other tracks and the song too
 - Machines: a track can play a synth or a drum machine plugged into the computer instead of its instrument (*Machine*, on the page of the instrument, or *Played by* in the menu of the track), on any of its sixteen channels, in time with what is heard, with its note effects, its timing and the wheels of your keyboard
 - Metronome (right-click its button): beep, wood or tick, its volume, clicks between the beats, only while recording, and one or two bars counted before a recording
