@@ -117,6 +117,7 @@ Rectangle {
                 T.Action { text: "Reverse"; onTriggered: Clips.reverse() }
                 T.Action { text: "Normalize the volume"; onTriggered: Clips.normalize() }
                 T.Action { text: "Slice to a new sampler track"; onTriggered: Clips.sliceToSampler() }
+                T.Action { text: "Remove the silences"; onTriggered: Clips.removeSilences() }
                 Instantiator {
                     model: Plugins.actions("audioclip")
                     delegate: HMenuItem { text: modelData.text; onTriggered: Plugins.run(modelData.index) }
@@ -131,6 +132,8 @@ Rectangle {
         Item { Layout.fillWidth: true }
         HIconButton { iconName: "mute"; checkable: true; checked: Clips.muted; tip: "Mute  (Shift+M)\nThe clip stays but is not heard"; onClicked: Clips.muted = checked }
         HIconButton { iconName: "scissors"; tip: "Split  (Shift+S)\nCuts the clip in two at the playhead"; onClicked: bar.canvas.splitAtPlayhead() }
+        HIconButton { visible: Clips.count > 1 && Clips.type === "audio"; iconName: "crossfade"; tip: "Crossfade  (Shift+X)\nClips that touch or overlap melt into one another"; onClicked: Clips.crossfade() }
+        HIconButton { visible: Clips.count > 1 && Clips.type !== "automation"; iconName: "link"; tip: "Join  (Shift+J)\nMakes one clip of the selected ones, on each track"; onClicked: Clips.join() }
         HIconButton { iconName: "copy"; tip: "Duplicate  (Ctrl+D)\nA linked copy right after"; onClicked: bar.canvas.duplicateSelected(true) }
         HIconButton { iconName: "trash"; tip: "Delete  (Del)"; onClicked: bar.canvas.deleteSelected() }
     }

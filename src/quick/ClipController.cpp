@@ -3,6 +3,7 @@
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
 #include "core/App.h"
+#include "core/AudioCuts.h"
 #include "core/Takes.h"
 #include "core/Sampling.h"
 
@@ -121,7 +122,7 @@ void ClipController::makeUnique() {
 // ---------------------------------------------------------------------------
 // The sound of audio clips
 // ---------------------------------------------------------------------------
-std::vector<ClipController::Heard> ClipController::heard() const {
+std::vector<ClipController::Heard> ClipController::heard() {
     auto& a = App::get();
     std::vector<Heard> out;
     {
@@ -279,6 +280,66 @@ void ClipController::sliceToSampler() {
     a.selectClip(clip);
     a.commit(QStringLiteral("Slice to a sampler"));
     emit a.statusMessage(QStringLiteral("Every slice is a note of the new sampler track. The audio clip is muted."));
+}
+
+void ClipController::removeSilences() {
+    auto& a = App::get();
+    clips::Ids now = a.selectedClips();
+    int cut = 0;
+    for (const Heard& h : heard()) {
+        double bpm;
+        { auto g = a.project().lock(); bpm = a.project().tempoAt(h.clip.start); }
+        const auto parts = cuts::phrases(h.clip, *h.sound, bpm);
+        if (parts.empty() || (parts.size() == 1 && parts[0] == cuts::Part { h.clip.offset, h.clip.offset + h.clip.length })) continue;
+        auto g = a.project().lock();
+        now.merge(cuts::keep(a.project(), h.clip.id, parts));
+        ++cut;
+    }
+    if (!cut) { emit a.statusMessage(QStringLiteral("No silence was found in this sound.")); return; }
+    a.selectClips(now);
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Remove silences"));
+    emit a.statusMessage(QStringLiteral("%1 clips are left. Was something cut? Drag the edge of a clip: the sound is still there.").arg(now.size()));
+}
+
+void ClipController::crossfade() {
+    auto& a = App::get();
+    std::map<int, int> lengths;
+    const auto all = heard();
+    int joints;
+    {
+        auto g = a.project().lock();
+        for (const Heard& h : all) lengths[h.clip.id] = sampling::sourceTicks(h.clip, h.sound->seconds(), a.project().tempoAt(h.clip.start));
+        joints = cuts::crossfade(a.project(), a.selectedClips(), lengths);
+    }
+    if (!joints) { emit a.statusMessage(QStringLiteral("Select audio clips of one track that overlap or touch each other.")); return; }
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Crossfade"));
+}
+
+void ClipController::join() {
+    auto& a = App::get();
+    const clips::Ids ids = a.selectedClips();
+    std::set<int> notes, audio;
+    bool frozen = false;
+    {
+        auto g = a.project().lock();
+        for (const int id : ids) if (const Clip* c = a.project().clip(id)) {
+            if (c->type == ClipType::Notes) notes.insert(c->track);
+            if (c->type != ClipType::Audio) continue;
+            audio.insert(c->track);
+            if (const Track* t = a.project().track(c->track)) frozen |= !t->frozen.isEmpty();
+        }
+    }
+    if (frozen) { emit a.statusMessage(QStringLiteral("Unfreeze the track first.")); return; }
+    clips::Ids made;
+    QString error;
+    for (const int t : audio) if (const int id = cuts::joinAudio(ids, t, &error)) made.insert(id);
+    { auto g = a.project().lock(); for (const int t : notes) if (const int id = cuts::joinNotes(a.project(), ids, t)) made.insert(id); }
+    if (made.empty()) { emit a.statusMessage(error.isEmpty() ? QStringLiteral("Select several clips of one track to join them.") : error); return; }
+    a.selectClips(made);
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("Join clips"));
 }
 
 void ClipController::open() { App::get().openPianoRoll(App::get().selectedClip()); }
