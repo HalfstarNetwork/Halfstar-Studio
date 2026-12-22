@@ -543,7 +543,7 @@ private:
 
 namespace {
 intptr_t VST_FUNCTION_INTERFACE hostCallback(vst_effect_t* effect, int32_t opcode, int32_t index, int64_t value, const char* ptr, float opt) {
-    const auto say = [&](const char* text) { if (ptr) std::strcpy(const_cast<char*>(ptr), text); return intptr_t(ptr != nullptr); };
+    const auto say = [&](const char* text) { if (ptr) std::memcpy(const_cast<char*>(ptr), text, std::strlen(text) + 1); return intptr_t(ptr != nullptr); };
     switch (opcode) {
     case VST_HOST_OPCODE_VST_VERSION: return VST_VERSION_2_4_0_0;
     case VST_HOST_OPCODE_CURRENT_EFFECT_ID: return t_wanted;
