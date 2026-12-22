@@ -153,7 +153,8 @@ To publish a plugin or a pack for everyone, see the [community registry](../docs
    hosts use it to find the plugin in saved projects.
 
 The kit handles parameters (automation, text display), state saving, buses,
-note events (instruments) and the optional sidechain input. Notes on MIDI
+note events (instruments) and the optional sidechain input. Instruments add `bend()` to the key
+when they compute a pitch: it is the pitch wheel, in semitones. Notes on MIDI
 channel 2 are slides (used by the 808).
 
 That is all: the app reads the parameter table from the plugin itself (the kit exports it), so

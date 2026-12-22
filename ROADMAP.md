@@ -174,6 +174,6 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 6 — Hands on the song
 
-- [ ] Pitch wheel, on every instrument; pitch bend of a track, to draw, automate or move with an LFO
-- [ ] Modulation wheel: vibrato, or whatever it is linked to
-- [ ] Write automation by moving the knobs while the song plays
+- [x] Pitch wheel, on every instrument; pitch bend of a track, to draw, automate or move with an LFO
+- [x] Modulation wheel: vibrato, or whatever it is linked to
+- [x] Write automation by moving the knobs while the song plays

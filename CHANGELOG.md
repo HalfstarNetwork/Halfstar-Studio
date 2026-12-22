@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Write automation (Arrangement): what you do with the knobs, the faders and a MIDI controller while the song plays becomes automation, only where you touch them
+- Pitch bend: a setting of every instrument track, to turn by hand, automate or move with an LFO; the pitch wheel of a keyboard bends the notes (from 1 semitone to an octave, Settings › MIDI), and its modulation wheel adds a vibrato
 - Amp: a guitar and bass amplifier with its loudspeaker. Four amplifiers, four speakers, the place of the microphone, eight presets
 - Graphs of the Filter (frequency and resonance in one point) and of the Multiband (bands and where they meet)
 - Glass style (Settings › Appearance): rounder controls with a light on them, translucent menus and windows, in the spirit of macOS 26. Styles of your own can use it too, with `glass: true`
