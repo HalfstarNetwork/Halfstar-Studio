@@ -64,6 +64,7 @@ int runChoirSelfTest() {
         p.track(lead)->effects.push_back({});
         p.track(lead)->effects.back().uid = p.newId();
         p.track(lead)->effects.back().bypass = true;
+        p.track(lead)->source = after;
         for (int i = 0; i < 2; ++i) {
             Clip c;
             c.id = p.newId(); c.type = ClipType::Audio; c.track = lead; c.start = (1 + 4 * i) * BAR; c.length = 2 * BAR; c.audioPath = path; c.tempoSync = false;
@@ -101,7 +102,7 @@ int runChoirSelfTest() {
         check(keysOf(up[0]) == std::vector<int>({ 72, 76, 79, 76 }) && keysOf(down[0]) == std::vector<int>({ 60, 64, 67, 64 }), "a third higher and a sixth lower, with the chords");
         bool inKey = true;
         for (const Clip& c : { up[0], down[0] }) for (const int k : keysOf(c)) inKey &= noteInScale(k, 9, ScaleType::Minor);
-        check(inKey && high.volume < p.track(lead)->volume && high.pan * low.pan < 0 && high.delay != low.delay && high.effects.size() == 1 && high.effects[0].uid != p.track(lead)->effects[0].uid, "in the key, quieter, on both sides, with the effects of the voice");
+        check(inKey && !high.source && high.volume < p.track(lead)->volume && high.pan * low.pan < 0 && high.delay != low.delay && high.effects.size() == 1 && high.effects[0].uid != p.track(lead)->effects[0].uid, "in the key, quieter, on both sides, with the effects of the voice");
         // What is really heard on the first note: as far from the keys as the recording, and a third higher
         Sample s;
         AudioEngine::ExportOptions o;
