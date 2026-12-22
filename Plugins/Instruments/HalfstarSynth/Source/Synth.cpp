@@ -97,16 +97,16 @@ void SynthInstrument::noteOn(const kit::NoteEvent& e) {
 
 void SynthInstrument::noteOff(const kit::NoteEvent& e) {
     using namespace SynthP;
-    if (m_p && m_p[Mono] >= 0.5f) {
-        m_monoHeld.erase(std::remove_if(m_monoHeld.begin(), m_monoHeld.end(), [&](auto& h) { return h.first == e.voiceTag; }),
-                         m_monoHeld.end());
-        Voice& v = m_voices[0];
-        if (m_monoHeld.empty()) { v.amp.gate(false); v.fenv.gate(false); }
-        else { v.targetKey = float(m_monoHeld.back().second); v.key = m_monoHeld.back().second; }
-        return;
+    // Whatever Mono says now: it may have been turned, or another preset chosen, since the note began
+    std::erase_if(m_monoHeld, [&](const auto& h) { return h.first == e.voiceTag; });
+    for (auto& v : m_voices) {
+        if (!v.active || v.tag != e.voiceTag) continue;
+        if (&v == &m_voices[0] && m_p && m_p[Mono] >= 0.5f && !m_monoHeld.empty()) {       // back to the key that is still down
+            v.tag = m_monoHeld.back().first;
+            v.key = m_monoHeld.back().second;
+            v.targetKey = float(v.key);
+        } else { v.amp.gate(false); v.fenv.gate(false); }
     }
-    for (auto& v : m_voices)
-        if (v.active && v.tag == e.voiceTag) { v.amp.gate(false); v.fenv.gate(false); }
 }
 
 void SynthInstrument::render(float* L, float* R, int n) {

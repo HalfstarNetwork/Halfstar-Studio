@@ -138,14 +138,17 @@ protected:
     }
 
     void noteOff(const kit::NoteEvent& e) override {
-        if (m_p && m_p[WaveP::Mono] >= 0.5f) {
-            std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
-            Voice& v = m_voices[0];
-            if (m_held.empty()) { v.volume.gate(false); v.second.gate(false); }
-            else { v.key = m_held.back().second; v.target = float(v.key); if (m_p[WaveP::Glide] <= 0.002f) v.now = v.target; }
-            return;
+        // Whatever Mono says now: it may have been turned, or another preset chosen, since the note began
+        std::erase_if(m_held, [&](const auto& h) { return h.first == e.voiceTag; });
+        for (auto& v : m_voices) {
+            if (!v.active || v.tag != e.voiceTag) continue;
+            if (&v == &m_voices[0] && m_p && m_p[WaveP::Mono] >= 0.5f && !m_held.empty()) {       // back to the key that is still down
+                v.tag = m_held.back().first;
+                v.key = m_held.back().second;
+                v.target = float(v.key);
+                if (m_p[WaveP::Glide] <= 0.002f) v.now = v.target;
+            } else { v.volume.gate(false); v.second.gate(false); }
         }
-        for (auto& v : m_voices) if (v.active && v.tag == e.voiceTag) { v.volume.gate(false); v.second.gate(false); }
     }
 
     void render(float* L, float* R, int n) override {
