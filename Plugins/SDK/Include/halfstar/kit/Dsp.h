@@ -221,7 +221,7 @@ struct Osc {
             out = triState;
             break;
         }
-        default: out = std::sin(float(phase) * TWO_PI); break;
+        default: out = fastSine(float(phase)); break;
         }
         phase += dt;
         if (phase >= 1.0) phase -= 1.0;

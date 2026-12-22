@@ -17,15 +17,29 @@ class LimiterEffect : public kit::Processor {
     float sr = 48000, env = 1.f, gr = 0;
     DelayLine d[2];
     int look = 240;
-    std::vector<float> peakBuf;
-    int peakPos = 0;
+    // The loudest of the last samples. Only those that nothing louder follows are kept, from the
+    // loudest to the last one: the answer is always the first, whatever the length of the look-ahead
+    struct Loudest {
+        struct Peak { float level; unsigned at; };
+        std::vector<Peak> kept;     // a ring, as long as the look-ahead
+        unsigned first = 0, count = 0, now = 0;
+        void resize(int n) { kept.assign(size_t(std::max(1, n)), {}); clear(); }
+        void clear() { first = count = now = 0; }
+        float push(float level) {
+            const unsigned size = unsigned(kept.size());
+            if (count && now - kept[first].at >= size) { first = (first + 1) % size; --count; }
+            while (count && kept[(first + count - 1) % size].level <= level) --count;
+            kept[(first + count++) % size] = { level, now++ };
+            return kept[first].level;
+        }
+    } loudest;
 public:
     void prepare(float s) override {
         sr = s; look = int(sr * 0.005f);
         d[0].resize(look + 4); d[1].resize(look + 4);
-        peakBuf.assign(size_t(look), 0.f); peakPos = 0; env = 1;
+        loudest.resize(look); env = 1;
     }
-    void reset() override { d[0].clear(); d[1].clear(); std::fill(peakBuf.begin(), peakBuf.end(), 0.f); env = 1; }
+    void reset() override { d[0].clear(); d[1].clear(); loudest.clear(); env = 1; }
     float meter() const override { return gr; }
     int latency() const override { return look - 1; }   // the delay line reads its last sample at 1
     void process(float* L, float* R, int n, const float* p, const kit::ProcessContext&, const kit::NoteEvent*, int) override {
@@ -36,9 +50,7 @@ public:
         float minG = 1;
         for (int i = 0; i < n; ++i) {
             float l = L[i] * in, r = R[i] * in;
-            peakBuf[size_t(peakPos)] = std::max(std::abs(l), std::abs(r));
-            peakPos = (peakPos + 1) % look;
-            float peak = *std::max_element(peakBuf.begin(), peakBuf.end());
+            const float peak = loudest.push(std::max(std::abs(l), std::abs(r)));
             float target = peak > ceil ? ceil / peak : 1.f;
             env = target < env ? target + (env - target) * attack : target + (env - target) * rel;
             d[0].push(l); d[1].push(r);

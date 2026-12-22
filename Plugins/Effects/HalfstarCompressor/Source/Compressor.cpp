@@ -27,18 +27,19 @@ public:
         float makeup = dbToGain(p[Makeup]), mix = p[Mix];
         bool side = p[Sidechain] >= 0.5f && ctx.sideL;
         const float knee = 6.f;
+        // Nothing happens below the knee: logarithms are for what is louder (a little margin for rounding)
+        const float quiet = dbToGain(thr - knee / 2 - 0.01f);
         float maxGr = 0;
         for (int i = 0; i < n; ++i) {
             float det = side ? std::max(std::abs(ctx.sideL[i]), std::abs(ctx.sideR[i]))
                              : std::max(std::abs(L[i]), std::abs(R[i]));
             float coef = det > env ? att : rel;
             env = det + (env - det) * coef;
-            float lvl = gainToDb(env);
-            float over = lvl - thr, red = 0;
+            float over = env < quiet ? -knee : gainToDb(env) - thr, red = 0;
             if (over > knee / 2) red = over * (1 - 1 / ratio);
             else if (over > -knee / 2) { float x = over + knee / 2; red = (1 - 1 / ratio) * x * x / (2 * knee); }
             maxGr = std::max(maxGr, red);
-            float g = dbToGain(-red) * makeup;
+            float g = red > 0 ? dbToGain(-red) * makeup : makeup;
             L[i] = L[i] * (1 - mix) + L[i] * g * mix;
             R[i] = R[i] * (1 - mix) + R[i] * g * mix;
         }
