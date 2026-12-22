@@ -753,7 +753,7 @@ void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
     m_outL = outL; m_outR = outR; m_outPos = 0;
     int done = 0;
     while (done < n) {
-        const int m = std::min(SUB_BLOCK, n - done);
+        const int m = untilTempoChange(std::min(SUB_BLOCK, n - done));
         renderSub(m, realtime);
         done += m;
         m_outPos += m;
@@ -768,6 +768,20 @@ const TempoMap& AudioEngine::tempo() {
         m_tempo = m_project.tempoMap();
     }
     return m_tempo;
+}
+
+// A block ends where the tempo changes: notes near it are as exact as anywhere else, and an export
+// has them at the same sample as what was heard
+int AudioEngine::untilTempoChange(int n) {
+    const TempoMap& map = tempo();
+    if (map.constant() || !m_playing || m_countIn.load() > 0) return n;
+    const double now = m_position.load();
+    for (const TempoPoint& point : m_tempoPoints) {
+        if (point.tick <= now) continue;
+        const double samples = std::ceil(map.secondsBetween(now, point.tick) * m_sr - 0.02);
+        return samples >= 1 && samples < n ? int(samples) : n;
+    }
+    return n;
 }
 
 void AudioEngine::renderSub(int n, bool realtime) {

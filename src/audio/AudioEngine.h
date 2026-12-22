@@ -203,6 +203,7 @@ private:
     double m_tempoBpm = 120;
     std::vector<TempoPoint> m_tempoPoints;
     void renderSub(int n, bool realtime);
+    int untilTempoChange(int n);
     // A clip that is bounced alone is heard even when it was muted
     bool isPlayed(const Clip& c) const { return m_onlyClip && c.track == m_captureTrack ? c.id == m_onlyClip : !c.muted; }
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
