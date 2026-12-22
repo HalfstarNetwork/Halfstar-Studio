@@ -64,6 +64,7 @@ set(HALFSTAR_SOURCES
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp
+    quick/TakesItem.cpp
     quick/PluginSettings.cpp
     tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp

@@ -134,6 +134,7 @@ QJsonObject build(const Doc& d, const QJsonObject& mine) {
     inOrder(tracks, d.value(QStringLiteral("o/tracks")).toArray(), [&](const Thing& t) {
         QJsonObject o = strip(t);
         if (const int out = o["output"].toInt(); out != MASTER_ID && out != NO_OUTPUT && !isBus(out)) o["output"] = MASTER_ID;
+        if (const int from = o["source"].toInt(); from > 0 && !tracks.contains(from)) o.remove(QStringLiteral("source"));
         if (o.contains(QStringLiteral("sends"))) {
             QJsonArray sends;
             for (const auto& s : o["sends"].toArray()) if (isBus(s.toObject()["target"].toInt())) sends.append(s);

@@ -429,6 +429,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 25 — The best of every take
+
+- [x] The takes of a recording one above the other: drag across the best of each one
+- [x] A take on a track of its own, to double a voice
+
 ## Chapter 24 — Around a big song
 
 - [x] From part to part, loop and zoom on the selection, gaps closed, one track alone in solo
@@ -706,3 +711,8 @@ the clip stay as they were written.
 - [x] A track plays a synth or a drum machine: its port and its channel, in time with the speakers; no note stays when the song stops, or when the machine is changed or unplugged
 - [ ] Tried with a real machine
 - [ ] Its sound brought back by itself on an audio track
+
+## Chapter 8 — The studio records itself
+
+- [x] A track, the song or what leaves the master, recorded live on an audio track with every knob that is turned, exactly as it was heard
+- [x] Metronome over the song, no longer in it
