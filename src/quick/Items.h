@@ -17,6 +17,9 @@ class KnobItem : public CrispItem {
     Q_PROPERTY(QString label READ label WRITE setLabel NOTIFY labelChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY compactChanged)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorChanged)
+    Q_PROPERTY(double value READ value WRITE setValue NOTIFY valueChanged)
+    Q_PROPERTY(double from READ from NOTIFY paramIdChanged)
+    Q_PROPERTY(double to READ to NOTIFY paramIdChanged)
 public:
     explicit KnobItem(QQuickItem* parent = nullptr);
     QString paramId() const { return m_paramId; }
@@ -27,6 +30,10 @@ public:
     void setCompact(bool c);
     QColor color() const { return m_color; }
     void setColor(const QColor& c) { m_color = c; update(); emit colorChanged(); }
+    double value() const { return m_value; }
+    void setValue(double v);        // by hand, as with the mouse
+    double from() const { return m_info.min; }
+    double to() const { return m_info.max; }
     void paint(QPainter* p) override;
 
 signals:
@@ -34,8 +41,11 @@ signals:
     void labelChanged();
     void compactChanged();
     void colorChanged();
+    void valueChanged();
 
 protected:
+    void describe() override;
+    void keyPressEvent(QKeyEvent* e) override;
     void mousePressEvent(QMouseEvent* e) override;
     void mouseMoveEvent(QMouseEvent* e) override;
     void mouseReleaseEvent(QMouseEvent* e) override;
@@ -50,6 +60,7 @@ private:
     void refresh();
     void write();
     void reset();
+    void menu(const QPoint& at);
     void paintKnob(QPainter* p);
     QString valueText() const;
     bool m_linked = false;
@@ -70,11 +81,18 @@ class FaderItem : public CrispItem {
     Q_OBJECT
     Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY trackIdChanged)
     Q_PROPERTY(QString readout READ readout NOTIFY readoutChanged)
+    Q_PROPERTY(double value READ value WRITE setValue NOTIFY readoutChanged)     // dB
+    Q_PROPERTY(double from READ from CONSTANT)
+    Q_PROPERTY(double to READ to CONSTANT)
 public:
     explicit FaderItem(QQuickItem* parent = nullptr);
     int trackId() const { return m_track; }
     void setTrackId(int id);
     QString readout() const;
+    double value() const;
+    void setValue(double db);
+    double from() const { return -90; }
+    double to() const { return 3; }
     void paint(QPainter* p) override;
 
 signals:
@@ -82,6 +100,8 @@ signals:
     void readoutChanged();
 
 protected:
+    void describe() override;
+    void keyPressEvent(QKeyEvent* e) override;
     void mousePressEvent(QMouseEvent* e) override;
     void mouseMoveEvent(QMouseEvent* e) override;
     void mouseReleaseEvent(QMouseEvent* e) override;

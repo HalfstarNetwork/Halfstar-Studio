@@ -17,5 +17,6 @@ T.AbstractButton {
     background: Rectangle {
         color: control.danger && control.hovered ? "#c42b1c" : control.down ? Theme.controlHover : control.hovered ? Theme.hover : "transparent"
     }
+    Accessible.name: control.tip
     Tip { text: control.tip; on: control.hovered && !control.down }
 }

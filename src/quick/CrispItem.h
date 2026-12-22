@@ -3,6 +3,7 @@
 // pixel per pixel of the screen and starts on one, whatever the scale (125 %, 150 %...) and
 // wherever the layout puts the item: nothing is resampled, so text and lines stay sharp.
 #include <QImage>
+#include <QAccessible>
 #include <QPainter>
 #include <QQuickItem>
 
@@ -18,6 +19,15 @@ protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData*) override;
     void geometryChange(const QRectF& n, const QRectF& o) override;
     void itemChange(ItemChange change, const ItemChangeData& data) override;
+    // Reached with Tab: a line is drawn around it
+    void focusInEvent(QFocusEvent* e) override;
+    void focusOutEvent(QFocusEvent* e) override;
+    // What a screen reader says of it. Its value is in the properties value, from and to
+    void describe(int role, const QString& name, const QString& value);
+    virtual void describe() {}      // calls the one above; asked when the keyboard comes to it
+
+private:
+    bool m_byKey = false;
 };
 
 // Shapes whose edges fall on pixels of the screen: always the same thickness, never blurred

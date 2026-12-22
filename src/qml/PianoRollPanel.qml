@@ -98,7 +98,7 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            PianoRollView { id: roll; anchors.fill: parent }
+            PianoRollView { id: roll; anchors.fill: parent; Accessible.role: Accessible.Table; Accessible.name: "Piano roll"; Accessible.description: "Ctrl with left or right: go from note to note. Arrows: move it" }
             CanvasScrollBar { id: vbar; canvas: roll; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: roll.topMargin }
             Playhead { canvas: roll; from: roll.topMargin - 11 }
 

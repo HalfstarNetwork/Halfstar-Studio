@@ -34,5 +34,7 @@ T.CheckBox {
         verticalAlignment: Text.AlignVCenter
         wrapMode: Text.WordWrap
     }
+    Keys.onReturnPressed: { toggle(); toggled(); clicked() }
+    FocusRing { anchors.margins: -3 }
     Tip { text: control.tip; on: control.hovered && !control.down }
 }
