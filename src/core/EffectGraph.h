@@ -10,7 +10,7 @@
 namespace halfstar {
 
 struct EffectGraph {
-    enum class Kind { None, Eq, Dynamics, Reduction, Filter, Bands, Decay, Tuner };
+    enum class Kind { None, Eq, Dynamics, Reduction, Filter, Bands, Decay, Tuner, Shape, Echoes, Hit, Level };
     // Numbers of parameters (-1: the effect does not have it)
     struct Band {
         int shape = -1, freq = -1, gain = -1, q = -1;
@@ -27,8 +27,12 @@ struct EffectGraph {
 
     bool moves = false;                                         // eq: only while the sound is loud
     int reference = -1;                                         // tuner: the pitch of A
+    double beats = 4;                                           // level: how much of the song is shown
+    bool follows = false;                                       // level: always at the same place of the beat
     int delay = -1;                                             // decay: milliseconds before the sound comes back
 
+    // Drawn from what comes out of the effect (audio/EffectProbe.h)
+    bool isMeasured() const { return kind >= Kind::Shape; }
     bool ownGroups() const { return !bands.empty() && !bands.front().group.isEmpty(); }
 
     static const EffectGraph& of(EffectType type);      // main thread

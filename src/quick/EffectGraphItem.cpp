@@ -28,6 +28,7 @@ EffectGraphItem::EffectGraphItem(QQuickItem* parent) : CrispItem(parent) {
     connect(&UiClock::instance(), &UiClock::tick, this, &EffectGraphItem::tick);
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &EffectGraphItem::refresh);
+    connect(&m_probe, &EffectProbe::measured, this, [this] { update(); });
 }
 
 QString EffectGraphItem::kindOf(int type) {
@@ -40,6 +41,7 @@ QString EffectGraphItem::kindOf(int type) {
     case EffectGraph::Kind::Bands: return QStringLiteral("bands");
     case EffectGraph::Kind::Decay: return QStringLiteral("decay");
     case EffectGraph::Kind::Tuner: return QStringLiteral("tuner");
+    case EffectGraph::Kind::Shape: case EffectGraph::Kind::Echoes: case EffectGraph::Kind::Hit: case EffectGraph::Kind::Level: return QStringLiteral("measured");
     default: return {};
     }
 }
@@ -97,6 +99,7 @@ void EffectGraphItem::refresh() {
     m_values = std::move(values);
     m_on = on;
     m_file = file;
+    m_stale = true;
     if (m_band >= 0 && m_graph->kind == EffectGraph::Kind::Eq && pointOf(m_band).isNull()) setBand(-1);
     if (could != canAdd()) emit bandsChanged();
     update();
@@ -106,6 +109,7 @@ void EffectGraphItem::tick() {
     if (!isVisible() || !m_graph || m_graph->kind == EffectGraph::Kind::None) return;
     refresh();      // automation, knobs
     if (m_graph->kind == EffectGraph::Kind::Decay) return;
+    if (m_graph->isMeasured()) { measure(); return; }
     if (m_graph->kind == EffectGraph::Kind::Tuner) {
         const float key = m_on ? App::get().engine().effectReduction(ids()[1]) / 0.375f : 0.f;
         if (key != m_key) { m_key = key; update(); }
@@ -122,6 +126,29 @@ void EffectGraphItem::tick() {
     m_at = (m_at + 1) % HISTORY;
     m_still = std::all_of(m_reduction.begin(), m_reduction.end(), [](float v) { return v < 0.02f; });
     update();
+}
+
+// Asks for a new picture when something changed, a few times a second while a knob turns
+void EffectGraphItem::measure() {
+    auto& engine = App::get().engine();
+    const double at = engine.positionTicks(), bpm = App::get().project().tempoAt(at);
+    if (std::abs(bpm - m_bpm) > 0.01) { m_bpm = bpm; m_stale = true; }
+    const double beat = m_graph->follows && engine.isPlaying() ? std::fmod(at / PPQ, m_graph->beats) : -1;
+    const float less = m_graph->kind == EffectGraph::Kind::Shape && m_on ? engine.effectReduction(ids()[1]) : 0.f;
+    if (std::abs(less - m_less) > 0.05f) { m_less = less; update(); }
+    if (beat != m_beat) { m_beat = beat; update(); }
+    if (++m_frame % 5 || !m_stale || m_probe.busy() || m_values.empty()) return;
+    m_stale = false;
+    using Test = EffectProbe::Test;
+    EffectProbe::Request r;
+    r.type = EffectType(m_type);
+    r.values = m_values;
+    r.test = m_graph->kind == EffectGraph::Kind::Shape ? Test::Shape : m_graph->kind == EffectGraph::Kind::Echoes ? Test::Echoes
+           : m_graph->kind == EffectGraph::Kind::Hit ? Test::Hit : Test::Level;
+    r.bpm = m_bpm;
+    r.beats = m_graph->beats;
+    if (!m_file.isEmpty()) r.sound = SampleCache::instance().get(m_file);
+    m_probe.ask(r);
 }
 
 void EffectGraphItem::setBand(int band) {
@@ -445,6 +472,14 @@ void EffectGraphItem::hoverMoveEvent(QHoverEvent* e) {
                                     : QStringLiteral("Band\nDrag it up or down: louder or quieter. Double-click: back to normal");
     } else if (m_graph->kind == EffectGraph::Kind::Decay) {
         hint = QStringLiteral("How the sound dies\nWhat comes back after a clap, from left to right: first the walls one by one, then all of them together");
+    } else if (m_graph->kind == EffectGraph::Kind::Shape) {
+        hint = QStringLiteral("What it does to a wave\nIn grey, a pure and loud note before the effect. In colour, the same note after it. The more its shape changes, the more harmonics are added");
+    } else if (m_graph->kind == EffectGraph::Kind::Echoes) {
+        hint = QStringLiteral("What comes back after a click\nThe left side is above the line, the right side under it. The lines are the beats of the song");
+    } else if (m_graph->kind == EffectGraph::Kind::Hit) {
+        hint = QStringLiteral("What it does to a drum\nIn grey, a hit before the effect. In colour, the same hit after it");
+    } else if (m_graph->kind == EffectGraph::Kind::Level) {
+        hint = QStringLiteral("What it does to the volume\nA held note, beat after beat. When the two sides are not the same, the second colour is the right one");
     } else if (at >= 0) {
         hint = at == Threshold ? QStringLiteral("Threshold\nDrag it left: quieter sounds are held back too") : QStringLiteral("Ratio\nDrag it down: loud sounds are held back harder");
     } else {
@@ -483,6 +518,7 @@ void EffectGraphItem::paint(QPainter* pp) {
     case EffectGraph::Kind::Reduction: paintReduction(p, QRectF(0, 0, width(), height())); break;
     case EffectGraph::Kind::Decay: paintDecay(p); break;
     case EffectGraph::Kind::Tuner: paintTuner(p); break;
+    case EffectGraph::Kind::Shape: case EffectGraph::Kind::Echoes: case EffectGraph::Kind::Hit: case EffectGraph::Kind::Level: paintMeasured(p); break;
     default: break;
     }
 }
@@ -709,6 +745,96 @@ void EffectGraphItem::paintDecay(QPainter& p) {
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(color, 1.5));
     p.drawPath(line);
+}
+
+void EffectGraphItem::paintMeasured(QPainter& p) {
+    const auto& t = Theme::c();
+    const auto& picture = m_probe.picture();
+    if (picture.left.size() < 2 || picture.seconds <= 0) return;
+    const auto kind = m_graph->kind;
+    const bool wave = kind == EffectGraph::Kind::Shape, echoes = kind == EffectGraph::Kind::Echoes, level = kind == EffectGraph::Kind::Level;
+    const QRectF r(0, 0, width(), height() - (wave ? 0 : kLabels));
+    const QColor color = m_on ? t.accent : t.textDim, second = m_on ? t.accent2 : t.textDim;
+
+    // What passes: beats, or milliseconds when all is over before the first of them
+    if (!wave) {
+        const double beat = 60 / std::max(1.0, m_bpm), beats = picture.seconds / beat;
+        const bool inBeats = beats > 0.9 && kind != EffectGraph::Kind::Hit;
+        double step = inBeats ? 1 : 0.01;
+        if (inBeats) while (beats / step > 16) step *= 2;
+        else for (const double next : { 0.02, 0.05, 0.1, 0.2, 0.5 }) if (picture.seconds / step > 8) step = next;
+        p.setFont(Theme::uiFont(7));
+        for (int i = 1; i * step * (inBeats ? beat : 1) < picture.seconds * 0.999; ++i) {
+            const double x = r.width() * i * step * (inBeats ? beat : 1) / picture.seconds;
+            crisp::vline(p, x, 0, r.bottom(), inBeats && int(i * step) % 4 == 0 ? t.gridMajor : t.gridMinor);
+            p.setPen(t.textDim);
+            p.drawText(QRectF(x - 30, r.bottom(), 60, kLabels), Qt::AlignCenter, inBeats ? QStringLiteral("%1").arg(int(i * step) + (level ? 1 : 0))
+                                                                                          : QStringLiteral("%1 ms").arg(int(std::lround(i * step * 1000))));
+        }
+    }
+
+    double top = 1;
+    for (const auto* side : { &picture.left, &picture.right }) for (const float v : *side) if (!echoes) top = std::max(top, std::abs(double(v)));
+    top = std::min(top, 4.0) * 1.08;
+    const auto yFor = [&](double v, int side) {
+        if (wave) return r.center().y() - v / top * r.height() / 2;
+        if (!echoes) return r.bottom() - std::min(v, top) / top * r.height();
+        const double tall = v > 0.002 ? std::min(1.0, 1 + 20 * std::log10(v) / 54) : 0;     // as it is heard: 54 dB
+        return r.center().y() - side * tall * (r.height() / 2 - 2);
+    };
+    // One point for each pixel at most: the loudest of what it covers
+    const auto line = [&](const std::vector<float>& of, int side) {
+        QPainterPath path;
+        const size_t n = of.size();
+        const int points = int(std::min<double>(double(n - 1), std::max(2.0, r.width())));
+        for (int k = 0; k <= points; ++k) {
+            const size_t from = size_t(double(k) * double(n - 1) / points);
+            float v = of[from];
+            if (!wave) for (size_t i = from + 1; i < std::min(n, size_t(double(k + 1) * double(n - 1) / points)); ++i) v = std::max(v, of[i]);
+            const QPointF at(r.width() * k / points, yFor(double(v), side));
+            if (k) path.lineTo(at); else path.moveTo(at);
+        }
+        return path;
+    };
+    const auto draw = [&](const QPainterPath& path, const QColor& c, double base, int fill) {
+        if (fill) {
+            QPainterPath area = path;
+            area.lineTo(r.right(), base);
+            area.lineTo(r.left(), base);
+            area.closeSubpath();
+            p.fillPath(area, withAlpha(c, fill));
+        }
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(c, 1.6));
+        p.drawPath(path);
+    };
+    p.save();
+    p.setClipRect(r);
+    if (wave || echoes) crisp::hline(p, r.center().y(), 0, r.width(), t.gridMajor);
+    if (level) crisp::hline(p, yFor(1, 1), 0, r.width(), t.gridMajor);
+    if (!picture.before.empty()) draw(line(picture.before, 1), t.textDim, r.bottom(), wave ? 0 : 40);
+    if (echoes) {
+        draw(line(picture.left, 1), color, r.center().y(), 70);
+        draw(line(picture.right, -1), color, r.center().y(), 70);
+    } else {
+        double apart = 0;
+        for (size_t i = 0; i < picture.left.size(); ++i) apart = std::max(apart, std::abs(double(picture.left[i]) - double(picture.right[i])));
+        if (level && apart > 0.05) draw(line(picture.right, 1), second, r.bottom(), 45);
+        draw(line(picture.left, 1), color, r.bottom(), wave ? 0 : 60);
+    }
+    if (m_beat >= 0) crisp::vline(p, r.width() * m_beat / m_graph->beats, 0, r.bottom(), t.text);
+    p.restore();
+    if (m_less > 0.05f) {
+        p.setPen(t.text);
+        p.setFont(Theme::monoFont(8.5));
+        p.drawText(r.adjusted(0, 0, -6, -5), Qt::AlignRight | Qt::AlignBottom, QStringLiteral("-%1 dB").arg(double(m_less), 0, 'f', 1));
+    }
+    if (echoes) {
+        p.setPen(t.textDim);
+        p.setFont(Theme::uiFont(7));
+        p.drawText(r.adjusted(0, 2, -5, 0), Qt::AlignRight | Qt::AlignTop, QStringLiteral("L"));
+        p.drawText(r.adjusted(0, 0, -5, -2), Qt::AlignRight | Qt::AlignBottom, QStringLiteral("R"));
+    }
 }
 
 void EffectGraphItem::paintReduction(QPainter& p, const QRectF& r) {

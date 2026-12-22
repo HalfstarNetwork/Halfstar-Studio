@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Getting around a big song: go to the next or the previous part, loop the selected clips (Ctrl+L), zoom on them and back (Alt+Z), delete clips and close the gap (Ctrl+Delete), one track alone in solo (Ctrl+click), and every track heard again (Ctrl+Shift+M)
+- Sixteen more effects show what they do, above their knobs: the wave before and after a distortion, the echoes of a delay and the tail of a reverb over the beats, the volume that the Pump, the Gate and the Tremolo move. It is measured on the effect itself, and a plugin gets it with one line in its descriptor
+- Analog style: icons drawn as objects of a studio (a wooden metronome, a pencil, a reel of tape, lamps behind coloured glass…) and buttons in relief. Styles of your own choose them with `icons: "analog"`
 - Analog style: buttons in relief, signs engraved in metal, and lamps, knobs, reels and jacks for what is a machine. Styles of your own choose them with `icons: "analog"`
 - A song with a plugin that freezes or crashes the application can always be opened again: that plugin is left closed the next time, its settings are kept, and you choose when to try it again
 - Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip

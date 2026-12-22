@@ -255,12 +255,17 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Check the mix: clipping, low notes that are not in the middle, a voice under the music, rumble, tracks nobody hears; in plain words, each with its repair
 
-## Chapter 21 — Seen as well as heard (taken by `feat/mixing-tools`)
+## Chapter 21 — Seen as well as heard
 
-- [ ] What an effect does, measured on the effect itself and drawn above its knobs, for any plugin that asks for it
-- [ ] The wave before and after: saturation, clipper, crusher, tape, console, amplifier
-- [ ] Echoes and tails over the beats, left and right: delays, reverbs, doubler
-- [ ] The volume over the beats: pump, gate, tremolo
+- [x] What an effect does, measured on the effect itself and drawn above its knobs, for any plugin that asks for it
+- [x] The wave before and after: saturation, clipper, crusher, tape, console, amplifier
+- [x] Echoes and tails over the beats, left and right: delays, reverbs, doubler
+- [x] The volume over the beats: pump, gate, tremolo
+
+## Chapter 22 — A little of it, and only there (taken by `feat/mixing-tools`)
+
+- [ ] The amount of any effect, VST included: from the bare sound to the effect alone, in time whatever its delay; automation, LFO and macros
+- [ ] The part of the sound it works on: all of it, the middle, the sides, the low or the high notes
 
 ## Later
 
@@ -682,4 +687,4 @@ the clip stay as they were written.
 ## Next
 
 - [ ] Notes sent to a synth or a drum machine outside the computer, and its sound brought back in time
-- [ ] The graph of the Clipper: the wave, and what is cut from it
+- [x] The graph of the Clipper: the wave, and what is cut from it

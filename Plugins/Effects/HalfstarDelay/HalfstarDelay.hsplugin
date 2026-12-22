@@ -13,6 +13,7 @@
     "Icon": "delay",
     "Bundle": "Halfstar Delay.vst3",
     "MenuGroup": "Space",
+    "Graph": { "Kind": "echoes" },
     "Provides": [
         "effect:Delay"
     ]
