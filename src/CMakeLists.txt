@@ -46,6 +46,7 @@ set(HALFSTAR_SOURCES
     tests/IdeaSelfTest.cpp
     tests/ChopSelfTest.cpp
     tests/ChoirSelfTest.cpp
+    tests/EarSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp
