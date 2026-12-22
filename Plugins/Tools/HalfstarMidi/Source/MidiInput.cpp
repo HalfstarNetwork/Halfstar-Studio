@@ -156,7 +156,7 @@ void MidiInput::release(const Held& h) {
             if (!c) {
                 const Track* t = a.project().track(trackId);
                 if (!t || !t->isInstrument()) return;
-                const int len = std::max(a.project().barTicks(), a.project().loopEnd - a.project().loopStart);
+                const int len = std::max(barTicks(), a.project().loopEnd - a.project().loopStart);
                 c = &a.project().addNoteClip(trackId, a.project().loopStart, len);
             }
             Pattern* p = a.project().pattern(c->patternId);
@@ -166,7 +166,7 @@ void MidiInput::release(const Held& h) {
             const double local = h.startTick - c->start + c->offset;
             const int start = (int(std::round(std::fmod(local, double(plen)) / grid)) * grid) % plen;
             // held while the loop started again: the position jumped back
-            const double wrapped = tick < h.startTick ? std::max(a.project().barTicks(), a.project().loopEnd - a.project().loopStart) : 0;
+            const double wrapped = tick < h.startTick ? std::max(barTicks(), a.project().loopEnd - a.project().loopStart) : 0;
             const int length = std::max(grid, int(std::round((tick + wrapped - h.startTick) / grid)) * grid);
             p->notes.push_back({ start, length, h.key, h.vel, 1, false });
             patternId = p->id;

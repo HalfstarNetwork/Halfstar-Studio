@@ -82,7 +82,7 @@ void Project::clear() {
     markers.clear();
     title = QStringLiteral("Untitled");
     bpm = 120.0;
-    beats = beatUnit = 4;
+    meter = {};
     scaleRoot = 0;
     scale = ScaleType::None;
     loopStart = 0;
@@ -361,16 +361,7 @@ void Project::removeUnusedPatterns() {
 int Project::songLengthTicks() const {
     int end = 0;
     for (auto& c : clips) end = std::max(end, c.start + c.length);
-    const int bar = barTicks();
-    return ((end + bar - 1) / bar) * bar;
-}
-
-void Project::setSignature(int beatsPerBar, int unit) {
-    const int before = barTicks(), first = loopStart / before, bars = std::max(1, (loopEnd - loopStart) / before);
-    beatUnit = unit == 8 ? 8 : 4;
-    beats = std::clamp(beatsPerBar, 1, 16);
-    loopStart = first * barTicks();
-    loopEnd = loopStart + bars * barTicks();
+    return meter.roundUp(end);
 }
 
 // ---------------------------------------------------------------------------
@@ -624,8 +615,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
     o["notes"] = notes;
     o["createdAt"] = createdAt.toString(Qt::ISODate);
     o["bpm"] = bpm;
-    o["beats"] = beats;
-    o["beatUnit"] = beatUnit;
+    if (meter != TimeSignature {}) o["meter"] = meter.name();
     o["scaleRoot"] = scaleRoot;
     o["scale"] = int(scale);
     o["loopStart"] = loopStart;
@@ -717,8 +707,9 @@ static void readCommon(Project& p, const QJsonObject& o) {
     p.createdAt = QDateTime::fromString(o["createdAt"].toString(), Qt::ISODate);
     if (!p.createdAt.isValid()) p.createdAt = QDateTime::currentDateTime();
     p.bpm = std::clamp(o["bpm"].toDouble(120), 20.0, 400.0);
-    p.beatUnit = o["beatUnit"].toInt(4) == 8 ? 8 : 4;
-    p.beats = std::clamp(o["beats"].toInt(4), 1, 16);
+    const QStringList meter = o["meter"].toString().split(QLatin1Char('/'));
+    p.meter = meter.size() == 2 ? TimeSignature { meter[0].toInt(), meter[1].toInt() } : TimeSignature {};
+    if (!p.meter.valid()) p.meter = {};
     p.scaleRoot = o["scaleRoot"].toInt(0);
     p.scale = ScaleType(std::clamp(o["scale"].toInt(0), 0, int(ScaleType::Count) - 1));
     p.nextId = o["nextId"].toInt(1);
@@ -785,7 +776,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
     } else {
         readCommon(*this, o);
         loopStart = o["loopStart"].toInt(0);
-        loopEnd = o["loopEnd"].toInt(barTicks());
+        loopEnd = o["loopEnd"].toInt(meter.barTicks());
         looping = o["looping"].toBool(true);
         for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray()[0].toInt()), v.toArray()[1].toString() });
         sortMarkers();
@@ -834,7 +825,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         const auto same = [&](const Track& t) { return t.name.compare(tracks[i].name, Qt::CaseInsensitive) == 0; };
         if (std::any_of(tracks.begin(), tracks.begin() + i, same)) tracks[i].name = uniqueTrackName(tracks[i].name, tracks[i].id);
     }
-    if (loopEnd <= loopStart) loopEnd = loopStart + barTicks();
+    if (loopEnd <= loopStart) loopEnd = loopStart + meter.barTicks();
     fixNextId();
     ++structureVersion;
     return true;

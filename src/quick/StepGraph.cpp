@@ -79,11 +79,10 @@ void StepGraph::paint(QPainter* pp) {
     else for (int i = 1; i < 4; ++i) crisp::hline(p, top + h * i / 4, left, width(), t.gridMinor);
     const int root = defaultKey(tr->id);
     p.setFont(Theme::uiFont(7.5));
-    const int beat = m_view->groupSteps();
     for (int s = 0; s < m_view->steps(); ++s) {
         const double x = m_view->stepX(s) - m_view->scrollX, w = m_view->stepW() - 3;
         if (x + w < left || x > width()) continue;
-        if (s % beat == 0) crisp::vline(p, x - 4, 0, height(), t.gridMinor);
+        if (s % SequencerView::beatSteps() == 0) crisp::vline(p, x - 4, 0, height(), t.gridMinor);
         Note n;
         if (!m_view->readStep(tr->id, s, &n)) {
             crisp::fill(p, QRectF(x, top + h - 2, w, 2), t.stepOff);
@@ -166,14 +165,12 @@ void StepGraph::setLength(int count) {
         if (!p) return;
         steps::setLength(*p, count);
         meet = section::barsToMeet(a.project());
-        if (meet * a.project().barTicks() <= section::length(a.project())) meet = 0;
+        if (meet * barTicks() <= section::length(a.project())) meet = 0;
     }
     emit a.notesChanged(0);
     a.commit(QStringLiteral("Length of the row"));
     if (meet) emit a.statusMessage(QStringLiteral("The rows meet again after %1 bars, the section is shorter: Length can extend it").arg(meet));
 }
-
-int StepGraph::barSteps() const { return App::get().project().barTicks() / TICKS_PER_STEP; }
 
 void StepGraph::extendSection(int bars) {
     auto& a = App::get();
@@ -186,10 +183,9 @@ void StepGraph::showLengthMenu() {
     const int now = length();
     if (!now) return;
     auto& a = App::get();
-    int sectionSteps, meet, bar;
+    int sectionSteps, meet;
     {
         auto g = a.project().lock();
-        bar = a.project().barTicks() / TICKS_PER_STEP;
         sectionSteps = section::length(a.project()) / TICKS_PER_STEP;
         meet = section::barsToMeet(a.project());
     }
@@ -199,8 +195,9 @@ void StepGraph::showLengthMenu() {
         act->setCheckable(true);
         act->setChecked(count == now);
     };
-    for (const int count : { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }) add(QStringLiteral("%1 steps").arg(count), count);
+    for (const int count : { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }) if (count != SequencerView::barSteps()) add(QStringLiteral("%1 steps").arg(count), count);
     m.addSeparator();
+    const int bar = SequencerView::barSteps();
     for (int count = bar; count < sectionSteps; count *= 2) add(count == bar ? QStringLiteral("1 bar") : QStringLiteral("%1 bars").arg(count / bar), count);
     add(QStringLiteral("The whole section"), sectionSteps);
     if (meet * bar > sectionSteps) {

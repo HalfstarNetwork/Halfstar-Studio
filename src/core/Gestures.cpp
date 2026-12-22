@@ -72,8 +72,8 @@ void write(Project& p, const QString& param, const std::vector<AutoPoint>& point
         c.type = ClipType::Automation;
         c.track = trackId;
         c.paramId = param;
-        c.start = from / p.barTicks() * p.barTicks();
-        int end = (to + p.barTicks() - 1) / p.barTicks() * p.barTicks();
+        c.start = from / p.meter.barTicks() * p.meter.barTicks();
+        int end = p.meter.roundUp(to);
         const Clip* previous = nullptr;
         for (const Clip& o : p.clips) {
             if (!isCurveOf(o, param)) continue;

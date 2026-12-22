@@ -123,7 +123,27 @@ Rectangle {
                 }
             }
             BpmField { Layout.leftMargin: 2 }
-            HButton { text: Studio.signature; flat: true; onClicked: Studio.showSignatureMenu(); tip: "Time signature\nBeats in a bar: 4/4 for nearly every song, 3/4 for a waltz, 6/8 for many ballads" }
+            HButton {
+                text: Studio.meter
+                flat: true
+                tip: "Time signature\nHow many beats there are in a bar: 4/4 for most songs, 3/4 for a waltz, 6/8 for a ballad that sways"
+                onClicked: meters.popup()
+                HMenu {
+                    id: meters
+                    Instantiator {
+                        model: [[4, 4], [3, 4], [6, 8], [2, 4], [5, 4], [6, 4], [7, 4], [5, 8], [7, 8], [9, 8], [12, 8]]
+                        delegate: T.Action {
+                            required property var modelData
+                            text: modelData[0] + "/" + modelData[1]
+                            checkable: true
+                            checked: Studio.meter === text
+                            onTriggered: Studio.setMeter(modelData[0], modelData[1])
+                        }
+                        onObjectAdded: (i, action) => meters.insertAction(i, action)
+                        onObjectRemoved: (i, action) => meters.removeAction(action)
+                    }
+                }
+            }
             HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
             HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
             HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }

@@ -26,4 +26,11 @@ struct ChordSpan { int start, end; QString name; };
 // The chords that are heard, in time order, on the first `length` ticks
 std::vector<ChordSpan> chords(const std::vector<Note>& notes, int length);
 
+// What writes music (grooves, Songwriter, generators) counts in 4/4. These put its notes on bars of
+// another length: the end of each bar is left out, or its beginning is heard again
+std::vector<Note> fromFour(const std::vector<Note>& notes, int barTicks);
+std::vector<Note> toFour(const std::vector<Note>& notes, int barTicks);
+// Length in 4/4 of as many bars
+inline int lengthInFour(int ticks, int barTicks) { return (ticks + barTicks - 1) / barTicks * TICKS_PER_BAR; }
+
 } // namespace halfstar::noteedits

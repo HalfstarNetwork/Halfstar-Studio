@@ -258,6 +258,7 @@ void PianoRollView::showToolsMenu() {
                 auto g = a.project().lock();
                 ctx.scaleRoot = a.project().scaleRoot;
                 ctx.scale = a.project().scale;
+                ctx.barTicks = barTicks();
                 if (const Clip* c = currentClip()) {
                     if (const Pattern* pat = currentPattern()) ctx.lengthTicks = pat->length;
                     ctx.harmony = arranging::notesAround(a.project(), *c, true);
@@ -375,12 +376,13 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         crisp::hline(p, r.bottom() - 0.5, KEYS_W, cw(), key % 12 == 0 ? style.lineGroup : style.lineBeat);
     }
     // Vertical grid
+    const int bar = pr.meter.barTicks(), pulse = pr.meter.pulseTicks(), perBar = bar / pulse;
     const int snap = std::max(1, snapTicks());
     for (int tick = 0; xOf(tick) < cw(); tick += std::min(snap, TICKS_PER_STEP)) {
         double x = xOf(tick);
         if (x < vis.left() - 2 || x > vis.right() + 2) continue;
-        const QColor c = (pr.loopStart + tick) % pr.barTicks() == 0 ? style.lineGroup.lighter(t.dark ? 125 : 85) : (pr.loopStart + tick) % pr.beatTicks() == 0 ? style.lineGroup : style.lineBar;
-        if ((pr.loopStart + tick) % pr.beatTicks() != 0 && std::min(snap, TICKS_PER_STEP) * pxPerTick < 5) continue;
+        const QColor c = tick % bar == 0 ? style.lineGroup.lighter(t.dark ? 125 : 85) : tick % pulse == 0 ? style.lineGroup : style.lineBar;
+        if (tick % pulse != 0 && std::min(snap, TICKS_PER_STEP) * pxPerTick < 5) continue;
         p.setPen(c);
         crisp::line(p, QPointF(x, vis.top()), QPointF(x, vis.bottom()));
     }
@@ -529,17 +531,16 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
     const double ry = scrollY;
     crisp::fill(p, QRectF(vis.left(), ry, vis.width(), RULER_H), t.panel);
     p.setFont(Theme::uiFont(8));
-    const int perBar = pr.beats, beatTicks = pr.beatTicks();
-    const int beats = pxPerTick * beatTicks > 44 ? 1 : perBar;
-    for (int beat = 0; beat * beatTicks < sectionLen; beat += beats) {
-        const double x = xOf(beat * beatTicks);
+    const int beats = pxPerTick * pulse > 44 ? 1 : perBar;
+    for (int beat = 0; beat * pulse < sectionLen; beat += beats) {
+        const double x = xOf(beat * pulse);
         if (x > vis.right() || x + 60 < vis.left()) continue;
-        const int bar = pr.loopStart / pr.barTicks() + beat / perBar + 1;
+        const int number = pr.loopStart / bar + beat / perBar + 1;
         p.setPen(beat % perBar == 0 ? t.gridMajor : t.gridMinor);
         crisp::line(p, QPointF(x, ry + (beat % perBar == 0 ? 6 : 14)), QPointF(x, ry + RULER_H));
         p.setPen(beat % perBar == 0 ? t.text : t.textDim);
         p.drawText(QRectF(x + 5, ry, 60, RULER_H), Qt::AlignVCenter | Qt::AlignLeft,
-                   beat % perBar == 0 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % perBar + 1));
+                   beat % perBar == 0 ? QString::number(number) : QStringLiteral("%1.%2").arg(number).arg(beat % perBar + 1));
     }
     // Names of the chords, after the number of the bar when there is one
     if (m_showChords && ch && !pads::is(*ch)) {
@@ -554,9 +555,9 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
         p.setPen(t.accent);
         double free = -1e9;         // where the last name ends
         for (const auto& c : noteedits::chords(heard, sectionLen)) {
-            const int afterBeat = c.start % (beats * beatTicks);
-            const int beat = c.start / beatTicks, bar = pr.loopStart / pr.barTicks() + beat / perBar + 1;
-            const double after = afterBeat < TICKS_PER_STEP ? 10 + numbers.horizontalAdvance(beat % perBar == 0 || beats == perBar ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % perBar + 1)) : 3;
+            const int afterBeat = c.start % (beats * pulse);
+            const int beat = c.start / pulse, number = pr.loopStart / bar + beat / perBar + 1;
+            const double after = afterBeat < TICKS_PER_STEP ? 10 + numbers.horizontalAdvance(beat % perBar == 0 || beats == perBar ? QString::number(number) : QStringLiteral("%1.%2").arg(number).arg(beat % perBar + 1)) : 3;
             const double x = std::max(xOf(c.start) + after, free), w = fm.horizontalAdvance(c.name);
             if (x + w > xOf(c.end)) continue;       // no room for it
             free = x + w + 6;
@@ -908,7 +909,7 @@ void PianoRollView::keyPressEvent(QKeyEvent* e) {
             if (!src.empty()) {
                 int mn = INT_MAX, mx = 0;
                 for (auto& n : src) { mn = std::min(mn, n.start); mx = std::max(mx, n.start + n.length); }
-                int span = ((mx - mn + PPQ - 1) / PPQ) * PPQ;
+                int span = (mx - mn + meter().pulseTicks() - 1) / meter().pulseTicks() * meter().pulseTicks();
                 int offset = e->key() == Qt::Key_D ? span : (mx - mn > 0 ? span : 0);
                 // In another clip, at the same place as in the first one
                 const Pattern* into = currentPattern();
@@ -973,7 +974,7 @@ void PianoRollView::editNotes(const QString& label, const std::function<void(std
         for (auto& n : all) end = std::max(end, n.start + n.length);
         const int before = p->length;
         // (a note that already rang past the end is no reason to)
-        while (end > endBefore && p->length < end && p->length < 64 * TICKS_PER_BAR) p->length *= 2;
+        while (end > endBefore && p->length < end && p->length < 64 * barTicks()) p->length *= 2;
         // A clip that showed its whole pattern still does, when nothing is in the way
         if (Clip* c = currentClip(); c && p->length > before && c->offset == 0 && c->length < p->length) {
             const bool blocked = std::any_of(a.project().clips.begin(), a.project().clips.end(), [&](const Clip& o) {

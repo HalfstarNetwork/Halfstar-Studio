@@ -28,7 +28,7 @@ void putVlq(QByteArray& b, quint32 v) {
 
 } // namespace
 
-bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString* error, Signature* signature) {
+bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString* error, TimeSignature* meter) {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) { if (error) *error = f.errorString(); return false; }
     const QByteArray data = f.readAll();
@@ -66,10 +66,10 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
                 if (type == 0x51 && payload.size() == 3 && bpm && !tempoSet) {
                     const quint32 us = (quint8(payload[0]) << 16) | (quint8(payload[1]) << 8) | quint8(payload[2]);
                     if (us) { *bpm = 60000000.0 / us; tempoSet = true; }
-                } else if (type == 0x58 && payload.size() >= 2 && signature) {
-                    const int beats = quint8(payload[0]), power = quint8(payload[1]);
-                    if (beats >= 1 && beats <= 16 && (power == 2 || power == 3)) *signature = { beats, 1 << power };
-                    signature = nullptr;    // the first one is that of the song
+                } else if (type == 0x58 && payload.size() >= 2 && meter) {
+                    const TimeSignature m { quint8(payload[0]), 1 << std::min<int>(quint8(payload[1]), 7) };
+                    if (m.valid()) *meter = m;
+                    meter = nullptr;    // the first one is that of the song
                 } else if (type == 0x03) {
                     name = QString::fromLatin1(payload);
                 }
@@ -113,7 +113,7 @@ bool read(const QString& path, std::vector<Track>& tracks, double* bpm, QString*
     return true;
 }
 
-bool write(const QString& path, const std::vector<Track>& tracks, double bpm, QString* error, Signature signature) {
+bool write(const QString& path, const std::vector<Track>& tracks, double bpm, QString* error, TimeSignature meter) {
     QByteArray out;
     out.append("MThd");
     putBe(out, 6, 4);
@@ -128,7 +128,7 @@ bool write(const QString& path, const std::vector<Track>& tracks, double bpm, QS
         putBe(t, quint32(60000000.0 / std::max(1.0, bpm)), 3);
         putVlq(t, 0);
         t.append(char(0xff)); t.append(char(0x58)); t.append(char(4));
-        t.append(char(signature.beats)); t.append(char(signature.unit == 8 ? 3 : 2)); t.append(char(24)); t.append(char(8));
+        t.append(char(meter.beats)); t.append(char(meter.unit == 8 ? 3 : 2)); t.append(char(24)); t.append(char(8));
         putVlq(t, 0);
         t.append(char(0xff)); t.append(char(0x2f)); t.append(char(0));
         out.append("MTrk");

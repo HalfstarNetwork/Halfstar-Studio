@@ -32,7 +32,7 @@ SectionRange sectionAt(const Project& p, int tick) {
         if (p.markers[size_t(i)].tick <= tick) { r.index = i; r.start = p.markers[size_t(i)].tick; }
     if (r.index < 0) return r;
     r.end = r.index + 1 < int(p.markers.size()) ? p.markers[size_t(r.index + 1)].tick
-                                               : std::max(p.songLengthTicks(), r.start + p.barTicks());
+                                               : std::max(p.songLengthTicks(), r.start + p.meter.barTicks());
     return r;
 }
 
@@ -94,7 +94,7 @@ void duplicateTime(Project& p, int start, int end) {
 std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOnly) {
     std::vector<Note> out;
     const Pattern* own = p.pattern(clip.patternId);
-    const int span = std::min(clip.length, own ? std::max(own->length, p.barTicks()) : clip.length);
+    const int span = std::min(clip.length, own ? std::max(own->length, p.meter.barTicks()) : clip.length);
     const int from = clip.start, to = clip.start + span;
     for (const auto& c : p.clips) {
         if (c.type != ClipType::Notes || c.track == clip.track || c.start >= to || c.start + c.length <= from) continue;
@@ -138,10 +138,10 @@ void writeSteps(Pattern& pat, const QString& text, float swing, int barTicks) {
     pat.notes.clear();
     pat.swing = swing;
     if (steps.isEmpty()) return;
-    constexpr int written = TICKS_PER_BAR / TICKS_PER_STEP;     // grooves are written in 4/4
     const int bar = std::max(1, barTicks / TICKS_PER_STEP);
     for (int s = 0; s * TICKS_PER_STEP < pat.length; ++s) {
-        const QChar c = steps[(s / bar * written + s % bar) % steps.size()];
+        // Each bar begins as those of the groove do, which are in 4/4: some steps are left out, or heard twice
+        const QChar c = steps[(s / bar * 16 + s % bar % 16) % steps.size()];
         Note n;
         n.start = s * TICKS_PER_STEP;
         n.length = TICKS_PER_STEP;
@@ -168,7 +168,7 @@ static bool grooveOnPads(const Groove& groove, const GrooveOptions& options) {
         Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
         if (!t || !pat) return false;
         if (options.setTempo) p.bpm = groove.bpm;
-        pat->length = std::max(pat->length, std::min(2 * p.barTicks(), c->length));
+        pat->length = std::max(pat->length, std::min(2 * p.meter.barTicks(), c->length));
         pat->notes.clear();
         for (const auto& row : groove.rows) {
             int pad = pads::padFor(*t, row.role);
@@ -180,7 +180,7 @@ static bool grooveOnPads(const Groove& groove, const GrooveOptions& options) {
             if (pad < 0) continue;      // no room left
             Pattern steps;
             steps.length = pat->length;
-            writeSteps(steps, row.steps, groove.swing, p.barTicks());
+            writeSteps(steps, row.steps, groove.swing, p.meter.barTicks());
             for (Note n : steps.notes) { n.key = pads::keyOf(pad); pat->notes.push_back(n); }
         }
         pat->swing = groove.swing;
@@ -228,8 +228,8 @@ void applyGroove(const Groove& groove, const GrooveOptions& options) {
         const Clip* c = a.project().clip(clipId);
         if (Pattern* pat = c ? a.project().pattern(c->patternId) : nullptr) {
             // a one-bar pattern cannot hold a two-bar groove
-            pat->length = std::max(pat->length, std::min(2 * a.project().barTicks(), c->length));
-            writeSteps(*pat, row->steps, groove.swing, a.project().barTicks());
+            pat->length = std::max(pat->length, std::min(2 * a.project().meter.barTicks(), c->length));
+            writeSteps(*pat, row->steps, groove.swing, a.project().meter.barTicks());
         }
     }
     {

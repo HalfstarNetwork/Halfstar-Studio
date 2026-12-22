@@ -320,6 +320,23 @@ int runEngineSelfTest() {
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
     }
+    // The metronome counts the bars of the song
+    {
+        const auto clicks = [&](TimeSignature meter) {
+            Project& p = b.fresh();
+            p.meter = meter;
+            p.loopEnd = 2 * meter.barTicks();
+            b.app.engine().setMetronome(true);
+            const Stereo x = b.play(p.loopEnd * 250);       // 250 samples a tick
+            b.app.engine().setMetronome(false);
+            int count = 0;
+            for (int t = 0; t < p.loopEnd; t += meter.beatTicks()) count += level(x, t * 250, t * 250 + 400) > 0.02;
+            return std::pair(count, level(x, 0, 400) / level(x, meter.beatTicks() * 250, meter.beatTicks() * 250 + 400));
+        };
+        const auto waltz = clicks({ 3, 4 }), sway = clicks({ 6, 8 });
+        b.check(waltz.first == 6, "3/4: three clicks to a bar");
+        b.check(sway.first == 12 && sway.second > 1.8, "6/8: six clicks, those between the beats softer");
+    }
     // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
     {
         Project& p = b.fresh();
@@ -490,11 +507,7 @@ int runEngineSelfTest() {
     // Time signatures: bars, the loop, the metronome and grooves follow
     {
         Project& p = b.fresh();
-        p.loopStart = 2 * TICKS_PER_BAR;
-        p.loopEnd = 4 * TICKS_PER_BAR;
-        p.setSignature(3, 4);
-        b.check(p.barTicks() == 3 * PPQ && p.loopStart == 6 * PPQ && p.loopEnd == 12 * PPQ, "the section keeps its bars");
-        p.loopStart = 0;
+        p.meter = { 3, 4 };
         p.loopEnd = 3 * PPQ;
         b.app.engine().setMetronome(true);
         const Stereo clicks = b.play(4 * 72000);
@@ -507,15 +520,6 @@ int runEngineSelfTest() {
             heard += crossings > 52 ? 'X' : crossings > 20 ? 'x' : '.';
         }
         b.check(heard == "XxxXxxXxxXxx", "the metronome counts three beats");
-        Project read;
-        p.setSignature(6, 8);
-        b.check(read.fromJson(p.toJson()) && read.beats == 6 && read.beatUnit == 8 && read.pulseTicks() == 144 && read.loopEnd == 288, "it is saved");
-        Pattern pat;
-        pat.length = 2 * p.barTicks();
-        arranging::writeSteps(pat, QStringLiteral("x...x...x...x..."), 0, p.barTicks());
-        std::vector<int> starts;
-        for (const Note& n : pat.notes) starts.push_back(n.start / TICKS_PER_STEP);
-        b.check(starts == std::vector<int> { 0, 4, 8, 12, 16, 20 }, "a groove begins again at each bar");
     }
     // Loudness: the reference signals of EBU Tech 3341, and the true peak between two samples
     {

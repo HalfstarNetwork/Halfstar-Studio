@@ -19,7 +19,7 @@ struct ArrangementStyle;
 class ArrangementView : public CanvasItem {
     Q_OBJECT
     Q_PROPERTY(int tool READ toolIndex WRITE setTool NOTIFY toolChanged)
-    Q_PROPERTY(int snapTicks READ snapTicks WRITE setSnapTicks NOTIFY snapChanged)
+    Q_PROPERTY(int snapChoice READ snapChoice WRITE setSnapChoice NOTIFY snapChanged)      // in ticks, as if the song were in 4/4
     Q_PROPERTY(bool follow READ follow WRITE setFollow NOTIFY followChanged)   // scrolls with the playhead
     Q_PROPERTY(bool looping READ looping WRITE setLooping NOTIFY loopingChanged)
 public:
@@ -45,10 +45,9 @@ public:
     enum class Tool { Select, Pencil, Scissors, Eraser };
     int toolIndex() const { return int(m_tool); }
     void setTool(int t);
-    int snapTicks() const { return m_snap; }     // TICKS_PER_BAR and PPQ stand for the bar and the beat of the song
-    int grid() const;                            // what it is worth in this song
-    int barTicks() const;
-    void setSnapTicks(int s);
+    int snapChoice() const { return m_snap; }
+    void setSnapChoice(int s);
+    int snapTicks() const;
     int snap(double tick) const;
     bool looping() const { return m_looping; }
     void setLooping(bool on);

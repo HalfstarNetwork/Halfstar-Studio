@@ -4,6 +4,7 @@
 #include "MidiInput.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/Section.h"
 
 #include <QFileDialog>
 #include <QFileInfo>
@@ -74,26 +75,24 @@ static void importSong() {
     std::vector<midi::Track> tracks;
     double bpm = 0;
     QString error;
-    midi::Signature signature;
-    if (!midi::read(path, tracks, &bpm, &error, &signature)) { QMessageBox::warning(nullptr, title, error); return; }
+    TimeSignature meter { 0, 0 };
+    if (!midi::read(path, tracks, &bpm, &error, &meter)) { QMessageBox::warning(nullptr, title, error); return; }
     std::erase_if(tracks, [](const midi::Track& t) { return t.notes.empty(); });
     if (tracks.empty()) { QMessageBox::information(nullptr, title, QStringLiteral("This file contains no notes.")); return; }
     auto& a = App::get();
     {
         auto g = a.project().lock();
         Project& p = a.project();
-        if (p.clips.empty()) {      // an empty project takes the tempo and the signature of the file
-            if (bpm >= 20 && bpm <= 400) p.bpm = bpm;
-            p.setSignature(signature.beats, signature.unit);
-        }
-        const int bar = p.barTicks();
+        // An empty project takes the tempo and the time signature of the file
+        if (p.clips.empty() && bpm >= 20 && bpm <= 400) p.bpm = bpm;
+        if (p.clips.empty() && meter.valid()) section::setMeter(p, meter);
         for (const auto& t : tracks) {
             const QString name = t.name.trimmed().isEmpty() ? QFileInfo(path).completeBaseName() : t.name.trimmed();
             Track& track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, name.left(24));
             track.params = defaultValues(instrumentParams(InstrumentType::Synth));
-            int end = bar;
+            int end = p.meter.barTicks();
             for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
-            end = (end + bar - 1) / bar * bar;
+            end = p.meter.roundUp(end);
             const int pattern = p.addNoteClip(track.id, 0, end).patternId;
             p.pattern(pattern)->notes = t.notes;
         }
@@ -122,9 +121,7 @@ public:
         f.write = [](const QString& path, const std::vector<NoteTrack>& in, double bpm, QString* err) {
             std::vector<midi::Track> tracks;
             for (auto& t : in) tracks.push_back({ t.name, t.notes });
-            midi::Signature signature;
-            { auto& p = App::get().project(); auto g = p.lock(); signature = { p.beats, p.beatUnit }; }
-            return midi::write(path, tracks, bpm, err, signature);
+            return midi::write(path, tracks, bpm, err, halfstar::meter());
         };
         Extensions::get().noteFormats.push_back(f);
         startMidiInput();

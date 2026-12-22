@@ -156,8 +156,8 @@ int main(int argc, char* argv[]) {
         check(midi::write(mid, out, 143, &err, { 6, 8 }), "write MIDI");
         std::vector<midi::Track> in;
         double bpm = 0;
-        midi::Signature signature;
-        check(midi::read(mid, in, &bpm, &err, &signature) && signature.beats == 6 && signature.unit == 8, "read MIDI, with its time signature");
+        TimeSignature meter;
+        check(midi::read(mid, in, &bpm, &err, &meter) && meter == TimeSignature { 6, 8 }, "read MIDI, with its time signature");
         check(in.size() == 2 && in[0].notes.size() == arp.size() && std::abs(bpm - 143) < 0.01, "MIDI round trip");
         if (in.size() == 2 && !in[0].notes.empty()) check(in[0].notes[5].start == arp[5].start && in[0].notes[5].key == arp[5].key, "MIDI note timing");
         // Damaged files, and songs whose instruments share one track

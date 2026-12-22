@@ -17,7 +17,7 @@ QString SectionController::text() const {
 int SectionController::bars() const {
     auto& p = App::get().project();
     auto g = p.lock();
-    return section::length(p) / p.barTicks();
+    return section::length(p) / barTicks();
 }
 
 void SectionController::step(int direction) {
@@ -34,7 +34,7 @@ void SectionController::step(int direction) {
 
 void SectionController::setBars(int bars) {
     auto& a = App::get();
-    { auto g = a.project().lock(); a.project().loopEnd = a.project().loopStart + std::max(1, bars) * a.project().barTicks(); }
+    { auto g = a.project().lock(); a.project().loopEnd = a.project().loopStart + std::max(1, bars) * barTicks(); }
     emit a.projectChanged();
     a.commit(QStringLiteral("Loop section"));
 }

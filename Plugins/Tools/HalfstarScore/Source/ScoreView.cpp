@@ -61,7 +61,7 @@ Score ScoreView::readScore(bool song) const {
     o.smallest = kSmallest[m_smallest];
     o.staves = m_all ? StaffChoice::Auto : StaffChoice(m_staves);
     const int start = song ? 0 : p.loopStart;
-    const int bars = song ? std::max(4, (p.songLengthTicks() + TICKS_PER_BAR - 1) / TICKS_PER_BAR) : std::max(1, (section::length(p) + TICKS_PER_BAR - 1) / TICKS_PER_BAR);     // written in 4/4 for now
+    const int bars = song ? std::max(4, p.songLengthTicks() / p.meter.barTicks()) : section::length(p) / p.meter.barTicks();
     return read(p, tracks, start, std::min(bars, 512), o);
 }
 
@@ -87,7 +87,7 @@ void ScoreView::rebuild() {
             return !p || s.index >= int(p->notes.size());
         });
     }
-    m_caret = std::clamp(m_caret, 0, std::max(0, m_engraver.score().bars * TICKS_PER_BAR - 1));
+    m_caret = std::clamp(m_caret, 0, std::max(0, m_engraver.score().bars * m_engraver.score().barTicks() - 1));
     m_hover = {};
     contentChanged();
     emit scoreChanged();
@@ -212,8 +212,8 @@ int ScoreView::grid() const {
 
 int ScoreView::snapped(const Engraver::Place& place) const {
     if (place.onColumn) return int(place.tick);
-    const int begin = place.bar * TICKS_PER_BAR, g = grid();
-    return begin + std::clamp(int(std::lround((place.tick - begin) / g)) * g, 0, TICKS_PER_BAR - g);
+    const int begin = place.bar * m_engraver.score().barTicks(), g = grid();
+    return begin + std::clamp(int(std::lround((place.tick - begin) / g)) * g, 0, m_engraver.score().barTicks() - g);
 }
 
 int ScoreView::keyAt(int part, int staff, int line, int accidental) const {
@@ -251,7 +251,7 @@ int ScoreView::clipFor(int track, int tick) {
         inside = at >= p.loopStart && at < p.loopStart + section::length(p);
         if (!inside) {
             // A new clip of one bar, not over its neighbours
-            int from = at / TICKS_PER_BAR * TICKS_PER_BAR, to = from + TICKS_PER_BAR;
+            int from = at / m_engraver.score().barTicks() * m_engraver.score().barTicks(), to = from + m_engraver.score().barTicks();
             for (const Clip& c : p.clips) {
                 if (c.type != ClipType::Notes || c.track != track) continue;
                 if (c.start + c.length <= at) from = std::max(from, c.start + c.length);
@@ -398,7 +398,7 @@ void ScoreView::paste(const std::vector<Picked>& notes, int tick) {
     for (const Part& p : m_engraver.score().parts) shown.insert(p.track);
     for (const Picked& n : notes) {
         const int at = tick + n.tick - first, track = shown.count(n.track) ? n.track : a.selectedTrack();
-        const int clip = at < m_engraver.score().bars * TICKS_PER_BAR ? clipFor(track, at) : 0;
+        const int clip = at < m_engraver.score().bars * m_engraver.score().barTicks() ? clipFor(track, at) : 0;
         if (clip) where.push_back({ clip, &n }); else ++left;
     }
     std::set<Source> added;
@@ -569,7 +569,7 @@ int ScoreView::currentPart() const {
 }
 
 void ScoreView::enter(int part, int key, bool chord, float velocity) {
-    const int end = m_engraver.score().bars * TICKS_PER_BAR, tick = chord ? std::max(0, m_caret - valueTicks()) : m_caret;
+    const int end = m_engraver.score().bars * m_engraver.score().barTicks(), tick = chord ? std::max(0, m_caret - valueTicks()) : m_caret;
     if (tick >= end) { emit App::get().statusMessage(QStringLiteral("The end of the score: make the section longer to go on.")); return; }
     const Part& p = m_engraver.score().parts[size_t(part)];
     const int next = std::min(tick + valueTicks(), end);
@@ -645,7 +645,7 @@ void ScoreView::keyPressEvent(QKeyEvent* e) {
     }
     if (alt) { CanvasItem::keyPressEvent(e); return; }
     if (m_keyboard && e->key() >= Qt::Key_A && e->key() <= Qt::Key_G && typeLetter(e)) return;
-    const int bars = m_engraver.score().bars * TICKS_PER_BAR;
+    const int bars = m_engraver.score().bars * m_engraver.score().barTicks();
     switch (e->key()) {
     case Qt::Key_Return:
     case Qt::Key_Enter: setKeyboard(!m_keyboard); return;
@@ -729,7 +729,7 @@ void ScoreView::paintCanvas(QPainter& p, const QRect& vis) {
         p.restore();
         // Where the keyboard writes
         if (m_keyboard)
-            if (const auto spot = m_engraver.spotOf(std::min(m_caret, m_engraver.score().bars * TICKS_PER_BAR - 1)); spot.page == page) {
+            if (const auto spot = m_engraver.spotOf(std::min(m_caret, m_engraver.score().bars * m_engraver.score().barTicks() - 1)); spot.page == page) {
                 QColor c = ink.selected;
                 c.setAlpha(150);
                 const QPointF top = contentOf(page, { spot.x, spot.top + 0.5 });

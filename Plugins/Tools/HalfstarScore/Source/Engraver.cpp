@@ -33,7 +33,7 @@ static char32_t accidentalSign(Accidental a) {
 // ---------------------------------------------------------------------------
 // Laying out
 // ---------------------------------------------------------------------------
-double Engraver::clefAndKeyWidth(bool first) const { return 3.6 + std::abs(m_score.fifths) * 1.0 + (m_score.fifths ? 0.6 : 0) + (first ? 2.6 : 0); }
+double Engraver::clefAndKeyWidth(bool first) const { return 3.6 + std::abs(m_score.fifths) * 1.0 + (m_score.fifths ? 0.6 : 0) + (first ? (m_score.meter.beats > 9 ? 3.6 : 2.6) : 0); }
 
 void Engraver::glyphAt(int page, char32_t code, double x, double y, const Source& source, int from, int to, double size) {
     Sign s { Sign::Glyph };
@@ -97,7 +97,7 @@ bool Engraver::layPages(const Heading& heading) {
                 }
         Measure m;
         double x = 1.3;
-        const int begin = b * TICKS_PER_BAR, end = begin + TICKS_PER_BAR;
+        const int begin = b * score.barTicks(), end = begin + score.barTicks();
         if (ticks.empty()) { m.columns = { { begin, 1.3 }, { end, 9 } }; m.width = 9; measures.push_back(m); continue; }
         for (auto it = ticks.begin(); it != ticks.end(); ++it) {
             x += it->second;
@@ -227,7 +227,12 @@ bool Engraver::layPages(const Heading& heading) {
                     x += 1.0;
                 }
             }
-            if (n == 0) for (const double dy : { 1.0, 3.0 }) glyphAt(sys.page, char32_t(glyph::Time0 + 4), sys.left + clefAndKeyWidth(true) - 2.5, top + dy);
+            if (n == 0)
+                for (const auto& [value, dy] : { std::pair(m_score.meter.beats, 1.0), std::pair(m_score.meter.unit, 3.0) }) {
+                    const double x0 = sys.left + clefAndKeyWidth(true) - (m_score.meter.beats > 9 ? 3.4 : 2.5);
+                    if (value > 9) glyphAt(sys.page, char32_t(glyph::Time0 + value / 10), x0, top + dy);
+                    glyphAt(sys.page, char32_t(glyph::Time0 + value % 10), x0 + (value > 9 ? 1.4 : m_score.meter.beats > 9 ? 0.9 : 0), top + dy);
+                }
             for (const BarBox& box : sys.bars) drawBar(sys, box, i, staff, top);
         }
         // Bar lines go through the staves of a part
@@ -321,14 +326,14 @@ void Engraver::drawVoice(const System& sys, const BarBox& box, const Staff& staf
             const int side = e.heads.size() > 1 ? (k + 1 > e.heads.size() / 2 && e.heads.size() - k <= e.heads.size() / 2 ? -1 : 1) : int(under);
             if (h.tieOut) {
                 double to = sys.right;
-                for (const BarBox& b : sys.bars) if (end >= b.bar * TICKS_PER_BAR && end < (b.bar + 1) * TICKS_PER_BAR) to = columnX(b, end) - 0.15;
+                for (const BarBox& b : sys.bars) if (end >= b.bar * m_score.barTicks() && end < (b.bar + 1) * m_score.barTicks()) to = columnX(b, end) - 0.15;
                 Sign s { Sign::Tie };
                 s.a = { x + w + (e.value.dots ? 0.9 : 0.12), y + side * 0.35 };
                 s.b = { std::max(to, s.a.x() + 1), y + side * 0.35 };
                 s.size = side * std::min(1.1, 0.45 + 0.06 * (s.b.x() - s.a.x()));
                 sign(sys.page, s);
             }
-            if (h.tieIn && box.bar == sys.bars.front().bar && e.tick == box.bar * TICKS_PER_BAR) {
+            if (h.tieIn && box.bar == sys.bars.front().bar && e.tick == box.bar * m_score.barTicks()) {
                 Sign s { Sign::Tie };
                 s.a = { x - 1.9, y + side * 0.35 };
                 s.b = { x - 0.15, y + side * 0.35 };
@@ -404,7 +409,8 @@ void Engraver::drawVoice(const System& sys, const BarBox& box, const Staff& staf
     }
 
     // Beats counted in three
-    for (int beat = box.bar * 4; beat < box.bar * 4 + 4; ++beat) {
+    if (m_score.meter.unit != 4) return;
+    for (int beat = box.bar * m_score.meter.beats; beat < (box.bar + 1) * m_score.meter.beats; ++beat) {
         const Event* first = nullptr;
         const Event* last = nullptr;
         bool beamed = true;
@@ -552,14 +558,14 @@ double Engraver::staffTop(int system, int part, int staff) const {
 QPointF Engraver::pointOf(const Place& place) const {
     if (!place.valid || place.system >= int(m_systems.size())) return {};
     for (const BarBox& box : m_systems[size_t(place.system)].bars)
-        if (box.bar == int(place.tick) / TICKS_PER_BAR) return { columnX(box, int(place.tick)) + kHeadW / 2, lineY(staffTop(place.system, place.part, place.staff), place.line) };
+        if (box.bar == int(place.tick) / m_score.barTicks()) return { columnX(box, int(place.tick)) + kHeadW / 2, lineY(staffTop(place.system, place.part, place.staff), place.line) };
     return {};
 }
 
 Engraver::Spot Engraver::spotOf(double tick) const {
     for (const System& sys : m_systems)
         for (const BarBox& box : sys.bars)
-            if (tick >= box.bar * TICKS_PER_BAR && tick < (box.bar + 1) * TICKS_PER_BAR)
+            if (tick >= box.bar * m_score.barTicks() && tick < (box.bar + 1) * m_score.barTicks())
                 return { sys.page, columnX(box, int(tick)) + kHeadW / 2, sys.y - 2, sys.bottom() + 2 };
     return {};
 }

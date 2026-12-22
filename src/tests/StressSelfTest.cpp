@@ -150,6 +150,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 49: last = QStringLiteral("group"); if (a.project().tracks.size() < 24) groupTrack(track); break;
         case 50: edit("groups", true, [&](Project& p) { const int other = p.tracks[size_t(pick(int(p.tracks.size())))].id; if (pick(3) == 0) groups::leave(p, track); else if (pick(4) == 0) groups::dissolve(p, track); else groups::join(p, track, other); }); break;
         case 51: last = QStringLiteral("fold"); foldGroup(track, pick(2)); break;
+        case 53: edit("time signature", false, [&](Project& p) { static const TimeSignature all[] = { { 4, 4 }, { 3, 4 }, { 6, 8 }, { 7, 8 }, { 5, 4 } }; section::setMeter(p, all[pick(5)]); }); break;
         case 52: edit("split, join, mute notes", false, [&](Project& p) {
             const Clip* c = p.clip(clip);
             Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
@@ -209,7 +210,6 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 40: edit("chances", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr) for (Note& n : pat->notes) n.chance = pick(2) ? 1.f : float(pick(101)) / 100.f; }); break;
         case 41: if (!chainList.isEmpty()) { const auto effects = chains::load(chainList[pick(int(chainList.size()))]); edit("effect chain", true, [&](Project& p) { chains::apply(p, track, effects, pick(3) > 0); }); } break;
         case 42: edit("takes", true, [&](Project& p) { if (Clip* c = p.clip(clip); c && c->type == ClipType::Audio) { if (c->takes == 1) { c->takes = 4; c->takeLength = TICKS_PER_BAR; } takes::choose(*c, pick(4)); } }); break;
-        case 53: edit("time signature", false, [&](Project& p) { p.setSignature(2 + pick(11), pick(2) ? 8 : 4); }); break;
         case 43: {
             last = QStringLiteral("freeze");
             bool frozen;
