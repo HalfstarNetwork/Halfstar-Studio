@@ -162,6 +162,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Automation and LFOs of faders and effects came too early, up to some hundredths of a second, when a plugin of the track needs time to work
+- Wave (free LFOs), Drum (cymbals), Macro (FM) and Saturation (crusher) did not sound quite the same from one export to the next
+- Wave, Granular and Keys: their random part depended on the buffer of the sound card, and an export differed from what was heard
+- A frozen track ducked by a bus is recorded again when another track sends more or less to this bus
 - Everything is drawn faster: the settings and the list of the fonts of the computer were read again for each text
 - Songs with many loops open faster: their sounds are read and stretched on all the cores
 - On Windows, listening to a template before choosing it closed the application
