@@ -246,8 +246,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 5 — Instruments of your own (`feat/sound-tools`)
 
-- [~] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
-- [ ] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+- [x] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
+- [x] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
 
 # Movement and control — the `feat/modulation` branch
 
