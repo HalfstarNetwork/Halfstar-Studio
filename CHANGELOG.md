@@ -64,6 +64,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sample this instrument (menu of a track): any synth or plugin becomes a light SFZ instrument on a new track, with its strengths, loops and releases
 - SoundFont › From recordings…: notes recorded one by one become an instrument; their pitch is heard, and they are spread on the keyboard. Drums get one key each
 - Browser: the instruments you made are listed with the presets; a click on a SoundFont or an SFZ file lets you hear it; one search for the packs, your folders and your recordings; new files appear by themselves
+- Sequencer: Timing, in the graph, plays each step a few milliseconds early or late; *Row tools* pushes, lays back or humanizes a whole row, and brings it back on the grid
 - Sends have a knob like the others: automation, LFOs, macros and MIDI controllers, to send only one word or one hit to an echo
 - Arrangement, Piano roll and Sequencer: a clip, a note or a selection that is dragged past the edge makes the view scroll
 - Mixer: the master stays in sight while the other tracks scroll, and a track chosen in another tab comes into view
