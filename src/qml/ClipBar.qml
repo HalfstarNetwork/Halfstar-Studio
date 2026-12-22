@@ -82,8 +82,8 @@ Rectangle {
         // In a narrow window, what can also be done on the clip or in the Sound menu makes room
         ValueBox { visible: Clips.type === "audio"; label: "Gain"; tip: "Volume of this clip only"; value: Clips.gain; from: -60; to: 12; step: 0.5; decimals: 1; signed: true; suffix: " dB"; onEdited: (v, done) => Clips.set("gain", v, done) }
         ValueBox { visible: Clips.type === "audio"; label: "Pitch"; tip: "Changes the pitch without changing the length"; value: Clips.pitch; from: -24; to: 24; signed: true; suffix: " st"; onEdited: (v, done) => Clips.set("pitch", v, done) }
-        ValueBox { visible: Clips.type === "audio" && bar.width > 980; label: "Fade in"; tip: "The sound comes in little by little"; value: Clips.fadeIn; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeIn", v, done) }
-        ValueBox { visible: Clips.type === "audio" && bar.width > 980; label: "Fade out"; tip: "The sound goes away little by little"; value: Clips.fadeOut; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeOut", v, done) }
+        ValueBox { visible: Clips.type === "audio" && bar.width > 1130; label: "Fade in"; tip: "The sound comes in little by little"; value: Clips.fadeIn; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeIn", v, done) }
+        ValueBox { visible: Clips.type === "audio" && bar.width > 1130; label: "Fade out"; tip: "The sound goes away little by little"; value: Clips.fadeOut; from: 0; to: 64; step: 0.25; decimals: 2; suffix: " beat"; implicitWidth: 78; onEdited: (v, done) => Clips.set("fadeOut", v, done) }
         HCheckBox { visible: Clips.type === "audio"; text: "Follow tempo"; tip: "Follow tempo\nStretches the audio to stay in time with the project"; checked: Clips.tempoSync; onToggled: Clips.tempoSync = checked }
 
         ValueBox { visible: Clips.type === "audio" && Clips.tempoSync && bar.width > 800; label: "Loop tempo"; tip: "The tempo the loop was made at: it is stretched from there to the tempo of the project"; value: Clips.tempo; from: 40; to: 300; defaultValue: Clips.tempo; decimals: 1; suffix: " BPM"; implicitWidth: 86; onEdited: (v, done) => Clips.set("tempo", v, done) }
@@ -111,6 +111,31 @@ Rectangle {
                     delegate: HMenuItem { text: modelData.text; onTriggered: Plugins.run(modelData.index) }
                     onObjectAdded: (i, o) => soundMenu.addItem(o)
                     onObjectRemoved: (i, o) => soundMenu.removeItem(o)
+                }
+            }
+        }
+
+        HButton {
+            visible: Clips.type === "audio"
+            iconName: "grid"
+            text: bar.width > 1160 ? "Quantize" : ""
+            primary: Clips.quantize > 0
+            tip: gridMenu.visible ? "" : "Quantize\nMoves the hits and the words of the recording to the grid, without changing its pitch"
+            onClicked: gridMenu.popup(0, -gridMenu.implicitHeight - 4)
+            HMenu {
+                id: gridMenu
+                Instantiator {
+                    model: [ { n: "As it was played", t: 0 }, { n: "To the beats (1/4)", t: 96 }, { n: "1/8", t: 48 }, { n: "1/8 triplets", t: 32 }, { n: "1/16", t: 24 }, { n: "1/16 triplets", t: 16 } ]
+                    delegate: HMenuItem { text: modelData.n; checkable: true; checked: Clips.quantize === modelData.t; onTriggered: Clips.setQuantize(modelData.t, Clips.quantizeAmount) }
+                    onObjectAdded: (i, o) => gridMenu.insertItem(i, o)
+                    onObjectRemoved: (i, o) => gridMenu.removeItem(o)
+                }
+                HMenuSeparator {}
+                Instantiator {
+                    model: [ { n: "All the way", p: 100 }, { n: "Three quarters of the way", p: 75 }, { n: "Half way: keeps some of the feel", p: 50 } ]
+                    delegate: HMenuItem { text: modelData.n; checkable: true; enabled: Clips.quantize > 0; checked: Clips.quantizeAmount === modelData.p; onTriggered: Clips.setQuantize(Clips.quantize, modelData.p) }
+                    onObjectAdded: (i, o) => gridMenu.addItem(o)
+                    onObjectRemoved: (i, o) => gridMenu.removeItem(o)
                 }
             }
         }

@@ -3,6 +3,7 @@
 #include "audio/SampleEdit.h"
 #include "core/App.h"
 #include "core/Takes.h"
+#include "core/ClipTiming.h"
 #include "core/Sampling.h"
 
 #include <QFileInfo>
@@ -80,7 +81,11 @@ qreal ClipController::pitch() const { return read<qreal>(0, [](const Clip& c) { 
 qreal ClipController::fadeIn() const { return read<qreal>(0, [](const Clip& c) { return qreal(c.fadeIn) / PPQ; }); }
 qreal ClipController::fadeOut() const { return read<qreal>(0, [](const Clip& c) { return qreal(c.fadeOut) / PPQ; }); }
 bool ClipController::tempoSync() const { return read<bool>(false, [](const Clip& c) { return c.tempoSync; }); }
-void ClipController::setTempoSync(bool on) { edit(QStringLiteral("Follow the tempo"), true, true, [on](Clip& c) { if (c.type == ClipType::Audio) c.tempoSync = on; }); }
+void ClipController::setTempoSync(bool on) { edit(QStringLiteral("Follow the tempo"), true, true, [on](Clip& c) {
+        if (c.type != ClipType::Audio) return;
+        c.tempoSync = on;
+        if (!on) c.quantize = 0;    // the grid is that of the song
+    }); }
 int ClipController::takes() const { return read<int>(1, [](const Clip& c) { return c.type == ClipType::Audio ? c.takes : 1; }); }
 int ClipController::take() const { return read<int>(0, [](const Clip& c) { return c.take; }); }
 void ClipController::setTake(int take) {
@@ -258,6 +263,25 @@ void ClipController::sliceToSampler() {
     a.selectClip(clip);
     a.commit(QStringLiteral("Slice to a sampler"));
     emit a.statusMessage(QStringLiteral("Every slice is a note of the new sampler track. The audio clip is muted."));
+}
+
+int ClipController::quantize() const { return read<int>(0, [](const Clip& c) { return c.type == ClipType::Audio ? c.quantize : 0; }); }
+int ClipController::quantizeAmount() const { return read<int>(100, [](const Clip& c) { return int(std::lround(c.quantizeAmount * 100)); }); }
+void ClipController::setQuantize(int grid, int percent) {
+    auto& a = App::get();
+    size_t found = 0;
+    if (grid > 0) {
+        for (const Heard& h : heard()) found += timing::hits(h.clip.audioPath).size();
+        if (!found) { emit a.statusMessage(QStringLiteral("No separate hits or words were heard in this sound: nothing to move to the grid.")); return; }
+    }
+    edit(grid > 0 ? QStringLiteral("Quantize audio") : QStringLiteral("Audio as it was played"), true, true, [&](Clip& c) {
+        if (c.type != ClipType::Audio) return;
+        c.quantize = grid;
+        c.quantizeAmount = float(std::clamp(percent, 0, 100)) / 100.f;
+        // The grid is that of the song: the sound has to follow its tempo. At this one, nothing else changes
+        if (grid > 0 && (!c.tempoSync || c.sourceBpm <= 1)) { c.tempoSync = true; c.sourceBpm = a.project().tempoAt(c.start); }
+    });
+    if (grid > 0) emit a.statusMessage(QStringLiteral("%1 hits were heard and moved to the grid. The recording itself is not changed.").arg(found));
 }
 
 void ClipController::open() { App::get().openPianoRoll(App::get().selectedClip()); }

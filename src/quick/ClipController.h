@@ -25,6 +25,8 @@ class ClipController : public QObject {
     Q_PROPERTY(qreal fadeIn READ fadeIn NOTIFY changed)          // beats
     Q_PROPERTY(qreal fadeOut READ fadeOut NOTIFY changed)
     Q_PROPERTY(bool tempoSync READ tempoSync WRITE setTempoSync NOTIFY changed)
+    Q_PROPERTY(int quantize READ quantize NOTIFY changed)        // audio: the grid of its hits, in ticks; 0: as it was played
+    Q_PROPERTY(int quantizeAmount READ quantizeAmount NOTIFY changed) // %
     Q_PROPERTY(int takes READ takes NOTIFY changed)              // recorded over a loop: how many
     Q_PROPERTY(int take READ take WRITE setTake NOTIFY changed)  // 0 = the first
     Q_PROPERTY(qreal tempo READ tempo NOTIFY changed)            // of the loop, when it follows the project
@@ -47,6 +49,8 @@ public:
     qreal fadeOut() const;
     bool tempoSync() const;
     void setTempoSync(bool on);
+    int quantize() const;
+    int quantizeAmount() const;
     int takes() const;
     int take() const;
     void setTake(int take);
@@ -66,6 +70,7 @@ public:
     Q_INVOKABLE void reverse();
     Q_INVOKABLE void normalize();                      // with the gain of the clip
     Q_INVOKABLE void sliceToSampler();
+    Q_INVOKABLE void setQuantize(int grid, int percent);   // its hits go to the grid; 0: back in their place
     Q_INVOKABLE void open();                           // in the piano roll
 
 signals:

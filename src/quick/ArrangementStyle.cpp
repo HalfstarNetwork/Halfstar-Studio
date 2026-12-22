@@ -1,4 +1,5 @@
 #include "ArrangementStyle.h"
+#include "core/ClipTiming.h"
 #include "core/Automation.h"
 #include "CrispItem.h"
 
@@ -117,10 +118,11 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     if (peaks.empty() || sourceTicks <= 0) return;
     const double mid = in.center().y(), h = in.height() / 2;
     const double x0 = m_xOf(clip.start);
+    const auto moved = timing::knots(clip, timing::isQuantized(clip) ? timing::knownHits(clip.audioPath) : std::vector<double>());
     m_p.setPen(c.content);
     const int from = int(std::max(in.left(), visible.left())), to = int(std::min(in.right(), visible.right() + 1));
     for (int x = from; x < to; ++x) {
-        const double tick = (x - x0) / m_px + clip.offset, next = tick + 1 / m_px;
+        const double tick = timing::naturalOf(moved, (x - x0) / m_px + clip.offset), next = timing::naturalOf(moved, (x + 1 - x0) / m_px + clip.offset);
         if (tick < 0 || tick >= sourceTicks) continue;
         // the loudest peak under this pixel: zoomed out, no transient disappears
         const size_t a = std::min(size_t(tick / sourceTicks * peaks.size()), peaks.size() - 1);
@@ -130,6 +132,12 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
         const double y = std::min(h, v * h * clip.gain);
         crisp::line(m_p, QPointF(x, mid - y), QPointF(x, mid + y));
     }
+    // The hits that were found, where they went
+    if (moved.size() > 1 && m_px * PPQ > 12)
+        for (size_t i = 1; i < moved.size(); ++i) {
+            const double at = moved[i].played - clip.offset, x = std::round(x0 + at * m_px);
+            if (at >= 0 && at < clip.length && x >= visible.left() - 1 && x <= visible.right() + 1) crisp::fill(m_p, QRectF(x, r.top() + BAND_H, 1, 7), c.edge);
+        }
 }
 
 void ClipPainter::fades(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles) {
