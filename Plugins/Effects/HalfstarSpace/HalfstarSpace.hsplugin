@@ -14,6 +14,7 @@
     "Bundle": "Halfstar Space.vst3",
     "Credits": "Galactic by Airwindows (Chris Johnson), MIT license",
     "MenuGroup": "Space",
+    "Graph": { "Kind": "echoes" },
     "Provides": [
         "effect:Space"
     ]

@@ -13,6 +13,7 @@
     "Icon": "delay",
     "Bundle": "Halfstar Echo.vst3",
     "MenuGroup": "Space",
+    "Graph": { "Kind": "echoes" },
     "Provides": [
         "effect:Echo"
     ]

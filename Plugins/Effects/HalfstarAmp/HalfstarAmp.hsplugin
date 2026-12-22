@@ -13,6 +13,7 @@
     "Icon": "drive",
     "Bundle": "Halfstar Amp.vst3",
     "MenuGroup": "Drive and character",
+    "Graph": { "Kind": "shape" },
     "Provides": [
         "effect:Amp"
     ],

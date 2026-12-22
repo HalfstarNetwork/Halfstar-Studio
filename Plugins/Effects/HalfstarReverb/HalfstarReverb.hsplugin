@@ -13,6 +13,7 @@
     "Icon": "reverb",
     "Bundle": "Halfstar Reverb.vst3",
     "MenuGroup": "Space",
+    "Graph": { "Kind": "echoes" },
     "Provides": [
         "effect:Reverb"
     ]

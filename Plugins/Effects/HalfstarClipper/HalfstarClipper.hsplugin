@@ -13,7 +13,7 @@
     "Icon": "limit",
     "Bundle": "Halfstar Clipper.vst3",
     "MenuGroup": "Dynamics",
-    "Graph": { "Kind": "reduction" },
+    "Graph": { "Kind": "shape" },
     "Provides": [
         "effect:Clipper"
     ]
