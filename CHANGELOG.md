@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Echo: a tape, an analog or a clean delay, with a time for each side, ping-pong, echoes that melt into a cloud, that step back under a voice (Duck), or that are held
 - Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
+- Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble
 - Chords tab (*Window › Chords*): the chords of the selected track as cards, read from its notes. Choose others in the key, or colours from elsewhere, with dots on those that follow well; voicings that move as little as possible, twelve rhythms, a bass note, half bars, and ready-made progressions by mood. All of it is written as notes
 - Halfstar Drum: a synth for one drum at a time. Ten of them, from kick to shaker, with the same few knobs (punch, length, colour, noise, click, drive…), played in key or not, drawn as you turn them; eighteen presets. Grooves know which drum it plays
 - Note effects, above the knobs of every instrument: Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize and Key range change the notes on their way to the instrument, while the song plays. What you wrote stays as it is, until you choose *Write to the clips*. Their settings are automated and moved like any other, with 23 presets
@@ -103,6 +104,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Welcome screen: every project and template shows a picture of its song, with its tracks, clips and notes; start from a template in one click, the ones you use come first; pin projects at the top, cards or list, search with Enter to open
 - Recordings follow the tempo when it changes afterwards
 - The Sampler keeps the highs of transposed sounds
 - Launcher: the installed version opens at once if you want (Open now, Update later), and a slow or missing connection no longer keeps you waiting; the download shows its size

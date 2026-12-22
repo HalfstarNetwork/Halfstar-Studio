@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarMeters",
+    "FriendlyName": "Meters",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "See the sound of a track or of the master: how wide it is and whether it survives in mono, its wave in time with the song, two tracks on top of each other, and its last seconds from bass to treble.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "stereo",
+    "Provides": [
+        "tool:meters"
+    ]
+}
