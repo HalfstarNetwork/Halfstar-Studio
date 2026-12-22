@@ -47,6 +47,7 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/NoteEdits.cpp
     core/StepTools.cpp
+    core/Tempo.cpp
     core/Takes.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
@@ -77,6 +78,7 @@ set(HALFSTAR_SOURCES
     quick/Controllers.cpp
     quick/CrispItem.cpp
     quick/CanvasItem.cpp
+    quick/ReferenceController.cpp
     quick/SectionController.cpp
     quick/TrackReorder.cpp
     quick/SequencerView.cpp

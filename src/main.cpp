@@ -43,6 +43,7 @@
 #include "quick/ShortcutController.h"
 #include "quick/PluginBrowser.h"
 #include "quick/PluginSettings.h"
+#include "quick/ReferenceController.h"
 #include "quick/SectionController.h"
 #include "quick/EffectGraphItem.h"
 #include "quick/SpectrumItem.h"
@@ -594,6 +595,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Control", new halfstar::ControlController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Reference", new halfstar::ReferenceController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
         auto* plugins = new halfstar::PluginsController(studio);
         plugins->addDescriptorActions();
@@ -618,6 +620,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Notes", new halfstar::NotesController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Clips", new halfstar::ClipController(&app));
         qmlRegisterType<halfstar::StepGraph>("Halfstar.Core", 1, 0, "StepGraph");
+        qmlRegisterType<halfstar::ReferenceWave>("Halfstar.Core", 1, 0, "ReferenceWave");
         qmlRegisterType<halfstar::SpectrumItem>("Halfstar.Core", 1, 0, "Spectrum");
         qmlRegisterType<halfstar::EffectGraphItem>("Halfstar.Core", 1, 0, "EffectGraph");
         qmlRegisterType<halfstar::ArrangementView>("Halfstar.Core", 1, 0, "ArrangementView");

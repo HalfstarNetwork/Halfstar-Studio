@@ -48,6 +48,7 @@ void splitAt(Project& p, int tick) {
 static void shiftFrom(Project& p, int tick, int delta) {
     for (auto& c : p.clips) if (c.start >= tick) c.start = std::max(0, c.start + delta);
     for (auto& m : p.markers) if (m.tick >= tick) m.tick = std::max(0, m.tick + delta);
+    for (auto& t : p.tempos) if (t.tick >= tick) t.tick = std::max(0, t.tick + delta);
 }
 
 void insertTime(Project& p, int tick, int length) {
@@ -68,6 +69,16 @@ void removeTime(Project& p, int start, int end) {
             if (m->tick >= start && m->tick < end) { m->tick = end; break; }
     p.sortMarkers();
     std::erase_if(p.markers, [&](const Marker& m) { return m.tick >= start && m.tick < end; });
+    // What follows keeps its tempo
+    const auto inside = [&](const TempoPoint& t) { return t.tick >= start && t.tick < end; };
+    if (std::any_of(p.tempos.begin(), p.tempos.end(), inside)) {
+        TempoPoint last = *std::find_if(p.tempos.rbegin(), p.tempos.rend(), inside);
+        const bool next = std::any_of(p.tempos.begin(), p.tempos.end(), [&](const TempoPoint& t) { return t.tick == end; });
+        last.bpm = p.tempoAt(end);
+        last.tick = end;
+        std::erase_if(p.tempos, inside);
+        if (!next) p.addTempo(last);
+    }
     shiftFrom(p, end, start - end);
     p.removeUnusedPatterns();
     ++p.structureVersion;
@@ -76,7 +87,12 @@ void removeTime(Project& p, int start, int end) {
 void duplicateTime(Project& p, int start, int end) {
     if (end <= start) return;
     const int length = end - start;
+    const double first = p.tempoAt(start);
+    std::vector<TempoPoint> tempos;
+    for (const auto& t : p.tempos) if (t.tick >= start && t.tick < end) tempos.push_back({ t.tick + length, t.bpm, t.glide });
+    if (!tempos.empty() && tempos.front().tick != end) tempos.insert(tempos.begin(), { end, first, false });
     insertTime(p, end, length);
+    for (const auto& t : tempos) p.addTempo(t);
     splitAt(p, start);
     std::vector<int> ids;
     for (const auto& c : p.clips) if (c.start >= start && c.start < end) ids.push_back(c.id);

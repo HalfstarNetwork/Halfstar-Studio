@@ -143,6 +143,17 @@ public:
     struct LoudnessNow { float shortTerm, integrated, truePeak; };
     LoudnessNow loudness() const { return { m_loudShort.load(), m_loudSong.load(), m_loudPeak.load() }; }
 
+    // A finished song heard in place of the mix, to compare them; never in an export. It goes on by
+    // itself, whether the song plays or not
+    void setReference(SamplePtr s, float lufs, float peak);
+    void hearReference(bool on) { m_refOn = on; }
+    bool hearsReference() const { return m_refOn; }
+    void matchReference(bool on) { m_refMatch = on; }       // as loud as the mix
+    bool matchesReference() const { return m_refMatch; }
+    float referenceGain() const { return m_refGainShown; }
+    double referencePlace() const { return m_refPlace; }    // 0..1
+    void setReferencePlace(double place) { m_refGoTo = place; }
+
     // Called from the audio callbacks
     void audioCallback(float* out, int frames);
     void captureCallback(const float* in, int frames);
@@ -185,6 +196,7 @@ private:
         bool native = false;
         std::vector<float> sent;
         std::vector<SentParam> sentExposed;
+        QString file;              // the sound it was given
         int sidechain = -1;        // parameter with the number of the track that drives it
         std::atomic<float> reduction { 0.f };
         int latency = 0;
@@ -199,6 +211,17 @@ private:
     struct LiveEvent { int track; int key; float vel; bool on; };
 
     void renderBlock(float* outL, float* outR, int n, bool realtime);
+    void playReference(int n);
+    SamplePtr m_ref;
+    float m_refLufs = 0, m_refPeak = 1, m_refFade = 0, m_refGain = 1;      // audio thread
+    size_t m_refAt = 0;
+    std::atomic<bool> m_refOn { false }, m_refMatch { true };
+    std::atomic<float> m_refGainShown { 1.f };
+    std::atomic<double> m_refPlace { 0 }, m_refGoTo { -1 };
+    const TempoMap& tempo();
+    TempoMap m_tempo;
+    double m_tempoBpm = 120;
+    std::vector<TempoPoint> m_tempoPoints;
     void renderSub(int n, bool realtime);
     void collectEvents(double t0, double t1, int n, double ticksPerSample);
     void addClipEvents(const Clip& clip, const Pattern& pat, double t0, double t1, int n, double ticksPerSample);

@@ -7,6 +7,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 namespace halfstar::plugins {
@@ -57,17 +58,26 @@ public:
         std::lock_guard g(m_mutex);
         m_sr = sr;
         delete m_ready.exchange(nullptr);
-        m_made = {};
-        m_made.place = -1;
+        m_made.reset();
         if (!m_thread.joinable()) m_thread = std::thread([this] { run(); });
     }
     std::unique_ptr<Impulse> makeNow(const places::Shape& s) {     // exports, and the first one
         std::lock_guard g(m_mutex);
         delete m_ready.exchange(nullptr);
         want(s);
-        m_made = s;
+        m_made = key(s);
         return make(s);
     }
+    void setRecording(const kit::Sound& sound) {
+        std::lock_guard g(m_mutex);
+        m_own.sampleRate = sound.sampleRate;
+        const int n = std::min(sound.samples, int(sound.sampleRate * places::LONGEST * 2));
+        m_own.side[0].assign(sound.left, sound.left + n);
+        m_own.side[1].assign(sound.right, sound.right + n);
+        ++m_recording;
+        wake();
+    }
+    int recording() const { return m_recording; }      // changes with the file
     // --- Audio thread ---
     void ask(const places::Shape& s) {
         want(s);
@@ -79,8 +89,10 @@ public:
 private:
     void want(const places::Shape& s) { m_place = s.place; m_size = s.size; m_decay = s.decay; m_distance = s.distance; m_brightness = s.brightness; }
     void wake() { ++m_calls; m_calls.notify_one(); }
+    using Key = std::pair<places::Shape, int>;
+    Key key(const places::Shape& s) const { return { s, places::isOwn(s) ? m_recording.load() : 0 }; }
     std::unique_ptr<Impulse> make(const places::Shape& s) const {
-        const auto r = places::respond(s, m_sr);
+        const auto r = places::respond(s, m_sr, m_own);
         return std::make_unique<Impulse>(r.side[0].data(), r.side[1].data(), r.samples());
     }
     void run() {
@@ -90,13 +102,15 @@ private:
             delete m_old.exchange(nullptr);
             std::lock_guard g(m_mutex);
             const places::Shape s { m_place, m_size, m_decay, m_distance, m_brightness };
-            if (m_quit || m_place < 0 || s == m_made) continue;
-            m_made = s;
+            if (m_quit || m_place < 0 || m_made == key(s)) continue;
+            m_made = key(s);
             delete m_ready.exchange(make(s).release());
         }
     }
-    std::mutex m_mutex;         // m_made, m_sr: never taken by the audio thread while it plays live
-    places::Shape m_made;
+    std::mutex m_mutex;         // m_made, m_own, m_sr: never taken by the audio thread while it plays live
+    std::optional<Key> m_made;
+    places::Recording m_own;
+    std::atomic<int> m_recording { 0 };
     float m_sr = 48000;
     std::atomic<int> m_calls { 0 }, m_place { -1 };
     std::atomic<float> m_size { 1 }, m_decay { 1 }, m_distance { 0.5f }, m_brightness { 0.5f };
@@ -111,6 +125,7 @@ class Rooms : public kit::Processor {
     std::unique_ptr<Impulse> now, next;
     Convolver convolver;
     places::Shape asked;
+    int heardRecording = 0;                 // by the last export
     DelayLine before[2];
     Biquad lowCut, highCut;
     float sr = 48000, lastLow = -1, lastHigh = -1, heard = 0;
@@ -119,10 +134,12 @@ class Rooms : public kit::Processor {
 
     void follow(const places::Shape& s, bool offline) {
         if (offline) {
-            if (!(s == asked) || silent) {
+            const int recording = places::isOwn(s) ? workshop.recording() : 0;
+            if (!(s == asked) || recording != heardRecording || silent) {
                 if (silent) { convolver.reset(); settle(); }
                 if (next) return;           // the last change first
                 asked = s;
+                heardRecording = recording;
                 auto made = workshop.makeNow(s);
                 if (silent) { now = std::move(made); convolver.start(now.get()); }
                 else { next = std::move(made); convolver.change(next.get()); }
@@ -154,6 +171,7 @@ public:
         for (Smoothed* v : { &width, &mix, &duck }) v->setTime(sr, 0.02f);
         reset();
     }
+    void setSound(const kit::Sound& sound) override { workshop.setRecording(sound); }
     void reset() override {
         convolver.reset();
         settle();
@@ -205,15 +223,18 @@ public:
 };
 
 // The level as it dies, 60 dB from top to bottom; then how long that takes, in tens of seconds
-static bool picture(int which, const float* p, float* out, int n) {
+static bool picture(int which, const float* p, const kit::Sound& sound, float* out, int n) {
     if (which < 0 || which > 1 || n < 1) return false;
-    const auto r = places::respond(shapeOf(p), 12000);
+    places::Recording own;
+    if (sound.samples > 0) own = { { std::vector<float>(sound.left, sound.left + sound.samples), std::vector<float>(sound.right, sound.right + sound.samples) }, sound.sampleRate };
+    const float rate = places::isOwn(shapeOf(p)) ? own.sampleRate : 12000;
+    const auto r = places::respond(shapeOf(p), rate, own);
     const auto at = [&](int i) { return std::max(std::abs(r.side[0][size_t(i)]), std::abs(r.side[1][size_t(i)])); };
     float most = 1e-9f;
     for (int i = 0; i < r.samples(); ++i) most = std::max(most, at(i));
     int end = r.samples();
     while (end > 1 && at(end - 1) < most * 0.001f) --end;
-    if (which == 1) { std::fill_n(out, n, float(end) / 120000.f); return true; }
+    if (which == 1) { std::fill_n(out, n, float(end) / rate / 10); return true; }
     for (int i = 0; i < n; ++i) {
         float peak = 1e-9f;
         const int from = int(int64_t(end) * i / n), to = std::max(from + 1, int(int64_t(end) * (i + 1) / n));

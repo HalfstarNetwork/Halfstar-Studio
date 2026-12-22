@@ -2,6 +2,7 @@
 // exactly when things are heard, how loud, and whether a change makes a click.
 #include "EngineSelfTest.h"
 #include "core/App.h"
+#include "core/Arranging.h"
 #include "core/Automation.h"
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
@@ -11,10 +12,14 @@
 #include "core/Section.h"
 #include "core/StepTools.h"
 #include "core/Takes.h"
+#include "quick/ReferenceController.h"
+#include "quick/SpectrumAnalyser.h"
 
 #include <QFile>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <QThread>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -318,6 +323,128 @@ int runEngineSelfTest() {
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
     }
+    // A reference song: heard instead of the mix, as loud as it, and never exported
+    {
+        Project& p = b.fresh();
+        const auto sine = [](double hz, float gain) { return [=](int i) { return gain * float(std::sin(i * 6.283185307 * hz / RATE)); }; };
+        b.audioTrack(p, QStringLiteral("Mix"), b.sound(QStringLiteral("mix.wav"), 8 * 48000, sine(1000, 0.1f)), 4);
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        p.reference = b.sound(QStringLiteral("record.wav"), 4 * 48000, sine(1000, 0.4f));
+        const auto m = ReferenceController::measure(p.reference);
+        b.check(m.sample && std::abs(m.lufs + 8.f) < 0.5f && std::abs(m.peak - 0.4f) < 0.01f && m.tone.size() == size_t(SpectrumAnalyser::BANDS), "a reference song is measured");
+        const size_t loudest = size_t(std::max_element(m.tone.begin(), m.tone.end()) - m.tone.begin());
+        b.check(SpectrumAnalyser::frequency(double(loudest)) < 1010 && SpectrumAnalyser::frequency(double(loudest) + 1) > 990, "its tone too");
+        auto& e = b.app.engine();
+        e.matchReference(true);
+        b.start();
+        e.setReference(m.sample, m.lufs, m.peak);
+        const Stereo own = b.listen(3 * 48000);
+        e.hearReference(true);
+        const Stereo same = b.listen(48000);
+        e.matchReference(false);
+        const Stereo loud = b.listen(48000);
+        e.hearReference(false);
+        const Stereo again = b.listen(24000);
+        b.check(std::abs(level(own, 96000, 144000) - 0.1f) < 0.01f && std::abs(level(same, 24000, 48000) - 0.1f) < 0.015f, "it is as loud as the mix");
+        b.check(std::abs(level(loud, 30000, 48000) - 0.4f) < 0.02f && std::abs(level(again, 1000, 24000) - 0.1f) < 0.01f, "or as it is, and the mix comes back");
+        b.check(biggestStep(same, 0) < 0.03f && biggestStep(again, 0) < 0.08f, "without a click");
+        e.stop();
+        e.hearReference(true);
+        AudioEngine::ExportOptions o;
+        o.wavPath = b.dir.filePath(QStringLiteral("compared.wav"));
+        QString err;
+        b.check(e.exportSong(o, nullptr, &err), "export with a reference");
+        const SamplePtr file = SampleCache::decodeFile(o.wavPath, RATE);
+        b.check(file && std::abs(level(file->left, 0, 96000) - 0.1f) < 0.01f, "it is not in the export");
+        Project saved;
+        b.check(saved.fromJson(p.toJson()) && saved.reference == p.reference && !p.referencedFiles().contains(p.reference), "the project remembers it, and does not take it along");
+        e.hearReference(false);
+        e.setReference(nullptr, 0, 1);
+    }
+    // The tempo changes on the way
+    {
+        const TempoMap map(120, { { 384, 60, false }, { 768, 90, true }, { 1536, 180, false } });
+        bool back = true, grows = true;
+        for (double t = -100; t < 2500; t += 7.3) { back &= std::abs(map.tickAt(map.secondsAt(t)) - t) < 1e-6; grows &= map.secondsAt(t + 7.3) > map.secondsAt(t); }
+        b.check(back && grows, "ticks to seconds, and back");
+        b.check(std::abs(map.secondsAt(384) - 2) < 1e-9 && std::abs(map.secondsAt(768) - 6) < 1e-9 && map.bpmAt(1152) == 135 && map.bpmAt(1600) == 180, "tempo by tempo");
+        double sum = 0;
+        for (int i = 0; i < 76800; ++i) sum += 0.01 * 60 / (PPQ * map.bpmAt(768 + (i + 0.5) * 0.01));
+        b.check(std::abs(map.secondsBetween(768, 1536) - sum) < 1e-6, "a glide lasts as long as it should");
+
+        Project& p = b.fresh();
+        p.looping = false;
+        p.tempos = { { 384, 60, false }, { 768, 90, true }, { 1536, 180, false } };
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hat")).id;
+        p.track(track)->volume = Bench::unity();
+        p.track(track)->samplePath = b.sound(QStringLiteral("tempo hit.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const int clip = p.addNoteClip(track, 0, 6 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        for (int i = 0; i < 16; ++i) { Note n; n.start = i * TICKS_PER_STEP; n.length = 12; n.velocity = 1.f; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        const auto hits = peaks(b.play(int(map.secondsAt(6 * 384) * RATE)), 0.2f);
+        double off = 0;
+        for (size_t i = 0; i < hits.size(); ++i) off = std::max(off, std::abs(hits[i] - 50 - map.secondsAt(double(i) * TICKS_PER_STEP) * RATE));
+        b.check(hits.size() == 96 && off <= 2, "every note, once, at its time");
+        p.looping = true;
+        p.loopStart = 192;
+        p.loopEnd = 960;
+        b.start();
+        b.app.engine().setPosition(192);
+        const auto round = peaks(b.listen(int(map.secondsBetween(192, 960) * RATE) * 3), 0.2f);
+        b.app.engine().stop();
+        b.check(round.size() >= 95 && round.size() <= 97 && std::abs(round[32] - round[0] - map.secondsBetween(192, 960) * RATE) < 3, "the loop section goes round at its tempos");
+
+        // A voice is not touched; a loop follows
+        Project& q = b.fresh();
+        q.looping = false;
+        const auto wave = [](int i) { return 0.4f * float(std::sin(i * 0.03)) * (i < 480000 ? 1.f : 0.f); };
+        b.audioTrack(q, QStringLiteral("Voice"), b.sound(QStringLiteral("voice.wav"), 480000, wave), 8);
+        const Stereo plain = b.play(400000);
+        q.tempos = { { 384, 90, true }, { 1152, 70, false } };
+        q.clips.back().length = 10 * TICKS_PER_BAR;
+        const Stereo changed = b.play(400000);
+        float differs = 0;
+        for (size_t i = 0; i < 380000; ++i) differs = std::max(differs, std::abs(plain[i] - changed[i]));
+        b.check(differs < 1e-4f && level(changed, 1000, 200000) > 0.3f, "a voice is the same whatever the tempo");
+        {
+            // Cut in two, it does not jump
+            auto g = q.lock();
+            clips::split(q, q.clips.back().id, 700);
+        }
+        const Stereo cut = b.play(400000);
+        const size_t seam = size_t(q.tempoMap().secondsAt(700) * RATE);
+        differs = 0;
+        for (size_t i = seam + 400; i < 380000; ++i) differs = std::max(differs, std::abs(plain[i] - cut[i]));
+        b.check(differs < 1e-3f, "cut in two after a change of tempo, it goes on");
+
+        Project& r = b.fresh();
+        r.looping = false;
+        r.tempos = { { 384, 100, true }, { 1152, 160, false } };
+        // Noise bursts on each beat of a loop at 120
+        const QString beats = b.sound(QStringLiteral("beats.wav"), 16 * 24000, [](int i) { const int k = i % 24000; return k < 300 ? 0.6f * float((i * 7919 % 101) - 50) / 50.f : 0.f; });
+        b.audioTrack(r, QStringLiteral("Loop"), beats, 4);
+        r.clips.back().tempoSync = true;
+        r.clips.back().sourceBpm = 120;
+        const Stereo loop = b.play(int(r.tempoMap().secondsAt(1536) * RATE));
+        int onTime = 0;
+        for (int k = 1; k < 16; ++k) {
+            const size_t at = size_t(r.tempoMap().secondsAt(k * PPQ) * RATE);
+            onTime += level(loop, at > 1200 ? at - 1200 : 0, at + 1500) > 0.1f && level(loop, at + 6000, at + 9000) < 0.05f;
+        }
+        fprintf(stderr, "     %d beats of 15 on time\n", onTime);
+        b.check(onTime == 15, "a loop follows the tempo, even while it glides");
+
+        // Edits of the song keep the tempos where they belong
+        Project s;
+        s.clear();
+        s.addNoteClip(s.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Tune")).id, 0, 8 * 384);
+        s.tempos = { { 2 * 384, 90, false }, { 4 * 384, 150, false } };
+        arranging::duplicateTime(s, 384, 3 * 384);
+        b.check(s.tempoAt(3 * 384) == 120 && s.tempoAt(4 * 384) == 90 && s.tempoAt(5 * 384) == 90 && s.tempoAt(6 * 384) == 150, "duplicated bars bring their tempo");
+        arranging::removeTime(s, 3 * 384, 5 * 384);
+        b.check(s.tempoAt(2 * 384) == 90 && s.tempoAt(3 * 384) == 90 && s.tempoAt(4 * 384) == 150, "deleted bars leave the others as they were");
+        Project saved;
+        b.check(saved.fromJson(s.toJson()) && saved.tempos == s.tempos, "changes of tempo are saved");
+    }
     // The metronome counts the bars of the song
     {
         const auto clicks = [&](TimeSignature meter) {
@@ -609,6 +736,38 @@ int runEngineSelfTest() {
         b.listen(96000);
         b.check(level(b.listen(96000), 90000, 96000) > 0.24f, "a muted automation clip does nothing");
         b.app.engine().stop();
+    }
+    // The sound given to an effect: heard, changed while the effect is there, and taken away
+    {
+        const auto echo = [](int late) { return [late](int i) { return i == 0 ? 0.5f : i == late ? 0.45f : 0.f; }; };
+        const QString near = b.sound(QStringLiteral("near.wav"), 9000, echo(3000)), far = b.sound(QStringLiteral("far.wav"), 9000, echo(7000));
+        Project& p = b.fresh();
+        const int track = b.audioTrack(p, QStringLiteral("Tick"), tick);
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = effectForFeature(QStringLiteral("effect:Rooms"));
+        const auto& infos = effectParams(e.type);
+        e.params = defaultValues(infos);
+        for (size_t i = 0; i < infos.size(); ++i) {
+            if (infos[i].name == QStringLiteral("Place")) e.params[i] = float(infos[i].choices.indexOf(QStringLiteral("Your own")));
+            if (infos[i].name == QStringLiteral("Mix")) e.params[i] = 1;
+        }
+        const auto heard = [&](const QString& file) {
+            p.track(track)->effects.front().file = file;
+            // Live, it is made ready by another thread: this test goes faster than time
+            b.play(4800);
+            QThread::msleep(200);
+            b.play(9600);
+            const Stereo x = b.play(24000);
+            const auto at = [&](int i) { return level(x, size_t(i - 60), size_t(i + 60)) > 0.04f; };
+            return std::array { at(1000), at(4000), at(8000) };
+        };
+        if (!infos.empty()) {
+            { auto g = p.lock(); p.track(track)->effects.push_back(e); }
+            b.check(heard(near) == std::array { true, true, false }, "an effect plays the sound it was given");
+            b.check(heard(far) == std::array { true, false, true }, "another one, while the effect is there");
+            b.check(heard({}) == std::array { true, false, false }, "and none");
+        }
     }
     // Two sounds with the same name and the same size stay two sounds in the project folder
     {

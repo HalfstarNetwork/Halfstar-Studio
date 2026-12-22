@@ -14,7 +14,9 @@ int place(Project& p, int track, const Recording& r) {
     c.length = std::max(1, int(r.length));
     c.audioPath = r.path;
     c.tempoSync = true;             // at this tempo: the same sound; if the tempo changes, it follows
-    c.sourceBpm = p.bpm;
+    c.sourceBpm = p.tempoAt(r.start);
+    // Sung over a change of tempo: it is right as it is
+    if (!p.tempoMap().steady(r.start, r.start + r.length)) c.tempoSync = false;
     const int section = r.loopEnd - r.loopStart;
     if (r.wraps > 0 && section > 0) {
         // Passes counted from the start of the section, the first one may have begun later

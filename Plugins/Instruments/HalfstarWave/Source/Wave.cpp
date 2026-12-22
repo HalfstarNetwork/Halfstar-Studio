@@ -343,7 +343,7 @@ private:
 };
 
 // One cycle of an oscillator, for the editor
-static bool picture(int which, const float* p, float* out, int n) {
+static bool picture(int which, const float* p, const kit::Sound&, float* out, int n) {
     if (which < 0 || which > 1) return false;
     const int base = which ? int(WaveP::TableB) : int(WaveP::TableA);
     const int table = std::clamp(int(p[base]), 0, int(WaveTables::names().size()) - 1);

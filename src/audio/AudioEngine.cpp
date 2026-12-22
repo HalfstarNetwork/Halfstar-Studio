@@ -11,6 +11,7 @@
 
 #include <QDateTime>
 #include <QSettings>
+#include <set>
 #include <QDir>
 #include <QRegularExpression>
 #include <QStandardPaths>
@@ -201,7 +202,7 @@ void AudioEngine::play() {
         m_recordFrom = m_project.loopStart;
         m_recordTo = std::max(m_project.loopStart + m_project.meter.barTicks(), m_project.loopEnd);
         m_recordWraps = 0;
-        if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.bpm * m_project.meter.barTicks() / PPQ);
+        if (QSettings().value("recording/countIn", true).toBool()) m_countIn = int(m_sr * 60.0 / m_project.tempoAt(m_position.load()) * m_project.meter.barTicks() / PPQ);
         else m_recording = true;
     }
     m_loudness.reset();
@@ -262,14 +263,13 @@ void AudioEngine::finishRecording() {
         std::lock_guard r(m_recMutex);
         L.swap(m_recL); R.swap(m_recR);
     }
-    double bpm;
-    { auto g = m_project.lock(); bpm = m_project.bpm; }
-    const double ticksPerSample = bpm * PPQ / (60.0 * m_sr);
+    TempoMap map;
+    { auto g = m_project.lock(); map = m_project.tempoMap(); }
     // The singer follows what comes out of the speakers, which is late, and the microphone adds
     // its own delay: without them the take falls where it was sung. The clip then starts on a
     // whole tick, to the sample.
     const double startTick = std::ceil(m_recordStartTick - 1e-6);
-    const size_t late = std::min(L.size(), size_t(recordingDelay() + std::lround(std::max(0.0, startTick - m_recordStartTick) / ticksPerSample)));
+    const size_t late = std::min(L.size(), size_t(recordingDelay() + std::lround(std::max(0.0, map.secondsBetween(m_recordStartTick, startTick)) * m_sr)));
     L.erase(L.begin(), L.begin() + std::ptrdiff_t(late));
     R.erase(R.begin(), R.begin() + std::ptrdiff_t(late));
     if (L.size() < size_t(m_sr * 0.2f)) return;
@@ -297,7 +297,7 @@ void AudioEngine::finishRecording() {
             Track& nt = m_project.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Vocals"));
             m_recordTrack = nt.id;
         }
-        clipId = takes::place(m_project, m_recordTrack, { path, int(startTick), double(L.size()) * ticksPerSample, m_recordFrom, m_recordTo, m_recordWraps.load() });
+        clipId = takes::place(m_project, m_recordTrack, { path, int(startTick), map.after(startTick, double(L.size()) / m_sr) - startTick, m_recordFrom, m_recordTo, m_recordWraps.load() });
     }
     syncRuntime();
     emit recordingFinished(clipId);
@@ -335,7 +335,7 @@ std::vector<Note> AudioEngine::capturedNotes(int trackId) const {
     std::vector<Note> out;
     if (take.empty()) return out;
     double bpm;
-    { auto g = m_project.lock(); bpm = m_project.bpm; }
+    { auto g = m_project.lock(); bpm = m_project.tempoAt(m_position.load()); }
     const double ticksPerSecond = bpm / 60.0 * PPQ, first = take.back().start;
     for (auto it = take.rbegin(); it != take.rend(); ++it) {
         Note n;
@@ -393,7 +393,7 @@ void AudioEngine::previewInstrument(InstrumentType type, const std::vector<float
 void AudioEngine::warmUp(PluginInstance& plugin, const std::vector<float>& params, const std::vector<ParamInfo>& infos) {
     std::vector<float> sent, l(SUB_BLOCK, 0.f), r(SUB_BLOCK, 0.f);
     pushParams(plugin, sent, params, infos);
-    plugin.process(l.data(), r.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false });
+    plugin.process(l.data(), r.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false, true });
 }
 
 void AudioEngine::renderInstrumentPreview(int n) {
@@ -504,14 +504,16 @@ void AudioEngine::syncRuntime() {
     std::vector<Load> loads;
     struct Bank { int id; QString path; int preset; soundbank::PresetPtr sounds; QString error; };   // also what is given back, freed after the lock
     std::vector<Bank> banks;
-    struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; };
+    struct ClipPrep { int id; QString path; double ratio; float pitch; SamplePtr s; std::vector<SampleCache::Place> by; };
     std::vector<ClipPrep> clipPreps;
     struct PlugReq {
         bool instrument; int id; QString path; QByteArray state; bool native; std::unique_ptr<PluginInstance> inst;
         std::vector<float> params;                    // native plugins
         const std::vector<ParamInfo>* infos = nullptr;
+        QString file;                                 // the sound it is given
     };
     std::vector<PlugReq> plugReqs;
+    std::vector<std::pair<int, QString>> given;       // to effects that are already there
     auto& plugins = PluginManager::instance();
     auto needsEffect = [&](const EffectSlot& e) {
         QString path = e.type == EffectType::Vst3 ? e.pluginPath : plugins.nativeBundle(nativeProvides(e.type));
@@ -523,7 +525,8 @@ void AudioEngine::syncRuntime() {
         auto it = m_effects.find(e.uid);
         if (it == m_effects.end() || it->second->type != e.type || it->second->pluginPath != path || !it->second->plugin)
             plugReqs.push_back({ false, e.uid, path, e.type == EffectType::Vst3 ? e.pluginState : QByteArray(), e.type != EffectType::Vst3, nullptr,
-                                 e.params, &effectParams(e.type) });
+                                 e.params, &effectParams(e.type), e.file });
+        else if (it->second->file != e.file) given.push_back({ e.uid, e.file });
     };
     struct Frozen { int id; QString path; SamplePtr s; };
     std::vector<Frozen> frozen;
@@ -556,23 +559,46 @@ void AudioEngine::syncRuntime() {
             }
         }
         for (auto& e : m_project.master.effects) needsEffect(e);
+        const TempoMap map = m_project.tempoMap();
         for (auto& c : m_project.clips) {
             if (c.type != ClipType::Audio) continue;
             double ratio = 1.0;
-            if (c.tempoSync && c.sourceBpm > 1) ratio = c.sourceBpm / m_project.bpm;
-            clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr });
+            std::vector<SampleCache::Place> by;
+            if (c.tempoSync && c.sourceBpm > 1) {
+                const double from = c.start - c.offset, to = c.start + c.length;     // from the first tick of the sound
+                ratio = c.sourceBpm / map.bpmAt(from);
+                if (!map.steady(from, to)) {
+                    std::set<double> ticks { from, std::max(to, from + 1) };
+                    for (size_t i = 0; i < m_project.tempos.size(); ++i) {
+                        const TempoPoint& t = m_project.tempos[i];
+                        const double end = t.glide && i + 1 < m_project.tempos.size() ? m_project.tempos[i + 1].tick : t.tick;
+                        for (double at = t.tick; at <= end; at += PPQ / 4) if (at > from && at < to) ticks.insert(at);
+                    }
+                    for (const double at : ticks) by.push_back({ map.secondsBetween(from, at), (at - from) * 60.0 / (PPQ * c.sourceBpm) });
+                }
+            }
+            clipPreps.push_back({ c.id, c.audioPath, ratio, c.pitch, nullptr, std::move(by) });
         }
     }
     for (auto& f : frozen) f.s = SampleCache::instance().get(f.path);
     for (auto& l : loads) l.s = SampleCache::instance().get(l.path);
     for (auto& b : banks) if (!b.path.isEmpty()) b.sounds = soundbank::load(b.path, b.preset, &b.error);
-    for (auto& c : clipPreps) c.s = SampleCache::instance().stretched(c.path, c.ratio, c.pitch);
+    for (auto& c : clipPreps) c.s = c.by.empty() ? SampleCache::instance().stretched(c.path, c.ratio, c.pitch) : SampleCache::instance().warped(c.path, c.by, c.pitch);
     for (auto& r : plugReqs) {
         QString err;
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
         if (r.inst && !r.state.isEmpty()) r.inst->loadState(r.state);
         if (!r.inst) m_lastError = err;
+        if (r.inst && !r.file.isEmpty()) if (const auto s = SampleCache::instance().get(r.file)) r.inst->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate);
         if (r.inst && r.native && r.infos) warmUp(*r.inst, r.params, *r.infos);
+    }
+
+    // The plugin copies the sound, and goes on playing meanwhile
+    for (const auto& [uid, file] : given) {
+        const auto s = SampleCache::instance().get(file);
+        auto& rt = *m_effects.at(uid);
+        if (s) rt.plugin->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate); else rt.plugin->setSound(nullptr, nullptr, 0, m_sr);
+        rt.file = file;
     }
 
     // 2) Swap under the lock
@@ -639,6 +665,7 @@ void AudioEngine::syncRuntime() {
             slot->plugin = std::move(r.inst);
             slot->pluginPath = r.path;
             slot->native = r.native;
+            slot->file = r.file;
             slot->sidechain = r.native ? sidechainParam(slot->type) : -1;
             slot->sent.clear();
             slot->sentExposed.clear();
@@ -779,8 +806,22 @@ void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
     }
 }
 
+// Built again when the tempo was changed. The project is locked
+const TempoMap& AudioEngine::tempo() {
+    if (m_tempoBpm != m_project.bpm || m_tempoPoints != m_project.tempos) {
+        m_tempoBpm = m_project.bpm;
+        m_tempoPoints = m_project.tempos;
+        m_tempo = m_project.tempoMap();
+    }
+    return m_tempo;
+}
+
 void AudioEngine::renderSub(int n, bool realtime) {
-    const double tps = m_project.bpm * PPQ / (60.0 * m_sr); // ticks per sample
+    const TempoMap& map = tempo();
+    double tps = map.bpmAt(m_position.load()) * PPQ / (60.0 * m_sr);    // ticks per sample
+    // Where the song is some samples later
+    const auto later = [&](double tick, int samples) { return map.constant() ? tick + samples * tps : map.after(tick, samples / double(m_sr)); };
+    const auto pace = [&](double from, double to, int samples) { return samples > 0 ? (to - from) / samples : tps; };
     for (auto& [id, rt] : m_instruments) rt->events.clear();
 
     if (realtime) {
@@ -812,29 +853,31 @@ void AudioEngine::renderSub(int n, bool realtime) {
         const double start = double(m_project.loopStart);
         const double end = std::max(start + m_project.meter.barTicks(), double(m_project.loopEnd));
         if (loop && (t0 >= end || t0 < start)) t0 = start;
-        const double t1 = t0 + n * tps;
+        const double t1 = later(t0, n);
+        if (!map.constant()) tps = pace(t0, t1, n);
         if (loop && t1 > end) {
-            const int split = std::clamp(int((end - t0) / tps), 0, n);
+            const int split = std::clamp(int(map.constant() ? (end - t0) / tps : map.secondsBetween(t0, end) * m_sr), 0, n);
             automation::apply(m_project, t0);
             m_cutAt = end; // notes still sounding at the loop point are released there
-            collectEvents(t0, end, split, tps);
+            const double before = map.constant() ? tps : pace(t0, end, split);
+            collectEvents(t0, end, split, before);
             m_cutAt = -1;
             std::map<int, std::vector<NoteEvent>> first;
             for (auto& [id, rt] : m_instruments) { first[id] = std::move(rt->events); rt->events.clear(); }
             ++m_pass;
             if (m_recording) ++m_recordWraps;
-            const double t1b = start + (n - split) * tps;
-            collectEvents(start, t1b, n - split, tps);
+            const double t1b = later(start, n - split), then = map.constant() ? tps : pace(start, t1b, n - split);
+            collectEvents(start, t1b, n - split, then);
             for (auto& [id, rt] : m_instruments) {
                 for (auto& e : rt->events) e.offset += split;
                 auto& f = first[id];
                 f.insert(f.end(), rt->events.begin(), rt->events.end());
                 rt->events = std::move(f);
             }
-            renderAudioClips(t0, 0, split, tps);
-            renderAudioClips(start, split, n - split, tps);
-            renderFrozen(t0, 0, split, tps, true);
-            renderFrozen(start, split, n - split, tps, true);
+            renderAudioClips(t0, 0, split, before);
+            renderAudioClips(start, split, n - split, then);
+            renderFrozen(t0, 0, split, before, true);
+            renderFrozen(start, split, n - split, then, true);
             m_position = t1b;
         } else {
             automation::apply(m_project, t0);
@@ -850,7 +893,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (!running) renderFrozen(t0, 0, n, tps, false);
 
     // Instruments: each track renders into its own mixer slot
-    TransportInfo ti { m_project.bpm, t0 / PPQ, running, m_offline, m_project.meter.beats, m_project.meter.unit };
+    TransportInfo ti { map.bpmAt(t0), t0 / PPQ, running, m_offline, m_project.meter.beats, m_project.meter.unit };
     for (int i = 0; i + 1 < slotCount; ++i) {
         const Track& t = m_project.tracks[size_t(i)];
         if (!t.isInstrument()) continue;
@@ -969,7 +1012,9 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
     const int lastRep = int(std::floor((t1 - clipStart + c.offset) / plen));
     // The nearest sample, not the one before: cut into blocks one way or another, a song always has
     // its notes at the same place. Two blocks share the same limit, so no note is lost or doubled.
-    const double half = 0.48 * tps, from = t0 - half, to = m_cutAt > 0 ? t1 : t1 - half;
+    // (at the tempo of the limit itself, which is the same seen from both blocks)
+    const auto half = [&](double tick) { return 0.48 * (tempo().bpmAt(tick) * PPQ / (60.0 * m_sr)); };
+    const double from = t0 - half(t0), to = m_cutAt > 0 ? t1 : t1 - half(t1);
     const auto here = [&](double tick) { return tick >= from && tick < to; };
     const auto sampleOf = [&](double tick) { return std::clamp(int(std::floor((tick - t0) / tps + 0.48)), 0, std::max(0, n - 1)); };
     const float swingTicks = pat.swing * TICKS_PER_STEP * 0.66f;
@@ -1018,7 +1063,8 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
 
 void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     if (n <= 0) return;
-    const double samplesPerTick = 1.0 / tps;
+    const TempoMap& map = tempo();
+    const auto samples = [&](double from, double to) { return map.constant() ? (to - from) * (1.0 / tps) : map.secondsBetween(from, to) * m_sr; };
     const int fade = std::max(1, int(m_sr * 0.003f));
     const double t1 = t0 + n * tps;
     for (auto& c : m_project.clips) {
@@ -1031,12 +1077,12 @@ void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
         const Sample& s = *it->second;
         float* dl = m_bus[size_t(slot)][0].data() + at;
         float* dr = m_bus[size_t(slot)][1].data() + at;
-        const double clipLenSamples = c.length * samplesPerTick;
+        const double clipLenSamples = samples(c.start, c.start + c.length);
         // Counted in whole samples from the block's first one: rounding each position by itself
         // would now and then play a sample twice, or skip one. (0.48: far from the halves that
         // round tempos give, so that a tiny error never changes the result from block to block)
-        const long long first = (long long)(std::floor((t0 - c.start) * samplesPerTick + 0.48));
-        const long long skipped = std::llround(c.offset * samplesPerTick);
+        const long long first = (long long)(std::floor(samples(c.start, t0) + 0.48));
+        const long long skipped = std::llround(samples(c.start - c.offset, c.start));
         for (int i = 0; i < n; ++i) {
             const long long rel = first + i, idx = rel + skipped;
             if (rel < 0) continue;
@@ -1047,7 +1093,7 @@ void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
             const double remain = clipLenSamples - double(rel);
             if (remain < fade) g *= float(remain / fade);
             // equal-power curves: overlapping fades keep the level
-            const double in = double(rel) * tps, left = c.length - in;
+            const double in = map.constant() ? double(rel) * tps : t0 - c.start + i * tps, left = c.length - in;
             if (c.fadeIn > 0 && in < c.fadeIn) g *= float(std::sin(in / c.fadeIn * TWO_PI / 4));
             if (c.fadeOut > 0 && left < c.fadeOut) g *= float(std::sin(left / c.fadeOut * TWO_PI / 4));
             dl[i] += s.left[size_t(idx)] * g;
@@ -1066,7 +1112,7 @@ void AudioEngine::renderFrozen(double t0, int at, int n, double tps, bool playin
         if (slot <= 0) continue;
         float* dl = m_bus[size_t(slot)][0].data() + at;
         float* dr = m_bus[size_t(slot)][1].data() + at;
-        const long long first = (long long)std::floor(t0 / tps + 0.48);
+        const long long first = (long long)std::floor((tempo().constant() ? t0 / tps : tempo().secondsAt(t0) * m_sr) + 0.48);
         if (!playing || first != rt.next) {
             rt.restL += rt.l;
             rt.restR += rt.r;
@@ -1129,7 +1175,7 @@ void AudioEngine::processMixer(int n) {
     updateRouting(slotCount);
     const bool history = int(m_history.size()) >= slotCount;
 
-    TransportInfo ti { m_project.bpm, m_position.load() / PPQ, m_playing.load(), m_offline, m_project.meter.beats, m_project.meter.unit };
+    TransportInfo ti { tempo().bpmAt(m_position.load()), m_position.load() / PPQ, m_playing.load(), m_offline, m_project.meter.beats, m_project.meter.unit };
     std::vector<NoteEvent> noEvents;
     auto runEffects = [&](Track& tr, int slot) {
         float* L = m_bus[size_t(slot)][0].data();
@@ -1287,9 +1333,48 @@ void AudioEngine::processMixer(int n) {
             m_loudPeak = m_loudness.truePeak();
         }
     }
+    if (!m_exporting) playReference(n);
     writeScope(MASTER_ID, m_outL + m_outPos, m_outR + m_outPos, n);
     m_peaks[0][0] = std::max(pkL, m_peaks[0][0].load() * 0.92f);
     m_peaks[0][1] = std::max(pkR, m_peaks[0][1].load() * 0.92f);
+}
+
+void AudioEngine::setReference(SamplePtr s, float lufs, float peak) {
+    auto g = m_project.lock();
+    std::swap(m_ref, s);        // the old one is freed after the lock
+    m_refLufs = lufs;
+    m_refPeak = std::max(0.01f, peak);
+    m_refAt = 0;
+    m_refFade = 0;
+    m_refPlace = 0;
+    if (!m_ref) m_refOn = false;
+    g.unlock();
+}
+
+void AudioEngine::playReference(int n) {
+    if (!m_ref || m_ref->frames() < 1) return;
+    const Sample& s = *m_ref;
+    const size_t frames = size_t(s.frames());
+    if (const double to = m_refGoTo.exchange(-1); to >= 0) { m_refAt = std::min(frames - 1, size_t(to * double(frames))); m_refPlace = to; }
+    // As loud as the song so far; the last answer is kept until there is another
+    float gain = 1.f;
+    if (m_refMatch) {
+        const float mix = m_loudSong;
+        gain = mix > -60.f && m_refLufs > -60.f ? std::min(std::pow(10.f, (mix - m_refLufs) / 20.f), 1.f / m_refPeak) : m_refGainShown.load();
+    }
+    m_refGainShown = gain;
+    const float target = m_refOn ? 1.f : 0.f, step = 1.f / (0.01f * m_sr), smooth = 1.f / (0.05f * m_sr);
+    if (target == 0.f && m_refFade == 0.f) { m_refGain = gain; return; }
+    for (int i = 0; i < n; ++i) {
+        m_refFade += std::clamp(target - m_refFade, -step, step);
+        m_refGain += (gain - m_refGain) * smooth;
+        float& l = m_outL[m_outPos + i];
+        float& r = m_outR[m_outPos + i];
+        l = l * (1.f - m_refFade) + s.left[m_refAt] * m_refGain * m_refFade;
+        r = r * (1.f - m_refFade) + s.right[m_refAt] * m_refGain * m_refFade;
+        if (++m_refAt >= frames) m_refAt = 0;
+    }
+    m_refPlace = double(m_refAt) / double(frames);
 }
 
 void AudioEngine::resetAllState() {
@@ -1354,8 +1439,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         m_position = startTick;
         m_playing = true;
     }
-    const double tps = m_project.bpm * PPQ / (60.0 * m_sr);
-    const long long musicFrames = std::llround(totalTicks / tps);
+    const long long musicFrames = std::llround(m_project.tempoMap().secondsBetween(startTick, startTick + totalTicks) * m_sr);
     const long long totalFrames = musicFrames + (seamless ? 0 : (long long)(opt.tailSeconds * m_sr));
     // A seamless loop is played twice, and the second time is kept: what rings after its end is
     // heard at its beginning, as when it repeats

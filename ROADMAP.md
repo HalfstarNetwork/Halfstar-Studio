@@ -72,7 +72,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Bounce a track or a clip to a new audio track
 
 - [x] FLAC export (`feat/modulation`)
-- [ ] Tempo changes (taken by `feat/modulation`)
+- [x] Tempo changes (`feat/modulation`)
 - [x] Time signatures other than 4/4 (`feat/modulation`)
 - [x] Track groups that fold (`feat/modulation`)
 
@@ -176,7 +176,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Convolution in the Plugin Kit, without latency
 - [x] Rooms: thirteen places computed from their size and their walls, with a graph
-- [ ] Impulse responses of your own
+- [x] Impulse responses of your own, in Rooms and in the Amp
 
 ## Later
 
@@ -252,3 +252,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Time signature of the song: bars, beats, metronome, count-in, section, grid of every editor, Score, plugins
 - [x] Grooves, generators and Songwriter fit its bars
+- [x] Changes of tempo, at once or little by little: notes, voices, loops, automation, metronome, plugins, exports
+
+## Chapter 10 — Compare with a record
+
+- [x] Reference song: heard in place of the mix with one click, as loud as it, never exported
+- [x] Loudness and tone of both, side by side

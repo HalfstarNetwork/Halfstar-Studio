@@ -43,7 +43,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Score** | The same notes on staves, as on paper: write with the mouse, the letters or a MIDI keyboard; chords, two voices, triplets, drums, dynamics, piano and full scores; PDF and MusicXML (MuseScore, Sibelius, Dorico…) |
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords and their names, split, join and mute, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes with curves and steps, or written by moving the knobs while the song plays, loop section, named song sections, duplicate or insert bars on every track |
-| **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, plugin delay compensation |
+| **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, a reference song to compare with, plugin delay compensation |
 | **Control** | Eight macros that move several settings at once, LFOs in time with the song on any knob, knobs of MIDI controllers |
 | **Instruments** | Each instrument opens in its own tab |
 | **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
@@ -71,7 +71,7 @@ Every panel is a tab of the same window, can be closed and brought back from the
 
 **Starter templates** by category: *Beats* (Trap, Drill, Phonk, Rage, Boom bap, Afrobeats, Amapiano, Jersey club), *Electronic* (House, Techno, Hard techno, EDM, UK garage, Drum & bass, Dubstep), *Songs* (Pop, R&B, Reggaeton, Synthwave), *Chill* (Lo-fi, Ambient), *Start* (Basic, Empty).
 
-**Also included**: project library with autosave and versions, your own templates, a search for sounds that moved, vocal recording with count-in, Capture (keeps what you just played, even without recording), tap tempo, time signatures (3/4, 6/8, 7/8…), metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **FLAC** (16/24-bit), **MP3** (up to 320 kbps) and **stem** export of the song or a seamless loop, at the loudness of streaming services, command palette (`Ctrl+K`), dark and light themes, and a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ.
+**Also included**: project library with autosave and versions, your own templates, a search for sounds that moved, vocal recording with count-in, Capture (keeps what you just played, even without recording), tap tempo, tempo changes, time signatures (3/4, 6/8, 7/8…), metronome, unlimited undo/redo, **WAV** (16/24/32-bit), **FLAC** (16/24-bit), **MP3** (up to 320 kbps) and **stem** export of the song or a seamless loop, at the loudness of streaming services, command palette (`Ctrl+K`), dark and light themes, and a computer-keyboard piano that works on QWERTY, AZERTY and QWERTZ.
 
 ## Download
 
