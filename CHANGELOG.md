@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - MIDI clock (*Settings › MIDI*): a drum machine or a synth starts, stops and keeps the tempo with the song, changes of tempo and loops included
 - Google Drive and SoundCloud: one button, and you sign in in your browser. The fields for developers are behind *Advanced*, and a sign-in can be cancelled
 - Pressure of the keys (aftertouch): press harder to turn a macro or any setting, learned as a knob is; plugins from elsewhere receive it too
+- Volume line of audio clips (*Volume line*, under the Arrangement): turn up a word or turn down a breath, before the effects of the track
 - Recordings cut and joined (Arrangement): *Remove the silences* leaves one clip per phrase; *Crossfade* (Shift+X) melts clips that touch or overlap; *Join* (Shift+J) makes one clip of several, recordings or notes
 - Tracks for other songs (right-click a track › *Save track for other songs*): the instrument, its sounds, note effects, effects, LFOs, layers and the buses it is sent to, one click away in *Add track › My tracks*
 - Several mixes of a song (*Try another mix*, in the Mixer): keep the one you have, change what you like in a copy, and go from one to the other while the song plays. Volumes, pans, mutes, sends and effects, plugins included

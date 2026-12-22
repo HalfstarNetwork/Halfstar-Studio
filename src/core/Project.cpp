@@ -866,6 +866,7 @@ QJsonObject Project::write(const QString& baseDir) const {
                 for (const WarpPoint& p : c.warp) list.append(QJsonArray { p.in, p.tick });
                 j["warp"] = list;
             }
+            if (!c.points.empty()) j["points"] = pointsToJson(c.points);
             if (c.takes > 1) { j["takes"] = c.takes; j["take"] = c.take; j["takeLength"] = c.takeLength; }
             break;
         case ClipType::Automation: {

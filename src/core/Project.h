@@ -192,12 +192,12 @@ struct Clip {
     double sourceBpm = 0;   // original tempo of the loop
     std::vector<VoiceNote> voice;   // sorted; empty: as it was sung
     std::vector<WarpPoint> warp;    // sorted; when it follows the tempo
-    float gain = 1.f;
+    float gain = 1.f;       // on top of it, a volume line: `points` below (see core/AudioCuts.h)
     float pitch = 0.f;      // semitones
     int fadeIn = 0, fadeOut = 0; // ticks
     // Recorded over a loop (core/Takes.h): the passes follow each other in the file, takeLength ticks apart
     int takes = 1, take = 0, takeLength = 0;
-    // Automation
+    // Automation. Audio clips have points without a parameter: their volume line
     QString paramId;
     std::vector<AutoPoint> points;
 };
