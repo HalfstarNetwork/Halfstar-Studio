@@ -21,6 +21,7 @@
 #include "quick/SequencerView.h"
 #include "core/Modulation.h"
 #include "core/Pads.h"
+#include "core/PluginOutputs.h"
 #include "core/PluginManager.h"
 #include "core/ProjectFiles.h"
 #include "core/ProjectStore.h"
@@ -1968,6 +1969,42 @@ int runEngineSelfTest() {
         b.app.engine().stop();
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
+    }
+    // A pad on a track of its own: the same song, its effects for it alone, and it follows its pad
+    {
+        Project& p = b.fresh();
+        const int kit = p.addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Kit")).id;
+        const QString low = b.sound(QStringLiteral("low.wav"), 20000, [](int i) { return 0.4f * std::sin(float(i) * 0.02f); });
+        const QString high = b.sound(QStringLiteral("high.wav"), 20000, [](int i) { return 0.2f * std::sin(float(i) * 0.3f); });
+        {
+            auto g = p.lock();
+            Track& t = *p.track(kit);
+            t.padSamples.clear();
+            pads::setSound(t, 0, low);
+            pads::setSound(t, 2, high);
+            Clip& c = p.addNoteClip(kit, 0, TICKS_PER_BAR, TICKS_PER_BAR);
+            Pattern& pat = *p.pattern(c.patternId);
+            for (int i = 0; i < 4; ++i) { Note n; n.start = i * 96 + 7; n.length = 24; n.key = pads::keyOf(i % 2 ? 2 : 0); pat.notes.push_back(n); }
+        }
+        const auto listen = [&] { b.app.engine().stop(); b.listen(4800); return b.play(90000); };
+        const Stereo together = listen();
+        int own = 0;
+        {
+            auto g = p.lock();
+            own = outputs::add(p, kit, 3, QStringLiteral("High"));
+            p.track(own)->volume = p.track(kit)->volume;
+        }
+        const Stereo apart = listen();
+        float off = 0;
+        for (size_t i = 0; i < 90000; ++i) off = std::max(off, std::abs(together[i] - apart[i]));
+        { auto g = p.lock(); p.track(own)->muted = true; }
+        const Stereo without = listen();
+        const size_t second = size_t((96 + 7) * 250) + 200;
+        b.check(level(together, 0, 90000) > 0.1f && off < 1e-6f && level(without, second, second + 15000) == 0 && level(without, 2000, 18000) > 0.1f, "a pad on a track of its own");
+        { auto g = p.lock(); pads::swap(p, kit, 2, 5); }
+        b.check(p.track(own)->outputPair == 6 && level(listen(), second, second + 15000) == 0, "its track follows a pad that moves");
+        { auto g = p.lock(); p.track(own)->muted = false; p.track(kit)->muted = true; }
+        b.check(level(listen(), 0, 90000) == 0, "the kit is silenced with all its pads");
     }
     // A plugin that is heard on other tracks too is not frozen: they would be silent
     {

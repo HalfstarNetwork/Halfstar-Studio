@@ -1,6 +1,7 @@
 #pragma once
-// The other outputs of an instrument from elsewhere, such as the snare of a drum machine: each one is
-// heard on a bus of its own (Track::outputOf, Track::outputPair), with its fader and its effects.
+// The other outputs of an instrument, such as the snare of a drum machine: each one is heard on a bus
+// of its own (Track::outputOf, Track::outputPair), with its fader and its effects. On drum pads, output 1
+// is the first pad.
 // Every function expects the project to be locked.
 #include "Project.h"
 

@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Build a song *Like a song…*: choose a finished song that you like; its intro, verses, choruses and bridge are heard, and yours takes the same form, to be corrected before it is written
 - Several tracks at once: Ctrl+click or Shift+click their names, in the Mixer, the Arrangement or the Sequencer. Their faders, pans, mutes and solos then move together, and they are moved, grouped, coloured, frozen, copied and deleted together
 - *Finish the song* (Mixer): the whole song is listened to, and its Master gets an EQ and a limiter set for streaming, for a loud song or for a club. Low and high notes come nearer to what finished songs share, or to the tone of a song you like. It says what it did in plain words, never crushes a song to make it louder, and one undo gives the master back
 - *Sound › Add backing vocals…*, on a recorded voice: the same singer a third higher, a third or a sixth lower, an octave away, or twice for a wider voice, in the key of the song and with its chords. Each has its track, and its notes are changed in the Voice tab
@@ -20,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus, or lead to it with a fill
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Drum pads: a pad can have a track of its own (*Outputs*), with its fader and its effects, and up to eight sounds, played one after the other, by chance, by strength or all together
 - Record the studio itself: *Record what it plays, live*, on a track or on the Master, keeps as sound what you do with the knobs while the song plays. *Record from*, on an audio track, has the other tracks and the song too
 - Machines: a track can play a synth or a drum machine plugged into the computer instead of its instrument (*Machine*, on the page of the instrument, or *Played by* in the menu of the track), on any of its sixteen channels, in time with what is heard, with its note effects, its timing and the wheels of your keyboard
 - Metronome (right-click its button): beep, wood or tick, its volume, clicks between the beats, only while recording, and one or two bars counted before a recording

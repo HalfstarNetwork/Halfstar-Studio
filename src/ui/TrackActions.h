@@ -70,6 +70,8 @@ int addSavedTrack(const QString& name);
 // Fills a menu with "add track" entries (sampler, 808, synth, audio, bus...)
 void fillAddTrackMenu(QMenu* menu);
 // Context menu of a track (rename, color, duplicate, delete, generators...)
+// Which outputs of an instrument (number, name) have a track of their own. said: once there is a new one
+void showOutputMenu(int trackId, const std::vector<std::pair<int, QString>>& all, const QString& said);
 void showTrackMenu(int trackId, const QPoint& globalPos);
 // Drag and drop from the Browser. "item" is either a sound file (path or file:// URL) or an
 // instrument: "native:Synth", "native:808" or "vst3:<path>|<name>".
@@ -78,6 +80,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos);
 int dropOnTrack(int trackId, const QString& item);
 // Drum pads: a sound (path or file:// URL) on a pad, "" empties it
 void setPadSound(int trackId, int pad, const QString& item);
+void setPadSounds(int trackId, int pad, const QStringList& items, const QString& label);     // several, in their order
 // Is it a sound file / an instrument spec?
 bool isSoundItem(const QString& item);
 bool isBankItem(const QString& item);        // a SoundFont or an SFZ file: an instrument too
