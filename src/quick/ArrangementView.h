@@ -80,6 +80,7 @@ public:
     Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void selectAll();
     void nudge(int ticks);
+    void goToClip(int along, int down);     // the next one on its track, or on the nearest track: -1, 0 or 1
     const std::vector<Row>& rows() const { return m_rows; }
 
 signals:

@@ -867,8 +867,40 @@ void PianoRollView::notesEdited() {
     m_ownEdit = false;
 }
 
+void PianoRollView::goToNote(int way) {
+    auto& a = App::get();
+    QString said;
+    double x = 0, y = 0;
+    {
+        auto g = a.project().lock();
+        const auto* list = notes();
+        section::SectionClip s;
+        if (!list || !currentPlace(&s)) return;
+        std::vector<int> order;
+        for (size_t i = 0; i < list->size(); ++i) if (s.shows((*list)[i])) order.push_back(int(i));
+        if (order.empty()) return;
+        const auto place = [&](int i) { const Note& n = (*list)[size_t(i)]; return std::tuple(s.viewOf(n.start), n.key, i); };
+        std::sort(order.begin(), order.end(), [&](int l, int r) { return place(l) < place(r); });
+        // From the end of the selection that is that way
+        int at = -1;
+        for (size_t i = 0; i < order.size(); ++i) if (selection.count(order[i]) && (at < 0 || way > 0)) at = int(i);
+        at = at < 0 ? (way > 0 ? 0 : int(order.size()) - 1) : std::clamp(at + way, 0, int(order.size()) - 1);
+        selection = { order[size_t(at)] };
+        const Note& n = (*list)[size_t(order[size_t(at)])];
+        const int view = s.viewOf(n.start), tick = a.project().loopStart + view, inBar = tick % barTicks(), beat = meter().pulseTicks();
+        x = xOf(view);
+        y = yOf(n.key);
+        said = QStringLiteral("%1, %2.%3.%4, %5 of %6").arg(noteName(n.key)).arg(tick / barTicks() + 1).arg(inBar / beat + 1).arg(inBar % beat / TICKS_PER_STEP + 1).arg(at + 1).arg(order.size());
+    }
+    if (x - scrollX < KEYS_W || x - scrollX > width() - 30) setScrollX(x - KEYS_W - 40);
+    if (y - scrollY < RULER_H || y + keyH() - scrollY > height()) setScrollY(y - RULER_H - (height() - RULER_H) / 2);
+    refresh();
+    emit a.statusMessage(said);
+}
+
 void PianoRollView::keyPressEvent(QKeyEvent* e) {
     auto& a = App::get();
+    if ((e->modifiers() & Qt::ControlModifier) && (e->key() == Qt::Key_Left || e->key() == Qt::Key_Right)) { goToNote(e->key() == Qt::Key_Right ? 1 : -1); return; }
     if ((e->modifiers() & Qt::ShiftModifier) && !(e->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) && !e->isAutoRepeat()) {   // letters alone play notes
         if (e->key() == Qt::Key_S) { splitAtPlayhead(); return; }
         if (e->key() == Qt::Key_J) { joinNotes(); return; }

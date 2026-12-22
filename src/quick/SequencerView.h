@@ -70,6 +70,7 @@ protected:
     Qt::Orientations dragScrolls() const override;
     QString canvasHint(const QPointF& pos, QRectF* part) const override;
     void canvasRelease(QMouseEvent*) override;
+    void keyPressEvent(QKeyEvent*) override;
     void canvasHoverLeave() override { if (m_hoverAdd) { m_hoverAdd = false; update(); } }
     void canvasDoubleClick(QMouseEvent*) override;
     bool canvasWheel(QWheelEvent*) override;
@@ -92,6 +93,10 @@ private:
     TrackReorder m_reorder;
     int dropTarget(qreal contentY) const;   // row, -2 = new track, -1 = none
     int m_dropRow = -1;
+    // The step the keyboard is on, in the row being edited; shown once an arrow was used
+    int m_cursor = 0;
+    bool m_cursorShown = false;
+    void tellCursor();
     bool m_hoverAdd = false;
     int m_paintRow = -1;
     int m_paintState = -1, m_paintStep = -1;   // -1 not dragging, 0/1 state being painted
