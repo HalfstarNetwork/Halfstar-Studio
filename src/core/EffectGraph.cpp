@@ -33,6 +33,7 @@ static EffectGraph read(EffectType type) {
             else { b.shape = -1; b.fixedShape = EqBand::shapeOf(o.value("Shape").toString().toStdString(), &b.fixedSlope); }
             g.bands.push_back(b);
         }
+        g.moves = plugin->graph.value("Moves").toBool();
         if (!g.bands.empty()) g.kind = EffectGraph::Kind::Eq;
     } else if (kind == QStringLiteral("dynamics")) {
         g.threshold = param(plugin->graph, "Threshold");
@@ -57,6 +58,9 @@ static EffectGraph read(EffectType type) {
     } else if (kind == QStringLiteral("decay")) {
         g.delay = param(plugin->graph, "Delay");
         g.kind = EffectGraph::Kind::Decay;
+    } else if (kind == QStringLiteral("tuner")) {
+        g.reference = param(plugin->graph, "Reference");
+        g.kind = EffectGraph::Kind::Tuner;
     } else if (kind == QStringLiteral("reduction")) {
         g.kind = EffectGraph::Kind::Reduction;
     }
