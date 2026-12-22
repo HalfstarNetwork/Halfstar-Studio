@@ -510,6 +510,7 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects, const QS
         if (e.part != EffectPart::All) f["part"] = int(e.part);
         if (e.split != splitInfo().def) f["split"] = double(e.split);
         if (!e.other.empty()) { f["other"] = floatsToJson(e.other); f["onB"] = e.onB; }
+        if (e.finish) f["finish"] = true;
         if (!e.file.isEmpty()) f["file"] = relPath(e.file, baseDir);
         if (!e.pluginPath.isEmpty()) {
             f["plugin"] = e.pluginPath; f["pluginName"] = e.pluginName;
@@ -534,6 +535,7 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a, const QStrin
         e.amount = std::clamp(float(f["amount"].toDouble(1)), 0.f, 1.f);
         e.part = EffectPart(std::clamp(f["part"].toInt(), 0, int(EffectPart::High)));
         e.split = std::clamp(float(f["split"].toDouble(double(splitInfo().def))), splitInfo().min, splitInfo().max);
+        e.finish = f["finish"].toBool();
         e.file = absPath(f["file"].toString(), baseDir);
         e.params = floatsFromJson(f["params"], effectParams(e.type));
         if (f.contains("other")) { e.other = floatsFromJson(f["other"], effectParams(e.type)); e.onB = f["onB"].toBool(); }

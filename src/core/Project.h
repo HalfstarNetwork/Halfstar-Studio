@@ -94,6 +94,7 @@ struct EffectSlot {
     QByteArray pluginState;
     std::vector<PluginParam> exposed;   // its settings that have a knob
     QString file;               // the sound given to a plugin that takes one (impulse responses)
+    bool finish = false;        // set by "Finish the song", which sets it again the next time (core/Finish.h)
 };
 
 // Changes the notes before the instrument hears them (see core/NoteEffects.h)
