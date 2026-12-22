@@ -182,7 +182,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The Limiter lets nothing above its ceiling, even between two samples (true peaks): songs no longer clip on phones, on converters or once they are MP3s. It also turns the peaks down without cutting them, which sounds cleaner
+- The application froze when *Plugins* was clicked in the Browser: every installed plugin was opened, one after the other, and one that waits (for its licence, for example) stopped everything. They are now looked at in the background, by another process, and remembered; those that cannot be opened are named, with the reason
+- VST3 plugins on several tracks are only told to stop when the last one goes away
 - Notes that never ended: when a preset or Mono was changed while they sounded, when the song was started or another track selected with a key down in the Piano roll, when the Score was closed, and slides and repeated keys in plugins from elsewhere
+- An arpeggiator with Hold no longer plays for ever when a note is clicked with the song stopped, nor a MIDI keyboard that is unplugged with keys down; it plays again when it is back
 - Stop pressed twice silences everything at once: held echoes, tails, and plugins that lost the end of a note
 - With a full disk, a small project could be replaced by the beginning of itself, without a word. Projects, presets, effect chains, MIDI files, scores and lyrics are now written whole or not at all, and an autosave that fails is said
 - *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
