@@ -359,7 +359,6 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
     auto& a = App::get();
     auto g = a.project().lock();
     const Project& pr = a.project();
-    Pattern* pat = currentPattern();
     const Track* ch = pr.track(currentTrack());
     if (ch && !ch->isInstrument()) ch = nullptr;
     section::SectionClip place;

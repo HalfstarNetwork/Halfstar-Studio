@@ -153,7 +153,7 @@ void Gestures::set(const QString& id, float value, bool held) {
     Gesture& gesture = it->second;
     gesture.held = held;
     gesture.last = QDateTime::currentMSecsSinceEpoch();
-    const int tick = int(a.engine().positionTicks());
+    const int tick = int(a.engine().positionOf(id));
     const float norm = ref.norm();
     if (!gesture.points.empty() && jumped(gesture.points.back().tick, tick)) wrap(id, gesture);
     if (!gesture.points.empty() && gesture.points.back().tick == tick) gesture.points.back().value = norm;
@@ -168,7 +168,7 @@ void Gestures::release(const QString& id) {
         auto g = a.project().lock();
         Project& p = a.project();
         const ParamRef ref = resolveParam(p, id);
-        const int tick = int(a.engine().positionTicks());
+        const int tick = int(a.engine().positionOf(id));
         if (ref.valid()) {
             auto& points = it->second.points;
             if (!points.empty() && tick > points.back().tick) points.push_back({ tick, points.back().value });
@@ -203,8 +203,8 @@ void Gestures::follow() {
     std::vector<QString> over;
     {
         auto g = a.project().lock();
-        const int tick = int(a.engine().positionTicks());
         for (auto& [id, gesture] : m_gestures) {
+            const int tick = int(a.engine().positionOf(id));
             if (!gesture.held && now - gesture.last > 500) { over.push_back(id); continue; }
             if (gesture.points.empty()) continue;
             const float value = gesture.points.back().value;

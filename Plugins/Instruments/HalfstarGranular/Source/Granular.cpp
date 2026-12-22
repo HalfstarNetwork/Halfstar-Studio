@@ -114,6 +114,8 @@ class GranularInstrument : public kit::InstrumentProcessor {
         std::array<Grain, GRAINS> grains;
         Adsr amp;
         Svf filter[2];
+        Rng random;                     // its own: the other notes and the size of the blocks change nothing
+        float chance() { return (random.next() + 1.f) * 0.5f; }
     };
     std::array<Voice, VOICES> m_voices;
     unsigned m_age = 0;
@@ -134,8 +136,6 @@ class GranularInstrument : public kit::InstrumentProcessor {
         for (Voice& v : m_voices) for (Grain& g : v.grains) g.active = false;
     }
 
-    float chance() { return (m_random.next() + 1.f) * 0.5f; }
-
     static float window(int shape, float x) {
         switch (shape) {
         case 1: return x < 0.04f ? x * 25.f : std::exp(-(x - 0.04f) * 5.f) * std::min(1.f, (1.f - x) * 8.f);
@@ -151,23 +151,23 @@ class GranularInstrument : public kit::InstrumentProcessor {
         if (free == v.grains.end()) return;
         const Material& s = *m_sound;
         const float* p = m_p;
-        float key = v.key - p[Root] + p[Transpose] + p[Fine] * 0.01f + bend() + m_random.next() * p[Scatter];
-        if (const float octave = chance(); octave < p[Octaves]) key += octave < p[Octaves] * 0.3f ? -12.f : 12.f;
+        float key = v.key - p[Root] + p[Transpose] + p[Fine] * 0.01f + bend() + v.random.next() * p[Scatter];
+        if (const float octave = v.chance(); octave < p[Octaves]) key += octave < p[Octaves] * 0.3f ? -12.f : 12.f;
         const double step = std::exp2(std::clamp(double(key), -96.0, 96.0) / 12.0) * s.rate / m_sr;
         // The grain is centred on its place, and stays inside the sound
         const double length = std::max(1.0, double(size) * m_sr), span = length * step, all = s.frames();
-        double place = p[Position] * all + v.travelled * s.rate + double(m_random.next()) * p[Spray] * s.rate;
+        double place = p[Position] * all + v.travelled * s.rate + double(v.random.next()) * p[Spray] * s.rate;
         place -= std::floor(place / all) * all;
         double from = place - span * 0.5;
         from = span >= all - 4 ? 0 : std::clamp(from, 0.0, all - 4 - span);
-        const bool backwards = chance() < p[Reverse];
+        const bool backwards = v.chance() < p[Reverse];
         Grain& g = *free;
         g.active = true;
         g.pos = backwards ? from + std::min(span, all - 4) : from;
         g.step = backwards ? -step : step;
         g.at = 0;
         g.by = float(1.0 / length);
-        panGains(m_random.next() * p[Width], g.left, g.right);
+        panGains(v.random.next() * p[Width], g.left, g.right);
     }
 
 public:
@@ -204,6 +204,7 @@ protected:
         v->key = e.pitch();
         v->age = ++m_age;
         v->velocity = e.velocity;
+        v->random.fork(m_random);
         panGains(e.pan, v->left, v->right);
         v->travelled = 0;
         v->next = 0;
@@ -233,7 +234,7 @@ protected:
                 if (v.next <= 0) {
                     startGrain(v, p[Size]);
                     // Not too regular: an even stream would hum at the speed of the grains
-                    v.next += std::max(16.0, between * (1.0 + 0.45 * m_random.next()));
+                    v.next += std::max(16.0, between * (1.0 + 0.45 * v.random.next()));
                 }
                 v.travelled += double(p[Speed]) / m_sr;
                 float l = 0, r = 0;

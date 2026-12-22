@@ -292,6 +292,8 @@ void AudioEngine::play() {
     ++m_pass;
     m_loops = 0;
     for (SlotGain& s : m_gains) { s.outWait = -1; s.waits.fill(-1); }       // nothing is heard yet: straight to the right delay
+    m_since = m_position;
+    m_looped = false;
     m_playing = true;
     emit transportChanged();
 }
@@ -323,7 +325,8 @@ void AudioEngine::setPosition(double ticks) {
     if (m_exporting) return;
     auto g = m_project.lock();
     endLive();
-    m_position = std::max(0.0, ticks);
+    m_since = m_position = std::max(0.0, ticks);
+    m_looped = false;
     allNotesOff();
     emit transportChanged();
 }
@@ -386,6 +389,39 @@ double AudioEngine::monitorDelayMs() const {
     if (m_captureDevice && m_captureDevice->capture.internalSampleRate > 0) seconds += double(m_captureDevice->capture.internalPeriodSizeInFrames) / m_captureDevice->capture.internalSampleRate;
     { auto g = m_project.lock(); seconds += m_routing.departure(0) / double(m_sr); }
     return seconds * 1000;
+}
+
+int AudioEngine::lateness(const QString& param) const {
+    if (m_routing.passed(0) <= 0) return 0;         // the last of all
+    const auto parts = QStringView(param).split(QLatin1Char('/'));
+    if (parts.size() < 3) return 0;
+    const int id = parts[1].toInt(), slot = slotOf(id);
+    if (slot < 0) return 0;
+    if (parts[0] == QLatin1String("tr")) {
+        const bool mix = parts[2] == QLatin1String("vol") || parts[2] == QLatin1String("pan") || parts[2] == QLatin1String("send");
+        return mix ? m_routing.passed(slot) : 0;    // what an instrument plays begins with it
+    }
+    if (parts[0] != QLatin1String("fx")) return 0;
+    int late = m_routing.passed(slot);
+    const Track* t = m_project.track(id);
+    if (!t || m_frozen.count(id)) return late;
+    // Without this effect and those after it
+    const int uid = parts[2].toInt();
+    bool after = false;
+    for (const EffectSlot& e : t->effects) {
+        after |= e.uid == uid;
+        if (const EffectRT* rt = after && !e.bypass ? effectOf(e) : nullptr) late -= rt->latency;
+    }
+    return std::max(0, late);
+}
+
+double AudioEngine::heardAt(const QString& param, double tick) const {
+    const int late = lateness(param);
+    if (!late) return tick;
+    const double at = tick - late * m_tempo.bpmAt(tick) * PPQ / (60.0 * m_sr);
+    if (at >= m_since) return at;
+    // What was played just before the loop came back is still on its way
+    return m_looped ? std::max(m_since, at + std::max(m_project.meter.barTicks(), m_project.loopEnd - m_project.loopStart)) : m_since;
 }
 
 int AudioEngine::recordingDelay() const {
@@ -1310,6 +1346,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
 
     // Clear the mixer inputs
     const int slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
+    followTracks();
+    updateRouting(slotCount);
     for (int s = 0; s < slotCount; ++s) {
         std::fill_n(m_bus[size_t(s)][0].begin(), n, 0.f);
         std::fill_n(m_bus[size_t(s)][1].begin(), n, 0.f);
@@ -1326,17 +1364,20 @@ void AudioEngine::renderSub(int n, bool realtime) {
         const bool loop = m_exporting ? m_exportingLoop : m_project.looping && !m_liveOn && !m_punching;
         const double start = double(m_project.loopStart);
         const double end = std::max(start + m_project.meter.barTicks(), double(m_project.loopEnd));
+        const auto place = [&](const QString& param) { return heardAt(param, t0); };
         if (loop && (t0 >= end || t0 < start)) {
             // The last block stopped exactly at the end
-            if (t0 >= end && t0 < end + n * tps) { ++m_pass; ++m_loops; if (m_recording) ++m_recordWraps; }
+            m_looped = t0 >= end && t0 < end + n * tps;
+            if (m_looped) { ++m_pass; ++m_loops; if (m_recording) ++m_recordWraps; }
             endSounding(0);
+            m_since = start;
             t0 = start;
         }
         const double t1 = later(t0, n);
         if (!map.constant()) tps = pace(t0, t1, n);
         if (loop && t1 > end) {
             const int split = std::clamp(int(map.constant() ? (end - t0) / tps : map.secondsBetween(t0, end) * m_sr), 0, n);
-            automation::apply(m_project, t0);
+            automation::apply(m_project, t0, true, place);
             m_cutAt = end; // notes still sounding at the loop point are released there
             const double before = map.constant() ? tps : pace(t0, end, split);
             collectEvents(t0, end, split, before);
@@ -1363,11 +1404,13 @@ void AudioEngine::renderSub(int n, bool realtime) {
             renderFrozen(t0, 0, split, before, true);
             renderFrozen(start, split, n - split, then, true);
             m_position = t1b;
+            m_since = start;
+            m_looped = true;
         } else if (m_liveOn) {
             m_parts[0] = { 0, n, t0, tps, m_pass };
             const double until = m_liveFrom;
             const int split = std::clamp(int((until - t0) / tps + 0.48), 0, n);
-            automation::apply(m_project, t0, t0 < until);
+            automation::apply(m_project, t0, t0 < until, place);
             if (t0 < until) {       // the song, up to the first clip
                 if (t1 > until) m_cutAt = until;
                 collectEvents(t0, std::min(t1, until), n, tps);
@@ -1381,7 +1424,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             m_position = t1;
         } else {
             m_parts[0] = { 0, n, t0, tps, m_pass };
-            automation::apply(m_project, t0);
+            automation::apply(m_project, t0, true, place);
             collectEvents(t0, t1, n, tps);
             renderAudioClips(t0, 0, n, tps);
             renderFrozen(t0, 0, n, tps, true);
@@ -1898,8 +1941,6 @@ void AudioEngine::updateRouting(int slotCount) {
 // tracks, in the order of their routing, wherever they are in the list.
 void AudioEngine::processMixer(int n) {
     const int slotCount = std::min(int(m_project.tracks.size()) + 1, MAX_TRACKS);
-    followTracks();
-    updateRouting(slotCount);
     const bool history = int(m_history.size()) >= slotCount;
 
     const TransportInfo& ti = m_transport;
@@ -2249,7 +2290,8 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         m_exportingLoop = seamless;
         m_pass = 0;     // the same draw for every export of a song
         m_loops = 0;
-        m_position = startTick;
+        m_since = m_position = startTick;
+        m_looped = false;
         m_playing = true;
     }
     const long long musicFrames = std::llround(m_project.tempoMap().secondsBetween(startTick, startTick + totalTicks) * m_sr);
