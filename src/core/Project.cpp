@@ -634,11 +634,12 @@ static QJsonArray notesToJson(const std::vector<Note>& notes) {
     QJsonArray a;
     for (auto& n : notes) {
         QJsonArray x { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 };
-        const bool waits = n.every != 1;
+        const bool own = n.pan != 0.f || n.fine != 0.f, waits = n.every != 1 || own;
         if (n.chance < 1.f || n.mute || n.marks || waits) x.append(double(n.chance));
         if (n.mute || n.marks || waits) x.append(n.mute ? 1 : 0);
         if (n.marks || waits) x.append(n.marks);
         if (waits) { x.append(n.every); x.append(n.turn); }
+        if (own) { x.append(double(n.pan)); x.append(double(n.fine)); }
         a.append(x);
     }
     return a;
@@ -659,6 +660,8 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
         n.marks = x.at(8).toInt() & Note::AllMarks;
         n.every = std::clamp(x.at(9).toInt(1), 0, Note::MAX_EVERY);
         n.turn = std::clamp(x.at(10).toInt(1), 1, n.every ? n.every : 2);
+        n.pan = std::clamp(float(x.at(11).toDouble()), -1.f, 1.f);
+        n.fine = std::clamp(float(x.at(12).toDouble()), -Note::MAX_FINE, Note::MAX_FINE);
         out.push_back(n);
     }
     return out;

@@ -25,6 +25,7 @@ private:
         SamplePtr sound;
         double pos = 0, step = 1;
         float velocity = 1, env = 1, fall = 1, fade = 1;
+        float left = 1, right = 1;      // the pan of the note
         dsp::Svf filter[2];
     };
     std::array<SamplePtr, pads::COUNT> m_sounds;
