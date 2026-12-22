@@ -762,6 +762,14 @@ void PianoRollView::canvasMove(QMouseEvent* e) {
     refresh();
 }
 
+Qt::Orientations PianoRollView::dragScrolls() const {
+    switch (m_drag) {
+    case Drag::Move: case Drag::Select: return Qt::Horizontal | Qt::Vertical;
+    case Drag::Resize: case Drag::ResizeLeft: case Drag::Seek: return Qt::Horizontal;
+    default: return {};
+    }
+}
+
 void PianoRollView::seekTo(double x) {
     auto& a = App::get();
     int start, length;
