@@ -457,6 +457,13 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [x] Templates on the first page, the last ones used first; projects pinned at the top; cards or list
 - [ ] Listen to a template before choosing it
 
+## Chapter 3 — Damaged files, and a lighter application
+
+- [x] `--selftest-damage`: thousands of projects, FL Studio, Live, MIDI and MusicXML files, sounds and archives damaged at random, also with the memory sanitizers
+- [x] Nothing is drawn while nothing moves: the window was drawn again 48 times a second
+- [x] Limiter, Compressor, Synth, 808 and Acoustic: the same sound for about half of the processor
+- [x] The clock of the interface slows down while the window is reduced
+
 ## Next
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed

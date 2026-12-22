@@ -140,6 +140,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The application rests when nothing moves: the window was drawn again all the time, even with nothing playing (about ten times less work for the processor and the graphics card, longer battery life)
+- Songs use much less of the processor: the Limiter, the Compressor, Halfstar Synth, 808 and Acoustic do the same work in about half the time, and exports are faster
+- Texts of the editors are drawn faster, above all on computers with many fonts
+- Reduced to the taskbar, the application does nearly nothing, unless a song plays
+- FL Studio, Live, MIDI and MusicXML files that are damaged: notes at impossible places, or a tempo that is not a number, no longer get into the project
 - A recording that is cut in two sounds as if it was not: each cut left a tiny hole
 - Browser: favourites that are not in a sound pack are found by the search; a search with more than 300 sounds says that there are others
 - Closing the application also closes the windows of plugins: it went on running behind them
