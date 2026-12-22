@@ -527,6 +527,7 @@ public:
     // A plugin only fills the outputs it was told about, and only hears of them while it is stopped
     void useOutputs(const std::vector<int>& pairs) override {
         if (!component || !processor || pairs == usedOutputs) return;
+        allNotesOff();
         processor->setProcessing(false);
         component->setActive(false);
         for (const int p : usedOutputs) if (!std::binary_search(pairs.begin(), pairs.end(), p)) component->activateBus(kAudio, kOutput, p, false);
@@ -548,10 +549,12 @@ public:
         std::vector<float> l(64), r(64);
         TransportInfo t;
         process(l.data(), r.data(), 64, offs, t, nullptr, nullptr);
+        sounding.clear();
     }
 
     void reset() override {
         if (!processor || !component) return;
+        allNotesOff();          // it forgets its notes: each has its end before
         processor->setProcessing(false);
         component->setActive(false);
         component->setActive(true);
