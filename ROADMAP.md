@@ -468,7 +468,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 
 - [x] Pictures of the songs on projects and templates
 - [x] Templates on the first page, the last ones used first; projects pinned at the top; cards or list
-- [ ] Listen to a template before choosing it
+- [x] Listen to a template before choosing it (`feat/modulation`)
 
 ## Next
 
