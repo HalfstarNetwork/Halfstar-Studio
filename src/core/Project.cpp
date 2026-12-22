@@ -82,6 +82,7 @@ void Project::clear() {
     markers.clear();
     title = QStringLiteral("Untitled");
     bpm = 120.0;
+    tempos.clear();
     meter = {};
     scaleRoot = 0;
     scale = ScaleType::None;
@@ -615,6 +616,11 @@ QJsonObject Project::toJson(const QString& baseDir) const {
     o["notes"] = notes;
     o["createdAt"] = createdAt.toString(Qt::ISODate);
     o["bpm"] = bpm;
+    if (!tempos.empty()) {
+        QJsonArray list;
+        for (const auto& t : tempos) list.append(QJsonArray { t.tick, t.bpm, t.glide ? 1 : 0 });
+        o["tempos"] = list;
+    }
     if (meter != TimeSignature {}) o["meter"] = meter.name();
     o["scaleRoot"] = scaleRoot;
     o["scale"] = int(scale);
@@ -694,6 +700,19 @@ QJsonObject Project::toJson(const QString& baseDir) const {
     return o;
 }
 
+void Project::addTempo(TempoPoint t) {
+    t.bpm = std::clamp(t.bpm, MIN_BPM, MAX_BPM);
+    std::erase_if(tempos, [&](const TempoPoint& o) { return o.tick == t.tick; });
+    tempos.insert(std::upper_bound(tempos.begin(), tempos.end(), t, [](const TempoPoint& a, const TempoPoint& b) { return a.tick < b.tick; }), t);
+}
+
+void Project::setTempo(int tick, double value) {
+    value = std::clamp(value, MIN_BPM, MAX_BPM);
+    TempoPoint* here = nullptr;
+    for (TempoPoint& t : tempos) if (t.tick <= tick) here = &t;
+    (here ? here->bpm : bpm) = value;
+}
+
 void Project::sortMarkers() {
     std::stable_sort(markers.begin(), markers.end(), [](const Marker& a, const Marker& b) { return a.tick < b.tick; });
     markers.erase(std::unique(markers.begin(), markers.end(), [](const Marker& a, const Marker& b) { return a.tick == b.tick; }), markers.end());
@@ -706,7 +725,12 @@ static void readCommon(Project& p, const QJsonObject& o) {
     p.notes = o["notes"].toString();
     p.createdAt = QDateTime::fromString(o["createdAt"].toString(), Qt::ISODate);
     if (!p.createdAt.isValid()) p.createdAt = QDateTime::currentDateTime();
-    p.bpm = std::clamp(o["bpm"].toDouble(120), 20.0, 400.0);
+    p.bpm = std::clamp(o["bpm"].toDouble(120), MIN_BPM, MAX_BPM);
+    p.tempos.clear();
+    for (const auto& v : o["tempos"].toArray()) {
+        const QJsonArray t = v.toArray();
+        p.addTempo({ std::max(0, t.at(0).toInt()), t.at(1).toDouble(120), t.at(2).toInt() != 0 });
+    }
     const QStringList meter = o["meter"].toString().split(QLatin1Char('/'));
     p.meter = meter.size() == 2 ? TimeSignature { meter[0].toInt(), meter[1].toInt() } : TimeSignature {};
     if (!p.meter.valid()) p.meter = {};
