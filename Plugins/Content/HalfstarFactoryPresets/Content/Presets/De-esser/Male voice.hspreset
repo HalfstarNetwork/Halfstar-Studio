@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "De-esser",
+    "name": "Male voice",
+    "type": "Effect",
+    "values": {
+        "Frequency": 5000.0,
+        "Threshold": -30.0,
+        "Range": 7.0
+    }
+}

@@ -1,0 +1,40 @@
+{
+    "format": "halfstar-chain",
+    "name": "Lo-fi keys",
+    "type": "Keys and pads",
+    "effects": [
+        {
+            "effect": "Tape",
+            "values": {
+                "Drive": 2.0,
+                "Soften": 0.7,
+                "Head bump": 0.4,
+                "Flutter": 0.5
+            }
+        },
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 120.0,
+                "High cut": 7000.0
+            }
+        },
+        {
+            "effect": "Tremolo",
+            "values": {
+                "Shape": 0.0,
+                "Sync": 0.0,
+                "Rate": 4.5,
+                "Depth": 0.2,
+                "Auto-pan": 1.0
+            }
+        },
+        {
+            "effect": "Reverb",
+            "values": {
+                "Size": 0.35,
+                "Mix": 0.15
+            }
+        }
+    ]
+}

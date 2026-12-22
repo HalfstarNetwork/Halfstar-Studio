@@ -2,6 +2,7 @@
 #include "ProjectDoc.h"
 #include "Section.h"
 #include "Extensions.h"
+#include "Freeze.h"
 #include "ProjectFiles.h"
 #include "ProjectStore.h"
 
@@ -39,6 +40,11 @@ void App::destroy() {
 
 App::App() {
     m_engine = std::make_unique<AudioEngine>(m_project);
+    connect(m_engine.get(), &AudioEngine::recordingFinished, this, [this](int clip) {
+        notifyChanged(true);
+        selectClip(clip);
+        commit(QStringLiteral("Record"));
+    });
     connect(m_engine.get(), &AudioEngine::pluginEdited, this, [this](const QString& param, bool known, bool done) {
         if (!done) return;
         QString name;
@@ -165,7 +171,16 @@ QByteArray App::snapshot() const {
     return QJsonDocument(m_project.toJson()).toJson(QJsonDocument::Compact);
 }
 
+void App::thawChanged() {
+    QStringList names;
+    { auto g = m_project.lock(); names = freeze::thawChanged(m_project); }
+    if (names.isEmpty()) return;
+    notifyChanged(true);
+    emit statusMessage(QStringLiteral("%1 changed: no longer frozen.").arg(names.join(QStringLiteral(", "))));
+}
+
 void App::commit(const QString& label) {
+    thawChanged();
     const QByteArray snap = snapshot();
     if (m_undoIndex >= 0 && m_base == snap) return;
     m_history.resize(size_t(m_undoIndex + 1));
@@ -196,6 +211,7 @@ void App::step(const QByteArray& from, const QByteArray& to) {
     fixSelection();
     m_modified = true;
     notifyChanged(true);
+    emit notesChanged(0);
     emit historyChanged();
     emit titleChanged();
 }
@@ -241,6 +257,7 @@ void App::loadShared(const QJsonObject& project) {
     fixSelection();
     m_modified = true;
     notifyChanged(true);
+    thawChanged();
     if (track != m_selectedTrack) emit trackSelected(m_selectedTrack);
     if (clip != m_selectedClip) emit clipSelected(m_selectedClip);
     emit titleChanged();
@@ -286,6 +303,7 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
     if (from != path) { QFile f(from); f.open(QIODevice::ReadOnly); tmp.fromJson(QJsonDocument::fromJson(f.readAll()).object(), QFileInfo(path).absolutePath()); }
     // Sounds that moved with the project, or whose pack is somewhere else since an update
     if (!files::missing(tmp).isEmpty()) files::relink(tmp, files::usualPlaces(path));
+    freeze::thawLost(tmp);
     {
         auto g = m_project.lock();
         m_project.fromJson(tmp.toJson());
@@ -328,6 +346,26 @@ bool App::saveProject(const QString& path, QString* err) {
     m_engine->syncRuntime();
     emit titleChanged();
     return true;
+}
+
+void App::projectMoved(const QString& from, const QString& to) {
+    if (m_path.isEmpty() || from == to || QDir::cleanPath(m_path) != QDir::cleanPath(from)) return;
+    const QString before = QDir::cleanPath(QFileInfo(from).absolutePath()) + QLatin1Char('/');
+    const QString after = QDir::cleanPath(QFileInfo(to).absolutePath()) + QLatin1Char('/');
+    {
+        auto g = m_project.lock();
+        for (const QString& f : m_project.referencedFiles())
+            if (const QString clean = QDir::cleanPath(f); clean.startsWith(before)) m_project.replaceFile(f, after + clean.mid(before.size()));
+        m_project.title = QFileInfo(to).completeBaseName();
+    }
+    // The history too: undo must not look for the sounds where they were
+    const auto moved = [&](QByteArray& json) { json.replace('"' + before.toUtf8(), '"' + after.toUtf8()); };
+    for (Edit& e : m_history) { moved(e.before); moved(e.after); }
+    m_path = to;
+    attachProjectFolder();
+    m_base = snapshot();
+    notifyChanged(true);
+    emit titleChanged();
 }
 
 bool App::saveAsNew(const QString& name, QString* err) {

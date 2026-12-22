@@ -23,7 +23,16 @@ QString ExportController::projectTitle() const {
     return App::get().project().title;
 }
 
-QString ExportController::scopeText() const {
+QStringList ExportController::parts() const {
+    auto g = App::get().project().lock();
+    const Project& p = App::get().project();
+    const QString bars = QStringLiteral("bars %1 – %2").arg(p.loopStart / TICKS_PER_BAR + 1).arg(std::max(p.loopStart / TICKS_PER_BAR + 1, p.loopEnd / TICKS_PER_BAR));
+    return { QStringLiteral("Whole song"), QStringLiteral("Loop section (%1)").arg(bars), QStringLiteral("Seamless loop (%1)").arg(bars) };
+}
+
+QString ExportController::scopeText(int part) const {
+    if (part == 1) return QStringLiteral("Only the loop section, plus 2 seconds for reverb tails.");
+    if (part == 2) return QStringLiteral("The loop section cut to the exact length, its tails folded over the beginning: it repeats without a gap in any software.");
     bool empty;
     { auto g = App::get().project().lock(); empty = App::get().project().clips.empty(); }
     return empty ? QStringLiteral("The arrangement is empty: the loop section will be exported.")
@@ -39,7 +48,15 @@ int ExportController::defaultMp3() const { return std::max(0, int(QStringList { 
 
 void ExportController::openFolder() { QDesktopServices::openUrl(QUrl::fromLocalFile(m_folder)); }
 
-QString ExportController::run(const QString& rawName, bool wav, int bits, bool mp3, int kbps, bool stems) {
+static QString describe(const AudioEngine::ExportReport& r) {
+    if (r.lufs <= Loudness::SILENCE) return QStringLiteral("The file is silent.");
+    QString t = QStringLiteral("Loudness %1 LUFS · true peak %2 dB.").arg(r.lufs, 0, 'f', 1).arg(r.truePeak, 0, 'f', 1);
+    if (r.heldByPeaks) t += QStringLiteral(" Its peaks do not leave room for more: put a Limiter on the master and raise its gain to go louder.");
+    else if (r.truePeak > 0.05f) t += QStringLiteral(" It goes over 0 dB and will distort: lower the master, add a Limiter, or choose another level.");
+    return t;
+}
+
+QString ExportController::run(const QString& rawName, bool wav, int bits, bool mp3, int kbps, bool stems, int part, double level) {
     if (!wav && !mp3 && !stems) return QStringLiteral("Select at least one format.");
     if (m_busy) return QStringLiteral("An export is already running.");
     QString name = rawName.trimmed();
@@ -54,6 +71,10 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool m
     if (stems) opt.stemsDir = QDir(m_folder).filePath(name + QStringLiteral(" - stems"));
     opt.bits = bits;
     opt.mp3Kbps = kbps;
+    using Options = AudioEngine::ExportOptions;
+    opt.part = part == 1 ? Options::Part::Section : part == 2 ? Options::Part::SeamlessSection : Options::Part::Song;
+    opt.level = level == 0 ? Options::Level::AsMixed : level > 0 ? Options::Level::Peak : Options::Level::Loudness;
+    if (level < 0) opt.lufs = float(level);
 
     m_busy = true;
     m_cancel = false;
@@ -61,12 +82,14 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool m
     emit busyChanged();
     emit progressChanged();
     QString err;
+    AudioEngine::ExportReport report;
     const bool ok = App::get().engine().exportSong(opt, [this](double f) {
         m_progress = f;
         emit progressChanged();
         QCoreApplication::processEvents();
         return !m_cancel;
-    }, &err);
+    }, &err, &report);
+    m_report = ok && (wav || mp3) ? describe(report) : QString();
     m_busy = false;
     m_lastFile = !ok ? QString() : !opt.wavPath.isEmpty() ? opt.wavPath : opt.mp3Path;
     emit busyChanged();

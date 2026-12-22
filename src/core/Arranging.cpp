@@ -61,6 +61,12 @@ void removeTime(Project& p, int start, int end) {
     splitAt(p, start);
     splitAt(p, end);
     std::erase_if(p.clips, [&](const Clip& c) { return c.start >= start && c.start < end; });
+    // A section that is only cut short keeps its name, on what is left of it
+    const bool named = std::any_of(p.markers.begin(), p.markers.end(), [&](const Marker& m) { return m.tick == end; });
+    if (!named && end < p.songLengthTicks())
+        for (auto m = p.markers.rbegin(); m != p.markers.rend(); ++m)
+            if (m->tick >= start && m->tick < end) { m->tick = end; break; }
+    p.sortMarkers();
     std::erase_if(p.markers, [&](const Marker& m) { return m.tick >= start && m.tick < end; });
     shiftFrom(p, end, start - end);
     p.removeUnusedPatterns();

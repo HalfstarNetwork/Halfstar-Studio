@@ -1,0 +1,15 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Phaser",
+    "name": "Electric piano",
+    "type": "Effect",
+    "values": {
+        "Type": 0.0,
+        "Rate": 0.8,
+        "Depth": 0.5,
+        "Centre": 700.0,
+        "Feedback": 0.2,
+        "Stereo": 0.4,
+        "Mix": 0.5
+    }
+}

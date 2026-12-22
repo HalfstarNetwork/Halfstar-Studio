@@ -16,9 +16,12 @@ static const QStringList& leftOut() {
 // ---------------------------------------------------------------------------
 // Project -> list
 // ---------------------------------------------------------------------------
+// Which tracks are frozen is up to each person: it changes nothing to what is heard
+static bool personal(const QString& key) { return key == QLatin1String("frozen") || key == QLatin1String("frozenKey"); }
+
 static void putStrip(Doc& d, const QString& at, const QJsonObject& o) {
     for (auto it = o.begin(); it != o.end(); ++it)
-        if (it.key() != QLatin1String("effects")) d.insert(at + it.key(), it.value());
+        if (it.key() != QLatin1String("effects") && !personal(it.key())) d.insert(at + it.key(), it.value());
     QJsonArray order;
     for (const auto& v : o["effects"].toArray()) {
         const QString uid = QString::number(v.toObject()["uid"].toInt());
@@ -125,6 +128,8 @@ QJsonObject build(const Doc& d, const QJsonObject& mine) {
             for (const auto& s : o["sends"].toArray()) if (isBus(s.toObject()["target"].toInt())) sends.append(s);
             if (sends.isEmpty()) o.remove(QStringLiteral("sends")); else o["sends"] = sends;
         }
+        for (const auto& v : mine["tracks"].toArray())
+            if (const QJsonObject own = v.toObject(); own["id"] == o["id"]) for (auto it = own.begin(); it != own.end(); ++it) if (personal(it.key())) o[it.key()] = it.value();
         list.append(o);
     });
     p["tracks"] = list;

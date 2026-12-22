@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-chain",
+    "name": "Clean bass",
+    "type": "Bass",
+    "effects": [
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 30.0,
+                "Mid": -2.0,
+                "Mid freq": 250.0
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -20.0,
+                "Ratio": 4.0,
+                "Attack": 20.0,
+                "Release": 150.0,
+                "Makeup": 3.0,
+                "Mix": 1.0
+            }
+        }
+    ]
+}

@@ -367,16 +367,22 @@ static QString absPath(const QString& path, const QString& base) {
 
 QStringList Project::referencedFiles() const {
     QStringList l;
-    for (auto& t : tracks) if (!t.samplePath.isEmpty()) l << t.samplePath;
-    for (auto& t : tracks) for (auto& f : t.padSamples) if (!f.isEmpty()) l << f;
+    for (auto& t : tracks) {
+        if (!t.samplePath.isEmpty()) l << t.samplePath;
+        for (auto& f : t.padSamples) if (!f.isEmpty()) l << f;
+        if (!t.frozen.isEmpty()) l << t.frozen;
+    }
     for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
     l.removeDuplicates();
     return l;
 }
 
 void Project::replaceFile(const QString& from, const QString& to) {
-    for (auto& t : tracks) if (t.samplePath == from) t.samplePath = to;
-    for (auto& t : tracks) for (auto& f : t.padSamples) if (f == from) f = to;
+    for (auto& t : tracks) {
+        if (t.samplePath == from) t.samplePath = to;
+        for (auto& f : t.padSamples) if (f == from) f = to;
+        if (t.frozen == from) t.frozen = to;
+    }
     for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
     ++structureVersion;
 }
@@ -473,7 +479,11 @@ static void mixerFromJson(Track& t, const QJsonObject& j) {
 
 static QJsonArray notesToJson(const std::vector<Note>& notes) {
     QJsonArray a;
-    for (auto& n : notes) a.append(QJsonArray { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 });
+    for (auto& n : notes) {
+        QJsonArray x { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 };
+        if (n.chance < 1.f) x.append(double(n.chance));
+        a.append(x);
+    }
     return a;
 }
 
@@ -484,6 +494,7 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
         Note n;
         n.start = x[0].toInt(); n.length = std::max(1, x[1].toInt()); n.key = x[2].toInt();
         n.velocity = float(x[3].toDouble(0.8)); n.roll = std::max(1, x[4].toInt(1)); n.slide = x[5].toInt() != 0;
+        n.chance = std::clamp(float(x.at(6).toDouble(1.0)), 0.f, 1.f);
         out.push_back(n);
     }
     return out;
@@ -610,6 +621,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
                 exposedToJson(j, t.exposed);
             }
         }
+        if (!t.frozen.isEmpty()) { j["frozen"] = relPath(t.frozen, baseDir); j["frozenKey"] = t.frozenKey; }
         if (!t.automation.isEmpty()) j["automation"] = QJsonArray::fromStringList(t.automation);
         trs.append(j);
     }
@@ -640,7 +652,9 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         case ClipType::Notes: j["pattern"] = c.patternId; break;
         case ClipType::Audio:
             j["audio"] = relPath(c.audioPath, baseDir); j["tempoSync"] = c.tempoSync; j["sourceBpm"] = c.sourceBpm;
-            j["gain"] = c.gain; j["pitch"] = c.pitch; break;
+            j["gain"] = c.gain; j["pitch"] = c.pitch;
+            if (c.takes > 1) { j["takes"] = c.takes; j["take"] = c.take; j["takeLength"] = c.takeLength; }
+            break;
         case ClipType::Automation: {
             j["param"] = c.paramId;
             j["points"] = pointsToJson(c.points);
@@ -701,6 +715,9 @@ static void readClipCommon(Clip& c, const QJsonObject& j, const QString& baseDir
     c.fadeOut = std::max(0, j["fadeOut"].toInt());
     c.audioPath = absPath(j["audio"].toString(), baseDir); c.tempoSync = j["tempoSync"].toBool(true);
     c.sourceBpm = j["sourceBpm"].toDouble(); c.gain = float(j["gain"].toDouble(1)); c.pitch = float(j["pitch"].toDouble());
+    c.takes = std::clamp(j["takes"].toInt(1), 1, 10000);
+    c.take = std::clamp(j["take"].toInt(0), 0, c.takes - 1);
+    c.takeLength = std::max(0, j["takeLength"].toInt(0));
     c.paramId = j["param"].toString();
     c.points = pointsFromJson(j["points"]);
 }
@@ -746,6 +763,8 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             t.kind = TrackKind(std::clamp(j["kind"].toInt(), 0, 2));
             if (t.kind == TrackKind::Instrument) readInstrument(t, j, baseDir, "instrument");
             mixerFromJson(t, j);
+            t.frozen = absPath(j["frozen"].toString(), baseDir);
+            t.frozenKey = j["frozenKey"].toString();
             for (auto a : j["automation"].toArray()) t.automation << a.toString();
             tracks.push_back(t);
         }

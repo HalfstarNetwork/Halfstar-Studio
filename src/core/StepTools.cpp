@@ -7,6 +7,17 @@ namespace halfstar::steps {
 
 static int length(const Pattern& p) { return std::max(TICKS_PER_STEP, p.length); }
 
+void setLength(Pattern& p, int steps) {
+    const int was = length(p), now = std::max(1, steps) * TICKS_PER_STEP;
+    const bool aside = std::any_of(p.notes.begin(), p.notes.end(), [&](const Note& n) { return n.start >= was; });
+    if (now > was && !aside) {
+        const std::vector<Note> once = p.notes;
+        for (int at = was; at < now; at += was)
+            for (Note n : once) if (n.start += at; n.start < now) p.notes.push_back(n);
+    }
+    p.length = now;
+}
+
 void fill(Pattern& p, int every, int key) {
     for (int at = 0; at < length(p); at += every * TICKS_PER_STEP) {
         if (std::any_of(p.notes.begin(), p.notes.end(), [at](const Note& n) { return n.start == at; })) continue;
@@ -20,12 +31,12 @@ void fill(Pattern& p, int every, int key) {
 
 void shift(Pattern& p, int by) {
     const int len = length(p);
-    for (Note& n : p.notes) n.start = ((n.start + by * TICKS_PER_STEP) % len + len) % len;
+    for (Note& n : p.notes) if (n.start < len) n.start = ((n.start + by * TICKS_PER_STEP) % len + len) % len;
 }
 
 void reverse(Pattern& p) {
     const int len = length(p);
-    for (Note& n : p.notes) n.start = ((len - TICKS_PER_STEP - n.start) % len + len) % len;
+    for (Note& n : p.notes) if (n.start < len) n.start = ((len - TICKS_PER_STEP - n.start) % len + len) % len;
 }
 
 void humanize(Pattern& p, float amount, unsigned seed) {
@@ -36,6 +47,10 @@ void humanize(Pattern& p, float amount, unsigned seed) {
 
 void accent(Pattern& p, int every) {
     for (Note& n : p.notes) n.velocity = n.start % (every * TICKS_PER_STEP) == 0 ? 0.95f : 0.6f;
+}
+
+void vary(Pattern& p, int every, float chance) {
+    for (Note& n : p.notes) n.chance = n.start % (every * TICKS_PER_STEP) == 0 ? 1.f : chance;
 }
 
 void ramp(Pattern& p, bool up) {

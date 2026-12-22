@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Transient",
+    "name": "More room",
+    "type": "Effect",
+    "values": {
+        "Attack": 0.0,
+        "Sustain": 0.7,
+        "Speed": 25.0,
+        "Output": -2.0
+    }
+}

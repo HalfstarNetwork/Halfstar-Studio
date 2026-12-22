@@ -49,6 +49,7 @@ class MixerController : public QObject {
     Q_PROPERTY(int trackId READ trackId NOTIFY changed)
     Q_PROPERTY(QString trackName READ trackName NOTIFY changed)
     Q_PROPERTY(bool isMaster READ isMaster NOTIFY changed)
+    Q_PROPERTY(bool frozen READ frozen NOTIFY changed)
     Q_PROPERTY(QVariantList effects READ effects NOTIFY changed)        // [{ uid, name, enabled, type, vst, graph, compared, onB }]
     Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
@@ -60,6 +61,8 @@ public:
     int trackId() const;
     QString trackName() const;
     bool isMaster() const;
+    bool frozen() const;
+    Q_INVOKABLE void unfreeze();
     QVariantList effects() const { return m_effects; }
     int currentEffect() const { return m_current; }
     void setCurrentEffect(int uid);
@@ -70,7 +73,10 @@ public:
 
     Q_PROPERTY(int maxEffects READ maxEffects CONSTANT)
     int maxEffects() const { return MAX_EFFECTS_PER_TRACK; }
+    // Loudness of the master since the song was started: { now, song, peak } in plain text, "–" for silence
+    Q_INVOKABLE QVariantMap loudness() const;
     Q_INVOKABLE void showAddEffectMenu();
+    Q_INVOKABLE void showChainMenu();       // saved chains, copy and paste
     Q_INVOKABLE void addEffectItem(const QString& item);   // from the Browser
     Q_INVOKABLE void moveEffect(int uid, int delta);
     Q_INVOKABLE void placeEffect(int uid, int before);      // before the effect at this place, or at the end

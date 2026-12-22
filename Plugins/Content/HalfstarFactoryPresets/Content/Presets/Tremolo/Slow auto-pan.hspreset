@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Tremolo",
+    "name": "Slow auto-pan",
+    "type": "Effect",
+    "values": {
+        "Shape": 1.0,
+        "Sync": 3.0,
+        "Depth": 0.6,
+        "Auto-pan": 1.0
+    }
+}

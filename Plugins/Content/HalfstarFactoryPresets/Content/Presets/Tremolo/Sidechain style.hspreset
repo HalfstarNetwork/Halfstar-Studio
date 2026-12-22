@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Tremolo",
+    "name": "Sidechain style",
+    "type": "Effect",
+    "values": {
+        "Shape": 4.0,
+        "Sync": 6.0,
+        "Depth": 0.85,
+        "Smooth": 0.004
+    }
+}

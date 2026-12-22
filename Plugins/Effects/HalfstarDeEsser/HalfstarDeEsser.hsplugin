@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDeEsser",
+    "FriendlyName": "Halfstar De-esser",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Tames harsh \u201cs\u201d and \u201ct\u201d sounds in vocals, and sharp hi-hats, without dulling the rest.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "deess",
+    "Bundle": "Halfstar De-esser.vst3",
+    "MenuGroup": "Dynamics",
+    "Provides": [
+        "effect:De-esser"
+    ]
+}

@@ -192,7 +192,9 @@
       </dl>
       <h3>The graph</h3>
       <div class="doc">
-        <p>Under the grid, one bar per step of the selected row: draw its <b>velocity</b>, its <b>pitch</b> or its <b>rolls</b>; right-click to go back to the default. <b>Row tools</b> fills, shifts, reverses, accents, humanizes or copies the whole row.</p>
+        <p>Under the grid, one bar per step of the selected row: draw its <b>velocity</b>, its <b>pitch</b>, its <b>rolls</b> or its <b>chance</b>; right-click to go back to the default. <b>Row tools</b> fills, shifts, reverses, accents, humanizes or copies the whole row.</p>
+        <p><b>Chance</b> is how often a step plays. At 60 % it is heard about six times out of ten, drawn again at each repeat: hi-hats and percussion stop sounding like a machine. The lane under the Piano roll does the same for melodies (click <b>Chance</b> on its left).</p>
+        <p>The button next to it sets the <b>length of the row</b>. A row of 12 steps against one of 16 falls in another place at every bar: hi-hats that turn, percussions in three over a beat in four. Its repeats are paler. When the section is too short for the rows to meet again, the same menu extends it.</p>
       </div>
       <h3>Grooves</h3>
       <div class="doc">
@@ -280,7 +282,13 @@
       </div>
       <h3>Automation</h3>
       <div class="doc">
-        <p>Right-click a track name and choose <b>Add automation lane</b> to draw how a setting changes over time — a filter that opens, a volume fade, a reverb that grows. You can also right-click a knob and choose <b>Automate in the Arrangement</b>.</p>
+        <p>Right-click a track name and choose <b>Add automation lane</b> to draw how a setting changes over time — a filter that opens, a volume fade, a reverb that grows. You can also right-click a knob and choose <b>Automate in the Arrangement</b>; those of the Master are under the last track.</p>
+        <dl class="meta">
+          <dt>Click</dt><dd>Adds a point. Drag it to move it, with its value shown; <kbd>Shift</kbd> keeps it in place in time. Points stick to the grid when they are near it.</dd>
+          <dt>Small circle</dt><dd>Between two points: drag it up or down to bend the way from one to the other.</dd>
+          <dt>Right-click</dt><dd>On a point: its exact value, a straight line, a curve or a <b>step</b> until the next point, and delete.</dd>
+        </dl>
+        <p>When the song stops, the faders and knobs go back to where you had put them.</p>
         <p>Or play it: turn on <b>Write automation</b> above the timeline, start the song and move any knob, fader or MIDI controller. What you do is written as a curve; where you touch nothing, the curves that are there stay. Do it again over a part to replace just that part.</p>
         <p id="control">For a movement that repeats, there is no curve to draw: right-click the knob and choose <b>Move with an LFO</b>. The <b>Control</b> tab (<kbd>F4</kbd>) shows everything that moves your settings:</p>
         <ul>
@@ -356,11 +364,13 @@
           <li><span>Select an audio track (templates have a <i>Vocals</i> track), or none: one is created for you.</span></li>
           <li><span>Press the <b>Record</b> button in the title bar to arm recording, then <kbd>Space</kbd>. You hear one bar of clicks first (<i>Settings › Editing</i> turns it off). Stop when you are done: the take becomes a clip.</span></li>
         </ol>
+        <p>With the <b>loop</b> on, keep singing: every pass is kept as a <b>take</b>. Click the clip and choose the take under the Arrangement. To build the best performance, cut the clip (<kbd>Shift</kbd>+<kbd>S</kbd>) and choose another take for each part.</p>
+        <p>Takes are placed where you sang them: the delay of the sound card is taken off. If they still fall early or late, <i>Settings › Audio › Recording correction</i> moves the next ones by a few milliseconds.</p>
         <p>The <b>Pitch Correct</b> effect tunes a voice to the scale of the project, from subtle to robotic.</p>
       </div>
       <h3>MIDI keyboards</h3>
       <div class="doc">
-        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Write &amp; edit</b> menu imports and exports <code>.mid</code> files. The pitch wheel bends the notes (how far is in <a href="#settings">Settings › MIDI</a>) and the modulation wheel adds a vibrato. Its knobs and faders can move any setting: see <a href="#control">Control</a>.</p>
+        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track, with its sustain pedal; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Write &amp; edit</b> menu imports and exports <code>.mid</code> files. The pitch wheel bends the notes (how far is in <a href="#settings">Settings › MIDI</a>) and the modulation wheel adds a vibrato. Its knobs and faders can move any setting: see <a href="#control">Control</a>.</p>
       </div>
       <h3>Capture</h3>
       <div class="doc">
@@ -396,10 +406,13 @@
             <tr><td><b>Parametric EQ</b></td><td>Eight bands placed by hand: bells, shelves, notches and steep cuts, on both sides, on the middle only or on the sides only.</td></tr>
             <tr><td><b>Compressor</b></td><td>Evens out the level. Choose the kick as its <b>Sidechain</b>, and the track ducks on every kick.</td></tr>
             <tr><td><b>Multiband</b></td><td>Loud and detailed: brings quiet sounds up and loud ones down, in three bands. EDM, dubstep, hyperpop.</td></tr>
+            <tr><td><b>Transient</b></td><td>More or less punch and body on drums and plucks.</td></tr>
+            <tr><td><b>De-esser</b></td><td>Softens the harsh “s” of a voice, and sharp hi-hats. <i>Listen</i> plays only what it works on.</td></tr>
             <tr><td><b>Noise Gate</b></td><td>Silence between the words and the hits: hiss, breath, room. With a <b>Key</b> track, a rhythm opens and closes a long sound.</td></tr>
             <tr><td><b>Vocoder</b></td><td>A synth that speaks: put it on the synth and choose the track of the voice. Send the voice nowhere to hear only the synth.</td></tr>
             <tr><td><b>Pump</b></td><td>The volume ducks on every beat, without a sidechain track. House, EDM, techno.</td></tr>
             <tr><td><b>Gate</b></td><td>Cuts the sound in rhythm: trance, garage chops, dembow, afro.</td></tr>
+            <tr><td><b>Tremolo</b></td><td>Moves the volume or the pan in time with the song: tremolo, auto-pan, chops.</td></tr>
             <tr><td><b>Time</b></td><td>Half-time, stutter, reverse and tape stop, on the beat.</td></tr>
             <tr><td><b>Amp</b></td><td>A guitar or bass amplifier and its loudspeaker, from clean to heavy. Also gives dirt to an 808, a synth or drums. Speaker: None, when the recording already has one.</td></tr>
             <tr><td><b>Tape</b> · <b>Console</b> · <b>Crusher</b></td><td>Character: warm tape, an overdriven desk, an old sampler.</td></tr>
@@ -412,14 +425,21 @@
             <tr><td><b>Saturation</b></td><td>Warmth and grit.</td></tr>
             <tr><td><b>Filter</b></td><td>Low-pass and high-pass sweeps.</td></tr>
             <tr><td><b>Chorus</b></td><td>Widens and thickens.</td></tr>
+            <tr><td><b>Phaser</b></td><td>Phaser and flanger sweeps for pads, guitars and risers.</td></tr>
             <tr><td><b>Pitch Correct</b></td><td>Tunes vocals to the project's scale.</td></tr>
             <tr><td><b>Limiter</b></td><td>Keeps the Master from clipping (on the Master by default).</td></tr>
           </tbody>
         </table>
+        <p><b>Chains</b> puts several effects at once: ready-made ones for a rap or a sung voice, drums, an 808, pads or the master, and those you save. The same menu copies the effects of a track to another.</p>
+        <p>Too much for your computer? Right-click a track and choose <b>Freeze</b>: it plays a recording of itself and uses no processor. The fader, pan and sends still work; changing its notes, its effects or the tempo unfreezes it.</p>
         <h4>Graphs</h4>
         <p>The equalizers show their curve over the sound of the track, as it plays: low notes on the left, high ones on the right. Drag a point left or right for the frequency, up or down for the volume; <kbd>Shift</kbd> keeps the frequency, the wheel makes the band wider or narrower, a double-click makes it flat again. In the Parametric EQ, double-click the graph to add a band, right-click a point to change its shape or remove it.</p>
         <p>The Compressor shows its curve, with the threshold and the ratio to drag, and how much it turns the sound down. The Limiter shows this too. The point of the Filter sets its frequency and its resonance together; in the Multiband, drag the numbers for the volume of each band and the dots for where they meet.</p>
-        <p>Your own VST3 effects appear in the same menu.</p>
+        <p>Your own VST3 effects appear in the same menu. Effects that look ahead (Limiter, Pitch Correct, many mastering plugins) add a delay: the other tracks wait for them, so everything stays in time.</p>
+      </div>
+      <h3>Loudness</h3>
+      <div class="doc">
+        <p>Select the Master: under the spectrum, <b>Now</b> is the loudness of the last three seconds, <b>Song</b> the loudness since you pressed Play, and <b>Peak</b> the highest level. Streaming services play everything at about −14 LUFS; many beats are around −9. Keep the peak under −1 dB.</p>
       </div>
     </section>
 
@@ -428,6 +448,8 @@
       <h2 class="sec"><span class="num">12</span> Export</h2>
       <div class="doc">
         <p><i>File › Export</i> (<kbd>Ctrl</kbd>+<kbd>E</kbd>) renders the whole arrangement, from bar 1 to the end of the last clip, plus two seconds so reverb tails are not cut. An empty arrangement exports the loop section.</p>
+        <p><b>Part</b> exports only the loop section instead, to send an idea, or as a <b>seamless loop</b>: cut to the exact length, with the end of its reverbs and echoes folded over the beginning, so that it repeats without a gap in any software.</p>
+        <p><b>Level</b> raises or lowers the whole file to the loudness of streaming services (−14 LUFS), to a loud −9 LUFS, or as high as its peaks allow. Nothing is compressed: when the peaks are in the way, the export says so, and a Limiter on the Master is the answer. The loudness of the file is shown at the end.</p>
         <table>
           <thead><tr><th>Format</th><th>Options</th><th>For</th></tr></thead>
           <tbody>

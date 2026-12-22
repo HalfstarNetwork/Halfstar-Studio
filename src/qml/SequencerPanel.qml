@@ -82,7 +82,7 @@ Rectangle {
         // Graph of the selected row
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: panel.graph ? 118 : 0
+            Layout.preferredHeight: panel.graph ? 126 : 0
             visible: panel.graph && !seq.empty
             Rectangle { width: seq.leftMargin; height: parent.height; color: Theme.panel }
             StepGraph { id: graph; anchors.fill: parent; view: seq }
@@ -90,16 +90,29 @@ Rectangle {
             Column {
                 x: 12; y: 10
                 width: seq.leftMargin - 22
-                spacing: 8
+                spacing: 6
                 Text { width: parent.width; elide: Text.ElideRight; text: graph.track; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
-                Row {
+                Flow {
+                    width: parent.width
                     spacing: 4
                     Repeater {
-                        model: ["Velocity", "Pitch", "Roll"]
-                        FilterChip { text: modelData; tip: ["Velocity\nHow loud each step is", "Pitch\nThe note of each step", "Roll\nRepeats a step quickly: hi-hat rolls and triplets"][index]; checked: graph.mode === index; onClicked: graph.mode = index }
+                        model: ["Velocity", "Pitch", "Roll", "Chance"]
+                        FilterChip { text: modelData; tip: ["Velocity\nHow loud each step is", "Pitch\nThe note of each step", "Roll\nRepeats a step quickly: hi-hat rolls and triplets", "Chance\nHow often each step plays, drawn at each repeat: a loop that never sounds quite the same"][index]; checked: graph.mode === index; onClicked: graph.mode = index }
                     }
                 }
-                HButton { text: "Row tools"; iconName: "gear"; tip: "Row tools\nFill, shift, reverse, humanize, accents, copy to another row"; implicitHeight: 24; onClicked: graph.showToolsMenu() }
+                Row {
+                    spacing: 6
+                    HButton { text: "Row tools"; iconName: "gear"; tip: "Row tools\nFill, shift, reverse, humanize, accents, copy to another row"; implicitHeight: 24; onClicked: graph.showToolsMenu() }
+                    HButton {
+                        visible: graph.length > 0
+                        text: graph.length % 16 ? graph.length + " st" : graph.length === 16 ? "1 bar" : graph.length / 16 + " bars"
+                        tip: "Length of the row\nIt repeats after this many steps. A row of 12 steps against one of 16 changes its place at every bar"
+                        leftPadding: 9; rightPadding: 9
+                        implicitWidth: 60
+                        implicitHeight: 24
+                        onClicked: graph.showLengthMenu()
+                    }
+                }
             }
         }
         CanvasFooter { Layout.fillWidth: true; canvas: seq }

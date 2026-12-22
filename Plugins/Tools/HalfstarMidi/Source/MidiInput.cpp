@@ -59,7 +59,9 @@ void MidiInput::close() {
         try { m_in->cancelCallback(); m_in->closePort(); } catch (...) {}
     }
     m_port.clear();
+    for (const Held& h : m_held) App::get().engine().liveNote(h.track, h.key, 0.f, false);
     m_held.clear();
+    m_pedal = false;
 }
 
 void MidiInput::setRecording(bool on) {
@@ -96,6 +98,15 @@ int MidiInput::bendRange() const { return std::clamp(QSettings().value("midi/ben
 void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2) {
     auto& a = App::get();
     const int kind = status & 0xf0;
+    if (kind == 0xb0 && d1 == 64) {     // sustain pedal
+        m_pedal = d2 >= 64;
+        if (m_pedal) return;
+        std::vector<Held> over;
+        for (const Held& h : m_held) if (!h.down) over.push_back(h);
+        std::erase_if(m_held, [](const Held& h) { return !h.down; });
+        for (const Held& h : over) release(h);
+        return;
+    }
     if (kind == 0xb0) {     // a knob or a fader
         QMetaObject::invokeMethod(&a, [channel = status & 0x0f, d1, d2] { MidiInput::instance().controller(channel, d1, d2); }, Qt::QueuedConnection);
         return;
@@ -108,20 +119,33 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
     const bool on = kind == 0x90 && d2 > 0;
     const bool off = kind == 0x80 || (kind == 0x90 && d2 == 0);
     if (!on && !off) return;
-    const int trackId = a.selectedTrack();
-    a.engine().liveNote(trackId, d1, d2 / 127.f, on);
-    QMetaObject::invokeMethod(this, [this] { emit activity(); }, Qt::QueuedConnection);
-
-    if (!m_record || !a.engine().isPlaying()) return;
-    const double tick = a.engine().positionTicks();
+    const auto it = std::find_if(m_held.begin(), m_held.end(), [&](const Held& h) { return h.key == d1; });
     if (on) {
-        m_held.push_back({ d1, tick, d2 / 127.f });
+        if (it != m_held.end()) {       // played again under the pedal
+            const Held before = *it;
+            m_held.erase(it);
+            release(before);
+        }
+        const int track = a.selectedTrack();
+        a.engine().liveNote(track, d1, d2 / 127.f, true);
+        m_held.push_back({ d1, a.engine().positionTicks(), d2 / 127.f, track, m_record && a.engine().isPlaying(), true });
+        QMetaObject::invokeMethod(this, [this] { emit activity(); }, Qt::QueuedConnection);
         return;
     }
-    auto it = std::find_if(m_held.begin(), m_held.end(), [&](const Held& h) { return h.key == d1; });
     if (it == m_held.end()) return;
+    if (m_pedal) { it->down = false; return; }
     const Held h = *it;
     m_held.erase(it);
+    release(h);
+}
+
+// The end of a note: silences it and, when recording, writes it
+void MidiInput::release(const Held& h) {
+    auto& a = App::get();
+    const int trackId = h.track;
+    a.engine().liveNote(trackId, h.key, 0.f, false);
+    if (!h.recorded || !a.engine().isPlaying()) return;
+    const double tick = a.engine().positionTicks();
     QMetaObject::invokeMethod(&a, [h, tick, trackId] {
         auto& a = App::get();
         int patternId = 0;
@@ -141,7 +165,9 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
             const int grid = TICKS_PER_STEP;
             const double local = h.startTick - c->start + c->offset;
             const int start = (int(std::round(std::fmod(local, double(plen)) / grid)) * grid) % plen;
-            const int length = std::max(grid, int(std::round((tick - h.startTick) / grid)) * grid);
+            // held while the loop started again: the position jumped back
+            const double wrapped = tick < h.startTick ? std::max(TICKS_PER_BAR, a.project().loopEnd - a.project().loopStart) : 0;
+            const int length = std::max(grid, int(std::round((tick + wrapped - h.startTick) / grid)) * grid);
             p->notes.push_back({ start, length, h.key, h.vel, 1, false });
             patternId = p->id;
         }

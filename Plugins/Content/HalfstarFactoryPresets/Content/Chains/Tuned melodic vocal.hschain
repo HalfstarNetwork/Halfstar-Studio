@@ -1,0 +1,69 @@
+{
+    "format": "halfstar-chain",
+    "name": "Tuned melodic vocal",
+    "type": "Vocals",
+    "effects": [
+        {
+            "effect": "Pitch Correct",
+            "values": {
+                "Retune speed": 5.0,
+                "Amount": 1.0
+            }
+        },
+        {
+            "effect": "EQ",
+            "values": {
+                "Low cut": 100.0,
+                "Mid": -2.0,
+                "Mid freq": 400.0,
+                "High": 3.5,
+                "High freq": 10000.0
+            }
+        },
+        {
+            "effect": "Compressor",
+            "values": {
+                "Threshold": -24.0,
+                "Ratio": 4.0,
+                "Attack": 4.0,
+                "Release": 90.0,
+                "Makeup": 6.0,
+                "Mix": 1.0
+            }
+        },
+        {
+            "effect": "De-esser",
+            "values": {
+                "Frequency": 6500.0,
+                "Threshold": -32.0,
+                "Range": 9.0
+            }
+        },
+        {
+            "effect": "Chorus",
+            "values": {
+                "Rate": 0.4,
+                "Depth": 0.3,
+                "Mix": 0.15
+            }
+        },
+        {
+            "effect": "Delay",
+            "values": {
+                "Time": 2.0,
+                "Feedback": 0.3,
+                "Tone": 4000.0,
+                "Mix": 0.14
+            }
+        },
+        {
+            "effect": "Reverb",
+            "values": {
+                "Size": 0.6,
+                "Pre-delay": 30.0,
+                "Low cut": 350.0,
+                "Mix": 0.16
+            }
+        }
+    ]
+}

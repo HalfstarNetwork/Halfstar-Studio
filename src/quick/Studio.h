@@ -3,7 +3,7 @@
 // Qt Quick interface. Registered in QML as the singleton "Studio".
 #include <QColor>
 #include <QObject>
-#include <QSet>
+#include <QHash>
 #include <QString>
 #include <QVariantList>
 
@@ -212,7 +212,8 @@ private:
     bool openFile(const QString& path);
     double m_level[2] = { 0, 0 };
     QString m_status, m_panel;
-    QSet<int> m_heldKeys;
+    void releaseKeys();
+    QHash<int, std::pair<int, int>> m_heldKeys;     // key of the computer -> track and note it plays
     QList<qint64> m_taps;
 };
 

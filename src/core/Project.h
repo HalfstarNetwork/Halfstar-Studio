@@ -36,6 +36,7 @@ struct Note {
     float velocity = 0.8f;
     int roll = 1;           // repeats within the note length (hi-hat rolls, triplets)
     bool slide = false;     // glide from the previous note (808, mono synth)
+    float chance = 1.f;     // how often it plays: 1 always, 0.5 one time out of two, drawn at each repeat
 };
 
 struct EffectSlot {
@@ -83,6 +84,8 @@ struct Track {
     int output = MASTER_ID;         // master, a bus track id or NO_OUTPUT
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
+    // Recording played instead of the instrument and the effects (core/Freeze.h), and what it was made from
+    QString frozen, frozenKey;
     // Automation lanes shown under the track in the arrangement (parameter ids)
     QStringList automation;
 
@@ -126,6 +129,8 @@ struct Clip {
     float gain = 1.f;
     float pitch = 0.f;      // semitones
     int fadeIn = 0, fadeOut = 0; // ticks
+    // Recorded over a loop (core/Takes.h): the passes follow each other in the file, takeLength ticks apart
+    int takes = 1, take = 0, takeLength = 0;
     // Automation
     QString paramId;
     std::vector<AutoPoint> points;

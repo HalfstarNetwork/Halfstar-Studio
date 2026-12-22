@@ -12,7 +12,7 @@ enum class Id {
     Gear, Search, Home, Star, Dice, Chord, Midi, Save, Clock,
     Left, Right, WinMinimize, WinMaximize, WinRestore, WinClose, Link, Piano, Mixer, Grid, Capture, Select, ZoomX, ZoomY, Fit, Follow, Cloud, Community, People,
     // Plugins (PluginIcons.cpp)
-    Eq, Filter, Tune, Stereo, Compress, Limit, Bands, Drive, Crush, Tape, Console, Reverb, Delay, Chorus, Gate, Pump, Speed, Halo,
+    Eq, Filter, Tune, Stereo, Compress, Limit, Bands, Drive, Crush, Tape, Console, Reverb, Delay, Chorus, Gate, Pump, Speed, Halo, DeEss, Transient, Phaser, Tremolo,
     Bass, Bell, Strings, Macro, Saw
 };
 

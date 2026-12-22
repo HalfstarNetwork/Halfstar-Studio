@@ -75,7 +75,12 @@ Studio::Studio(QObject* parent) : QObject(parent) {
     connect(&a, &App::historyChanged, this, &Studio::historyChanged);
     connect(&a, &App::statusMessage, this, [this](const QString& m) { setStatus(m, 8000); });
     connect(&a.engine(), &AudioEngine::transportChanged, this, &Studio::transportChanged);
-    connect(&a.engine(), &AudioEngine::recordingFinished, this, [this] { setStatus(QStringLiteral("Recording added to the audio track.")); });
+    connect(&a.engine(), &AudioEngine::recordingFinished, this, [this](int clip) {
+        int takes = 1;
+        { auto g = App::get().project().lock(); if (const Clip* c = App::get().project().clip(clip)) takes = c->takes; }
+        setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: choose the best one under the Arrangement.").arg(takes) : QStringLiteral("Recording added to the audio track."));
+    });
+    connect(&a.engine(), &AudioEngine::recordingFailed, this, [this](const QString& why) { setStatus(QStringLiteral("The recording could not be written: %1").arg(why), 0); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
     connect(&a, &App::controlRequested, this, [this] { emit panelRequested(QStringLiteral("control")); });
     connect(&a, &App::instrumentRequested, this, [this](int id) {
@@ -85,6 +90,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
         emit instrumentRequested(id, name);
     });
     connect(&Theme::instance(), &Theme::changed, this, &Studio::appearanceChanged);
+    connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, &Studio::releaseKeys);
     // Position and master meter (~30 fps)
     connect(&UiClock::instance(), &UiClock::tick, this, [this] {
         auto& e = App::get().engine();
@@ -390,6 +396,7 @@ void Studio::renameProject(const QString& path) {
     if (!ok || name.trimmed().isEmpty()) return;
     QString err, newPath;
     if (!ProjectStore::renameProject(path, name.trimmed(), &newPath, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Rename"), err);
+    else App::get().projectMoved(path, newPath);
     emit homeRequested();
 }
 void Studio::duplicateProject(const QString& path) {
@@ -404,6 +411,7 @@ void Studio::trashProject(const QString& path) {
                               QStringLiteral("Move “%1” to the Recycle Bin?").arg(info.title)) != QMessageBox::Yes) return;
     QString err;
     if (!ProjectStore::trashProject(path, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Move to Recycle Bin"), err);
+    else if (path == App::get().projectPath()) App::get().newProject();     // or the next save would bring half of it back
     emit homeRequested();
 }
 void Studio::editProjectInfo(const QString& path) { emit projectInfoRequested(path); }
@@ -450,8 +458,22 @@ QString Studio::saveProjectInfo(const QString& path, const QString& title, const
         a.commit(QStringLiteral("Project info"));
         emit a.titleChanged();
     } else {
-        QString err;
-        if (!ProjectStore::updateInfo(path, title, tags, notes, bpm, root, ScaleType(scale), &err)) return err;
+        QString err, now;
+        if (!ProjectStore::updateInfo(path, title, tags, notes, bpm, root, ScaleType(scale), &err, &now)) return err;
+        if (path == a.projectPath()) {
+            // It is open: the same changes here, or the next save would take them back
+            {
+                auto g = a.project().lock();
+                a.project().tags = tags;
+                a.project().notes = notes;
+                a.project().bpm = bpm;
+                a.project().scaleRoot = root;
+                a.project().scale = ScaleType(scale);
+            }
+            a.projectMoved(path, now);
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("Project info"));
+        }
     }
     emit titleChanged();
     return {};
@@ -595,19 +617,28 @@ bool Studio::pianoKey(int key, quint32 nativeScanCode, bool pressed, bool autoRe
     if (semi < 0) return false;
     if (autoRepeat) return true;
     auto& a = App::get();
+    if (!pressed) {
+        // the note it started, whatever track is selected now
+        if (const auto held = m_heldKeys.constFind(semi); held != m_heldKeys.constEnd()) {
+            a.engine().liveNote(held->first, held->second, 0.f, false);
+            m_heldKeys.erase(held);
+        }
+        return true;
+    }
+    if (m_heldKeys.contains(semi)) return true;
     const int track = a.selectedTrack();
     int base;
     { auto g = a.project().lock(); base = (defaultKey(track) / 12) * 12; }
     const int note = std::clamp(base + semi, 0, 127);
-    if (pressed) {
-        if (m_heldKeys.contains(note)) return true;
-        m_heldKeys.insert(note);
-        a.engine().liveNote(track, note, 0.85f, true);
-    } else {
-        m_heldKeys.remove(note);
-        a.engine().liveNote(track, note, 0.f, false);
-    }
+    m_heldKeys.insert(semi, { track, note });
+    a.engine().liveNote(track, note, 0.85f, true);
     return true;
+}
+
+// Another window took the keyboard: the keys that are down will never be seen going up
+void Studio::releaseKeys() {
+    for (const auto& [track, note] : std::as_const(m_heldKeys)) App::get().engine().liveNote(track, note, 0.f, false);
+    m_heldKeys.clear();
 }
 
 } // namespace halfstar

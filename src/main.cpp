@@ -18,6 +18,7 @@
 #include "core/PluginManager.h"
 #include "vst/PluginHost.h"
 #include <cmath>
+#include <random>
 #include "core/Presets.h"
 #include <QDir>
 #include <QJsonDocument>
@@ -154,6 +155,26 @@ int main(int argc, char* argv[]) {
         check(midi::read(mid, in, &bpm, &err), "read MIDI");
         check(in.size() == 2 && in[0].notes.size() == arp.size() && std::abs(bpm - 143) < 0.01, "MIDI round trip");
         if (in.size() == 2 && !in[0].notes.empty()) check(in[0].notes[5].start == arp[5].start && in[0].notes[5].key == arp[5].key, "MIDI note timing");
+        // Damaged files, and songs whose instruments share one track
+        {
+            QByteArray song("MThd\0\0\0\6\0\0\0\1\0\x60MTrk\0\0\0\x14", 22);
+            song.append(QByteArray("\0\x90\x3c\x64\0\x99\x24\x64\x60\x80\x3c\0\0\x89\x24\0\0\xff\x2f\0", 20));
+            const auto store = [&](const QByteArray& b) { QFile f(mid); if (f.open(QIODevice::WriteOnly)) f.write(b); };
+            store(song);
+            std::vector<midi::Track> parts;
+            check(midi::read(mid, parts, &bpm, &err) && parts.size() == 2 && parts[0].notes.size() == 1 && parts[1].notes[0].key == 36, "a one-track song gives one track per channel");
+            std::mt19937 rng(3);
+            for (int i = 0; i < 3000; ++i) {
+                QByteArray broken = song;
+                for (int k = 0; k < 4; ++k) broken[qsizetype(rng() % unsigned(broken.size()))] = char(rng());
+                broken.truncate(qsizetype(rng() % unsigned(broken.size() + 1)));
+                if (i % 5 == 0 && broken.size() > 22) for (int k = 0; k < 4; ++k) broken[18 + k] = char(0xff);
+                store(broken);
+                parts.clear();
+                midi::read(mid, parts, &bpm, &err);
+            }
+            check(true, "damaged MIDI files are refused without harm");
+        }
         // Songwriter: everything it writes is in key and in time
         {
             const songwriter::Key key(9, ScaleType::Minor, true); // A minor
@@ -201,6 +222,12 @@ int main(int argc, char* argv[]) {
             check(p.songLengthTicks() == 12 * TICKS_PER_BAR && p.markers.size() == 3 && p.markers.back().tick == 8 * TICKS_PER_BAR, "duplicate a song section");
             Project back;
             check(back.fromJson(p.toJson()) && back.markers.size() == 3 && back.markers[1].name == QStringLiteral("Drop"), "sections are saved");
+            {
+                Project q;
+                q.fromJson(p.toJson());
+                arranging::removeTime(q, 4 * TICKS_PER_BAR, 6 * TICKS_PER_BAR);     // the first half of the first drop
+                check(q.markers.size() == 3 && q.markers[1].name == QStringLiteral("Drop") && q.markers[1].tick == 4 * TICKS_PER_BAR, "a section that is cut short keeps its name");
+            }
             arranging::removeTime(p, 0, 4 * TICKS_PER_BAR);
             check(p.songLengthTicks() == 8 * TICKS_PER_BAR && p.markers.size() == 2 && p.markers.front().name == QStringLiteral("Drop"), "delete a song section");
         }
@@ -320,6 +347,20 @@ int main(int argc, char* argv[]) {
         int found = 0;
         for (auto& i : ProjectStore::listProjects()) found += i.title.startsWith(QStringLiteral("Selftest"));
         check(found >= 2, "list projects");
+        // Renamed while it is open: its sounds, its history and the next save follow
+        {
+            check(a.openProject(renamed, &err) && a.saveProject(renamed, &err), "open the renamed project");
+            { auto g = a.project().lock(); a.project().tracks[0].volume = 0.33f; }
+            a.commit(QStringLiteral("edit"));
+            QString again;
+            ProjectStore::renameProject(renamed, QStringLiteral("Selftest Again"), &again, &err);
+            a.projectMoved(renamed, again);
+            const auto lost = [&] { int n = 0; for (const QString& f : a.project().referencedFiles()) n += !QFileInfo::exists(f); return n; };
+            check(a.projectPath() == again && lost() == 0 && !a.project().referencedFiles().isEmpty(), "an open project that is renamed keeps its sounds");
+            a.undo();
+            check(lost() == 0 && a.project().tracks[0].volume != 0.33f, "after undo too");
+            check(a.saveProject(a.projectPath(), &err) && !QFileInfo::exists(QFileInfo(renamed).absolutePath()), "and its old folder does not come back");
+        }
         a.newProject(QStringLiteral("halfstar.house"));
         check(a.saveAsNew(QStringLiteral("Selftest Afro"), &err), "save untitled as new");
 
@@ -602,6 +643,7 @@ int main(int argc, char* argv[]) {
             auto& a = halfstar::App::get();
             { auto g = a.project().lock(); for (auto& t : a.project().tracks) if (t.name == args[si + 1]) { selected = t.id; break; } }
             if (selected) a.selectTrack(selected);
+            else if (args[si + 1] == QStringLiteral("Master")) a.selectTrack(halfstar::MASTER_ID);
         }
         if (const int pi = int(args.indexOf(QStringLiteral("--tab"))); pi > 0 && pi + 1 < args.size()) emit studio->panelRequested(args[pi + 1]);
         // --browser <0|1|2>: page of the Browser (screenshots)
