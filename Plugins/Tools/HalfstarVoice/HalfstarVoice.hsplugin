@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "Module",
-    "Icon": "tune",
+    "Icon": "mic",
     "Provides": [
         "tool:voice"
     ]
