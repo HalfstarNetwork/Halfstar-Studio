@@ -283,6 +283,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
 
+## Chapter 8 — Feel (`feat/sound-tools`)
+
+- [x] Timing of each step in the graph of the Sequencer: early, late, humanized, for a whole row
+
 # Movement and control — the `feat/modulation` branch
 
 ## Chapter 1 — Everything moves
