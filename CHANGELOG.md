@@ -48,6 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Recording over a loop keeps every pass as a take; cut the clip and choose a take for each part
 - Choice of the microphone in Settings › Audio
 - Freeze a track (right-click its name): it plays a recording of itself and uses no processor; changing its notes, its effects or the tempo unfreezes it
+- Bounce a track or a clip to an audio track (right-click): the original is kept, muted
 - Effect chains: thirteen ready-made ones for voices, drums, basses, pads and the master, your own, and copy and paste of effects between tracks
 - Loudness (LUFS) and true peak: live on the master, and for each exported file
 - Export: only the loop section, or a seamless loop with its tails folded over the beginning; level of the file (as mixed, −14 LUFS, −9 LUFS, −1 dB); dither for 16-bit files
@@ -66,6 +67,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Audio clips keep the attack of their sound: a short fade softened the first hit of drum loops
+- Folding a group, or comparing the settings of an effect, no longer unfreezes a track
 - A square was visible behind the round corners of menus, lists and tooltips
 - Launcher: a damaged download is refused, and a computer that stops during an update keeps the previous version
 - VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved

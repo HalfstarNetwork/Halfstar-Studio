@@ -64,15 +64,18 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Every self-test with the memory and undefined behaviour sanitizers: nothing found
 - [x] The stress test also freezes, bends automation, draws chances, changes takes and effect chains
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
-- [ ] The thread sanitizer
+- [x] The thread sanitizer: nothing found
 - [ ] Review of the Browser, the community packs and the launcher
+
+## Chapter 9 — From notes to sound
+
+- [x] Bounce a track or a clip to a new audio track
+- [ ] Time signatures other than 4/4
 
 ## Later
 
-- [ ] Bounce a track or a clip to a new audio track
-
 - [ ] FLAC export (taken by `feat/modulation`)
-- [ ] Time signatures other than 4/4, tempo changes
+- [ ] Tempo changes
 - [x] Track groups that fold (`feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
