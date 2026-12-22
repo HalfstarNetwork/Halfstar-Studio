@@ -244,6 +244,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Presets by style; the drum is drawn above its knobs
 - [x] An open hi-hat stops when it is hit again; a kick is played in key
 
+## Chapter 5 — Instruments of your own (`feat/sound-tools`)
+
+- [~] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
+- [ ] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
+
 # Movement and control — the `feat/modulation` branch
 
 ## Chapter 1 — Everything moves
