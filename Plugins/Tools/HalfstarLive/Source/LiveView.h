@@ -33,6 +33,7 @@ public:
     Q_INVOKABLE void keep();            // what was played, at the end of the Arrangement
     void launchScene(int row);
     void launchCell(int row, int column);       // again: stops it
+    static void launchParam(const QString& param);      // from a pad, even when the tab is closed
 
     QSize contentSize() const override;
     int leftMargin() const override { return SCENE_W; }
@@ -61,7 +62,8 @@ protected:
 private:
     void rebuild();
     void follow();              // what is played
-    int gridTicks() const;
+    static int gridTicks(int grid);
+    void learn(const QString& param);
     QPoint at(const QPointF& p) const;      // column and row; column -1: the scene; (-1, -1): nothing
     void drawCell(QPainter& p, const QRectF& r, int row, int column);
 
