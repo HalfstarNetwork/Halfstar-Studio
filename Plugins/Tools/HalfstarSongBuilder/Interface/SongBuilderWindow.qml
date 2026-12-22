@@ -27,11 +27,20 @@ HDialog {
             model: dlg.controller ? dlg.controller.forms : []
             FilterChip { text: modelData.name; tip: modelData.name + "\n" + modelData.hint; implicitHeight: 28; checked: dlg.controller.form === index; onClicked: dlg.controller.form = index }
         }
+        FilterChip {
+            text: "Like a song…"
+            iconName: "folder"
+            implicitHeight: 28
+            tip: "Like a song…\nChoose a finished song that you like: its parts are heard, and yours takes the same form. Nothing of its music is used"
+            onClicked: dlg.controller.chooseSong()
+        }
         Item { implicitWidth: 8 }
         HCheckBox { text: "Shorter"; tip: "Shorter\nSections of half the length, for a song of about two minutes"; checked: dlg.controller && dlg.controller.shorter; onToggled: dlg.controller.shorter = checked }
         Item { Layout.fillWidth: true }
         Text { text: dlg.controller ? dlg.controller.length : ""; color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; font.weight: Font.DemiBold }
     }
+
+    Info { visible: text !== ""; color: "#e5484d"; text: dlg.controller ? dlg.controller.problem : "" }
 
     // ---- Who plays where ----
     Rectangle {
