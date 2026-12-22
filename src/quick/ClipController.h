@@ -66,6 +66,9 @@ public:
     Q_INVOKABLE void reverse();
     // What was played a little early or late goes to the grid. ticks: 0 as it was recorded
     Q_INVOKABLE void tighten(int ticks, double strength);
+    // Another voice gives the timing: the tracks that are heard at the same time, [{ track, name }]
+    Q_INVOKABLE QVariantList guides() const;
+    Q_INVOKABLE void follow(int track);
     Q_INVOKABLE void normalize();                      // with the gain of the clip
     Q_INVOKABLE void sliceToSampler();
     Q_INVOKABLE void open();                           // in the piano roll
