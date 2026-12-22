@@ -20,6 +20,7 @@ set(HALFSTAR_SOURCES
     core/NativePlugins.cpp
     tests/EditorSelfTest.cpp
     tests/BugSelfTest.cpp
+    tests/DamageSelfTest.cpp
     tests/EngineSelfTest.cpp
     tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp

@@ -3,6 +3,8 @@
 
 #include <QPainter>
 #include <QTimer>
+#include <QWindow>
+#include <QGuiApplication>
 #include <cmath>
 
 namespace halfstar {
@@ -15,7 +17,13 @@ UiClock& UiClock::instance() {
 UiClock::UiClock() {
     auto* t = new QTimer(this);
     t->setTimerType(Qt::PreciseTimer);
-    connect(t, &QTimer::timeout, this, &UiClock::tick);
+    connect(t, &QTimer::timeout, this, [this, t] {
+        // Every window reduced: nobody sees the meters, but a recording still ends where it must
+        bool any = false, seen = false;
+        for (const QWindow* w : QGuiApplication::topLevelWindows()) if (w->isVisible()) { any = true; seen |= !(w->windowStates() & Qt::WindowMinimized); }
+        if (const int pace = any && !seen ? 100 : 16; pace != t->interval()) t->setInterval(pace);
+        emit tick();
+    });
     t->start(16);
 }
 
