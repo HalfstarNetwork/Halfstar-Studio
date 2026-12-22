@@ -6,6 +6,10 @@
 
 namespace halfstar::arranging {
 
+// The notes of a track as the song plays them, from its first bar: clips and their repeats, transposed.
+// What is muted is left out
+std::vector<Note> songNotes(const Project& p, int track);
+
 // --- Song sections (markers of the arrangement ruler) ---
 QStringList sectionNames();                             // Intro, Verse, Chorus, Drop...
 QColor sectionColor(const QString& name);               // the same name always has the same colour

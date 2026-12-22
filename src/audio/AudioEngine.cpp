@@ -192,7 +192,7 @@ void AudioEngine::play() {
     if (m_playing) return;
     auto g = m_project.lock();
     // Start inside the loop section when looping
-    if (m_project.looping && (m_position < m_project.loopStart || m_position >= m_project.loopEnd))
+    if (!m_liveOn && m_project.looping && (m_position < m_project.loopStart || m_position >= m_project.loopEnd))
         m_position = double(m_project.loopStart);
     if (m_recordArmed && m_captureDevice) {
         std::lock_guard r(m_recMutex);
@@ -222,6 +222,7 @@ void AudioEngine::stop() {
             if (rt->plugin) rt->plugin->allNotesOff();
         }
         automation::release(m_project);
+        endLive();
         // Second stop: back to the start of the loop section (or the song)
         if (!wasPlaying) m_position = m_project.looping ? double(m_project.loopStart) : 0.0;
     }
@@ -231,6 +232,7 @@ void AudioEngine::stop() {
 
 void AudioEngine::setPosition(double ticks) {
     auto g = m_project.lock();
+    endLive();
     m_position = std::max(0.0, ticks);
     for (auto& [id, rt] : m_instruments) {
         if (rt->inst) rt->inst->allNotesOff();
@@ -811,6 +813,7 @@ void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
 
 // Built again when the tempo was changed. The project is locked
 const TempoMap& AudioEngine::tempo() {
+    if (m_liveOn && m_position >= m_liveFrom) return m_liveMap;
     if (m_tempoBpm != m_project.bpm || m_tempoPoints != m_project.tempos) {
         m_tempoBpm = m_project.bpm;
         m_tempoPoints = m_project.tempos;
@@ -852,7 +855,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     const bool running = m_playing && !countIn;
     if (running) {
         // The loop section is at least a bar long: no runaway looping
-        const bool loop = m_exporting ? m_exportingLoop : m_project.looping;
+        const bool loop = m_exporting ? m_exportingLoop : m_project.looping && !m_liveOn;
         const double start = double(m_project.loopStart);
         const double end = std::max(start + m_project.meter.barTicks(), double(m_project.loopEnd));
         if (loop && (t0 >= end || t0 < start)) t0 = start;
@@ -882,6 +885,20 @@ void AudioEngine::renderSub(int n, bool realtime) {
             renderFrozen(t0, 0, split, before, true);
             renderFrozen(start, split, n - split, then, true);
             m_position = t1b;
+        } else if (m_liveOn) {
+            const double until = m_liveFrom;
+            const int split = std::clamp(int((until - t0) / tps + 0.48), 0, n);
+            automation::apply(m_project, t0, t0 < until);
+            if (t0 < until) {       // the song, up to the first clip
+                if (t1 > until) m_cutAt = until;
+                collectEvents(t0, std::min(t1, until), n, tps);
+                m_cutAt = -1;
+                renderAudioClips(t0, 0, split, tps);
+            }
+            renderFrozen(t0, 0, n, tps, t1 <= until);
+            renderLaunched(t0, t1, n, tps);
+            endMissedNotes(t0);
+            m_position = t1;
         } else {
             automation::apply(m_project, t0);
             collectEvents(t0, t1, n, tps);
@@ -995,6 +1012,10 @@ void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
         const Pattern* p = m_project.pattern(c.patternId);
         if (p) addClipEvents(c, *p, t0, t1, n, tps);
     }
+    endMissedNotes(t0);
+}
+
+void AudioEngine::endMissedNotes(double t0) {
     // Notes whose end was missed (their clip was deleted, muted or moved meanwhile) stop on time
     std::erase_if(m_sounding, [&](const SoundingNote& s) {
         if (s.off >= t0 - 0.001) return false;
@@ -1066,42 +1087,44 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
 
 void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     if (n <= 0) return;
+    for (const Clip& c : m_project.clips) if (c.type == ClipType::Audio && !c.muted) renderAudioClip(c, t0, at, n, tps);
+}
+
+void AudioEngine::renderAudioClip(const Clip& c, double t0, int at, int n, double tps) {
+    if (n <= 0) return;
     const TempoMap& map = tempo();
     const auto samples = [&](double from, double to) { return map.constant() ? (to - from) * (1.0 / tps) : map.secondsBetween(from, to) * m_sr; };
     const int fade = std::max(1, int(m_sr * 0.003f));
     const double t1 = t0 + n * tps;
-    for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Audio || c.muted) continue;
-        if (c.start >= t1 || c.start + c.length <= t0) continue;
-        const int slot = slotOf(c.track);
-        if (slot <= 0 || m_frozen.count(c.track)) continue;
-        auto it = m_audioClips.find(c.id);
-        if (it == m_audioClips.end()) continue;
-        const Sample& s = *it->second;
-        float* dl = m_bus[size_t(slot)][0].data() + at;
-        float* dr = m_bus[size_t(slot)][1].data() + at;
-        const double clipLenSamples = samples(c.start, c.start + c.length);
-        // Counted in whole samples from the block's first one: rounding each position by itself
-        // would now and then play a sample twice, or skip one. (0.48: far from the halves that
-        // round tempos give, so that a tiny error never changes the result from block to block)
-        const long long first = (long long)(std::floor(samples(c.start, t0) + 0.48));
-        const long long skipped = std::llround(samples(c.start - c.offset, c.start));
-        for (int i = 0; i < n; ++i) {
-            const long long rel = first + i, idx = rel + skipped;
-            if (rel < 0) continue;
-            if (double(rel) >= clipLenSamples || idx >= s.frames()) break;
-            if (idx < 0) continue;
-            float g = c.gain;
-            if (rel < fade) g *= float(rel) / float(fade);
-            const double remain = clipLenSamples - double(rel);
-            if (remain < fade) g *= float(remain / fade);
-            // equal-power curves: overlapping fades keep the level
-            const double in = map.constant() ? double(rel) * tps : t0 - c.start + i * tps, left = c.length - in;
-            if (c.fadeIn > 0 && in < c.fadeIn) g *= float(std::sin(in / c.fadeIn * TWO_PI / 4));
-            if (c.fadeOut > 0 && left < c.fadeOut) g *= float(std::sin(left / c.fadeOut * TWO_PI / 4));
-            dl[i] += s.left[size_t(idx)] * g;
-            dr[i] += s.right[size_t(idx)] * g;
-        }
+    if (c.start >= t1 || c.start + c.length <= t0) return;
+    const int slot = slotOf(c.track);
+    if (slot <= 0 || m_frozen.count(c.track)) return;
+    auto it = m_audioClips.find(c.id);
+    if (it == m_audioClips.end()) return;
+    const Sample& s = *it->second;
+    float* dl = m_bus[size_t(slot)][0].data() + at;
+    float* dr = m_bus[size_t(slot)][1].data() + at;
+    const double clipLenSamples = samples(c.start, c.start + c.length);
+    // Counted in whole samples from the block's first one: rounding each position by itself
+    // would now and then play a sample twice, or skip one. (0.48: far from the halves that
+    // round tempos give, so that a tiny error never changes the result from block to block)
+    const long long first = (long long)(std::floor(samples(c.start, t0) + 0.48));
+    const long long skipped = std::llround(samples(c.start - c.offset, c.start));
+    for (int i = 0; i < n; ++i) {
+        const long long rel = first + i, idx = rel + skipped;
+        if (rel < 0) continue;
+        if (double(rel) >= clipLenSamples || idx >= s.frames()) break;
+        if (idx < 0) continue;
+        float g = c.gain;
+        if (rel < fade) g *= float(rel) / float(fade);
+        const double remain = clipLenSamples - double(rel);
+        if (remain < fade) g *= float(remain / fade);
+        // equal-power curves: overlapping fades keep the level
+        const double in = map.constant() ? double(rel) * tps : t0 - c.start + i * tps, left = c.length - in;
+        if (c.fadeIn > 0 && in < c.fadeIn) g *= float(std::sin(in / c.fadeIn * TWO_PI / 4));
+        if (c.fadeOut > 0 && left < c.fadeOut) g *= float(std::sin(left / c.fadeOut * TWO_PI / 4));
+        dl[i] += s.left[size_t(idx)] * g;
+        dr[i] += s.right[size_t(idx)] * g;
     }
 }
 

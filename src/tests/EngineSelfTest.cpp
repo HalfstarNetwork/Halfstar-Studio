@@ -361,6 +361,69 @@ int runEngineSelfTest() {
         e.hearReference(false);
         e.setReference(nullptr, 0, 1);
     }
+    // Clips launched by hand
+    {
+        Project& p = b.fresh();
+        auto& e = b.app.engine();
+        const QString hit = b.sound(QStringLiteral("live hit.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const auto drum = [&](const QString& name, float level, int every) {
+            const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, name).id;
+            p.track(id)->volume = Bench::unity();
+            p.track(id)->samplePath = hit;
+            const int clip = p.addNoteClip(id, 0, 4 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+            for (int t = 0; t < TICKS_PER_BAR; t += every) { Note n; n.start = t; n.length = 12; n.velocity = level; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+            return std::pair(id, clip);
+        };
+        const auto kick = drum(QStringLiteral("Kick"), 1.f, PPQ), hat = drum(QStringLiteral("Hat"), 0.5f, PPQ);
+        // An offbeat of its own, one bar later in the song
+        p.clip(hat.second)->start = 4 * TICKS_PER_BAR;
+        for (Note& n : p.pattern(p.clip(hat.second)->patternId)->notes) n.start += PPQ / 2;
+        const auto scenes = live::scenes(p);
+        b.check(scenes.size() == 2 && live::clipIn(p, kick.first, scenes[0]) == kick.second && !live::clipIn(p, kick.first, scenes[1]) && live::clipIn(p, hat.first, scenes[1]) == hat.second, "a scene for each part of the song");
+        b.app.notifyChanged(true);
+        e.prepareOffline(RATE);
+        e.setPosition(0);
+        e.launch({ { kick.first, kick.second } }, TICKS_PER_BAR);
+        Stereo x = b.listen(48000);
+        b.check(e.isLive() && e.isPlaying(), "a launch starts the music");
+        e.launch({ { hat.first, hat.second } }, TICKS_PER_BAR);
+        const Stereo second = b.listen(96000 + 48000);
+        x.insert(x.end(), second.begin(), second.end());
+        e.launch({ { kick.first, 0 } }, TICKS_PER_BAR);
+        const Stereo third = b.listen(3 * 96000);
+        x.insert(x.end(), third.begin(), third.end());
+        std::vector<int> onBeat, off;
+        for (const int at : peaks(x, 0.05f)) { const int in = (at - 50) % 24000; (std::min(in, 24000 - in) < 4 ? onBeat : off).push_back(at); }
+        const int frames = int(x.size());
+        b.check(onBeat.size() == 8 && onBeat.back() < 2 * 96000, "a clip repeats, and stops on the bar");
+        b.check(!off.empty() && std::abs(off.front() - 50 - 96000 - 12000) < 3 && int(off.size()) == (frames - 96000 - 12000 - 50 + 23999) / 24000, "another one starts on the next bar, in time");
+        e.stop();
+        b.check(!e.isLive(), "stop gives the song back");
+        const auto heard = e.heardLive();
+        b.check(heard.size() == 2 && heard[0].clip == kick.second && heard[0].from == 0 && heard[0].to == 2 * TICKS_PER_BAR && heard[1].from == TICKS_PER_BAR, "what was played is remembered");
+        const int at = live::write(p, heard);
+        b.check(at == 8 * TICKS_PER_BAR && p.clips.size() == 4 && p.clips[2].start == at && p.clips[2].length == 2 * TICKS_PER_BAR && p.clips[3].start == at + TICKS_PER_BAR && p.clips[3].patternId == p.clip(hat.second)->patternId, "and written after the song");
+
+        // A sound repeats too; from a song that plays, everything changes on the bar
+        Project& q = b.fresh();
+        const QString one = b.sound(QStringLiteral("live one.wav"), 96000, [](int i) { return i == 24000 ? 0.5f : 0.f; }), two = b.sound(QStringLiteral("live two.wav"), 96000, [](int i) { return i == 48000 ? 0.25f : 0.f; });
+        const int a1 = b.audioTrack(q, QStringLiteral("One"), one), a2 = b.audioTrack(q, QStringLiteral("Two"), two);
+        q.clips[1].start = TICKS_PER_BAR;
+        q.looping = false;
+        b.start();
+        Stereo y = b.listen(48000);
+        const size_t before = y.size();
+        e.launch({ { a1, 0 }, { a2, q.clips[1].id } }, TICKS_PER_BAR);
+        const Stereo later = b.listen(4 * 96000);
+        y.insert(y.end(), later.begin(), later.end());
+        e.leaveLive();
+        b.check(e.isPlaying() && !e.isLive() && std::abs(e.positionTicks() - double(before) / 250) < 2, "back to the song, where it was");
+        e.stop();
+        const auto beats = peaks(y, 0.1f);
+        bool right = beats.size() >= 4 && std::abs(beats[0] - 24000) < 2;
+        for (size_t i = 1; i < beats.size(); ++i) right &= std::abs(beats[i] - (int(i) * 96000 + 48000)) < 3;
+        b.check(right, "a sound repeats, and the song gives way to it");
+    }
     // The tempo changes on the way
     {
         const TempoMap map(120, { { 384, 60, false }, { 768, 90, true }, { 1536, 180, false } });

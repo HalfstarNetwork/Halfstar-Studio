@@ -3,6 +3,8 @@
 #include "MidiFile.h"
 #include "MidiInput.h"
 #include "core/App.h"
+#include "core/Arranging.h"
+#include "core/Section.h"
 #include "core/Extensions.h"
 
 #include <QFileDialog>
@@ -72,16 +74,20 @@ static void importSong() {
     const QString path = QFileDialog::getOpenFileName(nullptr, title, {}, QStringLiteral("MIDI files (*.mid *.midi)"));
     if (path.isEmpty()) return;
     std::vector<midi::Track> tracks;
-    double bpm = 0;
+    midi::Time time;
     QString error;
-    if (!midi::read(path, tracks, &bpm, &error)) { QMessageBox::warning(nullptr, title, error); return; }
+    if (!midi::read(path, tracks, &time, &error)) { QMessageBox::warning(nullptr, title, error); return; }
     std::erase_if(tracks, [](const midi::Track& t) { return t.notes.empty(); });
     if (tracks.empty()) { QMessageBox::information(nullptr, title, QStringLiteral("This file contains no notes.")); return; }
     auto& a = App::get();
     {
         auto g = a.project().lock();
         Project& p = a.project();
-        if (p.clips.empty() && bpm >= 20 && bpm <= 400) p.bpm = bpm;    // an empty project takes the tempo of the file
+        // An empty project takes the time signature and the tempos of the file
+        if (p.clips.empty()) {
+            if (time.meter.valid()) section::setMeter(p, time.meter);
+            if (time.bpm > 0) { p.bpm = std::clamp(time.bpm, MIN_BPM, MAX_BPM); p.tempos = time.tempos; }
+        }
         for (const auto& t : tracks) {
             const QString name = t.name.trimmed().isEmpty() ? QFileInfo(path).completeBaseName() : t.name.trimmed();
             Track& track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, name.left(24));
@@ -99,25 +105,52 @@ static void importSong() {
     emit a.statusMessage(QStringLiteral("%1 tracks added from %2").arg(tracks.size()).arg(QFileInfo(path).fileName()));
 }
 
+// The song as it is played: one MIDI track per instrument
+static void exportSong() {
+    const QString title = QStringLiteral("Export the song as MIDI");
+    auto& a = App::get();
+    std::vector<midi::Track> tracks;
+    midi::Time time;
+    QString name;
+    {
+        auto g = a.project().lock();
+        const Project& p = a.project();
+        name = p.title;
+        time = { p.bpm, p.tempos, p.meter };
+        for (const Track& t : p.tracks)
+            if (auto notes = arranging::songNotes(p, t.id); !notes.empty()) tracks.push_back({ t.name, std::move(notes) });
+    }
+    if (tracks.empty()) { QMessageBox::information(nullptr, title, QStringLiteral("There are no notes in the Arrangement yet.")); return; }
+    const QString path = QFileDialog::getSaveFileName(nullptr, title, name + QStringLiteral(".mid"), QStringLiteral("MIDI files (*.mid)"));
+    if (path.isEmpty()) return;
+    QString error;
+    if (!midi::write(path, tracks, time, &error)) QMessageBox::warning(nullptr, title, error);
+    else emit a.statusMessage(QStringLiteral("%1 tracks saved in %2").arg(tracks.size()).arg(QFileInfo(path).fileName()));
+}
+
 class MidiModule : public Module {
 public:
     void startup() override {
         Extensions::get().actions.push_back({ QStringLiteral("HalfstarMidi"), QStringLiteral("Import a MIDI song…"), QStringLiteral("midi"), QStringLiteral("arrangement"),
                                               QStringLiteral("Import a MIDI song: one track per instrument"), importSong });
+        Extensions::get().actions.push_back({ QStringLiteral("HalfstarMidi"), QStringLiteral("Export the song as MIDI…"), QStringLiteral("save"), {},
+                                              QStringLiteral("Export the song as MIDI: the notes of every instrument, for other music software"), exportSong });
         NoteFileFormat f;
         f.name = QStringLiteral("MIDI file");
         f.filter = QStringLiteral("MIDI files (*.mid *.midi)");
         f.extension = QStringLiteral("mid");
         f.read = [](const QString& path, std::vector<NoteTrack>& out, double* bpm, QString* err) {
             std::vector<midi::Track> tracks;
-            if (!midi::read(path, tracks, bpm, err)) return false;
+            midi::Time time;
+            if (!midi::read(path, tracks, &time, err)) return false;
+            if (bpm && time.bpm > 0) *bpm = time.bpm;
             for (auto& t : tracks) out.push_back({ t.name, t.notes });
             return true;
         };
         f.write = [](const QString& path, const std::vector<NoteTrack>& in, double bpm, QString* err) {
             std::vector<midi::Track> tracks;
             for (auto& t : in) tracks.push_back({ t.name, t.notes });
-            return midi::write(path, tracks, bpm, err);
+            return midi::write(path, tracks, { bpm, {}, meter() }, err);
         };
         Extensions::get().noteFormats.push_back(f);
         startMidiInput();

@@ -255,8 +255,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Time signature of the song: bars, beats, metronome, count-in, section, grid of every editor, Score, plugins
 - [x] Grooves, generators and Songwriter fit its bars
 - [x] Changes of tempo, at once or little by little: notes, voices, loops, automation, metronome, plugins, exports
+- [x] MIDI files bring theirs; the whole song goes out as MIDI
 
 ## Chapter 10 — Compare with a record
 
 - [x] Reference song: heard in place of the mix with one click, as loud as it, never exported
 - [x] Loudness and tone of both, side by side
+
+## Chapter 11 — Play live
+
+- [x] Live tab (a plugin): the clips of the song in a grid, launched by hand in time; whole scenes; sounds and notes repeat
+- [x] What was played is kept in the Arrangement
+- [ ] Launch clips and scenes from a MIDI pad controller

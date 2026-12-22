@@ -49,7 +49,7 @@ void split(std::vector<AutoPoint>& left, std::vector<AutoPoint>& right, int tick
     left.push_back({ tick, cut.value });
 }
 
-void apply(Project& p, double tick) {
+void apply(Project& p, double tick, bool curves) {
     auto& all = p.automated;
     // Place of a parameter in the list, added with the value it has now; -1 when it is gone
     const auto entry = [&](const QString& param) {
@@ -63,7 +63,7 @@ void apply(Project& p, double tick) {
         return int(it - all.begin());
     };
     for (auto& a : all) { a.clip = -1; a.before = -1; }
-    for (int i = 0; i < int(p.clips.size()); ++i) {
+    for (int i = 0; curves && i < int(p.clips.size()); ++i) {
         const Clip& c = p.clips[size_t(i)];
         if (c.type != ClipType::Automation || c.muted || c.points.empty()) continue;
         const int at = entry(c.paramId);

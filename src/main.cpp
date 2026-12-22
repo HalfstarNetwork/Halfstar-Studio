@@ -155,11 +155,27 @@ int main(int argc, char* argv[]) {
         const QString mid = QDir::temp().filePath(QStringLiteral("halfstar-selftest.mid"));
         QString err;
         std::vector<midi::Track> out { { QStringLiteral("Keys"), arp }, { QStringLiteral("Hats"), hats } };
-        check(midi::write(mid, out, 143, &err), "write MIDI");
+        const midi::Time played { 143, { { 384, 90, false }, { 768, 120, true }, { 1536, 160, false } }, { 6, 8 } };
+        check(midi::write(mid, out, played, &err), "write MIDI");
         std::vector<midi::Track> in;
-        double bpm = 0;
-        check(midi::read(mid, in, &bpm, &err), "read MIDI");
-        check(in.size() == 2 && in[0].notes.size() == arp.size() && std::abs(bpm - 143) < 0.01, "MIDI round trip");
+        midi::Time time;
+        check(midi::read(mid, in, &time, &err), "read MIDI");
+        check(in.size() == 2 && in[0].notes.size() == arp.size() && std::abs(time.bpm - 143) < 0.01, "MIDI round trip");
+        {
+            const TempoMap wrote(played.bpm, played.tempos), got(time.bpm, time.tempos);
+            check(time.meter == played.meter && std::abs(got.bpmAt(500) - 90) < 0.01 && std::abs(got.bpmAt(1600) - 160) < 0.01 && std::abs(got.secondsAt(2000) - wrote.secondsAt(2000)) < 0.05, "MIDI: time signature and tempos");
+            Project song;
+            song.clear();
+            const int track = song.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Tune")).id;
+            Clip& c = song.addNoteClip(track, 384, 700, 288);
+            c.transpose = 2;
+            c.offset = 96;
+            Note a, b, off;
+            a.start = 0; b.start = 192; b.length = 400; off.start = 100; off.mute = true;
+            song.pattern(c.patternId)->notes = { a, b, off };
+            const auto notes = arranging::songNotes(song, track);
+            check(notes.size() == 5 && notes[0].start == 480 && notes[0].length == 96 && notes[0].key == 62 && notes[1].start == 576 && notes.back().start + notes.back().length <= 1084, "the notes of a song, repeats included");
+        }
         if (in.size() == 2 && !in[0].notes.empty()) check(in[0].notes[5].start == arp[5].start && in[0].notes[5].key == arp[5].key, "MIDI note timing");
         // Damaged files, and songs whose instruments share one track
         {
@@ -168,7 +184,7 @@ int main(int argc, char* argv[]) {
             const auto store = [&](const QByteArray& b) { QFile f(mid); if (f.open(QIODevice::WriteOnly)) f.write(b); };
             store(song);
             std::vector<midi::Track> parts;
-            check(midi::read(mid, parts, &bpm, &err) && parts.size() == 2 && parts[0].notes.size() == 1 && parts[1].notes[0].key == 36, "a one-track song gives one track per channel");
+            check(midi::read(mid, parts, &time, &err) && parts.size() == 2 && parts[0].notes.size() == 1 && parts[1].notes[0].key == 36, "a one-track song gives one track per channel");
             std::mt19937 rng(3);
             for (int i = 0; i < 3000; ++i) {
                 QByteArray broken = song;
@@ -177,7 +193,7 @@ int main(int argc, char* argv[]) {
                 if (i % 5 == 0 && broken.size() > 22) for (int k = 0; k < 4; ++k) broken[18 + k] = char(0xff);
                 store(broken);
                 parts.clear();
-                midi::read(mid, parts, &bpm, &err);
+                midi::read(mid, parts, &time, &err);
             }
             check(true, "damaged MIDI files are refused without harm");
         }
@@ -697,6 +713,12 @@ int main(int argc, char* argv[]) {
         if (const int ei = int(args.indexOf(QStringLiteral("--effect"))); ei > 0 && ei + 1 < args.size())
             halfstar::addEffectToTrack(halfstar::App::get().selectedTrack(), QStringLiteral("effect:") + args[ei + 1]);
         if (args.contains(QStringLiteral("--play"))) halfstar::App::get().engine().play();
+        if (args.contains(QStringLiteral("--launch"))) {       // the Live tab: the second scene, or the only one
+            auto& p = halfstar::App::get().project();
+            std::vector<std::pair<int, int>> what;
+            { auto g = p.lock(); if (const auto all = halfstar::live::scenes(p); !all.empty()) for (const auto& t : p.tracks) what.push_back({ t.id, halfstar::live::clipIn(p, t.id, all[std::min<size_t>(1, all.size() - 1)]) }); }
+            halfstar::App::get().engine().launch(what, 0);
+        }
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
         if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);
