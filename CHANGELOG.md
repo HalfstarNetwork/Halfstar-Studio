@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Halfstar Guitar, a new instrument: electric, steel, nylon and bass guitars whose strings really vibrate, without a single recording. Chords are strummed down and up, notes are muted with the palm, hammered, pulled off and slid, and a second guitarist can play on the other side. Seventeen presets, and chains to plug it in an amp
 - *Finish the song* (Mixer): the whole song is listened to, and its Master gets an EQ and a limiter set for streaming, for a loud song or for a club. Low and high notes come nearer to what finished songs share, or to the tone of a song you like. It says what it did in plain words, never crushes a song to make it louder, and one undo gives the master back
 - *Sound › Add backing vocals…*, on a recorded voice: the same singer a third higher, a third or a sixth lower, an octave away, or twice for a wider voice, in the key of the song and with its chords. Each has its track, and its notes are changed in the Voice tab
 - *Sound › Make a vocal chop…*, on an audio clip: the syllables that hold a note are found, and the one you choose becomes an instrument in tune, that sings a melody over the chords of the song
@@ -182,6 +183,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Analog is the usual style, for those who have not chosen one; the others are in *Settings › Appearance*
 - Instruments and effects have new icons in every style: thin lines in the colour of their family, without a square behind, and one of its own for each plugin
 - What plugins add to the Arrangement and the Piano roll is in one *Tools* menu, with names instead of a row of icons that could leave the window
 - The lane under the Piano roll says the value under the mouse, and a right click puts it back
@@ -195,6 +197,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Automation no longer changes the settings of the mixer: when the song stops, faders and knobs come back to where they were
 - Slices → loop keeps the rhythm of a loop
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
+
+### Removed
+- The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
 - The metronome no longer goes through the effects of the master, nor counts in the loudness of the song
