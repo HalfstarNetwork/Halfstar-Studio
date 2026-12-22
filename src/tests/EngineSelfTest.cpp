@@ -13,10 +13,14 @@
 #include "core/Section.h"
 #include "core/StepTools.h"
 #include "core/Takes.h"
+#include "quick/ReferenceController.h"
+#include "quick/SpectrumAnalyser.h"
 
 #include <QFile>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <QThread>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -319,6 +323,44 @@ int runEngineSelfTest() {
         b.check(back.patterns.front().notes[1].chance == 0.5f && back.patterns.front().notes[0].chance == 1.f, "chances are saved");
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
+    }
+    // A reference song: heard instead of the mix, as loud as it, and never exported
+    {
+        Project& p = b.fresh();
+        const auto sine = [](double hz, float gain) { return [=](int i) { return gain * float(std::sin(i * 6.283185307 * hz / RATE)); }; };
+        b.audioTrack(p, QStringLiteral("Mix"), b.sound(QStringLiteral("mix.wav"), 8 * 48000, sine(1000, 0.1f)), 4);
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        p.reference = b.sound(QStringLiteral("record.wav"), 4 * 48000, sine(1000, 0.4f));
+        const auto m = ReferenceController::measure(p.reference);
+        b.check(m.sample && std::abs(m.lufs + 8.f) < 0.5f && std::abs(m.peak - 0.4f) < 0.01f && m.tone.size() == size_t(SpectrumAnalyser::BANDS), "a reference song is measured");
+        const size_t loudest = size_t(std::max_element(m.tone.begin(), m.tone.end()) - m.tone.begin());
+        b.check(SpectrumAnalyser::frequency(double(loudest)) < 1010 && SpectrumAnalyser::frequency(double(loudest) + 1) > 990, "its tone too");
+        auto& e = b.app.engine();
+        e.matchReference(true);
+        b.start();
+        e.setReference(m.sample, m.lufs, m.peak);
+        const Stereo own = b.listen(3 * 48000);
+        e.hearReference(true);
+        const Stereo same = b.listen(48000);
+        e.matchReference(false);
+        const Stereo loud = b.listen(48000);
+        e.hearReference(false);
+        const Stereo again = b.listen(24000);
+        b.check(std::abs(level(own, 96000, 144000) - 0.1f) < 0.01f && std::abs(level(same, 24000, 48000) - 0.1f) < 0.015f, "it is as loud as the mix");
+        b.check(std::abs(level(loud, 30000, 48000) - 0.4f) < 0.02f && std::abs(level(again, 1000, 24000) - 0.1f) < 0.01f, "or as it is, and the mix comes back");
+        b.check(biggestStep(same, 0) < 0.03f && biggestStep(again, 0) < 0.08f, "without a click");
+        e.stop();
+        e.hearReference(true);
+        AudioEngine::ExportOptions o;
+        o.wavPath = b.dir.filePath(QStringLiteral("compared.wav"));
+        QString err;
+        b.check(e.exportSong(o, nullptr, &err), "export with a reference");
+        const SamplePtr file = SampleCache::decodeFile(o.wavPath, RATE);
+        b.check(file && std::abs(level(file->left, 0, 96000) - 0.1f) < 0.01f, "it is not in the export");
+        Project saved;
+        b.check(saved.fromJson(p.toJson()) && saved.reference == p.reference && !p.referencedFiles().contains(p.reference), "the project remembers it, and does not take it along");
+        e.hearReference(false);
+        e.setReference(nullptr, 0, 1);
     }
     // The tempo changes on the way
     {
@@ -761,6 +803,58 @@ int runEngineSelfTest() {
         b.listen(96000);
         b.check(level(b.listen(96000), 90000, 96000) > 0.24f, "a muted automation clip does nothing");
         b.app.engine().stop();
+    }
+    // Staccato: half of the note is heard; an accent is louder
+    {
+        const auto heard = [&](int marks) {
+            Project& p = b.fresh();
+            const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hold")).id;
+            Track& t = *p.track(id);
+            t.params = defaultValues(instrumentParams(InstrumentType::Sampler));
+            t.params[SamplerP::OneShot] = 0;    // as long as the note
+            t.samplePath = flat;
+            Note n;
+            n.length = TICKS_PER_BAR / 2;       // a second
+            n.velocity = 0.5f;
+            n.marks = marks;
+            p.pattern(p.addNoteClip(id, 0, TICKS_PER_BAR, TICKS_PER_BAR).patternId)->notes = { n };
+            const Stereo x = b.play(48000);
+            return std::array { level(x, 12000, 20000), level(x, 40000, 46000) };
+        };
+        const auto plain = heard(0), shorter = heard(Note::Staccato), louder = heard(Note::Accent);
+        b.check(plain[1] > 0.01f && std::abs(shorter[0] - plain[0]) < 1e-4f && shorter[1] < plain[1] * 0.02f && louder[0] > plain[0] * 1.1f && louder[1] > 0.01f, "staccato is short, an accent is louder");
+    }
+    // The sound given to an effect: heard, changed while the effect is there, and taken away
+    {
+        const auto echo = [](int late) { return [late](int i) { return i == 0 ? 0.5f : i == late ? 0.45f : 0.f; }; };
+        const QString near = b.sound(QStringLiteral("near.wav"), 9000, echo(3000)), far = b.sound(QStringLiteral("far.wav"), 9000, echo(7000));
+        Project& p = b.fresh();
+        const int track = b.audioTrack(p, QStringLiteral("Tick"), tick);
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = effectForFeature(QStringLiteral("effect:Rooms"));
+        const auto& infos = effectParams(e.type);
+        e.params = defaultValues(infos);
+        for (size_t i = 0; i < infos.size(); ++i) {
+            if (infos[i].name == QStringLiteral("Place")) e.params[i] = float(infos[i].choices.indexOf(QStringLiteral("Your own")));
+            if (infos[i].name == QStringLiteral("Mix")) e.params[i] = 1;
+        }
+        const auto heard = [&](const QString& file) {
+            p.track(track)->effects.front().file = file;
+            // Live, it is made ready by another thread: this test goes faster than time
+            b.play(4800);
+            QThread::msleep(200);
+            b.play(9600);
+            const Stereo x = b.play(24000);
+            const auto at = [&](int i) { return level(x, size_t(i - 60), size_t(i + 60)) > 0.04f; };
+            return std::array { at(1000), at(4000), at(8000) };
+        };
+        if (!infos.empty()) {
+            { auto g = p.lock(); p.track(track)->effects.push_back(e); }
+            b.check(heard(near) == std::array { true, true, false }, "an effect plays the sound it was given");
+            b.check(heard(far) == std::array { true, false, true }, "another one, while the effect is there");
+            b.check(heard({}) == std::array { true, false, false }, "and none");
+        }
     }
     // Two sounds with the same name and the same size stay two sounds in the project folder
     {

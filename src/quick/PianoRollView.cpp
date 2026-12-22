@@ -440,6 +440,7 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
                 p.drawLine(QPointF(r.left() + radius, r.top() + 1), QPointF(r.right() - radius, r.top() + 1));
                 if (r.width() > 22) { p.setPen(QPen(QColor(0, 0, 0, 80), 1)); p.drawLine(QPointF(r.right() - 4, r.top() + 4), QPointF(r.right() - 4, r.bottom() - 4)); }
             }
+            if (n.marks & Note::Staccato && r.width() > 6) crisp::fill(p, QRectF(r.center().x(), r.top() + 1, r.width() / 2 - 1, r.height() - 2), t.dark ? QColor(0, 0, 0, 110) : QColor(255, 255, 255, 130));     // written, not heard
             if (n.mute) {       // crossed out
                 p.setPen(QPen(t.dark ? QColor(255, 255, 255, 130) : QColor(0, 0, 0, 130), 1));
                 crisp::line(p, QPointF(r.left() + 2, r.center().y()), QPointF(r.right() - 2, r.center().y()));

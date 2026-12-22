@@ -36,6 +36,17 @@ int runProjectFilesSelfTest() {
     check(files::relink(p, { root }) == 1 && QDir::cleanPath(p.track(kick)->samplePath) == QDir::cleanPath(there), "a sound that moved is found, in the folder that looks like the old one");
     check(files::missing(p).size() == 1 && p.track(snare)->samplePath.endsWith(QStringLiteral("Old/Drums/Snare.wav")), "one that is nowhere keeps its place");
 
+    // The sound of an effect is a sound of the project like the others
+    {
+        EffectSlot e;
+        e.uid = p.newId();
+        e.type = EffectType::Reverb;
+        e.file = root + QStringLiteral("/Old/Hall.wav");
+        p.track(kick)->effects.push_back(e);
+        const QString hall = wav(QStringLiteral("New/Hall.wav"), 300);
+        check(files::missing(p).size() == 2 && files::relink(p, { root }) == 1 && QDir::cleanPath(p.track(kick)->effects[0].file) == QDir::cleanPath(hall), "the sound of an effect is found again too");
+    }
+
     // A template, then a project made with it, which lives without it
     const QString name = QStringLiteral("Selftest template");
     QDir(files::templatesDir() + QLatin1Char('/') + name).removeRecursively();
@@ -49,7 +60,7 @@ int runProjectFilesSelfTest() {
     const QString made = ProjectStore::createProject(QStringLiteral("Selftest from template"), id, &err);
     QDir(files::templatesDir() + QLatin1Char('/') + name).removeRecursively();
     Project q;
-    check(!made.isEmpty() && q.load(made, &err) && q.bpm == 97 && q.track(kick) && QFile::exists(q.track(kick)->samplePath) && q.title == QStringLiteral("Selftest from template"),
+    check(!made.isEmpty() && q.load(made, &err) && q.bpm == 97 && q.track(kick) && QFile::exists(q.track(kick)->samplePath) && q.track(kick)->effects.size() == 1 && QFile::exists(q.track(kick)->effects[0].file) && !q.track(kick)->effects[0].file.startsWith(root) && q.title == QStringLiteral("Selftest from template"),
           "a project made with it keeps its sounds when the template is gone");
     files::loadUserTemplates();
     check(!Extensions::get().projectTemplate(id), "a deleted template leaves the list");

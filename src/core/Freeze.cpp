@@ -44,6 +44,11 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     }
     own["effects"] = effects;
     if (!t->samplePath.isEmpty()) own["sample"] = soundKey(t->samplePath);
+    if (QJsonArray effects = own["effects"].toArray(); !effects.isEmpty()) {
+        for (qsizetype i = 0; i < effects.size() && i < qsizetype(t->effects.size()); ++i)
+            if (QJsonObject e = effects[i].toObject(); e.contains("file")) { e["file"] = soundKey(t->effects[size_t(i)].file); effects[i] = e; }
+        own["effects"] = effects;
+    }
     out.append(own);
 
     std::set<int> patterns;

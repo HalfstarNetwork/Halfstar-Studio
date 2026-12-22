@@ -173,14 +173,15 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Plugins add their own tabs: compiled, or one QML file
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
-- [ ] Words under the notes, slurs and articulations
+- [x] Articulations, chords, sections, slides; names of the notes to learn to read
+- [ ] Words under the notes, slurs
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
 
 - [x] Convolution in the Plugin Kit, without latency
 - [x] Rooms: thirteen places computed from their size and their walls, with a graph
-- [ ] Impulse responses of your own
+- [x] Impulse responses of your own, in Rooms and in the Amp
 
 ## Later
 
@@ -260,5 +261,5 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 ## Chapter 10 — Compare with a record
 
-- [ ] Reference song: heard in place of the mix with one click, as loud as it, never exported
-- [ ] Loudness and tone of both, side by side
+- [x] Reference song: heard in place of the mix with one click, as loud as it, never exported
+- [x] Loudness and tone of both, side by side

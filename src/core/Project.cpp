@@ -80,6 +80,7 @@ void Project::clear() {
     lfos.clear();
     midiLinks.clear();
     markers.clear();
+    reference.clear();
     title = QStringLiteral("Untitled");
     bpm = 120.0;
     tempos.clear();
@@ -387,6 +388,9 @@ QStringList Project::referencedFiles() const {
         for (auto& f : t.padSamples) if (!f.isEmpty()) l << f;
         if (!t.frozen.isEmpty()) l << t.frozen;
     }
+    const auto given = [&](const Track& t) { for (const auto& e : t.effects) if (!e.file.isEmpty()) l << e.file; };
+    for (auto& t : tracks) given(t);
+    given(master);
     for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
     l.removeDuplicates();
     return l;
@@ -397,7 +401,9 @@ void Project::replaceFile(const QString& from, const QString& to) {
         if (t.samplePath == from) t.samplePath = to;
         for (auto& f : t.padSamples) if (f == from) f = to;
         if (t.frozen == from) t.frozen = to;
+        for (auto& e : t.effects) if (e.file == from) e.file = to;
     }
+    for (auto& e : master.effects) if (e.file == from) e.file = to;
     for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
     ++structureVersion;
 }
@@ -433,7 +439,7 @@ static std::vector<PluginParam> exposedFromJson(const QJsonObject& o) {
     return out;
 }
 
-static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
+static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects, const QString& baseDir) {
     QJsonArray fx;
     for (auto& e : effects) {
         QJsonObject f;
@@ -441,6 +447,7 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
         if (isDynamic(e.type)) f["native"] = nativeProvides(e.type); // run-time type: stored by feature
         f["bypass"] = e.bypass; f["params"] = floatsToJson(e.params);
         if (!e.other.empty()) { f["other"] = floatsToJson(e.other); f["onB"] = e.onB; }
+        if (!e.file.isEmpty()) f["file"] = relPath(e.file, baseDir);
         if (!e.pluginPath.isEmpty()) {
             f["plugin"] = e.pluginPath; f["pluginName"] = e.pluginName;
             f["pluginState"] = QString::fromLatin1(e.pluginState.toBase64());
@@ -451,7 +458,7 @@ static QJsonArray effectsToJson(const std::vector<EffectSlot>& effects) {
     return fx;
 }
 
-static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
+static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a, const QString& baseDir) {
     std::vector<EffectSlot> out;
     for (auto fv : a) {
         QJsonObject f = fv.toObject();
@@ -460,6 +467,7 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
         e.type = f.contains("native") ? effectForFeature(f["native"].toString())
                                       : EffectType(std::clamp(f["type"].toInt(), 0, int(EffectType::Count) - 1));
         e.bypass = f["bypass"].toBool();
+        e.file = absPath(f["file"].toString(), baseDir);
         e.params = floatsFromJson(f["params"], effectParams(e.type));
         if (f.contains("other")) { e.other = floatsFromJson(f["other"], effectParams(e.type)); e.onB = f["onB"].toBool(); }
         e.pluginPath = f["plugin"].toString(); e.pluginName = f["pluginName"].toString();
@@ -470,7 +478,7 @@ static std::vector<EffectSlot> effectsFromJson(const QJsonArray& a) {
     return out;
 }
 
-static QJsonObject mixerToJson(const Track& t) {
+static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
     QJsonObject j;
     j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
     if (t.bend != 0.f) j["bend"] = t.bend;
@@ -481,11 +489,11 @@ static QJsonObject mixerToJson(const Track& t) {
         for (auto& sd : t.sends) sends.append(QJsonObject { { "target", sd.target }, { "level", sd.level } });
         j["sends"] = sends;
     }
-    j["effects"] = effectsToJson(t.effects);
+    j["effects"] = effectsToJson(t.effects, baseDir);
     return j;
 }
 
-static void mixerFromJson(Track& t, const QJsonObject& j) {
+static void mixerFromJson(Track& t, const QJsonObject& j, const QString& baseDir) {
     t.volume = float(j["volume"].toDouble(0.8)); t.pan = float(j["pan"].toDouble());
     t.bend = std::clamp(float(j["bend"].toDouble()), -12.f, 12.f);
     t.group = j["group"].toBool();
@@ -493,15 +501,16 @@ static void mixerFromJson(Track& t, const QJsonObject& j) {
     t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt(MASTER_ID);
     for (auto sv : j["sends"].toArray())
         t.sends.push_back({ sv.toObject()["target"].toInt(), float(sv.toObject()["level"].toDouble(0.5)) });
-    t.effects = effectsFromJson(j["effects"].toArray());
+    t.effects = effectsFromJson(j["effects"].toArray(), baseDir);
 }
 
 static QJsonArray notesToJson(const std::vector<Note>& notes) {
     QJsonArray a;
     for (auto& n : notes) {
         QJsonArray x { n.start, n.length, n.key, double(n.velocity), n.roll, n.slide ? 1 : 0 };
-        if (n.chance < 1.f || n.mute) x.append(double(n.chance));
-        if (n.mute) x.append(1);
+        if (n.chance < 1.f || n.mute || n.marks) x.append(double(n.chance));
+        if (n.mute || n.marks) x.append(n.mute ? 1 : 0);
+        if (n.marks) x.append(n.marks);
         a.append(x);
     }
     return a;
@@ -516,6 +525,7 @@ static std::vector<Note> notesFromJson(const QJsonArray& a) {
         n.velocity = float(x[3].toDouble(0.8)); n.roll = std::max(1, x[4].toInt(1)); n.slide = x[5].toInt() != 0;
         n.chance = std::clamp(float(x.at(6).toDouble(1.0)), 0.f, 1.f);
         n.mute = x.at(7).toInt() != 0;
+        n.marks = x.at(8).toInt() & 7;
         out.push_back(n);
     }
     return out;
@@ -631,7 +641,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
 
     QJsonArray trs;
     for (auto& t : tracks) {
-        QJsonObject j = mixerToJson(t);
+        QJsonObject j = mixerToJson(t, baseDir);
         j["id"] = t.id; j["name"] = t.name; j["color"] = t.color.name(); j["kind"] = int(t.kind);
         if (t.kind == TrackKind::Instrument) {
             j["instrument"] = int(t.type);
@@ -653,7 +663,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         trs.append(j);
     }
     o["tracks"] = trs;
-    o["master"] = mixerToJson(master);
+    o["master"] = mixerToJson(master, baseDir);
 
     QJsonArray pats;
     for (auto& p : patterns) {
@@ -691,6 +701,7 @@ QJsonObject Project::toJson(const QString& baseDir) const {
         cls.append(j);
     }
     o["clips"] = cls;
+    if (!reference.isEmpty()) o["reference"] = relPath(reference, baseDir);
     if (!markers.empty()) {
         QJsonArray ms;
         for (auto& m : markers) ms.append(QJsonArray { m.tick, m.name });
@@ -804,19 +815,20 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         looping = o["looping"].toBool(true);
         for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray()[0].toInt()), v.toArray()[1].toString() });
         sortMarkers();
+        reference = o["reference"].toString().isEmpty() ? QString() : absPath(o["reference"].toString(), baseDir);
         for (auto v : o["tracks"].toArray()) {
             QJsonObject j = v.toObject();
             Track t;
             t.id = j["id"].toInt(); t.name = j["name"].toString(); t.color = modernColor(QColor(j["color"].toString()));
             t.kind = TrackKind(std::clamp(j["kind"].toInt(), 0, 2));
             if (t.kind == TrackKind::Instrument) readInstrument(t, j, baseDir, "instrument");
-            mixerFromJson(t, j);
+            mixerFromJson(t, j, baseDir);
             t.frozen = absPath(j["frozen"].toString(), baseDir);
             t.frozenKey = j["frozenKey"].toString();
             for (auto a : j["automation"].toArray()) t.automation << a.toString();
             tracks.push_back(t);
         }
-        mixerFromJson(master, o["master"].toObject());
+        mixerFromJson(master, o["master"].toObject(), baseDir);
         for (auto v : o["patterns"].toArray()) {
             QJsonObject j = v.toObject();
             Pattern p;
@@ -874,7 +886,7 @@ bool Project::fromJsonV1(const QJsonObject& o, const QString& baseDir) {
         const int insert = j["mixer"].toInt(1);
         QJsonObject m = mixerAt(insert);
         if (!insertToTrack.count(insert)) {
-            t.effects = effectsFromJson(m["effects"].toArray());
+            t.effects = effectsFromJson(m["effects"].toArray(), baseDir);
             insertToTrack[insert] = t.id;
         }
         t.volume = float(j["volume"].toDouble(0.8)) * float(m["volume"].toDouble(0.8)) / 0.8f;
@@ -882,7 +894,7 @@ bool Project::fromJsonV1(const QJsonObject& o, const QString& baseDir) {
         t.muted = j["muted"].toBool();
         tracks.push_back(t);
     }
-    mixerFromJson(master, mixerAt(0));
+    mixerFromJson(master, mixerAt(0), baseDir);
     master.sends.clear();
 
     // Patterns: notes per channel

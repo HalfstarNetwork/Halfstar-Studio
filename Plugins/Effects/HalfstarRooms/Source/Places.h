@@ -15,7 +15,7 @@
 
 namespace halfstar::places {
 
-enum class Kind { Room, Plate, Spring, Reverse, Gated };
+enum class Kind { Room, Plate, Spring, Reverse, Gated, Own };
 
 struct Place {
     const char* name;
@@ -38,6 +38,7 @@ inline constexpr Place PLACES[] = {
     { "Spring", Kind::Spring, 1.f, 1.f, 1.f, 2.2f, 1.f, 0.7f, 0.3f },
     { "Reverse", Kind::Reverse, 30.f, 20.f, 12.f, 1.3f, 1.f, 0.85f, 0.6f },
     { "Gated", Kind::Gated, 20.f, 14.f, 8.f, 0.32f, 1.f, 0.9f, 0.7f },
+    { "Your own", Kind::Own, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f },        // an impulse response from a file
 };
 constexpr int PLACE_COUNT = int(sizeof PLACES / sizeof *PLACES);
 constexpr float LONGEST = 9.f;      // seconds
@@ -48,6 +49,15 @@ struct Shape {
     float distance = 0.5f;          // 0: close to the walls that answer first, 1: only the tail
     float brightness = 0.5f;
     bool operator==(const Shape&) const = default;
+};
+
+inline bool isOwn(const Shape& s) { return PLACES[std::clamp(s.place, 0, PLACE_COUNT - 1)].kind == Kind::Own; }
+
+// A recorded response, or any sound used as one
+struct Recording {
+    std::array<std::vector<float>, 2> side;
+    float sampleRate = 48000;
+    int samples() const { return int(side[0].size()); }
 };
 
 struct Response {
@@ -192,6 +202,45 @@ inline void addSpring(Response& r, const Shape& s, float sr, const std::array<fl
         }
 }
 
+// Longer or shorter as if the place were bigger or smaller, dying faster or slower
+inline void addRecording(Response& r, const Recording& own, const Shape& s, float sr) {
+    const int n = own.samples();
+    if (n < 2) { for (auto& c : r.side) c[0] = 1; return; }     // no file yet: the sound as it is
+    // The silence before the sound arrives is left out
+    float most = 0;
+    for (const auto& c : own.side) for (const float v : c) most = std::max(most, std::abs(v));
+    int begin = 0;
+    while (begin < n - 1 && std::max(std::abs(own.side[0][size_t(begin)]), std::abs(own.side[1][size_t(begin)])) < most * 0.01f) ++begin;
+    // How fast it dies by itself
+    double all = 0, left = 0;
+    for (int i = begin; i < n; ++i) all += double(own.side[0][size_t(i)]) * own.side[0][size_t(i)] + double(own.side[1][size_t(i)]) * own.side[1][size_t(i)];
+    int from = n, to = n;
+    for (int i = n; i-- > begin;) {
+        left += double(own.side[0][size_t(i)]) * own.side[0][size_t(i)] + double(own.side[1][size_t(i)]) * own.side[1][size_t(i)];
+        if (left < all * 0.003) to = i;
+        if (left < all * 0.3) from = i;
+    }
+    const float step = own.sampleRate / sr / s.size, dies = std::max(0.02f, 3 * float(to - from) / own.sampleRate * s.size);
+    const float slope = 6.9078f * (1 / s.decay - 1) / dies;
+    dsp::Biquad tilt;
+    for (size_t c = 0; c < 2; ++c) {
+        const auto& x = own.side[c];
+        tilt.set(dsp::Biquad::HighShelf, sr, 3000, 0.6f, (s.brightness - 0.5f) * 24);
+        tilt.reset();
+        const auto at = [&](int i) { return i >= 0 && i < n ? x[size_t(i)] : 0.f; };
+        for (int i = 0; i < r.samples(); ++i) {
+            const double p = begin + double(i) * step;
+            const int k = int(p);
+            if (k >= n) break;
+            const float f = float(p - k), a = at(k - 1), b = at(k), d = at(k + 1), e = at(k + 2);
+            const float v = b + 0.5f * f * (d - a + f * (2 * a - 5 * b + 4 * d - e + f * (3 * (b - d) + e - a)));      // Hermite
+            const float t = float(i) / sr;
+            const float place = t < 0.08f ? 1.5f - s.distance : 0.5f + s.distance;
+            r.side[c][size_t(i)] = tilt.process(v * std::exp(-slope * (slope > 0 ? t : std::min(t, dies))) * place);
+        }
+    }
+}
+
 } // namespace detail
 
 inline std::array<float, 4> decays(const Shape& s) {
@@ -203,12 +252,13 @@ inline std::array<float, 4> decays(const Shape& s) {
 }
 
 // With the direct sound left out, and the same energy whatever the place
-inline Response respond(const Shape& s, float sr) {
+inline Response respond(const Shape& s, float sr, const Recording& own = {}) {
     [[maybe_unused]] const dsp::NoDenormals quick;
     const Place& p = PLACES[std::clamp(s.place, 0, PLACE_COUNT - 1)];
     const auto times = decays(s);
     const float longest = *std::max_element(times.begin(), times.end());
-    const float seconds = p.kind == Kind::Reverse || p.kind == Kind::Gated ? std::min(LONGEST, p.decay * s.decay + 0.05f) : std::min(LONGEST, longest * 1.05f + 0.12f);
+    const float seconds = p.kind == Kind::Own ? std::min(LONGEST, float(own.samples()) / own.sampleRate * s.size)
+                        : p.kind == Kind::Reverse || p.kind == Kind::Gated ? std::min(LONGEST, p.decay * s.decay + 0.05f) : std::min(LONGEST, longest * 1.05f + 0.12f);
     Response r;
     for (auto& c : r.side) c.assign(size_t(std::max(64.f, seconds * sr)), 0.f);
     switch (p.kind) {
@@ -220,6 +270,7 @@ inline Response respond(const Shape& s, float sr) {
         }
         break;
     case Kind::Spring: detail::addSpring(r, s, sr, times); break;
+    case Kind::Own: detail::addRecording(r, own, s, sr); break;
     case Kind::Reverse:
     case Kind::Gated: {
         const float length = p.decay * s.decay;

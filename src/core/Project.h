@@ -54,6 +54,9 @@ struct Note {
     bool slide = false;     // glide from the previous note (808, mono synth)
     float chance = 1.f;     // how often it plays: 1 always, 0.5 one time out of two, drawn at each repeat
     bool mute = false;      // it stays but is not heard
+    // How it is played, as signs on a score (added up): short, louder, held
+    enum Mark { Staccato = 1, Accent = 2, Tenuto = 4 };
+    int marks = 0;
 };
 
 struct EffectSlot {
@@ -67,6 +70,7 @@ struct EffectSlot {
     QString pluginName;
     QByteArray pluginState;
     std::vector<PluginParam> exposed;   // its settings that have a knob
+    QString file;               // the sound given to a plugin that takes one (impulse responses)
 };
 
 // Post-fader send to a bus track (e.g. a shared reverb)
@@ -225,6 +229,7 @@ public:
     std::vector<Lfo> lfos;
     std::vector<MidiLink> midiLinks;
     int nextId = 1;
+    QString reference;              // a finished song to compare the mix with: never a part of the project
 
     // Parameters moved by automation while the song plays, with the value they rest at. Not a
     // part of the project: toJson() writes the resting values (see core/Automation.h)

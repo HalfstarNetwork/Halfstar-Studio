@@ -30,6 +30,8 @@ static bool isSound(const QString& key) {
 }
 static bool isPlugin(const QString& key) { return key.startsWith(QLatin1String("t/")) && key.endsWith(QLatin1String("/plugin")); }
 static bool isEffect(const QString& key) { return key.contains(QLatin1String("/fx/")); }
+// The sound that a line of the project names, "" when it names none
+static QString soundOf(const QString& key, const QJsonValue& value) { return isSound(key) ? value.toString() : isEffect(key) ? value.toObject()["file"].toString() : QString(); }
 
 static doc::Doc outside(const doc::Doc& d, SessionAssets& assets) {
     doc::Doc out = d;
@@ -40,6 +42,7 @@ static doc::Doc outside(const doc::Doc& d, SessionAssets& assets) {
         else if (isEffect(k)) {
             QJsonObject o = it.value().toObject();
             if (o.contains(QStringLiteral("plugin"))) o["plugin"] = assets.pluginRef(o["plugin"].toString());
+            if (o.contains(QStringLiteral("file"))) o["file"] = assets.soundRef(o["file"].toString());
             if (o.contains(QStringLiteral("native"))) o.remove(QStringLiteral("type"));     // a number that only means something here
             it.value() = o;
         } else if (k.endsWith(QLatin1String("/instrument")) && d.contains(k.chopped(10) + QStringLiteral("native"))) { it = out.erase(it); continue; }
@@ -57,6 +60,7 @@ static doc::Doc inside(const doc::Doc& d, SessionAssets& assets) {
         else if (isEffect(k)) {
             QJsonObject o = it.value().toObject();
             if (o.contains(QStringLiteral("plugin"))) o["plugin"] = assets.pluginPath(o["plugin"].toString());
+            if (o.contains(QStringLiteral("file"))) o["file"] = assets.soundPath(o["file"].toString());
             it.value() = o;
         } else if (k.endsWith(QLatin1String("/name")) || k == QLatin1String("s/title")) it.value() = cleanName(it.value().toString(), 200);
     }
@@ -221,6 +225,7 @@ void Session::fromPeer(Peer* p, const QJsonObject& m, const QByteArray& data) {
         for (auto it = c.begin(); it != c.end(); ++it) {
             QString hash, name;
             if (isSound(it.key()) && !it.value().isUndefined() && !SessionAssets::parse(it.value().toString(), &hash, &name)) it.value() = QString();
+            else if (isEffect(it.key()) && it.value().toObject().contains("file") && !SessionAssets::parse(soundOf(it.key(), it.value()), &hash, &name)) { QJsonObject o = it.value().toObject(); o.remove("file"); it.value() = o; }
         }
         remote(c, p->id, m["n"].toInt());
     } else if (is == QLatin1String("here")) {
@@ -524,11 +529,11 @@ void Session::settleNames() {
 void Session::askForSounds(int from) {
     bool changed = false;
     for (auto it = m_target.begin(); it != m_target.end(); ++it) {
-        if (!isSound(it.key())) continue;
+        const QString sound = soundOf(it.key(), it.value());
         QString hash, name;
-        if (!SessionAssets::parse(it.value().toString(), &hash, &name) || m_wanted.contains(hash)) continue;
+        if (sound.isEmpty() || !SessionAssets::parse(sound, &hash, &name) || m_wanted.contains(hash)) continue;
         bool missing = false;
-        m_assets.soundPath(it.value().toString(), &missing);
+        m_assets.soundPath(sound, &missing);
         if (!missing) continue;
         if (!m_server) {
             if (m_link && m_state == State::Joined) { m_link->send({ { "is", "want" }, { "hash", hash } }); m_wanted[hash] = 0; changed = true; }
@@ -581,7 +586,7 @@ void Session::gotSound(const QJsonObject& m, const QByteArray& data, int from) {
     QString name;
     for (auto it = m_target.begin(); it != m_target.end() && name.isEmpty(); ++it) {
         QString h, n;
-        if (isSound(it.key()) && SessionAssets::parse(it.value().toString(), &h, &n) && h == hash) name = n;
+        if (SessionAssets::parse(soundOf(it.key(), it.value()), &h, &n) && h == hash) name = n;
     }
     if (name.isEmpty()) { fail(); return; }
     Incoming& in = m_incoming[hash];

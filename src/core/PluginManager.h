@@ -27,6 +27,7 @@ struct PluginDescriptor {
     QString defaultPreset; // Instruments and effects: preset loaded when one is added
     QString icon, color;   // Instruments and effects: how it looks in the Browser ("delay", "#8f66cc")
     QList<PluginOption> options;      // what the user can set
+    QJsonObject file;      // Effects: the sound they can be given ("File")
     QJsonObject graph;     // Effects: what its graph shows (see core/EffectGraph.h)
     QJsonArray views;      // tabs drawn by QML files of the plugin (see core/Extensions.h, PluginView)
     QJsonArray actions;    // menu entries and buttons that open a page or a file

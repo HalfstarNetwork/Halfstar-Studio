@@ -91,6 +91,7 @@ void PluginManager::scanRoot(const QString& root, bool builtIn) {
         d.menuGroup = o.value("MenuGroup").toString();
         d.defaultPreset = o.value("DefaultPreset").toString();
         d.options = parseOptions(o.value("Options").toArray());
+        d.file = o.value("File").toObject();
         d.graph = o.value("Graph").toObject();
         d.views = o.value("Views").toArray();
         d.actions = o.value("Actions").toArray();

@@ -29,6 +29,14 @@ struct ProcessContext {
     const float* sideR = nullptr;
 };
 
+// A sound chosen by the user, decoded. samples 0: none
+struct Sound {
+    const float* left = nullptr;
+    const float* right = nullptr;       // the same as left when it is mono
+    int samples = 0;
+    float sampleRate = 48000.f;
+};
+
 class Processor {
 public:
     virtual ~Processor() = default;
@@ -37,6 +45,9 @@ public:
     // L/R hold the input (effects) or silence (instruments) and receive the output.
     virtual void process(float* L, float* R, int n, const float* params, const ProcessContext& ctx,
                          const NoteEvent* events, int eventCount) = 0;
+    // The sound given to a plugin whose descriptor has a "File". Never on the audio thread, but
+    // process() may run meanwhile. Copy what is needed: it is gone after the call
+    virtual void setSound(const Sound& sound) { (void)sound; }
     // Optional meter shown by hosts as a read-only parameter (e.g. gain reduction in dB)
     virtual float meter() const { return 0.f; }
     // Samples between the input and the output (look-ahead). Hosts delay the other tracks as much,

@@ -1,5 +1,6 @@
 #include "NativePlugins.h"
 #include "PluginManager.h"
+#include "audio/Sample.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -102,15 +103,15 @@ const std::vector<ParamInfo>& params(int type) {
     return e->params;
 }
 
-bool picture(const QString& feature, int which, const std::vector<float>& params, std::vector<float>& out) {
-    using Picture = int (*)(int, const float*, float*, int);
+bool picture(const QString& feature, int which, const std::vector<float>& params, std::vector<float>& out, const Sample* sound) {
+    using Picture = int (*)(int, const float*, const float*, const float*, int, float, float*, int);
     static std::map<QString, Picture> known;
     auto it = known.find(feature);
     if (it == known.end()) {
         const QString file = moduleFile(PluginManager::instance().nativeBundle(feature));
         it = known.emplace(feature, file.isEmpty() ? nullptr : reinterpret_cast<Picture>(QLibrary(file).resolve("halfstarPluginPicture"))).first;
     }
-    return it->second && it->second(which, params.data(), out.data(), int(out.size()));
+    return it->second && it->second(which, params.data(), sound ? sound->left.data() : nullptr, sound ? sound->right.data() : nullptr, sound ? sound->frames() : 0, sound ? sound->sampleRate : 0.f, out.data(), int(out.size()));
 }
 
 QStringList features(const QString& prefix) {

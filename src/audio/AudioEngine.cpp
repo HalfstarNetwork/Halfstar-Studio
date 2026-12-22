@@ -392,7 +392,7 @@ void AudioEngine::previewInstrument(InstrumentType type, const std::vector<float
 void AudioEngine::warmUp(PluginInstance& plugin, const std::vector<float>& params, const std::vector<ParamInfo>& infos) {
     std::vector<float> sent, l(SUB_BLOCK, 0.f), r(SUB_BLOCK, 0.f);
     pushParams(plugin, sent, params, infos);
-    plugin.process(l.data(), r.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false });
+    plugin.process(l.data(), r.data(), SUB_BLOCK, {}, TransportInfo { 120.0, 0.0, false, true });
 }
 
 void AudioEngine::renderInstrumentPreview(int n) {
@@ -494,8 +494,10 @@ void AudioEngine::syncRuntime() {
         bool instrument; int id; QString path; QByteArray state; bool native; std::unique_ptr<PluginInstance> inst;
         std::vector<float> params;                    // native plugins
         const std::vector<ParamInfo>* infos = nullptr;
+        QString file;                                 // the sound it is given
     };
     std::vector<PlugReq> plugReqs;
+    std::vector<std::pair<int, QString>> given;       // to effects that are already there
     auto& plugins = PluginManager::instance();
     auto needsEffect = [&](const EffectSlot& e) {
         QString path = e.type == EffectType::Vst3 ? e.pluginPath : plugins.nativeBundle(nativeProvides(e.type));
@@ -507,7 +509,8 @@ void AudioEngine::syncRuntime() {
         auto it = m_effects.find(e.uid);
         if (it == m_effects.end() || it->second->type != e.type || it->second->pluginPath != path || !it->second->plugin)
             plugReqs.push_back({ false, e.uid, path, e.type == EffectType::Vst3 ? e.pluginState : QByteArray(), e.type != EffectType::Vst3, nullptr,
-                                 e.params, &effectParams(e.type) });
+                                 e.params, &effectParams(e.type), e.file });
+        else if (it->second->file != e.file) given.push_back({ e.uid, e.file });
     };
     struct Frozen { int id; QString path; SamplePtr s; };
     std::vector<Frozen> frozen;
@@ -567,7 +570,16 @@ void AudioEngine::syncRuntime() {
         r.inst = PluginHost::load(r.path, r.instrument, m_sr, MAX_BLOCK, &err);
         if (r.inst && !r.state.isEmpty()) r.inst->loadState(r.state);
         if (!r.inst) m_lastError = err;
+        if (r.inst && !r.file.isEmpty()) if (const auto s = SampleCache::instance().get(r.file)) r.inst->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate);
         if (r.inst && r.native && r.infos) warmUp(*r.inst, r.params, *r.infos);
+    }
+
+    // The plugin copies the sound, and goes on playing meanwhile
+    for (const auto& [uid, file] : given) {
+        const auto s = SampleCache::instance().get(file);
+        auto& rt = *m_effects.at(uid);
+        if (s) rt.plugin->setSound(s->left.data(), s->right.data(), s->frames(), s->sampleRate); else rt.plugin->setSound(nullptr, nullptr, 0, m_sr);
+        rt.file = file;
     }
 
     // 2) Swap under the lock
@@ -625,6 +637,7 @@ void AudioEngine::syncRuntime() {
             slot->plugin = std::move(r.inst);
             slot->pluginPath = r.path;
             slot->native = r.native;
+            slot->file = r.file;
             slot->sidechain = r.native ? sidechainParam(slot->type) : -1;
             slot->sent.clear();
             slot->sentExposed.clear();
@@ -1008,18 +1021,18 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
             const double sub = double(note.length) / rolls;
             for (int r = 0; r < rolls; ++r) {
                 const double on = nStart + r * sub;
-                double off = on + (rolls > 1 ? sub * 0.85 : sub);
+                double off = on + (rolls > 1 ? sub * 0.85 : note.marks & Note::Staccato ? sub * 0.5 : sub);
                 if (on < clipStart || on >= clipEnd) continue;
                 off = std::min(off, double(clipEnd));
                 const int tag = int((uint32_t(c.id) * 2654435761u) ^ (uint32_t(rep) * 40503u) ^ (uint32_t(ni) << 8) ^ uint32_t(r)) & 0x7fffffff;
-                const float vel = note.velocity * (rolls > 1 ? (0.75f + 0.25f * float(r + 1) / rolls) : 1.f);
+                const float vel = note.velocity * (rolls > 1 ? (0.75f + 0.25f * float(r + 1) / rolls) : 1.f) * (note.marks & Note::Accent ? 1.25f : 1.f);
                 const int key = std::clamp(note.key + c.transpose, 0, 127);
                 auto stop = [&](int offset) {
                     ev.push_back({ offset, false, key, 0.f, false, tag });
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
                 if (here(on)) {
-                    ev.push_back({ sampleOf(on), true, key, vel, note.slide, tag });
+                    ev.push_back({ sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
                 if (here(off)) stop(sampleOf(off));
@@ -1301,9 +1314,48 @@ void AudioEngine::processMixer(int n) {
             m_loudPeak = m_loudness.truePeak();
         }
     }
+    if (!m_exporting) playReference(n);
     writeScope(MASTER_ID, m_outL + m_outPos, m_outR + m_outPos, n);
     m_peaks[0][0] = std::max(pkL, m_peaks[0][0].load() * 0.92f);
     m_peaks[0][1] = std::max(pkR, m_peaks[0][1].load() * 0.92f);
+}
+
+void AudioEngine::setReference(SamplePtr s, float lufs, float peak) {
+    auto g = m_project.lock();
+    std::swap(m_ref, s);        // the old one is freed after the lock
+    m_refLufs = lufs;
+    m_refPeak = std::max(0.01f, peak);
+    m_refAt = 0;
+    m_refFade = 0;
+    m_refPlace = 0;
+    if (!m_ref) m_refOn = false;
+    g.unlock();
+}
+
+void AudioEngine::playReference(int n) {
+    if (!m_ref || m_ref->frames() < 1) return;
+    const Sample& s = *m_ref;
+    const size_t frames = size_t(s.frames());
+    if (const double to = m_refGoTo.exchange(-1); to >= 0) { m_refAt = std::min(frames - 1, size_t(to * double(frames))); m_refPlace = to; }
+    // As loud as the song so far; the last answer is kept until there is another
+    float gain = 1.f;
+    if (m_refMatch) {
+        const float mix = m_loudSong;
+        gain = mix > -60.f && m_refLufs > -60.f ? std::min(std::pow(10.f, (mix - m_refLufs) / 20.f), 1.f / m_refPeak) : m_refGainShown.load();
+    }
+    m_refGainShown = gain;
+    const float target = m_refOn ? 1.f : 0.f, step = 1.f / (0.01f * m_sr), smooth = 1.f / (0.05f * m_sr);
+    if (target == 0.f && m_refFade == 0.f) { m_refGain = gain; return; }
+    for (int i = 0; i < n; ++i) {
+        m_refFade += std::clamp(target - m_refFade, -step, step);
+        m_refGain += (gain - m_refGain) * smooth;
+        float& l = m_outL[m_outPos + i];
+        float& r = m_outR[m_outPos + i];
+        l = l * (1.f - m_refFade) + s.left[m_refAt] * m_refGain * m_refFade;
+        r = r * (1.f - m_refFade) + s.right[m_refAt] * m_refGain * m_refFade;
+        if (++m_refAt >= frames) m_refAt = 0;
+    }
+    m_refPlace = double(m_refAt) / double(frames);
 }
 
 void AudioEngine::resetAllState() {

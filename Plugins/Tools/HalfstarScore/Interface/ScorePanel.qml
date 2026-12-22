@@ -53,6 +53,7 @@ Rectangle {
             ToolLabel { text: "Key"; visible: panel.roomy }
             HComboBox { implicitWidth: 64; model: score.rootNames; currentIndex: score.scaleRoot; onActivated: (i) => score.setScale(i, score.scaleIndex); tip: "Root note\nThe note the song feels at home on" }
             HComboBox { implicitWidth: 126; model: score.scaleNames; currentIndex: score.scaleIndex; onActivated: (i) => score.setScale(score.scaleRoot, i); tip: "Key\nWrites its sharps or flats at the beginning of each line" }
+            HIconButton { iconName: "gear"; tip: "Show\nNames of the chords, sections of the song, names of the notes"; onClicked: score.showViewMenu() }
             HIconButton { iconName: "save"; tip: "Print and exchange\nPDF, MusicXML for MuseScore, Sibelius, Dorico…"; onClicked: score.showFileMenu() }
         }
         Toolbar {
@@ -77,6 +78,10 @@ Rectangle {
             Repeater {
                 model: [[0.2, 0xE52B, "Very soft"], [0.35, 0xE520, "Soft"], [0.5, 0xE52C, "Rather soft"], [0.65, 0xE52D, "Rather loud"], [0.8, 0xE522, "Loud"], [0.92, 0xE52F, "Very loud"]]
                 ScoreButton { sign: modelData[1]; signSize: 5; implicitWidth: 34; enabled: score.selected > 0; opacity: enabled ? 1 : 0.4; tip: modelData[2] + "\nHow loud the selected notes are"; onClicked: score.setLoudness(modelData[0]) }
+            }
+            Repeater {
+                model: [[1, 0xE4A2, "Staccato", "Short: half of its length is heard"], [2, 0xE4A0, "Accent", "A little louder than the others"], [4, 0xE4A4, "Tenuto", "Held for all its length: a sign for the players"]]
+                ScoreButton { sign: modelData[1]; signSize: 7; enabled: score.selected > 0; opacity: enabled ? 1 : 0.4; checked: (score.marks & modelData[0]) !== 0; tip: modelData[2] + "\n" + modelData[3]; onClicked: score.toggleMark(modelData[0]) }
             }
             Rectangle { implicitWidth: 1; implicitHeight: 22; color: Theme.border }
             HCheckBox {

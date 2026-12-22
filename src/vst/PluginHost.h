@@ -46,6 +46,8 @@ public:
     // Samples between the input of the plugin and its output (look-ahead, spectral effects...)
     virtual int latency() const { return 0; }
     virtual void allNotesOff() {}
+    // For plugins that take a sound (kit::Processor::setSound), samples 0: none
+    virtual void setSound(const float* left, const float* right, int samples, float sampleRate) { (void)left; (void)right; (void)samples; (void)sampleRate; }
     virtual void reset() {} // clears tails and internal state (deactivate + activate)
     virtual QByteArray saveState() = 0;
     virtual void loadState(const QByteArray& state) = 0;
