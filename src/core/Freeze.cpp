@@ -43,6 +43,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     // drive a sidechain counts
     const bool root = seen.size() == 1;
     QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded", "input", "written" };
+    if (root) leftOut << "delay";      // of those that drive a sidechain, it is heard
     if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
     for (const QString& k : leftOut) own.remove(k);
     // The settings an effect is compared with are not heard; the sound given to it is

@@ -12,8 +12,9 @@ class Routing {
 public:
     static constexpr int MAX_SLOTS = 256;
 
-    // latency: samples added by the plugins of each slot, `count` slots
-    void update(const Project& project, const std::array<int, MAX_SLOTS>& latency, int count);
+    // latency: samples added by the plugins of each slot, `count` slots. shift: samples each one is
+    // wanted after the others, below 0 before them
+    void update(const Project& project, const std::array<int, MAX_SLOTS>& latency, const std::array<int, MAX_SLOTS>& shift, int count);
 
     int maxRank() const { return m_maxRank; }
     int rank(int slot) const { return m_rank[size_t(slot)]; }           // buses come after what feeds them
@@ -24,13 +25,15 @@ public:
     // A signal from `from` waits this long to arrive in `to` together with the others
     int delay(int from, int to) const { return std::max(0, m_arrival[size_t(to)] - departure(from)); }
     int arrival(int slot) const { return m_arrival[size_t(slot)]; }     // delay of the input of a slot
-    int departure(int slot) const { return m_arrival[size_t(slot)] + m_latency[size_t(slot)]; }
+    // How late a slot is on where it should be: one that is wanted later is ahead, and waits like the others
+    int departure(int slot) const { return passed(slot) - m_shift[size_t(slot)]; }
+    int passed(int slot) const { return m_arrival[size_t(slot)] + m_latency[size_t(slot)]; }    // delay of its sound itself
 
     // Slot of a send, or -1 when it leads nowhere (missing bus, loop in the routing)
     int sendSlot(const Project& project, int from, const Send& send) const;
 
 private:
-    std::array<int, MAX_SLOTS> m_rank {}, m_output {}, m_latency {}, m_arrival {};
+    std::array<int, MAX_SLOTS> m_rank {}, m_output {}, m_latency {}, m_shift {}, m_arrival {};
     std::array<bool, MAX_SLOTS> m_solo {}, m_fromSolo {}, m_toSolo {}, m_muted {};
     bool m_anySolo = false;
     int m_maxRank = 0;

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus
+- Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
+- Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Sends taken before the fader (*Pre*, next to a send): the reverb of a track that is turned down
 - Without a mouse: Tab goes through the buttons, knobs and faders, arrows turn them, Enter presses. In the Sequencer, arrows go from step to step and Enter puts a hit; in the Arrangement and the Piano roll, they go from clip to clip and from note to note, and the status bar says where you are
 - Screen readers are told what every button, knob and fader is, its value, and what the status bar says
 - Guided tour: your first song in six small things to do, in your own project. A card says what and where, and goes on when you have done it. Offered with the first project, and always in the *Help* menu

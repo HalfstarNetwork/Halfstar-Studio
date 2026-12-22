@@ -118,6 +118,8 @@ QString paramHelp(const QString& full, const QString& group) {
         { "Threshold", "Level above which it starts to act: lower acts more" },
         { "Ratio", "How hard loud sounds are held back" },
         { "Ceiling", "The loudest level allowed out" },
+        { "Softness", "How the peaks are cut: with a sharp edge, or rounded before they reach the ceiling" },
+        { "Cut only", "Only what is taken away. When you recognise the music in it, it is cut too much" },
         { "Sidechain (track)", "The track that drives this effect. On a bass, choose the kick: the bass makes room for it on every hit" },
         { "Voice (track)", "The track that speaks or sings: its words are heard through this sound" },
         { "Key (track)", "The track that opens the gate. None: the sound opens it by itself" },

@@ -581,3 +581,22 @@ the clip stay as they were written.
 ## Chapter 4 — Rhythms
 
 - [ ] Euclidean rhythms, flams and drum fills in the Sequencer
+# The craft of a beat — the `feat/beat-craft` branch
+
+## Chapter 1 — Loud, and still clean
+
+- [x] Clipper: the peaks of drums and 808s cut without the harshness of a digital overload; from a hard edge to a soft one, seen as it happens
+
+## Chapter 2 — A track a hair early
+
+- [x] Delay of a track: a few milliseconds early or late, for a snare that drags or a bass that waits for the kick
+- [x] Sends taken before the fader: the reverb of a sound that is not heard itself
+
+## Chapter 3 — Loops that do not repeat
+
+- [ ] Notes that wait for their turn: one time out of two, the last of four, only the first time
+
+## Chapter 4 — Broken on purpose
+
+- [ ] Beat repeat: pieces of the beat caught and played again, on the grid, by chance or by hand
+- [ ] Vinyl: the dust, the wear and the unsteady motor of an old record

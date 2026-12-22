@@ -284,6 +284,7 @@ void AudioEngine::play() {
     m_loudness.reset();
     m_loudShort = m_loudSong = m_loudPeak = Loudness::SILENCE;
     ++m_pass;
+    for (SlotGain& s : m_gains) { s.outWait = -1; s.waits.fill(-1); }       // nothing is heard yet: straight to the right delay
     m_playing = true;
     emit transportChanged();
 }
@@ -808,6 +809,15 @@ void AudioEngine::syncRuntime() {
 
     // Plugins that work on what comes next need the last samples of the others: with room for new tracks
     bool late = !m_history.empty();
+    std::map<int, History> taps;
+    {
+        auto g = m_project.lock();
+        for (const Track& t : m_project.tracks) {
+            late |= t.delay != 0.f;
+            if (!m_taps.count(t.id) && std::any_of(t.sends.begin(), t.sends.end(), [](const Send& s) { return s.pre; })) taps[t.id];
+        }
+    }
+    for (auto& [id, tap] : taps) for (auto& side : tap) side.assign(HISTORY, 0.f);
     const auto delays = [](const std::unique_ptr<PluginInstance>& p) { return p && p->latency() > 0; };
     for (const auto& r : plugReqs) late |= delays(r.inst);
     for (const auto& [id, rt] : m_instruments) late |= delays(rt->plugin);
@@ -930,6 +940,12 @@ void AudioEngine::syncRuntime() {
     for (auto& [uid, rt] : m_effects) rt->latency = rt->plugin ? rt->plugin->latency() : 0;
     if (m_loudnessRate != m_sr) { m_loudness.prepare(m_sr); m_loudnessRate = m_sr; }
     for (auto& h : more) m_history.push_back(std::move(h));
+    m_taps.merge(taps);
+    for (auto it = m_taps.begin(); it != m_taps.end();) {
+        const Track* t = m_project.track(it->first);
+        if (t && std::any_of(t->sends.begin(), t->sends.end(), [](const Send& s) { return s.pre; })) ++it;
+        else { taps[it->first] = std::move(it->second); it = m_taps.erase(it); }        // freed after the lock
+    }
     followTracks();
 
     std::map<int, SamplePtr> clips;
@@ -1668,8 +1684,15 @@ void AudioEngine::renderFrozen(double t0, int at, int n, double tps, bool playin
 }
 
 // Samples a slot put out earlier: the block being mixed, `delay` samples ago
-void AudioEngine::readDelayed(int slot, int delay, int n, float* L, float* R) const {
-    const auto& h = m_history[size_t(slot)];
+void AudioEngine::remember(History& h, const float* L, const float* R, int n) const {
+    for (int i = 0; i < n; ++i) {
+        const size_t k = (m_historyAt + unsigned(i)) % HISTORY;
+        h[0][k] = std::isfinite(L[i]) ? L[i] : 0.f;     // a plugin that misbehaves is not heard on the buses
+        h[1][k] = std::isfinite(R[i]) ? R[i] : 0.f;
+    }
+}
+
+void AudioEngine::readDelayed(const History& h, int delay, int n, float* L, float* R) const {
     const unsigned from = m_historyAt - unsigned(std::min(delay, HISTORY - SUB_BLOCK));
     for (int i = 0; i < n; ++i) {
         const size_t k = (from + unsigned(i)) % HISTORY;
@@ -1722,7 +1745,7 @@ void AudioEngine::followTracks() {
 }
 
 void AudioEngine::updateRouting(int slotCount) {
-    std::array<int, MAX_TRACKS> latency {};
+    std::array<int, MAX_TRACKS> latency {}, shift {};
     const auto effects = [&](const Track& t) {
         int sum = 0;
         if (m_frozen.count(t.id) || (!m_offline && t.id == m_bare)) return sum;
@@ -1736,8 +1759,9 @@ void AudioEngine::updateRouting(int slotCount) {
         // (an output of a plugin is as late as the plugin, that plays on another track)
         const Track* player = t.outputOf ? m_project.track(t.outputOf) : &t;
         if (const InstrumentRT* rt = player ? instrumentOf(*player) : nullptr) latency[size_t(s)] += rt->latency;
+        if (int(m_history.size()) >= slotCount) shift[size_t(s)] = int(std::lround(t.delay * 0.001f * m_sr));
     }
-    m_routing.update(m_project, latency, slotCount);
+    m_routing.update(m_project, latency, shift, slotCount);
 }
 
 // Mixer: tracks (effects, fader, pan) → buses → master. Bus tracks run after the other
@@ -1781,7 +1805,7 @@ void AudioEngine::processMixer(int n) {
                         sideR = m_slotOut[size_t(src)][1].data();
                         const bool mixed = slot == 0 || m_routing.rank(src) < m_routing.rank(slot) || (m_routing.rank(src) == m_routing.rank(slot) && src < slot);
                         if (const int wait = now - m_routing.departure(src); wait > 0 && mixed && history) {
-                            readDelayed(src, wait, n, side[0].data(), side[1].data());
+                            readDelayed(m_history[size_t(src)], wait, n, side[0].data(), side[1].data());
                             sideL = side[0].data();
                             sideR = side[1].data();
                         }
@@ -1806,16 +1830,28 @@ void AudioEngine::processMixer(int n) {
         t->live.pull(m_bus[size_t(slot)][0].data(), m_bus[size_t(slot)][1].data(), n, m_monitoring && m_recordArmed, m_bufferSize, 256, m_sr);
     }
     const float step = 1.f / float(n);
-    std::array<float, SUB_BLOCK> lateL, lateR;
-    // Adds a slot to another one, in time with what else goes there, sliding from one gain to the next
-    auto feed = [&](int from, int to, float g0, float g1) {
+    std::array<float, SUB_BLOCK> lateL, lateR, beforeL, beforeR;
+    // Adds a slot to another one, in time with what else goes there, sliding from one gain to the next.
+    // waited: the delay of the last block, -1 when there was none. tap: what to hear instead of the slot
+    auto feed = [&](int from, int to, float g0, float g1, int& waited, const History* tap = nullptr) {
+        const int wait = history || tap ? m_routing.delay(from, to) : 0, before = waited < 0 ? wait : waited;
+        waited = wait;
         if (g0 <= 0.f && g1 <= 0.f) return;
         const float* sl = m_slotOut[size_t(from)][0].data();
         const float* sr = m_slotOut[size_t(from)][1].data();
-        if (const int wait = m_routing.delay(from, to); wait > 0 && history) {
-            readDelayed(from, wait, n, lateL.data(), lateR.data());
+        if (tap || ((wait > 0 || before > 0) && history)) {
+            const History& h = tap ? *tap : m_history[size_t(from)];
+            readDelayed(h, wait, n, lateL.data(), lateR.data());
             sl = lateL.data();
             sr = lateR.data();
+            if (before != wait) {       // from one place to the other
+                readDelayed(h, before, n, beforeL.data(), beforeR.data());
+                for (int i = 0; i < n; ++i) {
+                    const float k = float(i + 1) * step;
+                    lateL[size_t(i)] = beforeL[size_t(i)] + (lateL[size_t(i)] - beforeL[size_t(i)]) * k;
+                    lateR[size_t(i)] = beforeR[size_t(i)] + (lateR[size_t(i)] - beforeR[size_t(i)]) * k;
+                }
+            }
         }
         float* dl = m_bus[size_t(to)][0].data();
         float* dr = m_bus[size_t(to)][1].data();
@@ -1833,6 +1869,7 @@ void AudioEngine::processMixer(int n) {
             m_captureL->insert(m_captureL->end(), in[0].begin(), in[0].begin() + n);
             m_captureR->insert(m_captureR->end(), in[1].begin(), in[1].begin() + n);
         }
+        if (const auto tap = m_taps.find(tr.id); tap != m_taps.end()) remember(tap->second, m_bus[size_t(slot)][0].data(), m_bus[size_t(slot)][1].data(), n);
         SlotGain& was = m_gains[size_t(slot)];
         const int dest = m_routing.output(slot);
         const bool direct = dest >= 0 && m_routing.open(slot, dest);
@@ -1859,14 +1896,7 @@ void AudioEngine::processMixer(int n) {
         }
         was.l = gl;
         was.r = gr;
-        if (history) {
-            auto& h = m_history[size_t(slot)];
-            for (int i = 0; i < n; ++i) {
-                const size_t k = (m_historyAt + unsigned(i)) % HISTORY;
-                h[0][k] = oL[i];
-                h[1][k] = oR[i];
-            }
-        }
+        if (history) remember(m_history[size_t(slot)], oL, oR, n);
         writeScope(tr.id, oL, oR, n);
         m_peaks[size_t(slot)][0] = std::max(pkL, m_peaks[size_t(slot)][0].load() * 0.92f);
         m_peaks[size_t(slot)][1] = std::max(pkR, m_peaks[size_t(slot)][1].load() * 0.92f);
@@ -1877,15 +1907,20 @@ void AudioEngine::processMixer(int n) {
         const int dest = m_routing.output(slot);
         const bool direct = dest >= 0 && m_routing.open(slot, dest);
         const float out = direct ? 1.f : 0.f;
-        feed(slot, std::max(0, dest), was.out < 0 ? out : was.out, out);
+        feed(slot, std::max(0, dest), was.out < 0 ? out : was.out, out, was.outWait);
         was.out = out;
         for (size_t i = 0; i < tr.sends.size(); ++i) {
             const Send& sd = tr.sends[i];
             const int d = m_routing.sendSlot(m_project, slot, sd);
             if (d <= 0) continue;
-            const float level = m_routing.open(slot, d) ? sd.level : 0.f;
+            // Before the fader, a mute still silences it
+            const auto tap = sd.pre ? m_taps.find(tr.id) : m_taps.end();
+            const History* early = tap == m_taps.end() ? nullptr : &tap->second;
+            const float level = m_routing.open(slot, d) && !(early && m_routing.muted(slot)) ? sd.level : 0.f;
             const bool known = i < SlotGain::SENDS && was.targets[i] == sd.target;
-            feed(slot, d, known ? was.sends[i] : level, level);
+            int none = -1;
+            feed(slot, d, known ? was.sends[i] : level, level, known ? was.waits[i] : none, early);
+            if (i < SlotGain::SENDS && !known) was.waits[i] = none;
             if (i < SlotGain::SENDS) { was.sends[i] = level; was.targets[i] = sd.target; }
         }
         if (m_trackLoudness && size_t(slot) < m_trackLoudness->size()) (*m_trackLoudness)[size_t(slot)].process(m_slotOut[size_t(slot)][0].data(), m_slotOut[size_t(slot)][1].data(), n);
@@ -2018,6 +2053,7 @@ void AudioEngine::resetAllState() {
     // What the effects that listen to another track would hear at first
     for (auto& slot : m_slotOut) for (auto& side : slot) std::fill(side.begin(), side.end(), 0.f);
     for (auto& slot : m_history) for (auto& side : slot) std::fill(side.begin(), side.end(), 0.f);
+    for (auto& [id, tap] : m_taps) for (auto& side : tap) std::fill(side.begin(), side.end(), 0.f);
     m_vibrato = 0;
 }
 
@@ -2142,14 +2178,16 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
 
     if (opt.loudness) return true;
     const auto onTime = [&](std::vector<float>& v, long long delay) {
-        v.erase(v.begin(), v.begin() + std::ptrdiff_t(std::min<long long>(before + delay, (long long)v.size())));
+        const long long skipped = std::min<long long>(before + delay, (long long)v.size());
+        if (skipped >= 0) v.erase(v.begin(), v.begin() + std::ptrdiff_t(skipped));
+        else v.insert(v.begin(), size_t(-skipped), 0.f);        // a track that is wanted later
         v.resize(size_t(totalFrames), 0.f);
     };
     onTime(outL, late);
     onTime(outR, late);
     if (opt.trackL && opt.trackR) {
         auto g = m_project.lock();
-        const int delay = m_routing.departure(std::max(0, slotOf(opt.track)));
+        const int delay = m_routing.passed(std::max(0, slotOf(opt.track)));
         onTime(*opt.trackL, delay);
         onTime(*opt.trackR, delay);
         return true;

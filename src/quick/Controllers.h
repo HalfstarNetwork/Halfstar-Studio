@@ -58,7 +58,8 @@ class MixerController : public QObject {
     Q_PROPERTY(int currentEffect READ currentEffect WRITE setCurrentEffect NOTIFY currentChanged)
     Q_PROPERTY(QVariantList outputs READ outputs NOTIFY changed)        // [{ id, name }]
     Q_PROPERTY(int outputIndex READ outputIndex NOTIFY changed)
-    Q_PROPERTY(QVariantList sends READ sends NOTIFY changed)            // [{ target, name, level }]
+    Q_PROPERTY(QVariantList sends READ sends NOTIFY changed)            // [{ target, name, param, pre }]
+    Q_PROPERTY(double delay READ delay NOTIFY changed)                  // of the track, in milliseconds
     Q_PROPERTY(QVariantList otherTracks READ otherTracks NOTIFY changed) // [{ id, name }], the first one is nobody
     Q_PROPERTY(QVariantList sendTargets READ sendTargets NOTIFY changed) // buses without a send yet
 public:
@@ -75,6 +76,7 @@ public:
     int outputIndex() const { return m_outputIndex; }
     QVariantList sends() const { return m_sends; }
     QVariantList sendTargets() const { return m_sendTargets; }
+    double delay() const { return m_delay; }
 
     Q_PROPERTY(int maxEffects READ maxEffects CONSTANT)
     int maxEffects() const { return MAX_EFFECTS_PER_TRACK; }
@@ -105,6 +107,8 @@ public:
     Q_INVOKABLE void setOutput(int index);
     Q_INVOKABLE void addSend(int busId);
     Q_INVOKABLE void removeSend(int busId);
+    Q_INVOKABLE void setSendBeforeFader(int busId, bool on);
+    Q_INVOKABLE void setDelay(double ms, bool done);        // below 0: the track is early
 
 signals:
     void changed();
@@ -118,6 +122,7 @@ private:
     EffectSlot m_copied;        // uid 0: nothing
     QVariantList m_effects, m_outputs, m_sends, m_sendTargets;
     int m_outputIndex = 0;
+    double m_delay = 0;
     int m_current = -1;
     bool m_bareOn = false;
 };
