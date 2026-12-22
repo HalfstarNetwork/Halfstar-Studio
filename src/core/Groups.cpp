@@ -75,7 +75,7 @@ int create(Project& p, const std::vector<int>& wanted, const QString& name) {
 }
 
 void join(Project& p, int id, int group) {
-    if (id == group || !p.track(id) || !isGroup(p, group) || within(p, group, id)) return;
+    if (id == group || !p.track(id) || !isGroup(p, group) || p.leadsTo(group, id)) return;
     if (groupOf(p, id) != group) {
         const int before = after(p, group);
         if (before != id) moveWhole(p, id, before);
@@ -115,7 +115,7 @@ void move(Project& p, int id, int before) {
         auto up = parents(p, above);
         for (auto it = up.rbegin(); it != up.rend() && !group; ++it) if (*it == own || within(p, below, *it)) group = *it;
     }
-    if (group == id || within(p, group, id)) return;
+    if (group && p.leadsTo(group, id)) return;
     p.track(id)->output = group ? group : MASTER_ID;
     ++p.structureVersion;
 }

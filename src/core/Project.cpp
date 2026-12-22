@@ -116,6 +116,19 @@ const Track* Project::track(int id) const {
     for (auto& t : tracks) if (t.id == id) return &t;
     return nullptr;
 }
+bool Project::leadsTo(int from, int to) const {
+    std::vector<int> ahead { from };
+    for (size_t i = 0; i < ahead.size(); ++i) {
+        if (ahead[i] == to) return true;
+        const Track* t = ahead[i] > 0 ? track(ahead[i]) : nullptr;
+        if (!t) continue;
+        const auto add = [&](int id) { if (std::find(ahead.begin(), ahead.end(), id) == ahead.end()) ahead.push_back(id); };
+        add(t->output);
+        for (const Send& s : t->sends) add(s.target);
+    }
+    return false;
+}
+
 int Project::trackIndex(int id) const {
     for (size_t i = 0; i < tracks.size(); ++i) if (tracks[i].id == id) return int(i);
     return -1;
