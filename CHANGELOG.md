@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Choosing a project and working on it are two different screens: no transport, menus or shortcuts of the editor behind the projects, and one button to go back to the song
 - Check the mix: what is wrong in a song, in plain words, with a button to repair each: clipping, wide bass, a voice under the music, rumble
 - Rough mix: listens to every track and puts its fader where such a track usually is, for a mix to start from
 - Make room: the mixer shows where another track covers the selected one, and has it step back there while this one plays

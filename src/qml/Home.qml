@@ -31,7 +31,7 @@ Rectangle {
     function openNew(id) { newPage.choose(id); page = 1 }
     // There is a song to go back to, saved or not
     property bool entered: false
-    readonly property bool canReturn: entered || Studio.projectTitle !== ""
+    readonly property bool canReturn: entered || Studio.modified
     onVisibleChanged: {
         if (visible) { Studio.leaveEditor(); reload() }
         else { entered = true; Listen.stop() }
