@@ -1,7 +1,9 @@
 #include "ClipEditing.h"
 #include "Automation.h"
+#include "Sampling.h"
 
 #include <algorithm>
+#include <cmath>
 #include <climits>
 #include <map>
 
@@ -37,6 +39,44 @@ Ids duplicate(Project& p, const Ids& ids, int by, bool linked) {
 void remove(Project& p, const Ids& ids) {
     std::erase_if(p.clips, [&](const Clip& c) { return ids.count(c.id) > 0; });
     p.removeUnusedPatterns();
+}
+
+double stretch(Project& p, const Clip& from, const Pattern* notes, int length, bool right) {
+    Clip* c = p.clip(from.id);
+    if (!c || from.length < 1) return 1;
+    double k = std::clamp(double(length) / from.length, 0.25, 4.0);
+    const auto scaled = [&](int v) { return int(std::lround(v * k)); };
+    *c = from;
+    if (from.type == ClipType::Audio) {
+        // It follows the tempo from now on, as a loop made at another one would
+        if (!c->tempoSync || c->sourceBpm <= 1) { c->sourceBpm = p.tempoAt(from.start); c->tempoSync = true; c->warp.clear(); }
+        k = std::clamp(k, 20.5 / c->sourceBpm, 399 / c->sourceBpm);
+        sampling::setClipTempo(*c, c->sourceBpm * k);
+    } else {
+        c->offset = scaled(from.offset);
+        for (AutoPoint& a : c->points) a.tick = scaled(a.tick);
+        if (Pattern* to = notes ? p.pattern(from.patternId) : nullptr) {
+            to->length = std::max(1, scaled(notes->length));
+            to->notes = notes->notes;
+            for (Note& n : to->notes) { const int end = scaled(n.start + n.length); n.start = scaled(n.start); n.length = std::max(1, end - n.start); }
+        }
+    }
+    c->length = std::max(1, scaled(from.length));
+    if (right) {
+        c->start = std::max(0, from.start + from.length - c->length);
+        c->length = from.start + from.length - c->start;
+    }
+    return k;
+}
+
+void slip(Project& p, const Clip& from, int ticks, int most) {
+    Clip* c = p.clip(from.id);
+    if (!c) return;
+    if (from.type == ClipType::Notes) {
+        const Pattern* pat = p.pattern(from.patternId);
+        const int period = pat ? std::max(TICKS_PER_STEP, pat->length) : TICKS_PER_BAR;
+        c->offset = ((from.offset - ticks) % period + period) % period;
+    } else if (from.type == ClipType::Audio) c->offset = std::clamp(from.offset - ticks, 0, std::max(from.offset, most - from.length));
 }
 
 std::pair<int, int> range(const Project& p, const Ids& ids) {
