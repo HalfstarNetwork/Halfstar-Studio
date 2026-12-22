@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarChops",
+    "FriendlyName": "Vocal Chops",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Turns a syllable of a voice into an instrument: finds the ones that hold a note, tunes the one you like, and has it sing a melody over the chords of your song.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "mic",
+    "Provides": [
+        "tool:chops"
+    ]
+}
