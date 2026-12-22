@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- *Sound › The song follows it*, on an audio clip: the bars, the metronome and the tempo of the song go with someone who plays without a metronome, or with an old record. What was recorded together stays together, and the bars are moved by a beat, or counted twice as fast or slow, in one click
 - Without a mouse: Tab goes through the buttons, knobs and faders, arrows turn them, Enter presses. In the Sequencer, arrows go from step to step and Enter puts a hit; in the Arrangement and the Piano roll, they go from clip to clip and from note to note, and the status bar says where you are
 - Screen readers are told what every button, knob and fader is, its value, and what the status bar says
 - Guided tour: your first song in six small things to do, in your own project. A card says what and where, and goes on when you have done it. Offered with the first project, and always in the *Help* menu

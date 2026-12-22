@@ -71,6 +71,7 @@ set(HALFSTAR_SOURCES
     core/StepTools.cpp
     core/Tempo.cpp
     core/Warp.cpp
+    core/Beats.cpp
     core/Takes.cpp
     core/SongTags.cpp
     audio/Sample.cpp
