@@ -588,6 +588,7 @@ the clip stay as they were written.
 - [x] Build a song (a plugin): the loop section becomes a whole arrangement, with an intro, verses, choruses and an ending; each track comes in when a track like it usually does
 - [x] Several forms, by style and by length; what each track does can be changed on a grid before it is written; one step to undo
 - [x] Breaths before a chorus: the drums stop for a beat, or the last bar is left to the melody
+- [x] Or a drum fill, on a snare or on drum pads
 - [x] `--selftest-song`, run by CI
 
 ## Chapter 2 — A sound taken apart
