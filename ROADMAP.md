@@ -483,6 +483,6 @@ the clip stay as they were written.
 
 - [x] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
 
-## Chapter 6 — Tracks to keep (taken by `feat/layers`)
+## Chapter 6 — Tracks to keep
 
-- [ ] Save a track with its instrument, its effects and its note effects, and add it to any project
+- [x] Save a track with its instrument, its effects and its note effects, and add it to any project
