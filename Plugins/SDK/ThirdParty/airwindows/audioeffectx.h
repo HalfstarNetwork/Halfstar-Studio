@@ -38,10 +38,14 @@ protected:
     void programsAreChunks(bool) {}
     void float2string(float v, char* text, size_t max) { std::snprintf(text, max, "%.3f", double(v)); }
     void dB2string(float v, char* text, size_t max) { std::snprintf(text, max, "%.1f", double(v)); }
+    // These classes call rand() for the noise they start with: they find this one first. The numbers of the
+    // system are shared by the whole application, so that a song never sounded twice the same
+    int rand() { m_random = m_random * 1103515245u + 12345u; return int(m_random >> 1); }
     void int2string(int v, char* text, size_t max) { std::snprintf(text, max, "%d", v); }
 
 private:
     float m_sampleRate = 44100.f;
+    uint32_t m_random = 1;
 };
 
 #endif
