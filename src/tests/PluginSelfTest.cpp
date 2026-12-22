@@ -4,6 +4,7 @@
 #include "audio/Fft.h"
 #include "audio/Loudness.h"
 #include "core/EffectGraph.h"
+#include "halfstar/kit/Clip.h"
 #include "core/NativePlugins.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
@@ -896,6 +897,9 @@ int runPluginSelfTest() {
             double wrong = 0;
             for (size_t i = size_t(late); i < cut.size(); ++i) wrong = std::max(wrong, std::abs(double(cut[i]) + gone[i] - drum(int(i) - late)));
             verdict(wrong < 1e-5, "Clipper: what is heard and what is cut make the whole sound");
+            const auto slow = play("effect:Clipper", { { "Drive", 6 }, { "Ceiling", -3 }, { "Softness", 0.5f } }, [&](int i) { return 0.9f * wave(20, i); }, 1, &late);
+            const float ceiling = dsp::dbToGain(-3), shown = ceiling * dsp::clipped(0.9f * dsp::dbToGain(6) / ceiling, 0.5f);
+            verdict(std::abs(*std::max_element(slow.begin(), slow.end()) - shown) < 0.002f && EffectGraph::of(effectForFeature(QStringLiteral("effect:Clipper"))).kind == EffectGraph::Kind::Clip, "Clipper: its graph shows what it does");
         } else verdict(false, "Clipper is there");
         // Peaks held back: also those between two samples, which only a converter goes through
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Limiter"))) {
