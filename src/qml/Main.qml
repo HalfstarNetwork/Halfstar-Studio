@@ -57,7 +57,9 @@ T.ApplicationWindow {
 
     onClosing: (close) => {
         close.accepted = Studio.requestQuit()
-        if (close.accepted) Studio.saveWindowGeometry(win, normalGeometry)
+        if (!close.accepted) return
+        Studio.saveWindowGeometry(win, normalGeometry)
+        Qt.callLater(Qt.quit)       // windows of plugins may still be open: they close too
     }
 
     HintLayer {}

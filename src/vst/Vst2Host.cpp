@@ -1,4 +1,5 @@
 #include "Vst2Host.h"
+#include "EditorWindow.h"
 
 #ifndef HALFSTAR_HAS_VST2
 
@@ -159,56 +160,39 @@ bool isInstrumentEffect(vst_effect_t* e) { return (e->flags & VST_EFFECT_FLAG_IN
 
 class Vst2Instance;
 
-// The window of a plugin. Its editor lives as long as it is open, as for VST3
-class Vst2Window : public QWidget {
+// Where a plugin draws its editor
+class Vst2Window : public EditorWindow {
 public:
-    Vst2Window(vst_effect_t* effect, const QString& title) : QWidget(nullptr, Qt::Window), m_effect(effect) {
-        setWindowTitle(title + QStringLiteral(" — Halfstar Studio"));
-        setAttribute(Qt::WA_NativeWindow);
-        setAttribute(Qt::WA_DeleteOnClose, false);
+    Vst2Window(vst_effect_t* effect, const QString& title) : EditorWindow(title), m_effect(effect) {
         m_idle.setInterval(33);
-        connect(&m_idle, &QTimer::timeout, this, [this] { if (m_open) m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, nullptr, 0.f); });
+        connect(&m_idle, &QTimer::timeout, this, [this] { if (isOpen()) m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_KEEP_ALIVE, 0, 0, nullptr, 0.f); });
     }
     ~Vst2Window() override { closeEditor(); }
 
-    bool open() {
-        if (!m_open) {
-            fitToPlugin();
-            show();     // it is attached to a window that is there
-            m_open = true;
-            m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_OPEN, 0, 0, reinterpret_cast<void*>(winId()), 0.f);
-            fitToPlugin();      // many only know their size now
-            m_idle.start();
-        }
-        if (isMinimized()) showNormal(); else show();
-        raise();
-        activateWindow();
-        return true;
-    }
     void fit(int w, int h) {        // in pixels of the screen
         if (w < 1 || h < 1 || w > 16000 || h > 16000) return;
         setFixedSize(int(std::ceil(std::max(120, w) / devicePixelRatioF())), int(std::ceil(std::max(60, h) / devicePixelRatioF())));
     }
 
 protected:
-    void closeEvent(QCloseEvent* e) override {
-        closeEditor();
-        QWidget::closeEvent(e);
+    bool attach() override {
+        m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_OPEN, 0, 0, reinterpret_cast<void*>(winId()), 0.f);
+        m_idle.start();
+        return true;
     }
-
-private:
-    void fitToPlugin() {
+    void detach() override {
+        m_idle.stop();
+        m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, nullptr, 0.f);
+    }
+    void fitToPlugin() override {
         vst_rect_t* r = nullptr;
         m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_GET_RECT, 0, 0, &r, 0.f);
         if (r) fit(r->right - r->left, r->bottom - r->top);
     }
-    void closeEditor() {
-        m_idle.stop();
-        if (std::exchange(m_open, false)) m_effect->control(m_effect, VST_EFFECT_OPCODE_EDITOR_CLOSE, 0, 0, nullptr, 0.f);
-    }
+
+private:
     vst_effect_t* m_effect;
     QTimer m_idle;
-    bool m_open = false;
 };
 
 class Vst2Instance : public PluginInstance {
@@ -441,8 +425,11 @@ public:
     bool hasEditor() const override { return m_effect->flags & VST_EFFECT_FLAG_EDITOR; }
     void showEditor() override {
         if (!hasEditor()) { QMessageBox::information(nullptr, m_name, QStringLiteral("This plugin has no window of its own: its settings are in Halfstar Studio.")); return; }
-        if (!m_window) m_window = std::make_unique<Vst2Window>(m_effect, m_name);
-        m_window->open();
+        editorWindow()->open();
+    }
+    EditorWindow* editorWindow() override {
+        if (!m_window && hasEditor()) m_window = std::make_unique<Vst2Window>(m_effect, m_name);
+        return m_window.get();
     }
 
     // What the plugin asks, or tells, on any thread

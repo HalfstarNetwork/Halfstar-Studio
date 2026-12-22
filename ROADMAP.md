@@ -341,6 +341,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The same song always gives the same export
 
+## Chapter 18 — Plugins at home
+
+- [x] The editor of VST instruments in the Instrument window, or in its own
+
 ## Chapter 17 — Songs from other studios
 
 Two plugins, turned off by default. Made by looking at files and at public documentation of the

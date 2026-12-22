@@ -8,6 +8,7 @@ namespace halfstar {
 class SettingsController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString audioStatus READ audioStatus NOTIFY audioChanged)
+    Q_PROPERTY(bool pluginsInside READ pluginsInside WRITE setPluginsInside NOTIFY pluginsInsideChanged)    // their editors: in the Instrument window
 public:
     explicit SettingsController(QObject* parent = nullptr);
 
@@ -19,6 +20,8 @@ public:
     Q_INVOKABLE QStringList inputDevices() const;     // the same, for microphones
     Q_INVOKABLE void setInput(const QString& device);
     QString audioStatus() const;
+    bool pluginsInside() const;
+    void setPluginsInside(bool on);
     Q_INVOKABLE void applyCores();      // after audio/cores was changed
     Q_INVOKABLE QString applyAudio(const QString& device, int buffer, int rate);   // error message or ""
 
@@ -43,6 +46,7 @@ public:
 
 signals:
     void audioChanged();
+    void pluginsInsideChanged();
 };
 
 } // namespace halfstar

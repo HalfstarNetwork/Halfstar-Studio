@@ -65,6 +65,7 @@
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
+#include "quick/PluginEditorItem.h"
 #include "quick/PadsController.h"
 #include "quick/SongPictureItem.h"
 #include "quick/WaveShapeItem.h"
@@ -675,6 +676,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::NoteEffectsController>("Halfstar.Core", 1, 0, "NoteEffects");
         qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
+        qmlRegisterType<halfstar::PluginEditorItem>("Halfstar.Core", 1, 0, "PluginEditor");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
         qmlRegisterType<halfstar::SongPictureItem>("Halfstar.Core", 1, 0, "SongPicture");
         qmlRegisterType<halfstar::SoundMapItem>("Halfstar.Core", 1, 0, "SoundMap");

@@ -1,4 +1,5 @@
 #include "PluginHost.h"
+#include "EditorWindow.h"
 #include "Vst2Host.h"
 
 #include <QDir>
@@ -91,41 +92,13 @@ static HostApplication& hostContext() {
     return *host;
 }
 
-// Window hosting a plugin's editor. The editor lives as long as the window is open: many plugins
-// draw nothing any more when the window they are in is hidden, then shown again
-class PluginEditorWindow : public QWidget, public IPlugFrame {
+// Where a plugin draws its editor. The editor lives as long as it is open: many plugins draw nothing
+// any more when the window they are in is hidden, then shown again
+class PluginEditorWindow : public EditorWindow, public IPlugFrame {
 public:
-    PluginEditorWindow(IPtr<IEditController> controller, const QString& title) : QWidget(nullptr, Qt::Window), m_controller(controller) {
-        setWindowTitle(title + QStringLiteral(" — Halfstar Studio"));
-        setAttribute(Qt::WA_NativeWindow);
-        setAttribute(Qt::WA_DeleteOnClose, false);
-    }
-    ~PluginEditorWindow() override { closeView(); }
+    PluginEditorWindow(IPtr<IEditController> controller, const QString& title) : EditorWindow(title), m_controller(controller) {}
+    ~PluginEditorWindow() override { closeEditor(); }
 
-    bool open() {
-        if (!m_view) {
-            m_view = owned(m_controller->createView(ViewType::kEditor));
-            if (!m_view) return false;
-            m_view->setFrame(this);
-            ViewRect r;
-            if (m_view->getSize(&r) == kResultOk) fit(r);
-            show();     // it is attached to a window that is there
-#ifdef _WIN32
-            m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeHWND) == kResultOk;
-#else
-            m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeX11EmbedWindowID) == kResultOk;
-#endif
-            if (!m_attached) { close(); return false; }
-#ifdef _WIN32
-            // The first picture of the window may come after the one of the plugin
-            QTimer::singleShot(100, this, [this] { if (m_attached) RedrawWindow(reinterpret_cast<HWND>(winId()), nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN); });
-#endif
-        }
-        if (isMinimized()) showNormal(); else show();
-        raise();
-        activateWindow();
-        return true;
-    }
     // IPlugFrame
     tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* newSize) override {
         if (!newSize) return kInvalidArgument;
@@ -145,9 +118,34 @@ public:
     uint32 PLUGIN_API release() override { return 1; }
 
 protected:
-    void closeEvent(QCloseEvent* e) override {
-        closeView();
-        QWidget::closeEvent(e);
+    bool attach() override {
+        if (!m_view) return false;
+#ifdef _WIN32
+        m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeHWND) == kResultOk;
+#else
+        m_attached = m_view->attached(reinterpret_cast<void*>(winId()), kPlatformTypeX11EmbedWindowID) == kResultOk;
+#endif
+        if (!m_attached) { detach(); return false; }
+#ifdef _WIN32
+        // The first picture of the window may come after the one of the plugin
+        QTimer::singleShot(100, this, [this] { if (m_attached) RedrawWindow(reinterpret_cast<HWND>(winId()), nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN); });
+#endif
+        return true;
+    }
+    void detach() override {
+        if (!m_view) return;
+        if (std::exchange(m_attached, false)) m_view->removed();
+        m_view->setFrame(nullptr);
+        m_view = nullptr;
+    }
+    void fitToPlugin() override {
+        if (!m_view) {
+            m_view = owned(m_controller->createView(ViewType::kEditor));
+            if (!m_view) return;
+            m_view->setFrame(this);
+        }
+        ViewRect r;
+        if (m_view->getSize(&r) == kResultOk) fit(r);
     }
     void resizeEvent(QResizeEvent* e) override {
         QWidget::resizeEvent(e);
@@ -157,12 +155,6 @@ protected:
     }
 
 private:
-    void closeView() {
-        if (!m_view) return;
-        if (std::exchange(m_attached, false)) m_view->removed();
-        m_view->setFrame(nullptr);
-        m_view = nullptr;
-    }
     // Plugins count in pixels of the screen, Qt in its own units: they differ when Windows scales the display
     qreal scale() const {
 #ifdef __APPLE__
@@ -473,10 +465,13 @@ public:
 
     bool hasEditor() const override { return controller != nullptr; }
 
+    EditorWindow* editorWindow() override {
+        if (!editor && controller) editor = std::make_unique<PluginEditorWindow>(controller, m_name);
+        return editor.get();
+    }
     void showEditor() override {
         if (!controller) return;
-        if (!editor) editor = std::make_unique<PluginEditorWindow>(controller, m_name);
-        if (!editor->open()) QMessageBox::information(nullptr, m_name, QStringLiteral("This plugin has no window of its own, or it could not be opened."));
+        if (!editorWindow()->open()) QMessageBox::information(nullptr, m_name, QStringLiteral("This plugin has no window of its own, or it could not be opened."));
     }
 };
 

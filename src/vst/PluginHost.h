@@ -28,6 +28,8 @@ struct TransportInfo {
     int beats = 4, unit = 4;   // 4/4
 };
 
+class EditorWindow;
+
 class PluginInstance {
 public:
     virtual ~PluginInstance() = default;
@@ -69,6 +71,7 @@ public:
 
     virtual bool hasEditor() const = 0;
     virtual void showEditor() = 0;
+    virtual EditorWindow* editorWindow() { return nullptr; }    // made when it is first asked for
 };
 
 class PluginHost {

@@ -2,6 +2,7 @@
 #include "Vst2SelfTest.h"
 #include "core/App.h"
 #include "core/Project.h"
+#include "vst/EditorWindow.h"
 #include "vst/Vst2Host.h"
 
 #include <QCoreApplication>
@@ -151,6 +152,21 @@ int runVst2SelfTest(const QStringList& others) {
         play({});
         check(peak(l) == 0.f, "saving, loading and playing at once: no note is left ringing");
     }
+    // Its editor: in a place that is given to it, then in a window of its own
+    {
+        const auto p = PluginHost::load(found[1].path, true, 48000, 512, &error);
+        QWidget place;
+        EditorWindow* e = p->editorWindow();
+        check(e && e->openIn(&place) && e->isInside() && e->size() == QSize(520, 300) && e->pos() == QPoint(0, 0), "its editor opens inside another window, with its size");
+        check(e->open() && e->isOpen() && !e->isInside() && !e->parentWidget(), "then in its own window");
+        check(e->openIn(&place) && e->isInside(), "and back");
+        e->closeEditor();
+        e->setParent(nullptr);
+        check(!e->isOpen(), "it closes");
+        const auto other = PluginHost::load(found[1].path, true, 48000, 512, &error);
+        other->editorWindow()->openIn(&place);      // and goes with its plugin
+    }
+
     // Files that are not plugins, and those that are gone
     {
         QTemporaryDir folder(QDir::tempPath() + QStringLiteral("/Plugins #1 XXXXXX"));
