@@ -18,7 +18,9 @@
 #include "core/Warp.h"
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
+#include "ui/TrackActions.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -479,6 +481,111 @@ int runEngineSelfTest() {
         bool howled = false;
         for (int k = 0; k < 60 && !howled; ++k) { input.push(in.data(), 512); input.pull(l.data(), r.data(), 512, true, 512, 512, RATE); howled = input.howled(); }
         b.check(howled, "a howl is cut");
+    }
+    // Whatever was played before, an export is the same: each instrument and each effect forgets it
+    {
+        AudioEngine& e = b.app.engine();
+        const QString path = b.dir.filePath(QStringLiteral("again.wav"));
+        const auto render = [&] {
+            AudioEngine::ExportOptions opt;
+            opt.part = AudioEngine::ExportOptions::Part::Section;
+            opt.wavPath = path;
+            opt.bits = 32;
+            opt.tailSeconds = 0.2;
+            std::srand(1);          // some effects draw their first numbers there
+            QString err;
+            QFile file(path);
+            return e.exportSong(opt, nullptr, &err) && file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        QStringList different;
+        const auto twice = [&](const QString& name) {
+            b.app.notifyChanged(true);
+            const QByteArray one = render();
+            if (one.size() < 10000 || one != render()) different << name;
+        };
+        const auto melody = [&](Project& p, InstrumentType type, int kind) -> Track& {
+            Track& t = p.addTrack(TrackKind::Instrument, type, QStringLiteral("Lead"));
+            t.params = initialParams(type);
+            Pattern pat;
+            pat.id = p.newId();
+            for (int i = 0; i < 12; ++i) { Note n; n.start = i * PPQ / 4; n.length = PPQ / 3; n.key = 48 + i * 5 % 24 - kind; pat.notes.push_back(n); }
+            p.patterns.push_back(pat);
+            Clip c;
+            c.id = p.newId(); c.track = t.id; c.patternId = pat.id; c.type = ClipType::Notes; c.length = TICKS_PER_BAR;
+            p.clips.push_back(c);
+            return t;
+        };
+        std::vector<int> types;
+        for (int k = 0; k < 64; ++k) { types.push_back(k); types.push_back(NATIVE_TYPE_BASE + k); }
+        for (const int k : types) {
+            const InstrumentType type = InstrumentType(k);
+            if (!isNative(type) || instrumentParams(type).empty()) continue;
+            Project& p = b.fresh();
+            { auto g = p.lock(); melody(p, type, 0); }
+            twice(instrumentName(type));
+        }
+        for (const int k : types) {
+            if ((k >= int(EffectType::Count) && k < NATIVE_TYPE_BASE) || EffectType(k) == EffectType::Vst3 || effectParams(EffectType(k)).empty()) continue;
+            Project& p = b.fresh();
+            {
+                auto g = p.lock();
+                Track& t = melody(p, InstrumentType::Synth, 0);
+                EffectSlot fx;
+                fx.uid = p.newId();
+                fx.type = EffectType(k);
+                fx.params = defaultValues(effectParams(fx.type));
+                t.effects.push_back(fx);
+            }
+            twice(effectName(EffectType(k)));
+        }
+        b.check(different.isEmpty(), qPrintable(QStringLiteral("a song that is exported again is the same file %1").arg(different.join(QLatin1String(", ")))));
+    }
+    // Tracks shared between the cores: the same sound as one after the other, to the last bit
+    {
+        AudioEngine& e = b.app.engine();
+        const QString path = b.dir.filePath(QStringLiteral("cores.wav"));
+        double alone = 0, shared = 0;
+        QStringList different;
+        const auto render = [&](const QString& id, int cores, double& seconds) {
+            b.app.newProject(id);
+            Project& p = b.app.project();
+            {
+                auto g = p.lock();
+                // Tracks that listen to one above, to one below, and to each other
+                const int count = int(p.tracks.size());
+                for (int i = 0; i < count; ++i) {
+                    EffectSlot fx;
+                    fx.uid = p.newId();
+                    fx.type = EffectType::Compressor;
+                    fx.params = defaultValues(effectParams(fx.type));
+                    if (const int s = sidechainParam(fx.type); s >= 0 && i % 3) fx.params[size_t(s)] = float((i * 5 + 1) % count + 1);
+                    p.tracks[size_t(i)].effects.push_back(fx);
+                }
+            }
+            b.app.notifyChanged(true);
+            e.syncRuntime();
+            e.setCores(cores);
+            AudioEngine::ExportOptions opt;
+            opt.part = AudioEngine::ExportOptions::Part::Section;
+            opt.wavPath = path;
+            opt.bits = 32;
+            QElapsedTimer clock;
+            clock.start();
+            QString err;
+            std::srand(1);              // some effects draw their first numbers there
+            if (!e.exportSong(opt, nullptr, &err)) return QByteArray();
+            seconds += double(clock.nsecsElapsed()) * 1e-9;
+            QFile file(path);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        for (const auto& t : Extensions::get().templates) {
+            const QByteArray one = render(t.id, 1, alone), several = render(t.id, 4, shared);
+            if (one.size() > 100000 && one == several) continue;
+            different << t.id;
+        }
+        e.chooseCores();
+        fprintf(stderr, "     one core: %.2f s, shared: %.2f s\n", alone, shared);
+        b.check(different.isEmpty(), qPrintable(QStringLiteral("tracks computed at once sound the same %1").arg(different.join(QLatin1Char(' ')))));
     }
     // A band: each track from its own input of the sound card
     {

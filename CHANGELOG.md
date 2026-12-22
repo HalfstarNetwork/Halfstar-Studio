@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Large songs use several cores of the processor: tracks are computed at the same time, live and in exports, with the same sound to the last bit (*Settings › Audio* to turn it off)
 - Record several tracks at once, each from its own input of the sound card: press *Record*, then the red dots of the other audio tracks. Right-click a track › *Record from* to choose its input
 - Halfstar account: sign in from the title bar or the welcome screen, in your browser, to see your name and your picture in Halfstar Studio. Optional: everything works without it
 - Hear yourself while you record: the headphones next to *Record* send the microphone through the effects of its track. The level of the microphone is shown as soon as recording is armed, and a howl is cut by itself
@@ -102,6 +103,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- A song that is exported twice gives the same file: instruments and effects no longer remember what was played before, and an export never starts with the end of an earlier note
+- An export made just after opening a project could miss notes of Halfstar Acoustic, whose recordings were still loading
+- Delays, choruses and reverbs read their memory exactly, wherever they are in it
 - Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard
