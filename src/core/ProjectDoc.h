@@ -5,6 +5,7 @@
 //   "t/12/fx/40"             one of its effects
 //   "n/31/k/96:60"           the note C5 at tick 96 of pattern 31
 //   "c/55/start"             a setting of clip 55
+//   "l/70"                 a line of the lyrics
 //   "o/tracks"               the order of the tracks
 // Changes made in different places never get in each other's way; for the same value, the last
 // one wins. Used by undo when others edit the project too, and by the Sessions plugin.

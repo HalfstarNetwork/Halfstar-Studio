@@ -163,6 +163,15 @@ struct Clip {
 // Start of a song section (Intro, Verse, Drop...), shown in the arrangement ruler
 struct Marker { int tick = 0; QString name; };
 
+// A line of the words of the song. "[Chorus]" names the part that follows, and an empty line leaves
+// a space between two verses
+struct LyricLine {
+    int id = 0;
+    int tick = -1;          // where it begins to be sung; -1: not known yet
+    QString text;
+    bool operator==(const LyricLine&) const = default;
+};
+
 // One knob that moves several settings, each on its own range (see core/Modulation.h)
 constexpr int MACRO_COUNT = 8;
 struct MacroTarget {
@@ -227,6 +236,7 @@ public:
     std::vector<Clip> clips;
     std::vector<Marker> markers;    // sorted by tick
     void sortMarkers();             // and drops doubles
+    std::vector<LyricLine> lyrics;  // in the order they are written
     std::array<Macro, MACRO_COUNT> macros;
     std::vector<Lfo> lfos;
     std::vector<MidiLink> midiLinks;

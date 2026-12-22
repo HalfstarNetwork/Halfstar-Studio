@@ -9,7 +9,7 @@
 namespace halfstar::doc {
 
 static const QStringList& leftOut() {
-    static const QStringList l { "nextId", "loopStart", "loopEnd", "looping", "reference", "tracks", "patterns", "clips", "master" };
+    static const QStringList l { "nextId", "loopStart", "loopEnd", "looping", "reference", "tracks", "patterns", "clips", "master", "lyrics" };
     return l;
 }
 
@@ -59,6 +59,15 @@ Doc flatten(const QJsonObject& p) {
         for (auto it = o.begin(); it != o.end(); ++it) d.insert(at + it.key(), it.value());
         clips.append(o["id"].toInt());
     }
+    if (p.contains(QStringLiteral("lyrics"))) {
+        QJsonArray lines;
+        for (const auto& v : p["lyrics"].toArray()) {
+            const int id = v.toArray()[0].toInt();
+            d.insert(QStringLiteral("l/%1").arg(id), v);
+            lines.append(id);
+        }
+        d.insert(QStringLiteral("o/lyrics"), lines);
+    }
     d.insert(QStringLiteral("o/tracks"), tracks);
     d.insert(QStringLiteral("o/clips"), clips);
     return d;
@@ -95,10 +104,12 @@ QJsonObject build(const Doc& d, const QJsonObject& mine) {
     for (const char* k : { "nextId", "loopStart", "loopEnd", "looping", "reference" }) if (mine.contains(QLatin1String(k))) p[QLatin1String(k)] = mine[QLatin1String(k)];
     Thing master;
     std::map<int, Thing> tracks, patterns, clips;
+    std::map<int, QJsonValue> lyrics;
     for (auto it = d.begin(); it != d.end(); ++it) {
         const QStringList k = it.key().split(QLatin1Char('/'));
         if (k.size() < 2) continue;
         if (k[0] == QLatin1String("s")) { if (!leftOut().contains(k[1])) p[k[1]] = it.value(); continue; }
+        if (k[0] == QLatin1String("l")) { lyrics[k[1].toInt()] = it.value(); continue; }
         Thing* t = nullptr;
         int at = 2;
         if (k[0] == QLatin1String("m")) { t = &master; at = 1; }
@@ -155,6 +166,9 @@ QJsonObject build(const Doc& d, const QJsonObject& mine) {
         list.append(c.o);
     });
     p["clips"] = list;
+    list = {};
+    inOrder(lyrics, d.value(QStringLiteral("o/lyrics")).toArray(), [&](const QJsonValue& l) { if (l.isArray()) list.append(l); });
+    if (!list.isEmpty()) p["lyrics"] = list;
     return p;
 }
 
