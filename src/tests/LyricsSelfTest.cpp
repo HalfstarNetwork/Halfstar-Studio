@@ -21,7 +21,7 @@ int runLyricsSelfTest() {
     a.engine().prepareOffline();
     auto& speech = Speech::get();
     const auto* plugin = PluginManager::instance().find(QStringLiteral("HalfstarLyrics"));
-    check(plugin && speech.load(plugin->contentDir(QStringLiteral("Words/english.txt"))), "the dictionary of English words");
+    check(plugin && speech.load(plugin->contentDir(QStringLiteral("Words"))), "the dictionary of English words");
 
     // How words sound
     {
@@ -39,6 +39,20 @@ int runLyricsSelfTest() {
         check(rhymes("pour toujours", "mon amour", fr) && rhymes("il pleut", "un peu", fr) && rhymes("je chantais", "la forêt", fr) && rhymes("sur le chemin", "demain", fr) && rhymes("le vent", "longtemps", fr) && rhymes("le soleil", "les merveilles", fr) && !rhymes("la nuit", "le jour", fr) && !rhymes("la ville", "la fille", fr), "French rhymes");
         check(count("Bésame mucho", other, 5) & count("te quiero", other, 3) && rhymes("corazón", "canción", other), "other languages, as they are written");
         check(guessLanguage(QStringLiteral("I know that you want it all")) == en && guessLanguage(QStringLiteral("Je sais que tu m'aimes, mon amour")) == fr && guessLanguage(QStringLiteral("la vida es un carnaval, hay que vivir cantando")) == other, "the language of the words is recognized");
+    }
+    // Finding rhymes
+    {
+        const auto all = [&](const char* word, Language l, int syllables = 0) { return speech.rhymes(QString::fromUtf8(word), l, syllables); };
+        const auto has = [](const std::vector<Speech::Rhyme>& r, const char* word, bool close = false) { return std::any_of(r.begin(), r.end(), [&](const Speech::Rhyme& x) { return x.word == QString::fromUtf8(word) && x.close == close; }); };
+        const auto night = all("Night,", Language::English), time = all("time", Language::English), jour = all("toujours", Language::French), chanter = all("chanter", Language::French);
+        check(has(night, "light") && has(night, "tonight") && !has(night, "night") && !has(night, "late"), "words that rhyme in English");
+        check(has(time, "mine", true) && !has(time, "mine") && !has(time, "my", true), "and those that nearly do");
+        check(has(jour, "amour") && has(jour, "jour") && has(all("nuit", Language::French), "pluie") && has(all("rêve", Language::French), "trêve"), "words that rhyme in French");
+        const auto rank = [](const std::vector<Speech::Rhyme>& r, const char* word) { for (size_t i = 0; i < r.size(); ++i) if (r[i].word == QString::fromUtf8(word)) return int(i); return 9999; };
+        check(rank(chanter, "porter") < 80 && rank(chanter, "porter") < rank(chanter, "aimer"), "the richest French rhymes come first");
+        const auto two = all("night", Language::English, 2), four = all("nation", Language::English, 4);
+        check(!two.empty() && std::all_of(two.begin(), two.end(), [](const Speech::Rhyme& r) { return r.syllables == 2; }) && !four.empty() && std::all_of(four.begin(), four.end(), [](const Speech::Rhyme& r) { return r.syllables >= 4; }), "by number of syllables");
+        check(all("", Language::English).empty() && all("...", Language::French).empty() && all("vida", Language::Other).empty(), "nothing to look for");
     }
     // Rhymes of a verse
     {
@@ -179,6 +193,8 @@ int runLyricsSelfTest() {
         check(a.project().lyrics[1].tick == second + TICKS_PER_STEP, "the wheel moves a line");
         c.clearTime(1, true);
         check(c.timed() == 1, "times are forgotten from a line");
+        c.edit(QStringLiteral("[Verse]\nWe walk all night\nand hold the li"));
+        check(c.wordToRhyme(int(c.text().size())) == QStringLiteral("night") && c.wordToRhyme(12) == QStringLiteral("walk") && c.wordToRhyme(2).isEmpty() && c.wordToRhyme(int(c.text().indexOf(QStringLiteral("night"))) + 5) == QStringLiteral("night"), "the word to rhyme with: the line before while writing, the one of the cursor elsewhere");
         c.edit(QStringLiteral("not kept"));
         a.newProject(QStringLiteral("halfstar.basic"));
         c.finish();
