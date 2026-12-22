@@ -147,7 +147,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Open the installed version without waiting, put an update off
 - [x] Damaged downloads are refused; an update that is interrupted keeps the previous version
-- [ ] The launcher updates itself too
+- [x] The launcher updates itself too
 
 ## Chapter 5 — Chains of effects
 

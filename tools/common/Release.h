@@ -24,4 +24,11 @@ bool intact(const Release& release, const QByteArray& archive);
 void recover(const QString& base);
 bool swap(const QString& base, QString* error);
 
+// The application comes with the launcher of its version: app/launcher/files.txt has one line for
+// each of its files, "where it goes<tab>where it is in app". Those that changed replace the ones in
+// use, which wait in launcher.old until the next start: a program that runs can be moved, not
+// deleted. All of them are replaced, or none. False: nothing changed, and error says why, or is
+// empty when the launcher was already the right one
+bool renewLauncher(const QString& base, QString* error);
+
 } // namespace halfstar::release
