@@ -82,7 +82,7 @@ jobs:
       - name: Online features and stress self-tests
         shell: pwsh
         run: |
-          foreach ($test in @("--selftest-bugs", "--selftest-engine", "--selftest-editors", "--selftest-notefx", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-exchange", "--selftest-lyrics", "--selftest-chords", "--selftest-vst2", "--selftest-online", "--selftest-sessions", "--selftest-stress 30 ${{ github.run_number }}")) {
+          foreach ($test in @("--selftest-bugs", "--selftest-engine", "--selftest-editors", "--selftest-notefx", "--selftest-sampling", "--selftest-modulation", "--selftest-score", "--selftest-exchange", "--selftest-lyrics", "--selftest-chords", "--selftest-vst2", "--selftest-online", "--selftest-sessions", "--selftest-damage 300 ${{ github.run_number }}", "--selftest-stress 30 ${{ github.run_number }}")) {
             $p = Start-Process -FilePath "build/msvc/bin/Release/Halfstar Studio.exe" -ArgumentList $test `
                                -PassThru -RedirectStandardError "$env:RUNNER_TEMP/more.txt"
             $null = $p.Handle       # or the exit code is not known afterwards
@@ -245,6 +245,9 @@ jobs:
 
       - name: Sessions self-test (three people on one project)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-sessions
+
+      - name: Damaged files self-test
+        run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-damage 300 ${{ github.run_number }}
 
       - name: Stress test (random edits while the song plays)
         run: QT_QPA_PLATFORM=offscreen "build/linux/bin/Halfstar Studio" --selftest-stress 40 ${{ github.run_number }}
