@@ -534,6 +534,6 @@ the clip stay as they were written.
 - [ ] Tried with a real machine
 - [ ] Following the clock of a machine
 
-## Chapter 10 — The volume of a recording (taken by `feat/machines`)
+## Chapter 10 — The volume of a recording
 
-- [ ] A volume line drawn on an audio clip: a word up, a breath down, before the effects of the track
+- [x] A volume line drawn on an audio clip: a word up, a breath down, before the effects of the track
