@@ -187,7 +187,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
 - [x] Articulations, chords, sections, slides; names of the notes to learn to read
-- [ ] Slurs (words under the notes: another branch)
+- [x] Slurs: chapter 15
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
@@ -224,11 +224,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
 - [x] Rider: a hand on the fader of a voice, that keeps it above the music
 
-## Chapter 15 — Music that breathes (taken by `feat/mixing-tools`)
+## Chapter 15 — Music that breathes
 
-- [ ] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
-- [ ] Music that swells and fades, written with its hairpins
-- [ ] Parts for a clarinet, a saxophone or a horn, written in their own key
+- [x] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
+- [x] Music that swells and fades, written with its hairpins
+- [x] Parts for a clarinet, a saxophone or a horn, written in their own key
 
 ## Later
 
