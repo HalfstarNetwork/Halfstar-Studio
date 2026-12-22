@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- FLAC export (a plugin, on by default): exactly the quality of WAV, in about half the size, 16 or 24 bits
 - Groups of tracks (right-click a track › Group, or Ctrl+G): they go through one bus with its own fader and effects, fold to one line in the Arrangement and the Mixer, and can be put in one another. Drag a track in or out of a group
 - Write automation (Arrangement): what you do with the knobs, the faders and a MIDI controller while the song plays becomes automation, only where you touch them
 - Pitch bend: a setting of every instrument track, to turn by hand, automate or move with an LFO; the pitch wheel of a keyboard bends the notes (from 1 semitone to an octave, Settings › MIDI), and its modulation wheel adds a vibrato
