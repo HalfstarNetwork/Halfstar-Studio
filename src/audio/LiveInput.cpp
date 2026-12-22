@@ -5,11 +5,11 @@
 
 namespace halfstar {
 
-void LiveInput::push(const float* in, int frames) {
+void LiveInput::push(const float* in, int frames, int channels, int left, int right) {
     size_t w = m_written.load(std::memory_order_relaxed);
     for (int i = 0; i < frames; ++i, ++w) {
-        m_l[w % SIZE] = in[i * 2];
-        m_r[w % SIZE] = in[i * 2 + 1];
+        m_l[w % SIZE] = left < 0 ? 0.f : in[i * channels + left];
+        m_r[w % SIZE] = right < 0 ? 0.f : in[i * channels + right];
     }
     m_written.store(w, std::memory_order_release);
 }
