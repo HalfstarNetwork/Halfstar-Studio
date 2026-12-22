@@ -48,6 +48,7 @@ public:
     // Prepares the engine for offline rendering only (no audio device is opened)
     void prepareOffline(float sampleRate = 48000.f);
     void shutdown();
+    void outputStopped();       // by itself: unplugged, turned off... (any thread)
     bool isRunning() const { return m_device != nullptr; }
     float sampleRate() const { return m_sr; }
     QString deviceName() const { return m_deviceName; }
@@ -210,6 +211,9 @@ public:
 signals:
     void recordingFinished(int clipId);
     void recordingFailed(const QString& error);     // the file could not be written
+    // The sound card went away: another one plays instead (its name), or none (empty)
+    void outputLost(const QString& now);
+    void outputBack(const QString& name);           // there was none, and there is one again
     void transportChanged();
     // A knob was turned in the window of a plugin. known: it has a knob in the app too
     void pluginEdited(const QString& paramId, bool known, bool done);
@@ -300,6 +304,9 @@ private:
 
     Project& m_project;
     ma_device* m_device = nullptr;         // output (always open)
+    std::atomic<bool> m_closing { false }, m_outputLost { false };
+    int m_withoutOutput = 0;               // turns of the timer since there is no output; 0: there is one
+    void watchOutput();
     ma_device* m_captureDevice = nullptr;  // microphone (only while recording is armed)
     bool openCapture();
     void closeCapture();

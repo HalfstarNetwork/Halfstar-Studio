@@ -427,8 +427,8 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed
 - [ ] Online: a full disk
-- [ ] The sound card that is unplugged
-- [ ] The thread sanitizer
+- [x] The sound card that is unplugged
+- [x] The thread sanitizer, on the stress test, the sampler and the bugs: nothing found
 - [ ] Review of the Arrangement, the Sequencer and the Mixer
 
 # Notes that play themselves — the `feat/note-effects` branch
@@ -455,3 +455,17 @@ the clip stay as they were written.
 ## Chapter 3 — Recording in the middle of a song
 
 - [x] Punch in and out: only a part of the song is recorded again; what is sung around it is kept
+
+## Chapter 4 — Layers (taken by `feat/layers`)
+
+- [ ] A track can play the notes of another one: two instruments on one melody, each with its mix and its note effects
+- [ ] *Add a layer* in the instrument tab; splits of the keyboard with Key range
+- [ ] Heard live, in exports, in the Live tab, and when the first track is frozen
+
+## Chapter 5 — Mixes to compare (taken by `feat/layers`)
+
+- [ ] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
+
+## Chapter 6 — Tracks to keep (taken by `feat/layers`)
+
+- [ ] Save a track with its instrument, its effects and its note effects, and add it to any project
