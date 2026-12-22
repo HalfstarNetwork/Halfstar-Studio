@@ -72,7 +72,21 @@ bool save(const Project& p, int track, const QString& name, QString* error) {
 bool trash(const QString& name) { return exists(name) && QFile::moveToTrash(QFileInfo(pathOf(name)).absolutePath()); }
 bool load(const QString& name, Project& into, QString* error) { return into.load(pathOf(name), error); }
 
-int add(Project& p, const Project& from) {
+QString Moved::param(const QString& id) const {
+    for (const auto& [was, is] : settings) {
+        if (!id.startsWith(was)) continue;
+        QString rest = id.mid(was.size());
+        if (rest.startsWith(QLatin1String("send/"))) {      // the bus has another number too
+            const auto bus = tracks.find(rest.mid(5).toInt());
+            if (bus == tracks.end()) return {};
+            rest = QStringLiteral("send/%1").arg(bus->second);
+        }
+        return is + rest;
+    }
+    return {};
+}
+
+int add(Project& p, const Project& from, Moved* moved) {
     const bool onlyBuses = std::all_of(from.tracks.begin(), from.tracks.end(), [](const Track& t) { return t.kind == TrackKind::Bus; });
     std::map<int, int> ids;             // of the file -> of the project
     std::vector<int> added;
@@ -118,20 +132,14 @@ int add(Project& p, const Project& from) {
             e.params[size_t(i)] = float(source ? p.trackNumber(source) : 0);
         }
     }
-    for (Lfo l : from.lfos)
-        for (const auto& [was, is] : places) {
-            if (!l.param.startsWith(was)) continue;
-            l.id = p.newId();
-            QString rest = l.param.mid(was.size());
-            if (rest.startsWith(QLatin1String("send/"))) {      // the bus has another number too
-                const int bus = now(rest.mid(5).toInt());
-                if (!bus) break;
-                rest = QStringLiteral("send/%1").arg(bus);
-            }
-            l.param = is + rest;
-            p.lfos.push_back(l);
-            break;
-        }
+    const Moved all { std::move(ids), std::move(places) };
+    for (Lfo l : from.lfos) {
+        l.param = all.param(l.param);
+        if (l.param.isEmpty()) continue;
+        l.id = p.newId();
+        p.lfos.push_back(l);
+    }
+    if (moved) *moved = all;
     ++p.structureVersion;
     return added.front();
 }

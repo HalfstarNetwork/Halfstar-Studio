@@ -3,5 +3,7 @@ namespace halfstar {
 int runSongSelfTest();          // --selftest-song: from a loop to a song
 int runFeelSelfTest();          // the feel of a record on other notes, a part of the one above
 int runVariationSelfTest();     // the same bars, a little different
+int runKeyChangeSelfTest();     // a song in another key
+int runIdeaSelfTest();          // a few bars in another song
 int runTransitionSelfTest();    // what leads to the next part, another one
 }

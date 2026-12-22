@@ -15,6 +15,7 @@ T.Button {
     font.family: Theme.fontFamily
     font.pointSize: Theme.fontSize
     hoverEnabled: true
+    opacity: enabled || !primary ? 1 : 0.45        // what cannot be done yet does not call for a click
     focusPolicy: Qt.TabFocus
 
     contentItem: Item {

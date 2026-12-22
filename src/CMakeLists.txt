@@ -42,6 +42,8 @@ set(HALFSTAR_SOURCES
     tests/FeelSelfTest.cpp
     tests/TransitionSelfTest.cpp
     tests/VariationSelfTest.cpp
+    tests/KeyChangeSelfTest.cpp
+    tests/IdeaSelfTest.cpp
     core/Extensions.cpp
     core/Exchange.cpp
     core/Arranging.cpp

@@ -637,6 +637,15 @@ the clip stay as they were written.
 - [x] Chords that hold a melody, written or sung, in the Chords tab; asked again, other ones
 - [x] A second voice in the scale: thirds, fourths and sixths
 
+## Chapter 9 — A key that suits the voice
+
+- [x] Change the key (a plugin): the whole song higher, lower or in another scale, with its recordings and the effects that hold a key; drums stay
+- [x] Only some bars: a last chorus a tone higher
+
+## Chapter 10 — Ideas that are not lost
+
+- [x] My ideas (a plugin): the loop section kept with its tracks, and brought into any other song, in its key and at its tempo
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean
