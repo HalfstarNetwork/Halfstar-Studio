@@ -408,7 +408,7 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
     const Track* tr = a.project().track(row.track);
     if (!tr) return;
     const QRectF r(hx, row.y, HEADER_W, row.h);
-    const bool sel = a.selectedTrack() == tr->id && row.param.isEmpty();
+    const bool sel = a.selectedTracks().count(tr->id) && row.param.isEmpty();
     p.setRenderHint(QPainter::Antialiasing, false);
     crisp::fill(p, r, sel ? style.headerSelected : style.header);
     crisp::fill(p, QRectF(hx, r.bottom() - 1, HEADER_W, 1), style.headerLine);
@@ -992,7 +992,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
             return;
         }
         const Row row = m_rows[size_t(rowIdx)];
-        a.selectTrack(row.track);
+        if (e->button() != Qt::LeftButton || !(e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) a.selectTrack(row.track);
         if (e->button() != Qt::LeftButton) return;
         if (!row.param.isEmpty()) {
             if (pt.x() > scrollX + HEADER_W - 24) {
@@ -1021,14 +1021,10 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         const bool solo = toggleRect(row, 1, scrollX).adjusted(-1, -4, 4, 4).contains(pt);
         if (solo || toggleRect(row, 0, scrollX).adjusted(-4, -4, 1, 4).contains(pt)) {
             if (solo) { toggleSolo(row.track, e->modifiers() & Qt::ControlModifier); return; }
-            {
-                auto g = a.project().lock();
-                if (Track* t = a.project().track(row.track)) t->muted = !t->muted;
-            }
-            emit a.projectChanged();
-            a.commit(QStringLiteral("Mute"));
+            halfstar::toggleMute(row.track);
             return;
         }
+        if (e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) { a.pickTrack(row.track, e->modifiers() & Qt::ControlModifier, e->modifiers() & Qt::ShiftModifier); return; }
         m_reorder.press(row.track, pt.y());
         return;
     }
@@ -1398,7 +1394,8 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
 void ArrangementView::canvasRelease(QMouseEvent*) {
     auto& a = App::get();
     if (m_reorder.track()) {
-        m_reorder.release(trackPlaces());
+        // A click on one of several: only this one stays picked
+        if (const int track = m_reorder.track(); !m_reorder.release(trackPlaces())) a.pickTrack(track);
         setCursor(Qt::ArrowCursor);
         update();
         return;

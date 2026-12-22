@@ -429,6 +429,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 26 — Several tracks at once
+
+- [x] Picked with Ctrl or Shift in the three views; faders, pans, mutes and solos that move together
+- [x] Moved, grouped, coloured, frozen, copied and deleted together
+
 ## Chapter 25 — The best of every take
 
 - [x] The takes of a recording one above the other: drag across the best of each one

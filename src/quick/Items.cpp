@@ -358,6 +358,7 @@ FaderItem::FaderItem(QQuickItem* parent) : CrispItem(parent) {
 
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &FaderItem::readGain);
+    connect(&Gestures::instance(), &Gestures::moved, this, [this](const QString& id) { if (id == QStringLiteral("tr/%1/vol").arg(m_track)) readGain(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] {
         if (m_track < 0 || !isVisible()) return;
         bool changed = false;
@@ -587,7 +588,7 @@ TrackListModel::TrackListModel(QObject* parent) : QAbstractListModel(parent) {
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, &TrackListModel::reload);
     connect(&a, &App::trackSelected, this, [this] {
-        if (!m_rows.empty()) emit dataChanged(index(0), index(int(m_rows.size()) - 1), { SelectedRole });
+        if (!m_rows.empty()) emit dataChanged(index(0), index(int(m_rows.size()) - 1), { SelectedRole, CurrentRole });
     });
     reload();
 }
@@ -639,7 +640,8 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
     case NumberRole: return r.number;
     case MutedRole: return r.muted;
     case SoloRole: return r.solo;
-    case SelectedRole: return App::get().selectedTrack() == r.id;
+    case SelectedRole: return App::get().selectedTracks().count(r.id) > 0;
+    case CurrentRole: return App::get().selectedTrack() == r.id;
     case IsMasterRole: return r.master;
     case IsInstrumentRole: return r.instrument;
     case IsGroupRole: return r.group;
@@ -652,17 +654,17 @@ QVariant TrackListModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> TrackListModel::roleNames() const {
     return { { IdRole, "trackId" }, { NameRole, "name" }, { ColorRole, "trackColor" }, { KindRole, "kind" },
              { KindLabelRole, "kindLabel" }, { NumberRole, "number" }, { MutedRole, "muted" }, { SoloRole, "solo" },
-             { SelectedRole, "selected" }, { IsMasterRole, "isMaster" }, { IsInstrumentRole, "isInstrument" },
+             { SelectedRole, "selected" }, { CurrentRole, "current" }, { IsMasterRole, "isMaster" }, { IsInstrumentRole, "isInstrument" },
              { IsGroupRole, "isGroup" }, { FoldedRole, "folded" }, { GroupColorsRole, "groupColors" } };
 }
 
 void TrackListModel::select(int id) { App::get().selectTrack(id); }
-
-void TrackListModel::setMuted(int id, bool on) {
-    auto& a = App::get();
-    { auto g = a.project().lock(); if (Track* t = a.project().track(id)) t->muted = on; }
-    a.commit(QStringLiteral("Mute"));
+void TrackListModel::pick(int id) {
+    const auto keys = QGuiApplication::keyboardModifiers();
+    App::get().pickTrack(id, keys & Qt::ControlModifier, keys & Qt::ShiftModifier);
 }
+
+void TrackListModel::setMuted(int id, bool on) { setMute(id, on); }
 void TrackListModel::setSolo(int id, bool) { toggleSolo(id, QGuiApplication::keyboardModifiers() & Qt::ControlModifier); }
 void TrackListModel::fold(int id, bool folded) { foldGroup(id, folded); }
 void TrackListModel::move(int id, int beforeId) { moveTrack(id, beforeId); }

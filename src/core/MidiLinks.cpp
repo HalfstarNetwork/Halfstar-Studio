@@ -153,7 +153,7 @@ void MidiLinks::control(int channel, int number, int value) {
         }
     }
     for (const QString& id : launches) emit launched(id);
-    for (const auto& [id, v] : moves) Gestures::instance().set(id, v, false);
+    for (const auto& [id, v] : moves) Gestures::instance().set(id, v, false, true);
     if (moved && !Gestures::instance().writing()) m_rest.start();
 }
 

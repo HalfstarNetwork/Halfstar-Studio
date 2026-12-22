@@ -41,7 +41,12 @@ bool checkMix(std::vector<mixcheck::Finding>& found);      // with its progress 
 void roughMix();                             // every fader where such a track usually is (core/RoughMix.h)
 void bounceTrack(int trackId);               // to a new audio track (core/Bounce.h)
 void bounceClip(int clipId);
+// On a track that is picked with others (App::tracksWith), these are for all of them
 void toggleSolo(int trackId, bool only);    // only: the others are no longer in solo
+void toggleMute(int trackId);
+void setMute(int trackId, bool on);
+void duplicateTracks(const std::vector<int>& tracks);
+void deleteTracks(const std::vector<int>& tracks);
 void clearMutes();                          // no track in mute or in solo
 void writePluginNotes(int trackId, int clipId = 0);     // the notes that a plugin plays, on a new track
 // A copy right after the track, without its clips. Returns its id

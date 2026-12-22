@@ -90,7 +90,8 @@ void SequencerView::reload() {
 
 bool SequencerView::current(const Line& l) const {
     auto& a = App::get();
-    return l.track == a.selectedTrack() && (l.key < 0 || l.key == pads::keyOf(a.selectedPad()));
+    if (l.track != a.selectedTrack()) return l.key < 0 && a.selectedTracks().count(l.track);     // picked with it
+    return (l.key < 0 || l.key == pads::keyOf(a.selectedPad()));
 }
 
 void SequencerView::pick(const Line& l) {
@@ -541,7 +542,8 @@ void SequencerView::canvasPress(QMouseEvent* e) {
     auto& a = App::get();
     const Line line = m_rows[size_t(row)];
     const int trackId = line.track;
-    pick(line);
+    const bool more = pos.x() < scrollX + HEADER_W && e->button() == Qt::LeftButton && (e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier));
+    if (!more) pick(line);
     if (pos.x() < scrollX + HEADER_W) {
         // header: mute toggle, or the track menu on right click
         if (e->button() == Qt::RightButton) { showTrackMenu(trackId, e->globalPosition().toPoint()); return; }
@@ -556,12 +558,11 @@ void SequencerView::canvasPress(QMouseEvent* e) {
             return;
         }
         if (line.first && pos.x() >= scrollX + 16 && pos.x() < scrollX + 38) {
-            { auto g = a.project().lock(); if (Track* tr = a.project().track(trackId)) tr->muted = !tr->muted; }
-            emit a.projectChanged();
-            a.commit(QStringLiteral("Mute"));
+            toggleMute(trackId);
             return;
         }
-        if (e->button() == Qt::LeftButton) m_reorder.press(trackId, pos.y());
+        if (more) a.pickTrack(trackId, e->modifiers() & Qt::ControlModifier, e->modifiers() & Qt::ShiftModifier);
+        else if (e->button() == Qt::LeftButton) m_reorder.press(trackId, pos.y());
         return;
     }
     const int s = stepAt(pos.x());
@@ -760,7 +761,7 @@ void SequencerView::canvasRelease(QMouseEvent*) {
         return;
     }
     if (m_reorder.track()) {
-        m_reorder.release(trackPlaces());
+        if (const int track = m_reorder.track(); !m_reorder.release(trackPlaces())) App::get().pickTrack(track);
         setCursor(Qt::ArrowCursor);
         update();
         return;
