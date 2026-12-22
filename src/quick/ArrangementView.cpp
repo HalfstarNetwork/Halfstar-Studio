@@ -60,7 +60,7 @@ void ArrangementView::dragHover(qreal, qreal vy, bool active) {
     int t = -1;
     if (active) {
         const double y = vy + scrollY;
-        if (y >= RULER_H) {
+        if (vy >= headH()) {
             const int r = rowAt(y);
             t = r >= 0 && m_rows[size_t(r)].param.isEmpty() ? r : (r >= 0 ? -1 : -2);
         }
@@ -72,7 +72,7 @@ void ArrangementView::dropItems(const QStringList& items, qreal vx, qreal vy) {
     const double y = vy + scrollY;
     m_dropRow = -1;
     update();
-    if (y < RULER_H) return;
+    if (vy < headH()) return;
     const int r = rowAt(y);
     int trackId = 0;
     TrackKind kind = TrackKind::Audio;
@@ -124,7 +124,9 @@ void ArrangementView::rebuildRows() {
     m_rows.clear();
     auto& a = App::get();
     auto g = a.project().lock();
-    double y = RULER_H;
+    const auto& words = a.project().lyrics;
+    m_lyrics = std::any_of(words.begin(), words.end(), [](const LyricLine& l) { return l.sung(); });
+    double y = headH();
     for (auto& t : a.project().tracks) {
         if (groups::hidden(a.project(), t.id)) continue;
         m_rows.push_back({ t.id, QString(), y, laneH() });
@@ -154,7 +156,7 @@ QSize ArrangementView::contentSize() const {
     auto& a = App::get();
     auto g = a.project().lock();
     const int len = std::max(a.project().songLengthTicks() + 16 * barTicks(), 64 * barTicks());
-    const double bottom = m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h;
+    const double bottom = m_rows.empty() ? headH() : m_rows.back().y + m_rows.back().h;
     return { int(xOf(len)), int(bottom) + laneH() };
 }
 
@@ -254,7 +256,7 @@ void ArrangementView::drawPointValue(QPainter& p, const Clip& c, size_t point) c
     p.setFont(Theme::uiFont(8, QFont::DemiBold));
     const double w = p.fontMetrics().horizontalAdvance(text) + 12;
     const double x = std::clamp(at.x() + 10, double(scrollX + HEADER_W + 2), std::max(double(scrollX + HEADER_W + 2), scrollX + width() - w - 2));
-    const QRectF box(x, std::max(at.y() - 22, double(scrollY + RULER_H + 2)), w, 17);
+    const QRectF box(x, std::max(at.y() - 22, double(scrollY + headH() + 2)), w, 17);
     crisp::fill(p, box, Theme::c().menu);
     p.setPen(Theme::c().text);
     p.drawText(box, Qt::AlignCenter, text);
@@ -465,7 +467,7 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         if (!beats) tick = tick / barTicks() * barTicks();
         const bool bar = tick % barTicks() == 0, four = tick % group == 0;
         if (bar && !four && !bars) continue;
-        crisp::fill(p, QRectF(std::round(xOf(tick)), RULER_H, 1, ch()), four ? style.lineGroup : bar ? style.lineBar : style.lineBeat);
+        crisp::fill(p, QRectF(std::round(xOf(tick)), headH(), 1, ch()), four ? style.lineGroup : bar ? style.lineBar : style.lineBeat);
     }
     for (const Row& row : m_rows) if (row.param.isEmpty()) drawGroupLane(p, row, vis);
     for (const Row& row : m_rows) crisp::fill(p, QRectF(HEADER_W, row.y + row.h - 1, cw() - HEADER_W, 1), style.lineLane);
@@ -478,8 +480,8 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         if (const Clip* c = pr.clip(m_dragClip)) drawPointValue(p, *c, size_t(m_dragPoint));
     // What the loop leaves out steps back a little
     if (pr.looping) {
-        crisp::fill(p, QRectF(HEADER_W, RULER_H, std::max(0.0, xOf(pr.loopStart) - HEADER_W), ch()), style.outside);
-        crisp::fill(p, QRectF(xOf(pr.loopEnd), RULER_H, cw(), ch()), style.outside);
+        crisp::fill(p, QRectF(HEADER_W, headH(), std::max(0.0, xOf(pr.loopStart) - HEADER_W), ch()), style.outside);
+        crisp::fill(p, QRectF(xOf(pr.loopEnd), headH(), cw(), ch()), style.outside);
     }
 
     if (m_drag == Drag::Band) {
@@ -519,6 +521,7 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     drawTempos(p, vis);
     p.restore();
     drawSections(p, vis);
+    if (m_lyrics) drawLyrics(p, vis);
 
     // Track headers (pinned to the left)
     const int hx = scrollX;
@@ -545,12 +548,12 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         p.drawRoundedRect(QRectF(hx + 1, row.y + 1, cw() - hx - 2, row.h - 2), 5, 5);
         p.setRenderHint(QPainter::Antialiasing, false);
     }
-    crisp::fill(p, QRectF(hx, ry, HEADER_W, RULER_H), t.panel);
-    crisp::fill(p, QRectF(hx, ry + RULER_H - 1, HEADER_W, 1), t.border);
+    crisp::fill(p, QRectF(hx, ry, HEADER_W, headH()), t.panel);
+    crisp::fill(p, QRectF(hx, ry + headH() - 1, HEADER_W, 1), t.border);
     crisp::fill(p, QRectF(hx + HEADER_W - 1, ry, 1, ch()), t.border);
     if (m_rows.empty()) {
         p.setPen(t.textDim);
-        p.drawText(QRectF(hx + HEADER_W + 20, ry + RULER_H + 20, 520, 60), Qt::AlignLeft | Qt::TextWordWrap,
+        p.drawText(QRectF(hx + HEADER_W + 20, ry + headH() + 20, 520, 60), Qt::AlignLeft | Qt::TextWordWrap,
                    QStringLiteral("No track yet. Click “Add track”, or drag sounds and instruments from the Browser here."));
     }
 }
@@ -866,6 +869,9 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
         return;
     }
 
+    if (inLyrics(pt)) { pressLyrics(e); return; }
+    if (pt.y() < scrollY + headH()) return;     // left of the ruler: the tracks that are scrolled under it are not there
+
     const int rowIdx = rowAt(pt.y());
     // Track headers
     if (pt.x() < scrollX + HEADER_W) {
@@ -1059,7 +1065,7 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
 QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
     if (m_drag != Drag::None || m_reorder.track()) return {};
     if (pt.x() < scrollX + HEADER_W) {
-        const int i = pt.y() < scrollY + RULER_H ? -1 : rowAt(pt.y());
+        const int i = pt.y() < scrollY + headH() ? -1 : rowAt(pt.y());
         if (i < 0) return {};
         const Row& row = m_rows[size_t(i)];
         if (!row.param.isEmpty()) {
@@ -1074,7 +1080,7 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
             }
         return {};
     }
-    if (pt.y() >= scrollY + RULER_H) {
+    if (pt.y() >= scrollY + headH()) {
         auto g = App::get().project().lock();
         const Clip* c = App::get().project().clip(clipAt(pt));
         if (!c || c->type != ClipType::Automation) return {};
@@ -1085,6 +1091,10 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
                      : QStringLiteral("Bend\nDrag up or down to curve the way between the two points");
     }
     const double x = pt.x() - 1;
+    if (inLyrics(pt)) {
+        *part = QRectF(x, scrollY + RULER_H, 2, LYRICS_H);
+        return QStringLiteral("Lyrics\nClick a line to play from there, drag it to move it (Alt: off the grid). Double-click to write");
+    }
     if (pt.y() < scrollY + SECTION_H) { *part = QRectF(x, scrollY, 2, SECTION_H); return QStringLiteral("Parts of the song\nClick a part to loop it, or an empty place to name one: Intro, Verse, Drop…"); }
     if (pt.y() > scrollY + RULER_H - 11) { *part = QRectF(x, scrollY + RULER_H - 11, 2, 11); return QStringLiteral("Loop section\nDrag here to choose the bars that repeat"); }
     *part = QRectF(x, scrollY + SECTION_H, 2, RULER_H - SECTION_H - 11);
@@ -1112,7 +1122,7 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
             const bool point = pointAt(*c, pt) >= 0;
             if (point || bendAt(*c, pt) >= 0) { setCursor(point ? Qt::PointingHandCursor : Qt::SizeVerCursor); return; }
         }
-        if (pt.y() < scrollY + RULER_H) setCursor(Qt::PointingHandCursor);
+        if (pt.y() < scrollY + headH()) setCursor(Qt::PointingHandCursor);
         else setCursor(id >= 0 ? (nr || (nl && m_tool != Tool::Scissors) ? Qt::SizeHorCursor : (m_tool == Tool::Scissors ? Qt::IBeamCursor : Qt::OpenHandCursor))
                                : Qt::ArrowCursor);
         return;
@@ -1131,6 +1141,7 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         update();
         return;
     }
+    if (m_drag == Drag::Words) { moveLyrics(e); return; }
     if (m_drag == Drag::Loop) {
         const int bar = std::max(0, int(std::floor(tickAt(pt.x()) / barTicks())) * barTicks());
         {
@@ -1208,8 +1219,8 @@ void ArrangementView::canvasRelease(QMouseEvent*) {
     }
     if (m_drag == Drag::Band) update();
     if (m_changed) {
-        a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::AutoBend && m_drag != Drag::Loop);
-        a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : QStringLiteral("Arrangement"));
+        a.notifyChanged(m_drag != Drag::AutoPoint && m_drag != Drag::AutoBend && m_drag != Drag::Loop && m_drag != Drag::Words);
+        a.commit(m_drag == Drag::Loop ? QStringLiteral("Loop section") : m_drag == Drag::Words ? QStringLiteral("Move a line") : QStringLiteral("Arrangement"));
     }
     m_drag = Drag::None;
     m_changed = false;
@@ -1220,6 +1231,7 @@ void ArrangementView::canvasDoubleClick(QMouseEvent* e) {
     auto& a = App::get();
     const QPointF pt = e->position();
     if (pt.y() < scrollY + SECTION_H) return;
+    if (inLyrics(pt)) { emit a.lyricsRequested(); return; }
     if (pt.y() < scrollY + RULER_H) {
         // Double-click the ruler: toggle looping
         { auto g = a.project().lock(); a.project().looping = !a.project().looping; }
@@ -1311,6 +1323,7 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
         if (pt.x() > scrollX + HEADER_W) sectionContextMenu(std::max(0, int(tickAt(pt.x()))), gpos);
         return;
     }
+    if (inLyrics(pt)) { lyricsMenu(pt.x(), gpos); return; }
     if (pt.y() < scrollY + RULER_H) {
         QMenu m;
         bool looping;

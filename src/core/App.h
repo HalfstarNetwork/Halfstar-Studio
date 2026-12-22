@@ -85,6 +85,7 @@ public:
     void notifyChanged(bool structural = true);
 
 signals:
+    void finishEdits();             // about to undo, redo or save: what is still being typed is committed now
     void marksChanged();            // the colours next to the tracks (Extensions::trackMarks)
     void projectReplaced();         // another project was opened or created
     void projectChanged();          // anything may have changed (load, undo...)
@@ -95,6 +96,7 @@ signals:
     void clipSelected(int id);
     void instrumentRequested(int trackId);
     void pianoRollRequested();
+    void lyricsRequested();         // where the words of the song are written
     void controlRequested();        // the tab of the macros, LFOs and controllers
     void effectAdded(int trackId, int uid);  // the mixer shows its settings
     void historyChanged();
