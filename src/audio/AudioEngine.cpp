@@ -904,7 +904,7 @@ void AudioEngine::applyBend(InstrumentRT& rt, const Track& t) {
 void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
     if (n <= 0 || t1 <= t0) return;
     for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Notes || c.muted) continue;
+        if (c.type != ClipType::Notes || !isPlayed(c)) continue;
         if (c.start >= t1 || c.start + c.length <= t0 - 1) continue;
         const Pattern* p = m_project.pattern(c.patternId);
         if (p) addClipEvents(c, *p, t0, t1, n, tps);
@@ -982,7 +982,7 @@ void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
     const int fade = std::max(1, int(m_sr * 0.003f));
     const double t1 = t0 + n * tps;
     for (auto& c : m_project.clips) {
-        if (c.type != ClipType::Audio || c.muted) continue;
+        if (c.type != ClipType::Audio || !isPlayed(c)) continue;
         if (c.start >= t1 || c.start + c.length <= t0) continue;
         const int slot = slotOf(c.track);
         if (slot <= 0 || m_frozen.count(c.track)) continue;
@@ -1003,7 +1003,7 @@ void AudioEngine::renderAudioClips(double t0, int at, int n, double tps) {
             if (double(rel) >= clipLenSamples || idx >= s.frames()) break;
             if (idx < 0) continue;
             float g = c.gain;
-            if (rel < fade) g *= float(rel) / float(fade);
+            if (rel < fade && skipped > 0) g *= float(rel) / float(fade);     // the start of the sound itself keeps its attack
             const double remain = clipLenSamples - double(rel);
             if (remain < fade) g *= float(remain / fade);
             // equal-power curves: overlapping fades keep the level
@@ -1299,8 +1299,9 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         auto g = m_project.lock();
         totalTicks = m_project.songLengthTicks();
         if (opt.part != Part::Song) {
-            startTick = m_project.loopStart;
-            totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
+            const bool range = opt.part == Part::Range;
+            startTick = range ? opt.from : m_project.loopStart;
+            totalTicks = range ? std::max(1, opt.to - opt.from) : std::max(TICKS_PER_BAR, m_project.loopEnd - m_project.loopStart);
         } else if (totalTicks <= 0) {
             totalTicks = std::max(TICKS_PER_BAR, m_project.loopEnd);
         }
@@ -1342,11 +1343,13 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
             }
             m_stemCapture = stems.empty() ? nullptr : &stems;
             m_captureTrack = opt.track;
+            m_onlyClip = opt.onlyClip;
             m_captureL = opt.trackL;
             m_captureR = opt.trackR;
             renderBlock(m_tmpL.data(), m_tmpR.data(), n, false);
             m_stemCapture = nullptr;
             m_captureL = m_captureR = nullptr;
+            m_onlyClip = 0;
             late = m_routing.departure(0);
         }
         outL.insert(outL.end(), m_tmpL.begin(), m_tmpL.begin() + n);
