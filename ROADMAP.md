@@ -86,7 +86,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Every instrument and effect with its settings anywhere: an export is always the same file
 - [x] Instruments that play the same whatever the sound card asks for
 - [x] Automation, LFOs and written gestures in time with the sound, when a plugin needs time
-- [ ] The same for a compressor driven by a track whose plugins need time: it ducks a little late
+- [x] A compressor driven by a track whose plugins need time waits for it: it ducked a little late
 
 ## Later
 
@@ -434,6 +434,13 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
+
+## Chapter 27 — What you play is written
+
+- [x] Record on an instrument, whatever it is played with; each pass over a loop is a step of its own for Undo
+- [x] Tidied up to a grid, triplets too, halfway, or as it was played; without the delay of the sound card
+- [x] Only the loop section again, for notes too
+- [ ] Tried with a real keyboard and a real sound card
 
 ## Chapter 26 — Several tracks at once
 

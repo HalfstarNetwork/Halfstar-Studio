@@ -22,6 +22,7 @@ MidiInput::MidiInput() {
         m_in.reset();
     }
     m_record = QSettings().value("midi/record", false).toBool();
+    App::get().engine().setNotesRecorded(m_record);
     connect(&m_look, &QTimer::timeout, this, &MidiInput::look);
     m_look.start(1000);
 }
@@ -66,7 +67,7 @@ void MidiInput::close() {
 }
 
 void MidiInput::letGo() {
-    for (const Held& h : m_held) App::get().engine().liveNote(h.track, h.key, 0.f, false);
+    for (const Held& h : m_held) release(h);
     m_held.clear();
     m_pedal = false;
 }
@@ -87,6 +88,7 @@ void MidiInput::look() {
 void MidiInput::setRecording(bool on) {
     m_record = on;
     QSettings().setValue("midi/record", on);
+    App::get().engine().setNotesRecorded(on);
 }
 
 void MidiInput::callback(double, std::vector<unsigned char>* msg, void* user) {
@@ -171,8 +173,8 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
             release(before);
         }
         const int track = a.selectedTrack();
-        a.engine().liveNote(track, d1, d2 / 127.f, true);
-        m_held.push_back({ d1, a.engine().positionTicks(), d2 / 127.f, track, m_record && a.engine().isPlaying(), true });
+        a.engine().liveNote(track, d1, d2 / 127.f, true, true);
+        m_held.push_back({ d1, track, true });
         QMetaObject::invokeMethod(this, [this, track, key = int(d1), velocity = d2 / 127.f] { emit activity(); emit App::get().notePlayed(track, key, velocity); }, Qt::QueuedConnection);
         return;
     }
@@ -193,42 +195,6 @@ void MidiInput::press(int channel, int value) {
     QMetaObject::invokeMethod(&App::get(), [channel, value] { MidiInput::instance().pressure(channel, value); }, Qt::QueuedConnection);
 }
 
-// The end of a note: silences it and, when recording, writes it
-void MidiInput::release(const Held& h) {
-    auto& a = App::get();
-    const int trackId = h.track;
-    a.engine().liveNote(trackId, h.key, 0.f, false);
-    if (!h.recorded || !a.engine().isPlaying()) return;
-    const double tick = a.engine().positionTicks();
-    QMetaObject::invokeMethod(&a, [h, tick, trackId] {
-        auto& a = App::get();
-        int patternId = 0;
-        {
-            auto g = a.project().lock();
-            // Record into the note clip under the playhead (created on the loop section if needed)
-            Clip* c = a.project().noteClipAt(trackId, int(h.startTick));
-            if (!c) {
-                const Track* t = a.project().track(trackId);
-                if (!t || !t->isInstrument()) return;
-                const int len = std::max(barTicks(), a.project().loopEnd - a.project().loopStart);
-                c = &a.project().addNoteClip(trackId, a.project().loopStart, len);
-            }
-            Pattern* p = a.project().pattern(c->patternId);
-            if (!p) return;
-            const int plen = std::max(TICKS_PER_STEP, p->length);
-            const int grid = TICKS_PER_STEP;
-            const double local = h.startTick - c->start + c->offset;
-            const int start = (int(std::round(std::fmod(local, double(plen)) / grid)) * grid) % plen;
-            // held while the loop started again: the position jumped back
-            const double wrapped = tick < h.startTick ? std::max(barTicks(), a.project().loopEnd - a.project().loopStart) : 0;
-            const int length = std::max(grid, int(std::round((tick + wrapped - h.startTick) / grid)) * grid);
-            p->notes.push_back({ start, length, h.key, h.vel, 1, false });
-            patternId = p->id;
-        }
-        a.notifyChanged(false);
-        emit a.notesChanged(patternId);
-        a.commit(QStringLiteral("Record MIDI"));
-    }, Qt::QueuedConnection);
-}
+void MidiInput::release(const Held& h) { App::get().engine().liveNote(h.track, h.key, 0.f, false); }
 
 } // namespace halfstar

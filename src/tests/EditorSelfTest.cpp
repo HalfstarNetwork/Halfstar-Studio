@@ -27,6 +27,7 @@
 #include "ui/TrackActions.h"
 #include "core/Takes.h"
 #include "core/Gestures.h"
+#include "core/NoteRecorder.h"
 #include "quick/StepGraph.h"
 #include "quick/TakesItem.h"
 #include "quick/Studio.h"
@@ -43,6 +44,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QWheelEvent>
 #include <cmath>
 #include <cstdio>
@@ -1243,6 +1245,155 @@ int runEditorSelfTest() {
         a.selectTracks({ t[0], t[2] }, t[0]);
         a.selectTrack(MASTER_ID);
         check(stay && left && a.selectedTracks() == std::set<int> { MASTER_ID }, "another track, or the master, is alone");
+    }
+    // What is played while the song is recorded
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        AudioEngine& e = a.engine();
+        constexpr int BAR = TICKS_PER_BAR;
+        int keys, voice;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.markers.clear();
+            p.bpm = 120;
+            p.looping = true;
+            p.loopStart = BAR;
+            p.loopEnd = 2 * BAR;
+            keys = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Keys to record")).id;
+            voice = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice to record")).id;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        const auto usual = e.click();
+        const auto usualTiming = NoteRecorder::timing();
+        auto noCount = usual;
+        noCount.countIn = 0;
+        e.setClick(noCount);
+        e.shutdown();                       // no sound card here: the test asks for the sound itself
+        NoteRecorder recorder;
+        std::vector<float> out(64 * 2);
+        // The song goes on up to a tick, once around the loop when it is behind
+        const auto to = [&](double tick) {
+            const auto go = [&] { e.audioCallback(out.data(), 64); recorder.follow(); };
+            for (int k = 0; k < 4000 && e.positionTicks() > tick; ++k) go();
+            for (int k = 0; k < 4000 && e.positionTicks() < tick; ++k) go();
+        };
+        const auto heard = [&] {
+            QStringList l;
+            auto g = p.lock();
+            for (const Clip& c : p.clips) if (c.track == keys) for (const Note& n : p.pattern(c.patternId)->notes) l << QStringLiteral("%1:%2").arg(c.start + n.start - c.offset - BAR).arg(n.key);
+            l.sort();
+            return l.join(QLatin1Char(' '));
+        };
+        const auto about = [](int is, int wanted) { return std::abs(is - wanted) <= 2; };
+        a.selectTrack(keys);
+        e.setRecordArmed(true, keys);
+        check(e.canRecord() && e.recordsNotes() && e.recordedTracks() == 0, "an instrument is recorded without a microphone");
+        NoteRecorder::setTiming({ 24, false });
+        e.setPosition(BAR);
+        e.play();
+        to(BAR + 100);
+        e.liveNote(keys, 60, 0.7f, true, true);
+        e.liveNote(keys, 90, 0.7f, true);           // heard from an editor: nobody plays it
+        to(BAR + 180);
+        e.liveNote(keys, 60, 0, false);
+        e.liveNote(keys, 90, 0, false);
+        to(BAR + 380);                              // a little before the first beat of the next pass
+        e.liveNote(keys, 64, 0.7f, true, true);
+        to(BAR + 60);
+        e.liveNote(keys, 64, 0, false);
+        to(BAR + 200);
+        const QString one = heard();
+        int held = 0;
+        { auto g = p.lock(); for (const Pattern& x : p.patterns) for (const Note& n : x.notes) if (n.key == 64) held = n.length; }
+        e.liveNote(keys, 67, 0.7f, true, true);
+        to(BAR + 230);
+        e.stop();                                   // the key is still down
+        recorder.follow();
+        e.liveNote(keys, 67, 0, false);
+        int count;
+        { auto g = p.lock(); count = int(std::count_if(p.clips.begin(), p.clips.end(), [&](const Clip& c) { return c.track == keys; })); }
+        check(one == QStringLiteral("0:64 96:60") && heard() == QStringLiteral("0:64 192:67 96:60") && count == 1, "what is played while the loop goes round is written on the beat, in one clip");
+        check(about(held, 64), "a note that is held while the loop starts again keeps its length");
+        a.undo();
+        const bool back = heard() == QStringLiteral("0:64 96:60") || heard() == QStringLiteral("96:60");
+        while (!heard().isEmpty() && a.canUndo()) a.undo();
+        check(back && heard().isEmpty(), "Undo takes the last pass back, then the one before");
+        // As it was played, triplets, and halfway
+        NoteRecorder::setTiming({ 0, false });
+        e.setPosition(BAR);
+        e.play();
+        to(BAR + 107);
+        e.liveNote(keys, 60, 0.7f, true, true);
+        to(BAR + 113);
+        e.liveNote(keys, 60, 0, false);
+        to(BAR + 300);
+        e.stop();
+        recorder.follow();
+        int start = -1;
+        { auto g = p.lock(); for (const Clip& c : p.clips) if (c.track == keys) start = c.start + p.pattern(c.patternId)->notes.front().start - BAR; }
+        check(about(start, 107) && NoteRecorder::Timing { 16, false }.start(35) == 32 && NoteRecorder::Timing { 24, true }.start(100) == 98 && NoteRecorder::Timing { 24, false }.start(100) == 96, "or as it was played, in triplets, or halfway to the grid");
+        a.undo();
+        // Without a loop: the clip goes on as long as somebody plays, up to the one that is there
+        int other;
+        {
+            auto g = p.lock();
+            p.looping = false;
+            other = p.addNoteClip(keys, 5 * BAR, BAR).id;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        NoteRecorder::setTiming({ 24, false });
+        e.setPosition(BAR);
+        e.play();
+        for (int bar = 1; bar < 6; ++bar) {
+            to(bar * BAR + 48);
+            e.liveNote(keys, 60 + bar, 0.7f, true, true);
+            to(bar * BAR + 72);
+            e.liveNote(keys, 60 + bar, 0, false);
+        }
+        e.stop();
+        recorder.follow();
+        {
+            auto g = p.lock();
+            std::vector<Clip> mine;
+            for (const Clip& c : p.clips) if (c.track == keys) mine.push_back(c);
+            std::sort(mine.begin(), mine.end(), [](const Clip& x, const Clip& y) { return x.start < y.start; });
+            check(mine.size() == 2 && mine[0].start == BAR && mine[0].length == 4 * BAR && p.pattern(mine[0].patternId)->notes.size() == 4 && mine[1].id == other && p.pattern(mine[1].patternId)->notes.size() == 1,
+                  "the clip gets longer while somebody plays, and stops at the next one");
+        }
+        // Only the loop section again
+        const bool punchWas = QSettings().value("recording/punch", false).toBool();
+        QSettings().setValue("recording/punch", true);
+        { auto g = p.lock(); p.loopStart = 2 * BAR; p.loopEnd = 3 * BAR; }
+        e.setPosition(2 * BAR);
+        e.play();
+        to(BAR + 100);
+        e.liveNote(keys, 50, 0.7f, true, true);     // before the section: to get into it
+        to(BAR + 120);
+        e.liveNote(keys, 50, 0, false);
+        to(2 * BAR + 96);
+        e.liveNote(keys, 80, 0.7f, true, true);
+        to(2 * BAR + 120);
+        e.liveNote(keys, 80, 0, false);
+        to(3 * BAR + 40);
+        e.stop();
+        recorder.follow();
+        QSettings().setValue("recording/punch", punchWas);
+        {
+            QStringList l;
+            auto g = p.lock();
+            for (const Clip& c : p.clips) if (c.track == keys) for (const Note& n : p.pattern(c.patternId)->notes) if (n.start >= c.offset && n.start < c.offset + c.length) l << QString::number(n.key);
+            l.sort();
+            check(l.join(QLatin1Char(' ')) == QStringLiteral("61 63 64 65 80"), "or only the loop section again: what is around it stays");
+        }
+        e.setRecordArmed(true, voice);
+        check(!e.recordsNotes() && e.isRecordedOn(voice), "an audio track is recorded from its input, as before");
+        e.setRecordArmed(false, 0);
+        e.setClick(usual);
+        NoteRecorder::setTiming(usualTiming);
     }
     // Without a mouse, and without a screen
     {

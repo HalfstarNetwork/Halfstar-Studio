@@ -108,6 +108,6 @@ void TuningBoard::openFile() {
     if (!f.isEmpty()) load(f);
 }
 
-void TuningBoard::play(int key, bool on) { App::get().engine().liveNote(App::get().selectedTrack(), key, on ? 0.8f : 0.f, on); }
+void TuningBoard::play(int key, bool on) { App::get().engine().liveNote(App::get().selectedTrack(), key, on ? 0.8f : 0.f, on, true); }
 
 } // namespace halfstar

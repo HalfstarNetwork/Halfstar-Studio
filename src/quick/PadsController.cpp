@@ -52,7 +52,7 @@ QVariantList PadsController::params() const {
     return out;
 }
 
-void PadsController::play(int pad, bool on) { App::get().engine().liveNote(m_track, pads::keyOf(pad), on ? 0.85f : 0.f, on); }
+void PadsController::play(int pad, bool on) { App::get().engine().liveNote(m_track, pads::keyOf(pad), on ? 0.85f : 0.f, on, true); }
 
 void PadsController::loadDialog() {
     QString folder;
