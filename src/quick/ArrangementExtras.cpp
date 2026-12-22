@@ -93,6 +93,7 @@ void TrackLevels::setVolume(double x) {
         Gestures::instance().set(QStringLiteral("tr/%1/vol").arg(m_track), float(std::clamp((x - left) / width, 0.0, 1.0)), true);
         text = QStringLiteral("%1 · Volume %2").arg(t->name, volumeInfo().format(t->volume));
     }
+    if (const auto all = a.tracksWith(m_track).size(); all > 1) text = QStringLiteral("%1 tracks, %2").arg(all).arg(text);
     emit a.statusMessage(text);
     update();
 }

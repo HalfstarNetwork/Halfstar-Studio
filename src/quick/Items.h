@@ -134,7 +134,7 @@ class TrackListModel : public QAbstractListModel {
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
     enum Role { IdRole = Qt::UserRole + 1, NameRole, ColorRole, KindRole, KindLabelRole, NumberRole, MutedRole, SoloRole,
-                SelectedRole, IsMasterRole, IsInstrumentRole, IsGroupRole, FoldedRole, GroupColorsRole };
+                SelectedRole, IsMasterRole, IsInstrumentRole, IsGroupRole, FoldedRole, GroupColorsRole, CurrentRole };
     explicit TrackListModel(QObject* parent = nullptr);
     int rowCount(const QModelIndex& = {}) const override { return int(m_rows.size()); }
     QVariant data(const QModelIndex& index, int role) const override;
@@ -143,7 +143,8 @@ public:
     void setIncludeMaster(bool on) { if (on == m_master) return; m_master = on; reload(); emit includeMasterChanged(); }
     int count() const { return int(m_rows.size()); }
 
-    Q_INVOKABLE void select(int trackId);
+    Q_INVOKABLE void select(int trackId);           // those that are picked with it stay picked
+    Q_INVOKABLE void pick(int trackId);             // a click, with the keys that are held
     Q_INVOKABLE void setMuted(int trackId, bool on);
     Q_INVOKABLE void setSolo(int trackId, bool on);
     Q_INVOKABLE void move(int trackId, int beforeId);   // visual order (0 = at the end)

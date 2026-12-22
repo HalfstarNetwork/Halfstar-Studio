@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 - Build a song *Like a song…*: choose a finished song that you like; its intro, verses, choruses and bridge are heard, and yours takes the same form, to be corrected before it is written
+- Several tracks at once: Ctrl+click or Shift+click their names, in the Mixer, the Arrangement or the Sequencer. Their faders, pans, mutes and solos then move together, and they are moved, grouped, coloured, frozen, copied and deleted together
 - *Finish the song* (Mixer): the whole song is listened to, and its Master gets an EQ and a limiter set for streaming, for a loud song or for a club. Low and high notes come nearer to what finished songs share, or to the tone of a song you like. It says what it did in plain words, never crushes a song to make it louder, and one undo gives the master back
 - *Sound › Add backing vocals…*, on a recorded voice: the same singer a third higher, a third or a sixth lower, an octave away, or twice for a wider voice, in the key of the song and with its chords. Each has its track, and its notes are changed in the Voice tab
 - *Sound › Make a vocal chop…*, on an audio clip: the syllables that hold a note are found, and the one you choose becomes an instrument in tune, that sings a melody over the chords of the song
@@ -13,7 +14,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - *Amount*, on every effect, VST included: a little of it, or all of it, with automation, LFO and macros; and *On*: the effect works on everything, only the middle, the sides, the low or the high notes. What goes beside an effect waits for it, to the sample
 - Getting around a big song: go to the next or the previous part, loop the selected clips (Ctrl+L), zoom on them and back (Alt+Z), delete clips and close the gap (Ctrl+Delete), one track alone in solo (Ctrl+click), and every track heard again (Ctrl+Shift+M)
 - Sixteen more effects show what they do, above their knobs: the wave before and after a distortion, the echoes of a delay and the tail of a reverb over the beats, the volume that the Pump, the Gate and the Tremolo move. It is measured on the effect itself, and a plugin gets it with one line in its descriptor
-- Analog style: icons drawn as objects of a studio (a wooden metronome, a pencil, a reel of tape, lamps behind coloured glass…) and buttons in relief. Styles of your own choose them with `icons: "analog"`
 - Analog style: buttons in relief, signs engraved in metal, and lamps, knobs, reels and jacks for what is a machine. Styles of your own choose them with `icons: "analog"`
 - A song with a plugin that freezes or crashes the application can always be opened again: that plugin is left closed the next time, its settings are kept, and you choose when to try it again
 - Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip

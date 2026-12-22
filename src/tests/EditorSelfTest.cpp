@@ -26,6 +26,7 @@
 #include "quick/LfoItem.h"
 #include "ui/TrackActions.h"
 #include "core/Takes.h"
+#include "core/Gestures.h"
 #include "quick/StepGraph.h"
 #include "quick/TakesItem.h"
 #include "quick/Studio.h"
@@ -1153,6 +1154,95 @@ int runEditorSelfTest() {
         }
         a.notifyChanged(true);
         QFile::remove(path);
+    }
+    // Several tracks at once
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        std::vector<int> t;
+        {
+            auto g = p.lock();
+            while (p.tracks.size() < 6) p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("More"));
+            while (p.tracks.size() > 6) p.removeTrack(p.tracks.back().id);
+            for (Track& x : p.tracks) { t.push_back(x.id); x.volume = 0.4f; x.pan = 0; x.muted = x.solo = false; }
+            p.track(t[1])->volume = 0.8f;
+        }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        QQuickWindow window;
+        ArrangementView view(window.contentItem());
+        view.setSize(QSizeF(1200, 700));
+        const auto header = [&](int i) { for (const auto& r : view.rows()) if (r.track == t[size_t(i)]) return QPointF(100, r.y + 8); return QPointF(); };
+        const auto picked = [&](std::vector<int> wanted) { std::set<int> ids; for (const int i : wanted) ids.insert(t[size_t(i)]); return a.selectedTracks() == ids; };
+        click(view, header(0));
+        const bool one = picked({ 0 });
+        drag(view, header(2), header(2), Qt::ControlModifier);
+        const bool two = picked({ 0, 2 });
+        drag(view, header(2), header(2), Qt::ControlModifier);
+        const bool again = picked({ 0 });
+        drag(view, header(2), header(2), Qt::ShiftModifier);
+        const bool range = picked({ 0, 1, 2 });
+        drag(view, header(1), header(1), Qt::ShiftModifier);
+        check(one && two && again && range && picked({ 0, 1 }), "Ctrl+click and Shift+click pick several tracks");
+        const auto vol = [&](int i) { auto g = p.lock(); return p.track(t[size_t(i)])->volume; };
+        auto& hand = Gestures::instance();
+        const QString lead = QStringLiteral("tr/%1/vol").arg(t[0]);
+        hand.set(lead, 0.7f, true);         // the second one is at the top
+        hand.set(lead, 0.3f, true);
+        hand.release(lead);
+        check(std::abs(vol(0) - 0.3f) < 1e-4f && std::abs(vol(1) - 0.6f) < 1e-4f && vol(2) == 0.4f, "their faders keep the same distance, even after the top");
+        hand.set(lead, 0.6f, false, true);
+        check(std::abs(vol(1) - 0.6f) < 1e-4f, "a controller with a fader for each one moves only its own");
+        hand.set(QStringLiteral("tr/%1/pan").arg(t[1]), -0.5f, true);
+        hand.release(QStringLiteral("tr/%1/pan").arg(t[1]));
+        toggleMute(t[1]);
+        toggleSolo(t[0], false);
+        { auto g = p.lock(); check(p.track(t[0])->pan == -0.5f && p.track(t[2])->pan == 0 && p.track(t[0])->muted && p.track(t[1])->muted && !p.track(t[2])->muted && p.track(t[0])->solo && p.track(t[1])->solo, "pan, mute and solo too"); }
+        clearMutes();
+        const auto order = [&] { QString s; auto g = p.lock(); for (const Track& x : p.tracks) s += QString::number(std::find(t.begin(), t.end(), x.id) - t.begin()); return s; };
+        a.selectTracks({ t[1], t[3] }, t[3]);
+        moveTrack(t[3], t[0]);
+        const QString moved = order();
+        moveTrack(t[1], t[3]);          // among themselves: nothing to do but follow each other
+        const QString still = order();
+        moveTrack(t[1], 0);
+        check(moved == QStringLiteral("130245") && still == QStringLiteral("130245") && order() == QStringLiteral("024513"), "they are moved together, in the same order");
+        a.undo();
+        click(view, header(3));
+        check(picked({ 3 }), "a click on one of them picks it alone");
+        // A group and what is in it: the sound does not go down twice
+        a.selectTracks({ t[1], t[3] }, t[1]);
+        groupTrack(t[1]);
+        const int group = a.selectedTrack();
+        { auto g = p.lock(); check(p.track(group)->group && groups::members(p, group).size() == 2, "a group is made of them"); }
+        a.selectTracks({ group, t[1], t[0] }, group);
+        const float inside = vol(1), outside = vol(0);
+        float before;
+        { auto g = p.lock(); before = p.track(group)->volume; }
+        hand.set(QStringLiteral("tr/%1/vol").arg(group), before / 2, true);
+        hand.release(QStringLiteral("tr/%1/vol").arg(group));
+        check(vol(1) == inside && std::abs(vol(0) - outside / 2) < 1e-4f, "the tracks of a group that moves stay where they are in it");
+        a.commit(QStringLiteral("test"));
+        const size_t count = p.tracks.size();
+        a.selectTracks({ t[0], t[2] }, t[0]);
+        duplicateTracks({ t[0], t[2] });
+        const bool copies = p.tracks.size() == count + 2 && a.selectedTracks().size() == 2 && !a.selectedTracks().count(t[0]);
+        const auto made = a.selectedTracks();
+        deleteTracks({ made.begin(), made.end() });
+        const bool gone = p.tracks.size() == count && a.selectedTracks().size() == 1;
+        a.undo();
+        const bool back = p.tracks.size() == count + 2;
+        a.undo();
+        check(copies && gone && back && p.tracks.size() == count, "copied and deleted together, one step of the history each");
+        // Another tab, another track: the others are left
+        a.selectTracks({ t[0], t[2] }, t[0]);
+        a.selectTrack(t[2]);
+        const bool stay = a.selectedTracks().size() == 2;
+        a.selectTrack(t[4]);
+        const bool left = picked({ 4 });
+        a.selectTracks({ t[0], t[2] }, t[0]);
+        a.selectTrack(MASTER_ID);
+        check(stay && left && a.selectedTracks() == std::set<int> { MASTER_ID }, "another track, or the master, is alone");
     }
     // Without a mouse, and without a screen
     {
