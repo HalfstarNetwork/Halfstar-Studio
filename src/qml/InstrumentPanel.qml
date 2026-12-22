@@ -53,6 +53,14 @@ Rectangle {
                 onClicked: inst.slicesToLoop()
                 tip: "Slices to loop\nWrites the notes that play the slices into the clip on the loop section: a loop keeps its rhythm, other sounds get one slice per step"
             }
+            HButton {
+                visible: inst.givenSound.title !== undefined
+                iconName: "folder"
+                text: !visible ? "" : inst.givenSound.file ? inst.givenSound.name + (inst.givenSound.lost ? "  (missing)" : "") : inst.givenSound.title + "…"
+                tip: visible ? inst.givenSound.title + "\n" + inst.givenSound.tip + ". Click to choose a file, or drop a sound on this tab" : ""
+                onClicked: inst.chooseSound()
+            }
+            HIconButton { visible: inst.givenSound.title !== undefined && inst.givenSound.file !== ""; iconName: "win-close"; tip: "Without this sound\nBack to the sound of the instrument itself"; onClicked: inst.giveSound("") }
             HIconButton { visible: presets.visible; iconName: "left"; tip: "Previous preset"; enabled: inst.bankPreset > 0; onClicked: inst.bankPreset = inst.bankPreset - 1 }
             HComboBox {
                 id: presets
@@ -110,6 +118,16 @@ Rectangle {
                 }
                 Item { Layout.fillWidth: true }
             }
+            SoundMap {
+                id: map
+                readonly property var places: inst.exists && inst.givenSound.title !== undefined ? Params.soundMap(inst.typeIndex) : ({})
+                visible: places.position !== undefined
+                Layout.fillWidth: true
+                Layout.preferredHeight: 150
+                trackId: visible ? panel.trackId : 0
+                position: visible ? places.position : -1
+                spread: visible ? places.spread : -1
+            }
             Loader {
                 active: inst.type === "pads"
                 visible: active
@@ -133,11 +151,12 @@ Rectangle {
     }
     DropArea {
         anchors.fill: parent
-        enabled: inst.type === "sampler" || inst.type === "soundfont"
+        enabled: inst.type === "sampler" || inst.type === "soundfont" || inst.givenSound.title !== undefined
         keys: ["text/uri-list"]
         onDropped: (drop) => {
             if (drop.urls.length && inst.type === "sampler") inst.loadSample(drop.urls[0].toString())
-            else if (drop.urls.length) inst.loadBank(drop.urls[0].toString())
+            else if (drop.urls.length && inst.type === "soundfont") inst.loadBank(drop.urls[0].toString())
+            else if (drop.urls.length) inst.giveSound(drop.urls[0].toString())
             drop.accept()
         }
     }

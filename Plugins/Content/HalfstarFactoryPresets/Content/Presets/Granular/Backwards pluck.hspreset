@@ -1,0 +1,19 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Granular",
+    "name": "Backwards pluck",
+    "type": "Pluck",
+    "values": {
+        "Position": 0.5,
+        "Spray": 0.03,
+        "Grain size": 0.07,
+        "Density": 6.0,
+        "Shape": 2.0,
+        "Backwards": 1.0,
+        "Attack": 0.002,
+        "Decay": 1.8,
+        "Sustain": 0.0,
+        "Release": 0.4,
+        "Volume": 0.95
+    }
+}

@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Granular",
+    "name": "Frozen cloud",
+    "type": "Pad",
+    "values": {
+        "Position": 0.55,
+        "Spray": 0.12,
+        "Grain size": 0.22,
+        "Density": 8.0,
+        "Width": 0.8,
+        "Attack": 0.35,
+        "Release": 1.6,
+        "Cutoff": 9000.0
+    }
+}

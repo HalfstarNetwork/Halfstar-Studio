@@ -58,6 +58,7 @@
 #include "quick/WaveformItem.h"
 #include "quick/PadsController.h"
 #include "quick/WaveShapeItem.h"
+#include "quick/SoundMapItem.h"
 #include "quick/Browser.h"
 #include "quick/Export.h"
 #include "quick/Settings.h"
@@ -646,6 +647,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
+        qmlRegisterType<halfstar::SoundMapItem>("Halfstar.Core", 1, 0, "SoundMap");
         qmlRegisterType<halfstar::PluginBrowser>("Halfstar.Core", 1, 0, "PluginBrowser");
         qmlRegisterType<halfstar::BrowserModel>("Halfstar.Core", 1, 0, "BrowserModel");
         qmlRegisterType<halfstar::ExportController>("Halfstar.Core", 1, 0, "ExportController");

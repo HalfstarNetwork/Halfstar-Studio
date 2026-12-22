@@ -4,6 +4,7 @@
 #include "audio/SoundBankFiles.h"
 #include "audio/SoundBankInstrument.h"
 #include "core/App.h"
+#include "core/PluginManager.h"
 #include "core/ProjectStore.h"
 #include "ui/TrackActions.h"
 
@@ -273,6 +274,42 @@ void inProject(const QTemporaryDir& dir) {
     check(t && t->bankPreset == 1 && t->samplePath == path, "the file stays where it is, the preset is kept");
 }
 
+// A plugin that is made of a sound: it is given to it by the engine, and follows the project
+void givenToPlugin(const QTemporaryDir& dir) {
+    if (!PluginManager::instance().hasFeature(QStringLiteral("instrument:Granular"))) return;
+    App& app = App::get();
+    app.newProject(QStringLiteral("halfstar.basic"));
+    const QString silent = dir.filePath(QStringLiteral("silent.wav"));
+    const std::vector<float> nothing(RATE, 0.f);
+    SampleCache::writeWav(silent, nothing.data(), nothing.data(), RATE, RATE);
+    { auto g = app.project().lock(); Project& p = app.project(); p.clear(); p.tracks.clear(); p.clips.clear(); p.patterns.clear(); p.master.effects.clear(); p.loopEnd = TICKS_PER_BAR; }
+    app.notifyChanged(true);
+    app.engine().prepareOffline(RATE);
+    const int id = dropOnTrack(0, QStringLiteral("native:Granular"));
+    const auto level = [&] {
+        app.engine().setPosition(0);
+        app.engine().liveNote(id, 60, 1.f, true);
+        std::vector<float> buffer(960);
+        float m = 0;
+        for (int i = 0; i < 60; ++i) { app.engine().audioCallback(buffer.data(), 480); for (const float v : buffer) if (i > 30) m = std::max(m, std::abs(v)); }
+        app.engine().allLiveNotesOff();
+        for (int i = 0; i < 200; ++i) app.engine().audioCallback(buffer.data(), 480);
+        return m;
+    };
+    const float own = level();
+    dropOnTrack(id, silent);
+    { auto g = app.project().lock(); const Track* t = app.project().track(id); check(own > 0.02f && t && t->samplePath == silent && isNative(t->type), "a sound dropped on a granular track goes into it"); }
+    check(level() < 1e-4f, "the plugin plays the sound it is given");
+    const QString saved = dir.filePath(QStringLiteral("Grains/Grains.hstudio"));
+    QDir(dir.path()).mkpath(QStringLiteral("Grains"));
+    QString error;
+    { auto g = app.project().lock(); ProjectStore::collectSamples(app.project(), dir.filePath(QStringLiteral("Grains"))); }
+    check(app.saveProject(saved, &error) && app.openProject(saved, &error), "save and open a granular track");
+    { auto g = app.project().lock(); const Track* t = app.project().track(id); check(t && t->samplePath.startsWith(dir.filePath(QStringLiteral("Grains"))) && QFile::exists(t->samplePath), "its sound is copied in the project"); }
+    check(level() < 1e-4f, "and given again when the project opens");
+    app.undo();
+}
+
 } // namespace
 
 int runSoundBankSelfTest() {
@@ -281,6 +318,7 @@ int runSoundBankSelfTest() {
     soundFonts(dir);
     sfzFiles(dir);
     inProject(dir);
+    givenToPlugin(dir);
     return failures;
 }
 
