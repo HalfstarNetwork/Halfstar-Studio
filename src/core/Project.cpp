@@ -421,7 +421,7 @@ static QJsonArray floatsToJson(const std::vector<float>& v) {
 }
 static std::vector<float> floatsFromJson(const QJsonValue& val, const std::vector<ParamInfo>& infos) {
     std::vector<float> v = defaultValues(infos);
-    QJsonArray a = val.toArray();
+    const QJsonArray a = val.toArray();
     if (infos.empty()) { for (auto x : a) v.push_back(float(x.toDouble())); return v; }
     for (int i = 0; i < a.size() && i < int(v.size()); ++i) v[size_t(i)] = float(a[i].toDouble());
     return v;
@@ -527,7 +527,7 @@ static constexpr int MAX_TICKS = 1 << 26;       // nearly four days at 120 BPM: 
 static std::vector<Note> notesFromJson(const QJsonArray& a) {
     std::vector<Note> out;
     for (auto nv : a) {
-        QJsonArray x = nv.toArray();
+        const QJsonArray x = nv.toArray();
         Note n;
         // Within reason: a damaged file must not keep the audio thread busy for ever
         n.start = std::clamp(x[0].toInt(), 0, MAX_TICKS); n.length = std::clamp(x[1].toInt(), 1, MAX_TICKS); n.key = std::clamp(x[2].toInt(), 0, 127);
@@ -566,7 +566,7 @@ static QJsonArray pointsToJson(const std::vector<AutoPoint>& points) {
 static std::vector<AutoPoint> pointsFromJson(const QJsonValue& v) {
     std::vector<AutoPoint> points;
     for (auto pv : v.toArray()) {
-        QJsonArray a = pv.toArray();
+        const QJsonArray a = pv.toArray();
         points.push_back({ a.at(0).toInt(), float(a.at(1).toDouble()), std::clamp(float(a.at(2).toDouble(0)), -1.f, 1.f), a.at(3).toInt(0) != 0 });
     }
     return points;
@@ -845,7 +845,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
         loopStart = std::clamp(o["loopStart"].toInt(0), 0, MAX_TICKS);
         loopEnd = std::min(o["loopEnd"].toInt(meter.barTicks()), MAX_TICKS);
         looping = o["looping"].toBool(true);
-        for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray()[0].toInt()), v.toArray()[1].toString() });
+        for (auto v : o["markers"].toArray()) markers.push_back({ std::max(0, v.toArray().at(0).toInt()), v.toArray().at(1).toString() });
         sortMarkers();
         reference = o["reference"].toString().isEmpty() ? QString() : absPath(o["reference"].toString(), baseDir);
         for (auto v : o["tracks"].toArray()) {
