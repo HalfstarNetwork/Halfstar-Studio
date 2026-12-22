@@ -157,6 +157,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Everything is drawn faster: the settings and the list of the fonts of the computer were read again for each text
+- Songs with many loops open faster: their sounds are read and stretched on all the cores
+- On Windows, listening to a template before choosing it closed the application
 - Settings: the button of the guided tour did nothing
 - The program could stay in memory when it ended while the sounds of the Browser were still being listened to
 - A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent

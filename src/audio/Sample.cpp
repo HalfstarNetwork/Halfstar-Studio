@@ -1,10 +1,15 @@
 #include "Sample.h"
 #include "Voice.h"
 
+#include <QSet>
+#include <QDateTime>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <atomic>
+#include <functional>
+#include <thread>
 #include <algorithm>
 #include <cmath>
 
@@ -75,6 +80,11 @@ SamplePtr SampleCache::decodeFile(const QString& path, float targetSr, QString* 
     auto s = std::make_shared<Sample>();
     s->path = path;
     s->sampleRate = targetSr;
+    ma_uint64 length = 0;
+    if (ma_decoder_get_length_in_pcm_frames(&dec, &length) == MA_SUCCESS && length < (ma_uint64(1) << 28)) {
+        s->left.reserve(size_t(length) + 4096);
+        s->right.reserve(size_t(length) + 4096);
+    }
     std::vector<float> buf(4096 * 2);
     for (;;) {
         ma_uint64 got = 0;
@@ -110,6 +120,71 @@ SamplePtr SampleCache::get(const QString& path, QString* error) {
     return s;
 }
 
+SamplePtr SampleCache::shown(const QString& path) {
+    if (path.isEmpty()) return nullptr;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    {
+        std::lock_guard g(m_mutex);
+        if (const auto it = m_cache.constFind(path); it != m_cache.constEnd()) return it.value();
+        if (const auto it = m_unreadable.constFind(path); it != m_unreadable.constEnd() && now - it.value() < 3000) return nullptr;
+    }
+    const SamplePtr s = get(path);
+    std::lock_guard g(m_mutex);
+    if (s) m_unreadable.remove(path); else m_unreadable.insert(path, now);
+    return s;
+}
+
+static QString stretchKey(const QString& name, double ratio, float semitones) {
+    return QStringLiteral("%1|%2|%3").arg(name).arg(ratio, 0, 'f', 5).arg(semitones, 0, 'f', 3);
+}
+static QString warpKey(const QString& name, const std::vector<SampleCache::Place>& by, float semitones) {
+    const QByteArray bytes(reinterpret_cast<const char*>(by.data()), qsizetype(by.size() * sizeof(SampleCache::Place)));
+    return QStringLiteral("%1|w%2|%3").arg(name, QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex())).arg(semitones, 0, 'f', 3);
+}
+
+// Runs the jobs on the cores, this thread included. The computer stays usable: one core is left
+static void together(const std::vector<std::function<void()>>& jobs) {
+    std::atomic<size_t> next { 0 };
+    const auto work = [&] { for (size_t i; (i = next++) < jobs.size();) jobs[i](); };
+    std::vector<std::thread> others;
+    const size_t cores = std::clamp<size_t>(std::thread::hardware_concurrency(), 2, 9) - 1;
+    for (size_t i = 1; i < std::min(jobs.size(), std::max<size_t>(cores, 2)); ++i) others.emplace_back(work);
+    work();
+    for (auto& t : others) t.join();
+}
+
+void SampleCache::prepare(const std::vector<Request>& wanted) {
+    // The files first, then what is made from them. Each one once, whatever the number of clips that play it
+    std::vector<std::function<void()>> jobs;
+    QSet<QString> seen;
+    {
+        std::lock_guard g(m_mutex);
+        for (const Request& r : wanted) {
+            if (r.path.isEmpty() || m_cache.contains(r.path) || seen.contains(r.path)) continue;
+            seen.insert(r.path);
+            jobs.push_back([this, path = r.path] { get(path); });
+        }
+    }
+    if (jobs.size() > 1) together(jobs);
+    jobs.clear();
+    seen.clear();
+    for (const Request& r : wanted) {
+        const bool warp = r.by && !r.by->empty();
+        if (!warp && std::abs(r.ratio - 1.0) < 1e-4 && std::abs(r.semitones) < 1e-3) continue;
+        QString name;
+        if (!source(r.path, r.voice, name)) continue;
+        const QString key = warp ? warpKey(name, *r.by, r.semitones) : stretchKey(name, r.ratio, r.semitones);
+        if (seen.contains(key)) continue;
+        {
+            std::lock_guard g(m_mutex);
+            if (m_stretchCache.contains(key)) continue;
+        }
+        seen.insert(key);
+        jobs.push_back([this, r, warp] { if (warp) warped(r.path, *r.by, r.semitones, r.voice); else stretched(r.path, r.ratio, r.semitones, r.voice); });
+    }
+    if (jobs.size() > 1) together(jobs);
+}
+
 SamplePtr SampleCache::source(const QString& path, const VoiceNotes* notes, QString& key) {
     key = path;
     if (!notes || std::none_of(notes->begin(), notes->end(), [](const VoiceNote& n) { return n.moved(); })) return get(path);
@@ -134,7 +209,7 @@ SamplePtr SampleCache::stretched(const QString& path, double ratio, float semito
     SamplePtr src = source(path, voice, name);
     if (!src) return nullptr;
     if (std::abs(ratio - 1.0) < 1e-4 && std::abs(semitones) < 1e-3) return src;
-    const QString key = QStringLiteral("%1|%2|%3").arg(name).arg(ratio, 0, 'f', 5).arg(semitones, 0, 'f', 3);
+    const QString key = stretchKey(name, ratio, semitones);
     {
         std::lock_guard g(m_mutex);
         auto it = m_stretchCache.find(key);
@@ -182,8 +257,7 @@ SamplePtr SampleCache::warped(const QString& path, const std::vector<Place>& by,
     QString name;
     SamplePtr src = source(path, voice, name);
     if (!src || by.size() < 2) return src;
-    const QByteArray bytes(reinterpret_cast<const char*>(by.data()), qsizetype(by.size() * sizeof(Place)));
-    const QString key = QStringLiteral("%1|w%2|%3").arg(name, QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex())).arg(semitones, 0, 'f', 3);
+    const QString key = warpKey(name, by, semitones);
     {
         std::lock_guard g(m_mutex);
         const auto it = m_stretchCache.find(key);

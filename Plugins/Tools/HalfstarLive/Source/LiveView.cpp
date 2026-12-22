@@ -209,7 +209,7 @@ void LiveView::drawCell(QPainter& p, const QRectF& r, int row, int column) {
     ClipPainter painter(p, style, scale, [&](double tick) { return r.left() + tick * scale; });
     const QString name = !c.name.isEmpty() ? c.name : c.type == ClipType::Audio ? QFileInfo(c.audioPath).completeBaseName() : tr->name;
     painter.frame(r, colors, QStringLiteral("    ") + name, false, 0);
-    if (pat) painter.notes(r, colors, shown, *pat);
+    if (pat) painter.notes(r, colors, shown, *pat, r);
     else if (const SamplePtr s = SampleCache::instance().get(c.audioPath)) {
         const double bpm = c.tempoSync && c.sourceBpm > 1 ? c.sourceBpm : pr.bpm;
         painter.audio(r, colors, shown, s->peaks, s->seconds() * bpm / 60 * PPQ, visibleRect());

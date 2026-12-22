@@ -125,6 +125,8 @@ private:
     void drawPointValue(QPainter& p, const Clip& c, size_t point) const;
     QRectF clipRect(const Clip& c) const;
     int sourceLengthTicks(const Clip& c) const;
+    // Of the song being drawn: looking for each one again would take longer than drawing it
+    QHash<int, std::pair<const Pattern*, int>> m_patterns;      // and how many clips play it
     void drawClip(QPainter& p, const ArrangementStyle& style, const Clip& c, bool selected, const QRect& vis);
     QRectF toggleRect(const Row& row, int which, double x) const { return QRectF(x + HEADER_W - 49 + which * 21, row.y + (row.h >= FADER_MIN_H ? 7.0 : (row.h - 18) / 2.0), 19, 17); } // 0 = mute, 1 = solo, -1 = record
     bool onToggle(const Row& row, const QPointF& pt) const;
