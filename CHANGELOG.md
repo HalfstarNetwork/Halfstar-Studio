@@ -110,6 +110,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Duplicating a project that lies among other files copied all of them
 - Restoring a version asks what to do with unsaved changes
 - Settings: no scroll bar over the list of pages
+- Uninstalling left the program on the disk; it now removes all of it, and never the other files of the folder that was chosen
+- Installer: a folder that holds other files gets a folder of its own for Halfstar Studio
+- Launcher: closing it while an update is installed no longer opens the application
 - Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard

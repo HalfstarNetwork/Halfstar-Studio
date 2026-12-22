@@ -302,7 +302,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 
 ## Next
 
-- [ ] Installer and launcher: uninstalling completely, never more than what was installed
+- [x] Installer and launcher: uninstalling completely, never more than what was installed
 - [ ] Online: two requests at the same time, a full disk
 - [ ] The sound card that is unplugged
 - [ ] The thread sanitizer
