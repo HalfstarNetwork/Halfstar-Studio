@@ -64,8 +64,13 @@ struct Event {
 
 struct Voice { std::vector<Event> events; int stems = 0; };     // stems: 1 up, -1 down, 0 as each chord likes
 struct Bar { std::array<Voice, 2> voices; int dynamic = 0; };   // dynamic: 0 none, 1 ppp ... 8 fff, written under the bar
-struct Staff { Clef clef = Clef::Treble; std::vector<Bar> bars; };
-struct Part { int track = 0; QString name; std::vector<Staff> staves; };
+// Notes in one breath: from the first of them to the last, by the ticks where they begin
+struct Slur { int from = 0, to = 0; Source first, last; };
+struct Swell { int from = 0, to = 0; bool louder = true; };     // a hairpin
+struct Staff { Clef clef = Clef::Treble; std::vector<Bar> bars; std::vector<Slur> slurs {}; std::vector<Swell> swells {}; };
+// written: semitones between what is heard and what is written, for a clarinet or a saxophone.
+// fifths: the key signature on its staves
+struct Part { int track = 0; QString name; std::vector<Staff> staves; int written = 0; int fifths = 0; };
 
 struct Label { int tick; QString text; };
 // What is sung on a note. until: where the last note on the same syllable begins
@@ -74,7 +79,7 @@ struct Word { int tick = 0; QString text; bool goesOn = false; int until = 0; };
 struct Score {
     int start = 0;          // tick of the project where it begins
     int bars = 0;
-    int fifths = 0;         // key signature: sharps when positive, flats when negative
+    int fifths = 0;         // key signature of the song: sharps when positive, flats when negative
     double bpm = 120;
     TimeSignature meter;
     int barTicks() const { return meter.barTicks(); }
@@ -89,10 +94,17 @@ struct Score {
 Score read(const Project& p, const std::vector<int>& tracks, int start, int bars, const Options& options);
 
 int keySignature(int root, ScaleType scale);
+// Instruments that do not play the note they read
+struct Reader { const char* name; int written; };
+const std::vector<Reader>& readers();       // the first one reads what is heard
 // Values that add up to a length, as a musician would count them from this place in the bar.
 // triplet(beat): this beat of the bar is counted in three. fullBar: a rest that fills its bar
 struct Piece { int tick; Value value; int fullBar = 0; };
 std::vector<Piece> split(int from, int to, bool rest, const std::vector<bool>& tripletBeats, const TimeSignature& meter = {});
+
+// Notes with a slur last until the next one begins, and a hair more: an instrument that glides or
+// plays legato hears that they are tied
+void breathe(std::vector<Note>& notes);
 
 // Name of a sound in a key. diatonic: 7 per octave, 35 is middle C; alter: -2..2 semitones
 struct Spelling { int diatonic, alter; };

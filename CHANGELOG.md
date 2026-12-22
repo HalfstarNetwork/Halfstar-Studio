@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Organ: nine drawbars, wheels that never stop, percussion, key click and chorus; two chains with the Rotary
+- Keys: electric pianos with tines, reeds or strings, that bark when they are hit hard
+- Score: slurs that are heard, crescendos and diminuendos with their hairpins, and parts written for a clarinet, a saxophone, a horn…
+- MusicXML: slurs, dynamics and hairpins, in and out; the scores of transposing instruments are heard at the right pitch
 - An effect with a key and a scale takes those of the song when it is added, whoever made it
 - The editor of VST instruments is shown in the Instrument window. It is as large as the window allows, with its own proportions, and nothing else is on the page. *Automate* gives a lane to the last knob that was turned. *Own window* takes it out, and it comes back when that window is closed (*Settings › Editing* to always have a window of its own, as before)
 - FLP projects, a plugin to turn on in *Tools › Plugins*: opens FL Studio projects (notes, steps, patterns, playlist, samples, tempo, mixer levels) and exports songs as .flp
@@ -145,6 +149,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- A plugin whose other outputs have tracks of their own is no longer frozen: these tracks would be silent
+- The song goes on playing while a track, an effect or a sound is added, moved, removed or undone: it stopped until everything was loaded
 - Mixer: a send that was just added or removed is shown at once
 - Sequencer: *Clear the section* only clears the bars on the screen; it emptied the whole pattern, and only the first clip of the section
 - Sequencer: steps are no longer skipped when they are painted with a quick mouse

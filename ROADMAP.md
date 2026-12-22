@@ -77,6 +77,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The tracks are shared between the cores of the processor, the sound stays the same
 - [x] The sound does not wait for edits, saving and drawing, measured on 80 tracks and 150 000 notes
+- [x] The song goes on while something is loaded
 
 ## Later
 
@@ -187,7 +188,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Score: staves on paper, written with the mouse, the letters or a MIDI keyboard
 - [x] PDF and MusicXML, both ways
 - [x] Articulations, chords, sections, slides; names of the notes to learn to read
-- [ ] Slurs (words under the notes: another branch)
+- [x] Slurs: chapter 15
 - [x] Time signatures (`feat/modulation`)
 
 ## Chapter 9 — Rooms
@@ -224,11 +225,21 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Drum Bus: weight, bite and glue for all of the drums, with a low note tuned to the kick
 - [x] Rider: a hand on the fader of a voice, that keeps it above the music
 
-## Chapter 15 — Music that breathes (taken by `feat/mixing-tools`)
+## Chapter 15 — Music that breathes
 
-- [ ] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
-- [ ] Music that swells and fades, written with its hairpins
-- [ ] Parts for a clarinet, a saxophone or a horn, written in their own key
+- [x] Slurs in the Score, that are heard: notes tied into one breath; in MusicXML both ways
+- [x] Music that swells and fades, written with its hairpins
+- [x] Parts for a clarinet, a saxophone or a horn, written in their own key
+
+## Chapter 16 — Keyboards of the stage
+
+- [x] Organ: drawbars, wheels, percussion, key click; made for the Rotary
+- [x] Keys: electric pianos with tines, reeds and strings, heard by their pickups
+
+## Chapter 17 — Better, or only louder? (taken by `feat/mixing-tools`)
+
+- [ ] An effect at the same loudness as without it: a button on each effect, so that what is louder does not win
+- [ ] The whole chain of a track against the bare sound, at the same loudness
 
 ## Later
 

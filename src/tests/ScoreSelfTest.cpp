@@ -12,9 +12,12 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QImage>
+#include <QPainter>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <cstdio>
 #include <set>
@@ -249,6 +252,84 @@ int runScoreSelfTest() {
         { auto g = a.project().lock(); copy.fromJson(a.project().toJson()); }
         check(copy.patterns.size() == 1 && copy.patterns[0].notes[0].marks == n[0].marks && !copy.patterns[0].notes[0].mute && copy.patterns[0].notes[3].marks == Note::Tenuto, "and saved with the project");
     }
+    // In one breath, and louder and louder
+    {
+        std::vector<Note> n;
+        const int melody[] = { 67, 69, 71, 72, 74, 76, 77, 79, 77, 76, 74, 72, 71, 69, 67, 65 };
+        for (int i = 0; i < 16; ++i) { Note x; x.start = i * 96; x.length = 90; x.key = melody[i]; x.velocity = i < 8 ? 0.35f + 0.06f * float(i) : 0.8f; n.push_back(x); }
+        for (int i = 0; i < 6; ++i) if (i != 3) n[size_t(i)].marks = Note::Slur;        // four notes, then three
+        for (int i = 8; i < 15; ++i) n[size_t(i)].marks = Note::Slur;                   // over the bar line
+        breathe(n);
+        check(n[0].length == 99 && n[3].length == 90 && n[4].length == 99, "a note with a slur lasts until the next one");
+        const auto [track, clip] = fresh(n, 4);
+        Score s;
+        { auto g = a.project().lock(); s = read(a.project(), { track }, 0, 4, {}); }
+        const Staff& staff = s.parts[0].staves[0];
+        const auto is = [&](size_t i, int from, int to) { return staff.slurs.size() > i && staff.slurs[i].from == from && staff.slurs[i].to == to; };
+        check(staff.slurs.size() == 3 && is(0, 0, 288) && is(1, 384, 576) && is(2, 768, 1440), "three slurs, from their first note to their last");
+        check(staff.swells.size() == 1 && staff.swells[0].from == 0 && staff.swells[0].to == 768 && staff.swells[0].louder && !staff.bars[1].dynamic && staff.bars[2].dynamic == 6, "a hairpin from p to f, and no letters on the way");
+        bool even = true;
+        for (const Event& e : staff.bars[0].voices[0].events) even &= e.value == Value { 4, 0, false } && !e.heads.front().tieOut;
+        check(even, "and still quarter notes");
+        Engraver e;
+        e.lay(s, {});
+        check(e.pages() == 1, "on paper");
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("breath.musicxml"));
+        QString error;
+        double bpm = 0;
+        std::vector<NoteTrack> back;
+        check(writeXml(file, s, {}, {}, &error) && readXml(file, back, &bpm, &error) && back.size() == 1 && back[0].notes.size() == 16, "written and read again as MusicXML");
+        bool same = back.size() == 1 && back[0].notes.size() == 16;
+        for (size_t i = 0; same && i < 16; ++i) same &= (back[0].notes[i].marks & Note::Slur) == (n[i].marks & Note::Slur);
+        check(same, "with the same slurs");
+        // A file from elsewhere: letters and a hairpin, notes that do not say how loud they are
+        QFile f(file);
+        f.open(QIODevice::ReadOnly);
+        QString text = QString::fromUtf8(f.readAll());
+        f.close();
+        check(text.contains(QLatin1String("<wedge type=\"crescendo\"/>")) && text.contains(QLatin1String("<p/>")) && text.contains(QLatin1String("<f/>")), "hairpins and letters are in the file");
+        text.remove(QRegularExpression(QStringLiteral(" dynamics=\"[0-9.]+\"")));
+        f.open(QIODevice::WriteOnly);
+        f.write(text.toUtf8());
+        f.close();
+        back.clear();
+        bool swells = readXml(file, back, &bpm, &error) && back.size() == 1 && back[0].notes.size() == 16;
+        for (size_t i = 1; swells && i < 8; ++i) swells &= back[0].notes[i].velocity > back[0].notes[i - 1].velocity + 0.02f;
+        check(swells && std::abs(back[0].notes[0].velocity - 0.35f) < 0.01f && std::abs(back[0].notes[12].velocity - 0.8f) < 0.01f, "letters and hairpins are heard, from p to f");
+    }
+    // The part of a tenor saxophone in B flat: read a ninth higher than it sounds
+    {
+        const auto [track, clip] = fresh({ note(0, 96, 58), note(96, 96, 60), note(192, 96, 62), note(288, 96, 63) }, 1);     // B flat C D E flat
+        { auto g = a.project().lock(); a.project().scaleRoot = 10; a.project().scale = ScaleType::Major; a.project().track(track)->written = 14; }
+        Score s;
+        Options o;
+        o.chords = true;
+        { auto g = a.project().lock(); s = read(a.project(), { track }, 0, 1, o); }
+        const Part& part = s.parts[0];
+        const auto& events = part.staves[0].bars[0].voices[0].events;
+        check(part.fifths == 0 && part.staves[0].clef == Clef::Treble && events.size() == 4 && events[0].heads[0].line == 5 && events[3].heads[0].line == 8 && events[3].heads[0].key == 63 && events[0].heads[0].accidental == Accidental::None,
+              "B flat major for a tenor saxophone: C major, a ninth higher");
+        Engraver e;
+        e.lay(s, {}, Engraver::Names::Letters);
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("tenor.musicxml"));
+        QString error;
+        double bpm = 0;
+        std::vector<NoteTrack> back;
+        bool ok = writeXml(file, s, {}, {}, &error);
+        { QFile f(file); f.open(QIODevice::ReadOnly); const QByteArray text = f.readAll(); ok &= text.contains("<chromatic>-2</chromatic>") && text.contains("<diatonic>-1</diatonic>") && text.contains("<octave-change>-1</octave-change>") && text.contains("<fifths>0</fifths>"); }
+        check(ok && readXml(file, back, &bpm, &error) && back.size() == 1 && back[0].written == 14 && back[0].notes.size() == 4 && back[0].notes[0].key == 58 && back[0].notes[3].key == 63, "in MusicXML too, and heard at its place again");
+        Project copy;
+        { auto g = a.project().lock(); copy.fromJson(a.project().toJson()); }
+        check(copy.track(track) && copy.track(track)->written == 14, "saved with the project");
+        for (const Reader& r : readers()) {     // every one of them, there and back
+            { auto g = a.project().lock(); a.project().track(track)->written = r.written; s = read(a.project(), { track }, 0, 1, {}); }
+            back.clear();
+            ok &= writeXml(file, s, {}, {}, &error) && readXml(file, back, &bpm, &error) && back.size() == 1 && back[0].written == r.written && back[0].notes.size() == 4 && back[0].notes[0].key == 58 && back[0].notes[3].key == 63;
+        }
+        check(ok, "every instrument, there and back");
+    }
     // The editor
     {
         const auto [track, clip] = fresh({}, 4);
@@ -316,6 +397,16 @@ int runScoreSelfTest() {
         view.setSize(QSizeF(1200, 799));
         check(view.contentSize().height() > 800, "sheets are longer than the window");
 
+        // Written for a clarinet: a click on the E line is heard as a D
+        a.selectTrack(track);
+        view.setWritten(2);
+        {
+            const auto was = notes();
+            view.setAccidental(0);
+            click(place(576, 0));
+            check(notes().size() == was.size() + 1 && notes().back().key == 62, "for a clarinet, the line of the E is a D");
+            view.setWritten(0);
+        }
         // The keyboard
         key(Qt::Key_A, Qt::ControlModifier);
         key(Qt::Key_Delete);
@@ -336,6 +427,20 @@ int runScoreSelfTest() {
         key(Qt::Key_Escape);
         emit a.notePlayed(track, 61, 0.5f);
         check(!view.keyboard() && notes().size() == 3, "and only while writing with the keyboard");
+        // A slur over the notes that are selected, and off again; then louder and louder
+        key(Qt::Key_A, Qt::ControlModifier);
+        {
+            const auto was = notes();
+            key(Qt::Key_S);
+            const auto now = notes();
+            check(now[0].marks == Note::Slur && now[1].marks == Note::Slur && now[2].marks == 0 && now[0].length == 99 && view.marks() == Note::Slur, "S: in one breath, the last note ends it");
+            key(Qt::Key_S);
+            check(notes()[0].marks == 0 && notes()[1].marks == 0 && notes()[0].length == 96, "S again: each on its own");
+            view.swell(1);
+            check(notes()[0].velocity < notes()[1].velocity && notes()[1].velocity < notes()[2].velocity && notes()[2].velocity > notes()[0].velocity + 0.25f, "louder and louder");
+            while (notes() != was) { const auto before2 = notes(); a.undo(); if (notes() == before2) break; }
+            check(notes() == was, "and back");
+        }
         // Copies go to the next beats, and only as far as there is room
         key(Qt::Key_A, Qt::ControlModifier);
         key(Qt::Key_D, Qt::ControlModifier);

@@ -42,7 +42,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     // What is only shown, and the mix: it is applied after the recording. The mix of the tracks that
     // drive a sidechain counts
     const bool root = seen.size() == 1;
-    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded", "input" };
+    QStringList leftOut { "name", "color", "automation", "frozen", "frozenKey", "sends", "group", "folded", "input", "written" };
     if (root) leftOut << "volume" << "pan" << "muted" << "solo" << "output";
     for (const QString& k : leftOut) own.remove(k);
     // The settings an effect is compared with are not heard; the sound given to it is
@@ -157,6 +157,10 @@ bool track(int id, const std::function<bool(double)>& progress, QString* error) 
         if (!t || id == MASTER_ID || t->kind == TrackKind::Bus || !t->frozen.isEmpty()) return false;
         if (!outputs::of(a.project(), id).empty()) {
             if (error) *error = QStringLiteral("some of its sounds go to tracks of their own, which would be silent.");
+            return false;
+        }
+        if (std::any_of(a.project().tracks.begin(), a.project().tracks.end(), [id](const Track& o) { return o.outputOf == id; })) {
+            if (error) *error = QStringLiteral("Its other outputs play on tracks of their own.");      // they would be silent
             return false;
         }
         name = t->name;

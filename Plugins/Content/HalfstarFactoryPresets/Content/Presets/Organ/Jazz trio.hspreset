@@ -1,0 +1,26 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Organ",
+    "name": "Jazz trio",
+    "values": {
+        "16'": 8,
+        "5 1/3'": 8,
+        "8'": 8,
+        "4'": 0,
+        "2 2/3'": 0,
+        "2'": 0,
+        "1 3/5'": 0,
+        "1 1/3'": 0,
+        "1'": 0,
+        "Percussion": 2,
+        "Loudness": 0.6,
+        "Fall": 0.3,
+        "Key click": 0.5,
+        "Leakage": 0.2,
+        "Vibrato": 2,
+        "Depth": 0.5,
+        "Drive": 0.15,
+        "Tone": 9000,
+        "Volume": 0.7
+    }
+}
