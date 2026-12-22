@@ -10,7 +10,7 @@ import hashlib, io, json, pathlib, re, sys, urllib.request, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "registry"
 SITE = "https://halfstarnetwork.github.io/Halfstar-Studio/registry/"
-PROGRAMS = {".exe", ".dll", ".vst3", ".so", ".dylib", ".bat", ".cmd", ".ps1", ".msi", ".sh", ".com", ".scr", ".js", ".vbs", ".lnk"}
+PROGRAMS = {".exe", ".dll", ".vst3", ".so", ".dylib", ".bat", ".cmd", ".ps1", ".msi", ".sh", ".com", ".scr", ".js", ".vbs", ".lnk", ".qml", ".mjs"}
 KINDS = {"pack", "plugin", "vst"}
 REQUIRED = ["id", "name", "author", "description", "kind"]
 
