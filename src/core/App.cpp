@@ -1,4 +1,5 @@
 #include "App.h"
+#include "core/SaveFile.h"
 #include "ProjectDoc.h"
 #include "Section.h"
 #include "Extensions.h"
@@ -12,7 +13,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
-#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -431,12 +431,10 @@ void App::autosaveTick() {
     const QString target = m_path.isEmpty() ? ProjectStore::untitledAutosavePath() : ProjectStore::autosavePath(m_path);
     m_engine->storePluginStates();
     // Save relative to the real project folder so collected samples resolve
-    QSaveFile f(target);   // a crash while writing leaves the previous autosave untouched
-    if (f.open(QIODevice::WriteOnly)) {
-        const QString base = m_path.isEmpty() ? QString() : QFileInfo(m_path).absolutePath();
-        f.write(QJsonDocument(m_project.toJson(base)).toJson(QJsonDocument::Compact));
-        if (f.commit()) emit statusMessage(QStringLiteral("Autosaved"));
-    }
+    const QString base = m_path.isEmpty() ? QString() : QFileInfo(m_path).absolutePath();
+    QString error;
+    const bool ok = saveFile(target, QJsonDocument(m_project.toJson(base)).toJson(QJsonDocument::Compact), &error);
+    emit statusMessage(ok ? QStringLiteral("Autosaved") : QStringLiteral("The project could not be autosaved: %1").arg(error));
 }
 
 } // namespace halfstar

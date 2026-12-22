@@ -1,9 +1,9 @@
 #include "Als.h"
+#include "core/SaveFile.h"
 
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QXmlStreamWriter>
 #include <algorithm>
 #include <cmath>
@@ -465,8 +465,7 @@ bool write(const QString& path, const exchange::Song& song, QStringList* notes, 
     QByteArray whole = w.out;
     whole.replace('<' + place.toLatin1() + "/>", tracks.out);
     const QByteArray bytes = pack(whole);
-    QSaveFile f(path);
-    if (bytes.isEmpty() || !f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) { if (error) *error = f.errorString(); return false; }
+    if (bytes.isEmpty() || !saveFile(path, bytes, error)) return false;
     if (notes) {
         *notes << QStringLiteral("Tracks with an instrument are there twice: a recording, which is what you hear, and their notes on a track that is turned off. To go on with an instrument of Live, turn that track on and put the instrument on it.");
         *notes << QStringLiteral("The recordings have the effects and the fader of each track in them, not those of buses and of the master.");

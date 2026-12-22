@@ -336,7 +336,7 @@ bool SampleCache::writeWav(const QString& path, const float* L, const float* R, 
     h.append("fmt "); put32(h, 16); put16(h, isFloat ? 3 : 1); put16(h, 2); put32(h, uint32_t(sampleRate));
     put32(h, uint32_t(sampleRate) * 2u * uint32_t(bytes)); put16(h, uint16_t(2 * bytes)); put16(h, uint16_t(bits));
     h.append("data"); put32(h, dataSize);
-    f.write(h);
+    bool whole = f.write(h) == h.size();
 
     QByteArray chunk;
     chunk.reserve(65536);
@@ -355,10 +355,10 @@ bool SampleCache::writeWav(const QString& path, const float* L, const float* R, 
                 chunk.append(char(s & 0xff)); chunk.append(char((s >> 8) & 0xff)); chunk.append(char((s >> 16) & 0xff));
             }
         }
-        if (chunk.size() > 60000) { f.write(chunk); chunk.clear(); }
+        if (chunk.size() > 60000) { whole &= f.write(chunk) == chunk.size(); chunk.clear(); }
     }
-    f.write(chunk);
-    if (f.flush() && f.error() == QFileDevice::NoError) return true;
+    whole &= f.write(chunk) == chunk.size();
+    if (f.flush() && whole && f.error() == QFileDevice::NoError) return true;
     if (error) *error = f.errorString();        // the disk is full, or was unplugged
     f.close();
     f.remove();

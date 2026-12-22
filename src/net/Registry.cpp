@@ -1,4 +1,5 @@
 #include "Registry.h"
+#include "core/SaveFile.h"
 #include "Archive.h"
 #include "core/PluginManager.h"
 
@@ -11,7 +12,6 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -98,8 +98,7 @@ void Registry::refresh() {
             if (error.isEmpty()) {
                 m_entries = list;
                 QDir().mkpath(QFileInfo(cachePath()).absolutePath());
-                QSaveFile f(cachePath());
-                if (f.open(QIODevice::WriteOnly)) { f.write(body); f.commit(); }
+                saveFile(cachePath(), body);
             }
         }
         m_error = error;

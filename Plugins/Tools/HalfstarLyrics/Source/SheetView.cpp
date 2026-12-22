@@ -1,11 +1,11 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "SheetView.h"
+#include "core/SaveFile.h"
 #include "core/App.h"
 
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPainter>
-#include <QSaveFile>
 #include <QSettings>
 #include <cmath>
 
@@ -96,10 +96,7 @@ void SheetView::save(const QString& format) {
     if (QFileInfo(path).suffix().isEmpty()) path += QLatin1Char('.') + format;
     bool ok;
     if (pdf) ok = m_pages.writePdf(path, m_sheet.title);
-    else {
-        QSaveFile f(path);
-        ok = f.open(QIODevice::WriteOnly) && f.write(toChordPro(m_sheet).toUtf8()) >= 0 && f.commit();
-    }
+    else ok = saveFile(path, toChordPro(m_sheet).toUtf8());
     if (ok) emit App::get().statusMessage(QStringLiteral("Sheet saved"));
     else QMessageBox::warning(nullptr, title, QStringLiteral("The file could not be written."));
 }

@@ -64,6 +64,18 @@ public:
     void setPosition(double ticks);
     void setMetronome(bool on) { m_metronome = on; }
     bool metronome() const { return m_metronome; }
+    // What the metronome sounds like, and when it does (settings metronome/...). Never exported
+    struct Click {
+        enum Sound { Beep, Wood, Tick, SoundCount };
+        int sound = Beep;
+        float volume = 0.5f;        // 0..1
+        bool halves = false;        // softer clicks between the beats
+        bool onlyRecording = false;
+        int countIn = 1;            // bars before a recording, 0: none
+    };
+    void setClick(const Click& c);
+    Click click() const;
+    void setClickFromSettings();
 
     // Recording onto audio tracks, several at once: each from its own input (Track::input).
     // Without a track, one is made for the recording
@@ -379,6 +391,10 @@ private:
     double m_cutAt = -1;                   // loop end while collecting the last events before a wrap
     bool m_metronome = false;
     double m_metroPhase = 0, m_metroEnv = 0, m_metroFreq = 1000;
+    Click m_click;                         // the project is locked
+    dsp::Rng m_clickNoise;
+    float m_clickBefore = 0;
+    float clickSample();
 
     std::map<int, std::unique_ptr<InstrumentRT>> m_instruments; // track id -> runtime
     std::map<int, std::unique_ptr<EffectRT>> m_effects;
