@@ -320,6 +320,90 @@ int runEngineSelfTest() {
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
     }
+    // The tempo changes on the way
+    {
+        const TempoMap map(120, { { 384, 60, false }, { 768, 90, true }, { 1536, 180, false } });
+        bool back = true, grows = true;
+        for (double t = -100; t < 2500; t += 7.3) { back &= std::abs(map.tickAt(map.secondsAt(t)) - t) < 1e-6; grows &= map.secondsAt(t + 7.3) > map.secondsAt(t); }
+        b.check(back && grows, "ticks to seconds, and back");
+        b.check(std::abs(map.secondsAt(384) - 2) < 1e-9 && std::abs(map.secondsAt(768) - 6) < 1e-9 && map.bpmAt(1152) == 135 && map.bpmAt(1600) == 180, "tempo by tempo");
+        double sum = 0;
+        for (int i = 0; i < 76800; ++i) sum += 0.01 * 60 / (PPQ * map.bpmAt(768 + (i + 0.5) * 0.01));
+        b.check(std::abs(map.secondsBetween(768, 1536) - sum) < 1e-6, "a glide lasts as long as it should");
+
+        Project& p = b.fresh();
+        p.looping = false;
+        p.tempos = { { 384, 60, false }, { 768, 90, true }, { 1536, 180, false } };
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hat")).id;
+        p.track(track)->volume = Bench::unity();
+        p.track(track)->samplePath = b.sound(QStringLiteral("tempo hit.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const int clip = p.addNoteClip(track, 0, 6 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        for (int i = 0; i < 16; ++i) { Note n; n.start = i * TICKS_PER_STEP; n.length = 12; n.velocity = 1.f; p.pattern(p.clip(clip)->patternId)->notes.push_back(n); }
+        const auto hits = peaks(b.play(int(map.secondsAt(6 * 384) * RATE)), 0.2f);
+        double off = 0;
+        for (size_t i = 0; i < hits.size(); ++i) off = std::max(off, std::abs(hits[i] - 50 - map.secondsAt(double(i) * TICKS_PER_STEP) * RATE));
+        b.check(hits.size() == 96 && off <= 2, "every note, once, at its time");
+        p.looping = true;
+        p.loopStart = 192;
+        p.loopEnd = 960;
+        b.start();
+        b.app.engine().setPosition(192);
+        const auto round = peaks(b.listen(int(map.secondsBetween(192, 960) * RATE) * 3), 0.2f);
+        b.app.engine().stop();
+        b.check(round.size() >= 95 && round.size() <= 97 && std::abs(round[32] - round[0] - map.secondsBetween(192, 960) * RATE) < 3, "the loop section goes round at its tempos");
+
+        // A voice is not touched; a loop follows
+        Project& q = b.fresh();
+        q.looping = false;
+        const auto wave = [](int i) { return 0.4f * float(std::sin(i * 0.03)) * (i < 480000 ? 1.f : 0.f); };
+        b.audioTrack(q, QStringLiteral("Voice"), b.sound(QStringLiteral("voice.wav"), 480000, wave), 8);
+        const Stereo plain = b.play(400000);
+        q.tempos = { { 384, 90, true }, { 1152, 70, false } };
+        q.clips.back().length = 10 * TICKS_PER_BAR;
+        const Stereo changed = b.play(400000);
+        float differs = 0;
+        for (size_t i = 0; i < 380000; ++i) differs = std::max(differs, std::abs(plain[i] - changed[i]));
+        b.check(differs < 1e-4f && level(changed, 1000, 200000) > 0.3f, "a voice is the same whatever the tempo");
+        {
+            // Cut in two, it does not jump
+            auto g = q.lock();
+            clips::split(q, q.clips.back().id, 700);
+        }
+        const Stereo cut = b.play(400000);
+        const size_t seam = size_t(q.tempoMap().secondsAt(700) * RATE);
+        differs = 0;
+        for (size_t i = seam + 400; i < 380000; ++i) differs = std::max(differs, std::abs(plain[i] - cut[i]));
+        b.check(differs < 1e-3f, "cut in two after a change of tempo, it goes on");
+
+        Project& r = b.fresh();
+        r.looping = false;
+        r.tempos = { { 384, 100, true }, { 1152, 160, false } };
+        // Noise bursts on each beat of a loop at 120
+        const QString beats = b.sound(QStringLiteral("beats.wav"), 16 * 24000, [](int i) { const int k = i % 24000; return k < 300 ? 0.6f * float((i * 7919 % 101) - 50) / 50.f : 0.f; });
+        b.audioTrack(r, QStringLiteral("Loop"), beats, 4);
+        r.clips.back().tempoSync = true;
+        r.clips.back().sourceBpm = 120;
+        const Stereo loop = b.play(int(r.tempoMap().secondsAt(1536) * RATE));
+        int onTime = 0;
+        for (int k = 1; k < 16; ++k) {
+            const size_t at = size_t(r.tempoMap().secondsAt(k * PPQ) * RATE);
+            onTime += level(loop, at > 1200 ? at - 1200 : 0, at + 1500) > 0.1f && level(loop, at + 6000, at + 9000) < 0.05f;
+        }
+        fprintf(stderr, "     %d beats of 15 on time\n", onTime);
+        b.check(onTime == 15, "a loop follows the tempo, even while it glides");
+
+        // Edits of the song keep the tempos where they belong
+        Project s;
+        s.clear();
+        s.addNoteClip(s.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Tune")).id, 0, 8 * 384);
+        s.tempos = { { 2 * 384, 90, false }, { 4 * 384, 150, false } };
+        arranging::duplicateTime(s, 384, 3 * 384);
+        b.check(s.tempoAt(3 * 384) == 120 && s.tempoAt(4 * 384) == 90 && s.tempoAt(5 * 384) == 90 && s.tempoAt(6 * 384) == 150, "duplicated bars bring their tempo");
+        arranging::removeTime(s, 3 * 384, 5 * 384);
+        b.check(s.tempoAt(2 * 384) == 90 && s.tempoAt(3 * 384) == 90 && s.tempoAt(4 * 384) == 150, "deleted bars leave the others as they were");
+        Project saved;
+        b.check(saved.fromJson(s.toJson()) && saved.tempos == s.tempos, "changes of tempo are saved");
+    }
     // The metronome counts the bars of the song
     {
         const auto clicks = [&](TimeSignature meter) {

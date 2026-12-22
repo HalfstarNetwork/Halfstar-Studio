@@ -100,6 +100,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
             m_level[c] = v > m_level[c] ? v : std::max(v, m_level[c] * 0.86);
         }
         emit tick();
+        if (!App::get().project().tempos.empty() && std::abs(bpm() - m_shownBpm) > 0.04) { m_shownBpm = bpm(); emit transportChanged(); }
     });
     setStatus(a.engine().isRunning()
         ? QStringLiteral("Ready · Audio output: %1 · %2 Hz").arg(a.engine().deviceName()).arg(int(a.engine().sampleRate()))
@@ -129,7 +130,8 @@ bool Studio::metronome() const { return App::get().engine().metronome(); }
 bool Studio::recordArmed() const { return App::get().engine().recordArmed(); }
 bool Studio::writing() const { return Gestures::instance().writing(); }
 void Studio::setWriting(bool on) { Gestures::instance().setWriting(on); }
-double Studio::bpm() const { auto& p = App::get().project(); auto g = p.lock(); return p.bpm; }
+// Where the playhead is: the tempo may change on the way
+double Studio::bpm() const { auto& a = App::get(); auto g = a.project().lock(); return a.project().tempoAt(a.engine().positionTicks()); }
 QString Studio::position() const {
     const double tick = App::get().engine().positionTicks();
     const int bar = int(tick) / barTicks() + 1;
@@ -178,8 +180,14 @@ void Studio::setMetronome(bool on) { App::get().engine().setMetronome(on); emit 
 void Studio::setBpm(double v) {
     auto& a = App::get();
     v = std::clamp(v, 40.0, 300.0);
-    { auto g = a.project().lock(); if (std::abs(a.project().bpm - v) < 1e-6) return; a.project().bpm = v; }
+    {
+        auto g = a.project().lock();
+        const int at = int(a.engine().positionTicks());
+        if (std::abs(a.project().tempoAt(at) - v) < 1e-6) return;
+        a.project().setTempo(at, v);
+    }
     a.engine().syncRuntime();
+    if (!a.project().tempos.empty()) emit a.projectChanged();       // the ruler shows it
     emit transportChanged();
 }
 QString Studio::meter() const { return halfstar::meter().name(); }

@@ -84,7 +84,7 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
 QString fingerprint(const Project& p, int track) {
     const QJsonObject json = p.toJson();
     std::set<int> seen;
-    QJsonArray all { json["bpm"] };
+    QJsonArray all { json["bpm"], json["tempos"] };
     describe(p, json, track, seen, all);
     return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(all).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex());
 }

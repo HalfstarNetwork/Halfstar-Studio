@@ -214,6 +214,7 @@ signals:
 private:
     void setStatus(const QString& s, int ms = 6000);
     bool openFile(const QString& path);
+    double m_shownBpm = 0;
     double m_level[2] = { 0, 0 };
     QString m_status, m_panel;
     void releaseKeys();

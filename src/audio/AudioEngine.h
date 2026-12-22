@@ -198,6 +198,10 @@ private:
     struct LiveEvent { int track; int key; float vel; bool on; };
 
     void renderBlock(float* outL, float* outR, int n, bool realtime);
+    const TempoMap& tempo();
+    TempoMap m_tempo;
+    double m_tempoBpm = 120;
+    std::vector<TempoPoint> m_tempoPoints;
     void renderSub(int n, bool realtime);
     // A clip that is bounced alone is heard even when it was muted
     bool isPlayed(const Clip& c) const { return m_onlyClip && c.track == m_captureTrack ? c.id == m_onlyClip : !c.muted; }

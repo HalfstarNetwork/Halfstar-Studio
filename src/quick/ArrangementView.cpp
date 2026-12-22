@@ -287,8 +287,9 @@ QRectF ArrangementView::clipRect(const Clip& c) const {
 int ArrangementView::sourceLengthTicks(const Clip& c) const {
     SamplePtr s = SampleCache::instance().get(c.audioPath);
     if (!s) return c.length;
-    const double bpm = (c.tempoSync && c.sourceBpm > 1) ? c.sourceBpm : App::get().project().bpm;
-    return int(s->seconds() * bpm / 60.0 * PPQ);
+    if (c.tempoSync && c.sourceBpm > 1) return int(s->seconds() * c.sourceBpm / 60.0 * PPQ);
+    const double from = c.start - c.offset;
+    return int(App::get().project().tempoMap().after(from, s->seconds()) - from);
 }
 
 int ArrangementView::clipAt(const QPointF& pt, bool* nearRight, bool* nearLeft) const {
@@ -501,6 +502,9 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         p.setPen(four ? style.rulerText : style.rulerDim);
         p.drawText(QPointF(x + 5, barsTop + 15), QString::number(bar + 1));
     }
+    p.save();
+    drawTempos(p, vis);
+    p.restore();
     drawSections(p, vis);
 
     // Track headers (pinned to the left)
@@ -570,6 +574,73 @@ void ArrangementView::drawSections(QPainter& p, const QRect& vis) {
                        p.fontMetrics().elidedText(m.name, Qt::ElideRight, int(r.right() - left - 2)));
     }
     p.setRenderHint(QPainter::Antialiasing, false);
+}
+
+// Changes of tempo, after the number of their bar
+void ArrangementView::drawTempos(QPainter& p, const QRect& vis) {
+    const Project& pr = App::get().project();
+    if (pr.tempos.empty()) return;
+    const auto& t = Theme::c();
+    const double top = scrollY + SECTION_H;
+    const QFont small = Theme::uiFont(7.5, QFont::DemiBold);
+    p.setFont(small);
+    const QFontMetrics fm(small), numbers(Theme::uiFont(8, QFont::DemiBold));
+    std::vector<TempoPoint> all = pr.tempos;
+    if (all.front().tick > 0) all.insert(all.begin(), { 0, pr.bpm, false });
+    for (size_t i = 0; i < all.size(); ++i) {
+        const double x = std::round(xOf(all[i].tick)), next = i + 1 < all.size() ? xOf(all[i + 1].tick) : 1e9;
+        const QString text = QString::number(std::round(all[i].bpm * 10) / 10) + QStringLiteral(" BPM") + (all[i].glide && i + 1 < all.size() ? QStringLiteral(" →") : QString());
+        const QRectF r(x + 9 + numbers.horizontalAdvance(QString::number(all[i].tick / barTicks() + 1)), top + 3, fm.horizontalAdvance(text) + 10, 14);
+        if (r.left() > vis.right() || r.right() < vis.left()) continue;
+        crisp::fill(p, QRectF(x, top, 2, RULER_H - SECTION_H - 4), t.accent);
+        if (r.right() > next) continue;         // no room: the mark is enough
+        QColor back = t.accent;
+        back.setAlpha(t.dark ? 70 : 40);
+        crisp::fill(p, r, ArrangementStyle::current().ruler);       // over the numbers of the next bars
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(back);
+        p.drawRoundedRect(r, 4, 4);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setPen(t.text);
+        p.drawText(r, Qt::AlignCenter, text);
+    }
+}
+
+void ArrangementView::fillTempoMenu(QMenu* menu, int tick) {
+    auto& a = App::get();
+    TempoPoint here;
+    bool changes = false, last = true;
+    {
+        auto g = a.project().lock();
+        const auto& all = a.project().tempos;
+        here = { tick, a.project().tempoAt(tick), false };
+        for (const TempoPoint& t : all) if (t.tick == tick) { here = t; changes = true; last = &t == &all.back(); }
+    }
+    const int bar = tick / barTicks() + 1;
+    menu->addAction(changes ? QStringLiteral("Change the tempo of bar %1…").arg(bar) : QStringLiteral("New tempo from bar %1…").arg(bar), this, [this, here, bar] {
+        bool ok = false;
+        const double bpm = QInputDialog::getDouble(nullptr, QStringLiteral("Tempo"), QStringLiteral("BPM from bar %1:").arg(bar), here.bpm, 40, 300, 1, &ok);
+        if (ok) editTempo(QStringLiteral("Tempo change"), [=](Project& p) { p.addTempo({ here.tick, bpm, here.glide }); });
+    });
+    if (!changes) return;
+    QAction* glide = menu->addAction(last ? QStringLiteral("Glide to the next tempo (there is none yet)") : QStringLiteral("Glide to the next tempo"), this, [this, here] {
+        editTempo(QStringLiteral("Tempo glide"), [here](Project& p) { p.addTempo({ here.tick, here.bpm, !here.glide }); });
+    });
+    glide->setCheckable(true);
+    glide->setChecked(here.glide);
+    glide->setEnabled(!last);
+    menu->addAction(QStringLiteral("Remove this tempo change"), this, [this, tick] {
+        editTempo(QStringLiteral("Remove tempo change"), [tick](Project& p) { std::erase_if(p.tempos, [tick](const TempoPoint& t) { return t.tick == tick; }); });
+    });
+}
+
+void ArrangementView::editTempo(const QString& label, const std::function<void(Project&)>& fn) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); fn(a.project()); }
+    a.engine().syncRuntime();       // loops are stretched to it
+    a.notifyChanged(true);
+    a.commit(label);
 }
 
 void ArrangementView::fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick) {
@@ -658,6 +729,7 @@ void ArrangementView::showSectionMenu() {
         editTime(QStringLiteral("Delete bars"), [start, end](Project& p) { arranging::removeTime(p, start, end); });
     });
     m.addSeparator();
+    fillTempoMenu(m.addMenu(QStringLiteral("Tempo")), start);
     fillSectionNames(m.addMenu(QStringLiteral("Name %1").arg(bars)), [this, start](const QString& n) { addSection(start, n); });
     m.exec(QCursor::pos());
 }
@@ -1002,7 +1074,7 @@ QString ArrangementView::canvasHint(const QPointF& pt, QRectF* part) const {
     if (pt.y() < scrollY + SECTION_H) { *part = QRectF(x, scrollY, 2, SECTION_H); return QStringLiteral("Parts of the song\nClick a part to loop it, or an empty place to name one: Intro, Verse, Drop…"); }
     if (pt.y() > scrollY + RULER_H - 11) { *part = QRectF(x, scrollY + RULER_H - 11, 2, 11); return QStringLiteral("Loop section\nDrag here to choose the bars that repeat"); }
     *part = QRectF(x, scrollY + SECTION_H, 2, RULER_H - SECTION_H - 11);
-    return QStringLiteral("Playhead\nClick to play from here");
+    return QStringLiteral("Playhead\nClick to play from here. Right-click: change the tempo from this bar");
 }
 
 void ArrangementView::canvasMove(QMouseEvent* e) {
@@ -1217,6 +1289,8 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
             { auto g = a.project().lock(); a.project().looping = on; }
             emit a.projectChanged();
         });
+        m.addSeparator();
+        fillTempoMenu(&m, std::max(0, int(tickAt(pt.x())) / barTicks() * barTicks()));
         m.exec(gpos);
         return;
     }
@@ -1334,7 +1408,7 @@ void ArrangementView::dropFiles(const QStringList& urls, qreal vx, qreal vy) {
         SamplePtr s = SampleCache::instance().get(path, &err);
         if (!s) { emit a.statusMessage(err); continue; }
         double projectBpm;
-        { auto g = a.project().lock(); projectBpm = a.project().bpm; }
+        { auto g = a.project().lock(); projectBpm = a.project().tempoAt(start); }
         const double loopBpm = analysis::loopTempo(*s, projectBpm);
         auto g = a.project().lock();
         Project& pr = a.project();
@@ -1347,10 +1421,9 @@ void ArrangementView::dropFiles(const QStringList& urls, qreal vx, qreal vy) {
         c.start = start;
         c.audioPath = path;
         const double secs = s->seconds();
-        c.sourceBpm = loopBpm > 0 ? loopBpm : pr.bpm;
+        c.sourceBpm = loopBpm > 0 ? loopBpm : projectBpm;
         c.tempoSync = loopBpm > 0 && secs > 1.0; // loops follow the tempo, one-shots and voices don't
-        const double bpm = c.tempoSync ? c.sourceBpm : pr.bpm;
-        c.length = std::max(TICKS_PER_STEP, int(secs * bpm / 60.0 * PPQ));
+        c.length = std::max(TICKS_PER_STEP, int(c.tempoSync ? secs * c.sourceBpm / 60.0 * PPQ : pr.tempoMap().after(start, secs) - start));
         if (c.tempoSync) c.length = std::max(barTicks(), int(std::round(double(c.length) / barTicks())) * barTicks());
         pr.clips.push_back(c);
         ++pr.structureVersion;
