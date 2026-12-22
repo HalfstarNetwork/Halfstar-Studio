@@ -31,13 +31,14 @@ void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& l
         const Track& t = tracks[size_t(s - 1)];
         m_solo[size_t(s)] = t.solo;
         m_anySolo |= t.solo;
-        if (t.kind == TrackKind::Bus) { m_rank[size_t(s)] = 1; m_maxRank = 1; }
+        // The output of a plugin is a source, as the plugin itself: nothing else goes there
+        if (t.kind == TrackKind::Bus && !t.outputOf) { m_rank[size_t(s)] = 1; m_maxRank = 1; }
     }
     for (int pass = 0; pass < 8 && m_maxRank > 0; ++pass) {
         bool moved = false;
         for (int s = 1; s < count; ++s) {
             const Track& t = tracks[size_t(s - 1)];
-            if (t.kind != TrackKind::Bus) continue;
+            if (t.kind != TrackKind::Bus || t.outputOf) continue;
             const auto feeds = [&](int target) {
                 const int d = target == MASTER_ID ? 0 : project.trackIndex(target) + 1;
                 if (d <= 0 || d >= count || d == s || m_rank[size_t(d)] == 0 || m_rank[size_t(d)] > m_rank[size_t(s)]) return;
@@ -56,6 +57,17 @@ void Routing::update(const Project& project, const std::array<int, MAX_SLOTS>& l
         if (t.output == NO_OUTPUT && !t.solo) { m_output[size_t(s)] = -1; continue; }
         const int d = t.output == MASTER_ID ? 0 : project.trackIndex(t.output) + 1;
         if (d > 0 && d < count && tracks[size_t(d - 1)].kind == TrackKind::Bus && m_rank[size_t(d)] > m_rank[size_t(s)]) m_output[size_t(s)] = d;
+    }
+
+    // An instrument in solo is heard with all its outputs
+    m_muted.fill(false);
+    for (int s = 1; s < count; ++s) {
+        const Track& t = tracks[size_t(s - 1)];
+        m_muted[size_t(s)] = t.muted;
+        if (const Track* from = t.outputOf ? project.track(t.outputOf) : nullptr) {
+            m_fromSolo[size_t(s)] = from->solo;
+            m_muted[size_t(s)] |= from->muted;
+        }
     }
 
     const auto eachEdge = [&](int s, auto&& fn) {

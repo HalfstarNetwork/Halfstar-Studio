@@ -95,6 +95,8 @@ Rectangle {
             onClicked: soundMenu.popup(0, -soundMenu.implicitHeight - 4)
             HMenu {
                 id: soundMenu
+                property var guides: []
+                onAboutToShow: guides = Clips.guides()
                 T.Action { text: "Find the tempo"; onTriggered: Clips.findTempo() }
                 T.Action { text: "Half the tempo"; enabled: Clips.tempoSync; onTriggered: Clips.set("tempo", Clips.tempo / 2, true) }
                 T.Action { text: "Double the tempo"; enabled: Clips.tempoSync; onTriggered: Clips.set("tempo", Clips.tempo * 2, true) }
@@ -113,6 +115,18 @@ Rectangle {
                     T.Action { text: "To beats"; onTriggered: Clips.tighten(96, 1) }
                     HMenuSeparator {}
                     T.Action { text: "As it was recorded"; onTriggered: Clips.tighten(0, 0) }
+                }
+                HMenu {
+                    id: guideMenu
+                    title: "Follow the timing of"
+                    enabled: guideList.count > 0
+                    Instantiator {
+                        id: guideList
+                        model: soundMenu.guides
+                        delegate: HMenuItem { text: modelData.name; onTriggered: Clips.follow(modelData.track) }
+                        onObjectAdded: (i, o) => guideMenu.insertItem(i, o)
+                        onObjectRemoved: (i, o) => guideMenu.removeItem(o)
+                    }
                 }
                 T.Action { text: "Reverse"; onTriggered: Clips.reverse() }
                 T.Action { text: "Normalize the volume"; onTriggered: Clips.normalize() }

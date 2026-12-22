@@ -269,6 +269,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The folders and the recordings of the computer are searched with the sound packs, and new files appear by themselves
 - [x] Favourites that come from any folder can be searched
 
+## Chapter 7 — Throws (`feat/sound-tools`)
+
+- [~] The sends are settings like the others: automation, LFOs, macros and controllers, written while the song plays. One word of a voice goes to the echo
+- [ ] A track that is muted by automation
+
 # Movement and control — the `feat/modulation` branch
 
 ## Chapter 1 — Everything moves
@@ -361,6 +366,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The same song always gives the same export
 
+## Chapter 19 — Voices together
+
+- [x] A double or a choir follows the timing of the main voice, word by word
+
 ## Chapter 18 — Plugins at home
 
 - [x] The editor of VST instruments in the Instrument window, or in its own
@@ -427,7 +436,8 @@ formats; no code, sound or preset of other software.
 - [x] A plugin that crashes while it is looked at is left out next time; others are only opened once
 - [x] `--selftest-vst2`, run by CI with two small plugins made for it; `--selftest-vst2 <plugin>` tries any other
 - [x] The sounds that a plugin came with (its programs, VST3 too) are chosen in the app, above its knobs
-- [ ] The other outputs of drum machines on tracks of their own (VST3 too)
+- [x] The other outputs of drum machines on tracks of their own (VST3 too), tried with a VST3 instrument made for the tests
+- [ ] The notes that a plugin plays (its arpeggiator, its patterns) recorded in a clip
 
 # Bug hunt — the `fix/bug-hunt` branch
 
