@@ -601,8 +601,8 @@ the clip stay as they were written.
 
 ## Chapter 5 — Into the next part
 
-- [ ] Transitions (a plugin): rising noises and tones, falls and impacts, made to the length, the tempo and the key of the song; before one chorus, or all of them
-- [ ] The reversed echo of a track, that leads to what it plays next
+- [x] Transitions (a plugin): rising noises and tones, falls and impacts, made to the length, the tempo and the key of the song; before one chorus, or all of them
+- [x] The reversed echo of a track, that leads to what it plays next
 
 ## Chapter 6 — Before you share it
 
