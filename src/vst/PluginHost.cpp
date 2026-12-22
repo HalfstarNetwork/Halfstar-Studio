@@ -296,6 +296,36 @@ public:
         if (!controller || controller->getParamStringByValue(id, std::clamp(normalized, 0.0, 1.0), text) != kResultOk) return {};
         return QString::fromStdString(VST3::StringConvert::convert(text)).trimmed();
     }
+    // The programs are the steps of a setting made for this
+    const ParameterInfo* programInfo() {
+        if (!controller) return nullptr;
+        for (int32 i = 0, n = controller->getParameterCount(); i < n; ++i)
+            if (controller->getParameterInfo(i, m_programInfo) == kResultOk && (m_programInfo.flags & ParameterInfo::kIsProgramChange) && m_programInfo.stepCount > 0) return &m_programInfo;
+        return nullptr;
+    }
+    QStringList programs() override {
+        QStringList out;
+        if (const auto* p = programInfo())
+            for (int i = 0; i <= std::min<int>(p->stepCount, 1023); ++i) {
+                const QString name = parameterText(p->id, double(i) / p->stepCount);
+                out << (name.isEmpty() ? QStringLiteral("Program %1").arg(i + 1) : name);
+            }
+        return out;
+    }
+    int program() override {
+        const auto* p = programInfo();
+        return p ? std::min<int>(p->stepCount, int(controller->getParamNormalized(p->id) * (p->stepCount + 1))) : -1;
+    }
+    void setProgram(int index) override {
+        const auto* p = programInfo();
+        if (!p || index < 0 || index > p->stepCount) return;
+        const double value = double(index) / p->stepCount;
+        controller->setParamNormalized(p->id, value);
+        const std::lock_guard g(exchange);
+        put(pendingParams, int(p->id), value);
+        feedback.valuesChanged = true;
+    }
+    ParameterInfo m_programInfo {};
     Feedback takeFeedback() override {
         std::vector<std::pair<int, double>> set;
         Feedback out;

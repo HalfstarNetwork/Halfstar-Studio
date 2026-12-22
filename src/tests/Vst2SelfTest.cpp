@@ -49,11 +49,17 @@ static bool tryOne(const QString& file) {
             const auto& first = params.front();
             p->setParameter(int(first.id), 0.25);
             p->process(l.data(), r.data(), 512, {}, t);
+                        if (const auto sounds = p->programs(); !sounds.isEmpty()) {
+                p->setProgram(1);
+                p->process(l.data(), r.data(), 512, {}, t);
+                fprintf(stderr, "     %d sounds, the second: %s\n", int(sounds.size()), qPrintable(p->programs().value(p->program())));
+                kept = p->program() == 1;
+            }
             const float set = p->parameterValue(first);
             const QByteArray state = p->saveState();
             const auto again = PluginHost::load(d.path, d.instrument, 48000, 512, &error);
             if (again) again->loadState(state);
-            kept = again && std::abs(again->parameterValue(first) - set) < 0.02f;
+            kept &= again && std::abs(again->parameterValue(first) - set) < 0.02f;
         }
         const bool ok = finite && loudest > 1e-4f && kept && (!d.instrument || after < loudest);
         good &= ok;
@@ -104,10 +110,16 @@ int runVst2SelfTest(const QStringList& others) {
         p->editLikeWindow(0, 0.3);
         const auto told = p->takeFeedback();
         check(told.edits.size() == 1 && told.edits[0].id == 0 && std::abs(told.edits[0].value - 0.3) < 1e-6 && told.edits[0].done, "a knob turned in its window is told");
+        check(p->programs() == QStringList { QStringLiteral("Soft"), QStringLiteral("Loud"), QStringLiteral("Program 3") } && p->program() == 0, "the sounds it came with, named or not");
+        p->setProgram(1);
+        p->setProgram(3);
+        p->setProgram(-1);
+        check(p->program() == 1 && std::abs(p->parameterValue(params[0]) - 0.5f) < 1e-6f && p->takeFeedback().valuesChanged, "one is chosen, and its settings are read again");
+        p->editLikeWindow(0, 0.3);
         const QByteArray state = p->saveState();
         const auto other = PluginHost::load(found[0].path, false, 48000, 512, &error);
         other->loadState(state);
-        check(std::abs(other->parameterValue(params[0]) - 0.3f) < 1e-6f, "its settings are saved, without a block of data of its own");
+        check(std::abs(other->parameterValue(params[0]) - 0.3f) < 1e-6f && other->program() == 1, "its settings are saved, without a block of data of its own");
         other->loadState(QByteArray("rubbish"));
         other->loadState(state.left(state.size() - 3));
         other->loadState({});
@@ -140,7 +152,7 @@ int runVst2SelfTest(const QStringList& others) {
         const QByteArray state = p->saveState();
         const auto other = PluginHost::load(found[1].path, true, 44100, 512, &error);
         other->loadState(state);
-        check(std::abs(other->parameterValue(other->parameters()[0]) - 0.9f) < 1e-6f, "its own data are saved");
+        check(std::abs(other->parameterValue(other->parameters()[0]) - 0.9f) < 1e-6f, "its own data are saved, and the settings that it does not take back from them");
         // Its settings are saved while it plays
         std::atomic<bool> run { true };
         std::thread audio([&] { std::vector<float> a(256), b(256); int i = 0; while (run) { p->process(a.data(), b.data(), 256, { { 0, i % 2 == 0, 50, 1.f, false, 9 } }, t); ++i; } });
