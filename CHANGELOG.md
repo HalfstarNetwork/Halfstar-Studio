@@ -56,6 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sample this instrument (menu of a track): any synth or plugin becomes a light SFZ instrument on a new track, with its strengths, loops and releases
 - SoundFont › From recordings…: notes recorded one by one become an instrument; their pitch is heard, and they are spread on the keyboard. Drums get one key each
 - Browser: the instruments you made are listed with the presets; a click on a SoundFont or an SFZ file lets you hear it; one search for the packs, your folders and your recordings; new files appear by themselves
+- Arrangement, Piano roll and Sequencer: a clip, a note or a selection that is dragged past the edge makes the view scroll
+- Mixer: the master stays in sight while the other tracks scroll, and a track chosen in another tab comes into view
 - Score: staccato, accents and tenuto, that are heard too; names of the chords in the key, sections of the song, slides; names of the notes in their heads (C D E or Do Ré Mi) to learn to read
 - Score: compressed MusicXML files (.mxl) are read; articulations, chords and sections are written to MusicXML
 - Reference song (Mixer › Master): switch between your mix and a finished song, as loud as it, with its tone drawn over the spectrum of the mix. It is never exported, shared nor copied into the project
@@ -136,6 +138,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Sequencer: *Clear the section* only clears the bars on the screen; it emptied the whole pattern, and only the first clip of the section
+- Sequencer: steps are no longer skipped when they are painted with a quick mouse
+- Mute or Solo clicked twice quickly no longer opens the instrument
+- A clip or a note no longer sticks to the mouse when another window came in front while it was dragged
+- The notches of the wheel, on a step or on the tempo, are undone at once; a click on the loop can be undone; a click on one of several selected clips keeps only this one
 - Browser: favourites that are not in a sound pack are found by the search; a search with more than 300 sounds says that there are others
 - Closing the application also closes the windows of plugins: it went on running behind them
 - Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory
