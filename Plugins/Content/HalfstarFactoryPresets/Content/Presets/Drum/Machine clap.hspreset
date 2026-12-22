@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Machine clap",
+    "type": "Drums",
+    "values": {
+        "Drum": 2.0
+    }
+}

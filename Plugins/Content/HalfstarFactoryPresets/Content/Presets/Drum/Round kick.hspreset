@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Round kick",
+    "type": "Drums",
+    "values": {
+        "Drum": 0.0
+    }
+}

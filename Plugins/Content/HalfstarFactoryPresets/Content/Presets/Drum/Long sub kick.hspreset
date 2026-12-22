@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Long sub kick",
+    "type": "Drums",
+    "values": {
+        "Drum": 0.0,
+        "Tune": -2.0,
+        "Punch": 0.45,
+        "Drop time": 0.05,
+        "Length": 3.2,
+        "Colour": 0.2,
+        "Click": 0.35,
+        "Follow the keys": 1.0
+    }
+}
