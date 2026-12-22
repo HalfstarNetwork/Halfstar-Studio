@@ -485,9 +485,9 @@ the clip stay as they were written.
 - [x] *Layer* in the instrument tab and in the menu of a track; splits of the keyboard with Key range
 - [x] Heard live, in exports, in the Live tab, and when the first track is frozen; FL Studio and Live projects get the notes
 
-## Chapter 5 — Mixes to compare (taken by `feat/layers`)
+## Chapter 5 — Mixes to compare
 
-- [ ] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
+- [x] Keep the mix of a song under a name, go back to it, hear one then the other while the song plays
 
 ## Chapter 6 — Tracks to keep (taken by `feat/layers`)
 

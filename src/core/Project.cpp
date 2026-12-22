@@ -84,6 +84,8 @@ void Project::clear() {
     midiLinks.clear();
     markers.clear();
     lyrics.clear();
+    mixes.clear();
+    mix = 0;
     reference.clear();
     title = QStringLiteral("Untitled");
     bpm = 120.0;
@@ -218,7 +220,12 @@ template <class F> void Project::editTrackList(F edit) {
         const int n = int(number);
         if (n > 0 && n <= int(tracks.size())) source[e.uid] = tracks[size_t(n - 1)].id;
     });
+    // The mixes that are kept have the same effects, with other settings
+    std::vector<std::pair<float*, int>> kept;
+    for (Mix& m : mixes) for (MixStrip& s : m.strips) for (auto& e : s.effects)
+        if (float* number = sidechainOf(e); number && *number > 0 && int(*number) <= int(tracks.size())) kept.push_back({ number, tracks[size_t(*number) - 1].id });
     edit();
+    for (const auto& [number, track] : kept) *number = float(trackNumber(track));
     sidechains([&](EffectSlot& e, float& number) {
         if (const auto it = source.find(e.uid); it != source.end()) number = float(trackNumber(it->second));
     });
@@ -261,6 +268,10 @@ void Project::removeTrack(int id) {
         if (t.output == id) t.output = out;
         if (t.notesFrom == id) t.notesFrom = 0;
         t.sends.erase(std::remove_if(t.sends.begin(), t.sends.end(), [id](const Send& s) { return s.target == id; }), t.sends.end());
+    }
+    for (Mix& m : mixes) {
+        std::erase_if(m.strips, [id](const MixStrip& s) { return s.track == id; });
+        for (MixStrip& s : m.strips) std::erase_if(s.sends, [id](const Send& to) { return to.target == id; });
     }
     removeUnusedPatterns();
     pruneLinks();
@@ -405,9 +416,10 @@ QStringList Project::referencedFiles() const {
         for (auto& f : t.padSamples) if (!f.isEmpty()) l << f;
         if (!t.frozen.isEmpty()) l << t.frozen;
     }
-    const auto given = [&](const Track& t) { for (const auto& e : t.effects) if (!e.file.isEmpty()) l << e.file; };
+    const auto given = [&](const auto& strip) { for (const auto& e : strip.effects) if (!e.file.isEmpty()) l << e.file; };
     for (auto& t : tracks) given(t);
     given(master);
+    for (auto& m : mixes) for (auto& s : m.strips) given(s);
     for (auto& c : clips) if (c.type == ClipType::Audio && !c.audioPath.isEmpty()) l << c.audioPath;
     l.removeDuplicates();
     return l;
@@ -422,6 +434,7 @@ void Project::replaceFile(const QString& from, const QString& to) {
         for (auto& e : t.effects) if (e.file == from) e.file = to;
     }
     for (auto& e : master.effects) if (e.file == from) e.file = to;
+    for (auto& m : mixes) for (auto& s : m.strips) for (auto& e : s.effects) if (e.file == from) e.file = to;
     for (auto& c : clips) if (c.audioPath == from) c.audioPath = to;
     ++structureVersion;
 }
@@ -515,17 +528,25 @@ static std::vector<NoteSlot> noteEffectsFromJson(const QJsonArray& a) {
     return out;
 }
 
+static QJsonArray sendsToJson(const std::vector<Send>& sends) {
+    QJsonArray a;
+    for (auto& s : sends) a.append(QJsonObject { { "target", s.target }, { "level", s.level } });
+    return a;
+}
+
+static std::vector<Send> sendsFromJson(const QJsonArray& a) {
+    std::vector<Send> out;
+    for (auto v : a) out.push_back({ v.toObject()["target"].toInt(), std::clamp(float(v.toObject()["level"].toDouble(0.5)), 0.f, 1.f) });
+    return out;
+}
+
 static QJsonObject mixerToJson(const Track& t, const QString& baseDir) {
     QJsonObject j;
     j["volume"] = t.volume; j["pan"] = t.pan; j["muted"] = t.muted; j["solo"] = t.solo; j["output"] = t.output;
     if (t.bend != 0.f) j["bend"] = t.bend;
     if (t.group) j["group"] = true;
     if (t.folded) j["folded"] = true;
-    if (!t.sends.empty()) {
-        QJsonArray sends;
-        for (auto& sd : t.sends) sends.append(QJsonObject { { "target", sd.target }, { "level", sd.level } });
-        j["sends"] = sends;
-    }
+    if (!t.sends.empty()) j["sends"] = sendsToJson(t.sends);
     j["effects"] = effectsToJson(t.effects, baseDir);
     return j;
 }
@@ -536,9 +557,38 @@ static void mixerFromJson(Track& t, const QJsonObject& j, const QString& baseDir
     t.group = j["group"].toBool();
     t.folded = t.group && j["folded"].toBool();
     t.muted = j["muted"].toBool(); t.solo = j["solo"].toBool(); t.output = j["output"].toInt(MASTER_ID);
-    for (auto sv : j["sends"].toArray())
-        t.sends.push_back({ sv.toObject()["target"].toInt(), std::clamp(float(sv.toObject()["level"].toDouble(0.5)), 0.f, 1.f) });
+    t.sends = sendsFromJson(j["sends"].toArray());
     t.effects = effectsFromJson(j["effects"].toArray(), baseDir);
+}
+
+static QJsonArray mixesToJson(const std::vector<Mix>& mixes, const QString& baseDir) {
+    QJsonArray out;
+    for (const Mix& m : mixes) {
+        QJsonArray strips;
+        for (const MixStrip& s : m.strips) {
+            QJsonObject j { { "track", s.track }, { "volume", s.volume }, { "pan", s.pan } };
+            if (s.muted) j["muted"] = true;
+            if (!s.sends.empty()) j["sends"] = sendsToJson(s.sends);
+            if (!s.effects.empty()) j["effects"] = effectsToJson(s.effects, baseDir);
+            strips.append(j);
+        }
+        out.append(QJsonObject { { "id", m.id }, { "name", m.name }, { "strips", strips } });
+    }
+    return out;
+}
+
+static std::vector<Mix> mixesFromJson(const QJsonArray& a, const QString& baseDir) {
+    std::vector<Mix> out;
+    for (const auto v : a) {
+        Mix m { v.toObject()["id"].toInt(), v.toObject()["name"].toString(), {} };
+        for (const auto w : v.toObject()["strips"].toArray()) {
+            const QJsonObject j = w.toObject();
+            m.strips.push_back({ j["track"].toInt(), std::clamp(float(j["volume"].toDouble(0.8)), 0.f, 1.f), std::clamp(float(j["pan"].toDouble()), -1.f, 1.f),
+                                 j["muted"].toBool(), sendsFromJson(j["sends"].toArray()), effectsFromJson(j["effects"].toArray(), baseDir) });
+        }
+        out.push_back(std::move(m));
+    }
+    return out;
 }
 
 static QJsonArray notesToJson(const std::vector<Note>& notes) {
@@ -755,6 +805,7 @@ QJsonObject Project::write(const QString& baseDir) const {
     }
     o["tracks"] = trs;
     o["master"] = mixerToJson(master, baseDir);
+    if (!mixes.empty()) { o["mixes"] = mixesToJson(mixes, baseDir); o["mix"] = mix; }
 
     QJsonArray pats;
     for (auto& p : patterns) pats.append(patternToJson(p));
@@ -903,6 +954,7 @@ void Project::fixNextId() {
     const auto seen = [&](int id) { if (all || (id >= m_firstId && id <= m_lastId)) maxId = std::max(maxId, id); };
     for (auto& t : tracks) { seen(t.id); for (auto& e : t.effects) seen(e.uid); for (auto& e : t.noteEffects) seen(e.uid); }
     for (auto& e : master.effects) seen(e.uid);
+    for (auto& m : mixes) { seen(m.id); for (auto& s : m.strips) for (auto& e : s.effects) seen(e.uid); }
     for (auto& p : patterns) seen(p.id);
     for (auto& c : clips) seen(c.id);
     for (auto& l : lfos) seen(l.id);
@@ -950,6 +1002,8 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             tracks.push_back(t);
         }
         mixerFromJson(master, o["master"].toObject(), baseDir);
+        mixes = mixesFromJson(o["mixes"].toArray(), baseDir);
+        mix = mixes.empty() ? 0 : o["mix"].toInt();
         for (auto v : o["patterns"].toArray()) patterns.push_back(patternFromJson(v.toObject()));
         for (auto v : o["clips"].toArray()) {
             QJsonObject j = v.toObject();
