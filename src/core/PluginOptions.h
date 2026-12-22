@@ -22,6 +22,7 @@ struct PluginOption {
     QVariant def;
     double min = 0, max = 100, step = 1;
     QString suffix;
+    bool advanced = false;     // shown when asked for: most people never need it
 };
 
 struct PluginAction {
@@ -66,6 +67,7 @@ public:
     virtual QString account() const = 0;
     using Done = std::function<void(bool ok, const QString& message)>;   // message: address of the result, or the error
     virtual void connectAccount(Done done) = 0;
+    virtual void cancelConnect() {}         // the page of the browser was closed
     virtual void disconnectAccount() = 0;
     virtual void upload(const ShareJob& job, std::function<void(double)> progress, Done done) = 0;
     virtual void cancel() {}

@@ -102,9 +102,11 @@ All of this is optional. A plugin with nothing here adds nothing to the interfac
     { "Id": "quality", "Label": "Usual quality", "Kind": "choice", "Choices": ["320 kbps", "192 kbps"], "Default": "320 kbps" },
     { "Id": "amount", "Label": "Amount", "Kind": "number", "Min": 0, "Max": 100, "Step": 1, "Suffix": " %", "Default": 50 },
     { "Id": "folder", "Label": "Folder", "Kind": "text", "Hint": "Shown under the field" },
-    { "Id": "token", "Label": "Access key", "Kind": "secret" }
+    { "Id": "token", "Label": "Access key", "Kind": "secret", "Advanced": true }
 ]
 ```
+
+An option that is `Advanced` stays behind a button: most people never need it.
 
 A module reads them with `pluginOption("MyPlugin", "quality")`.
 
@@ -122,7 +124,19 @@ Extensions::get().actions.push_back({ "MyPlugin", "Do it…", "dice", "pianoroll
 
 **Sharing destinations** (SoundCloud, Google Drive…) implement `ShareTarget` and are added to `Extensions::get().shareTargets`. `OAuthAccount` handles the sign-in. See `Plugins/Tools/HalfstarSoundCloud`.
 
-Release builds carry the identifiers of the services they are registered with, given by the environment when CMake runs: `HALFSTAR_SOUNDCLOUD_ID`, `HALFSTAR_SOUNDCLOUD_SECRET`, `HALFSTAR_GOOGLE_ID`, `HALFSTAR_GOOGLE_SECRET`.
+Release builds carry the identifiers of the services they are registered with, given by the environment when CMake runs: `HALFSTAR_SOUNDCLOUD_ID`, `HALFSTAR_SOUNDCLOUD_SECRET`, `HALFSTAR_GOOGLE_ID`, `HALFSTAR_GOOGLE_SECRET`. People who use Halfstar Studio then only sign in in their browser.
+
+### Registering Halfstar Studio with Google
+
+Once, by whoever publishes the application:
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Google Drive API**.
+2. **Google Auth Platform › Branding**: the name, the logo, and the address of the site. **Audience**: *External*, then **Publish app** (while it is in testing, only the accounts you list can sign in).
+3. **Data access**: add only `https://www.googleapis.com/auth/drive.file`. It is not a sensitive permission: Halfstar Studio sees the files that it made and nothing else.
+4. **Clients › Create client**, of the type **Desktop app**, and download its JSON file.
+5. For your own builds, save this file as `secrets/google.json` (git leaves this folder out). For releases, paste it as it is in two secrets of the GitHub repository: `HALFSTAR_GOOGLE_ID` and `HALFSTAR_GOOGLE_SECRET`.
+
+A desktop application cannot hide these identifiers, and Google does not count on it: the sign-in is protected by PKCE. They stay out of the sources so that a copy of the code does not use the name of Halfstar Studio.
 
 To publish a plugin or a pack for everyone, see the [community registry](../docs/registry/README.md).
 

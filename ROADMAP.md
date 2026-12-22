@@ -428,6 +428,8 @@ formats; no code, sound or preset of other software.
 - [x] The name and the picture of the account; kept without internet, forgotten when signing out
 - [x] Checked in `--selftest-online`, with a stand-in for the site
 - [x] Tried with a real account
+- [x] Google Drive and SoundCloud: one button and the browser, nothing to set up
+- [ ] Halfstar Studio registered with Google and SoundCloud (by its publisher, see Plugins/README.md)
 - [ ] What the account is for, later: to be decided
 
 # Chords of a song — the `feat/lyrics` branch
@@ -466,7 +468,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 
 - [x] Pictures of the songs on projects and templates
 - [x] Templates on the first page, the last ones used first; projects pinned at the top; cards or list
-- [ ] Listen to a template before choosing it
+- [x] Listen to a template before choosing it (`feat/modulation`)
 
 ## Next
 
@@ -526,9 +528,11 @@ the clip stay as they were written.
 
 - [x] Pressure of the keys (aftertouch) on macros and settings, and given to VST2 and VST3 plugins
 
-## Chapter 9 — Machines around the studio (taken by `feat/machines`)
+## Chapter 9 — Machines around the studio
 
-- [ ] MIDI clock: drum machines and synths start, stop and keep time with the song
+- [x] MIDI clock: drum machines and synths start, stop and keep time with the song
+- [ ] Tried with a real machine
+- [ ] Following the clock of a machine
 
 ## Chapter 10 — The volume of a recording (taken by `feat/machines`)
 
