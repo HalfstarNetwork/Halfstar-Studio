@@ -47,7 +47,7 @@ Rectangle {
                 text: "Add a part"
                 iconName: "plus"
                 onClicked: parts.popup(this, 0, height + 4)
-                tip: "Add a part\nA heading such as [Chorus], where the cursor is"
+                tip: parts.visible ? "" : "Add a part\nA heading such as [Chorus], where the cursor is"
                 HMenu {
                     id: parts
                     Repeater { model: Lyrics.partNames; HMenuItem { text: modelData; onTriggered: editor.addPart(modelData) } }
@@ -97,7 +97,7 @@ Rectangle {
             }
             HIconButton {
                 iconName: "save"
-                tip: "Files\nOpen lyrics, save them for a player, a video or a friend"
+                tip: files.visible ? "" : "Files\nOpen lyrics, save them for a player, a video or a friend"
                 onClicked: files.popup(this, 0, height + 4)
                 HMenu {
                     id: files
