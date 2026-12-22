@@ -879,8 +879,8 @@ void AudioEngine::syncRuntime() {
             if (t.type == InstrumentType::Sampler) {
                 if (fresh || it->second->samplePath != t.samplePath) loads.push_back({ t.id, t.samplePath, nullptr });
             } else if (t.type == InstrumentType::DrumPads) {
-                for (int i = 0; i < pads::COUNT; ++i) {
-                    const QString path = pads::path(t, i);
+                for (int i = 0; i < pads::COUNT * pads::MOST; ++i) {
+                    const QString path = pads::path(t, i / pads::MOST, i % pads::MOST);
                     if (fresh ? !path.isEmpty() : path != (i < int(it->second->padSamples.size()) ? it->second->padSamples[size_t(i)] : QString())) loads.push_back({ t.id, path, nullptr, i });
                 }
             } else if (t.type == InstrumentType::SoundFont) {
@@ -1021,9 +1021,9 @@ void AudioEngine::syncRuntime() {
         auto it = m_instruments.find(l.id);
         if (it == m_instruments.end()) continue;
         if (l.pad >= 0) {
-            it->second->padSamples.resize(pads::COUNT);
+            it->second->padSamples.resize(pads::COUNT * pads::MOST);
             it->second->padSamples[size_t(l.pad)] = l.path;
-            if (auto* d = dynamic_cast<DrumPadsInstrument*>(it->second->inst.get())) d->setSound(l.pad, l.s);
+            if (auto* d = dynamic_cast<DrumPadsInstrument*>(it->second->inst.get())) d->setSound(l.pad / pads::MOST, l.pad % pads::MOST, l.s);
             continue;
         }
         it->second->samplePath = l.path;
@@ -1584,6 +1584,13 @@ void AudioEngine::renderSub(int n, bool realtime) {
         if (rt.outside) return;         // its notes leave the computer, see playMachine
         if (rt.inst) {
             if (ev.empty() && rt.inst->isSilent()) return;
+            if (auto* kit = pads::is(t) ? dynamic_cast<DrumPadsInstrument*>(rt.inst.get()) : nullptr) {
+                DrumPadsInstrument::Places places;
+                for (int s = 1; s < slotCount; ++s)
+                    if (const Track& o = m_project.tracks[size_t(s - 1)]; o.outputOf == t.id && o.outputPair >= 1 && o.outputPair <= pads::COUNT)
+                        if (auto& place = places[size_t(o.outputPair - 1)]; !place.l) place = { m_bus[size_t(s)][0].data(), m_bus[size_t(s)][1].data() };
+                kit->setPlaces(places);
+            }
             rt.inst->process(L, R, n, ev, t);
         } else if (rt.plugin) {
             if (rt.native) pushParams(*rt.plugin, rt.sent, t.params, instrumentParams(t.type));

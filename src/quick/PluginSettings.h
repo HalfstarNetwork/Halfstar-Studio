@@ -39,8 +39,6 @@ signals:
 private:
     void rebuild();
     bool readPrograms();
-    void addOutputs(int track, const std::vector<std::pair<int, QString>>& wanted);     // output, name
-    void removeOutput(int bus, const QString& name);
     QString m_prefix, m_last, m_lastName;
     QVariantList m_knobs;
     QStringList m_programs;

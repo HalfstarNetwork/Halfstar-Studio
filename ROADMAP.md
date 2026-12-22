@@ -741,3 +741,8 @@ the clip stay as they were written.
 
 - [x] A track, the song or what leaves the master, recorded live on an audio track with every knob that is turned, exactly as it was heard
 - [x] Metronome over the song, no longer in it
+
+## Chapter 9 — A kit under the hands of a drummer
+
+- [x] A pad on a track of its own, with its fader and its effects
+- [x] Several sounds on a pad: in turn, by chance, by strength or together

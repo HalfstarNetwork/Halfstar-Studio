@@ -114,6 +114,14 @@ struct Send {
 
 enum class TrackKind { Instrument = 0, Audio = 1, Bus = 2 };
 
+// The sounds of a drum pad after its first one, and which of them a hit plays (core/Pads.h)
+struct PadMore {
+    enum Pick { InTurn, ByChance, ByStrength, Together, PickCount };
+    QStringList sounds;
+    int pick = InTurn;
+    bool operator==(const PadMore&) const = default;
+};
+
 struct Track {
     int id = 0;
     QString name;
@@ -125,6 +133,7 @@ struct Track {
     QString samplePath;             // sampler; file of a SoundFont
     int bankPreset = 0;             // SoundFont: which of the presets of the file
     std::vector<QString> padSamples; // drum pads (see core/Pads.h)
+    std::vector<PadMore> padMore;
     std::vector<float> slicePoints; // sampler slices (fractions 0..1)
     QString pluginPath;             // VST3
     QString pluginName;

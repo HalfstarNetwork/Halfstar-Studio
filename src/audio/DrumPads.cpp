@@ -9,13 +9,42 @@ bool DrumPadsInstrument::isSilent() const {
     return true;
 }
 
-void DrumPadsInstrument::noteOn(const NoteEvent& e, const Track&) {
+// The song always begins with the same sounds, and an export is what was heard
+void DrumPadsInstrument::allNotesOff() {
+    for (Voice& v : m_voices) v.active = false;
+    m_last.fill(-1);
+    m_chance = SEED;
+}
+
+void DrumPadsInstrument::noteOn(const NoteEvent& e, const Track& ch) {
     const int pad = pads::padOf(e.key);
-    if (pad < 0 || !m_p || !m_sounds[size_t(pad)] || m_sounds[size_t(pad)]->frames() < 2) return;
+    if (pad < 0 || !m_p) return;
+    std::array<const SamplePtr*, pads::MOST> there;
+    int count = 0;
+    for (const SamplePtr& s : m_sounds[size_t(pad)]) if (s && s->frames() >= 2) there[size_t(count++)] = &s;
+    if (!count) return;
     const float* p = m_p + pads::param(pad, 0);
     if (const int group = int(p[PadP::Choke]); group > 0)
         for (Voice& v : m_voices) if (v.active && int(m_p[pads::param(v.pad, PadP::Choke)]) == group) v.choked = true;
 
+    const int pick = pads::pick(ch, pad);
+    if (pick == PadMore::Together) {
+        for (int i = 0; i < count; ++i) strike(pad, *there[size_t(i)], e);
+        return;
+    }
+    int& last = m_last[size_t(pad)];
+    int which = 0;
+    if (pick == PadMore::ByStrength) which = std::clamp(int(e.velocity * float(count)), 0, count - 1);
+    else if (pick == PadMore::ByChance && count > 1) {      // never twice the same in a row
+        m_chance ^= m_chance << 13; m_chance ^= m_chance >> 17; m_chance ^= m_chance << 5;
+        which = last < 0 || last >= count ? int(m_chance % unsigned(count)) : (last + 1 + int(m_chance % unsigned(count - 1))) % count;
+    } else which = (last + 1) % count;
+    last = which;
+    strike(pad, *there[size_t(which)], e);
+}
+
+void DrumPadsInstrument::strike(int pad, const SamplePtr& sound, const NoteEvent& e) {
+    const float* p = m_p + pads::param(pad, 0);
     // A free voice, otherwise the oldest one
     Voice* voice = &m_voices[0];
     for (Voice& v : m_voices) {
@@ -27,7 +56,7 @@ void DrumPadsInstrument::noteOn(const NoteEvent& e, const Track&) {
     v.choked = false;
     v.pad = pad;
     v.age = ++m_age;
-    v.sound = m_sounds[size_t(pad)];
+    v.sound = sound;
     const double frames = v.sound->frames(), start = std::min(double(p[PadP::Start]) * frames, frames - 2);
     const bool back = p[PadP::Reverse] >= 0.5f;
     v.step = (back ? -1 : 1) * std::pow(2.0, (p[PadP::Pitch] + e.tune) / 12.0) * v.sound->sampleRate / m_sr;
@@ -41,6 +70,8 @@ void DrumPadsInstrument::noteOn(const NoteEvent& e, const Track&) {
 }
 
 void DrumPadsInstrument::render(float* L, float* R, int n) {
+    const int from = m_done;
+    m_done += n;
     if (!m_p) return;
     const float fadeStep = 1.f / (0.004f * m_sr);
     for (Voice& v : m_voices) {
@@ -48,6 +79,9 @@ void DrumPadsInstrument::render(float* L, float* R, int n) {
         const float* p = m_p + pads::param(v.pad, 0);
         const Sample& s = *v.sound;
         const int last = s.frames() - 1;
+        const Place& own = m_places[size_t(v.pad)];
+        float* outL = own.l ? own.l + from : L;
+        float* outR = own.r ? own.r + from : R;
         float gl, gr;
         dsp::panGains(p[PadP::Pan], gl, gr);
         gl *= v.left;
@@ -68,8 +102,8 @@ void DrumPadsInstrument::render(float* L, float* R, int n) {
             if (filtered) { l = v.filter[0].process(l); r = v.filter[1].process(r); }
             if (v.choked && (v.fade -= fadeStep) <= 0) { v.active = false; break; }
             const float g = level * v.env * v.fade;
-            L[i] += l * g * gl;
-            R[i] += r * g * gr;
+            outL[i] += l * g * gl;
+            outR[i] += r * g * gr;
             v.env *= v.fall;
             v.pos += v.step * m_bend;
         }
