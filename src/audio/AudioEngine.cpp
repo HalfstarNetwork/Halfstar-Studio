@@ -1024,6 +1024,58 @@ float AudioEngine::effectReduction(int uid) const {
     return it != m_effects.end() ? it->second->reduction.load() : 0.f;
 }
 
+double AudioEngine::Compared::Ear::hear(const float* L, const float* R, int n) {
+    double sum = 0;
+    for (int i = 0; i < n; ++i) {
+        const float l = bright.process(cut.process(L[i], 0), 0), r = bright.process(cut.process(R[i], 1), 1);
+        sum += double(l) * l + double(r) * r;
+    }
+    return sum / std::max(1, n);
+}
+void AudioEngine::Compared::enter(const float* L, const float* R, int n, float sr, int now) {
+    if (turn != now) {
+        turn = now;
+        heard = 0;
+        gain = 1000.f;
+        for (Ear* e : { &before, &after }) {
+            e->power = 0;
+            e->cut.reset();
+            e->bright.reset();
+            e->cut.set(dsp::Biquad::HighPass, sr, 60, 0.5f);
+            e->bright.set(dsp::Biquad::HighShelf, sr, 1700, 0.7071f, 4);
+        }
+    }
+    passing = before.hear(L, R, n);
+}
+void AudioEngine::Compared::leave(const float* L, const float* R, int n, float sr) {
+    const double out = after.hear(L, R, n);
+    if (passing < 1e-6) return;         // a silence says nothing
+    const double part = std::max(double(n) / double(heard + n), double(n) / (4.0 * double(sr)));
+    heard += n;
+    before.power += (passing - before.power) * part;
+    after.power += (out - after.power) * part;
+    if (heard > int64_t(sr) && after.power > 1e-10) gain = float(10 * std::log10(after.power / before.power));
+}
+
+void AudioEngine::measureLoudness(int trackId) {
+    if (m_measured.exchange(trackId) != trackId) ++m_measureTurn;
+}
+bool AudioEngine::effectLoudness(int uid, float* db) const {
+    const auto it = m_effects.find(uid);
+    const float g = it != m_effects.end() ? it->second->loudness.gain.load() : 1000.f;
+    if (g < 999) *db = g;
+    return g < 999;
+}
+bool AudioEngine::chainLoudness(float* db) const {
+    const float g = m_chain.gain;
+    if (g < 999) *db = g;
+    return g < 999;
+}
+void AudioEngine::playBare(int trackId, float gainDb) {
+    m_bareGain = dsp::dbToGain(std::clamp(gainDb, -36.f, 36.f));
+    m_bare = trackId;
+}
+
 // ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
@@ -1660,7 +1712,7 @@ void AudioEngine::updateRouting(int slotCount) {
     std::array<int, MAX_TRACKS> latency {};
     const auto effects = [&](const Track& t) {
         int sum = 0;
-        if (m_frozen.count(t.id)) return sum;
+        if (m_frozen.count(t.id) || (!m_offline && t.id == m_bare)) return sum;
         for (const auto& e : t.effects) if (const EffectRT* rt = e.bypass ? nullptr : effectOf(e)) sum += rt->latency;
         return sum;
     };
@@ -1689,6 +1741,14 @@ void AudioEngine::processMixer(int n) {
         float* L = m_bus[size_t(slot)][0].data();
         float* R = m_bus[size_t(slot)][1].data();
         if (m_frozen.count(tr.id)) return;      // they are in the recording
+        if (!m_offline && tr.id == m_bare) {
+            const float to = m_bareGain;
+            for (int i = 0; i < n; ++i) { L[i] *= to; R[i] *= to; }
+            return;
+        }
+        const bool measured = !m_offline && tr.id == m_measured;
+        const int turn = m_measureTurn;
+        if (measured) m_chain.enter(L, R, n, float(m_sr), turn);
         std::array<std::array<float, SUB_BLOCK>, 2> side;
         int now = m_routing.departure(slot);    // delay of the signal at each point of the chain
         for (const auto& e : tr.effects) if (const EffectRT* rt = e.bypass ? nullptr : effectOf(e)) now -= rt->latency;
@@ -1715,10 +1775,16 @@ void AudioEngine::processMixer(int n) {
                     }
                 }
             } else pushExposed(*rt.plugin, rt.sentExposed, e.exposed);
+            if (measured) rt.loudness.enter(L, R, n, float(m_sr), turn);
             rt.plugin->process(L, R, n, noEvents, ti, sideL, sideR);
+            if (measured) rt.loudness.leave(L, R, n, float(m_sr));
+            const float trim = e.trim == 0.f ? 1.f : dsp::dbToGain(e.trim), from = rt.trim < 0 ? trim : rt.trim;
+            if (trim != 1.f || from != 1.f) for (int i = 0; i < n; ++i) { const float g = from + (trim - from) * float(i + 1) / float(n); L[i] *= g; R[i] *= g; }
+            rt.trim = trim;
             now += rt.latency;
             if (rt.native) rt.reduction = float(rt.plugin->outputValue(kMeterParamId) * 48.0);
         }
+        if (measured) m_chain.leave(L, R, n, float(m_sr));
     };
     // The voice of the singer, on its track; on the master when that will be made for the recording
     if (!m_offline && hasInput()) for (auto& t : m_takings) {

@@ -707,6 +707,56 @@ int runEngineSelfTest() {
         Project again;
         b.check(again.fromJson(p.toJson()) && again.track(ids[1]) && again.track(ids[1])->input == -3, "the input of a track is saved");
     }
+    // An effect as loud as the sound without it, measured while it plays
+    {
+        Project& p = b.fresh();
+        AudioEngine& e = b.app.engine();
+        const int id = b.audioTrack(p, QStringLiteral("Tone"), b.sound(QStringLiteral("tone.wav"), 8 * 96000, [](int i) { return float(0.1 * std::sin(2 * M_PI * 440 * i / 48000.0)); }), 8);
+        int uid = 0;
+        {
+            auto g = p.lock();
+            EffectSlot fx;
+            fx.uid = uid = p.newId();
+            fx.type = EffectType::EQ;
+            fx.params = defaultValues(effectParams(fx.type));
+            const auto& infos = effectParams(fx.type);
+            for (size_t i = 0; i < infos.size(); ++i) { if (infos[i].name == QStringLiteral("Mid freq")) fx.params[i] = 440; if (infos[i].name == QStringLiteral("Mid")) fx.params[i] = 9; }
+            p.track(id)->effects.push_back(fx);
+        }
+        b.app.notifyChanged(true);
+        e.shutdown();
+        std::vector<float> out(BLOCK * 2);
+        const auto listen = [&](double seconds) {       // the loudness of its second half
+            double sum = 0;
+            const int blocks = int(seconds * RATE / BLOCK);
+            for (int k = 0; k < blocks; ++k) { e.audioCallback(out.data(), BLOCK); if (k >= blocks / 2) for (int i = 0; i < BLOCK; ++i) sum += double(out[size_t(i) * 2]) * out[size_t(i) * 2]; }
+            return 10 * std::log10(sum / double((blocks - blocks / 2) * BLOCK) + 1e-20);
+        };
+        const auto bypass = [&](bool on) { auto g = p.lock(); p.track(id)->effects[0].bypass = on; };
+        e.measureLoudness(-1);
+        e.measureLoudness(id);
+        e.setPosition(0);
+        e.play();
+        float one = 0, all = 0;
+        const bool early = e.effectLoudness(uid, &one);
+        const double loud = listen(3);
+        const bool known = e.effectLoudness(uid, &one) && e.chainLoudness(&all);
+        b.check(!early && known && std::abs(one - 9) < 0.5f && std::abs(all - one) < 0.05f, "how much louder an effect makes the sound");
+        e.playBare(id, all);
+        const double bare = listen(1);
+        e.playBare(-1, 0);
+        b.check(std::abs(bare - loud) < 0.3, "the track without its effects, as loud as with them");
+        { auto g = p.lock(); p.track(id)->effects[0].trim = -one; }
+        const double trimmed = listen(1);
+        bypass(true);
+        const double plain = listen(1);
+        bypass(false);
+        e.stop();
+        b.check(std::abs(trimmed - plain) < 0.3 && loud > plain + 8, "an effect on and off at the same loudness");
+        Project again;
+        b.check(again.fromJson(p.toJson()) && again.track(id) && std::abs(again.track(id)->effects[0].trim + one) < 0.01f, "and it is saved");
+        e.measureLoudness(-1);
+    }
     // Punch in and out: a phrase in the middle of a take is sung again
     {
         Project& p = b.fresh();
