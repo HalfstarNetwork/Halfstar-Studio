@@ -11,6 +11,9 @@
 #include "core/Gestures.h"
 #include "core/Groups.h"
 #include "core/Freeze.h"
+#include "core/Layers.h"
+#include "core/Mixes.h"
+#include "core/PluginOutputs.h"
 #include "core/Takes.h"
 #include "core/Pads.h"
 #include "core/Modulation.h"
@@ -19,16 +22,19 @@
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/Warp.h"
-#include "core/StepTools.h"
 #include "ui/TrackActions.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QJsonDocument>
+#include <QTemporaryDir>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <random>
 #include <thread>
 
@@ -46,6 +52,10 @@ static QString broken(Project& p) {
     }
     for (const auto& t : p.tracks) {
         if (p.leadsTo(t.output, t.id) || std::any_of(t.sends.begin(), t.sends.end(), [&](const Send& s) { return p.leadsTo(s.target, t.id); })) return QStringLiteral("%1 goes round in circles").arg(t.name);
+        const Track* from = p.track(t.notesFrom);
+        if (t.notesFrom && (!from || !from->isInstrument() || !t.isInstrument() || from->notesFrom)) return QStringLiteral("%1 plays the notes of a wrong track").arg(t.name);
+        const Track* player = p.track(t.outputOf);
+        if (t.outputOf && (!player || !player->isInstrument() || t.kind != TrackKind::Bus)) return QStringLiteral("%1 is the output of a wrong track").arg(t.name);
     }
     ids.clear();
     for (const auto& c : p.clips) {
@@ -55,6 +65,83 @@ static QString broken(Project& p) {
         if (c.length <= 0 || c.start < 0) return QStringLiteral("a clip has a wrong place: %1 + %2").arg(c.start).arg(c.length);
     }
     if (p.loopEnd <= p.loopStart || p.loopStart < 0) return QStringLiteral("wrong loop section");
+    return {};
+}
+
+// The project as it was left is exported: twice, with one core, saved and opened. It is always the
+// same sound. Then some of its tracks are frozen, which is hardly heard. Says what differs, and from when
+static QString soundsDifferent(const QString& dir, std::mt19937& rng) {
+    auto& a = App::get();
+    AudioEngine& e = a.engine();
+    QString error;
+    const auto render = [&](std::vector<float>& out) {
+        static unsigned drawn = 1;
+        std::srand(++drawn);        // what plugins draw by themselves is never the same
+        AudioEngine::ExportOptions o;
+        o.part = AudioEngine::ExportOptions::Part::Range;
+        { auto g = a.project().lock(); o.from = a.project().loopStart; o.to = std::min(a.project().loopEnd, o.from + 6 * TICKS_PER_BAR); }
+        o.tailSeconds = 0.5;
+        o.bits = 32;
+        o.wavPath = QDir(dir).filePath(QStringLiteral("same.wav"));
+        QFile file(o.wavPath);
+        if (!e.exportSong(o, nullptr, &error) || !file.open(QIODevice::ReadOnly)) return;
+        const QByteArray all = file.readAll().mid(44);
+        out.resize(size_t(all.size()) / sizeof(float));
+        std::memcpy(out.data(), all.constData(), out.size() * sizeof(float));
+    };
+    std::vector<float> first, other;
+    const auto compare = [&](const char* how) {
+        render(other);
+        if (first.size() != other.size()) return QStringLiteral("not as long %1").arg(QLatin1String(how));
+        float most = 0;
+        size_t at = first.size();
+        for (size_t i = 0; i < first.size(); ++i) if (first[i] != other[i]) { at = std::min(at, i); most = std::max(most, std::abs(first[i] - other[i])); }
+        return at == first.size() ? QString() : QStringLiteral("another sound %1: from sample %2 of %3, up to %4").arg(QLatin1String(how)).arg(at / 2).arg(first.size() / 2).arg(most);
+    };
+    render(first);
+    if (first.empty()) return QStringLiteral("no export: %1").arg(error);
+    float peak = 0;
+    for (float v : first) peak = std::max(peak, std::abs(v));
+    fprintf(stderr, "     compared: %.1f s, peak %.2f\n", double(first.size()) / 2 / e.sampleRate(), double(peak));
+    if (const QString what = compare("the second time"); !what.isEmpty()) return what;
+    e.setCores(1);
+    if (const QString what = compare("with one core"); !what.isEmpty()) return what;
+    const QString path = QDir(dir).filePath(QStringLiteral("same.halfstar"));
+    if (!a.saveProject(path, &error) || !a.openProject(path, &error)) return QStringLiteral("cannot save and open: %1").arg(error);
+    if (const QString what = compare("once saved and opened"); !what.isEmpty()) return what;
+
+    std::vector<int> some;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        if (p.songLengthTicks() > 40 * TICKS_PER_BAR) return {};
+        for (Track& t : p.tracks) {
+            t.frozen.clear();
+            t.frozenKey.clear();
+            if (t.kind != TrackKind::Bus) some.push_back(t.id);
+        }
+        p.loopStart = 0;            // a recording has the tails of what came before
+        ++p.structureVersion;
+    }
+    a.notifyChanged(true);
+    render(first);
+    std::shuffle(some.begin(), some.end(), rng);
+    some.resize(std::min<size_t>(some.size(), 5));
+    // After the last bar, the notes of an instrument are let go, and a recording fades out: a little
+    // before it, for a track that is ahead of the others
+    const size_t tail = size_t(e.sampleRate() * (0.5f + Track::MAX_DELAY / 1000.f)) * 2;
+    double loud = 1e-3;
+    for (float v : first) loud += double(v) * double(v);
+    for (int id : some) {
+        if (!freeze::track(id, nullptr, &error)) continue;
+        render(other);
+        double off = 0;
+        for (size_t i = 0; i + tail < std::min(first.size(), other.size()); ++i) off += std::pow(double(first[i]) - double(other[i]), 2);
+        const double part = std::sqrt(off / loud);
+        QString name;
+        { auto g = a.project().lock(); name = a.project().track(id)->name; }
+        if (part > 0.02) return QStringLiteral("another sound once %1 is frozen: %2 %").arg(name).arg(part * 100);
+    }
     return {};
 }
 
@@ -107,7 +194,22 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(61)) {
+        switch (pick(66)) {
+        case 61: edit("layers", true, [&](Project& p) {
+            const int what = pick(4), other = p.tracks.empty() ? 0 : p.tracks[size_t(pick(int(p.tracks.size())))].id;
+            if (what == 0 && p.tracks.size() < 24) layers::add(p, track, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Layer"));
+            else if (what == 1 && p.clips.size() < 300) layers::takeNotes(p, track, pick(2) == 1);
+            else layers::follow(p, track, pick(4) ? other : 0);
+        }); break;
+        case 62: edit("plugin outputs", true, [&](Project& p) { if (const Track* t = p.track(track); t && t->isInstrument() && p.tracks.size() < 24) outputs::add(p, track, 1 + pick(3), QStringLiteral("Output")); }); break;
+        case 63: edit("early or late", true, [&](Project& p) { if (Track* t = p.track(track); t && track != MASTER_ID) t->delay = pick(3) ? float(pick(201) - 100) : 0.f; }); break;
+        case 64: edit("sends before the fader", true, [&](Project& p) { if (Track* t = p.track(track)) for (Send& s : t->sends) s.pre = pick(2); }); break;
+        case 65: edit("mixes", true, [&](Project& p) {
+            const int what = pick(5);
+            if (p.mixes.empty() || (what == 0 && p.mixes.size() < 5)) mixes::add(p);
+            else if (what == 1) mixes::remove(p, p.mixes[size_t(pick(int(p.mixes.size())))].id);
+            else mixes::go(p, p.mixes[size_t(pick(int(p.mixes.size())))].id);
+        }); break;
         case 59: edit("note effects", true, [&](Project& p) {
             Track* t = p.track(track);
             const auto& types = Extensions::get().noteEffects;
@@ -273,6 +375,11 @@ int runStressSelfTest(int seconds, unsigned seed) {
     run = false;
     audio.join();
     a.engine().stop();
+    if (failure.isEmpty()) {
+        Gestures::instance().finishAll();
+        const QTemporaryDir dir;
+        failure = soundsDifferent(dir.path(), rng);
+    }
     fprintf(stderr, "%s %lld edits, %lld audio blocks, seed %u%s\n", failure.isEmpty() ? "PASS" : "FAIL", count, blocks.load(), seed,
             failure.isEmpty() ? "" : qPrintable(QStringLiteral(": %1 (after: %2)").arg(failure, last)));
     return failure.isEmpty() ? 0 : 1;
