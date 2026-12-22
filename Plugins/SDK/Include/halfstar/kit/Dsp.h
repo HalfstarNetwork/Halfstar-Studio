@@ -62,6 +62,8 @@ inline float fastSine(float turns) {
 struct Rng {
     uint32_t s = 0x12345678u;
     float next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return float(s) * (2.f / 4294967296.f) - 1.f; }
+    // A series of its own for something new, such as a note: how the others draw theirs changes nothing
+    void fork(Rng& from) { from.next(); s = (from.s * 2654435761u) | 1u; }
 };
 
 // Smoothed parameter (avoids clicks when values change)
