@@ -473,6 +473,61 @@ int runEngineSelfTest() {
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
     }
+    // The pan and the tuning of a note, with every instrument
+    {
+        Project& p = b.fresh();
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Tune")).id;
+        const QString tone = b.sound(QStringLiteral("tuned.wav"), 48000, [](int i) { return 0.4f * float(std::sin(i * 6.283185307 * 261.63 / RATE) * std::exp(-i / 24000.0)); });
+        Note n;
+        n.length = 2 * PPQ;
+        const int clip = p.addNoteClip(track, 0, TICKS_PER_BAR).id;
+        const auto render = [&](int key, float fine, float pan) {
+            n.key = key;
+            n.fine = fine;
+            n.pan = pan;
+            p.pattern(p.clip(clip)->patternId)->notes = { n };
+            AudioEngine::ExportOptions opt;
+            opt.wavPath = b.dir.filePath(QStringLiteral("note.wav"));
+            opt.bits = 32;
+            opt.tailSeconds = 0;
+            QString err;
+            b.app.engine().exportSong(opt, nullptr, &err);
+            return SampleCache::decodeFile(opt.wavPath, RATE);
+        };
+        const auto power = [](const std::vector<float>& x) { double s = 0; for (int i = 0; i < 40000 && i < int(x.size()); ++i) s += double(x[size_t(i)]) * x[size_t(i)]; return s; };
+        const auto alike = [&](const std::vector<float>& x, const std::vector<float>& y) { double s = 0; for (int i = 0; i < 40000; ++i) s += double(x[size_t(i)]) * y[size_t(i)]; return s / std::sqrt(power(x) * power(y) + 1e-20); };
+        std::vector<InstrumentType> all { InstrumentType::Sampler };
+        for (const auto t : nativeInstruments()) all.push_back(t);
+        QStringList wrongPan, wrongTune;
+        for (const InstrumentType type : all) {
+            const QString name = instrumentName(type);
+            {
+                auto g = p.lock();
+                Track& t = *p.track(track);
+                t.type = type;
+                t.params = initialParams(type);
+                t.samplePath = type == InstrumentType::Sampler ? tone : QString();
+                ++p.structureVersion;
+            }
+            b.app.notifyChanged(true);
+            const SamplePtr right = render(60, 0, 1);
+            // They play through one loudspeaker
+            const bool one = name == QStringLiteral("Organ") || name == QStringLiteral("Keys");
+            if (!right || power(right->right) < 1e-3 || (!one && power(right->left) > power(right->right) * 1e-3)) wrongPan << name;
+            const SamplePtr higher = render(60, 100, 0), next = render(61, 0, 0), same = render(60, 0, 0);
+            const double close = alike(higher->left, next->left), apart = alike(same->left, higher->left);
+            const bool drawn = name == QStringLiteral("Granular") || name == QStringLiteral("Drum");      // by chance, or not in key
+            if (name == QStringLiteral("Organ") ? close > 0.9 : apart > 0.9 || (!drawn && close < 0.9)) wrongTune << QStringLiteral("%1 (%2, %3)").arg(name).arg(close).arg(apart);
+        }
+        b.check(all.size() > 9 && wrongPan.isEmpty(), qPrintable(QStringLiteral("each note has its own place, with every instrument %1").arg(wrongPan.join(QStringLiteral(", ")))));
+        b.check(wrongTune.isEmpty(), qPrintable(QStringLiteral("and its own tuning %1").arg(wrongTune.join(QStringLiteral(", ")))));
+        n.pan = -0.5f;
+        n.fine = 12;
+        p.pattern(p.clip(clip)->patternId)->notes = { n };
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.patterns.front().notes.front() == n, "they are saved");
+    }
     // Notes that wait for their turn, as the pattern repeats
     {
         Project& p = b.fresh();
