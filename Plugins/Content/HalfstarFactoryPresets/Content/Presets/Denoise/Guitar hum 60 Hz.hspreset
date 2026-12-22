@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Denoise",
+    "name": "Guitar hum 60 Hz",
+    "values": {
+        "Reduction": 12.0,
+        "Sensitivity": 0.0,
+        "Hum": 2.0,
+        "Listen": 0.0
+    }
+}

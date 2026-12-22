@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Denoise",
+    "name": "Bedroom voice",
+    "values": {
+        "Reduction": 16.0,
+        "Sensitivity": 1.0,
+        "Hum": 0.0,
+        "Listen": 0.0
+    }
+}

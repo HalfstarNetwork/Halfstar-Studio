@@ -183,11 +183,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Rooms: thirteen places computed from their size and their walls, with a graph
 - [x] Impulse responses of your own, in Rooms and in the Amp
 
-## Chapter 10 — Clean recordings (taken by `feat/mixing-tools`)
+## Chapter 10 — Clean recordings
 
-- [ ] Work on the spectrum in the Plugin Kit, for the two below
-- [ ] Noise reduction: the hiss, the fan and the hum of a room go away, the voice stays
-- [ ] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
+- [x] Work on the spectrum in the Plugin Kit, for the two below
+- [x] Denoise: the hiss, the fan and the hum of a room go away, the voice stays
+- [x] Smooth: harsh resonances of a voice, a cymbal or a synth are lowered while they ring
 
 ## Later
 

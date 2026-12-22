@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Smooth",
+    "name": "Tamed synth",
+    "values": {
+        "Amount": 0.7,
+        "Detail": 0.6,
+        "Speed": 40.0,
+        "From": 600.0,
+        "To": 12000.0,
+        "Listen": 0.0
+    }
+}
