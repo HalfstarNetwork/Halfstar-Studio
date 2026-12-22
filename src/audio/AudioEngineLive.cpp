@@ -51,10 +51,7 @@ void AudioEngine::leaveLive() {
     {
         auto g = m_project.lock();
         endLive();
-        for (auto& [id, rt] : m_instruments) {
-            if (rt->inst) rt->inst->allNotesOff();
-            if (rt->plugin) rt->plugin->allNotesOff();
-        }
+        allNotesOff();
     }
     emit transportChanged();
 }

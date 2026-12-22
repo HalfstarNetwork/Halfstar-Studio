@@ -4,6 +4,7 @@
 #include "LiveInput.h"
 #include "Loudness.h"
 #include "core/Live.h"
+#include "core/NoteEffects.h"
 #include "Routing.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
@@ -209,6 +210,7 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
+        NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;
         int latency = 0;           // samples
         float sentBend = 0.f, sentModulation = 0.f;
@@ -269,6 +271,11 @@ private:
     // Adds the audio clips heard from tick t0, for n samples, at a position of the block
     void renderAudioClips(double t0, int at, int n, double ticksPerSample);
     void processMixer(int n);
+    void allNotesOff();             // the project is locked
+    void applyNoteEffects(InstrumentRT& rt, const Track& t, NoteClock clock);
+    std::array<NoteChain::Part, 2> m_parts {};      // of the block: two when the song loops in it
+    int m_partCount = 0;
+    double m_idleTick = 0;          // goes on while the song is stopped
     void resetAllState();
     int slotOf(int trackId) const; // mixer buffer slot
 

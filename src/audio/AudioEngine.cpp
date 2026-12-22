@@ -223,10 +223,7 @@ void AudioEngine::stop() {
         auto g = m_project.lock();
         const bool wasPlaying = m_playing.exchange(false);
         m_countIn = 0;
-        for (auto& [id, rt] : m_instruments) {
-            if (rt->inst) rt->inst->allNotesOff();
-            if (rt->plugin) rt->plugin->allNotesOff();
-        }
+        allNotesOff();
         automation::release(m_project);
         endLive();
         // Second stop: back to the start of the loop section (or the song)
@@ -240,10 +237,7 @@ void AudioEngine::setPosition(double ticks) {
     auto g = m_project.lock();
     endLive();
     m_position = std::max(0.0, ticks);
-    for (auto& [id, rt] : m_instruments) {
-        if (rt->inst) rt->inst->allNotesOff();
-        if (rt->plugin) rt->plugin->allNotesOff();
-    }
+    allNotesOff();
     emit transportChanged();
 }
 
@@ -366,11 +360,7 @@ std::vector<Note> AudioEngine::capturedNotes(int trackId) const {
 
 void AudioEngine::allLiveNotesOff() {
     auto g = m_project.lock();
-    if (m_playing) return;
-    for (auto& [id, rt] : m_instruments) {
-        if (rt->inst) rt->inst->allNotesOff();
-        if (rt->plugin) rt->plugin->allNotesOff();
-    }
+    if (!m_playing) allNotesOff();
 }
 
 void AudioEngine::previewSample(const QString& path, double ratio, float semitones, bool inTime) {
@@ -660,6 +650,7 @@ void AudioEngine::syncRuntime() {
             slot->bufR.assign(SUB_BLOCK, 0.f);
         }
     }
+    for (const auto& t : m_project.tracks) if (const auto it = m_instruments.find(t.id); it != m_instruments.end()) it->second->notes.sync(t.noteEffects);
     for (auto it = m_instruments.begin(); it != m_instruments.end();)
         it = seen.count(it->first) ? std::next(it) : m_instruments.erase(it);
     for (auto& l : loads) {
@@ -895,7 +886,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             // A key hit and released within a block: the release comes after, or the note would never end
             auto& ev = it->second->events;
             const bool same = !e.on && std::any_of(ev.begin(), ev.end(), [&](const NoteEvent& o) { return o.on && o.voiceTag == -1000 - e.key; });
-            ev.push_back({ same ? n - 1 : 0, e.on, e.key, e.vel, false, -1000 - e.key });
+            ev.push_back({ same ? n - 1 : 0, e.on, e.key, e.vel, false, -1000 - e.key, true });
         }
         m_live.clear();
     }
@@ -908,6 +899,9 @@ void AudioEngine::renderSub(int n, bool realtime) {
     }
 
     double t0 = m_position.load();
+    m_partCount = 1;
+    m_parts[0] = { 0, n, m_idleTick, tps, m_pass };
+    m_idleTick += n * tps;
     const bool countIn = m_playing && m_countIn.load() > 0;
     const bool running = m_playing && !countIn;
     if (running) {
@@ -937,12 +931,16 @@ void AudioEngine::renderSub(int n, bool realtime) {
                 f.insert(f.end(), rt->events.begin(), rt->events.end());
                 rt->events = std::move(f);
             }
+            m_partCount = 2;
+            m_parts[0] = { 0, split, t0, before, m_pass - 1 };
+            m_parts[1] = { split, n - split, start, then, m_pass };
             renderAudioClips(t0, 0, split, before);
             renderAudioClips(start, split, n - split, then);
             renderFrozen(t0, 0, split, before, true);
             renderFrozen(start, split, n - split, then, true);
             m_position = t1b;
         } else if (m_liveOn) {
+            m_parts[0] = { 0, n, t0, tps, m_pass };
             const double until = m_liveFrom;
             const int split = std::clamp(int((until - t0) / tps + 0.48), 0, n);
             automation::apply(m_project, t0, t0 < until);
@@ -957,6 +955,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
             endMissedNotes(t0);
             m_position = t1;
         } else {
+            m_parts[0] = { 0, n, t0, tps, m_pass };
             automation::apply(m_project, t0);
             collectEvents(t0, t1, n, tps);
             renderAudioClips(t0, 0, n, tps);
@@ -970,6 +969,13 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (!running) renderFrozen(t0, 0, n, tps, false);
 
     // Instruments: each track renders into its own mixer slot
+    NoteClock clock;
+    clock.playing = running;
+    clock.ending = m_exporting && !m_playing;
+    clock.scaleRoot = m_project.scaleRoot;
+    clock.scale = m_project.scale;
+    clock.barTicks = m_project.meter.barTicks();
+    clock.ticksPerSecond = map.bpmAt(t0) / 60.0 * PPQ;
     TransportInfo ti { map.bpmAt(t0), t0 / PPQ, running, m_offline, m_project.meter.beats, m_project.meter.unit };
     for (int i = 0; i + 1 < slotCount; ++i) {
         const Track& t = m_project.tracks[size_t(i)];
@@ -978,9 +984,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
         if (it == m_instruments.end()) continue;
         InstrumentRT& rt = *it->second;
         auto& ev = rt.events;
-        std::stable_sort(ev.begin(), ev.end(), [](const NoteEvent& a, const NoteEvent& b) {
-            return a.offset < b.offset || (a.offset == b.offset && !a.on && b.on);
-        });
+        NoteChain::sort(ev);
+        applyNoteEffects(rt, t, clock);
         float* L = rt.bufL.data();
         float* R = rt.bufR.data();
         std::fill_n(L, n, 0.f);
@@ -1069,6 +1074,14 @@ void AudioEngine::applyBend(InstrumentRT& rt, const Track& t) {
     const float range = rt.native ? 12.f : 2.f;
     if (id >= 0) rt.plugin->setParameter(id, std::clamp(0.5f + bend / (2 * range), 0.f, 1.f));
     rt.sentBend = bend;
+}
+
+void AudioEngine::applyNoteEffects(InstrumentRT& rt, const Track& t, NoteClock clock) {
+    if (rt.notes.takeChanged(t.noteEffects)) {
+        if (rt.inst) rt.inst->allNotesOff();
+        if (rt.plugin) rt.plugin->allNotesOff();
+    }
+    if (rt.notes.active()) rt.notes.process(rt.events, t.noteEffects, m_parts.data(), m_partCount, clock);
 }
 
 void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
@@ -1476,11 +1489,16 @@ void AudioEngine::playReference(int n) {
     m_refPlace = double(m_refAt) / double(frames);
 }
 
-void AudioEngine::resetAllState() {
+void AudioEngine::allNotesOff() {
     for (auto& [id, rt] : m_instruments) {
+        rt->notes.reset();
         if (rt->inst) rt->inst->allNotesOff();
         if (rt->plugin) rt->plugin->allNotesOff();
     }
+}
+
+void AudioEngine::resetAllState() {
+    allNotesOff();
     for (auto& [id, rt] : m_effects) if (rt->plugin && rt->native) rt->plugin->reset();
 }
 
@@ -1560,6 +1578,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
                 // End of the song: let the tails ring out (reverb, delay, releases)
                 m_playing = false;
                 for (auto& [id, rt] : m_instruments) {
+                    if (rt->notes.active()) { rt->notes.releaseKeys(); continue; }     // its echoes ring too
                     if (rt->inst) rt->inst->allNotesOff();
                     if (rt->plugin) rt->plugin->allNotesOff();
                 }
