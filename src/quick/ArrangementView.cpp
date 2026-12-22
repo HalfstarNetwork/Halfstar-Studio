@@ -846,6 +846,46 @@ void ArrangementView::nudge(int ticks) {
     });
 }
 
+void ArrangementView::goToClip(int along, int down) {
+    auto& a = App::get();
+    int found = 0, track = 0;
+    QRectF place;
+    QString said;
+    {
+        auto g = a.project().lock();
+        const Project& p = a.project();
+        const Clip* from = a.project().clip(a.selectedClip());
+        const int row = from ? rowOfClip(*from) : -1;
+        const Clip* best = nullptr;
+        // The nearest one that way; without any clip to start from, the first one of the song
+        const auto key = [&](const Clip& c) -> std::pair<int, int> {
+            const int r = rowOfClip(c);
+            if (r < 0) return { -1, 0 };
+            if (row < 0) return { r, c.start };
+            if (along) return r == row && (c.start - from->start) * along > 0 ? std::pair(0, (c.start - from->start) * along) : std::pair(-1, 0);
+            if ((r - row) * down <= 0) return { -1, 0 };
+            return { (r - row) * down, std::max({ 0, c.start - from->start, from->start - (c.start + c.length - 1) }) };
+        };
+        std::pair<int, int> least;
+        for (const Clip& c : p.clips) if (const auto k = key(c); k.first >= 0 && (!best || k < least)) { best = &c; least = k; }
+        if (!best) return;
+        found = best->id;
+        track = best->track;
+        place = clipRect(*best);
+        const Track* t = p.track(track);
+        const int bars = (best->length + barTicks() - 1) / barTicks();
+        const Pattern* pat = best->type == ClipType::Notes ? p.pattern(best->patternId) : nullptr;
+        const QString kind = best->type == ClipType::Automation ? QStringLiteral("automation") : best->type == ClipType::Audio ? QStringLiteral("audio") : QStringLiteral("%1 notes").arg(pat ? int(pat->notes.size()) : 0);
+        said = QStringLiteral("%1, bar %2, %3 %4, %5%6").arg(t ? t->name : QString()).arg(best->start / barTicks() + 1).arg(bars).arg(bars == 1 ? QStringLiteral("bar") : QStringLiteral("bars"), kind, best->muted ? QStringLiteral(", muted") : QString());
+    }
+    a.selectTrack(track);
+    a.selectClip(found);
+    if (place.left() - scrollX < HEADER_W || place.left() - scrollX > width() - 40) setScrollX(place.left() - HEADER_W - 30);
+    if (place.top() - scrollY < headH()) setScrollY(place.top() - headH());
+    else if (place.bottom() - scrollY > height()) setScrollY(place.bottom() - height());
+    emit a.statusMessage(said);
+}
+
 void ArrangementView::toggleMute() {
     editSelection(QStringLiteral("Mute clips"), [](Project& p, const clips::Ids& ids) {
         const bool on = std::any_of(ids.begin(), ids.end(), [&](int id) { const Clip* c = p.clip(id); return c && !c->muted; });
@@ -1588,6 +1628,8 @@ void ArrangementView::keyPressEvent(QKeyEvent* e) {
         case Qt::Key_C: copySelected(false); return;
         case Qt::Key_X: copySelected(true); return;
         case Qt::Key_V: paste(); return;
+        case Qt::Key_Left: goToClip(-1, 0); return;
+        case Qt::Key_Right: goToClip(1, 0); return;
         default: break;
         }
     } else if (e->modifiers() & Qt::AltModifier) {
@@ -1607,6 +1649,16 @@ void ArrangementView::keyPressEvent(QKeyEvent* e) {
         switch (e->key()) {
         case Qt::Key_Left: nudge(-snapTicks()); return;
         case Qt::Key_Right: nudge(snapTicks()); return;
+        case Qt::Key_Up: goToClip(0, -1); return;
+        case Qt::Key_Down: goToClip(0, 1); return;
+        case Qt::Key_Return: case Qt::Key_Enter: {
+            auto& a = App::get();
+            const int id = a.selectedClip();
+            bool notes = false;
+            { auto g = a.project().lock(); if (const Clip* c = a.project().clip(id)) notes = c->type == ClipType::Notes; }
+            if (notes) a.openPianoRoll(id);
+            return;
+        }
         case Qt::Key_Escape: App::get().selectClip(0); return;
         default: break;
         }

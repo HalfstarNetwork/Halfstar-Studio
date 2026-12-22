@@ -23,6 +23,8 @@ Rectangle {
         font.weight: Font.Medium
         color: Theme.text
         selectByMouse: true
+        activeFocusOnTab: true
+        Accessible.name: "Tempo"
         validator: DoubleValidator { bottom: 40; top: 300; decimals: 2 }
         onEditingFinished: { Studio.setBpm(parseFloat(text)); Studio.commitBpm(); focus = false }
     }

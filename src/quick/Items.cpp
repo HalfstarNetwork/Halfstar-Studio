@@ -27,6 +27,8 @@ KnobItem::KnobItem(QQuickItem* parent) : CrispItem(parent) {
     setImplicitSize(64, 66);
     setCursor(Qt::SizeVerCursor);
     setAcceptHoverEvents(true);
+    setActiveFocusOnTab(true);
+    connect(this, &KnobItem::valueChanged, this, [this] { if (hasActiveFocus()) describe(); });
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &KnobItem::refresh);
     connect(&UiClock::instance(), &UiClock::tick, this, &KnobItem::refresh);   // follows automation
@@ -64,7 +66,7 @@ void KnobItem::refresh() {
     auto g = p.lock();
     if (const bool linked = isLinked(p, m_paramId); linked != m_linked) { m_linked = linked; update(); }
     ParamRef r = resolveParam(p, m_paramId);
-    if (r.valid() && *r.value != m_value) { m_value = *r.value; update(); }
+    if (r.valid() && *r.value != m_value) { m_value = *r.value; update(); if (hasActiveFocus()) emit valueChanged(); }
 }
 
 void KnobItem::write() {
@@ -77,12 +79,55 @@ void KnobItem::setNorm(float n) {
     m_value = v;
     write();
     update();
+    emit valueChanged();
+}
+
+void KnobItem::setValue(double v) {
+    setNorm(m_info.toNorm(float(v)));
+    if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Adjust %1").arg(m_label), true);
+}
+
+// "Pan, Kick"
+static QString withTrack(const QString& what, int track) {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    const Track* t = p.track(track);
+    return t ? QStringLiteral("%1, %2").arg(what, track == MASTER_ID ? QStringLiteral("Master") : t->name) : what;
+}
+
+void KnobItem::describe() {
+    CrispItem::describe(QAccessible::Dial, m_paramId.startsWith(QStringLiteral("tr/")) ? withTrack(m_label, m_paramId.section(QLatin1Char('/'), 1, 1).toInt()) : m_label, valueText());
+}
+
+// Which way a key turns a setting, and how far: 1 a step, 10 a large one, 0.2 with Shift. 0: another key
+static float turnOf(const QKeyEvent* e) {
+    if (e->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) return 0;
+    switch (e->key()) {
+    case Qt::Key_Up: case Qt::Key_Right: return e->modifiers() & Qt::ShiftModifier ? 0.2f : 1;
+    case Qt::Key_Down: case Qt::Key_Left: return e->modifiers() & Qt::ShiftModifier ? -0.2f : -1;
+    case Qt::Key_PageUp: return 10;
+    case Qt::Key_PageDown: return -10;
+    default: return 0;
+    }
+}
+
+void KnobItem::keyPressEvent(QKeyEvent* e) {
+    if (const float turn = turnOf(e); turn != 0) {
+        // Whole numbers go one by one
+        const bool whole = m_info.kind != ParamKind::Linear && m_info.kind != ParamKind::Log;
+        if (whole) setNorm(m_info.toNorm(std::clamp(m_value + (turn > 0 ? 1.f : -1.f) * std::max(1.f, std::round(std::abs(turn) / 4)), m_info.min, m_info.max)));
+        else setNorm(norm() + turn * 0.01f);
+        if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Adjust %1").arg(m_label), true);
+    } else if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) reset();
+    else if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter || e->key() == Qt::Key_Menu) menu(mapToGlobal(QPointF(0, height())).toPoint());
+    else e->ignore();
 }
 
 void KnobItem::reset() {
     m_value = m_info.def;
     write();
     update();
+    emit valueChanged();
     if (!m_paramId.isEmpty()) App::get().commit(QStringLiteral("Reset %1").arg(m_label));
 }
 
@@ -228,18 +273,19 @@ void KnobItem::hoverEnterEvent(QHoverEvent*) {
 }
 void KnobItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
 
+void KnobItem::menu(const QPoint& at) {
+    QMenu m;
+    m.addAction(QStringLiteral("Reset to default"), [this] { reset(); });
+    if (!m_paramId.isEmpty()) {
+        m.addSeparator();
+        addParamActions(m, m_paramId);
+    }
+    m.exec(at);
+}
+
 void KnobItem::mousePressEvent(QMouseEvent* e) {
     Hints::instance()->leave(this);
-    if (e->button() == Qt::RightButton) {
-        QMenu m;
-        m.addAction(QStringLiteral("Reset to default"), [this] { reset(); });
-        if (!m_paramId.isEmpty()) {
-            m.addSeparator();
-            addParamActions(m, m_paramId);
-        }
-        m.exec(QCursor::pos());
-        return;
-    }
+    if (e->button() == Qt::RightButton) { menu(QCursor::pos()); return; }
     m_dragging = true;
     m_last = e->globalPosition();
     m_dragNorm = norm();
@@ -306,6 +352,8 @@ FaderItem::FaderItem(QQuickItem* parent) : CrispItem(parent) {
     setImplicitSize(56, 220);
     setCursor(Qt::PointingHandCursor);
     setAcceptHoverEvents(true);
+    setActiveFocusOnTab(true);
+    connect(this, &FaderItem::readoutChanged, this, [this] { if (hasActiveFocus()) describe(); });
 
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &FaderItem::readGain);
@@ -473,6 +521,31 @@ void FaderItem::mousePressEvent(QMouseEvent* e) {
     m_drag = true;
     if (std::abs(y - cy) <= (Theme::look().analogFader() ? 14 : 10)) m_grabOffset = y - cy;
     else { m_grabOffset = 0; setGain(posToGain(posForY(y)), true); }
+}
+
+double FaderItem::value() const { return m_gain <= 1e-5f ? from() : 20 * std::log10(double(m_gain)); }
+
+void FaderItem::setValue(double db) {
+    setGain(db <= from() ? 0.f : std::pow(10.f, float(std::min(db, to())) / 20.f), true);
+    App::get().commit(QStringLiteral("Volume"), true);
+}
+
+void FaderItem::describe() { CrispItem::describe(QAccessible::Slider, withTrack(QStringLiteral("Volume"), m_track), readout() + QStringLiteral(" dB")); }
+
+void FaderItem::keyPressEvent(QKeyEvent* e) {
+    // Half a decibel at a time; from the very bottom, as the fader does
+    if (const float turn = turnOf(e); turn != 0) {
+        const float pos = gainToPos(m_gain);
+        if (pos > kPos[1]) setValue(std::round((value() + turn * 0.5) * 10) / 10);
+        else setValue(turn > 0 ? kDb[1] + 1 : from());
+    } else if (e->key() == Qt::Key_Delete || e->key() == Qt::Key_Backspace) {
+        setGain(volumeToGain(0.8f), true);
+        App::get().commit(QStringLiteral("Volume"));
+    } else if (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter || e->key() == Qt::Key_Menu) {
+        QMenu m;
+        addParamActions(m, QStringLiteral("tr/%1/vol").arg(m_track));
+        m.exec(mapToGlobal(QPointF(0, height() / 2)).toPoint());
+    } else e->ignore();
 }
 
 void FaderItem::mouseMoveEvent(QMouseEvent* e) {

@@ -14,7 +14,7 @@ T.AbstractButton {
     implicitHeight: 38
     implicitWidth: row.implicitWidth + 22
     hoverEnabled: true
-    focusPolicy: Qt.NoFocus
+    focusPolicy: Qt.TabFocus
     contentItem: Item {
         Row {
             id: row
@@ -48,5 +48,12 @@ T.AbstractButton {
     }
     MiddleClose { onClosed: tab.closeClicked() }
     GuideRing { name: tab.place; visible: on && tab.place !== "" && !tab.active; anchors.topMargin: 4; anchors.bottomMargin: 4 }
+    Accessible.name: tab.title
+    Accessible.description: tab.tip.split("\n").slice(1).join(" ")
+    Keys.onReturnPressed: tab.press()
+    Keys.onEnterPressed: tab.press()
+    // As a click would. Space plays the song
+    function press() { if (!enabled) return; if (checkable) { toggle(); toggled() } clicked() }
+    FocusRing {}
     Tip { text: tab.tip; on: tab.hovered && !tab.down }
 }

@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Without a mouse: Tab goes through the buttons, knobs and faders, arrows turn them, Enter presses. In the Sequencer, arrows go from step to step and Enter puts a hit; in the Arrangement and the Piano roll, they go from clip to clip and from note to note, and the status bar says where you are
+- Screen readers are told what every button, knob and fader is, its value, and what the status bar says
 - Guided tour: your first song in six small things to do, in your own project. A card says what and where, and goes on when you have done it. Offered with the first project, and always in the *Help* menu
 - The notes that a plugin plays itself (its arpeggiator, its patterns) written in a clip: *Write the notes the plugin plays*, on its track or on a clip. They can then be edited, or given to another instrument
 - Listen to a template before choosing it: a play button on its card, on the welcome screen and in *New project*

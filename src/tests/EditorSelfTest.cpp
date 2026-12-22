@@ -14,6 +14,7 @@
 #include "quick/Controllers.h"
 #include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
+#include "quick/Items.h"
 #include "quick/PianoRollView.h"
 #include "../../Plugins/Tools/HalfstarLive/Source/LiveView.h"
 #include "../../Plugins/Tools/HalfstarVoice/Source/VoiceView.h"
@@ -26,7 +27,10 @@
 #include "quick/WaveShapeItem.h"
 #include "ui/TrackActions.h"
 
+#include <QAccessible>
 #include <QCoreApplication>
+#include <QQmlComponent>
+#include <QQmlEngine>
 #include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QImage>
@@ -891,6 +895,108 @@ int runEditorSelfTest() {
         const bool looped = p.loopStart == 3 * TICKS_PER_BAR && p.loopEnd == 4 * TICKS_PER_BAR;
         a.undo();
         check(looped && p.loopStart != 3 * TICKS_PER_BAR, "a click on the loop is undone");
+    }
+    // Without a mouse, and without a screen
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        int first, second, one, two, below;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.patterns.clear();
+            p.loopStart = TICKS_PER_BAR;
+            p.loopEnd = 2 * TICKS_PER_BAR;
+            first = p.tracks[0].id;
+            second = p.tracks[1].id;
+            one = p.addNoteClip(first, TICKS_PER_BAR, TICKS_PER_BAR).id;
+            two = p.addNoteClip(first, 3 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+            below = p.addNoteClip(second, 3 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        }
+        a.notifyChanged(true);
+        a.selectTrack(first);
+        a.commit(QStringLiteral("test"));
+        QString said;
+        const auto heard = QObject::connect(&a, &App::statusMessage, [&](const QString& text) { said = text; });
+        QQuickWindow window;
+        const auto press = [](QQuickItem& view, std::initializer_list<int> keys, Qt::KeyboardModifiers mods = Qt::NoModifier) { for (const int k : keys) { QKeyEvent e(QEvent::KeyPress, k, mods); QCoreApplication::sendEvent(&view, &e); } };
+        const auto hits = [&](int track) { Note n; const Clip* c = p.noteClipAt(track, TICKS_PER_BAR); const Pattern* pat = c ? p.pattern(c->patternId) : nullptr; std::vector<int> out; if (pat) for (const Note& x : pat->notes) out.push_back(x.start / TICKS_PER_STEP); return out; };
+        {
+            SequencerView view(window.contentItem());
+            view.setSize(QSizeF(700, 200));
+            press(view, { Qt::Key_Right, Qt::Key_Right, Qt::Key_Right, Qt::Key_Return });
+            check(hits(first) == std::vector<int> { 2 } && said == p.track(first)->name + QStringLiteral(", 2.1.3: on"), "keyboard: a hit is put in the Sequencer, and said");
+            press(view, { Qt::Key_Down, Qt::Key_End, Qt::Key_Enter });
+            check(a.selectedTrack() == second && hits(second) == std::vector<int> { 15 } && view.stepX(15) + view.stepW() - view.scrollX <= 700, "on another row, that comes into view");
+            press(view, { Qt::Key_Enter, Qt::Key_Delete });
+            check(hits(second).empty() && said.endsWith(QStringLiteral("off")), "and taken away");
+            a.undo();
+            check(hits(second).size() == 1, "undo brings it back");
+        }
+        {
+            ArrangementView view(window.contentItem());
+            view.setSize(QSizeF(900, 400));
+            a.selectClip(0);
+            press(view, { Qt::Key_Down });
+            const bool began = a.selectedClip() == one;
+            press(view, { Qt::Key_Right }, Qt::ControlModifier);
+            const bool next = a.selectedClip() == two;
+            press(view, { Qt::Key_Right }, Qt::ControlModifier);
+            const bool end = a.selectedClip() == two;
+            press(view, { Qt::Key_Down });
+            check(began && next && end && a.selectedClip() == below && said.contains(QStringLiteral("bar 4, 1 bar, 0 notes")), "keyboard: from clip to clip in the Arrangement");
+            press(view, { Qt::Key_Up });
+            press(view, { Qt::Key_Left }, Qt::ControlModifier);
+            check(a.selectedClip() == one, "and back");
+        }
+        {
+            { auto g = p.lock(); auto& notes = p.pattern(p.clip(one)->patternId)->notes; notes.clear(); for (const int key : { 67, 60, 64 }) { Note n; n.key = key; n.start = (key - 60) * TICKS_PER_STEP; notes.push_back(n); } }
+            PianoRollView view(window.contentItem());
+            view.setSize(QSizeF(700, 300));
+            a.openPianoRoll(one);
+            press(view, { Qt::Key_Right, Qt::Key_Right }, Qt::ControlModifier);
+            const bool told = said.startsWith(noteName(64)) && said.contains(QStringLiteral("2 of 3"));
+            press(view, { Qt::Key_Up });
+            check(told && p.pattern(p.clip(one)->patternId)->notes[2].key == 65, "keyboard: from note to note in the Piano roll, then it is moved");
+        }
+        QObject::disconnect(heard);
+        // What a screen reader is told, in the real interface
+        QQmlEngine engine;
+        qmlRegisterType<KnobItem>("AccessTest", 1, 0, "Knob");
+        qmlRegisterType<FaderItem>("AccessTest", 1, 0, "Fader");
+        QQmlComponent made(&engine);
+        made.setData(QStringLiteral("import QtQuick\nimport AccessTest\nItem { Knob { objectName: \"knob\"; paramId: \"tr/%1/pan\" } Fader { objectName: \"fader\"; trackId: %1; height: 200 } }").arg(first).toUtf8(), QUrl());
+        const std::unique_ptr<QObject> root(made.create());
+        auto* knob = root ? root->findChild<KnobItem*>(QStringLiteral("knob")) : nullptr;
+        auto* fader = root ? root->findChild<FaderItem*>(QStringLiteral("fader")) : nullptr;
+        if (!knob || !fader) { check(false, qPrintable(made.errorString())); }
+        else {
+            qobject_cast<QQuickItem*>(root.get())->setParentItem(window.contentItem());
+            const int steps = int(a.history().size());
+            press(*knob, { Qt::Key_Up, Qt::Key_Up, Qt::Key_PageUp });
+            check(std::abs(p.track(first)->pan - 0.24f) < 0.01f && int(a.history().size()) == steps + 1, "keyboard: a knob is turned, in one step of the history");
+            press(*knob, { Qt::Key_Delete });
+            check(p.track(first)->pan == 0.f, "and goes back to normal");
+            fader->setValue(-6);
+            press(*fader, { Qt::Key_Down });
+            check(std::abs(fader->value() + 6.5) < 0.05 && fader->readout() == QStringLiteral("-6.5"), "a fader moves by half a decibel");
+            for (int i = 0; i < 40; ++i) press(*fader, { Qt::Key_PageDown });
+            const bool silent = p.track(first)->volume < 1e-3f;
+            press(*fader, { Qt::Key_Up });
+            check(silent && fader->value() > -70, "down to silence, and up again");
+            fader->setValue(-6);
+            for (QQuickItem* item : { static_cast<QQuickItem*>(knob), static_cast<QQuickItem*>(fader) }) { QFocusEvent e(QEvent::FocusIn, Qt::TabFocusReason); QCoreApplication::sendEvent(item, &e); }
+            const auto* k = QAccessible::queryAccessibleInterface(knob);
+            auto* f = QAccessible::queryAccessibleInterface(fader);
+            const QString track = p.track(first)->name;
+            if (k && f) fprintf(stderr, "     \"%s\" \"%s\", \"%s\" \"%s\"\n", qPrintable(k->text(QAccessible::Name)), qPrintable(k->text(QAccessible::Description)), qPrintable(f->text(QAccessible::Name)), qPrintable(f->text(QAccessible::Description)));
+            check(k && k->role() == QAccessible::Dial && k->text(QAccessible::Name) == QStringLiteral("Pan, ") + track, "a screen reader is told what a knob is");
+            check(f && f->role() == QAccessible::Slider && f->text(QAccessible::Description) == QStringLiteral("-6.0 dB"), "and how loud a track is");
+            auto* values = f ? f->valueInterface() : nullptr;
+            check(values && std::abs(values->currentValue().toDouble() + 6) < 0.05, "as a number too");
+            if (values) values->setCurrentValue(-12.0);
+            check(std::abs(fader->value() + 12) < 0.05, "it can change it");
+        }
     }
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     a.engine().shutdown();

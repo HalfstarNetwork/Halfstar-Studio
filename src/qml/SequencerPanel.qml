@@ -57,6 +57,9 @@ Rectangle {
             Layout.fillHeight: true
             SequencerView {
                 id: seq
+                Accessible.role: Accessible.Table
+                Accessible.name: "Sequencer"
+                Accessible.description: "Arrows: go through the steps. Enter: add or remove a hit"
                 anchors.fill: parent
             }
             CanvasScrollBar { id: vbar; canvas: seq; orientation: Qt.Vertical; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.topMargin: seq.topMargin }

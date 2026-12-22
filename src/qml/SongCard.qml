@@ -17,6 +17,8 @@ T.AbstractButton {
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
+    Accessible.name: card.title
+    Accessible.description: [card.detail, card.badge, card.note].filter(t => t).join(", ")
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
 

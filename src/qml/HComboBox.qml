@@ -80,5 +80,8 @@ T.ComboBox {
         background: MenuSurface {}
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
     }
+    Keys.onReturnPressed: popup.open()
+    Accessible.name: control.tip.split("\n")[0]
+    Accessible.description: control.tip.split("\n").slice(1).join(" ")
     Tip { text: control.tip; on: control.hovered && !control.popup.visible }
 }
