@@ -1,6 +1,7 @@
 #include "TrackActions.h"
 #include "audio/SoundBank.h"
 #include "core/RoughMix.h"
+#include "core/MixCheck.h"
 #include "core/Bounce.h"
 #include "core/Chains.h"
 #include "core/Freeze.h"
@@ -465,6 +466,13 @@ void sampleInstrument(int trackId, bool detailed) {
     a.notifyChanged(true);
     a.commit(QStringLiteral("Sample %1").arg(name));
     emit a.statusMessage(QStringLiteral("%1 is now an instrument of its own, on a new track. Its file is in %2.").arg(name, QDir::toNativeSeparators(QFileInfo(file).absolutePath())));
+}
+
+bool checkMix(std::vector<mixcheck::Finding>& found) {
+    QString error;
+    const bool ok = render(QStringLiteral("Listening to the mix"), [&](const auto& progress) { return mixcheck::run(progress, found, &error); });
+    emit App::get().statusMessage(ok ? QStringLiteral("The mix was checked.") : QStringLiteral("The mix could not be checked. %1").arg(error));
+    return ok;
 }
 
 void roughMix() {

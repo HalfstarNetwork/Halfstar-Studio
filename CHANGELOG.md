@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- *Sound › The song follows it*, on an audio clip: the bars, the metronome and the tempo of the song go with someone who plays without a metronome, or with an old record. What was recorded together stays together, and the bars are moved by a beat, or counted twice as fast or slow, in one click
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
@@ -25,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shifter: a frequency shifter and ring modulator, from an endless swirl to echoes that climb
 - Drum Bus: weight, bite and glue for a drum kit, with a low note that tunes itself to the kick
 - Rider: keeps a voice at the same level, or above another track, like a hand on its fader
+- Check the mix: what is wrong in a song, in plain words, with a button to repair each: clipping, wide bass, a voice under the music, rumble
 - Rough mix: listens to every track and puts its fader where such a track usually is, for a mix to start from
 - Make room: the mixer shows where another track covers the selected one, and has it step back there while this one plays
 - Same loudness: a button on each effect sets it as loud as the sound without it, and Bare plays the track without its effects at the same loudness

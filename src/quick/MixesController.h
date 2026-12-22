@@ -2,6 +2,9 @@
 // QML singleton "Mixes": several mixes of the song, to compare (see core/Mixes.h)
 #include <QObject>
 #include <QVariantList>
+#include <vector>
+
+#include "core/MixCheck.h"
 
 namespace halfstar {
 
@@ -17,17 +20,25 @@ public:
     Q_INVOKABLE void go(int id);
     Q_INVOKABLE void next();        // from one to the other, around
     Q_INVOKABLE void rough();       // the faders where such tracks usually are (core/RoughMix.h)
+    // Listens to the song and says what is wrong (core/MixCheck.h)
+    Q_PROPERTY(QVariantList findings READ findings NOTIFY checked)      // [{ title, text, fix, done, track }]
+    QVariantList findings() const;
+    Q_INVOKABLE bool check();
+    Q_INVOKABLE void repair(int index);
     Q_INVOKABLE void rename(int id);
     Q_INVOKABLE void remove(int id);
 
 signals:
     void changed();
+    void checked();
 
 private:
     void rebuild();
     void follow(const QString& label);      // the project changed: plugins, window and history
     QVariantList m_list;
     int m_current = 0;
+    std::vector<mixcheck::Finding> m_findings;
+    std::vector<bool> m_repaired;
 };
 
 } // namespace halfstar
