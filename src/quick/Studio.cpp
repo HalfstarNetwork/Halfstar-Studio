@@ -82,6 +82,11 @@ Studio::Studio(QObject* parent) : QObject(parent) {
         setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: choose the best one under the Arrangement.").arg(takes)
             : App::get().engine().recordedTracks() > 1 ? QStringLiteral("%1 tracks recorded.").arg(App::get().engine().recordedTracks()) : QStringLiteral("Recording added to the audio track."));
     });
+    connect(&a.engine(), &AudioEngine::outputLost, this, [this](const QString& now) {
+        setStatus(now.isEmpty() ? QStringLiteral("The sound card is gone. The sound comes back when there is one.") : QStringLiteral("The sound card is gone: playing on “%1”. Choose another one in Settings › Audio.").arg(now), 0);
+        emit transportChanged();
+    });
+    connect(&a.engine(), &AudioEngine::outputBack, this, [this](const QString& name) { setStatus(QStringLiteral("Playing on “%1”.").arg(name)); });
     connect(&a.engine(), &AudioEngine::recordingFailed, this, [this](const QString& why) { setStatus(QStringLiteral("The recording could not be written: %1").arg(why), 0); });
     connect(&App::get(), &App::pianoRollRequested, this, [this] { emit panelRequested(QStringLiteral("pianoroll")); });
     connect(&a, &App::controlRequested, this, [this] { emit panelRequested(QStringLiteral("control")); });
