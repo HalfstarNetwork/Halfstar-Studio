@@ -70,6 +70,8 @@ class Studio : public QObject {
     Q_PROPERTY(bool playing READ playing NOTIFY transportChanged)
     Q_PROPERTY(bool looping READ looping NOTIFY transportChanged)
     Q_PROPERTY(bool metronome READ metronome NOTIFY transportChanged)
+    // { sound, volume, halves, onlyRecording, countIn }, see AudioEngine::Click
+    Q_PROPERTY(QVariantMap click READ click NOTIFY transportChanged)
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
     // Only the loop section is recorded, after some bars of the song
     Q_PROPERTY(bool punch READ punch WRITE setPunch NOTIFY transportChanged)
@@ -105,6 +107,8 @@ public:
     bool playing() const;
     bool looping() const;
     bool metronome() const;
+    QVariantMap click() const;
+    Q_INVOKABLE void setClick(const QString& what, const QVariant& value);
     bool recordArmed() const;
     bool punch() const;
     void setPunch(bool on);

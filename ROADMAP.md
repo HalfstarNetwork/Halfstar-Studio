@@ -636,3 +636,12 @@ the clip stay as they were written.
 ## Chapter 5 — Each note its own
 
 - [x] Pan and tuning of a note, on top of those of its track: in the Sequencer and the Piano roll, with every instrument that can
+
+## Chapter 6 — A click to play with
+
+- [x] Metronome: three sounds, a volume, clicks between the beats, only while recording, one or two bars counted before
+
+## Next
+
+- [ ] Notes sent to a synth or a drum machine outside the computer, and its sound brought back in time
+- [ ] The graph of the Clipper: the wave, and what is cut from it
