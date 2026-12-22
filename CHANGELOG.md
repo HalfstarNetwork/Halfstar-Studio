@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Piano roll: drag the left edge of a note, Ctrl+drag to copy, Alt to leave the grid, Shift+S to split at the playhead, Shift+J to join, Shift+M to mute
 - Piano roll: the names of the chords above the notes; with *Only notes of the scale*, chords go to the next chord of the scale when they are moved
 - Velocity lane: Shift+drag draws a line, for a crescendo
+- Score plugin: write and read music on staves, on sheets of paper. Rests, chords, two voices, ties, triplets, beams, accidentals, keys, drums and dynamics; one track, a piano or the full score; with the mouse, the letters or a MIDI keyboard
+- Scores are saved as PDF, and as MusicXML for MuseScore, Sibelius, Finale or Dorico; MusicXML files open as tracks
+- Plugins can add their own tabs, compiled or made of one QML file (example: `examples/plugins/PadGrid`)
 - FLAC export (a plugin, on by default): exactly the quality of WAV, in about half the size, 16 or 24 bits
 - Groups of tracks (right-click a track › Group, or Ctrl+G): they go through one bus with its own fader and effects, fold to one line in the Arrangement and the Mixer, and can be put in one another. Drag a track in or out of a group
 - Write automation (Arrangement): what you do with the knobs, the faders and a MIDI controller while the song plays becomes automation, only where you touch them

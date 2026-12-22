@@ -1,0 +1,21 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarScore",
+    "FriendlyName": "Score",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "Write music on staves, as on paper: notes, rests, chords, voices, keys and dynamics. Print it as PDF, exchange it with other score editors (MusicXML).",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "score",
+    "Provides": [
+        "tool:score",
+        "format:musicxml"
+    ],
+    "Options": [
+        { "Id": "composer", "Label": "Composer", "Kind": "text", "Default": "", "Hint": "Written at the top of the score, on the right." }
+    ]
+}

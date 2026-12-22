@@ -76,11 +76,13 @@ void PluginManager::scanRoot(const QString& root, bool builtIn) {
         d.defaultPreset = o.value("DefaultPreset").toString();
         d.options = parseOptions(o.value("Options").toArray());
         d.graph = o.value("Graph").toObject();
+        d.views = o.value("Views").toArray();
         d.actions = o.value("Actions").toArray();
         d.icon = o.value("Icon").toString();
         d.color = o.value("Color").toString();
         d.soundCategory = o.value("SoundCategory").toString();
-        d.enabledByDefault = o.value("EnabledByDefault").toBool(true);
+        // A view is a program: one that was added to this computer runs when its owner turned it on
+        d.enabledByDefault = o.value("EnabledByDefault").toBool(true) && (builtIn || d.views.isEmpty());
         d.builtIn = builtIn;
         const QString key = QStringLiteral("plugins/enabled/") + d.name;
         const bool wanted = QSettings().value(key, d.enabledByDefault).toBool();

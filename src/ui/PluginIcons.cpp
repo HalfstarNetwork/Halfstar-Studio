@@ -45,6 +45,7 @@ bool drawPlugin(QPainter& p, Id id, const QColor& c) {
     case Id::Bell: { QPainterPath b(P(3, 11.5)); b.cubicTo(5, 9.5, 3.8, 3, 8, 3); b.cubicTo(12.2, 3, 11, 9.5, 13, 11.5); b.closeSubpath(); p.drawPath(b); dot({ 8, 13.6 }, 1.1); break; }
     case Id::Strings: for (int i = 0; i < 4; ++i) p.drawLine(P(3.5 + i * 3, 2.5), P(3.5 + i * 3, 13.5)); p.drawLine(P(1.5, 10.5), P(14.5, 5.5)); break;
     case Id::Macro: p.drawEllipse(P(8, 8), 5.6, 5.6); p.drawLine(P(8, 8), P(11.2, 4.8)); dot({ 8, 8 }, 1.1); break;
+    case Id::Score: for (int i = 0; i < 4; ++i) p.drawLine(P(1.5, 4 + i * 2.7), P(14.5, 4 + i * 2.7)); p.save(); p.setPen(Qt::NoPen); p.setBrush(c); p.drawEllipse(P(6.5, 10.8), 2.2, 1.7); p.restore(); p.drawLine(P(8.5, 10.5), P(8.5, 2)); break;
     case Id::Saw: line({ { 1.5, 12 }, { 5.8, 4 }, { 5.8, 12 }, { 10.1, 4 }, { 10.1, 12 }, { 14.4, 4 }, { 14.4, 12 } }); break;
     default: return false;
     }

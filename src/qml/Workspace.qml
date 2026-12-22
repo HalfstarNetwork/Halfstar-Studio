@@ -11,13 +11,15 @@ Item {
     property var openKeys: []           // keys of the open tabs, for the Window menu
     property int current: 0
 
-    readonly property var panelInfo: ({
+    // Editors drawn by plugins: { key: { title, icon, tip, file, controller } }
+    readonly property var pluginTabs: { const all = {}; for (const v of Plugins.views("tab")) all[v.key] = v; return all }
+    readonly property var panelInfo: Object.assign({
         "arrangement": { title: "Arrangement", icon: "song" },
         "sequencer": { title: "Sequencer", icon: "grid" },
         "pianoroll": { title: "Piano roll", icon: "piano" },
         "mixer": { title: "Mixer", icon: "mixer" },
         "control": { title: "Control", icon: "macro" }
-    })
+    }, pluginTabs)
 
     ListModel { id: tabs }
 
@@ -157,7 +159,7 @@ Item {
                                 "sequencer": Shortcuts.withKey("Sequencer", Shortcuts.keys.sequencer) + "\nDrums and patterns: one row per track, one cell per step",
                                 "pianoroll": Shortcuts.withKey("Piano roll", Shortcuts.keys.pianoroll) + "\nMelodies, chords and basslines of the selected track",
                                 "mixer": Shortcuts.withKey("Mixer", Shortcuts.keys.mixer) + "\nVolumes, effects and routing",
-                                "control": Shortcuts.withKey("Control", Shortcuts.keys.control) + "\nMacros, LFOs and MIDI controllers: what moves the settings" })[model.key] || "Instrument\nSounds and controls of this track"
+                                "control": Shortcuts.withKey("Control", Shortcuts.keys.control) + "\nMacros, LFOs and MIDI controllers: what moves the settings" })[model.key] || (ws.pluginTabs[model.key] ? model.title + "\n" + ws.pluginTabs[model.key].tip : "") || "Instrument\nSounds and controls of this track"
                         onClicked: if (index >= 0) ws.current = index      // -1: just closed
                         onCloseClicked: ws.closeTab(index)
                     }
@@ -193,7 +195,10 @@ Item {
                     delegate: Loader {
                         // one editor per tab, created when first shown
                         active: true
-                        sourceComponent: model.key.startsWith("instrument-") ? instrumentPanel
+                        readonly property var plugin: ws.pluginTabs[model.key]
+                        Component.onCompleted: if (plugin) setSource(plugin.file, plugin.controller ? { controller: plugin.controller } : {})
+                        onStatusChanged: if (status === Loader.Error) console.warn("The tab of a plugin could not be opened: " + plugin.file)
+                        sourceComponent: plugin ? null : model.key.startsWith("instrument-") ? instrumentPanel
                                        : model.key === "mixer" ? mixerPanel
                                        : model.key === "control" ? controlPanel
                                        : model.key === "sequencer" ? sequencerPanel

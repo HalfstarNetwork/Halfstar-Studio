@@ -302,7 +302,7 @@ bool fromName(const QString& name, Id* id) {
                                    "left", "right", "win-minimize", "win-maximize", "win-restore", "win-close", "link", "piano",
                                    "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow", "cloud", "community", "people",
                                    "eq", "filter", "tune", "stereo", "compress", "limit", "bands", "drive", "crush", "tape", "console",
-                                   "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "deess", "transient", "phaser", "tremolo", "bass", "bell", "strings", "macro", "saw" };
+                                   "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "deess", "transient", "phaser", "tremolo", "bass", "bell", "strings", "macro", "saw", "score" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
         if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
     return false;

@@ -145,7 +145,7 @@ bool Registry::installArchive(const RegistryEntry& e, const QString& zip, const 
     if (e.kind == QStringLiteral("pack")) {
         if (o["Type"].toString(QStringLiteral("Content")) != QStringLiteral("Content")) return fail(QStringLiteral("This pack holds a program, which packs may not."));
         QDirIterator it(source, QDir::Files, QDirIterator::Subdirectories);
-        static const QStringList programs = { "exe", "dll", "vst3", "so", "dylib", "bat", "cmd", "ps1", "msi", "sh", "com", "scr", "js", "vbs", "lnk" };
+        static const QStringList programs = { "exe", "dll", "vst3", "so", "dylib", "bat", "cmd", "ps1", "msi", "sh", "com", "scr", "js", "vbs", "lnk", "qml", "mjs" };
         while (it.hasNext()) if (programs.contains(QFileInfo(it.next()).suffix().toLower())) return fail(QStringLiteral("This pack holds a program, which packs may not."));
     }
     const QString target = folderOf(pluginsDir, e.id), old = target + QStringLiteral(".old");

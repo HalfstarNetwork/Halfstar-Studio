@@ -13,6 +13,7 @@
 #include "tests/PluginSelfTest.h"
 #include "tests/ProjectFilesSelfTest.h"
 #include "tests/SamplingSelfTest.h"
+#include "tests/ScoreSelfTest.h"
 #include "tests/SessionSelfTest.h"
 #include "tests/StressSelfTest.h"
 #include "core/PluginManager.h"
@@ -32,6 +33,7 @@
 #include "quick/Items.h"
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
+#include "quick/NotesController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
 #include "quick/Controllers.h"
@@ -347,6 +349,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-sessions"))) return halfstar::runSessionSelfTest() ? 1 : 0;
     //   --selftest-modulation       macros, LFOs and MIDI controllers
     if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
+    //   --selftest-score            notes written on staves, MusicXML, the Score editor
+    if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
     if (const int i = int(args.indexOf(QStringLiteral("--selftest-stress"))); i > 0)
         return halfstar::runStressSelfTest(std::max(1, args.value(i + 1, QStringLiteral("20")).toInt()), args.value(i + 2, QStringLiteral("1")).toUInt());
@@ -611,6 +615,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::SequencerView>("Halfstar.Core", 1, 0, "SequencerView");
         qmlRegisterType<halfstar::TrackLevels>("Halfstar.Core", 1, 0, "TrackLevels");
         qmlRegisterType<halfstar::SongOverview>("Halfstar.Core", 1, 0, "SongOverview");
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Notes", new halfstar::NotesController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Clips", new halfstar::ClipController(&app));
         qmlRegisterType<halfstar::StepGraph>("Halfstar.Core", 1, 0, "StepGraph");
         qmlRegisterType<halfstar::SpectrumItem>("Halfstar.Core", 1, 0, "Spectrum");

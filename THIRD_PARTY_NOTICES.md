@@ -41,3 +41,8 @@ QWindowKit (https://github.com/stdware/qwindowkit) gives the main window its cus
 
 The Inter typeface (https://github.com/rsms/inter) is bundled as the interface font.
 Copyright the Inter Project Authors, licensed under the SIL Open Font License 1.1 — see `resources/fonts/Inter-LICENSE.txt`.
+
+## Bravura
+
+The Bravura music font (https://github.com/steinbergmedia/bravura) draws the signs of the Score plugin.
+Copyright © Steinberg Media Technologies GmbH, licensed under the SIL Open Font License 1.1 — see `Plugins/Tools/HalfstarScore/Content/Fonts/Bravura-LICENSE.txt`.
