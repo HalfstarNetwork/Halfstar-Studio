@@ -279,6 +279,7 @@ void AudioEngine::play() {
             m_recordTo = std::max(m_project.loopStart + 1, m_project.loopEnd);
             m_punchTracks.clear();
             for (const auto& t : m_takings) m_punchTracks.push_back(t->track);
+            if (m_notesTrack) m_punchTracks.push_back(m_notesTrack);
             const int before = std::clamp(QSettings().value("recording/punchBars", 2).toInt(), 1, 8) * m_project.meter.barTicks();
             m_position = m_recordStartTick = std::max(0, m_recordFrom - before);
         }
@@ -294,6 +295,12 @@ void AudioEngine::play() {
     for (SlotGain& s : m_gains) { s.outWait = -1; s.waits.fill(-1); }       // nothing is heard yet: straight to the right delay
     m_since = m_position;
     m_looped = false;
+    {
+        std::lock_guard live(m_liveMutex);
+        m_played.clear();
+        m_clock = {};
+        m_clock.from = m_position;
+    }
     m_playing = true;
     emit transportChanged();
 }
@@ -333,6 +340,12 @@ void AudioEngine::setPosition(double ticks) {
 
 void AudioEngine::setRecordArmed(bool on, int trackId) {
     m_recordArmed = on;
+    {
+        auto g = m_project.lock();
+        const Track* t = on ? m_project.track(trackId) : nullptr;
+        m_notesArmed = t && t->isInstrument();
+        m_notesTrack = m_notesArmed ? trackId : 0;
+    }
     if (!m_recording) setTakings(on ? std::vector<int> { trackId } : std::vector<int> {});
     if (on && needsMicrophone()) openCapture();
     else if (!m_recording) closeCapture();
@@ -347,7 +360,7 @@ void AudioEngine::refreshInputs() {
 }
 
 bool AudioEngine::needsMicrophone() const { return std::any_of(m_takings.begin(), m_takings.end(), [](const auto& t) { return !t->source; }); }
-bool AudioEngine::canRecord() const { return hasInput() || std::any_of(m_takings.begin(), m_takings.end(), [](const auto& t) { return t->source; }); }
+bool AudioEngine::canRecord() const { return hasInput() || m_notesArmed || std::any_of(m_takings.begin(), m_takings.end(), [](const auto& t) { return t->source; }); }
 
 std::vector<int> AudioEngine::recordTracks() const {
     std::vector<int> ids;
@@ -376,7 +389,7 @@ bool AudioEngine::recordOn(int trackId, bool on) {
 void AudioEngine::setTakings(std::vector<int> tracks) {
     auto g = m_project.lock();
     std::erase_if(tracks, [&](int id) { const Track* t = m_project.track(id); return !t || t->kind != TrackKind::Audio; });
-    if (tracks.empty() && m_recordArmed) tracks.push_back(0);
+    if (tracks.empty() && m_recordArmed && !m_notesArmed) tracks.push_back(0);
     std::vector<std::unique_ptr<Taking>> next;
     for (const int id : tracks) {
         auto old = std::find_if(m_takings.begin(), m_takings.end(), [&](const auto& t) { return t && t->track == id; });
@@ -536,7 +549,32 @@ int AudioEngine::finishTaking(Taking& taking, const QString& name) {
 // ---------------------------------------------------------------------------
 // Live playing / preview
 // ---------------------------------------------------------------------------
-void AudioEngine::liveNote(int trackId, int key, float velocity, bool on) {
+AudioEngine::Heard AudioEngine::heardNow(double wall) const {
+    const auto& c = m_clock;
+    Heard h { c.tick + (wall - c.wall - c.late) * c.perSecond, c.loops, false };
+    if (c.before > 0) { h.tick -= c.before; h.early = true; return h; }
+    if (c.loopLength <= 0) return h;
+    // Just after the loop started again, its end is still heard
+    if (h.tick < c.loopStart && h.loops > 0) { h.tick += c.loopLength; --h.loops; }
+    else if (h.tick >= c.loopStart + c.loopLength) { h.tick -= c.loopLength; ++h.loops; }
+    return h;
+}
+
+std::vector<AudioEngine::PlayedNote> AudioEngine::takePlayed(bool all) {
+    std::lock_guard g(m_liveMutex);
+    std::vector<PlayedNote> over;
+    for (PlayedNote& n : m_played) {
+        if (n.end < 0 && all) {
+            const Heard h = heardNow(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
+            n.end = std::max(n.start + 1, h.tick + (h.loops - n.pass) * m_clock.loopLength);
+        }
+        if (n.end >= 0) over.push_back(n);
+    }
+    std::erase_if(m_played, [](const PlayedNote& n) { return n.end >= 0; });
+    return over;
+}
+
+void AudioEngine::liveNote(int trackId, int key, float velocity, bool on, bool played) {
     using Clock = std::chrono::steady_clock;
     const double now = std::chrono::duration<double>(Clock::now().time_since_epoch()).count();
     std::lock_guard g(m_liveMutex);
@@ -554,6 +592,14 @@ void AudioEngine::liveNote(int trackId, int key, float velocity, bool on) {
     m_live.push_back({ trackId, key, velocity, on });
     for (auto it = m_log.rbegin(); it != m_log.rend(); ++it)
         if (it->end < 0 && it->track == trackId && it->key == key) { it->end = now; break; }
+    if (!m_played.empty() || (on && played && m_playing && (m_recordArmed || m_notesAlways))) {
+        const Heard h = heardNow(now);
+        for (PlayedNote& p : m_played) if (p.end < 0 && p.track == trackId && p.key == key) p.end = std::max(p.start + 1, h.tick + (h.loops - p.pass) * m_clock.loopLength);
+        // The first note often comes a little before the first beat
+        const bool first = h.early || (h.loops == 0 && h.tick < m_clock.from);
+        if (on && played && m_playing && (m_recordArmed || m_notesAlways) && m_clock.wall >= 0 && (!first || m_clock.from - h.tick < PPQ / 3.0))
+            m_played.push_back({ trackId, key, velocity, first ? m_clock.from : h.tick, -1, h.loops });
+    }
     if (!on) return;
     if (m_log.size() >= 4096) m_log.erase(m_log.begin(), m_log.begin() + 1024);
     m_log.push_back({ trackId, key, velocity, now, -1 });
@@ -1260,6 +1306,8 @@ void AudioEngine::audioCallback(float* out, int frames) {
     int done = 0;
     while (done < frames) {
         const int n = std::min(frames - done, MAX_BLOCK);
+        m_ahead = done / double(m_sr);
+        setClock();
         renderBlock(m_tmpL.data(), m_tmpR.data(), n, true);
         for (int i = 0; i < n; ++i) {
             out[(done + i) * 2] = m_tmpL[size_t(i)];
@@ -1270,6 +1318,23 @@ void AudioEngine::audioCallback(float* out, int frames) {
     const double used = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
     const float load = float(used * m_sr / std::max(1, frames));
     m_cpuLoad = m_cpuLoad.load() + (load - m_cpuLoad.load()) * 0.08f;
+}
+
+void AudioEngine::setClock() {
+    const double tick = m_position.load(), perSecond = tempo().bpmAt(tick) * PPQ / 60.0;
+    const bool loop = m_project.looping && !m_liveOn && !m_punching;
+    double late = m_routing.departure(0) / double(m_sr);
+    if (m_device && m_device->playback.internalSampleRate > 0) late += double(m_device->playback.internalPeriodSizeInFrames) * m_device->playback.internalPeriods / m_device->playback.internalSampleRate;
+    std::lock_guard g(m_liveMutex);
+    if (!m_playing) return;
+    m_clock.wall = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count() + m_ahead;
+    m_clock.tick = tick;
+    m_clock.perSecond = perSecond;
+    m_clock.before = m_countIn.load() / double(m_sr) * perSecond;
+    m_clock.loopStart = m_project.loopStart;
+    m_clock.loopLength = loop ? std::max(m_project.meter.barTicks(), m_project.loopEnd - m_project.loopStart) : 0;
+    m_clock.late = late;
+    m_clock.loops = m_loops;
 }
 
 void AudioEngine::renderBlock(float* outL, float* outR, int n, bool realtime) {
@@ -1661,6 +1726,8 @@ void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
     for (auto& c : m_project.clips) {
         if (c.type != ClipType::Notes || !isPlayed(c)) continue;
         if (c.start >= t1 || c.start + c.length <= t0 - 1) continue;
+        // Its notes are played again, by hand
+        if (m_punching && !m_exporting && t1 > m_recordFrom && t0 < m_recordTo && c.track == m_notesTrack) continue;
         const Pattern* p = m_project.pattern(c.patternId);
         if (p) addClipEvents(c, *p, t0, t1, n, tps);
     }

@@ -1,7 +1,6 @@
 #pragma once
-// MIDI keyboard input (RtMidi). Notes play the selected instrument live; while
-// "record MIDI" is on and the transport plays, they are written into the
-// current pattern, quantized to the piano roll grid.
+// MIDI keyboard input (RtMidi). Notes play the selected instrument live; what is recorded of them
+// is written by core/NoteRecorder.h
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
@@ -19,7 +18,7 @@ public:
     QString currentPort() const { return m_port; }
     bool open(const QString& port); // empty = first available
     void close();
-    bool recording() const { return m_record; }
+    bool recording() const { return m_record; }    // also when recording is not armed
     void setRecording(bool on);
     int bendRange() const;      // semitones at the end of the pitch wheel
     // On the main thread
@@ -40,7 +39,7 @@ private:
     QString m_port;
     bool m_record = false;
     // Notes that sound, on the track they were started on (another one may be selected meanwhile)
-    struct Held { int key; double startTick; float vel; int track; bool recorded; bool down; int pressure = 0; };
+    struct Held { int key; int track; bool down; int pressure = 0; };
     std::vector<Held> m_held;
     bool m_pedal = false;       // sustain: notes last until it goes up
     void release(const Held& h);

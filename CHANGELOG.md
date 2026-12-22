@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Record writes what you play on the selected instrument, with a MIDI keyboard, the computer keyboard, the pads or the keys on the screen. Right-click it for the timing of the notes: sixteenths, triplets, halfway to keep your feel, or as you play them
 - Several tracks at once: Ctrl+click or Shift+click their names, in the Mixer, the Arrangement or the Sequencer. Their faders, pans, mutes and solos then move together, and they are moved, grouped, coloured, frozen, copied and deleted together
 - *Finish the song* (Mixer): the whole song is listened to, and its Master gets an EQ and a limiter set for streaming, for a loud song or for a club. Low and high notes come nearer to what finished songs share, or to the tone of a song you like. It says what it did in plain words, never crushes a song to make it louder, and one undo gives the master back
 - *Sound › Add backing vocals…*, on a recorded voice: the same singer a third higher, a third or a sixth lower, an octave away, or twice for a wider voice, in the key of the song and with its chords. Each has its track, and its notes are changed in the Voice tab
@@ -197,6 +198,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Notes played on a MIDI keyboard were only recorded when a box was ticked in the settings, always on sixteenths, late by the delay of the sound card, and lost when the song was stopped before the key went up. Each pass over a loop is now one step for Undo
+- Nothing was selected after the selected track was deleted
 - The metronome no longer goes through the effects of the master, nor counts in the loudness of the song
 - Two recordings made in the same second no longer have the same file
 - Automation and LFOs of faders and effects came too early, up to some hundredths of a second, when a plugin of the track needs time to work
