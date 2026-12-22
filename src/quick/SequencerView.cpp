@@ -323,6 +323,7 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
 
         const int playStep = this->playStep();
         for (size_t row = 0; row < m_rows.size(); ++row) {
+            pr.letSoundPass();
             const Line& line = m_rows[row];
             const Track* tr = pr.track(line.track);
             if (!tr) continue;
@@ -407,6 +408,7 @@ void SequencerView::paintHeaders(QPainter& p) {
     p.save();
     p.setClipRect(QRectF(hx, scrollY + RULER_H, HEADER_W, height() - RULER_H));
     for (size_t row = 0; row < m_rows.size(); ++row) {
+        a.project().letSoundPass();
         const Line& line = m_rows[row];
         const Track* tr = a.project().track(line.track);
         if (!tr) continue;
