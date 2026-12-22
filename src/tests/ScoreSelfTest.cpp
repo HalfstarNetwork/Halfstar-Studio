@@ -5,6 +5,7 @@
 #include "ScoreView.h"
 #include "core/App.h"
 #include "core/PluginManager.h"
+#include "net/Archive.h"
 #include "quick/Hints.h"
 
 #include <QCoreApplication>
@@ -14,6 +15,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <QTemporaryDir>
 #include <cstdio>
 #include <set>
 
@@ -170,6 +172,44 @@ int runScoreSelfTest() {
         fprintf(stderr, "     100 bars of 24 tracks: %.0f ms to read, %.0f ms in all\n", reading, double(clock.nsecsElapsed()) / 1e6);
         check(clock.elapsed() < 1500, "a long song is laid out quickly");
     }
+    // Signs, harmony, sections: read from the project, written to MusicXML; compressed files are read too
+    {
+        auto n = std::vector<Note> { note(0, 96, 58), note(0, 96, 62), note(0, 96, 65), note(384, 96, 57), note(480, 96, 60), note(576, 96, 64), note(672, 96, 67) };
+        n[0].marks = Note::Staccato | Note::Accent;
+        n[3].marks = Note::Tenuto;
+        n[4].slide = true;
+        const auto [track, clip] = fresh(n, 2);
+        Score s;
+        {
+            auto g = a.project().lock();
+            a.project().scaleRoot = 5;
+            a.project().markers = { { 384, QStringLiteral("Chorus <1>") } };
+            Options o;
+            o.chords = true;
+            s = read(a.project(), { track }, 0, 2, o);
+        }
+        check(s.chords.size() == 2 && s.chords[0].text == QStringLiteral("B\u266d") && s.chords[1].text == QStringLiteral("Am7") && s.chords[1].tick == 384, "chords by their name in the key, also when they are played note by note");
+        check(s.sections.size() == 1 && s.sections[0].tick == 384, "sections of the song");
+        Engraver e;
+        e.lay(s, {}, Engraver::Names::Syllables);
+        check(e.pages() == 1, "all of it on paper");
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath(QStringLiteral("in/META-INF"));
+        QString error;
+        std::vector<NoteTrack> back;
+        double bpm = 0;
+        const QString plain = dir.filePath(QStringLiteral("in/any.xml")), packed = dir.filePath(QStringLiteral("any.mxl"));
+        bool ok = writeXml(plain, s, {}, {}, &error);
+        { QFile f(plain); f.open(QIODevice::ReadOnly); const QByteArray text = f.readAll(); ok &= text.contains("<rehearsal>Chorus &lt;1&gt;</rehearsal>") && text.contains("<root-alter>-1</root-alter>") && text.contains("minor-seventh"); }
+        { QFile f(dir.filePath(QStringLiteral("in/META-INF/container.xml"))); f.open(QIODevice::WriteOnly); f.write("<container><rootfiles><rootfile full-path=\"any.xml\"/></rootfiles></container>"); }
+        check(ok && archive::create(dir.filePath(QStringLiteral("in")), QString(), packed, &error) && readXml(packed, back, &bpm, &error) && back.size() == 1 && back[0].notes.size() == 7, "a compressed score (.mxl) is read");
+        int marks[128] = {};
+        if (!back.empty()) for (const Note& x : back[0].notes) marks[x.key] = x.marks;
+        check(marks[58] == (Note::Staccato | Note::Accent) && marks[57] == Note::Tenuto && marks[60] == 0, "articulations are kept");
+        Project copy;
+        { auto g = a.project().lock(); copy.fromJson(a.project().toJson()); }
+        check(copy.patterns.size() == 1 && copy.patterns[0].notes[0].marks == n[0].marks && !copy.patterns[0].notes[0].mute && copy.patterns[0].notes[3].marks == Note::Tenuto, "and saved with the project");
+    }
     // The editor
     {
         const auto [track, clip] = fresh({}, 4);
@@ -264,6 +304,12 @@ int runScoreSelfTest() {
         key(Qt::Key_Up);
         check(notes()[3].key == 68, "the arrows move by semitones");
 
+        key(Qt::Key_A, Qt::ControlModifier);
+        view.toggleMark(Note::Accent);
+        const bool all = std::all_of(notes().begin(), notes().end(), [](const Note& n) { return n.marks == Note::Accent; }) && view.marks() == Note::Accent;
+        view.toggleMark(Note::Accent);
+        check(all && view.marks() == 0 && notes()[0].marks == 0, "accents, on and off");
+
         // Keys: lines follow the signature
         view.setScale(2, int(ScaleType::Major));
         key(Qt::Key_A, Qt::ControlModifier);
@@ -293,11 +339,14 @@ int runScoreSelfTest() {
         put(0, 96, { 63, 67, 70 }); put(96, 96, { 62, 65, 68, 71 }); put(192, 24, { 75 }); put(216, 24, { 76 }); put(240, 24, { 77 }); put(264, 24, { 78 }); put(288, 72, { 79 }); put(360, 24, { 80 });
         put(384, 32, { 82 }); put(416, 32, { 80 }); put(448, 32, { 79 }); put(480, 96, { 60, 61, 62, 63 }, 0.3f); put(576, 384, { 84 }, 0.3f); put(576, 96, { 63 }, 0.3f); put(672, 48, { 65 }, 0.3f); put(720, 48, { 66 }, 0.3f);
         put(768, 192, { 58, 74 }, 0.9f); put(960, 12, { 90 }, 0.9f); put(972, 12, { 91 }, 0.9f); put(984, 24, { 87 }, 0.9f); put(1008, 48, { 55 }, 0.9f); put(1104, 48, { 96 }, 0.9f);
+        n[3].marks = Note::Staccato; n[7].marks = Note::Accent; n[8].marks = Note::Staccato; n[9].marks = Note::Staccato | Note::Accent; n[10].marks = Note::Tenuto; n[13].slide = n[14].slide = true;
         put(1152, 48, { 40, 47, 52, 63 }); put(1200, 96, { 40, 47, 52, 66 }); put(1296, 48, { 70 }); put(1344, 192, { 36, 48, 72, 76, 79 });
         fresh(n, 4);
         QQuickWindow window;
         ScoreView view(window.contentItem());
         view.setSmallest(2);
+        { auto g = a.project().lock(); a.project().markers = { { 0, QStringLiteral("Intro") }, { 768, QStringLiteral("Verse 1") } }; }
+        view.show(true, true, Engraver::Names::Letters);
         view.setScale(3, int(ScaleType::Major));
         for (const auto staves : { StaffChoice::Treble, StaffChoice::Grand }) {
             view.setStaves(int(staves));
@@ -306,6 +355,7 @@ int runScoreSelfTest() {
             if (!qEnvironmentVariableIsSet("HALFSTAR_KEEP")) QFile::remove(pdf);
         }
         view.setSmallest(1);
+        view.show(false, true, Engraver::Names::None);
     }
     // A full score, to be looked at (HALFSTAR_KEEP=1 keeps the file)
     {

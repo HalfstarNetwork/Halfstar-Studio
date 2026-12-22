@@ -54,6 +54,9 @@ struct Note {
     bool slide = false;     // glide from the previous note (808, mono synth)
     float chance = 1.f;     // how often it plays: 1 always, 0.5 one time out of two, drawn at each repeat
     bool mute = false;      // it stays but is not heard
+    // How it is played, as signs on a score (added up): short, louder, held
+    enum Mark { Staccato = 1, Accent = 2, Tenuto = 4 };
+    int marks = 0;
 };
 
 struct EffectSlot {

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Live tab (*Window › Live*): the clips of the song in a grid. Click one, or a whole scene, and it starts on the next bar and repeats; *Keep what I played* writes your take in the Arrangement
 - The whole song is exported as MIDI, and MIDI songs bring their time signature and changes of tempo
+- Score: staccato, accents and tenuto, that are heard too; names of the chords in the key, sections of the song, slides; names of the notes in their heads (C D E or Do Ré Mi) to learn to read
+- Score: compressed MusicXML files (.mxl) are read; articulations, chords and sections are written to MusicXML
 - Reference song (Mixer › Master): switch between your mix and a finished song, as loud as it, with its tone drawn over the spectrum of the mix. It is never exported, shared nor copied into the project
 - Rooms and Amp play impulse responses of your own: click the button above the graph, or drop a sound on it. They are saved with the project and shared in sessions
 - Tempo changes: right-click the bars of the Arrangement to give another tempo from there, at once or gliding to the next one. Loops are stretched to follow, voices stay as they were sung

@@ -16,6 +16,8 @@ enum class StaffChoice { Auto, Treble, Bass, Grand };
 struct Options {
     int smallest = TICKS_PER_STEP;      // shortest value written: 48, 24 or 12 ticks
     StaffChoice staves = StaffChoice::Auto;
+    bool chords = false;                // their names above the music
+    bool sections = true;               // the markers of the Arrangement, above it too
 };
 
 // The note of the project behind a head: a place in the pattern of a clip
@@ -35,6 +37,8 @@ struct Head {
     bool tieIn = false, tieOut = false;
     float velocity = 0.8f;
     int roll = 1;
+    int marks = 0;          // Note::Mark
+    bool slide = false;     // glides from the note before
     Source source;
     int track = 0;
 };
@@ -62,6 +66,8 @@ struct Bar { std::array<Voice, 2> voices; int dynamic = 0; };   // dynamic: 0 no
 struct Staff { Clef clef = Clef::Treble; std::vector<Bar> bars; };
 struct Part { int track = 0; QString name; std::vector<Staff> staves; };
 
+struct Label { int tick; QString text; };
+
 struct Score {
     int start = 0;          // tick of the project where it begins
     int bars = 0;
@@ -71,6 +77,7 @@ struct Score {
     int barTicks() const { return meter.barTicks(); }
     bool swing = false;
     std::vector<Part> parts;
+    std::vector<Label> chords, sections;
 };
 
 // What tracks play between two bars. The project is locked by the caller

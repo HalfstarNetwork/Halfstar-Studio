@@ -36,6 +36,9 @@ ScoreView::ScoreView(QQuickItem* parent) : CanvasItem(parent) {
     m_all = s.value("score/allTracks", false).toBool();
     m_song = s.value("score/wholeSong", false).toBool();
     m_smallest = std::clamp(s.value("score/smallest", 1).toInt(), 0, 2);
+    m_chords = s.value("score/chords", false).toBool();
+    m_sections = s.value("score/sections", true).toBool();
+    m_names = Engraver::Names(std::clamp(s.value("score/names", 0).toInt(), 0, 2));
     connect(&a, &App::projectChanged, this, &ScoreView::rebuild);
     connect(&a, &App::notesChanged, this, &ScoreView::rebuild);
     connect(&a, &App::clipSelected, this, &ScoreView::rebuild);
@@ -59,6 +62,8 @@ Score ScoreView::readScore(bool song) const {
     if (tracks.empty()) return {};
     Options o;
     o.smallest = kSmallest[m_smallest];
+    o.chords = m_chords;
+    o.sections = m_sections;
     o.staves = m_all ? StaffChoice::Auto : StaffChoice(m_staves);
     const int start = song ? 0 : p.loopStart;
     const int bars = song ? std::max(4, p.songLengthTicks() / p.meter.barTicks()) : section::length(p) / p.meter.barTicks();
@@ -79,7 +84,7 @@ void ScoreView::rebuild() {
     if (m_stale) return;
     {
         auto g = App::get().project().lock();
-        m_engraver.lay(readScore(m_song), heading());
+        m_engraver.lay(readScore(m_song), heading(), m_names);
         // Undo, or somebody else, may have taken notes away
         std::erase_if(m_selection, [&](const Source& s) {
             const Clip* c = App::get().project().clip(s.clip);
@@ -386,6 +391,18 @@ void ScoreView::lengthenSelected() {
 
 void ScoreView::setLoudness(double velocity) {
     edit(QStringLiteral("Dynamics"), [&](Project& p) { eachSelected(p, [&](Note& n, const Clip&) { n.velocity = float(velocity); }); return !m_selection.empty(); });
+}
+
+int ScoreView::marks() const {
+    const auto notes = picked();
+    int all = notes.empty() ? 0 : 7;
+    for (const Picked& n : notes) all &= n.note.marks;
+    return all;
+}
+
+void ScoreView::toggleMark(int mark) {
+    const bool on = !(marks() & mark);
+    edit(QStringLiteral("Articulation"), [&](Project& p) { eachSelected(p, [&](Note& n, const Clip&) { n.marks = on ? n.marks | mark : n.marks & ~mark; }); return !m_selection.empty(); });
 }
 
 void ScoreView::paste(const std::vector<Picked>& notes, int tick) {
@@ -779,7 +796,7 @@ void ScoreView::follow() {
 // ---------------------------------------------------------------------------
 bool ScoreView::exportPdf(const QString& path, QString* error) {
     Engraver paper;
-    { auto g = App::get().project().lock(); paper.lay(readScore(true), heading()); }
+    { auto g = App::get().project().lock(); paper.lay(readScore(true), heading(), m_names); }
     QPdfWriter pdf(path);
     pdf.setPageSize(QPageSize(QPageSize::A4));
     pdf.setPageMargins(QMarginsF(0, 0, 0, 0));
@@ -788,7 +805,7 @@ bool ScoreView::exportPdf(const QString& path, QString* error) {
     pdf.setCreator(QStringLiteral("Halfstar Studio"));
     QPainter p;
     if (!p.begin(&pdf)) { if (error) *error = QStringLiteral("This file cannot be written."); return false; }
-    const Engraver::Ink black { Qt::black, Qt::black, Qt::black };
+    const Engraver::Ink black { Qt::black, Qt::black, Qt::black, Qt::white };
     for (int i = 0; i < paper.pages(); ++i) {
         if (i) pdf.newPage();
         p.save();
@@ -804,6 +821,34 @@ bool ScoreView::exportXml(const QString& path, QString* error) {
     Heading h;
     { auto g = App::get().project().lock(); s = readScore(true); h = heading(); }
     return writeXml(path, s, h.title, h.composer, error);
+}
+
+void ScoreView::show(bool chords, bool sections, Engraver::Names names) {
+    m_chords = chords;
+    m_sections = sections;
+    m_names = names;
+    QSettings q;
+    q.setValue("score/chords", chords);
+    q.setValue("score/sections", sections);
+    q.setValue("score/names", int(names));
+    rebuild();
+}
+
+void ScoreView::showViewMenu() {
+    QMenu m;
+    const auto add = [&](const QString& text, bool on, const std::function<void()>& fn) {
+        QAction* a = m.addAction(text, this, fn);
+        a->setCheckable(true);
+        a->setChecked(on);
+    };
+    add(QStringLiteral("Names of the chords"), m_chords, [this] { show(!m_chords, m_sections, m_names); });
+    add(QStringLiteral("Sections of the song"), m_sections, [this] { show(m_chords, !m_sections, m_names); });
+    m.addSection(QStringLiteral("In the notes"));
+    const auto names = [&](const QString& text, Engraver::Names n) { add(text, m_names == n, [this, n] { show(m_chords, m_sections, n); }); };
+    names(QStringLiteral("Nothing"), Engraver::Names::None);
+    names(QStringLiteral("C D E F G A B"), Engraver::Names::Letters);
+    names(QStringLiteral("Do Ré Mi Fa Sol La Si"), Engraver::Names::Syllables);
+    m.exec(QCursor::pos());
 }
 
 void ScoreView::showFileMenu() {

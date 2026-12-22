@@ -20,7 +20,7 @@ namespace halfstar {
 namespace score {
 void importScore() {
     const QString title = QStringLiteral("Open a MusicXML score");
-    const QString path = QFileDialog::getOpenFileName(nullptr, title, {}, QStringLiteral("MusicXML (*.musicxml *.xml)"));
+    const QString path = QFileDialog::getOpenFileName(nullptr, title, {}, QStringLiteral("MusicXML (*.musicxml *.mxl *.xml)"));
     if (path.isEmpty()) return;
     std::vector<NoteTrack> tracks;
     double bpm = 0;
@@ -74,7 +74,7 @@ public:
                                   [key] { if (auto* s = Studio::instance()) emit s->panelRequested(key); } });
         NoteFileFormat f;
         f.name = QStringLiteral("MusicXML score");
-        f.filter = QStringLiteral("MusicXML (*.musicxml *.xml)");
+        f.filter = QStringLiteral("MusicXML (*.musicxml *.mxl *.xml)");
         f.extension = QStringLiteral("musicxml");
         f.read = [](const QString& path, std::vector<NoteTrack>& tracks, double* bpm, QString* error) { return score::readXml(path, tracks, bpm, error); };
         f.write = [](const QString& path, const std::vector<NoteTrack>& tracks, double bpm, QString* error) {
