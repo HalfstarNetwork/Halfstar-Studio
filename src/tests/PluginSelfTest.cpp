@@ -6,11 +6,13 @@
 #include "core/PluginManager.h"
 #include "core/Presets.h"
 #include "vst/PluginHost.h"
+#include "halfstar/kit/Convolver.h"
 
 #include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QThread>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -326,6 +328,85 @@ int runPluginSelfTest() {
             }
         }
         verdict(plug && low > 20 * high && low > 1 && silent < 1e-4 * low, "Vocoder: the sound takes the shape of the voice, and stops with it");
+    }
+    // Convolution in blocks of several sizes gives what the definition gives
+    {
+        dsp::Rng rng;
+        double wrong = 0, all = 0;
+        for (const int length : { 1, 64, 65, 2048, 2100, 7000 }) {
+            constexpr int size = 12000;
+            std::array<std::vector<float>, 2> h, x, y;
+            for (size_t c = 0; c < 2; ++c) {
+                h[c].resize(size_t(length));
+                x[c].resize(size);
+                y[c].resize(size);
+                for (float& v : h[c]) v = rng.next();
+                for (float& v : x[c]) v = rng.next();
+            }
+            const dsp::Impulse room(h[0].data(), h[1].data(), length), same(h[0].data(), h[1].data(), length);
+            dsp::Convolver conv;
+            conv.start(&room);
+            conv.prepare(7000);
+            for (int at = 0, n = 1; at < size; at += n, n = 1 + (n * 7 + 5) % 300) {
+                n = std::min(n, size - at);
+                if (at > size / 2) conv.change(&same);        // by one that sounds the same: nothing is heard
+                conv.process(&x[0][size_t(at)], &x[1][size_t(at)], &y[0][size_t(at)], &y[1][size_t(at)], n);
+            }
+            for (size_t c = 0; c < 2; ++c)
+                for (int i = 0; i < size; i += 13) {
+                    double sum = 0;
+                    for (int k = 0; k < length && k <= i; ++k) sum += double(h[c][size_t(k)]) * x[c][size_t(i - k)];
+                    wrong += (sum - y[c][size_t(i)]) * (sum - y[c][size_t(i)]);
+                    all += sum * sum;
+                }
+        }
+        verdict(wrong < 1e-10 * all, "convolution: exact, without latency, also while the response is replaced");
+    }
+    if (PluginManager::instance().hasFeature(QStringLiteral("effect:Rooms"))) {
+        const auto t = effectForFeature(QStringLiteral("effect:Rooms"));
+        const auto& infos = effectParams(t);
+        const auto number = [&](const char* name) { for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == QLatin1String(name)) return i; return size_t(0); };
+        QString err;
+        // The place, what goes in and what is turned at each block
+        const auto play = [&](float place, double seconds, bool offline, const std::function<float(int)>& in, const std::function<void(std::vector<float>&, int)>& turn) {
+            std::vector<float> out, values = defaultValues(infos);
+            values[number("Place")] = place;
+            values[number("Mix")] = 1;
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+            if (!plug) return out;
+            std::vector<float> l(kBlock), r(kBlock);
+            for (int b = 0; b < int(seconds * kRate / kBlock); ++b) {
+                if (turn) turn(values, b);
+                sendParams(*plug, infos, values);
+                for (int i = 0; i < kBlock; ++i) l[size_t(i)] = r[size_t(i)] = in(b * kBlock + i);
+                plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true, offline });
+                out.insert(out.end(), l.begin(), l.end());
+                if (!offline) QThread::usleep(200);       // the responses are computed meanwhile
+            }
+            return out;
+        };
+        const auto clap = [](int i) { return i == 0 ? 1.f : 0.f; };
+        // Time to lose 30 dB, from the energy that is left (Schroeder), twice
+        const auto dies = [&](const std::vector<float>& x) {
+            double all = 0, left = 0;
+            for (const float v : x) all += double(v) * v;
+            size_t from = x.size(), to = x.size();
+            for (size_t i = x.size(); i-- > 0;) { left += double(x[i]) * x[i]; if (left < all * std::pow(10, -3.5)) to = i; if (left < all * std::pow(10, -0.5)) from = i; }
+            return 2.0 * double(to - from) / kRate;
+        };
+        const double booth = dies(play(0, 1, true, clap, {})), hall = dies(play(7, 5, true, clap, {})), church = dies(play(8, 8, true, clap, {}));
+        fprintf(stderr, "     booth %.2f s, hall %.2f s, church %.2f s\n", booth, hall, church);
+        verdict(booth > 0.1 && booth < 0.25 && hall > 1.6 && hall < 2.4 && church > 3.6 && church < 5, "Rooms: each place lasts as long as it should");
+        const auto hum = [](int i) { return float(0.3 * std::sin(i * 2 * M_PI * 150 / kRate)); };
+        const auto wander = [&](std::vector<float>& v, int b) { v[number("Decay")] = float(1 + 0.6 * std::sin(b * 0.05)); v[number("Size")] = float(1 + 0.4 * std::sin(b * 0.031)); };
+        verdict(play(4, 1.5, true, hum, wander) == play(4, 1.5, true, hum, wander), "Rooms: an export is the same each time, also when the place changes");
+        // A click has high notes, which a low hum has not
+        const auto roughness = [](const std::vector<float>& x) { double most = 0; for (size_t i = size_t(kRate / 2); i + 1 < x.size(); ++i) most = std::max(most, std::abs(double(x[i + 1]) - 2.0 * double(x[i]) + double(x[i - 1]))); return most; };
+        const auto still = play(4, 2, false, hum, {}), moved = play(4, 2, false, hum, wander);
+        fprintf(stderr, "     roughness %.5f, moving %.5f\n", roughness(still), roughness(moved));
+        verdict(still != moved && roughness(moved) < 4 * roughness(still) + 1e-4, "Rooms: a place that changes while it is heard does not click");
+        std::vector<float> level(50), length(1);
+        verdict(native::picture(nativeProvides(t), 0, defaultValues(infos), level) && native::picture(nativeProvides(t), 1, defaultValues(infos), length) && level[2] > 0.6f && level[45] < 0.25f && length[0] > 0.03f && length[0] < 0.12f, "Rooms draws how its sound dies");
     }
     // The tubes of an amplifier add harmonics of the note, and nothing else that can be heard
     if (PluginManager::instance().hasFeature(QStringLiteral("effect:Amp"))) {

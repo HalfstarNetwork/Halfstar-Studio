@@ -1,6 +1,7 @@
 #include "EffectGraphItem.h"
 #include "Hints.h"
 #include "core/App.h"
+#include "core/NativePlugins.h"
 #include "ui/ParamMenu.h"
 #include "ui/Theme.h"
 #include "ui/widgets/Meter.h"
@@ -36,6 +37,7 @@ QString EffectGraphItem::kindOf(int type) {
     case EffectGraph::Kind::Reduction: return QStringLiteral("reduction");
     case EffectGraph::Kind::Filter: return QStringLiteral("filter");
     case EffectGraph::Kind::Bands: return QStringLiteral("bands");
+    case EffectGraph::Kind::Decay: return QStringLiteral("decay");
     default: return {};
     }
 }
@@ -98,6 +100,7 @@ void EffectGraphItem::refresh() {
 void EffectGraphItem::tick() {
     if (!isVisible() || !m_graph || m_graph->kind == EffectGraph::Kind::None) return;
     refresh();      // automation, knobs
+    if (m_graph->kind == EffectGraph::Kind::Decay) return;
     if (overSpectrum()) {
         if (++m_frame & 1) return;
         if (m_spectrum.update(ids()[0])) update();
@@ -426,6 +429,8 @@ void EffectGraphItem::hoverMoveEvent(QHoverEvent* e) {
         hint = at < 0 ? QStringLiteral("Bands\nThe bass, the middle and the treble are treated apart. Drag the numbers for their volume, the lines for where they meet")
              : paramsOf(at)[0] >= 0 ? QStringLiteral("Split\nDrag it left or right: where one band ends and the next one begins")
                                     : QStringLiteral("Band\nDrag it up or down: louder or quieter. Double-click: back to normal");
+    } else if (m_graph->kind == EffectGraph::Kind::Decay) {
+        hint = QStringLiteral("How the sound dies\nWhat comes back after a clap, from left to right: first the walls one by one, then all of them together");
     } else if (at >= 0) {
         hint = at == Threshold ? QStringLiteral("Threshold\nDrag it left: quieter sounds are held back too") : QStringLiteral("Ratio\nDrag it down: loud sounds are held back harder");
     } else {
@@ -462,6 +467,7 @@ void EffectGraphItem::paint(QPainter* pp) {
         break;
     }
     case EffectGraph::Kind::Reduction: paintReduction(p, QRectF(0, 0, width(), height())); break;
+    case EffectGraph::Kind::Decay: paintDecay(p); break;
     default: break;
     }
 }
@@ -625,6 +631,40 @@ void EffectGraphItem::paintCurve(QPainter& p, const QRectF& r) {
     p.restore();
     paintPoint(p, Ratio, color);
     paintPoint(p, Threshold, color);
+}
+
+void EffectGraphItem::paintDecay(QPainter& p) {
+    const auto& t = Theme::c();
+    const QString feature = nativeProvides(EffectType(m_type));
+    std::vector<float> level(size_t(std::max(2, int(width() / 2)))), length(1);
+    if (!native::picture(feature, 0, m_values, level) || !native::picture(feature, 1, m_values, length)) return;
+    const QRectF r(0, 0, width(), height() - kLabels);
+    const double late = m_graph->delay >= 0 ? double(m_values[size_t(m_graph->delay)]) / 1000 : 0, seconds = std::max(0.05, double(length[0]) * 10 + late);
+    // Seconds
+    double step = 0.05;
+    for (const double next : { 0.1, 0.2, 0.5, 1.0, 2.0 }) if (seconds / step > 8) step = next;
+    p.setFont(Theme::uiFont(7));
+    for (double at = step; at < seconds; at += step) {
+        const double x = r.width() * at / seconds;
+        crisp::vline(p, x, 0, r.bottom(), t.gridMinor);
+        p.setPen(t.textDim);
+        p.drawText(QRectF(x - 30, r.bottom(), 60, kLabels), Qt::AlignCenter, step < 1 && seconds < 1 ? QStringLiteral("%1 ms").arg(int(std::lround(at * 1000))) : QStringLiteral("%1 s").arg(at, 0, 'g', 3));
+    }
+    const QColor color = m_on ? t.accent : t.textDim;
+    const double begin = r.width() * late / seconds, wide = r.width() - begin;
+    QPainterPath line;
+    for (size_t i = 0; i < level.size(); ++i) {
+        const QPointF at(begin + wide * double(i) / double(level.size() - 1), r.bottom() - std::clamp(double(level[i]), 0.0, 1.0) * (r.height() - 8));
+        if (i) line.lineTo(at); else line.moveTo(at);
+    }
+    QPainterPath area = line;
+    area.lineTo(r.right(), r.bottom());
+    area.lineTo(begin, r.bottom());
+    area.closeSubpath();
+    p.fillPath(area, withAlpha(color, 70));
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(color, 1.5));
+    p.drawPath(line);
 }
 
 void EffectGraphItem::paintReduction(QPainter& p, const QRectF& r) {

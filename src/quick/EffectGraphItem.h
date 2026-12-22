@@ -64,6 +64,7 @@ private:
     void paintBands(QPainter& p);
     void paintEq(QPainter& p);
     void paintCurve(QPainter& p, const QRectF& r);
+    void paintDecay(QPainter& p);
     void paintReduction(QPainter& p, const QRectF& r);
     void paintPoint(QPainter& p, int band, const QColor& c);
     QRectF curveArea() const;

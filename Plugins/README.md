@@ -215,9 +215,13 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 `Shape` is a shape (`Bell`, `Low shelf`, `High shelf`, `Low cut 12`, `High cut 48`, `Notch`…) or the name of a list parameter whose choices are such names, with `Off` for a band that is not used. Filter the sound with `dsp::EqBand` (`halfstar/kit/EqBand.h`): the curve is drawn with the same code. `--selftest-plugins` checks that both agree.
 
-`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, `{ "Kind": "decay", "Delay": "Pre-delay" }` how the sound of a reverb dies (its `picture` function gives the level for 0, 60 dB from top to bottom, and the length in tens of seconds for 1: see `HalfstarRooms`), and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
 
 **Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves. See `HalfstarWave`.
+
+**Convolution**: `dsp::Convolver` and `dsp::Impulse` (`halfstar/kit/Convolver.h`) apply an impulse response of any length without latency, and go from one to another without a click. `HalfstarRooms` computes its own in a thread, and gives them to the audio thread without ever making it wait.
+
+**Exports**: `ctx.offline` is true while a song is exported. What a plugin usually leaves to another thread must then be done at once, so that the file is the same each time.
 
 **Sidechain**: set `sidechain` in the `PluginDefinition` and add an `Int` parameter whose unit is `track`: it becomes a list of the tracks, and the one that is chosen arrives in `ctx.sideL` and `ctx.sideR`.
 

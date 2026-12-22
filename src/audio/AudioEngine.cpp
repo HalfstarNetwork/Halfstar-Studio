@@ -812,7 +812,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (!running) renderFrozen(t0, 0, n, tps, false);
 
     // Instruments: each track renders into its own mixer slot
-    TransportInfo ti { m_project.bpm, t0 / PPQ, running, m_project.meter.beats, m_project.meter.unit };
+    TransportInfo ti { m_project.bpm, t0 / PPQ, running, m_offline, m_project.meter.beats, m_project.meter.unit };
     for (int i = 0; i + 1 < slotCount; ++i) {
         const Track& t = m_project.tracks[size_t(i)];
         if (!t.isInstrument()) continue;
@@ -1091,7 +1091,7 @@ void AudioEngine::processMixer(int n) {
     updateRouting(slotCount);
     const bool history = int(m_history.size()) >= slotCount;
 
-    TransportInfo ti { m_project.bpm, m_position.load() / PPQ, m_playing.load(), m_project.meter.beats, m_project.meter.unit };
+    TransportInfo ti { m_project.bpm, m_position.load() / PPQ, m_playing.load(), m_offline, m_project.meter.beats, m_project.meter.unit };
     std::vector<NoteEvent> noEvents;
     auto runEffects = [&](Track& tr, int slot) {
         float* L = m_bus[size_t(slot)][0].data();

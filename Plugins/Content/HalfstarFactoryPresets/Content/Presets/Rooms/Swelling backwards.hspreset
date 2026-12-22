@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rooms",
+    "name": "Swelling backwards",
+    "values": {
+        "Place": 11.0,
+        "Size": 1.0,
+        "Decay": 1.2,
+        "Distance": 0.5,
+        "Brightness": 0.5,
+        "Pre-delay": 0.0,
+        "Low cut": 200.0,
+        "High cut": 14000.0,
+        "Width": 1.0,
+        "Duck": 0.0,
+        "Mix": 0.6
+    }
+}

@@ -172,6 +172,12 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [ ] Words under the notes, slurs and articulations
 - [x] Time signatures (`feat/modulation`)
 
+## Chapter 9 — Rooms
+
+- [x] Convolution in the Plugin Kit, without latency
+- [x] Rooms: thirteen places computed from their size and their walls, with a graph
+- [ ] Impulse responses of your own
+
 ## Later
 
 
