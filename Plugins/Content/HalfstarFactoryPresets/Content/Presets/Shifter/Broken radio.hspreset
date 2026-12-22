@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Shifter",
+    "name": "Broken radio",
+    "values": {
+        "Way": 1,
+        "Shift": 180,
+        "Time": 120,
+        "Feedback": 0,
+        "Tone": 12000,
+        "Output": 0,
+        "Mix": 1
+    }
+}

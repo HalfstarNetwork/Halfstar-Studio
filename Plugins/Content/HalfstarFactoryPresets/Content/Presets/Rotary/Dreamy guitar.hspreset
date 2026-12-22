@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rotary",
+    "name": "Dreamy guitar",
+    "values": {
+        "Speed": 1,
+        "Slow": 0.5,
+        "Fast": 6.7,
+        "Weight": 0.5,
+        "Drive": 0.05,
+        "Horn": 0.5,
+        "Closeness": 0.4,
+        "Width": 1,
+        "Output": 0,
+        "Mix": 0.7
+    }
+}

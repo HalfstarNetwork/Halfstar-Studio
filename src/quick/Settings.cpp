@@ -41,6 +41,11 @@ QString SettingsController::audioStatus() const {
                            : QStringLiteral("No audio output is running.");
 }
 
+bool SettingsController::pluginsInside() const { return QSettings().value("plugins/editorInside", true).toBool(); }
+void SettingsController::setPluginsInside(bool on) {
+    QSettings().setValue("plugins/editorInside", on);
+    emit pluginsInsideChanged();
+}
 void SettingsController::applyCores() { App::get().engine().setCoresFromSettings(); }
 
 QString SettingsController::applyAudio(const QString& device, int buffer, int rate) {

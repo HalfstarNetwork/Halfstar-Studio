@@ -1,5 +1,6 @@
 #include "NoteEffects.h"
 #include "Extensions.h"
+#include "Layers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -245,6 +246,7 @@ static std::vector<Note> heard(const Project& p, const std::vector<NoteSlot>& ef
 int write(Project& p, int trackId) {
     Track* t = p.track(trackId);
     if (!t || t->noteEffects.empty()) return 0;
+    layers::takeNotes(p, trackId, true);        // a layer: what it hears becomes its own
     const std::vector<NoteSlot> effects = t->noteEffects;
     int count = 0;
     // Clips that play the same notes, at the same pitch, get the same new notes

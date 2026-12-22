@@ -1,0 +1,50 @@
+// The mixes of the song: keep one, change what you like in a copy, and go from one to the other
+import QtQuick
+import QtQuick.Layouts
+import Halfstar.Core
+
+Toolbar {
+    id: bar
+    readonly property bool several: Mixes.list.length > 0
+
+    ToolLabel { visible: bar.several; text: "Mixes" }
+    HFlickable {
+        id: view
+        visible: bar.several
+        Layout.preferredWidth: chips.width
+        Layout.maximumWidth: chips.width
+        Layout.fillWidth: true
+        implicitHeight: 28
+        contentWidth: chips.width
+        contentHeight: height
+        clip: true
+        Row {
+            id: chips
+            spacing: 6
+            Repeater {
+                model: Mixes.list
+                FilterChip {
+                    implicitHeight: 28
+                    text: modelData.name
+                    checked: modelData.id === Mixes.current
+                    tip: checked ? modelData.name + "\nThe one you hear and change. Right-click to rename or delete it" : modelData.name + "\nClick to hear this mix. The one you leave stays as it is"
+                    onClicked: Mixes.go(modelData.id)
+                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: menu.popup() }
+                    HMenu {
+                        id: menu
+                        HMenuItem { text: "Rename…"; onTriggered: Mixes.rename(modelData.id) }
+                        HMenuItem { text: "Delete"; onTriggered: Mixes.remove(modelData.id) }
+                    }
+                }
+            }
+        }
+    }
+    HButton {
+        flat: true
+        iconName: "plus"
+        text: bar.several ? "" : "Try another mix"
+        tip: (bar.several ? "Another mix" : "Try another mix") + "\nKeeps the mix as it is now, and goes on in a copy: volumes, pans, sends and effects. One click goes from one to the other while the song plays. The notes and the clips are the same in all of them"
+        onClicked: Mixes.add()
+    }
+    Item { Layout.fillWidth: true }
+}

@@ -8,6 +8,7 @@
 #include <QPainter>
 #include "core/App.h"
 #include "core/Groups.h"
+#include "core/Layers.h"
 #include "core/NoteEdits.h"
 #include "core/Modulation.h"
 #include "core/OwnInstruments.h"
@@ -464,6 +465,64 @@ static void addGroupActions(QMenu& m, int trackId) {
     }
 }
 
+int addLayer(int trackId, InstrumentType type) {
+    int id = 0;
+    editGroups(QStringLiteral("Add a layer"), [&](Project& p) {
+        id = layers::add(p, trackId, type, instrumentName(type));
+        if (!id) return;
+        Track& t = *p.track(id);
+        t.params = initialParams(type);
+        if (type == InstrumentType::DrumPads) if (const auto kits = pads::kits(); !kits.isEmpty()) pads::loadKit(t, kits.front().plugin);
+    });
+    if (id) App::get().openInstrument(id);
+    return id;
+}
+
+void setNotesFrom(int trackId, int from) {
+    editGroups(from ? QStringLiteral("Play the notes of another track") : QStringLiteral("Play its own notes only"), [&](Project& p) { layers::follow(p, trackId, from); });
+}
+
+static void fillLayerMenu(QMenu& m, int trackId) {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Project& p = a.project();
+    const Track* t = p.track(trackId);
+    if (!t || !t->isInstrument()) return;
+    const auto go = [&](int id) { m.addAction(QStringLiteral("Go to %1").arg(menuText(p.track(id)->name)), [id] { App::get().openInstrument(id); }); };
+    const int from = layers::source(p, trackId);
+    if (from && p.track(from)) {
+        go(from);
+        m.addAction(QStringLiteral("Give it its own copy of the notes"), [trackId] {
+            int clips = 0;
+            editGroups(QStringLiteral("Own copy of the notes"), [&](Project& p) { clips = layers::takeNotes(p, trackId, false); });
+            emit App::get().statusMessage(QStringLiteral("%1 clip%2 copied: the two tracks no longer follow each other.").arg(clips).arg(clips == 1 ? "" : "s"));
+        });
+        m.addAction(QStringLiteral("Stop playing the notes of %1").arg(menuText(p.track(from)->name)), [trackId] { setNotesFrom(trackId, 0); });
+        m.addSeparator();
+    } else if (const auto own = layers::of(p, trackId); !own.empty()) {
+        for (const int id : own) go(id);
+        m.addSeparator();
+    }
+    auto* add = m.addMenu(QStringLiteral("Add an instrument on the same notes"));
+    for (const InstrumentType type : nativeInstruments()) add->addAction(instrumentName(type), [trackId, type] { addLayer(trackId, type); });
+    add->addSeparator();
+    for (const InstrumentType type : { InstrumentType::Sampler, InstrumentType::SoundFont }) add->addAction(instrumentName(type), [trackId, type] { addLayer(trackId, type); });
+    auto* play = m.addMenu(QStringLiteral("Play the notes of"));
+    for (const Track& o : p.tracks) {
+        if (!layers::canFollow(p, trackId, o.id)) continue;
+        QAction* act = play->addAction(menuText(o.name), [trackId, id = o.id] { setNotesFrom(trackId, id); });
+        act->setCheckable(true);
+        act->setChecked(o.id == from);
+    }
+    play->setEnabled(!play->isEmpty());
+}
+
+void showLayerMenu(int trackId, const QPoint& globalPos) {
+    QMenu m;
+    fillLayerMenu(m, trackId);
+    if (!m.isEmpty()) m.exec(globalPos);
+}
+
 // Which microphone, or which input of the sound card, a track is recorded from
 static void addInputActions(QMenu& m, int trackId, int now) {
     auto* menu = m.addMenu(QStringLiteral("Record from"));
@@ -513,6 +572,7 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
 
     if (audio) addInputActions(m, trackId, input);
     if (!master) addGroupActions(m, trackId);
+    if (instrument) fillLayerMenu(*m.addMenu(QStringLiteral("Layers")), trackId);
 
     // Generators and note tools from plugins (Compose Tools), applied to the clip on the loop section
     const auto& ext = Extensions::get();

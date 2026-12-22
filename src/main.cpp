@@ -42,6 +42,7 @@
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
 #include "quick/NotesController.h"
+#include "quick/MixesController.h"
 #include "quick/NoteEffectsController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
@@ -65,6 +66,7 @@
 #include "quick/PianoRollView.h"
 #include "quick/Instrument.h"
 #include "quick/WaveformItem.h"
+#include "quick/PluginEditorItem.h"
 #include "quick/PadsController.h"
 #include "quick/SongPictureItem.h"
 #include "quick/WaveShapeItem.h"
@@ -637,6 +639,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixer", new halfstar::MixerController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Control", new halfstar::ControlController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Section", new halfstar::SectionController(&app));
+        qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Mixes", new halfstar::MixesController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Reference", new halfstar::ReferenceController(&app));
         qmlRegisterSingletonInstance("Halfstar.Core", 1, 0, "Prefs", new halfstar::SettingsController(studio));
         auto* plugins = new halfstar::PluginsController(studio);
@@ -675,6 +678,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::NoteEffectsController>("Halfstar.Core", 1, 0, "NoteEffects");
         qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
+        qmlRegisterType<halfstar::PluginEditorItem>("Halfstar.Core", 1, 0, "PluginEditor");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
         qmlRegisterType<halfstar::SongPictureItem>("Halfstar.Core", 1, 0, "SongPicture");
         qmlRegisterType<halfstar::SoundMapItem>("Halfstar.Core", 1, 0, "SoundMap");

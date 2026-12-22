@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rider",
+    "name": "Podcast",
+    "values": {
+        "Level": -19,
+        "Silence": -50,
+        "Most up": 12,
+        "Most down": 10,
+        "Speed": 400,
+        "Above it": 3,
+        "Output": 0
+    }
+}

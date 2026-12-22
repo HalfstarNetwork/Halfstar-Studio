@@ -3,6 +3,7 @@
 #include "Section.h"
 #include "Extensions.h"
 #include "Freeze.h"
+#include "Mixes.h"
 #include "ProjectFiles.h"
 #include "ProjectStore.h"
 
@@ -205,6 +206,10 @@ void App::bringPluginsBack() {
 
 // One step in the history, back or forth
 void App::step(const Snapshot& from, const Snapshot& to) {
+    // The plugins follow when the song goes from one of its mixes to another
+    std::vector<Mix> kept;
+    int mix = 0;
+    { auto g = m_project.lock(); kept = m_project.mixes; mix = m_project.mix; }
     // Read apart, then put in place at once: the sound does not wait for it
     if (m_shared) {
         // Others worked in the meantime: only our own changes are taken back
@@ -217,6 +222,8 @@ void App::step(const Snapshot& from, const Snapshot& to) {
         m_snapshots.restore(m_project, to);
     }
     { auto g = m_project.lock(); bringPluginsBack(); }
+    if (m_project.mix != mix)
+        for (const Mix& m : kept) if (m.id == m_project.mix) m_engine->restoreEffectStates(mixes::pluginStates(m));
     m_base = m_snapshots.take(m_project);
     fixSelection();
     m_modified = true;

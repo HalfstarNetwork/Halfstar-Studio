@@ -43,6 +43,8 @@ set(HALFSTAR_SOURCES
     core/MidiLinks.cpp
     core/Gestures.cpp
     core/Groups.cpp
+    core/Layers.cpp
+    core/Mixes.cpp
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp
@@ -84,6 +86,7 @@ set(HALFSTAR_SOURCES
     audio/Workers.cpp
     vst/PluginHost.cpp
     vst/Vst2Host.cpp
+    vst/EditorWindow.cpp
     tests/Vst2SelfTest.cpp
     ui/Theme.cpp
     ui/Icons.cpp
@@ -102,6 +105,7 @@ set(HALFSTAR_SOURCES
     quick/CrispItem.cpp
     quick/CanvasItem.cpp
     quick/ReferenceController.cpp
+    quick/MixesController.cpp
     quick/SectionController.cpp
     quick/TrackReorder.cpp
     quick/SequencerView.cpp
@@ -122,6 +126,7 @@ set(HALFSTAR_SOURCES
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/WaveformItem.cpp
+    quick/PluginEditorItem.cpp
     quick/PadsController.cpp
     quick/Browser.cpp
     quick/PluginBrowser.cpp
@@ -226,7 +231,7 @@ if(TARGET vst2_interface)
     target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_VST2)
     # A small shell of two plugins, for --selftest-vst2. Not shipped
     add_library(HsTestVst2 MODULE tests/plugin/TestVst2.cpp)
-    target_link_libraries(HsTestVst2 PRIVATE vst2_interface)
+    target_link_libraries(HsTestVst2 PRIVATE vst2_interface ${CMAKE_DL_LIBS})
     set_target_properties(HsTestVst2 PROPERTIES PREFIX "" AUTOMOC OFF FOLDER "Tests" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/$<0:>")
     add_dependencies(HalfstarStudio HsTestVst2)
 endif()

@@ -419,7 +419,7 @@
         <div class="card"><h3>Halfstar FM</h3><p>Four operators: electric pianos, house organs, bells, garage basses, amapiano log drums, and dubstep basses that wobble in time.</p></div>
         <div class="card"><h3>Halfstar Wave</h3><p>Waves that change shape while they play. Drag the picture of a wave up or down to move in its table, then let a <i>Movement</i> do it: <i>From</i> an LFO, the second envelope, the velocity or chance, <i>To</i> the wave, the filter, the pitch…</p></div>
         <div class="card"><h3>Halfstar Macro</h3><p>Sixteen sound models behind four knobs: string machine, plucked strings, struck bells, wavetables, voices, chiptune, swarms…</p></div>
-        <div class="card"><h3>Your plugins</h3><p>Any VST3 or VST2 instrument installed on your computer, in 64 bits. <i>Open editor</i> shows the plugin's own window. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
+        <div class="card"><h3>Your plugins</h3><p>Any VST3 or VST2 instrument installed on your computer, in 64 bits. When it leaves the choice of its sounds to the application, they are listed above its knobs. Its editor is shown in the Instrument window; <i>Own window</i> takes it out, and <i>Settings › Editing</i> decides where it opens. To automate one of its knobs, turn it there, then click <i>Add</i> in the app: it gets a knob here, that works like the others.</p></div>
       </div>
       <div class="doc">
         <p>Play the selected instrument with your computer keyboard: the bottom letter row is the white keys from C, the row above the black keys, the top letter row one octave higher. It works with QWERTY, AZERTY and QWERTZ keyboards. MIDI keyboards work too (see <a href="#recording">Recording</a>).</p>
@@ -438,6 +438,12 @@
           <dt>Key range</dt><dd>Lets only some keys through, to share a melody between two instruments.</dd>
         </dl>
         <p>Try <b>Chord</b>, then <b>Arpeggiator</b>: one long note becomes a whole part. When you like what you hear, <b>Write to the clips</b> turns it into notes that you can change one by one in the Piano roll.</p>
+      </div>
+      <h3 id="layers">Layers: several instruments on one melody</h3>
+      <div class="doc">
+        <p>Click <b>Layer</b>, on the right of the line <b>Notes</b>, and choose an instrument: a new track plays the same notes. You write them once, in the first track, and both follow. A soft pad under a piano, a click over a bass, three synths for one big chord…</p>
+        <p>A layer is a track like the others, with its own volume, effects and note effects. Mute the first track, and the layer goes on. Give each a <b>Key range</b> to split the keyboard: the bass on the left hand, the piano on the right.</p>
+        <p>The same menu lets a track you already have play the notes of another one, or gives a layer <b>its own copy of the notes</b> when the two should go separate ways.</p>
       </div>
     </section>
 
@@ -521,6 +527,11 @@
         <dt>Output</dt><dd>Where the track goes: the Master, or a bus. <b>Nowhere</b>: the track is not heard, but the effects of other tracks can still listen to it. A hidden kick keeps a pad pumping even when the real one stops. Solo lets you hear it.</dd>
         <dt>+ Send</dt><dd>Sends a copy of the track to a bus, for example a shared reverb.</dd>
       </dl>
+      <h3 id="mixes">Try another mix</h3>
+      <div class="doc">
+        <p>Not sure the voice should be that loud? Click <b>Try another mix</b> above the strips. The mix you have is kept as <i>Mix 1</i>, and you go on in a copy: change volumes, pans, mutes, sends and effects as you like. Click a name to hear it, while the song plays; the mix you leave stays exactly as it is. Right-click one to rename or delete it.</p>
+        <p>The notes, the clips and the instruments are the same in every mix. An effect that you add in one of them is there in the others, turned off.</p>
+      </div>
       <h3>Compare with a finished song</h3>
       <div class="doc">
         <p>Select the <b>Master</b> and choose <b>Compare with a song…</b> A click then switches between your mix and this song, turned down or up to be as loud as yours: louder always sounds better, and would mislead you. The dashed line over the spectrum is its tone: where your mix is far below or above it, an equalizer may help. The song is never exported, shared nor copied into the project.</p>
@@ -562,6 +573,12 @@
             <tr><td><b>Filter</b></td><td>Low-pass and high-pass sweeps.</td></tr>
             <tr><td><b>Chorus</b></td><td>Widens and thickens.</td></tr>
             <tr><td><b>Phaser</b></td><td>Phaser and flanger sweeps for pads, guitars and risers.</td></tr>
+            <tr><td><b>Rotary</b></td><td>The turning speaker of an organ, with two microphones. Automate <i>Speed</i> between slow and fast: the horn follows at once, the drum takes its time.</td></tr>
+            <tr><td><b>Shifter</b></td><td>Moves every frequency by the same number of hertz. Under one hertz it is a swirl that never ends, at a few hundred a voice turns into a bell or a robot. With <i>Feedback</i> each echo climbs, or falls, a step further.</td></tr>
+            <tr><td><b>Drum Bus</b></td><td>For a whole drum kit, on a group: attack, distortion, crunch and glue in one place, and a low note under the kick that tunes itself to it.</td></tr>
+            <tr><td><b>Rider</b></td><td>A hand on the fader of a voice: up for the words that are lost, down for those that jump out. Choose the music under <i>Other track</i> and the voice stays above it.</td></tr>
+            <tr><td><b>Resonator</b></td><td>Strings, tubes or bars of metal that ring with whatever you play into them: a drum loop starts to play the harmony. They are tuned to a chord of the song's key, set when you add the effect; automate <i>Step</i> to change the chord. <i>Hits only</i> keeps the attacks alone.</td></tr>
+            <tr><td><b>Singer</b></td><td>Changes a voice while it sings. <i>Pitch</i> moves the notes and keeps the singer; <i>Formant</i> changes the singer and keeps the notes: down for a giant, up for a child. <i>Second</i> and <i>Third voice</i> sing along at an interval, <b>Robot</b> holds one note, <i>Breath</i> turns it into a whisper. For one voice at a time, dry: put it first, before the reverb.</td></tr>
             <tr><td><b>Pitch Correct</b></td><td>Tunes vocals to the project's scale.</td></tr>
             <tr><td><b>Limiter</b></td><td>Keeps the Master from clipping (on the Master by default).</td></tr>
           </tbody>

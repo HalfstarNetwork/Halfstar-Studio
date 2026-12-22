@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarSinger",
+    "FriendlyName": "Halfstar Singer",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Makes a voice higher or lower without changing who sings, or changes who sings without the notes. Two more voices, a robot, a breath.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "people",
+    "Bundle": "Halfstar Singer.vst3",
+    "MenuGroup": "Tone",
+    "Provides": [
+        "effect:Singer"
+    ]
+}

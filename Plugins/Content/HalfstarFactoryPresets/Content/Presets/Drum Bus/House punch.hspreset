@@ -1,0 +1,18 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum Bus",
+    "name": "House punch",
+    "values": {
+        "Weight": 0.25,
+        "Tuned to the kick": 1,
+        "Low note": 33,
+        "Length": 0.35,
+        "Snap": 0.45,
+        "Drive": 0.2,
+        "Crunch": 0,
+        "Damp": 20000,
+        "Glue": 0.35,
+        "Output": 0,
+        "Mix": 1
+    }
+}

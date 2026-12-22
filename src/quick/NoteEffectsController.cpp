@@ -1,8 +1,11 @@
 #include "NoteEffectsController.h"
 #include "core/App.h"
 #include "core/Extensions.h"
+#include "core/Layers.h"
 #include "core/NoteEffects.h"
+#include "ui/TrackActions.h"
 
+#include <QCursor>
 #include <algorithm>
 
 namespace halfstar {
@@ -34,9 +37,13 @@ bool NoteEffectsController::full() const { return m_effects.size() >= MAX_NOTE_E
 
 void NoteEffectsController::rebuild() {
     QVariantList now;
+    QString from;
+    int count = 0;
     {
         auto& p = App::get().project();
         auto g = p.lock();
+        if (const int id = layers::source(p, m_track)) if (const Track* t = p.track(id)) from = t->name;
+        count = int(layers::of(p, m_track).size());
         if (const Track* t = p.track(m_track))
             for (const NoteSlot& s : t->noteEffects) {
                 const auto* type = notefx::find(s.type);
@@ -45,8 +52,10 @@ void NoteEffectsController::rebuild() {
             }
     }
     if (std::none_of(now.begin(), now.end(), [this](const QVariant& v) { return v.toMap().value(QStringLiteral("uid")).toInt() == m_current; })) setCurrent(0);
-    if (now == m_effects) return;       // the list is not made again under the mouse
+    if (now == m_effects && from == m_notesFrom && count == m_layers) return;       // the list is not made again under the mouse
     m_effects = now;
+    m_notesFrom = from;
+    m_layers = count;
     emit changed();
 }
 
@@ -98,6 +107,8 @@ void NoteEffectsController::move(int uid, int before) {
         return true;
     });
 }
+
+void NoteEffectsController::showLayers() { showLayerMenu(m_track, QCursor::pos()); }
 
 void NoteEffectsController::writeToClips() {
     int clips = 0;

@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Singer",
+    "name": "Wide octaves",
+    "values": {
+        "Pitch": 0.0,
+        "Formant": 0.0,
+        "Robot": 0.0,
+        "Robot note": 45.0,
+        "Breath": 0.0,
+        "Second voice": 1.0,
+        "Third voice": 8.0,
+        "Choir": 0.5,
+        "Spread": 1.0,
+        "Mix": 1.0
+    }
+}

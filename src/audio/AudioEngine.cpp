@@ -813,7 +813,16 @@ void AudioEngine::syncRuntime() {
             slot->bufR.assign(SUB_BLOCK, 0.f);
         }
     }
-    for (const auto& t : m_project.tracks) if (const auto it = m_instruments.find(t.id); it != m_instruments.end()) it->second->notes.sync(t.noteEffects);
+    for (const auto& t : m_project.tracks) if (const auto it = m_instruments.find(t.id); it != m_instruments.end()) {
+        InstrumentRT& rt = *it->second;
+        rt.notes.sync(t.noteEffects);
+        if (rt.notesFrom == t.notesFrom) continue;
+        // The ends of the notes it plays for the other track will not come
+        rt.notesFrom = t.notesFrom;
+        rt.notes.reset();
+        if (rt.inst) rt.inst->allNotesOff();
+        if (rt.plugin) rt.plugin->allNotesOff();
+    }
     for (auto it = m_instruments.begin(); it != m_instruments.end();)
         it = seen.count(it->first) ? std::next(it) : m_instruments.erase(it);
     for (auto& l : loads) {
@@ -926,6 +935,10 @@ void AudioEngine::storePluginStates() {
     }
     for (auto& e : m_project.master.effects)
         if (e.type == EffectType::Vst3) if (auto* p = effectPlugin(e.uid)) e.pluginState = p->saveState();
+}
+
+void AudioEngine::restoreEffectStates(const std::map<int, QByteArray>& states) {
+    for (const auto& [uid, state] : states) if (auto* p = state.isEmpty() ? nullptr : effectPlugin(uid); p && p->saveState() != state) p->loadState(state);
 }
 
 std::vector<AudioEngine::PluginState> AudioEngine::leavingPlugins() {
@@ -1100,12 +1113,13 @@ void AudioEngine::renderSub(int n, bool realtime) {
     if (realtime) {
         std::lock_guard g(m_liveMutex);
         for (auto& e : m_live) {
-            auto it = m_instruments.find(e.track);
-            if (it == m_instruments.end()) continue;
             // A key hit and released within a block: the release comes after, or the note would never end
-            auto& ev = it->second->events;
-            const bool same = !e.on && std::any_of(ev.begin(), ev.end(), [&](const NoteEvent& o) { return o.on && o.voiceTag == -1000 - e.key; });
-            ev.push_back({ same ? n - 1 : 0, e.on, e.key, e.vel, false, -1000 - e.key, true });
+            for (auto& [id, rt] : m_instruments) {
+                if (!plays(id, *rt, e.track)) continue;
+                auto& ev = rt->events;
+                const bool same = !e.on && std::any_of(ev.begin(), ev.end(), [&](const NoteEvent& o) { return o.on && o.voiceTag == -1000 - e.key; });
+                ev.push_back({ same ? n - 1 : 0, e.on, e.key, e.vel, false, -1000 - e.key, true });
+            }
         }
         m_live.clear();
     }
@@ -1288,7 +1302,8 @@ void AudioEngine::renderSub(int n, bool realtime) {
 
 // Pitch bend of the track, plus the wheels of the keyboard that plays it
 void AudioEngine::applyBend(InstrumentRT& rt, const Track& t) {
-    const bool played = !m_exporting && m_wheelTrack.load() == t.id;
+    const int wheel = m_wheelTrack.load();
+    const bool played = !m_exporting && wheel && (wheel == t.id || wheel == t.notesFrom);
     const float modulation = played ? m_wheelModulation.load() : 0.f;
     float bend = t.bend + (played ? m_wheelBend.load() : 0.f);
     const int own = rt.plugin && !rt.native ? rt.plugin->controllerParameter(kModulationWheel) : -1;
@@ -1325,10 +1340,19 @@ void AudioEngine::collectEvents(double t0, double t1, int n, double tps) {
     endMissedNotes(t0);
 }
 
+// Does an instrument play the notes of a track: its own, or those of the track it is a layer of
+bool AudioEngine::plays(int id, const InstrumentRT& rt, int track) const {
+    if (id == track) return true;
+    return rt.notesFrom == track && !(m_onlyClip && id == m_captureTrack);      // one clip of a layer is bounced
+}
+
+void AudioEngine::sendNote(int track, const NoteEvent& e) {
+    for (auto& [id, rt] : m_instruments) if (plays(id, *rt, track)) rt->events.push_back(e);
+}
+
 // The song jumps: a note that still sounds would wait for its end for ever
 void AudioEngine::endSounding(int offset) {
-    for (const SoundingNote& s : m_sounding)
-        if (auto it = m_instruments.find(s.track); it != m_instruments.end()) it->second->events.push_back({ offset, false, s.key, 0.f, false, s.tag });
+    for (const SoundingNote& s : m_sounding) sendNote(s.track, { offset, false, s.key, 0.f, false, s.tag });
     m_sounding.clear();
 }
 
@@ -1336,15 +1360,13 @@ void AudioEngine::endMissedNotes(double t0) {
     // Notes whose end was missed (their clip was deleted, muted or moved meanwhile) stop on time
     std::erase_if(m_sounding, [&](const SoundingNote& s) {
         if (s.off >= t0 - 0.001) return false;
-        if (auto it = m_instruments.find(s.track); it != m_instruments.end()) it->second->events.push_back({ 0, false, s.key, 0.f, false, s.tag });
+        sendNote(s.track, { 0, false, s.key, 0.f, false, s.tag });
         return true;
     });
 }
 
 void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, double t1, int n, double tps) {
-    auto it = m_instruments.find(c.track);
-    if (it == m_instruments.end()) return;
-    auto& ev = it->second->events;
+    if (std::none_of(m_instruments.begin(), m_instruments.end(), [&](const auto& i) { return plays(i.first, *i.second, c.track); })) return;
     const int plen = std::max(TICKS_PER_STEP, pat.length);
     const int clipStart = c.start, clipEnd = c.start + c.length;
     // Pattern repetitions touched by the window [t0, t1)
@@ -1389,11 +1411,11 @@ void AudioEngine::addClipEvents(const Clip& c, const Pattern& pat, double t0, do
                 const float vel = note.velocity * (rolls > 1 ? (0.75f + 0.25f * float(r + 1) / rolls) : 1.f) * (note.marks & Note::Accent ? 1.25f : 1.f);
                 const int key = std::clamp(note.key + c.transpose, 0, 127);
                 auto stop = [&](int offset) {
-                    ev.push_back({ offset, false, key, 0.f, false, tag });
+                    sendNote(c.track, { offset, false, key, 0.f, false, tag });
                     std::erase_if(m_sounding, [&](const SoundingNote& s) { return s.tag == tag; });
                 };
                 if (here(on)) {
-                    ev.push_back({ sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
+                    sendNote(c.track, { sampleOf(on), true, key, std::min(vel, 1.f), note.slide, tag });
                     if (m_sounding.size() < m_sounding.capacity()) m_sounding.push_back({ c.track, key, tag, off });
                 }
                 if (here(off)) stop(sampleOf(off));

@@ -1,0 +1,20 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Resonator",
+    "name": "Sitar strings",
+    "values": {
+        "Body": 0,
+        "Decay": 6,
+        "Brightness": 0.9,
+        "Struck at": 0.05,
+        "Hits only": 0,
+        "Notes": 6,
+        "Step": 1,
+        "Octave": 5,
+        "Glide": 0.04,
+        "Detune": 0.35,
+        "Spread": 0.7,
+        "Output": 0,
+        "Mix": 0.35
+    }
+}

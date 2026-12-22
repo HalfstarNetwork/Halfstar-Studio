@@ -131,7 +131,9 @@ public:
     PluginInstance* pluginOf(const QString& paramId);
     // What was done in the windows of the plugins since the last time (called by a timer)
     void pollPlugins();
-    void storePluginStates(); // copies plugin states into the project (before saving)
+    void storePluginStates();
+    // Back to the settings kept for effects that are loaded, by uid
+    void restoreEffectStates(const std::map<int, QByteArray>& states); // copies plugin states into the project (before saving)
     // Plugins from elsewhere that are not in the project any more, as they are before syncRuntime() unloads them
     struct PluginState { int id; QString path; QByteArray state; };     // id: of the track or of the effect
     std::vector<PluginState> leavingPlugins();
@@ -235,11 +237,14 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
+        int notesFrom = 0;         // a layer: the track whose notes it plays too
         NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;
         int latency = 0;           // samples
         float sentBend = 0.f, sentModulation = 0.f;
     };
+    bool plays(int id, const InstrumentRT& rt, int track) const;
+    void sendNote(int track, const NoteEvent& e);      // to its instrument and to its layers
     void applyBend(InstrumentRT& rt, const Track& t);
     std::atomic<int> m_wheelTrack { 0 };
     std::atomic<float> m_wheelBend { 0.f }, m_wheelModulation { 0.f };
