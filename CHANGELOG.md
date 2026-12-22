@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus, or lead to it with a fill
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Machines: a track can play a synth or a drum machine plugged into the computer instead of its instrument (*Machine*, on the page of the instrument, or *Played by* in the menu of the track), on any of its sixteen channels, in time with what is heard, with its note effects, its timing and the wheels of your keyboard
+- The graph of the Clipper: a wave, what is cut from it, and a ceiling to drag
 - Metronome (right-click its button): beep, wood or tick, its volume, clicks between the beats, only while recording, and one or two bars counted before a recording
 - Pan and tuning of each note (*Pan* and *Fine*, in the graph of the Sequencer and in the lane of the Piano roll), with the sampler, the drum pads, SoundFonts, the Halfstar instruments, and the plugins that know them
 - Beat Repeat: the end of a bar caught and played again on the grid, for fills, rolls and glitches; by chance, backwards, higher or lower each time, or for as long as you hold it
