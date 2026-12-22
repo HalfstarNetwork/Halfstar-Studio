@@ -6,7 +6,7 @@
 namespace halfstar::vst2 {
 QStringList searchPaths() { return {}; }
 bool isPlugin(const QString&) { return false; }
-QList<PluginDescription> scan() { return {}; }
+QList<PluginDescription> describeFile(const QString&) { return {}; }
 QList<PluginDescription> describe(const QString&, QString*) { return {}; }
 std::unique_ptr<PluginInstance> load(const QString&, float, int, QString* error) {
     if (error) *error = QStringLiteral("This build has no VST2 plugin support.");
@@ -737,50 +737,7 @@ QList<PluginDescription> describe(const QString& file, QString* error) {
     return out;
 }
 
-QList<PluginDescription> scan() {
-    QSettings s;
-    // The application stopped while this file was being looked at: never again, until it changes
-    if (const QString guilty = s.value(QStringLiteral("vst2/looking")).toString(); !guilty.isEmpty()) {
-        QVariantMap refused = s.value(QStringLiteral("vst2/refused")).toMap();
-        refused[guilty] = QFileInfo(guilty).lastModified().toSecsSinceEpoch();
-        s.setValue(QStringLiteral("vst2/refused"), refused);
-        s.remove(QStringLiteral("vst2/looking"));
-    }
-    const QVariantMap refused = s.value(QStringLiteral("vst2/refused")).toMap(), known = s.value(QStringLiteral("vst2/known")).toMap();
-    QVariantMap now;
-    QList<PluginDescription> list;
-    QStringList folders = searchPaths(), seen;
-    for (const QString& f : s.value(QStringLiteral("vst3/folders")).toStringList()) if (!f.isEmpty() && !folders.contains(f)) folders << f;       // those the user added
-    for (const QString& root : folders) {
-        QDirIterator it(root, { QLatin1Char('*') + kSuffix }, QDir::Files, QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
-        while (it.hasNext()) {
-            const QString file = it.next();
-            if (file.contains(QStringLiteral(".vst3/")) || seen.contains(file)) continue;
-            seen << file;
-            const qint64 stamp = QFileInfo(file).lastModified().toSecsSinceEpoch();
-            if (refused.value(file).toLongLong() == stamp && refused.contains(file)) continue;
-            QVariantMap entry = known.value(file).toMap();
-            if (entry.value(QStringLiteral("stamp")).toLongLong() != stamp) {
-                QVariantList found;
-                if (looksLikeOne(file)) {
-                    s.setValue(QStringLiteral("vst2/looking"), file);
-                    s.sync();
-                    for (const PluginDescription& d : describe(file, nullptr)) found << QVariantMap { { "name", d.name }, { "vendor", d.vendor }, { "path", d.path }, { "instrument", d.instrument } };
-                    s.remove(QStringLiteral("vst2/looking"));
-                    s.sync();
-                }
-                entry = { { "stamp", stamp }, { "found", found } };
-            }
-            now[file] = entry;
-            for (const QVariant& v : entry.value(QStringLiteral("found")).toList()) {
-                const QVariantMap m = v.toMap();
-                list << PluginDescription { m["name"].toString(), m["vendor"].toString(), m["path"].toString(), m["instrument"].toBool(), QStringLiteral("VST2") };
-            }
-        }
-    }
-    s.setValue(QStringLiteral("vst2/known"), now);
-    return list;
-}
+QList<PluginDescription> describeFile(const QString& file) { return looksLikeOne(file) ? describe(file, nullptr) : QList<PluginDescription>(); }
 
 std::unique_ptr<PluginInstance> load(const QString& path, float sampleRate, int, QString* error) {
     if (!QFileInfo::exists(fileOf(path))) { if (error) *error = QStringLiteral("The plugin is not there any more: %1").arg(fileOf(path)); return nullptr; }

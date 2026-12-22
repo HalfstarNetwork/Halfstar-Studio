@@ -7,12 +7,15 @@
 #include "core/Project.h"
 #include "vst/EditorWindow.h"
 #include "ui/TrackActions.h"
+#include "vst/PluginScanner.h"
 #include "vst/Vst2Host.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QSettings>
+#include <QThread>
 #include <QTemporaryDir>
 #include <atomic>
 #include <cmath>
@@ -190,19 +193,53 @@ int runVst2SelfTest(const QStringList& others) {
         const QString fake = folder.filePath(QStringLiteral("fake") + file.mid(file.lastIndexOf(QLatin1Char('.'))));
         { QFile f(fake); if (f.open(QIODevice::WriteOnly)) f.write(QByteArray(5000, 'x') + "VSTPluginMain"); }
         check(!PluginHost::load(fake, false, 48000, 512, &error) && !error.isEmpty() && !PluginHost::load(folder.filePath(QStringLiteral("gone")) + fake.mid(fake.lastIndexOf(QLatin1Char('.'))), false, 48000, 512, &error) && error.contains(QStringLiteral("not there")), "what cannot be loaded says why");
-        // The list: remembered, and safe after a crash
+        // The list: made in another process, remembered, and nothing stops the application
         QSettings s;
-        const QVariant folders = s.value("vst3/folders"), known = s.value("vst2/known"), refused = s.value("vst2/refused");
+        const QVariant folders = s.value("vst3/folders"), known = s.value("plugins/known");
         const QString copy = folder.filePath(QFileInfo(file).fileName());
         QFile::copy(file, copy);
         s.setValue("vst3/folders", QStringList { folder.path() });
-        const auto here = [&] { int n = 0; for (const auto& d : vst2::scan()) n += d.path.startsWith(folder.path()); return n; };
-        check(here() == 2 && here() == 2, "plugins of a folder that was added are listed, others are left out");
+        auto& scanner = PluginScanner::instance();
+        const auto here = [&] { int n = 0; for (const auto& d : scanner.list()) n += d.path.startsWith(folder.path()); return n; };
+        const auto problem = [&] { for (const auto& p : scanner.problems()) if (p.file == copy) return p.why; return QString(); };
+        // Meanwhile the application lives: the longest time without its events being seen
+        qint64 longest = 0;
+        const auto scan = [&](bool again, const char* mood) {
+            if (mood) qputenv("HALFSTAR_TEST_MOOD", mood);
+            else qunsetenv("HALFSTAR_TEST_MOOD");
+            scanner.refresh(again);
+            QElapsedTimer all, turn;
+            all.start();
+            while (scanner.running() && all.elapsed() < 60000) { turn.start(); QCoreApplication::processEvents(QEventLoop::AllEvents, 5); longest = std::max(longest, turn.elapsed()); QThread::msleep(2); }
+            qunsetenv("HALFSTAR_TEST_MOOD");
+            return all.elapsed();
+        };
+        scanner.setTimeout(20000);
+        const auto took = scan(false, nullptr);
+        const int found2 = here();
+        const auto after = scan(false, nullptr);
+        fprintf(stderr, "     looked at in %lld ms, then %lld ms; never more than %lld ms without an answer\n", (long long)took, (long long)after, (long long)longest);
+        check(found2 == 2 && here() == 2 && problem().isEmpty(), "plugins of a folder that was added are listed, others are left out");
         check(PluginHost::load(copy + QStringLiteral("#2"), true, 48000, 512, &error) != nullptr, "a folder can have a # in its name");
-        s.setValue("vst2/looking", copy);
-        s.remove("vst2/known");
-        check(here() == 0 && !s.contains("vst2/looking"), "a plugin that stopped the application is not opened again");
-        for (const auto& [key, value] : { std::pair("vst3/folders", folders), { "vst2/known", known }, { "vst2/refused", refused } }) if (value.isValid()) s.setValue(key, value); else s.remove(key);
+        QFile(copy).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const auto touch = [&](int days) { QFile f(copy); if (f.open(QIODevice::ReadWrite)) f.setFileTime(QDateTime::currentDateTime().addDays(-days), QFileDevice::FileModificationTime); };
+        touch(3);
+        scan(false, "crash");
+        check(here() == 0 && problem().contains(QStringLiteral("stopped")), "one that crashes is left out, and the application goes on");
+        scan(false, nullptr);
+        check(here() == 0, "it is not tried again by itself");
+        scan(true, nullptr);
+        check(here() == 2 && problem().isEmpty(), "but when it is asked for");
+        touch(5);
+        scanner.setTimeout(2500);
+        longest = 0;
+        scan(false, "wait");
+        fprintf(stderr, "     never more than %lld ms without an answer\n", (long long)longest);
+        check(here() == 0 && problem().contains(QStringLiteral("too long")), "one that waits for ever is given up");
+        check(longest < 400, "and nobody had to wait for it");
+        scanner.setTimeout(60000);
+        if (folders.isValid()) s.setValue("vst3/folders", folders); else s.remove("vst3/folders");
+        if (known.isValid()) s.setValue("plugins/known", known); else s.remove("plugins/known");
     }
     // The editor of a VST3 plugin takes the room there is, with its proportions
     if (const QString other = QFileInfo(file).dir().filePath(QStringLiteral("HsTestVst3.vst3")); QFileInfo::exists(other)) {
@@ -245,6 +282,11 @@ int runVst2SelfTest(const QStringList& others) {
             p->useOutputs({});
             play(true, 1);
             check(l[255] == 0.5f && ringL[255] == 0.5f, "VST3: and it can be turned off");
+            // The file is opened again, and closed, while this one plays
+            PluginHost::describe(other);
+            { const auto twin = PluginHost::load(other, true, 48000, 512, &error); }
+            play(true, 1);
+            check(l[255] == 0.5f, "VST3: a plugin goes on playing when another copy goes away");
             std::vector<NoteEvent> heard;
             p->hearNotes(&heard);
             p->process(l.data(), r.data(), 256, { { 9, true, 60, 0.5f, false, 7 }, { 200, false, 60, 0.f, false, 7 } }, t);

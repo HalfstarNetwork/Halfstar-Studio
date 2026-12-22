@@ -102,6 +102,7 @@ set(HALFSTAR_SOURCES
     audio/Routing.cpp
     audio/Workers.cpp
     vst/PluginHost.cpp
+    vst/PluginScanner.cpp
     vst/Vst2Host.cpp
     vst/EditorWindow.cpp
     tests/Vst2SelfTest.cpp

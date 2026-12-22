@@ -5,11 +5,11 @@
 #include "core/Presets.h"
 #include "ui/PluginLook.h"
 #include "ui/TrackActions.h"
-#include "vst/PluginHost.h"
+#include "vst/PluginScanner.h"
 
 #include <QDir>
 #include <QFileDialog>
-#include <QGuiApplication>
+#include <QFileInfo>
 #include <QSettings>
 #include <algorithm>
 
@@ -20,7 +20,11 @@ PluginBrowser::PluginBrowser(QObject* parent) : QObject(parent) {
     const QString last = QSettings().value("browser/pluginKind", m_kind).toString();
     if (last != QStringLiteral("installed")) m_kind = last;
     addOwn();
+    addInstalled();
     rebuild();
+    auto* scanner = &PluginScanner::instance();
+    connect(scanner, &PluginScanner::changed, this, [this] { addInstalled(); rebuild(); });
+    connect(scanner, &PluginScanner::progress, this, &PluginBrowser::progress);
 }
 
 void PluginBrowser::addOwn() {
@@ -145,12 +149,31 @@ QString PluginBrowser::folders() const {
     return PluginHost::available() ? PluginHost::searchPaths().join(QLatin1Char('\n')) : QStringLiteral("This build cannot load plugins.");
 }
 
-void PluginBrowser::ensureScanned() { if (!m_scanned) scan(); }
+bool PluginBrowser::scanning() const { return PluginScanner::instance().running(); }
+QString PluginBrowser::scanText() const {
+    const auto& scanner = PluginScanner::instance();
+    return scanner.left() ? QStringLiteral("%1 · %2 left").arg(scanner.current()).arg(scanner.left()) : QString();
+}
+QString PluginBrowser::problems() const {
+    QStringList out;
+    const auto all = PluginScanner::instance().problems();
+    for (const auto& p : all.mid(0, 8)) out << QStringLiteral("%1: %2").arg(QFileInfo(p.file).completeBaseName(), p.why);
+    if (all.size() > 8) out << QStringLiteral("and %1 more").arg(all.size() - 8);
+    return out.join(QLatin1Char('\n'));
+}
 
+void PluginBrowser::ensureScanned() {
+    if (m_scanned) return;
+    m_scanned = true;
+    PluginScanner::instance().refresh();
+}
 void PluginBrowser::scan() {
-    QGuiApplication::setOverrideCursor(Qt::WaitCursor);
-    const auto found = PluginHost::scan();
-    QGuiApplication::restoreOverrideCursor();
+    m_scanned = true;
+    PluginScanner::instance().refresh(true);
+}
+
+void PluginBrowser::addInstalled() {
+    const auto found = PluginScanner::instance().list();
     const QString own = QDir(PluginManager::appPluginsDir()).absolutePath();
     m_entries.removeIf([](const Entry& e) { return !e.own; });
     for (const auto& d : found) {
@@ -165,8 +188,6 @@ void PluginBrowser::scan() {
         e.color = PluginLook().color;
         m_entries << e;
     }
-    m_scanned = true;
-    rebuild();
 }
 
 void PluginBrowser::addFolder() {

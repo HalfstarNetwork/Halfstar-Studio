@@ -4,7 +4,7 @@
 #include "core/PluginManager.h"
 #include <QMap>
 #include <QStandardItemModel>
-#include "vst/PluginHost.h"
+#include "vst/PluginScanner.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -172,9 +172,8 @@ void BrowserPanel::setRoot(const QString& path) {
 
 void BrowserPanel::scanPlugins() {
     m_plugins->clear();
-    setCursor(Qt::WaitCursor);
-    const auto list = PluginHost::scan();
-    unsetCursor();
+    PluginScanner::instance().refresh();
+    const auto list = PluginScanner::instance().list();
     for (auto& d : list) {
         auto* it = new QListWidgetItem(QStringLiteral("%1  ·  %2").arg(d.instrument ? QStringLiteral("Instrument") : QStringLiteral("Effect"), d.name));
         it->setToolTip(d.vendor + "\n" + d.path);

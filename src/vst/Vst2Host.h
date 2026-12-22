@@ -9,9 +9,8 @@ QStringList searchPaths();
 // Files of this format are told by their name; a plugin of a shell (Waves...) has its number after it:
 // "C:/Plugins/Shell.dll#1234"
 bool isPlugin(const QString& path);
-// Each file is only opened once: what was found is remembered. One that made the application stop is
-// left out from then on
-QList<PluginDescription> scan();
+// Empty for a library that is something else, which is not run
+QList<PluginDescription> describeFile(const QString& file);
 std::unique_ptr<PluginInstance> load(const QString& path, float sampleRate, int maxBlock, QString* error);
 
 // What is in a file, asked to the plugin itself
