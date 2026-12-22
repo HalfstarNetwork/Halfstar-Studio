@@ -110,6 +110,15 @@ class MacroInstrument : public kit::InstrumentProcessor {
     std::array<Voice, kVoices> m_voices;
     std::vector<std::pair<int, int>> m_held; // mono: notes still down (tag, key)
     unsigned m_age = 0;
+    // The engines draw their noise from one place: each instrument brings its own numbers there while it
+    // works, since several of them may be computed at the same time
+    static constexpr uint32_t kSeed = 0x21;
+    uint32_t m_random = kSeed;
+    struct Draws {
+        uint32_t& own;
+        explicit Draws(uint32_t& state) : own(state) { stmlib::Random::Seed(own); }
+        ~Draws() { own = stmlib::Random::state(); }
+    };
     double m_lfo = 0;
     std::array<float, plaits::kMaxBlockSize> m_mixL {}, m_mixR {};
     int m_ready = 0, m_pos = 0; // the engines work in small fixed blocks
@@ -117,6 +126,7 @@ class MacroInstrument : public kit::InstrumentProcessor {
     void setModel(Voice& v, int model) {
         if (v.model == model) return;
         v.model = model;
+        const Draws draws(m_random);
         // All the engines of a voice share its memory: the one that starts sets it up again
         stmlib::BufferAllocator alloc(v.memory.data(), v.memory.size());
         v.engines[size_t(model)]->Init(&alloc);
@@ -151,9 +161,18 @@ public:
         m_held.reserve(64);
     }
     void reset() override {
-        for (auto& v : m_voices) { v.active = false; v.amp.kill(); }
+        for (auto& v : m_voices) {
+            v.active = v.trigger = v.held = false;
+            v.amp.kill();
+            v.filter[0].reset(); v.filter[1].reset();
+            v.model = -1;           // its engine is set up again
+            v.age = 0;
+        }
         m_held.clear();
         m_ready = m_pos = 0;
+        m_lfo = 0;
+        m_age = 0;
+        m_random = kSeed;
     }
 
 protected:
@@ -200,6 +219,7 @@ protected:
 private:
     void renderEngines() {
         using namespace MacroP;
+        const Draws draws(m_random);
         const float* p = m_p;
         m_mixL.fill(0.f);
         m_mixR.fill(0.f);
