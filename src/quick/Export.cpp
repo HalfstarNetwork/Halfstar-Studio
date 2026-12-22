@@ -26,7 +26,7 @@ QString ExportController::projectTitle() const {
 QStringList ExportController::parts() const {
     auto g = App::get().project().lock();
     const Project& p = App::get().project();
-    const QString bars = QStringLiteral("bars %1 – %2").arg(p.loopStart / TICKS_PER_BAR + 1).arg(std::max(p.loopStart / TICKS_PER_BAR + 1, p.loopEnd / TICKS_PER_BAR));
+    const QString bars = QStringLiteral("bars %1 – %2").arg(p.loopStart / p.barTicks() + 1).arg(std::max(p.loopStart / p.barTicks() + 1, p.loopEnd / p.barTicks()));
     return { QStringLiteral("Whole song"), QStringLiteral("Loop section (%1)").arg(bars), QStringLiteral("Seamless loop (%1)").arg(bars) };
 }
 

@@ -330,7 +330,6 @@ void MixerController::showAddEffectMenu() {
     menu.addSeparator();
     if (m_copied.uid) menu.addAction(QStringLiteral("Paste %1").arg(titleOf(m_copied)), [this] { pasteEffect(); });
     menu.addAction(QStringLiteral("VST3 plugin…"), [this] {
-        auto& a = App::get();
         QStringList names;
         QList<PluginDescription> fxs;
         for (auto& d : PluginHost::scan()) if (!d.instrument) { fxs << d; names << d.name; }

@@ -105,7 +105,7 @@ Rectangle {
                     HButton { text: "Row tools"; iconName: "gear"; tip: "Row tools\nFill, shift, reverse, humanize, accents, copy to another row"; implicitHeight: 24; onClicked: graph.showToolsMenu() }
                     HButton {
                         visible: graph.length > 0
-                        text: graph.length % 16 ? graph.length + " st" : graph.length === 16 ? "1 bar" : graph.length / 16 + " bars"
+                        text: graph.length % graph.barSteps ? graph.length + " st" : graph.length === graph.barSteps ? "1 bar" : graph.length / graph.barSteps + " bars"
                         tip: "Length of the row\nIt repeats after this many steps. A row of 12 steps against one of 16 changes its place at every bar"
                         leftPadding: 9; rightPadding: 9
                         implicitWidth: 60

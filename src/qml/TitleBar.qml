@@ -123,6 +123,7 @@ Rectangle {
                 }
             }
             BpmField { Layout.leftMargin: 2 }
+            HButton { text: Studio.signature; flat: true; onClicked: Studio.showSignatureMenu(); tip: "Time signature\nBeats in a bar: 4/4 for nearly every song, 3/4 for a waltz, 6/8 for many ballads" }
             HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
             HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
             HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }

@@ -45,7 +45,9 @@ public:
     enum class Tool { Select, Pencil, Scissors, Eraser };
     int toolIndex() const { return int(m_tool); }
     void setTool(int t);
-    int snapTicks() const { return m_snap; }
+    int snapTicks() const { return m_snap; }     // TICKS_PER_BAR and PPQ stand for the bar and the beat of the song
+    int grid() const;                            // what it is worth in this song
+    int barTicks() const;
     void setSnapTicks(int s);
     int snap(double tick) const;
     bool looping() const { return m_looping; }

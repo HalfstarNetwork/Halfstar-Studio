@@ -143,7 +143,7 @@ void SongOverview::setView(ArrangementView* v) {
 double SongOverview::songTicks() const {
     auto& p = App::get().project();
     auto g = p.lock();
-    return std::max(p.songLengthTicks() + 4 * TICKS_PER_BAR, 32 * TICKS_PER_BAR);
+    return std::max(p.songLengthTicks() + 4 * p.barTicks(), 32 * p.barTicks());
 }
 
 void SongOverview::paint(QPainter* p) {

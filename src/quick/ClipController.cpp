@@ -62,7 +62,7 @@ void ClipController::setName(const QString& n) {
 
 QString ClipController::place() const {
     return read<QString>({}, [](const Clip& c) {
-        const double from = double(c.start) / TICKS_PER_BAR + 1, bars = double(c.length) / TICKS_PER_BAR;
+        const double bar = App::get().project().barTicks(), from = c.start / bar + 1, bars = c.length / bar;
         return QStringLiteral("Bar %1 · %2 %3").arg(QString::number(from, 'g', 4), QString::number(bars, 'g', 3), bars == 1 ? QStringLiteral("bar") : QStringLiteral("bars"));
     });
 }

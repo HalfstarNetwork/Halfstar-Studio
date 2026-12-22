@@ -28,7 +28,9 @@ public:
     // Steps grow to use the width of the view, down to a size that is still easy to click
     static constexpr int MIN_STEP_W = 22, MAX_STEP_W = 52;
     int stepW() const;
-    double stepX(int s) const { return HEADER_W + 10 + s * stepW() + (s / 4) * GROUP_GAP + (s / 16) * BAR_GAP; }
+    double stepX(int s) const { return HEADER_W + 10 + s * stepW() + (s / groupSteps()) * GROUP_GAP + (s / barSteps()) * BAR_GAP; }
+    int barSteps() const;
+    int groupSteps() const;     // steps of a beat
 
     int leftMargin() const override { return HEADER_W; }
     int topMargin() const override { return RULER_H; }

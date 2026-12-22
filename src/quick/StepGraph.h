@@ -9,9 +9,11 @@ class StepGraph : public CrispItem {
     Q_PROPERTY(halfstar::SequencerView* view READ view WRITE setView NOTIFY viewChanged)
     Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)     // 0 velocity, 1 pitch, 2 roll, 3 chance
     Q_PROPERTY(int length READ length NOTIFY trackChanged)              // of the row, in steps; 0: no row
+    Q_PROPERTY(int barSteps READ barSteps NOTIFY trackChanged)          // steps in a bar of the song
     Q_PROPERTY(QString track READ track NOTIFY trackChanged)
 public:
     explicit StepGraph(QQuickItem* parent = nullptr);
+    int barSteps() const;
     SequencerView* view() const { return m_view; }
     void setView(SequencerView* v);
     int mode() const { return m_mode; }

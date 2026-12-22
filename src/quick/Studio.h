@@ -73,6 +73,7 @@ class Studio : public QObject {
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
     Q_PROPERTY(bool writing READ writing NOTIFY transportChanged)       // moves of the knobs become automation
     Q_PROPERTY(double bpm READ bpm NOTIFY transportChanged)
+    Q_PROPERTY(QString signature READ signature NOTIFY transportChanged)    // "4/4"
     Q_PROPERTY(QString position READ position NOTIFY tick)
     Q_PROPERTY(double levelLeft READ levelLeft NOTIFY tick)
     Q_PROPERTY(double levelRight READ levelRight NOTIFY tick)
@@ -101,6 +102,9 @@ public:
     bool writing() const;
     Q_INVOKABLE void setWriting(bool on);
     double bpm() const;
+    QString signature() const;
+    void setSignature(int beats, int unit);
+    Q_INVOKABLE void showSignatureMenu();
     QString position() const;
     double levelLeft() const { return m_level[0]; }
     double levelRight() const { return m_level[1]; }

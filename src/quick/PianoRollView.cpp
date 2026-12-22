@@ -367,8 +367,8 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
     for (int tick = 0; xOf(tick) < cw(); tick += std::min(snap, TICKS_PER_STEP)) {
         double x = xOf(tick);
         if (x < vis.left() - 2 || x > vis.right() + 2) continue;
-        const QColor c = tick % TICKS_PER_BAR == 0 ? style.lineGroup.lighter(t.dark ? 125 : 85) : tick % PPQ == 0 ? style.lineGroup : style.lineBar;
-        if (tick % PPQ != 0 && std::min(snap, TICKS_PER_STEP) * pxPerTick < 5) continue;
+        const QColor c = (pr.loopStart + tick) % pr.barTicks() == 0 ? style.lineGroup.lighter(t.dark ? 125 : 85) : (pr.loopStart + tick) % pr.beatTicks() == 0 ? style.lineGroup : style.lineBar;
+        if ((pr.loopStart + tick) % pr.beatTicks() != 0 && std::min(snap, TICKS_PER_STEP) * pxPerTick < 5) continue;
         p.setPen(c);
         crisp::line(p, QPointF(x, vis.top()), QPointF(x, vis.bottom()));
     }
@@ -512,16 +512,17 @@ void PianoRollView::paintCanvas(QPainter& p, const QRect& vis) {
     const double ry = scrollY;
     crisp::fill(p, QRectF(vis.left(), ry, vis.width(), RULER_H), t.panel);
     p.setFont(Theme::uiFont(8));
-    const int beats = pxPerTick * PPQ > 44 ? 1 : 4;
-    for (int beat = 0; beat * PPQ < sectionLen; beat += beats) {
-        const double x = xOf(beat * PPQ);
+    const int perBar = pr.beats, beatTicks = pr.beatTicks();
+    const int beats = pxPerTick * beatTicks > 44 ? 1 : perBar;
+    for (int beat = 0; beat * beatTicks < sectionLen; beat += beats) {
+        const double x = xOf(beat * beatTicks);
         if (x > vis.right() || x + 60 < vis.left()) continue;
-        const int bar = pr.loopStart / TICKS_PER_BAR + beat / 4 + 1;
-        p.setPen(beat % 4 == 0 ? t.gridMajor : t.gridMinor);
-        crisp::line(p, QPointF(x, ry + (beat % 4 == 0 ? 6 : 14)), QPointF(x, ry + RULER_H));
-        p.setPen(beat % 4 == 0 ? t.text : t.textDim);
+        const int bar = pr.loopStart / pr.barTicks() + beat / perBar + 1;
+        p.setPen(beat % perBar == 0 ? t.gridMajor : t.gridMinor);
+        crisp::line(p, QPointF(x, ry + (beat % perBar == 0 ? 6 : 14)), QPointF(x, ry + RULER_H));
+        p.setPen(beat % perBar == 0 ? t.text : t.textDim);
         p.drawText(QRectF(x + 5, ry, 60, RULER_H), Qt::AlignVCenter | Qt::AlignLeft,
-                   beat % 4 == 0 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % 4 + 1));
+                   beat % perBar == 0 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat % perBar + 1));
     }
     p.setPen(t.border);
     crisp::line(p, QPointF(vis.left(), ry + RULER_H - 0.5), QPointF(vis.right(), ry + RULER_H - 0.5));
@@ -776,7 +777,7 @@ void PianoRollView::keyPressEvent(QKeyEvent* e) {
             if (!src.empty()) {
                 int mn = INT_MAX, mx = 0;
                 for (auto& n : src) { mn = std::min(mn, n.start); mx = std::max(mx, n.start + n.length); }
-                int span = ((mx - mn + TICKS_PER_BAR / 4 - 1) / (TICKS_PER_BAR / 4)) * (TICKS_PER_BAR / 4);
+                int span = ((mx - mn + PPQ - 1) / PPQ) * PPQ;
                 int offset = e->key() == Qt::Key_D ? span : (mx - mn > 0 ? span : 0);
                 selection.clear();
                 section::SectionClip s;

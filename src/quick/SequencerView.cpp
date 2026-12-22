@@ -118,13 +118,16 @@ float* SequencerView::knobValue(int track, int key, int which) const {
 
 int SequencerView::stepW() const {
     const int n = steps();
-    const double room = width() - HEADER_W - 24 - (n / 4) * GROUP_GAP - (n / 16) * BAR_GAP;
+    const double room = width() - HEADER_W - 24 - (n / groupSteps()) * GROUP_GAP - (n / barSteps()) * BAR_GAP;
     return std::clamp(int(room / n), MIN_STEP_W, MAX_STEP_W);
 }
 
+int SequencerView::barSteps() const { return App::get().project().barTicks() / TICKS_PER_STEP; }
+int SequencerView::groupSteps() const { return App::get().project().pulseTicks() / TICKS_PER_STEP; }
+
 int SequencerView::steps() const {
     auto& p = App::get().project();
-    return std::clamp((p.loopEnd - p.loopStart) / TICKS_PER_STEP, 16, 256);
+    return std::clamp((p.loopEnd - p.loopStart) / TICKS_PER_STEP, barSteps(), 256);
 }
 
 QSize SequencerView::contentSize() const {
@@ -344,13 +347,13 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                     cc.setAlphaF(0.5 + 0.5 * on->velocity);
                     pa.setBrush(cc);
                 } else {
-                    QColor off = (s / 4) % 2 == 0 ? t.stepOffAlt : t.stepOff;
+                    QColor off = (s % barSteps() / groupSteps()) % 2 == 0 ? t.stepOffAlt : t.stepOff;
                     if (!c) off.setAlphaF(0.55); // no clip there yet
                     pa.setBrush(off);
                 }
                 // A row with a length of its own: its repeats are paler, and each one begins with a mark
                 const int period = p ? std::max(TICKS_PER_STEP, p->length) : 0;
-                const bool own = p && period % TICKS_PER_BAR != 0, repeat = own && tick - std::max(c->start, pr.loopStart) >= period;
+                const bool own = p && period % pr.barTicks() != 0, repeat = own && tick - std::max(c->start, pr.loopStart) >= period;
                 if (repeat) pa.setOpacity(0.55);
                 pa.drawRoundedRect(r, 2.5, 2.5);
                 pa.setOpacity(1);
@@ -382,11 +385,12 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
         crisp::line(pa, QPointF(vis.left(), scrollY + RULER_H - 0.5), QPointF(vis.right(), scrollY + RULER_H - 0.5));
         QFont f = Theme::uiFont(8);
         pa.setFont(f);
-        for (int s = 0; s < n; s += 4) {
-            const int bar = (pr.loopStart + s * TICKS_PER_STEP) / TICKS_PER_BAR + 1;
-            const int beat = s / 4 % 4 + 1;
+        const int group = groupSteps(), barLength = barSteps();
+        for (int s = 0; s < n; s = s % barLength + group >= barLength ? (s / barLength + 1) * barLength : s + group) {
+            const int bar = (pr.loopStart + s * TICKS_PER_STEP) / pr.barTicks() + 1;
+            const int beat = s % barLength * TICKS_PER_STEP / pr.beatTicks() + 1;
             pa.setPen(beat == 1 ? t.text : t.textDim);
-            pa.drawText(QRectF(stepX(s), scrollY + 2, stepW() * 4, RULER_H - 4), Qt::AlignLeft | Qt::AlignVCenter,
+            pa.drawText(QRectF(stepX(s), scrollY + 2, stepW() * group, RULER_H - 4), Qt::AlignLeft | Qt::AlignVCenter,
                         beat == 1 ? QString::number(bar) : QStringLiteral("%1.%2").arg(bar).arg(beat));
         }
 
