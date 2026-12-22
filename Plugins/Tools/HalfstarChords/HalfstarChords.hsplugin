@@ -1,0 +1,17 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarChords",
+    "FriendlyName": "Chords",
+    "Version": "2026.0.3",
+    "Category": "Tools",
+    "Description": "The chords of your song as cards: see them, change them with a click, hear which ones follow well, and give them a voicing and a rhythm. Everything is written as notes.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "Module",
+    "Icon": "chord",
+    "Provides": [
+        "tool:chordboard"
+    ]
+}

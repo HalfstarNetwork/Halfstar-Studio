@@ -2,6 +2,7 @@
 // Composition helpers shared by the editors: song sections, grooves, and what the other
 // tracks play next to a clip. Functions that take a Project expect its lock to be held.
 #include "Extensions.h"
+#include "NoteEdits.h"
 #include "Project.h"
 
 namespace halfstar::arranging {
@@ -9,6 +10,9 @@ namespace halfstar::arranging {
 // The notes of a track as the song plays them, from its first bar: clips and their repeats, transposed.
 // What is muted is left out
 std::vector<Note> songNotes(const Project& p, int track);
+
+// The chords of the song: those of the track that plays the most of them, or else what the tracks play together
+std::vector<noteedits::ChordSpan> songChords(const Project& p);
 
 // --- Song sections (markers of the arrangement ruler) ---
 QStringList sectionNames();                             // Intro, Verse, Chorus, Drop...

@@ -1,0 +1,16 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "House kick",
+    "type": "Drums",
+    "values": {
+        "Drum": 0.0,
+        "Tune": 1.0,
+        "Punch": 0.6,
+        "Drop time": 0.045,
+        "Length": 0.8,
+        "Click": 0.6,
+        "Colour": 0.35,
+        "Low cut": 28.0
+    }
+}

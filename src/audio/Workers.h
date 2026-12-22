@@ -1,61 +1,47 @@
 #pragma once
-// The other cores of the processor, that compute tracks next to the audio thread. No lock, and nothing
-// is allocated: between two blocks they sleep, during a block they wait awake for a while, since a sleep
-// would last longer than what they have to do. The thread that asks works too: without helpers, it does it all.
+// Shares the work of an audio block between the cores of the processor.
+//
+//   workers.run(count, [&](int i) { ... });      // job(0) ... job(count - 1), in any order
+//
+// The caller takes its part, and run() comes back when all is done. Nothing is allocated and
+// nothing is locked, so the audio thread can call it. Only one thread may call run() at a time.
 #include <atomic>
 #include <cstdint>
 #include <thread>
-#include <type_traits>
 #include <vector>
 
 namespace halfstar {
 
 class Workers {
 public:
-    ~Workers() { start(0); }
-    // How many helpers (0: none). Not while a block is computed
-    void start(int count);
-    int count() const { return int(m_threads.size()); }
-    static int advised();       // for this computer
+    ~Workers() { resize(0); }
 
-    // Awake as long as this lives
-    class Awake {
-    public:
-        Awake(Workers& w, bool on) : m_workers(on && w.count() > 0 && !w.m_ready ? &w : nullptr) { if (m_workers) m_workers->wake(); }
-        ~Awake() { if (m_workers) m_workers->sleep(); }
-        Awake(const Awake&) = delete;
-        Awake& operator=(const Awake&) = delete;
-    private:
-        Workers* m_workers;
-    };
+    // Threads besides the one that calls run(). Not while run() is running
+    void resize(int threads);
+    int size() const { return int(m_threads.size()); }
+    // For this computer: a core is left to the window and to the system
+    static int recommended();
 
-    // Calls f(0) … f(count - 1), several at once, in any order. Back when all of them are done
-    template <class F> void each(int count, F&& f) {
-        if (!m_ready || count < 2) { for (int i = 0; i < count; ++i) f(i); return; }
-        using Fn = std::remove_reference_t<F>;
-        run(count, [](void* what, int i) { (*static_cast<Fn*>(what))(i); }, const_cast<void*>(static_cast<const void*>(&f)));
+    template <class Job> void run(int count, const Job& job) {
+        if (count <= 0) return;
+        start(count, [](const void* j, int i) { (*static_cast<const Job*>(j))(i); }, &job);
     }
 
 private:
-    using Call = void (*)(void*, int);
-    void wake();
-    void sleep();
-    void run(int count, Call call, void* what);
-    bool work();                // one task, false when there is none left
-    void loop();
+    using Call = void (*)(const void*, int);
+    static constexpr int MAX_JOBS = 0xffff;
+    void start(int count, Call call, const void* job);
+    bool takeOne();
+    void work();
 
     std::vector<std::thread> m_threads;
-    // Batch (32 bits), tasks of the batch (16), next task (16): taken in one go, so that a late helper
-    // never takes a task of another batch than the one it saw
-    std::atomic<uint64_t> m_tasks { 0 };
-    std::atomic<int> m_left { 0 };
-    std::atomic<uint32_t> m_awake { 0 };        // odd: awake
-    std::atomic<uint32_t> m_batch { 0 };        // moves with each batch, for those that sleep meanwhile
-    std::atomic<int> m_asleep { 0 };
-    std::atomic<bool> m_end { false };
-    Call m_call = nullptr;
-    void* m_what = nullptr;
-    bool m_ready = false;       // only for the thread that asks
+    // Number of the run, count of its jobs, next job. In one word, so that a thread that was late
+    // can never take a job of another run by mistake
+    std::atomic<std::uint64_t> m_ticket { 0 };
+    std::atomic<int> m_left { 0 };              // jobs that are not finished
+    std::atomic<bool> m_quit { false };
+    Call m_call = nullptr;                      // read only by who holds a job: run() waits for it
+    const void* m_job = nullptr;
 };
 
 } // namespace halfstar

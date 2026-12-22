@@ -18,7 +18,9 @@ set(HALFSTAR_SOURCES
     net/Registry.cpp
     core/NativePlugins.cpp
     tests/EditorSelfTest.cpp
+    tests/BugSelfTest.cpp
     tests/EngineSelfTest.cpp
+    tests/NoteEffectSelfTest.cpp
     tests/PluginSelfTest.cpp
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
@@ -27,6 +29,7 @@ set(HALFSTAR_SOURCES
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
     tests/LyricsSelfTest.cpp
+    tests/ChordsSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
@@ -50,11 +53,13 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
+    core/NoteEffects.cpp
     core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
     core/Warp.cpp
     core/Takes.cpp
+    core/SongTags.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
     audio/SampleEdit.cpp
@@ -67,10 +72,10 @@ set(HALFSTAR_SOURCES
     audio/AudioEngine.cpp
     audio/AudioEngineLive.cpp
     audio/LiveInput.cpp
-    audio/Workers.cpp
     audio/Voice.cpp
     audio/Loudness.cpp
     audio/Routing.cpp
+    audio/Workers.cpp
     vst/PluginHost.cpp
     ui/Theme.cpp
     ui/Icons.cpp
@@ -104,6 +109,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementLyrics.cpp
     quick/ClipController.cpp
     quick/NotesController.cpp
+    quick/NoteEffectsController.cpp
     quick/PianoRollView.cpp
     quick/Instrument.cpp
     quick/WaveformItem.cpp

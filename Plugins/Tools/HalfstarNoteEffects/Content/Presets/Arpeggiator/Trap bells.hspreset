@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "Trap bells",
+    "values": {
+        "Order": 6,
+        "Octaves": 2,
+        "Rate": 7,
+        "Length": 0.9,
+        "Accent": 0.3,
+        "Accent every": 3
+    }
+}

@@ -1,10 +1,12 @@
 #include "PluginSelfTest.h"
+#include "core/Arranging.h"
 #include "core/Chains.h"
 #include "audio/Fft.h"
 #include "core/EffectGraph.h"
 #include "core/NativePlugins.h"
 #include "core/PluginManager.h"
 #include "core/Presets.h"
+#include "audio/AudioEngine.h"
 #include "vst/PluginHost.h"
 #include "halfstar/kit/Convolver.h"
 
@@ -13,6 +15,7 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QSet>
 #include <QThread>
 #include <algorithm>
 #include <array>
@@ -213,6 +216,66 @@ int runPluginSelfTest() {
     }
     for (const auto t : nativeInstruments()) check(nativeProvides(t), presets::kindFor(t), instrumentParams(t), true);
     for (const auto t : nativeEffects()) check(nativeProvides(t), presets::kindFor(t), effectParams(t), false);
+    // Halfstar Drum: each model sounds like what it is called
+    if (PluginManager::instance().hasFeature(QStringLiteral("instrument:Drum"))) {
+        const auto verdict = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
+        const auto type = instrumentForFeature(QStringLiteral("instrument:Drum"));
+        const auto& infos = instrumentParams(type);
+        struct Hit { int at, key; };
+        const auto play = [&](const std::vector<std::pair<QString, float>>& set, const std::vector<Hit>& hits, double seconds) {
+            std::vector<float> values = defaultValues(infos), out;
+            for (const auto& [name, v] : set) for (size_t i = 0; i < infos.size(); ++i) if (infos[i].name == name) values[i] = v;
+            QString err;
+            auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(type)), true, kRate, kBlock, &err);
+            if (!plug) return out;
+            sendParams(*plug, infos, values);
+            for (int b = 0; b < int(seconds * kRate / kBlock); ++b) {
+                std::vector<float> l(kBlock), r(kBlock);
+                std::vector<NoteEvent> ev;
+                for (const Hit& h : hits) if (h.at / kBlock == b) ev.push_back({ h.at % kBlock, true, h.key, 1.f, false, b + 1 });
+                plug->process(l.data(), r.data(), kBlock, ev, TransportInfo { 120.0, 0.0, true });
+                out.insert(out.end(), l.begin(), l.end());
+            }
+            return out;
+        };
+        const auto level = [](const std::vector<float>& x, double from, double to) { float m = 0; for (size_t i = size_t(from * kRate); i < size_t(to * kRate) && i < x.size(); ++i) m = std::max(m, std::abs(x[i])); return m; };
+        // Where it goes up through zero, on average: the pitch of a note, the brightness of a noise
+        const auto hertz = [](const std::vector<float>& x, double from, double to) {
+            double first = -1, last = -1;
+            int turns = -1;
+            for (size_t i = size_t(from * kRate) + 1; i < size_t(to * kRate) && i < x.size(); ++i)
+                if (x[i - 1] < 0 && x[i] >= 0) { last = double(i) - x[i] / (x[i] - x[i - 1]); if (first < 0) first = last; ++turns; }
+            return turns > 0 ? turns * double(kRate) / (last - first) : 0.0;
+        };
+        const QString drum = QStringLiteral("Drum"), keys = QStringLiteral("Follow the keys"), length = QStringLiteral("Length"), tune = QStringLiteral("Tune");
+        const auto of = [&](int model, double seconds = 1) { return play({ { drum, float(model) } }, { { 0, 60 } }, seconds); };
+        const auto kick = of(0), snare = of(1), clap = of(2), closed = of(3), open = of(4), tom = of(6);
+        fprintf(stderr, "     kick %.1f Hz, snare %.0f, clap %.0f, hi-hat %.0f, tom %.1f\n", hertz(kick, 0.25, 0.45), hertz(snare, 0.02, 0.1), hertz(clap, 0.02, 0.1), hertz(closed, 0, 0.04), hertz(tom, 0.2, 0.4));
+        verdict(std::abs(hertz(kick, 0.25, 0.45) - 49) < 1 && hertz(kick, 0.0, 0.03) > 100, "Drum: a kick falls to its note");
+        verdict(hertz(closed, 0, 0.04) > 6000 && hertz(snare, 0.02, 0.1) < hertz(closed, 0, 0.04) && hertz(clap, 0.02, 0.1) > 700 && hertz(clap, 0.02, 0.1) < 3500, "Drum: hi-hats are high, claps in the middle");
+        verdict(level(closed, 0.15, 1) < 0.01f * level(closed, 0, 0.1) && level(open, 0.2, 0.3) > 0.03f * level(open, 0, 0.1), "Drum: a closed hi-hat is short, an open one rings");
+        const auto inKey = play({ { drum, 0.f }, { keys, 1.f }, { length, 3.f } }, { { 0, 57 } }, 1);     // A under middle C
+        verdict(std::abs(hertz(inKey, 0.3, 0.9) - 55) < 0.5, "Drum: a kick is played in key");
+        const auto same = play({ { drum, 0.f } }, { { 0, 48 } }, 1);
+        verdict(!same.empty() && same == kick, "Drum: any key plays the same drum, unless it follows them");
+        const auto twice = play({ { drum, 4.f }, { length, 4.f } }, { { 0, 60 }, { 9600, 60 } }, 1), once = play({ { drum, 4.f }, { length, 4.f } }, { { 0, 60 } }, 1);
+        double difference = 0, all = 0;      // after the second hit, the same as after the first: nothing is left of it
+        for (size_t i = 960; i < 9600; ++i) { difference += std::pow(twice[9600 + i] - once[i], 2); all += std::pow(once[i], 2); }
+        verdict(difference < all * 1e-4, "Drum: hit again, it starts again");
+        float loudest = 0, quietest = 9;
+        for (int m = 0; m < 10; ++m) { const float v = level(of(m), 0, 1); loudest = std::max(loudest, v); quietest = std::min(quietest, v); fprintf(stderr, "     %-14s %.2f\n", qPrintable(infos[0].choices[m]), double(v)); }
+        verdict(loudest < 1.f && quietest > 0.2f, "Drum: no model is much louder than the others");
+        std::vector<float> wave(256);
+        verdict(native::picture(QStringLiteral("instrument:Drum"), 0, defaultValues(infos), wave) && std::abs(*std::max_element(wave.begin(), wave.end(), [](float a, float b) { return std::abs(a) < std::abs(b); })) > 0.9f && std::abs(wave[250]) < 0.1f, "Drum: the hit is drawn");
+        Track t;
+        t.type = type;
+        t.name = QStringLiteral("Boom");
+        t.params = defaultValues(infos);
+        QStringList roles;
+        for (const float m : { 0.f, 1.f, 2.f, 3.f, 4.f }) { t.params[0] = m; roles << arranging::drumRole(t); }
+        fprintf(stderr, "     roles: %s\n", qPrintable(roles.join(QStringLiteral(", "))));
+        verdict(!roles.contains(QString()) && QSet<QString>(roles.begin(), roles.end()).size() == 5, "Drum: grooves know which drum it is");
+    }
     // Halfstar Granular: the place, the pitch and the speed do not depend on each other
     if (PluginManager::instance().hasFeature(QStringLiteral("instrument:Granular"))) {
         const auto verdict = [&](bool ok, const char* what) { fprintf(stderr, "%s %s\n", ok ? "PASS" : "FAIL", what); failures += !ok; };
@@ -536,6 +599,43 @@ int runPluginSelfTest() {
             fprintf(stderr, "     whistle %.1f dB, noise alone %.2f dB\n", level(after, 1, 3) - level(before, 1, 3), level(calm, 1, 3) - level(was, 1, 3));
             verdict(level(after, 1, 3) - level(before, 1, 3) < -7 && std::abs(level(calm, 1, 3) - level(was, 1, 3)) < 0.5, "Smooth: what stands out is lowered, an even sound is left alone");
         } else verdict(false, "Smooth is there");
+        // Bands that move: nothing under the threshold, as far as the gain above it, and back
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Dynamic EQ"))) {
+            int late = 0;
+            const auto steps = [](int i) { const double t = i / double(kRate); return float((t < 1 || t > 2 ? 0.004 : 0.4) * std::sin(t * 2 * M_PI * 250)); };
+            const auto low = [](int i) { return 0.4f * float(std::sin(i * 2 * M_PI * 60 / kRate)); };
+            const std::initializer_list<std::pair<const char*, float>> set = { { "Gain 1", -6.f }, { "Type 2", 0.f } };
+            const auto out = play("effect:Dynamic EQ", set, steps, 3, &late), rest = play("effect:Dynamic EQ", set, low, 1, &late);
+            const auto change = [&](const std::vector<float>& x, const std::function<float(int)>& in, double from, double to) { std::vector<float> was(x.size()); for (size_t i = 0; i < x.size(); ++i) was[i] = in(int(i)); return level(x, from, to) - level(was, from, to); };
+            const double quiet = change(out, steps, 0.3, 0.9), loud = change(out, steps, 1.3, 1.9), after = change(out, steps, 2.95, 3);
+            fprintf(stderr, "     quiet %.2f dB, loud %.2f dB, after %.2f dB, other notes %.2f dB\n", quiet, loud, after, change(rest, low, 0.3, 0.9));
+            verdict(std::abs(quiet) < 0.15 && std::abs(loud + 6) < 0.4 && std::abs(after) < 0.3 && std::abs(change(rest, low, 0.3, 0.9)) < 0.6 && late == 0, "Dynamic EQ: a band moves while its frequencies are loud, and comes back");
+        } else verdict(false, "Dynamic EQ is there");
+        // The note goes to the editor through the meter
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Tuner"))) {
+            const auto t = effectForFeature(QStringLiteral("effect:Tuner"));
+            const auto& infos = effectParams(t);
+            QString err;
+            bool ok = true, same = true;
+            for (const double key : { 28.0, 45.2, 69.0, 81.9, 0.0 }) {       // the low E of a bass, a guitar a little high, A 440, a note too low, nothing
+                auto plug = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(t)), false, kRate, kBlock, &err);
+                if (!plug) { ok = false; break; }
+                sendParams(*plug, infos, defaultValues(infos));
+                std::vector<float> l(kBlock), r(kBlock);
+                double phase = 0;
+                for (int b = 0; b < int(0.8 * kRate / kBlock); ++b) {
+                    for (float& v : l) { phase += 440 * std::exp2((key - 69) / 12) / kRate; v = key > 0 ? float(0.2 * std::sin(2 * M_PI * phase) + 0.1 * std::sin(4 * M_PI * phase + 1)) : 0.f; }
+                    r = l;
+                    const auto in = l;
+                    plug->process(l.data(), r.data(), kBlock, {}, TransportInfo { 120.0, 0.0, true });
+                    same &= l == in;
+                }
+                const double found = plug->outputValue(AudioEngine::kMeterParamId) * 48 / 0.375;
+                ok &= std::abs(found - key) < 0.01;
+            }
+            verdict(ok, "Tuner: the right note, to a hundredth of a semitone");
+            verdict(same, "Tuner: the sound goes through untouched");
+        } else verdict(false, "Tuner is there");
     }
     // A loudspeaker of one's own: one that repeats after 100 samples makes the amplifier repeat
     if (PluginManager::instance().hasFeature(QStringLiteral("effect:Amp"))) {
@@ -600,7 +700,7 @@ int runPluginSelfTest() {
     }
     for (const auto t : nativeEffects()) {
         const EffectGraph& graph = EffectGraph::of(t);
-        if (graph.kind != EffectGraph::Kind::Eq) continue;
+        if (graph.kind != EffectGraph::Kind::Eq || graph.moves) continue;
         const auto& infos = effectParams(t);
         std::vector<std::pair<QString, float>> settings;
         std::vector<float> values = defaultValues(infos);

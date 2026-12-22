@@ -6,6 +6,7 @@
 #include <QPasswordDigestor>
 #include <QPointer>
 #include <QRandomGenerator>
+#include <QTimer>
 #include <QtEndian>
 #include <algorithm>
 
@@ -61,11 +62,24 @@ SecureLink::SecureLink(QTcpSocket* socket, QObject* parent) : QObject(parent), m
 
 void SecureLink::end() {
     if (m_ended) return;
+    // What came just before the end still counts: it may say why
+    const QPointer<SecureLink> alive(this);
+    if (!m_dropped && m_socket->bytesAvailable() > 0) read();
+    if (!alive || m_ended) return;
     m_ended = true;
     emit closed();
 }
 void SecureLink::close() { m_socket->disconnectFromHost(); }
-void SecureLink::drop() { m_socket->abort(); end(); }
+void SecureLink::drop() { m_dropped = true; m_socket->abort(); end(); }
+void SecureLink::finish(const QJsonObject& last) {
+    // The other side hangs up once it has read this. Closed from here with something of theirs left
+    // unread, the connection would be cut at once on Windows, and the message lost
+    send(last);
+    m_socket->flush();
+    connect(this, &SecureLink::closed, this, &QObject::deleteLater);
+    QTimer::singleShot(3000, this, &SecureLink::close);
+    QTimer::singleShot(5000, this, &QObject::deleteLater);
+}
 
 void SecureLink::secure(const QByteArray& key, bool server) {
     const auto way = [&](const char* name) { return Way { hmac(key, QByteArray("cipher ") + name), hmac(key, QByteArray("mac ") + name), 0 }; };

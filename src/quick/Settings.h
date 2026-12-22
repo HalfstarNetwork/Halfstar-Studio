@@ -16,10 +16,10 @@ public:
 
     // Audio
     Q_INVOKABLE QStringList audioDevices() const;     // "" first = system default
-    Q_INVOKABLE void setCores(bool on);               // tracks computed on several cores
     Q_INVOKABLE QStringList inputDevices() const;     // the same, for microphones
     Q_INVOKABLE void setInput(const QString& device);
     QString audioStatus() const;
+    Q_INVOKABLE void applyCores();      // after audio/cores was changed
     Q_INVOKABLE QString applyAudio(const QString& device, int buffer, int rate);   // error message or ""
 
     // Appearance

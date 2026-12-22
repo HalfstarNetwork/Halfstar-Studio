@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "House stabs",
+    "values": {
+        "Order": 7,
+        "Rate": 9,
+        "Length": 0.6,
+        "Hits": 5,
+        "Of steps": 16,
+        "Swing": 0.2
+    }
+}

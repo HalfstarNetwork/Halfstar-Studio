@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Strum",
+    "name": "Slow harp",
+    "values": {
+        "Between strings": 70,
+        "Direction": 0,
+        "Softer": 0.1
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Tight snare",
+    "type": "Drums",
+    "values": {
+        "Drum": 1.0,
+        "Length": 0.7,
+        "Click": 0.7,
+        "Noise": 0.5
+    }
+}

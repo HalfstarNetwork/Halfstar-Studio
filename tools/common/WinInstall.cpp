@@ -1,10 +1,14 @@
 #include "WinInstall.h"
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QSettings>
 #include <QStandardPaths>
+#include <algorithm>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -110,15 +114,67 @@ QString installedDir() {
 #endif
 }
 
-void scheduleFolderRemoval(const QString& dir) {
+QStringList launcherFiles(const QString& dir) {
+    QStringList out;
+    QFile list(dir + QStringLiteral("/app/launcher/files.txt"));
+    if (list.open(QIODevice::ReadOnly))
+        for (const QString& line : QString::fromUtf8(list.readAll()).split(QLatin1Char('\n'))) {
+            const QString name = QDir::cleanPath(line.section(QLatin1Char('\t'), 0, 0).trimmed());
+            if (!name.isEmpty() && name != QStringLiteral(".") && !name.startsWith(QStringLiteral("..")) && QDir::isRelativePath(name) && !name.contains(QLatin1Char(':')) && !name.contains(QLatin1Char('"'))) out << name;
+        }
+    if (!out.isEmpty()) return out;
+    // A version from before the list. Without a folder of its own, only the program is surely ours
+    out << launcherExeName();
+    if (QFileInfo(dir).fileName().compare(QString::fromLatin1(kAppName), Qt::CaseInsensitive) != 0) return out;
+    QDirIterator it(dir, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (it.hasNext()) out << QDir(dir).relativeFilePath(it.next());
+    out.removeDuplicates();
+    return out;
+}
+
+void scheduleRemoval(const QString& dir, const QStringList& files) {
+    if (dir.isEmpty() || QDir(dir).isRoot()) return;
+    for (const char* own : { "app", "app.new", "app.old", "launcher.new", "launcher.old" }) QDir(dir + QLatin1Char('/') + QLatin1String(own)).removeRecursively();
+    // The folders those files are in, the deepest first
+    QStringList folders;
+    for (const QString& f : files)
+        for (QString at = QFileInfo(f).path(); !at.isEmpty() && at != QStringLiteral("."); at = QFileInfo(at).path()) if (!folders.contains(at)) folders << at;
+    std::sort(folders.begin(), folders.end(), [](const QString& a, const QString& b) { return a.count(QLatin1Char('/')) > b.count(QLatin1Char('/')); });
 #ifdef _WIN32
-    // Wait two seconds for this process to exit, then delete the folder
-    const QString native = QDir::toNativeSeparators(dir);
-    QProcess::startDetached(QStringLiteral("cmd.exe"),
-        { QStringLiteral("/c"), QStringLiteral("ping -n 3 127.0.0.1 >nul & rmdir /s /q \"%1\"").arg(native) });
+    const auto quoted = [&](const QString& name) {
+        QString path = QDir::toNativeSeparators(name.isEmpty() ? dir : dir + QLatin1Char('/') + name);
+        return QLatin1Char('"') + path.replace(QLatin1Char('%'), QStringLiteral("%%")) + QLatin1Char('"');
+    };
+    // This program cannot delete itself: a script waits until it is gone
+    const QString program = quoted(launcherExeName());
+    QString script = QStringLiteral("@echo off\r\nchcp 65001 >nul\r\nset tries=0\r\n:again\r\nping -n 2 127.0.0.1 >nul\r\ndel /f /q %1 2>nul\r\nset /a tries+=1\r\n"
+                                    "if exist %1 if %tries% lss 60 goto again\r\n").arg(program);
+    for (const QString& f : files) script += QStringLiteral("del /f /q %1 2>nul\r\n").arg(quoted(f));
+    for (const QString& f : folders) script += QStringLiteral("rmdir %1 2>nul\r\n").arg(quoted(f));     // only if empty
+    script += QStringLiteral("rmdir %1 2>nul\r\ndel \"%~f0\"\r\n").arg(quoted({}));
+    const QString path = QDir::temp().filePath(QStringLiteral("halfstar-uninstall-%1.cmd").arg(QCoreApplication::applicationPid()));
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(script.toUtf8()) < 0) return;
+    f.close();
+    QProcess cmd;
+    cmd.setProgram(QStringLiteral("cmd.exe"));
+    cmd.setNativeArguments(QStringLiteral("/c \"\"%1\"\"").arg(QDir::toNativeSeparators(path)));    // cmd has its own rules for quotes
+    cmd.setWorkingDirectory(QDir::tempPath());      // a folder in use cannot be deleted
+    cmd.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* a) { a->flags |= CREATE_NO_WINDOW; });
+    cmd.startDetached();
 #else
-    Q_UNUSED(dir);
+    for (const QString& f : files) QFile::remove(dir + QLatin1Char('/') + f);
+    for (const QString& f : folders) QDir().rmdir(dir + QLatin1Char('/') + f);
+    QDir().rmdir(dir);
 #endif
+}
+
+QString ownFolder(const QString& chosen) {
+    QString dir = QDir::cleanPath(QDir::fromNativeSeparators(chosen.trimmed()));
+    if (chosen.trimmed().isEmpty() || QDir::isRelativePath(dir)) dir = QDir::fromNativeSeparators(defaultInstallDir());
+    const bool ours = QFileInfo::exists(dir + QStringLiteral("/app/version.txt")) || QFileInfo::exists(dir + QLatin1Char('/') + launcherExeName());
+    if (!ours && !QDir(dir).isEmpty(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot)) dir = QDir(dir).filePath(QString::fromLatin1(kAppName));
+    return dir;
 }
 
 } // namespace halfstar::install

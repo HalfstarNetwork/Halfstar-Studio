@@ -68,6 +68,7 @@ T.Popup {
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
             HListView {
                 id: nav
+                showsScrollBar: false
                 anchors.fill: parent
                 anchors.margins: 10
                 anchors.topMargin: 16
@@ -188,14 +189,9 @@ T.Popup {
                     }
                     Item { implicitWidth: 1 }
                     Hint { text: "Lower buffer = less delay when playing live, but more risk of crackles. 256 is a good start." }
-                    FieldLabel { text: "Processor" }
-                    HCheckBox {
-                        text: "Share the tracks between the cores"
-                        checked: Prefs.value("audio/cores", true) !== false && Prefs.value("audio/cores", true) !== "false"
-                        onToggled: Prefs.setCores(checked)
-                    }
+                    Check { key: "audio/cores"; text: "Share the tracks between the cores of the processor"; onClicked: Prefs.applyCores() }
                     Item { implicitWidth: 1 }
-                    Hint { text: "Large songs play without crackles, and exports are faster. Turn it off if a plugin does not bear it." }
+                    Hint { text: "Big songs play without crackles. Turn it off only if a plugin from elsewhere does not like it." }
                     FieldLabel { text: "Microphone" }
                     HComboBox {
                         readonly property var values: Prefs.inputDevices()

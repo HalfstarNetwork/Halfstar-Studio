@@ -25,7 +25,7 @@ Plugins/
 │   └── ThirdParty/         open-source DSP used by some plugins (Airwindows, Plaits)
 ├── Instruments/            native VST3 instruments
 │   ├── HalfstarSynth/  Halfstar808/  HalfstarFM/
-│   └── HalfstarAcoustic/  HalfstarMacro/  HalfstarWave/  HalfstarGranular/
+│   └── HalfstarAcoustic/  HalfstarMacro/  HalfstarWave/  HalfstarGranular/  HalfstarDrum/
 ├── Effects/                native VST3 effects
 │   ├── HalfstarEQ/  HalfstarCompressor/  HalfstarReverb/  HalfstarDelay/
 │   ├── HalfstarSaturation/  HalfstarFilter/  HalfstarLimiter/  HalfstarChorus/
@@ -215,9 +215,9 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 `Shape` is a shape (`Bell`, `Low shelf`, `High shelf`, `Low cut 12`, `High cut 48`, `Notch`…) or the name of a list parameter whose choices are such names, with `Off` for a band that is not used. Filter the sound with `dsp::EqBand` (`halfstar/kit/EqBand.h`): the curve is drawn with the same code. `--selftest-plugins` checks that both agree.
 
-`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, `{ "Kind": "decay", "Delay": "Pre-delay" }` how the sound of a reverb dies (its `picture` function gives the level for 0, 60 dB from top to bottom, and the length in tens of seconds for 1: see `HalfstarRooms`), and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
+`{ "Kind": "dynamics", "Threshold": "Threshold", "Ratio": "Ratio", "Makeup": "Makeup", "Knee": 6 }` shows a compressor, `{ "Kind": "filter", "Type": "Type", "Freq": "Frequency", "Resonance": "Resonance", "Mix": "Mix" }` a `dsp::Svf`, `{ "Kind": "bands", "Splits": ["Low split", "High split"], "Gains": ["Low", "Mid", "High"] }` the bands of a multiband effect, `{ "Kind": "decay", "Delay": "Pre-delay" }` how the sound of a reverb dies (its `picture` function gives the level for 0, 60 dB from top to bottom, and the length in tens of seconds for 1: see `HalfstarRooms`), `{ "Kind": "tuner", "Reference": "A is" }` the note given by the meter (its key times 0.375: see `HalfstarTuner`), and `{ "Kind": "reduction" }` only how much the sound is turned down (the meter of the plugin).
 
-**Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves. See `HalfstarWave`.
+**Waves of an instrument**: give a `picture` function to the `PluginDefinition` (it draws one cycle of a wave for the parameters it receives) and list them: `"Graph": { "Kind": "wave", "Waves": [ { "Name": "A", "Position": "Position A" } ] }`. `Position` is the parameter that dragging the picture moves; without it, the picture is only looked at. See `HalfstarWave`.
 
 **Convolution**: `dsp::Convolver` and `dsp::Impulse` (`halfstar/kit/Convolver.h`) apply an impulse response of any length without latency, and go from one to another without a click. `HalfstarRooms` computes its own in a thread, and gives them to the audio thread without ever making it wait.
 
@@ -267,6 +267,27 @@ A module registers what it adds in `Extensions` (`src/core/Extensions.h`): note 
 shapes, drum grooves, pattern generators, file formats, templates, settings pages. The smallest
 examples are `Tools/HalfstarGrooves` (data only) and `Tools/HalfstarSongwriter` (note tools that
 follow the chords of the other tracks).
+
+## Writing a note effect
+
+A note effect changes the notes on their way to an instrument, while the song plays (an arpeggiator, chords…).
+A module adds a `NoteEffectType` to `Extensions::noteEffects`: an id, a name, the table of its settings with
+their `help`, and a function that makes a `NoteProcessor`. The app draws its knobs, saves them, and automates them.
+
+```cpp
+class OctaveUp : public NoteProcessor {
+    void process(const std::vector<NoteEvent>& in, std::vector<NoteEvent>& out, const std::vector<float>& p, const NoteClock&) override {
+        for (NoteEvent e : in) { if (e.on) e.key += 12 * int(p[0]); out.push_back(e); }
+    }
+};
+Extensions::get().noteEffects.push_back({ "octave-up", "Octave up", "Plays higher", "up", "#55a868",
+    { { "Octaves", 0, 3, 1, ParamKind::Int, {}, {}, "Pitch", "How much higher" } }, [] { return std::make_unique<OctaveUp>(); } });
+```
+
+Every note that is started must be stopped, with the same `voiceTag`: give the notes you add one of your own with
+`newTag()`. Plan what comes later with `NoteClock::now`, which never jumps, and place steps on the grid with
+`NoteClock::tick`, which goes back when the song loops. `process()` is called by the audio thread: no memory, no
+files, no locks. `Tools/HalfstarNoteEffects` has eight of them, and `--selftest-notefx` shows how to test one.
 
 ## Adding a tab
 

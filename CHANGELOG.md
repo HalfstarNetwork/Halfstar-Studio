@@ -5,13 +5,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- Large songs use several cores of the processor: tracks are computed at the same time, live and in exports, with the same sound to the last bit (*Settings › Audio* to turn it off)
+- Meters tab (*Window › Meters*): the stereo image of a track or of the master and whether it survives in mono; its wave over a beat or a bar, always at the same place, with another track behind it (a kick and its 808); its last seconds from bass to treble
+- Chords tab (*Window › Chords*): the chords of the selected track as cards, read from its notes. Choose others in the key, or colours from elsewhere, with dots on those that follow well; voicings that move as little as possible, twelve rhythms, a bass note, half bars, and ready-made progressions by mood. All of it is written as notes
+- Halfstar Drum: a synth for one drum at a time. Ten of them, from kick to shaker, with the same few knobs (punch, length, colour, noise, click, drive…), played in key or not, drawn as you turn them; eighteen presets. Grooves know which drum it plays
+- Note effects, above the knobs of every instrument: Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize and Key range change the notes on their way to the instrument, while the song plays. What you wrote stays as it is, until you choose *Write to the clips*. Their settings are automated and moved like any other, with 23 presets
+- Plugins can add note effects of their own (`NoteEffectType`)
+- The tracks are shared between the cores of the processor: bigger songs play without crackles, exports are faster. The sound is the same to the last bit
+- Tuner: the note that is played, how far it is from its pitch, and its frequency; from the lowest 808 to a flute, with the A of your choice
+- Dynamic EQ: four bands that only move while their frequencies are loud, or while another track plays (room for the kick, for the voice…)
 - Record several tracks at once, each from its own input of the sound card: press *Record*, then the red dots of the other audio tracks. Right-click a track › *Record from* to choose its input
 - Halfstar account: sign in from the title bar or the welcome screen, in your browser, to see your name and your picture in Halfstar Studio. Optional: everything works without it
 - Hear yourself while you record: the headphones next to *Record* send the microphone through the effects of its track. The level of the microphone is shown as soon as recording is armed, and a howl is cut by itself
 - Lyrics tab (*Window › Lyrics*): the words of the song next to its music. Syllables and rhymes of each line as you type, in English and in French; press Enter while the song plays to time the lines, or place them on the sections of the Arrangement; a prompter in large letters to sing them, with a count-in; text, LRC and SRT files
 - Rhymes beside the lyrics: while a line is written, the words that rhyme with the one before, in English and in French, the most common first; then those that nearly do. A click writes one
 - Arrangement: timed lyrics are shown under the bars. Click a line to play from there, drag it to move it
+- Exported files say what they are: title, artist (kept for the next songs), tempo, key and lyrics, in MP3, FLAC and WAV; players show the exact length of MP3 files
+- Score: timed lyrics are written under the notes, one syllable for each, with hyphens and held syllables; they are in the PDF and in MusicXML files too
+- Sheet (*Lyrics › Sheet*): the words on paper with the chords of the song over the syllables where they change, found in what the tracks play, and the chords of the parts without words bar by bar; a capo for guitarists; PDF and ChordPro, which is read too
 - Lyrics follow the bars that are inserted, removed or duplicated, and are written together in sessions
 - Voice tab (*Sound › Correct its notes one by one*, on an audio clip): the notes that are sung, on a keyboard. Drag a wrong one, bring all of them to the key of the song, calm a vibrato; the timbre of the voice stays
 - Denoise: takes away the hiss, the fan and the hum of a room, and leaves the voice. It learns the noise by itself; Listen plays what it takes away
@@ -106,6 +116,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A song that is exported twice gives the same file: instruments and effects no longer remember what was played before, and an export never starts with the end of an earlier note
 - An export made just after opening a project could miss notes of Halfstar Acoustic, whose recordings were still loading
 - Delays, choruses and reverbs read their memory exactly, wherever they are in it
+- Grooves and drum pads: sounds called “Open hi-hat” or “HiHat Open” were taken for closed hi-hats
+- The window buttons left the screen in a narrow window: the menus now go behind one button, and what matters least in the title bar steps back
+- VST3 plugins: the window of some of them (Dexed…) was empty when it was opened again
+- VST3 plugins in mono heard nothing; plugins are told the place in the song in samples too
+- VST3 plugins: the copy of a track, and a track or an effect that comes back with an undo, have the plugin as it was, not as it was at the last save
+- When the song looped, notes held until its end could ring over the next pass, for ever at some tempos (120 BPM at 48 kHz)
+- A note that swings ends on time
+- Live: a clip launched without a grid could lose its first note
+- A sound listened to in the Browser during an export was in the file, and the transport could cut the export
+- The microphone works again after the audio settings are changed while recording is armed, and is closed when a take ends disarmed
+- Saving no longer stops the song while the sounds are copied
+- Deleting a group keeps its tracks in the group around it
+- Renaming a project to the name of another one in the same folder opened that one; only changing capitals was refused on Windows; names that Windows does not accept are changed
+- Duplicating a project that lies among other files copied all of them
+- A damaged project, with notes or section names cut short, closed the application when it was opened
+- Sessions: when one was closed, the others could take it for a lost connection and try to come back
+- Restoring a version asks what to do with unsaved changes
+- Settings: no scroll bar over the list of pages
+- Uninstalling left the program on the disk; it now removes all of it, and never the other files of the folder that was chosen
+- Installer: a folder that holds other files gets a folder of its own for Halfstar Studio
+- Launcher: closing it while an update is installed no longer opens the application
 - Loops stretched to the tempo, and transposed audio, were heard 60 to 80 ms late: they are on the beat. Copies of loops that are no longer used leave the memory
 - Frozen drum pads stay frozen when the project is saved for the first time
 - Notes at a change of tempo are placed to the sample, and exported where they were heard

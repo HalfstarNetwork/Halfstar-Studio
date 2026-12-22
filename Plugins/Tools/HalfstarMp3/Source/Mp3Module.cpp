@@ -36,8 +36,16 @@ static bool encodeMp3(const QString& path, const float* L, const float* R, size_
     }
     const int bytes = lame_encode_flush(gf, mp3.data(), int(mp3.size()));
     if (bytes > 0) f.write(reinterpret_cast<const char*>(mp3.data()), bytes);
+    // The first frame says how long the song is: players show the right length, and leave out the
+    // silence that MP3 adds at both ends
+    if (const size_t n = lame_get_lametag_frame(gf, mp3.data(), mp3.size()); n > 0 && n <= mp3.size() && f.seek(0))
+        f.write(reinterpret_cast<const char*>(mp3.data()), qint64(n));
     lame_close(gf);
-    return true;
+    if (f.flush() && f.error() == QFileDevice::NoError) return true;
+    if (error) *error = f.errorString();        // the disk is full, or was unplugged
+    f.close();
+    f.remove();
+    return false;
 }
 
 class Mp3Module : public Module {

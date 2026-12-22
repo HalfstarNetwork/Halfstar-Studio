@@ -4,7 +4,9 @@
 #include "LiveInput.h"
 #include "Loudness.h"
 #include "core/Live.h"
+#include "core/NoteEffects.h"
 #include "Routing.h"
+#include "Scope.h"
 #include "Workers.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
@@ -12,7 +14,6 @@
 #include <QObject>
 #include <QString>
 #include <QThreadPool>
-#include <array>
 #include <array>
 #include <atomic>
 #include <functional>
@@ -93,10 +94,10 @@ public:
     std::vector<Note> capturedNotes(int trackId) const;
 
     // Share of the available time used by the audio callback (0..1), smoothed
-    int cores() const { return m_workers.count() + 1; }     // that compute the tracks
-    void setCores(int count);
-    void chooseCores();             // as in the settings
     float cpuLoad() const { return m_cpuLoad.load(); }
+    // Cores that share the tracks, at least 1. always: even when there is little to do (tests)
+    void setCores(int count, bool always = false);
+    void setCoresFromSettings();
     // One bar of clicks before a recording starts
     bool countingIn() const { return m_countIn.load() > 0; }
     // Listens to a sound. A loop can be brought to the tempo and the key of the project (ratio: how
@@ -126,6 +127,9 @@ public:
     // What was done in the windows of the plugins since the last time (called by a timer)
     void pollPlugins();
     void storePluginStates(); // copies plugin states into the project (before saving)
+    // Plugins from elsewhere that are not in the project any more, as they are before syncRuntime() unloads them
+    struct PluginState { int id; QString path; QByteArray state; };     // id: of the track or of the effect
+    std::vector<PluginState> leavingPlugins();
     QString lastError() const { return m_lastError; }
 
     // Metering (track id, MASTER_ID for the master)
@@ -133,8 +137,11 @@ public:
     float effectReduction(int uid) const;
     // Signal of one track for the analyser (mono), the last SCOPE_SIZE samples at most
     static constexpr int SCOPE_SIZE = 8192;
-    void setScope(int trackId) { m_scopeTrack = trackId; }
+    void setScope(int trackId) { m_scopes[0].watch(trackId); }
     void readScope(float* out, int n) const;
+    // Two other tracks that can be looked at in detail, sample by sample (Meters tab)
+    static constexpr int WATCHED = 2;
+    Scope& watched(int i) { return m_scopes[size_t(1 + i)]; }
 
     // Offline export of the whole song. Non-empty stemsDir => one WAV per track.
     struct ExportOptions {
@@ -220,6 +227,7 @@ private:
         std::vector<float> sent;   // parameter values already sent to the plugin
         std::vector<SentParam> sentExposed;     // the same for plugins from elsewhere
         std::vector<NoteEvent> events;
+        NoteChain notes;           // the note effects of the track
         std::vector<float> bufL, bufR;
         int latency = 0;           // samples
         float sentBend = 0.f, sentModulation = 0.f;
@@ -242,9 +250,7 @@ private:
     };
     // Notes of clips being heard, with the tick where they end
     void writeScope(int trackId, const float* L, const float* R, int n);
-    std::atomic<int> m_scopeTrack { MASTER_ID };
-    std::atomic<unsigned> m_scopeAt { 0 };
-    std::array<std::atomic<float>, SCOPE_SIZE> m_scope {};
+    std::array<Scope, 1 + WATCHED> m_scopes;
     struct SoundingNote { int track, key, tag; double off; };
     std::vector<SoundingNote> m_sounding;
     struct LiveEvent { int track; int key; float vel; bool on; };
@@ -271,6 +277,7 @@ private:
     void renderLaunched(double t0, double t1, int n, double ticksPerSample);
     void renderAudioClip(const Clip& c, double t0, int at, int n, double ticksPerSample);
     void endMissedNotes(double t0);
+    void endSounding(int offset);
     void renderSub(int n, bool realtime);
     int untilTempoChange(int n);
     // A clip that is bounced alone is heard even when it was muted
@@ -280,6 +287,11 @@ private:
     // Adds the audio clips heard from tick t0, for n samples, at a position of the block
     void renderAudioClips(double t0, int at, int n, double ticksPerSample);
     void processMixer(int n);
+    void allNotesOff();             // the project is locked
+    void applyNoteEffects(InstrumentRT& rt, const Track& t, NoteClock clock);
+    std::array<NoteChain::Part, 2> m_parts {};      // of the block: two when the song loops in it
+    int m_partCount = 0;
+    double m_idleTick = 0;          // goes on while the song is stopped
     void resetAllState();
     int slotOf(int trackId) const; // mixer buffer slot
 
@@ -323,9 +335,14 @@ private:
     struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
     std::vector<LoggedNote> m_log;
     std::atomic<float> m_cpuLoad { 0.f };
+    // The tracks are shared between the cores of the processor, when they are worth it
     Workers m_workers;
-    std::vector<std::pair<int, int>> m_listens;    // slots: an effect of the first one hears the second one
-    bool m_share = false;           // the tracks are shared between the cores: when there is a lot to do
+    std::array<int, MAX_TRACKS> m_jobs {};
+    std::atomic<long long> m_busy { 0 };   // nanoseconds spent on the tracks in this block, all cores together
+    float m_heavy = 0;                     // the same as a part of the time there is, smoothed
+    bool m_sharing = false, m_alwaysShare = false;
+    template <class Job> void share(int count, const Job& job);
+    TransportInfo m_transport;             // of the block being rendered
     std::atomic<int> m_countIn { 0 };      // samples left
     void startPreview(const SamplePtr& s, bool inTime);
     SamplePtr m_preview;                    // kept until the next one: nothing is freed on the audio thread

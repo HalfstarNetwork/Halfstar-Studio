@@ -11,6 +11,7 @@ class ExportController : public QObject {
     Q_PROPERTY(bool flacAvailable READ flacAvailable CONSTANT)
     Q_PROPERTY(QString lastFile READ lastFile NOTIFY busyChanged)
     Q_PROPERTY(QString report READ report NOTIFY busyChanged)
+    Q_PROPERTY(QString artist READ artist WRITE setArtist NOTIFY artistChanged)     // kept for the next songs
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
 public:
@@ -19,6 +20,8 @@ public:
     void setFolder(const QString& f) { if (f != m_folder) { m_folder = f; emit folderChanged(); } }
     bool mp3Available() const;
     bool flacAvailable() const;
+    QString artist() const { return m_artist; }
+    void setArtist(const QString& a);
     QString report() const { return m_report; }         // loudness of the file, in plain words
     QString lastFile() const { return m_lastFile; }     // the WAV, or the MP3 without one
     Q_INVOKABLE int defaultMp3() const;                 // from the options of the MP3 plugin
@@ -37,11 +40,12 @@ public:
 
 signals:
     void folderChanged();
+    void artistChanged();
     void busyChanged();
     void progressChanged();
 
 private:
-    QString m_folder;
+    QString m_folder, m_artist;
     QString m_lastFile, m_report;
     bool m_busy = false;
     bool m_cancel = false;

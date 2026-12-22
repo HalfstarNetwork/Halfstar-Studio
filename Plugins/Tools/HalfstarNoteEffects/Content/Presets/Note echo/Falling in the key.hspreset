@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Note echo",
+    "name": "Falling in the key",
+    "values": {
+        "Time": 6,
+        "Repeats": 4,
+        "Fade": 0.75,
+        "Climb": -3,
+        "In the key": 1
+    }
+}

@@ -7,10 +7,13 @@
 #include "Words.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
+#include "tests/ChordsSelfTest.h"
 #include "tests/EditorSelfTest.h"
+#include "tests/BugSelfTest.h"
 #include "tests/EngineSelfTest.h"
 #include "tests/LyricsSelfTest.h"
 #include "tests/ModulationSelfTest.h"
+#include "tests/NoteEffectSelfTest.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
 #include "tests/ProjectFilesSelfTest.h"
@@ -37,6 +40,7 @@
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
 #include "quick/NotesController.h"
+#include "quick/NoteEffectsController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
 #include "quick/Controllers.h"
@@ -358,6 +362,10 @@ int main(int argc, char* argv[]) {
     }
     //   --selftest-engine           timing, solo, fades and delay compensation, measured on the sound
     if (args.contains(QStringLiteral("--selftest-engine"))) return halfstar::runEngineSelfTest() ? 1 : 0;
+    //   --selftest-notefx           note effects: arpeggiator, chords, echoes...
+    if (args.contains(QStringLiteral("--selftest-notefx"))) return halfstar::runNoteEffectSelfTest() ? 1 : 0;
+    //   --selftest-bugs             bugs that were fixed and must not come back
+    if (args.contains(QStringLiteral("--selftest-bugs"))) return halfstar::runBugSelfTest() ? 1 : 0;
     //   --selftest-editors          mouse gestures in the editors
     if (args.contains(QStringLiteral("--selftest-editors"))) return halfstar::runEditorSelfTest() ? 1 : 0;
     //   --selftest-plugins          plays every native instrument, effect and factory preset
@@ -372,6 +380,8 @@ int main(int argc, char* argv[]) {
     if (args.contains(QStringLiteral("--selftest-modulation"))) return halfstar::runModulationSelfTest() ? 1 : 0;
     //   --selftest-score            notes written on staves, MusicXML, the Score editor
     if (args.contains(QStringLiteral("--selftest-score"))) return halfstar::runScoreSelfTest() ? 1 : 0;
+    //   --selftest-chords           names, voicings and rhythms of chords, the Chords tab
+    if (args.contains(QStringLiteral("--selftest-chords"))) return halfstar::runChordsSelfTest() ? 1 : 0;
     //   --selftest-lyrics           syllables, rhymes, lines that keep their time, LRC, the Lyrics tab
     if (args.contains(QStringLiteral("--selftest-lyrics"))) return halfstar::runLyricsSelfTest() ? 1 : 0;
     //   --selftest-stress [seconds] [seed]   random edits while the song plays
@@ -652,6 +662,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
+        qmlRegisterType<halfstar::NoteEffectsController>("Halfstar.Core", 1, 0, "NoteEffects");
         qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");
@@ -743,6 +754,9 @@ int main(int argc, char* argv[]) {
         if (args.contains(QStringLiteral("--new-project"))) emit studio->newProjectRequested();
         if (shotIdx > 0 && shotIdx + 1 < args.size()) {
             const QString out = args[shotIdx + 1];
+            // --size 900x560: in a window of that size
+            if (const int zi = int(args.indexOf(QStringLiteral("--size"))); window && zi > 0 && zi + 1 < args.size())
+                if (const QStringList wh = args[zi + 1].split(QLatin1Char('x')); wh.size() == 2) window->resize(wh[0].toInt(), wh[1].toInt());
             // keep the (virtual) pointer off the window so no tooltip or hover shows in the picture
             if (window) {
                 QCursor::setPos(window->screen(), QPoint(-500, -500));

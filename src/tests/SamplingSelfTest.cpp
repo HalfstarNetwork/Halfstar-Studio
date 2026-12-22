@@ -353,6 +353,7 @@ void transcription() {
 }
 
 void drumPads() {
+    check(pads::role("HiHat Open 01") == "openhat" && pads::role("Open Hi-Hat") == "openhat" && pads::role("Hi-hat") == "hat", "open hi-hats are known by their names");
     Project p;
     const int id = p.addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Drums")).id;
     const auto kits = pads::kits();

@@ -1,5 +1,6 @@
 #include "Presets.h"
 #include "App.h"
+#include "Extensions.h"
 #include "PluginManager.h"
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -33,6 +34,7 @@ static const std::vector<ParamInfo>* paramsFor(const QString& kind) {
     for (auto t : nativeEffects()) if (effectName(t) == kind) return &effectParams(t);
     for (int i = 0; i < int(EffectType::Count); ++i)
         if (effectName(EffectType(i)) == kind) return &effectParams(EffectType(i));
+    for (const auto& t : Extensions::get().noteEffects) if (t.name == kind) return &t.params;
     return nullptr;
 }
 

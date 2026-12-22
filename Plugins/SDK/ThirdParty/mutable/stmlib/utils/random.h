@@ -55,7 +55,7 @@ class Random {
   }
 
  private:
-  static thread_local uint32_t rng_state_;  // Halfstar: several instruments work at once
+  static thread_local uint32_t rng_state_;
 
   DISALLOW_COPY_AND_ASSIGN(Random);
 };

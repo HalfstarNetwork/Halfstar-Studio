@@ -222,7 +222,7 @@ QString KnobItem::valueText() const {
 
 void KnobItem::hoverEnterEvent(QHoverEvent*) {
     if (m_dragging) return;
-    const QString what = paramHelp(m_info.name, m_info.group);
+    const QString what = m_info.help.isEmpty() ? paramHelp(m_info.name, m_info.group) : m_info.help;
     Hints::instance()->enter(this, QStringLiteral("%1 : %2\n%3Drag up or down, or turn the wheel. Double-click: back to normal. Right-click: automation, LFO, macros, MIDI")
                                        .arg(m_label, valueText(), what.isEmpty() ? QString() : what + QLatin1Char('\n')));
 }

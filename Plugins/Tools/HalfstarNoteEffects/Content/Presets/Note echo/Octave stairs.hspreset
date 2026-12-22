@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Note echo",
+    "name": "Octave stairs",
+    "values": {
+        "Time": 9,
+        "Repeats": 3,
+        "Fade": 0.8,
+        "Climb": 12
+    }
+}

@@ -19,12 +19,15 @@
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
 #include "ui/TrackActions.h"
+#include "WaveMeter.h"
 
-#include <QElapsedTimer>
 #include <QFile>
+#include <QElapsedTimer>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <QThread>
 #include <array>
 #include <cmath>
@@ -433,7 +436,7 @@ int runEngineSelfTest() {
     }
     // Stretched, shortened or transposed, the hits of a loop stay in their place
     {
-        const QString path = b.sound(QStringLiteral("stretch.wav"), 96000, [](int i) { const int k = i % 24000; return k < 400 ? 0.6f * float((i * 7919 % 101) - 50) / 50.f : 0.f; });
+        const QString path = b.sound(QStringLiteral("stretch.wav"), 96000, [](int i) { const int k = i % 24000; return k < 400 ? 0.6f * float((i % 101 * 7919 % 101) - 50) / 50.f : 0.f; });
         for (const auto& [ratio, semitones] : { std::pair(1.25, 0.f), { 0.8, 0.f }, { 1.0, 5.f }, { 1.5, -3.f } }) {
             const SamplePtr s = SampleCache::instance().stretched(path, ratio, semitones);
             double most = 0;
@@ -564,7 +567,7 @@ int runEngineSelfTest() {
             }
             b.app.notifyChanged(true);
             e.syncRuntime();
-            e.setCores(cores);
+            e.setCores(cores, true);
             AudioEngine::ExportOptions opt;
             opt.part = AudioEngine::ExportOptions::Part::Section;
             opt.wavPath = path;
@@ -583,7 +586,7 @@ int runEngineSelfTest() {
             if (one.size() > 100000 && one == several) continue;
             different << t.id;
         }
-        e.chooseCores();
+        e.setCoresFromSettings();
         fprintf(stderr, "     one core: %.2f s, shared: %.2f s\n", alone, shared);
         b.check(different.isEmpty(), qPrintable(QStringLiteral("tracks computed at once sound the same %1").arg(different.join(QLatin1Char(' ')))));
     }
@@ -639,7 +642,7 @@ int runEngineSelfTest() {
         std::vector<int> hits;
         for (int i = 0; i < 16; ++i) hits.push_back(4000 + i * 12000 + off[i]);
         const QString path = b.sound(QStringLiteral("loose.wav"), 200000, [&](int i) {
-            for (const int h : hits) if (i >= h && i < h + 2400) return 0.6f * float((i * 7919 % 101) - 50) / 50.f * std::exp(-float(i - h) / 500.f);
+            for (const int h : hits) if (i >= h && i < h + 2400) return 0.6f * float((i % 101 * 7919 % 101) - 50) / 50.f * std::exp(-float(i - h) / 500.f);
             return 0.f;
         });
         const SamplePtr s = SampleCache::instance().get(path);
@@ -745,7 +748,7 @@ int runEngineSelfTest() {
         r.looping = false;
         r.tempos = { { 384, 100, true }, { 1152, 160, false } };
         // Noise bursts on each beat of a loop at 120
-        const QString beats = b.sound(QStringLiteral("beats.wav"), 16 * 24000, [](int i) { const int k = i % 24000; return k < 300 ? 0.6f * float((i * 7919 % 101) - 50) / 50.f : 0.f; });
+        const QString beats = b.sound(QStringLiteral("beats.wav"), 16 * 24000, [](int i) { const int k = i % 24000; return k < 300 ? 0.6f * float((i % 101 * 7919 % 101) - 50) / 50.f : 0.f; });
         b.audioTrack(r, QStringLiteral("Loop"), beats, 4);
         r.clips.back().tempoSync = true;
         r.clips.back().sourceBpm = 120;
@@ -931,6 +934,70 @@ int runEngineSelfTest() {
         ProjectStore::collectSamples(p, b.dir.filePath(QStringLiteral("pads project")));
         b.app.commit(QStringLiteral("saved"));
         b.check(frozen && !p.track(drums)->frozen.isEmpty(), "drum pads stay frozen when the project is saved");
+    }
+    // The cores of the processor share the tracks, and nothing changes in what is heard
+    {
+        Project& p = b.fresh();
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        const auto effect = [&](Track& t, EffectType type) -> EffectSlot& {
+            EffectSlot e;
+            e.uid = p.newId();
+            e.type = type;
+            e.params = defaultValues(effectParams(type));
+            t.effects.push_back(e);
+            return t.effects.back();
+        };
+        const int bus = p.addTrack(TrackKind::Bus, InstrumentType::Synth, QStringLiteral("Group")).id;
+        std::vector<int> ids;
+        for (int i = 0; i < 10; ++i) {
+            const int id = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Synth %1").arg(i)).id;
+            ids.push_back(id);
+            Track& t = *p.track(id);
+            t.volume = 0.4f;
+            t.pan = float(i) / 5 - 1;
+            if (i % 2) t.output = bus;
+            effect(t, EffectType::EQ);
+            effect(t, EffectType::Reverb);
+            auto& notes = p.pattern(p.addNoteClip(id, 0, 4 * TICKS_PER_BAR).patternId)->notes;
+            for (int k = 0; k < 24; ++k) { Note n; n.start = k * 48 + i; n.length = 60; n.key = 40 + (k * 7 + i * 5) % 40; notes.push_back(n); }
+        }
+        // Sidechains between tracks of the same rank, forwards, backwards and in a chain
+        const size_t side = size_t(sidechainParam(EffectType::Compressor));
+        for (const auto& [reader, read] : std::vector<std::pair<int, int>> { { 1, 0 }, { 2, 1 }, { 3, 7 }, { 7, 8 }, { 5, 5 }, { 9, 2 } }) {
+            EffectSlot& e = effect(*p.track(ids[size_t(reader)]), EffectType::Compressor);
+            e.params[0] = -40;
+            e.params[side] = float(p.trackIndex(ids[size_t(read)]) + 1);
+        }
+        effect(*p.track(bus), EffectType::Compressor).params[side] = float(p.trackIndex(ids[0]) + 1);
+        b.app.notifyChanged(true);
+        const auto render = [&](int cores, double* seconds) {
+            b.app.engine().setCores(cores, true);
+            b.app.engine().prepareOffline(44100);       // everything is loaded again
+            b.app.engine().prepareOffline(RATE);
+            const auto from = std::chrono::steady_clock::now();
+            Stereo out = b.play(4 * 96000);
+            *seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+            return out;
+        };
+        double alone, shared, many;
+        render(1, &alone);      // faders are in place from now on
+        const Stereo one = render(1, &alone), two = render(2, &shared), eight = render(8, &many);
+        b.check(level(one, 0, 96000) > 0.01f && one == two && one == eight, "the same sound with one core and with several, to the last bit");
+        fprintf(stderr, "     8 seconds of 10 tracks: %.0f ms with one core, %.0f with two, %.0f with eight\n", alone * 1000, shared * 1000, many * 1000);
+        b.app.engine().setCores(1);
+        Workers w;
+        std::atomic<int> sum { 0 };
+        bool exact = true;
+        for (int threads : { 3, 0, 5 }) {
+            w.resize(threads);
+            for (int round = 0; round < 20000; ++round) {
+                const int count = round % 37;
+                sum = 0;
+                w.run(count, [&](int i) { sum += i + 1; });
+                exact &= sum == count * (count + 1) / 2;
+            }
+        }
+        b.check(exact, "each part of the work is done once");
     }
     // A track or a clip turned into a recording sounds the same, at the same place
     {
@@ -1196,6 +1263,29 @@ int runEngineSelfTest() {
             b.check(heard(far) == std::array { true, false, true }, "another one, while the effect is there");
             b.check(heard({}) == std::array { true, false, false }, "and none");
         }
+    }
+    // What the Meters look at: every sample once, both sides, with its place in the song
+    {
+        Project& p = b.fresh();
+        const QString click = b.sound(QStringLiteral("scope.wav"), 96000, [](int i) { return i == 24000 ? 0.5f : 0.f; });
+        const int track = b.audioTrack(p, QStringLiteral("Click"), click);
+        p.track(track)->pan = -1;
+        Scope& scope = b.app.engine().watched(0);
+        scope.watch(track);
+        const unsigned from = scope.head();
+        b.play(24480);
+        const auto hit = scope.at(from + 24000), before = scope.at(from + 23999);
+        b.check(scope.head() - from == 24480 && hit.left > 0.3f && hit.right < 0.01f && before.left == 0 && std::abs(hit.tick - 96) < 0.02f, "meters read every sample, on its side and at its place in the song");
+        WaveMeter::Wave wave {};
+        int last = -1;
+        double free = 0;
+        std::vector<Scope::Point> points;
+        for (int turn = 0; turn < 3; ++turn) for (int i = 0; i < 24000; ++i) points.push_back({ i == 6000 ? 1.f : 0.f, i == 6000 ? 1.f : 0.f, float(turn * 96 + i * 0.004) });
+        WaveMeter::add(wave, last, free, points, 96, 0.004);
+        int high = 0;
+        for (const auto& c : wave) high += c.high > 0.5f;
+        b.check(high == 1 && wave[size_t(WaveMeter::COLUMNS / 4)].high == 1, "the wave of each beat is drawn at the same place");
+        scope.watch(Scope::NOBODY);
     }
     // Two sounds with the same name and the same size stay two sounds in the project folder
     {

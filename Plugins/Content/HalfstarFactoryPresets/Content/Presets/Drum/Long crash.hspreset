@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Drum",
+    "name": "Long crash",
+    "type": "Drums",
+    "values": {
+        "Drum": 5.0,
+        "Length": 1.4,
+        "Width": 0.8
+    }
+}

@@ -1,0 +1,23 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarTuner",
+    "FriendlyName": "Halfstar Tuner",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "The note that is played and how far it is from its pitch: tune a guitar, a bass, an 808 or a sample.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "tune",
+    "Bundle": "Halfstar Tuner.vst3",
+    "MenuGroup": "Tone",
+    "Graph": {
+        "Kind": "tuner",
+        "Reference": "A is"
+    },
+    "Provides": [
+        "effect:Tuner"
+    ]
+}

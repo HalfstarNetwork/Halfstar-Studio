@@ -170,7 +170,7 @@ public:
 
 private:
     void run() {
-        m_target = QDir::cleanPath(QDir::fromNativeSeparators(m_dir->text()));
+        m_target = install::ownFolder(m_dir->text());
         if (!QFileInfo::exists(payloadDir())) {
             QMessageBox::critical(this, windowTitle(), QStringLiteral("The installer is incomplete (payload missing). Download it again."));
             return;
@@ -179,6 +179,7 @@ private:
             QMessageBox::critical(this, windowTitle(), QStringLiteral("Cannot create %1").arg(QDir::toNativeSeparators(m_target)));
             return;
         }
+        m_dir->setText(QDir::toNativeSeparators(m_target));
         m_pages->setCurrentIndex(1);
         QString err;
         const bool ok = copyTree(payloadDir(), m_target, [this](int done, int total) {

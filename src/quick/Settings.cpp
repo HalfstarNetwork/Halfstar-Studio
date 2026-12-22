@@ -29,10 +29,6 @@ QStringList SettingsController::inputDevices() const {
     l << AudioEngine::inputDevices();
     return l;
 }
-void SettingsController::setCores(bool on) {
-    QSettings().setValue("audio/cores", on);
-    App::get().engine().chooseCores();
-}
 void SettingsController::setInput(const QString& device) {
     QSettings().setValue("audio/input", device);
     App::get().engine().inputChanged();
@@ -44,6 +40,8 @@ QString SettingsController::audioStatus() const {
                                  .arg(eng.deviceName()).arg(int(eng.sampleRate())).arg(eng.latencyMs(), 0, 'f', 1)
                            : QStringLiteral("No audio output is running.");
 }
+
+void SettingsController::applyCores() { App::get().engine().setCoresFromSettings(); }
 
 QString SettingsController::applyAudio(const QString& device, int buffer, int rate) {
     QSettings s;

@@ -1,5 +1,6 @@
 #include "Params.h"
 #include "NativePlugins.h"
+#include "Project.h"
 
 namespace halfstar {
 
@@ -35,6 +36,7 @@ QString ParamInfo::format(float v) const {
     }
     case ParamKind::Int:
         if (unit == "track") return v < 0.5f ? QStringLiteral("None") : QStringLiteral("Track %1").arg(int(std::round(v)));
+        if (unit == "key") return noteName(int(std::round(v)));
         return QString::number(int(std::round(v))) + (unit.isEmpty() ? QString() : " " + unit);
     default: break;
     }
