@@ -186,6 +186,7 @@ int runSongSelfTest() {
     check(opened == 0 && p.clips.empty(), "an empty loop section makes no song");
     failures += runFeelSelfTest();
     failures += runTransitionSelfTest();
+    failures += runVariationSelfTest();
     fprintf(stderr, failures ? "%d failed\n" : "All good\n", failures);
     return failures;
 }

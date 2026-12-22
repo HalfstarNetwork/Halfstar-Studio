@@ -86,6 +86,7 @@
 #include <QWKQuick/qwkquickglobal.h>
 #include "ui/SplashScreen.h"
 #include <QElapsedTimer>
+#include <array>
 #include <memory>
 #include <algorithm>
 #include "ui/Theme.h"
@@ -259,6 +260,14 @@ int main(int argc, char* argv[]) {
                 }
             check(ok, "basslines stay low and in the clip");
             ok = true;
+            {
+                std::vector<Note> line(3);
+                for (int i = 0; i < 3; ++i) { line[size_t(i)].start = i * PPQ; line[size_t(i)].key = std::array { 69, 71, 72 }[size_t(i)]; }
+                auto thirds = line, below = line;
+                songwriter::addVoice(thirds, key, 2);
+                songwriter::addVoice(below, key, -3);
+                check(thirds.size() == 6 && thirds[3].key == 72 && thirds[4].key == 74 && thirds[5].key == 76 && below[3].key == 64 && inKey(thirds) && inKey(below), "a second voice, in the key");
+            }
             for (int i = 0; i < int(songwriter::MelodyStyle::Count); ++i)
                 for (unsigned sd = 1; sd < 6; ++sd) ok &= inKey(songwriter::writeMelody(songwriter::MelodyStyle(i), spans, key, 4 * TICKS_PER_BAR, sd));
             check(ok, "melodies stay in key");
