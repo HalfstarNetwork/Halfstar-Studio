@@ -188,8 +188,9 @@ struct Lfo {
 // A knob of a MIDI controller that moves a setting
 struct MidiLink {
     int channel = 0;                // 0..15
-    int control = 0;                // number of the controller (CC)
-    QString param;
+    int control = 0;                // number of the controller (CC); NOTE + key: a key or a pad
+    QString param;                  // a setting, or what a pad launches (see core/Live.h)
+    static constexpr int NOTE = 128;
 };
 
 enum class ScaleType { None = 0, Minor, Major, HarmonicMinor, Phrygian, Dorian, MinorPentatonic, Count };

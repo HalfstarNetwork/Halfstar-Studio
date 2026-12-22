@@ -5,6 +5,7 @@
 #include "core/Automation.h"
 #include "core/Gestures.h"
 #include "core/MidiLinks.h"
+#include "core/Live.h"
 #include "core/Modulation.h"
 #include "core/PluginManager.h"
 #include "quick/PluginSettings.h"
@@ -235,6 +236,24 @@ int runModulationSelfTest() {
         check(saved.midiLinks.size() == 1 && MidiLinks::describe(saved, id) == QStringLiteral("CC 21, channel 1"), "controllers are saved");
         midi.forget(id);
         check(p.midiLinks.empty(), "and forgotten");
+        // A pad launches a clip, and is not played
+        int clip;
+        { auto g = p.lock(); clip = p.addNoteClip(p.tracks.front().id, 0, TICKS_PER_BAR).id; }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("clip"));
+        check(!midi.usesNote(9, 36), "pads play until they are told to launch");
+        midi.learn(live::clipParam(clip));
+        check(midi.usesNote(9, 40), "the next pad is waited for");
+        midi.note(9, 36);
+        check(midi.usesNote(9, 36) && !midi.usesNote(9, 40) && !midi.usesNote(0, 36) && MidiLinks::describe(p, live::clipParam(clip)).startsWith(QStringLiteral("Pad C")), "a pad is learned");
+        midi.note(9, 36);
+        check(a.engine().isLive() && a.engine().launched().begin()->second.next == clip, "it launches its clip");
+        a.engine().stop();
+        Project again;
+        check(again.fromJson(p.toJson()) && again.midiLinks.size() == 1 && again.midiLinks[0].control == MidiLink::NOTE + 36, "and is saved");
+        { auto g = p.lock(); p.removeClip(clip); p.pruneLinks(); }
+        a.notifyChanged(true);
+        check(!midi.usesNote(9, 36), "without its clip, the pad plays again");
     }
     // A VST3 plugin from elsewhere: one of ours, loaded as if the app did not know it
     {

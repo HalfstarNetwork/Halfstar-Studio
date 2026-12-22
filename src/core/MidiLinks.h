@@ -5,6 +5,8 @@
 
 #include <QObject>
 #include <QTimer>
+#include <array>
+#include <atomic>
 #include <map>
 
 namespace halfstar {
@@ -18,14 +20,20 @@ public:
     void learn(const QString& paramId);
     QString learning() const { return m_learning; }
     void forget(const QString& paramId);
-    static QString describe(const Project& p, const QString& paramId);  // "CC 21, channel 1", or empty
+    static QString describe(const Project& p, const QString& paramId);  // "CC 21, channel 1", "Pad C2, channel 10", or empty
+    static QString label(const Project& p, const QString& paramId);     // name of what is moved or launched, empty when it is gone
 
     // Is this controller linked, or waited for?
     bool uses(int channel, int number) const;
     // A controller moved, on the main thread. value: 0..127
     void control(int channel, int number, int value);
 
+    // Pads and keys that launch something are not played. From any thread
+    bool usesNote(int channel, int key) const { return m_waitsNote || m_notes[size_t((channel & 15) * 128 + (key & 127))]; }
+    void note(int channel, int key);        // on the main thread
+
 signals:
+    void launched(const QString& param);    // "live/..."
     void changed();         // links, or what is being learned
 
 private:
@@ -36,6 +44,9 @@ private:
     struct Hold { float position = -1.f; float written = -1.f; bool held = false; };
     std::map<QString, Hold> m_holds;
     QString m_learning, m_moved;
+    void listen();                          // which notes are waited for
+    std::array<std::atomic<bool>, 16 * 128> m_notes {};
+    std::atomic<bool> m_waitsNote { false };
     QTimer m_rest;
 };
 

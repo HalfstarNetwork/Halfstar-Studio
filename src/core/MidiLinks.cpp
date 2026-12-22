@@ -1,6 +1,7 @@
 #include "MidiLinks.h"
 #include "App.h"
 #include "Gestures.h"
+#include "Live.h"
 #include "Modulation.h"
 
 #include <algorithm>
@@ -24,7 +25,27 @@ MidiLinks::MidiLinks() {
         m_learning.clear();
         emit changed();
     });
+    connect(&App::get(), &App::projectChanged, this, &MidiLinks::listen);
+    connect(this, &MidiLinks::changed, this, &MidiLinks::listen);
+    listen();
 }
+
+void MidiLinks::listen() {
+    auto& p = App::get().project();
+    auto g = p.lock();
+    m_waitsNote = live::isParam(m_learning);
+    std::vector<bool> on(m_notes.size(), false);
+    for (const MidiLink& l : p.midiLinks) if (l.control >= MidiLink::NOTE) on[size_t(l.channel * 128 + l.control - MidiLink::NOTE)] = true;
+    for (size_t i = 0; i < on.size(); ++i) m_notes[i] = on[i];
+}
+
+QString MidiLinks::label(const Project& p, const QString& id) {
+    if (live::isParam(id)) return live::paramLabel(p, id);
+    const ParamRef ref = resolveParam(const_cast<Project&>(p), id);
+    return ref.valid() ? ref.label : QString();
+}
+
+void MidiLinks::note(int channel, int key) { control(channel, MidiLink::NOTE + key, 127); }
 
 void MidiLinks::learn(const QString& id) {
     if (id == m_learning) return;
@@ -43,7 +64,7 @@ void MidiLinks::forget(const QString& id) {
 
 QString MidiLinks::describe(const Project& p, const QString& id) {
     for (const MidiLink& l : p.midiLinks)
-        if (l.param == id) return QStringLiteral("CC %1, channel %2").arg(l.control).arg(l.channel + 1);
+        if (l.param == id) return (l.control >= MidiLink::NOTE ? QStringLiteral("Pad %1").arg(noteName(l.control - MidiLink::NOTE)) : QStringLiteral("CC %1").arg(l.control)) + QStringLiteral(", channel %1").arg(l.channel + 1);
     return {};
 }
 
@@ -64,13 +85,15 @@ void MidiLinks::control(int channel, int number, int value) {
             auto g = a.project().lock();
             auto& links = a.project().midiLinks;
             std::erase_if(links, [&](const MidiLink& l) { return l.param == id; });
-            const ParamRef ref = resolveParam(a.project(), id);
-            if (ref.valid()) { links.push_back({ channel, number, id }); label = ref.label; }
+            // One pad launches one thing
+            if (live::isParam(id)) std::erase_if(links, [&](const MidiLink& l) { return l.channel == channel && l.control == number; });
+            label = MidiLinks::label(a.project(), id);
+            if (!label.isEmpty()) links.push_back({ channel, number, id });
         }
         if (!label.isEmpty()) {
             m_holds[id] = { at };
             a.commit(QStringLiteral("Learn a controller"));
-            emit a.statusMessage(QStringLiteral("CC %1 now moves “%2”.").arg(number).arg(label));
+            emit a.statusMessage((number >= MidiLink::NOTE ? QStringLiteral("Pad %1").arg(noteName(number - MidiLink::NOTE)) : QStringLiteral("CC %1").arg(number)) + (live::isParam(id) ? QStringLiteral(" now launches “%1”.") : QStringLiteral(" now moves “%1”.")).arg(label));
         }
         emit a.projectChanged();
         emit changed();
@@ -78,11 +101,17 @@ void MidiLinks::control(int channel, int number, int value) {
     }
     bool moved = false;
     std::vector<std::pair<QString, float>> moves;
+    QStringList launches;
     {
         auto g = a.project().lock();
         Project& p = a.project();
         for (const MidiLink& l : p.midiLinks) {
             if (l.channel != channel || l.control != number) continue;
+            if (live::isParam(l.param)) {       // a button that sends a controller launches when it goes down
+                const float before = std::exchange(m_holds[l.param].position, at);
+                if (at >= 0.5f && (before < 0.5f || number >= MidiLink::NOTE)) launches << l.param;
+                continue;
+            }
             const ParamRef ref = resolveParam(p, l.param);
             if (!ref.valid()) continue;
             Hold& h = m_holds[l.param];
@@ -100,6 +129,7 @@ void MidiLinks::control(int channel, int number, int value) {
             moved = true;
         }
     }
+    for (const QString& id : launches) emit launched(id);
     for (const auto& [id, v] : moves) Gestures::instance().set(id, v, false);
     if (moved && !Gestures::instance().writing()) m_rest.start();
 }
