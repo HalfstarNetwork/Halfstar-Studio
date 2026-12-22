@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "Tresillo bass",
+    "values": {
+        "Order": 4,
+        "Rate": 9,
+        "Length": 0.9,
+        "Hits": 3,
+        "Of steps": 8
+    }
+}

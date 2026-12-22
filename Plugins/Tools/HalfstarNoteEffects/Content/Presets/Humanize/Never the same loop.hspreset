@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Humanize",
+    "name": "Never the same loop",
+    "values": {
+        "Late": 8,
+        "Touch": 0.2,
+        "Chance": 0.8
+    }
+}

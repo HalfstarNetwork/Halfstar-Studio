@@ -369,3 +369,25 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 - [ ] The sound card that is unplugged
 - [ ] The thread sanitizer
 - [ ] Review of the Arrangement, the Sequencer and the Mixer
+
+# Notes that play themselves — the `feat/note-effects` branch
+
+## Chapter 1 — Note effects
+
+Effects that change the notes before the instrument hears them, while the song plays. The notes of
+the clip stay as they were written.
+
+- [x] A chain of note effects on every instrument track, saved with the project, undone, shared in sessions
+- [x] Any plugin can add one; their settings are automated and moved by LFOs, macros and controllers like the others
+- [x] Arpeggiator, Chord, Strum, Scale, Note echo, Velocity, Humanize, Key range
+- [x] Heard while playing a keyboard, in exports, in frozen tracks and in the Live tab
+- [x] Write what they play into the clip
+- [x] `--selftest-notefx`, run by CI
+
+## Chapter 2 — Meters
+
+- [ ] A plugin that shows the stereo image, the phase and the wave of the sound
+
+## Chapter 3 — Recording in the middle of a song
+
+- [ ] Punch in and out: only a part of the song is recorded again

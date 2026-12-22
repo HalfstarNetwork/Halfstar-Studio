@@ -12,6 +12,7 @@
 #include "tests/EngineSelfTest.h"
 #include "tests/LyricsSelfTest.h"
 #include "tests/ModulationSelfTest.h"
+#include "tests/NoteEffectSelfTest.h"
 #include "tests/OnlineSelfTest.h"
 #include "tests/PluginSelfTest.h"
 #include "tests/ProjectFilesSelfTest.h"
@@ -38,6 +39,7 @@
 #include "quick/ArrangementExtras.h"
 #include "quick/ClipController.h"
 #include "quick/NotesController.h"
+#include "quick/NoteEffectsController.h"
 #include "quick/CommunityController.h"
 #include "quick/ControlController.h"
 #include "quick/Controllers.h"
@@ -359,6 +361,8 @@ int main(int argc, char* argv[]) {
     }
     //   --selftest-engine           timing, solo, fades and delay compensation, measured on the sound
     if (args.contains(QStringLiteral("--selftest-engine"))) return halfstar::runEngineSelfTest() ? 1 : 0;
+    //   --selftest-notefx           note effects: arpeggiator, chords, echoes...
+    if (args.contains(QStringLiteral("--selftest-notefx"))) return halfstar::runNoteEffectSelfTest() ? 1 : 0;
     //   --selftest-bugs             bugs that were fixed and must not come back
     if (args.contains(QStringLiteral("--selftest-bugs"))) return halfstar::runBugSelfTest() ? 1 : 0;
     //   --selftest-editors          mouse gestures in the editors
@@ -655,6 +659,7 @@ int main(int argc, char* argv[]) {
         qmlRegisterType<halfstar::PianoRollView>("Halfstar.Core", 1, 0, "PianoRollView");
         qmlRegisterType<halfstar::VelocityView>("Halfstar.Core", 1, 0, "VelocityView");
         qmlRegisterType<halfstar::InstrumentController>("Halfstar.Core", 1, 0, "InstrumentController");
+        qmlRegisterType<halfstar::NoteEffectsController>("Halfstar.Core", 1, 0, "NoteEffects");
         qmlRegisterType<halfstar::PadsController>("Halfstar.Core", 1, 0, "PadsController");
         qmlRegisterType<halfstar::WaveformItem>("Halfstar.Core", 1, 0, "WaveformItem");
         qmlRegisterType<halfstar::WaveShapeItem>("Halfstar.Core", 1, 0, "WaveShape");

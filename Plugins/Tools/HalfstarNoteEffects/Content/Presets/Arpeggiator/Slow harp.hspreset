@@ -1,0 +1,12 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Arpeggiator",
+    "name": "Slow harp",
+    "values": {
+        "Order": 2,
+        "Octaves": 3,
+        "Rate": 6,
+        "Length": 2,
+        "Accent": 0.3
+    }
+}

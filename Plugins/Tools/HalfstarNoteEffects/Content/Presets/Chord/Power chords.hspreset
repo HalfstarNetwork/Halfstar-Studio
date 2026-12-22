@@ -1,0 +1,10 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Chord",
+    "name": "Power chords",
+    "values": {
+        "Chord": 4,
+        "Bass note": 1,
+        "Added notes": 1
+    }
+}

@@ -268,6 +268,27 @@ shapes, drum grooves, pattern generators, file formats, templates, settings page
 examples are `Tools/HalfstarGrooves` (data only) and `Tools/HalfstarSongwriter` (note tools that
 follow the chords of the other tracks).
 
+## Writing a note effect
+
+A note effect changes the notes on their way to an instrument, while the song plays (an arpeggiator, chords…).
+A module adds a `NoteEffectType` to `Extensions::noteEffects`: an id, a name, the table of its settings with
+their `help`, and a function that makes a `NoteProcessor`. The app draws its knobs, saves them, and automates them.
+
+```cpp
+class OctaveUp : public NoteProcessor {
+    void process(const std::vector<NoteEvent>& in, std::vector<NoteEvent>& out, const std::vector<float>& p, const NoteClock&) override {
+        for (NoteEvent e : in) { if (e.on) e.key += 12 * int(p[0]); out.push_back(e); }
+    }
+};
+Extensions::get().noteEffects.push_back({ "octave-up", "Octave up", "Plays higher", "up", "#55a868",
+    { { "Octaves", 0, 3, 1, ParamKind::Int, {}, {}, "Pitch", "How much higher" } }, [] { return std::make_unique<OctaveUp>(); } });
+```
+
+Every note that is started must be stopped, with the same `voiceTag`: give the notes you add one of your own with
+`newTag()`. Plan what comes later with `NoteClock::now`, which never jumps, and place steps on the grid with
+`NoteClock::tick`, which goes back when the song loops. `process()` is called by the audio thread: no memory, no
+files, no locks. `Tools/HalfstarNoteEffects` has eight of them, and `--selftest-notefx` shows how to test one.
+
 ## Adding a tab
 
 A plugin can have its own tabs, among the Arrangement, the Piano roll and the Mixer. They are in the

@@ -1,0 +1,9 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Humanize",
+    "name": "Real pianist",
+    "values": {
+        "Late": 14,
+        "Touch": 0.2
+    }
+}
