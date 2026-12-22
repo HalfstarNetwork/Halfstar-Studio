@@ -38,6 +38,13 @@ ColumnLayout {
             onClicked: settings.addLastMoved()
         }
         HButton {
+            visible: settings.outputs > 0
+            text: "Outputs"
+            iconName: "mixer"
+            tip: "Outputs\nGive a sound of this plugin a track of its own, with its fader and its effects: the snare of a drum machine, for example"
+            onClicked: settings.showOutputs()
+        }
+        HButton {
             id: more
             text: "Add a knob"
             iconName: "plus"

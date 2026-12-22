@@ -297,7 +297,7 @@ void MixerController::rebuild() {
                 for (size_t i = 0; i < a.project().tracks.size(); ++i) {
                     const Track& o = a.project().tracks[i];
                     names[o.id] = o.name;
-                    if (o.kind == TrackKind::Bus && !a.project().leadsTo(o.id, track)) {
+                    if (o.kind == TrackKind::Bus && !o.outputOf && !a.project().leadsTo(o.id, track)) {
                         const QString label = QStringLiteral("%1 · %2").arg(i + 1).arg(o.name);
                         if (o.id == t->output) m_outputIndex = int(m_outputs.size());
                         m_outputs << QVariantMap{ { "id", o.id }, { "name", label } };

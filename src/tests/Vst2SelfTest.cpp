@@ -1,8 +1,11 @@
 // VST2 plugins: found, described, heard, automated and saved. With the path of plugins: tries those
 #include "Vst2SelfTest.h"
 #include "core/App.h"
+#include "core/Freeze.h"
+#include "core/PluginOutputs.h"
 #include "core/Project.h"
 #include "vst/EditorWindow.h"
+#include "ui/TrackActions.h"
 #include "vst/Vst2Host.h"
 
 #include <QCoreApplication>
@@ -145,6 +148,7 @@ int runVst2SelfTest(const QStringList& others) {
         p->allNotesOff();
         play({});
         check(peak(l) == 0.f, "all the notes are stopped");
+        check(p->outputs() == QStringList { QStringLiteral("Ring") }, "the names of its other outputs");
         check(p->controllerParameter(129) >= 0 && p->controllerParameter(1) >= 0 && p->controllerParameter(7) < 0, "the wheels of a keyboard");
         p->setParameter(p->controllerParameter(129), 1.0);
         play({});
@@ -199,6 +203,31 @@ int runVst2SelfTest(const QStringList& others) {
         check(here() == 0 && !s.contains("vst2/looking"), "a plugin that stopped the application is not opened again");
         for (const auto& [key, value] : { std::pair("vst3/folders", folders), { "vst2/known", known }, { "vst2/refused", refused } }) if (value.isValid()) s.setValue(key, value); else s.remove(key);
     }
+    // The same outputs in a VST3 plugin, which has to be told which of them are used
+    if (const QString other = QFileInfo(file).dir().filePath(QStringLiteral("HsTestVst3.vst3")); QFileInfo::exists(other)) {
+        const auto p = PluginHost::load(other, true, 48000, 512, &error);
+        check(p && p->outputs() == QStringList { QStringLiteral("Ring") }, "VST3: the names of the other outputs");
+        if (p) {
+            std::vector<float> l(256), r(256), ringL, ringR;
+            const auto play = [&](bool on, int pair) {
+                ringL.assign(256, 0.5f); ringR.assign(256, 0.f);
+                const PluginInstance::Listener to { pair, ringL.data(), ringR.data() };
+                p->hearOutputs(&to, 1);
+                p->process(l.data(), r.data(), 256, on ? std::vector<NoteEvent> { { 0, true, 60, 1.f, false, 1 } } : std::vector<NoteEvent>(), t);
+                p->hearOutputs(nullptr, 0);
+            };
+            play(true, 1);
+            check(l[255] == 0.5f && ringL[255] == 0.5f, "VST3: an output that is not used is not heard");
+            p->useOutputs({ 1 });
+            play(true, 1);
+            check(l[255] == 0.5f && ringL[0] == 0.75f && ringL[255] == 0.75f && ringR[255] == -0.125f, "VST3: one that is used is added to its track");
+            play(false, 9);
+            check(ringL[255] == 0.5f, "VST3: nor one that does not exist");
+            p->useOutputs({});
+            play(true, 1);
+            check(l[255] == 0.5f && ringL[255] == 0.5f, "VST3: and it can be turned off");
+        }
+    }
     // In a project
     {
         auto& a = App::get();
@@ -224,6 +253,27 @@ int runVst2SelfTest(const QStringList& others) {
         a.engine().storePluginStates();
         Project back;
         check(heard > 0.05f && back.fromJson(p.toJson()) && back.track(track) && back.track(track)->pluginPath == found[1].path && !back.track(track)->pluginState.isEmpty(), "a VST2 instrument on a track is heard, and saved with the project");
+        // Its other output on a track of its own
+        const auto level = [&](int id) { return std::max(a.engine().trackPeak(id, 0), a.engine().trackPeak(id, 1)); };
+        int bus;
+        { auto g = p.lock(); p.track(track)->effects.clear(); bus = outputs::add(p, track, 1, QStringLiteral("Ring")); p.clips.clear(); }
+        a.notifyChanged(true);
+        for (int i = 0; i < 20; ++i) render();       // the meters fall
+        const float ring = render();
+        check(bus && p.trackIndex(bus) == p.trackIndex(track) + 1 && ring > 0.1f && ring < 0.26f && level(track) < 1e-6f && level(bus) > 0.1f, "another output of an instrument is heard on its own track");
+        const auto with = [&](auto&& change) { { auto g = p.lock(); change(*p.track(track), *p.track(bus)); } a.notifyChanged(false); render(); const float now = render(); { auto g = p.lock(); for (Track* t : { p.track(track), p.track(bus) }) t->muted = t->solo = false; } return now; };
+        check(with([](Track& t, Track&) { t.muted = true; }) < 1e-6f && with([](Track&, Track& b) { b.muted = true; }) < 1e-6f && std::abs(with([](Track& t, Track&) { t.solo = true; }) - ring) < 1e-4f && std::abs(with([](Track&, Track& b) { b.solo = true; }) - ring) < 1e-4f, "it is silent and in solo with the instrument, or alone");
+        check(back.fromJson(p.toJson()) && back.track(bus) && back.track(bus)->outputOf == track && back.track(bus)->outputPair == 1, "it is saved");
+        QString why;
+        check(!freeze::track(track, [](double) { return true; }, &why) && !why.isEmpty(), "such an instrument is not frozen: its other tracks would be silent");
+        const int copy = duplicateTrack(track);
+        const auto copied = outputs::of(p, copy);
+        check(copy && copied.size() == 1 && outputs::of(p, track) == std::vector<int> { bus } && p.trackIndex(copy) == p.trackIndex(bus) + 1 && p.trackIndex(copied[0]) == p.trackIndex(copy) + 1, "the copy of an instrument has its outputs too");
+        const size_t before = p.tracks.size();
+        { auto g = p.lock(); p.removeTrack(copy); }
+        check(p.tracks.size() == before - 2 && p.track(bus), "they go away with it");
+        { auto g = p.lock(); p.track(bus)->outputOf = 9999; }
+        check(back.fromJson(p.toJson()) && back.track(bus)->outputOf == 0, "the output of nothing is a plain bus");
         a.engine().shutdown();
     }
     App::destroy();

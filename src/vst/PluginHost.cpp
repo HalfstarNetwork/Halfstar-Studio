@@ -190,7 +190,7 @@ public:
     float m_sr = 48000;
     std::vector<float> inL, inR;
     std::vector<std::pair<int, double>> pendingParams;
-    std::vector<std::pair<int, double>> outputs;
+    std::vector<std::pair<int, double>> outputValues;
     bool hasSideBus = false;
     bool halfstar = false;      // made with the Plugin Kit
     std::unique_ptr<PluginEditorWindow> editor;
@@ -341,7 +341,7 @@ public:
     int wheelParam = -1, modulationParam = -1;
     int controllerParameter(int c) const override { return c == kPitchBend ? wheelParam : c == kCtrlModWheel ? modulationParam : -1; }
     double outputValue(int id) const override {
-        for (auto& o : outputs) if (o.first == id) return o.second;
+        for (auto& o : outputValues) if (o.first == id) return o.second;
         return 0.0;
     }
     void process(float* L, float* R, int n, const std::vector<NoteEvent>& evs, const TransportInfo& t,
@@ -420,6 +420,13 @@ public:
                 float* oR = out.numChannels > 1 ? out.channelBuffers32[1] : oL;
                 std::copy(oL, oL + m, L + done);
                 std::copy(oR, oR + m, R + done);
+                for (const Listener& to : m_listeners) {
+                    if (to.pair < 1 || to.pair >= data.numOutputs || data.outputs[to.pair].numChannels < 1 || !std::binary_search(usedOutputs.begin(), usedOutputs.end(), to.pair)) continue;
+                    const auto& other = data.outputs[to.pair];
+                    const float* l = other.channelBuffers32[0];
+                    const float* r = other.numChannels > 1 ? other.channelBuffers32[1] : l;
+                    for (int i = 0; i < m; ++i) { to.left[done + i] += l[i]; to.right[done + i] += r[i]; }
+                }
             }
             for (int32 i = 0; i < outChanges.getParameterCount(); ++i) {
                 IParamValueQueue* q = outChanges.getParameterData(i);
@@ -430,14 +437,37 @@ public:
                 q->getPoint(pts - 1, off, v);
                 const int id = int(q->getParameterId());
                 bool found = false;
-                for (auto& o : outputs) if (o.first == id) { o.second = v; found = true; }
-                if (!found) outputs.push_back({ id, v });
+                for (auto& o : outputValues) if (o.first == id) { o.second = v; found = true; }
+                if (!found) outputValues.push_back({ id, v });
             }
             inChanges.clearQueue();
             events.clear();
             done += m;
         }
     }
+
+    QStringList outputs() override {
+        QStringList out;
+        if (!component || !m_instrument) return out;
+        for (int32 i = 1, n = component->getBusCount(kAudio, kOutput); i < n; ++i) {
+            BusInfo info {};
+            const QString name = component->getBusInfo(kAudio, kOutput, i, info) == kResultOk ? QString::fromStdString(VST3::StringConvert::convert(info.name)).trimmed() : QString();
+            out << (name.isEmpty() ? QStringLiteral("Output %1").arg(i + 1) : name);
+        }
+        return out;
+    }
+    // A plugin only fills the outputs it was told about, and only hears of them while it is stopped
+    void useOutputs(const std::vector<int>& pairs) override {
+        if (!component || !processor || pairs == usedOutputs) return;
+        processor->setProcessing(false);
+        component->setActive(false);
+        for (const int p : usedOutputs) if (!std::binary_search(pairs.begin(), pairs.end(), p)) component->activateBus(kAudio, kOutput, p, false);
+        for (const int p : pairs) if (p < component->getBusCount(kAudio, kOutput)) component->activateBus(kAudio, kOutput, p, true);
+        usedOutputs = pairs;
+        component->setActive(true);
+        processor->setProcessing(true);
+    }
+    std::vector<int> usedOutputs;
 
     int latency() const override { return processor ? int(std::min<uint32>(processor->getLatencySamples(), 1u << 20)) : 0; }
 
@@ -595,7 +625,7 @@ static std::unique_ptr<PluginInstance> loadVst3(const QString& path, float sampl
         if (midi->getMidiControllerAssignment(0, 0, kPitchBend, id) == kResultTrue) inst->wheelParam = int(id);
         if (midi->getMidiControllerAssignment(0, 0, kCtrlModWheel, id) == kResultTrue) inst->modulationParam = int(id);
     }
-    inst->outputs.reserve(16);
+    inst->outputValues.reserve(16);
     inst->inL.assign(size_t(setup.maxSamplesPerBlock), 0.f);
     inst->inR.assign(size_t(setup.maxSamplesPerBlock), 0.f);
     inst->data.prepare(*inst->component, setup.maxSamplesPerBlock, kSample32);

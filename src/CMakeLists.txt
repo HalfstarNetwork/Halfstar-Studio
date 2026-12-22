@@ -44,6 +44,7 @@ set(HALFSTAR_SOURCES
     core/Gestures.cpp
     core/Groups.cpp
     core/Layers.cpp
+    core/PluginOutputs.cpp
     core/Mixes.cpp
     core/TrackFiles.cpp
     ui/ParamMenu.cpp
@@ -240,6 +241,29 @@ endif()
 if(TARGET vst3host)
     target_link_libraries(HalfstarStudio PRIVATE vst3host)
     target_compile_definitions(HalfstarStudio PRIVATE HALFSTAR_HAS_VST3)
+    # An instrument with two outputs, for --selftest-vst2 too. Not shipped
+    set(_main ${VST3_SDK_ROOT}/public.sdk/source/main)
+    if(WIN32)
+        set(_entry ${_main}/dllmain.cpp)
+        set(_place "")
+    elseif(APPLE)
+        set(_entry ${_main}/macmain.cpp)
+        set(_place "/HsTestVst3.vst3/Contents/MacOS")
+    else()
+        set(_entry ${_main}/linuxmain.cpp)
+        set(_place "/HsTestVst3.vst3/Contents/${CMAKE_SYSTEM_PROCESSOR}-linux")
+    endif()
+    add_library(HsTestVst3 MODULE tests/plugin/TestVst3.cpp ${_entry} ${_main}/moduleinit.cpp)
+    target_link_libraries(HsTestVst3 PRIVATE halfstar_vst3_kit)
+    set_target_properties(HsTestVst3 PROPERTIES PREFIX "" AUTOMOC OFF FOLDER "Tests"
+        CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests${_place}$<0:>")
+    if(WIN32)
+        set_target_properties(HsTestVst3 PROPERTIES SUFFIX ".vst3")
+        target_compile_definitions(HsTestVst3 PRIVATE NOMINMAX)
+    endif()
+    add_dependencies(HalfstarStudio HsTestVst3)
 endif()
 
 if(WIN32)
