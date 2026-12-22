@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "star",
+    "Icon": "grains",
     "Color": "#b06fd8",
     "Bundle": "Halfstar Granular.vst3",
     "DefaultPreset": "Frozen cloud",

@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "tune",
+    "Icon": "fork",
     "Bundle": "Halfstar Resonator.vst3",
     "MenuGroup": "Space",
     "Provides": [

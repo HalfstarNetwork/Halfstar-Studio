@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "eq",
+    "Icon": "dyn-eq",
     "Bundle": "Halfstar Dynamic EQ.vst3",
     "MenuGroup": "Tone",
     "Graph": {

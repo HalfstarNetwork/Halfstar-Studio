@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- Analog style: icons drawn as objects of a studio (a wooden metronome, a pencil, a reel of tape, lamps behind coloured glass…) and buttons in relief. Styles of your own choose them with `icons: "analog"`
+- Analog style: buttons in relief, signs engraved in metal, and lamps, knobs, reels and jacks for what is a machine. Styles of your own choose them with `icons: "analog"`
 - A song with a plugin that freezes or crashes the application can always be opened again: that plugin is left closed the next time, its settings are kept, and you choose when to try it again
 - Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip
 - *Sound › The song follows it*, on an audio clip: the bars, the metronome and the tempo of the song go with someone who plays without a metronome, or with an old record. What was recorded together stays together, and the bars are moved by a beat, or counted twice as fast or slow, in one click
@@ -172,6 +172,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Instruments and effects have new icons in every style: thin lines in the colour of their family, without a square behind, and one of its own for each plugin
 - What plugins add to the Arrangement and the Piano roll is in one *Tools* menu, with names instead of a row of icons that could leave the window
 - The lane under the Piano roll says the value under the mouse, and a right click puts it back
 - Welcome screen: every project and template shows a picture of its song, with its tracks, clips and notes; start from a template in one click, the ones you use come first; pin projects at the top, cards or list, search with Enter to open

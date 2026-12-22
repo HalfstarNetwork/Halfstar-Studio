@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "limit",
+    "Icon": "ride",
     "Bundle": "Halfstar Rider.vst3",
     "MenuGroup": "Dynamics",
     "Provides": [

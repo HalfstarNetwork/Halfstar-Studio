@@ -56,13 +56,7 @@ ColumnLayout {
                         anchors.centerIn: parent
                         spacing: 6
                         HCheckBox { anchors.verticalCenter: parent.verticalCenter; checked: modelData.enabled; tip: "On / off\nOff: the notes go through as they are"; onToggled: fx.setEnabled(modelData.uid, checked) }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 18; height: 18; radius: 4
-                            color: modelData.color
-                            opacity: modelData.enabled && modelData.known ? 1 : 0.4
-                            Icon { anchors.centerIn: parent; name: modelData.icon; size: 12; color: "#ffffff" }
-                        }
+                        PluginIcon { anchors.verticalCenter: parent.verticalCenter; size: 16; name: modelData.icon; tint: modelData.color; opacity: modelData.enabled && modelData.known ? 1 : 0.4 }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.name

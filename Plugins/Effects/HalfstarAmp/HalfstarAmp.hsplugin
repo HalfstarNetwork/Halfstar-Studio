@@ -10,7 +10,7 @@
     "License": "Apache-2.0",
     "EnabledByDefault": true,
     "Type": "VST3",
-    "Icon": "drive",
+    "Icon": "amp",
     "Bundle": "Halfstar Amp.vst3",
     "MenuGroup": "Drive and character",
     "Provides": [

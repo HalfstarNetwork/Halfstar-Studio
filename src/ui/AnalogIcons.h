@@ -1,6 +1,6 @@
 #pragma once
-// The icons of the Analog style: small objects of a studio, with their materials and a light from
-// above. Those that have no object of their own (arrows, window buttons...) are engraved
+// The icons of the Analog style: what is a machine looks like one (lamps, knobs, a reel, a jack...),
+// with few colours; every other sign is engraved in metal
 #include "Icons.h"
 
 #include <QPainter>
