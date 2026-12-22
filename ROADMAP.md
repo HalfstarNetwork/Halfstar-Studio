@@ -674,6 +674,12 @@ the clip stay as they were written.
 
 - [x] My ideas (a plugin): the loop section kept with its tracks, and brought into any other song, in its key and at its tempo
 
+## Chapter 11 — A voice that is an instrument
+
+- [x] Vocal chops (a plugin): the syllables of a voice that hold a note, one of them tuned on a sampler, and a melody it sings over the chords of the song
+- [x] Backing vocals (a plugin): the singer again, a third higher, a sixth lower, an octave away or as a double, with the chords of the song
+- [ ] Both tried with many real voices
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean
