@@ -51,6 +51,7 @@ Rectangle {
             onMoved: (v) => footer.canvas.zoomX = v
         }
         Zoom {
+            visible: footer.canvas && footer.canvas.zoomY >= 0
             iconName: "zoom-y"; tip: "Zoom in height  (Alt+wheel)"
             value: footer.canvas ? footer.canvas.zoomY : 0
             onMoved: (v) => footer.canvas.zoomY = v
