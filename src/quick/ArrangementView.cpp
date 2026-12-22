@@ -1,6 +1,7 @@
 #include "ArrangementView.h"
 #include "core/Warp.h"
 #include "ArrangementStyle.h"
+#include "ClipController.h"
 #include "audio/SampleAnalysis.h"
 #include "core/App.h"
 #include "core/NoteEffects.h"
@@ -1462,6 +1463,11 @@ void ArrangementView::canvasContextMenu(const QPoint& cpos, const QPoint& gpos) 
     if (type != ClipType::Automation) m.addAction(QStringLiteral("Bounce to an audio track"), this, [id] { bounceClip(id); });
     m.addAction(QStringLiteral("Mute / unmute\tShift+M"), this, [this] { toggleMute(); });
     m.addAction(QStringLiteral("Split at the playhead\tShift+S"), this, [this] { splitAtPlayhead(); });
+    if (type != ClipType::Automation) m.addAction(QStringLiteral("Join the selected clips\tShift+J"), this, [] { ClipController::join(); })->setEnabled(App::get().selectedClips().size() > 1);
+    if (type == ClipType::Audio) {
+        m.addAction(QStringLiteral("Crossfade the selected clips\tShift+X"), this, [] { ClipController::crossfade(); })->setEnabled(App::get().selectedClips().size() > 1);
+        m.addAction(QStringLiteral("Remove the silences"), this, [] { ClipController::removeSilences(); });
+    }
     m.addSeparator();
     m.addAction(QStringLiteral("Cut\tCtrl+X"), this, [this] { copySelected(true); });
     m.addAction(QStringLiteral("Copy\tCtrl+C"), this, [this] { copySelected(false); });
@@ -1535,9 +1541,14 @@ void ArrangementView::keyPressEvent(QKeyEvent* e) {
         // the number row, also where digits need Shift (AZERTY)
         static const std::pair<int, int> tools[] = { { Qt::Key_1, Qt::Key_Ampersand }, { Qt::Key_2, Qt::Key_Eacute }, { Qt::Key_3, Qt::Key_QuoteDbl }, { Qt::Key_4, Qt::Key_Apostrophe } };
         for (int i = 0; i < 4; ++i) if (e->key() == tools[i].first || e->key() == tools[i].second) { setTool(i); return; }
-    } else if ((e->modifiers() & Qt::ShiftModifier) && (e->key() == Qt::Key_M || e->key() == Qt::Key_S)) {
+    } else if ((e->modifiers() & Qt::ShiftModifier) && (e->key() == Qt::Key_M || e->key() == Qt::Key_S || e->key() == Qt::Key_J || e->key() == Qt::Key_X)) {
         // letters alone play notes
-        if (e->key() == Qt::Key_M) toggleMute(); else splitAtPlayhead();
+        switch (e->key()) {
+        case Qt::Key_M: toggleMute(); break;
+        case Qt::Key_S: splitAtPlayhead(); break;
+        case Qt::Key_J: ClipController::join(); break;
+        default: ClipController::crossfade(); break;
+        }
         return;
     } else {
         switch (e->key()) {
