@@ -28,6 +28,7 @@ SoundIndex::SoundIndex() {
     m_tell.setInterval(500);
     connect(&m_tell, &QTimer::timeout, this, &SoundIndex::changed);
     if (qApp) connect(qApp, &QCoreApplication::aboutToQuit, this, &SoundIndex::stop);
+    qAddPostRoutine([] { get().stop(); });      // and without an event loop: the thread must not outlive what it uses
 }
 
 SoundIndex::~SoundIndex() { stop(); }

@@ -96,8 +96,8 @@ Rectangle {
                     width: parent.width
                     spacing: 4
                     Repeater {
-                        model: ["Velocity", "Pitch", "Roll", "Chance"]
-                        FilterChip { text: modelData; tip: ["Velocity\nHow loud each step is", "Pitch\nThe note of each step", "Roll\nRepeats a step quickly: hi-hat rolls and triplets", "Chance\nHow often each step plays, drawn at each repeat: a loop that never sounds quite the same"][index]; checked: graph.mode === index; onClicked: graph.mode = index }
+                        model: ["Velocity", "Pitch", "Roll", "Chance", "Timing"]
+                        FilterChip { text: modelData; tip: ["Velocity\nHow loud each step is", "Pitch\nThe note of each step", "Roll\nRepeats a step quickly: hi-hat rolls and triplets", "Chance\nHow often each step plays, drawn at each repeat: a loop that never sounds quite the same", "Timing\nA step a little early (up) or late (down): snares that drag, hi-hats that push"][index]; checked: graph.mode === index; onClicked: graph.mode = index }
                     }
                 }
                 Row {
