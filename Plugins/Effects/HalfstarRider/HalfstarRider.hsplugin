@@ -1,0 +1,19 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarRider",
+    "FriendlyName": "Halfstar Rider",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "A hand on the fader of a voice: up for the words that are lost, down for those that jump out. It can keep the voice above another track.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "limit",
+    "Bundle": "Halfstar Rider.vst3",
+    "MenuGroup": "Dynamics",
+    "Provides": [
+        "effect:Rider"
+    ]
+}

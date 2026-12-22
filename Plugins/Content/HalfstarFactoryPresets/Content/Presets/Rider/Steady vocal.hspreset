@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Rider",
+    "name": "Steady vocal",
+    "values": {
+        "Level": -20,
+        "Silence": -45,
+        "Most up": 6,
+        "Most down": 6,
+        "Speed": 250,
+        "Above it": 3,
+        "Output": 0
+    }
+}
