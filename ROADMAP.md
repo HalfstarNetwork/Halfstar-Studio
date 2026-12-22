@@ -267,3 +267,25 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Live tab (a plugin): the clips of the song in a grid, launched by hand in time; whole scenes; sounds and notes repeat
 - [x] What was played is kept in the Arrangement
 - [x] Launch clips and scenes from a MIDI pad controller
+
+# Words and songwriting — the `feat/lyrics` branch
+
+## Chapter 1 — The words of the song
+
+- [x] Lyrics are a part of the project: history, sessions, bars inserted, removed and duplicated
+- [x] Lyrics tab (a plugin): one text, with headings such as [Chorus]
+- [x] Syllables and rhymes of each line, by sound, in English and in French
+- [x] Lines timed with one key while the song plays, or placed on the sections of the Arrangement
+- [x] Prompter to sing them; text, LRC and SRT files
+- [x] `--selftest-lyrics`, run by CI
+
+## Chapter 2 — Finding words
+
+- [ ] Rhyme finder: words that rhyme with the one under the cursor, the most common first, by number of syllables
+- [ ] Words that nearly rhyme
+
+## Chapter 3 — Words and melody
+
+- [ ] The lines of the song above the bars of the Arrangement
+- [ ] Lyrics inside MP3 files
+- [ ] Words under the notes in the Score (planned by `feat/mixing-tools`, chapter 8; `Project::lyrics` is there for it)
