@@ -213,7 +213,7 @@ int runEngineSelfTest() {
     // A row of 12 steps against the bar: heard every 12 steps, and back together after 3 bars
     {
         Project& p = b.fresh();
-        const QString hit = b.sound(QStringLiteral("hit.wav"), 2000, [](int i) { return i < 200 ? 0.8f : 0.f; });
+        const QString hit = b.sound(QStringLiteral("row.wav"), 2000, [](int i) { return i < 200 ? 0.8f : 0.f; });
         const int row = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Row")).id;
         const int other = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Other")).id;
         for (const int t : { row, other }) { p.track(t)->params = defaultValues(instrumentParams(InstrumentType::Sampler)); p.track(t)->volume = Bench::unity(); }
