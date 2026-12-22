@@ -148,6 +148,21 @@ std::vector<Note> notesAround(const Project& p, const Clip& clip, bool melodicOn
     return out;
 }
 
+std::vector<noteedits::ChordSpan> songChords(const Project& p) {
+    const int bar = p.meter.barTicks(), bars = std::max(1, p.songLengthTicks() / bar);
+    std::vector<Note> all, best;
+    int most = 0;
+    for (const Track& t : p.tracks) {
+        if (!t.isInstrument() || t.muted || !drumRole(t).isEmpty() || pads::is(t)) continue;
+        auto notes = songNotes(p, t.id);
+        int covered = 0;
+        for (const auto& c : noteedits::harmony(notes, bars, bar)) covered += c.end - c.start;
+        all.insert(all.end(), notes.begin(), notes.end());
+        if (covered > most) { most = covered; best = std::move(notes); }
+    }
+    return noteedits::harmony(most >= bar ? best : all, bars, bar);
+}
+
 std::vector<Note> songNotes(const Project& p, int track) {
     std::vector<Note> out;
     for (const Clip& c : p.clips) {

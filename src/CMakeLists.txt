@@ -29,6 +29,7 @@ set(HALFSTAR_SOURCES
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
     tests/LyricsSelfTest.cpp
+    tests/ChordsSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
@@ -58,6 +59,7 @@ set(HALFSTAR_SOURCES
     core/Tempo.cpp
     core/Warp.cpp
     core/Takes.cpp
+    core/SongTags.cpp
     audio/Sample.cpp
     audio/SampleAnalysis.cpp
     audio/SampleEdit.cpp

@@ -134,6 +134,71 @@ int Speech::syllables(const QString& line, Language l) const {
     return n;
 }
 
+QStringList Speech::split(const QString& word, Language l) const {
+    const QString w = word.toLower();
+    const int wanted = syllables(word, l);
+    if (wanted < 2) return { word };
+    // Where the vowels are, one group for each syllable
+    static const QString vowels = QStringLiteral("aeiouyàâäéèêëîïôöùûüœæáíóúãõìò");
+    const auto isVowel = [&](int i) { return i >= 0 && i < w.size() && vowels.contains(w[i]); };
+    std::vector<std::pair<int, int>> groups;        // first letter, letter after the last
+    for (int i = 0; i < w.size(); ++i) {
+        if (!isVowel(i)) continue;
+        if (i > 0 && w[i] == QLatin1Char('u') && w[i - 1] == QLatin1Char('q')) continue;        // "quiet"
+        if (w[i] == QLatin1Char('y') && isVowel(i + 1) && !isVowel(i - 1)) continue;            // "you", "beyond"
+        int to = i + 1;
+        while (isVowel(to) && !(l == Language::French && w[to] == QLatin1Char('y') && isVowel(to + 1))) ++to;     // "vo-yage"
+        groups.push_back({ i, to });
+        i = to - 1;
+    }
+    // An e that is written and not said: at the end, in "loved" and in "lonely", then anywhere
+    const auto silent = [&](size_t g, int pass) {
+        const auto [a, b] = groups[g];
+        if (b - a != 1 || w[a] != QLatin1Char('e')) return false;
+        const QString rest = w.mid(b);
+        if (pass == 0) return rest.isEmpty() || rest == QLatin1String("s") || rest == QLatin1String("d") || rest == QLatin1String("nt");
+        if (pass == 1) return g > 0 && (rest.startsWith(QLatin1String("ly")) || rest.startsWith(QLatin1String("less")) || rest.startsWith(QLatin1String("ness")) || rest.startsWith(QLatin1String("ful")) || rest.startsWith(QLatin1String("ment")));
+        return g > 0;
+    };
+    for (int pass = 0; pass < 3; ++pass)
+        for (size_t g = groups.size(); g-- > 0 && int(groups.size()) > wanted;) if (silent(g, pass)) groups.erase(groups.begin() + long(g));
+    while (int(groups.size()) > wanted) groups.pop_back();
+    // Two vowels that are said apart: "be-ing", "ou-bli-er". Those that usually make one sound come last
+    static const QSet<QString> oneSound { "ou", "au", "eau", "ai", "ei", "eu", "oi", "oeu", "ea", "ee", "oo", "ie" };
+    for (const bool any : { false, true }) for (size_t g = 0; g < groups.size() && int(groups.size()) < wanted; ++g) {
+        const auto [a, b] = groups[g];
+        if (b - a < 2 || (!any && oneSound.contains(w.mid(a, b - a)) && !(l == Language::French && w[a] == QLatin1Char('i')))) continue;
+        int cut = a + 1;
+        for (int i = a + 1; i < b - 1; ++i) if (w[i] == QLatin1Char('y')) cut = i + 1;     // "play-ing"
+        groups[g].second = cut;
+        groups.insert(groups.begin() + long(g) + 1, { cut, b });
+    }
+    // Between two vowels, one consonant goes with the second; of several, those that begin a syllable together
+    static const QSet<QString> together { "bl", "br", "ch", "cl", "cr", "dr", "fl", "fr", "gl", "gn", "gr", "gu", "ph", "pl", "pr", "qu", "sh", "th", "tr", "vr", "wh" };
+    QStringList out;
+    int from = 0;
+    for (size_t g = 0; g + 1 < groups.size(); ++g) {
+        const int a = groups[g].second, b = groups[g + 1].first;
+        int cut = b;
+        if (b > a) cut = b - 1;
+        if (b - a >= 2 && together.contains(w.mid(b - 2, 2)) && !(l == Language::English && w.mid(b - 2, 2) == QLatin1String("gn"))) cut = b - 2;
+        const QString between = w.mid(a, b - a);
+        if (const qsizetype quote = between.indexOf(QLatin1Char('\'')); quote > 0) cut = a + int(quote) - 1;     // "au-jour-d'hui"
+        if (l == Language::English && g + 2 == groups.size()) {
+            const QString end = w.mid(b);
+            if (end == QLatin1String("e") && between.size() >= 2 && between.back() == QLatin1Char('l')) cut = b - 2;        // "lit-tle"
+            else if (end == QLatin1String("ing") && between.endsWith(QLatin1String("th")) && between.size() > 2) cut = b - 2;     // "some-thing"
+            else if (end == QLatin1String("ing") && !(between.size() == 2 && between[0] == between[1] && !QStringLiteral("ls").contains(between[0]))) cut = b;     // "hold-ing", but "run-ning"
+        }
+        if (from + 1 >= w.size()) break;
+        cut = std::clamp(cut, from + 1, int(w.size()) - 1);
+        out << word.mid(from, cut - from);
+        from = cut;
+    }
+    out << word.mid(from);
+    return out;
+}
+
 QString Speech::ending(const QString& line, Language l) const {
     const QStringList words = wordsOf(line);
     if (words.isEmpty()) return {};
