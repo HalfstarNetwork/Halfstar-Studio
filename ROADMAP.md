@@ -255,6 +255,13 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] Check the mix: clipping, low notes that are not in the middle, a voice under the music, rumble, tracks nobody hears; in plain words, each with its repair
 
+## Chapter 21 — Seen as well as heard (taken by `feat/mixing-tools`)
+
+- [ ] What an effect does, measured on the effect itself and drawn above its knobs, for any plugin that asks for it
+- [ ] The wave before and after: saturation, clipper, crusher, tape, console, amplifier
+- [ ] Echoes and tails over the beats, left and right: delays, reverbs, doubler
+- [ ] The volume over the beats: pump, gate, tremolo
+
 ## Later
 
 
