@@ -51,6 +51,7 @@ set(HALFSTAR_SOURCES
     quick/PluginSettings.cpp
     tests/ModulationSelfTest.cpp
     core/ClipEditing.cpp
+    core/AudioCuts.cpp
     core/Section.cpp
     core/SongPicture.cpp
     core/Pads.cpp
