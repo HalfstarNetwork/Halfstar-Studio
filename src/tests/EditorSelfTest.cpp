@@ -304,6 +304,14 @@ int runEditorSelfTest() {
         Project saved;
         saved.fromJson(p.toJson());
         check(saved.toJson() == p.toJson() && saved.track(drums)->group, "groups are saved");
+        {
+            auto g = p.lock();
+            const int bus = p.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Room")).id;
+            p.track(drums)->sends.push_back({ bus, 0.3f });
+            groups::join(p, bus, drums);
+            check(p.leadsTo(drums, bus) && !p.leadsTo(bus, drums) && !groups::groupOf(p, bus), "a bus that hears a group does not go into it: the sound would go round in circles");
+            p.removeTrack(bus);
+        }
         { auto g = p.lock(); groups::dissolve(p, drums); }
         check(!p.track(drums) && p.track(inner)->output == MASTER_ID && p.tracks.size() == 6, "ungrouping keeps the tracks");
     }
