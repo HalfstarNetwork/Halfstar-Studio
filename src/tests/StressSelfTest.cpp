@@ -120,6 +120,11 @@ static QString soundsDifferent(const QString& dir, std::mt19937& rng) {
             t.frozenKey.clear();
             if (t.kind != TrackKind::Bus) some.push_back(t.id);
         }
+        // A track that drives a sidechain is left out: when its plugins need time, what it ducks is late,
+        // and no longer once it is frozen (see ROADMAP.md)
+        for (const Track& t : p.tracks) for (const auto& e : t.effects)
+            if (const int i = sidechainParam(e.type); i >= 0 && size_t(i) < e.params.size())
+                if (const int n = int(e.params[size_t(i)]); n > 0 && n <= int(p.tracks.size())) std::erase(some, p.tracks[size_t(n - 1)].id);
         p.loopStart = 0;            // a recording has the tails of what came before
         ++p.structureVersion;
     }
