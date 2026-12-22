@@ -167,15 +167,19 @@ protected:
     void mouseReleaseEvent(QMouseEvent*) override;
     void hoverEnterEvent(QHoverEvent*) override;
 private:
-    void edit(QPointF p);
+    static constexpr int MODES = 4;         // 0 velocity, 1 chance, 2 pan, 3 fine
+    static QString modeName(int mode);
+    bool centred() const { return m_mode >= 2; }    // the middle changes nothing
+    void edit(QPointF p, bool reset = false);
     QRectF modeRect(int i) const;
     void line(QPointF from, QPointF to);
-    float valueAt(double y) const;
+    float valueAt(double y) const;          // -1..1 in the modes that have a middle
     void set(Note& n, float v) const;
+    void say(const Note& n) const;
     std::vector<Note> m_before;     // while a line is drawn (Shift)
     QPointF m_from, m_to;
     bool m_line = false;
-    int m_mode = 0;         // 0 velocity, 1 chance
+    int m_mode = 0;
     PianoRollView* m_roll = nullptr;
     bool m_changed = false;
 };

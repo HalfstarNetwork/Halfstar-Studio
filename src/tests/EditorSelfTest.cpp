@@ -262,6 +262,17 @@ int runEditorSelfTest() {
         lane.setRoll(&roll);
         drag(lane, QPointF(roll.xOf(0) - roll.scrollX, 68 * 0.9), QPointF(roll.xOf(192) - roll.scrollX, 0), Qt::ShiftModifier);
         check(std::abs(notes()[0].velocity - 0.1f) < 0.03f && std::abs(notes()[1].velocity - 0.55f) < 0.03f && notes()[2].velocity > 0.97f, "Shift+drag in the velocity lane draws a crescendo");
+        // The third and the fourth thing it shows: pan and tuning, with a middle
+        const auto spot = [&](int i, double y) { return QPointF(roll.xOf(i * 96) - roll.scrollX + 2, y); };
+        click(lane, QPointF(30, 47));
+        drag(lane, spot(0, 38), spot(0, 0));
+        drag(lane, spot(1, 38), spot(1, 57));
+        click(lane, QPointF(30, 65));
+        drag(lane, spot(2, 38), spot(2, 19));
+        check(notes()[0].pan == 1.f && std::abs(notes()[1].pan + 0.5f) < 0.03f && std::abs(notes()[2].fine - 50) < 2 && notes()[2].pan == 0.f, "each note gets its pan and its tuning in the lane");
+        send(lane, QEvent::MouseButtonPress, spot(2, 5), Qt::RightButton, Qt::NoModifier);
+        send(lane, QEvent::MouseButtonRelease, spot(2, 5), Qt::RightButton, Qt::NoModifier);
+        check(notes()[2].fine == 0.f, "a right click puts it back in tune");
     }
     // Live: a grid of clips to launch
     {

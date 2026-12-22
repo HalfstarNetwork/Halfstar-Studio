@@ -30,9 +30,10 @@ void DrumPadsInstrument::noteOn(const NoteEvent& e, const Track&) {
     v.sound = m_sounds[size_t(pad)];
     const double frames = v.sound->frames(), start = std::min(double(p[PadP::Start]) * frames, frames - 2);
     const bool back = p[PadP::Reverse] >= 0.5f;
-    v.step = (back ? -1 : 1) * std::pow(2.0, p[PadP::Pitch] / 12.0) * v.sound->sampleRate / m_sr;
+    v.step = (back ? -1 : 1) * std::pow(2.0, (p[PadP::Pitch] + e.tune) / 12.0) * v.sound->sampleRate / m_sr;
     v.pos = back ? frames - 1 - start : start;
     v.velocity = e.velocity;
+    dsp::panGains(e.pan, v.left, v.right);
     v.env = v.fade = 1;
     // At the end of its travel the knob lets the sound ring whole
     v.fall = p[PadP::Decay] >= 9.9f ? 1.f : std::exp(-4.6f / (p[PadP::Decay] * m_sr));
@@ -49,6 +50,8 @@ void DrumPadsInstrument::render(float* L, float* R, int n) {
         const int last = s.frames() - 1;
         float gl, gr;
         dsp::panGains(p[PadP::Pan], gl, gr);
+        gl *= v.left;
+        gr *= v.right;
         const float level = dsp::faderGain(p[PadP::Level]) * v.velocity;
         const bool filtered = p[PadP::Cutoff] < 19900.f;
         if (filtered) for (auto& f : v.filter) f.set(m_sr, p[PadP::Cutoff], 0.f);
