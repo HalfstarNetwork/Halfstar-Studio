@@ -51,6 +51,7 @@ void foldGroup(int trackId, bool folded);
 int addLayer(int trackId, InstrumentType type);
 void setNotesFrom(int trackId, int from);
 void showLayerMenu(int trackId, const QPoint& globalPos);
+void showMachineMenu(int trackId, const QPoint& globalPos);     // the synth outside the computer that plays its notes
 void moveTrack(int trackId, int beforeId);   // 0 = at the end
 // Tracks kept for other songs (core/TrackFiles.h)
 void saveTrack(int trackId);
