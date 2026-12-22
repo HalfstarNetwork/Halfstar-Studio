@@ -221,6 +221,8 @@ and find them at run time with `kit::resourceDir()` (see `HalfstarAcoustic`).
 
 **Convolution**: `dsp::Convolver` and `dsp::Impulse` (`halfstar/kit/Convolver.h`) apply an impulse response of any length without latency, and go from one to another without a click. `HalfstarRooms` computes its own in a thread, and gives them to the audio thread without ever making it wait.
 
+**The spectrum**: `dsp::Spectral` (`halfstar/kit/Spectral.h`) cuts the sound in frames and gives the power of each frequency; your function answers with a gain for each. Return its `latency()` as the one of the plugin. See `HalfstarDenoise` and `HalfstarSmooth`.
+
 **A sound chosen by the user**: add a `File` to the descriptor, and the editor of the effect has a button for it (a sound can also be dropped on it). The decoded sound comes to `Processor::setSound()`, never on the audio thread. `Param` and `Choice` are the setting to change when a file is chosen. The file is saved with the project, sent to the others in a session, and looked for when it is missing. See `HalfstarRooms` and `HalfstarAmp`.
 
 ```json

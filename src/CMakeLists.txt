@@ -13,6 +13,7 @@ set(HALFSTAR_SOURCES
     core/PluginOptions.cpp
     net/SecretStore.cpp
     net/OAuthAccount.cpp
+    net/HalfstarAccount.cpp
     net/Archive.cpp
     net/Registry.cpp
     core/NativePlugins.cpp
@@ -25,6 +26,7 @@ set(HALFSTAR_SOURCES
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
+    tests/LyricsSelfTest.cpp
     tests/SessionSelfTest.cpp
     core/Extensions.cpp
     core/Arranging.cpp
@@ -48,6 +50,7 @@ set(HALFSTAR_SOURCES
     core/Freeze.cpp
     core/Live.cpp
     core/NoteEdits.cpp
+    core/SoundIndex.cpp
     core/StepTools.cpp
     core/Tempo.cpp
     core/Warp.cpp
@@ -63,6 +66,8 @@ set(HALFSTAR_SOURCES
     audio/SfzFile.cpp
     audio/AudioEngine.cpp
     audio/AudioEngineLive.cpp
+    audio/LiveInput.cpp
+    audio/Voice.cpp
     audio/Loudness.cpp
     audio/Routing.cpp
     vst/PluginHost.cpp
@@ -95,6 +100,7 @@ set(HALFSTAR_SOURCES
     quick/ArrangementStyle.cpp
     quick/ArrangementView.cpp
     quick/ArrangementExtras.cpp
+    quick/ArrangementLyrics.cpp
     quick/ClipController.cpp
     quick/NotesController.cpp
     quick/PianoRollView.cpp

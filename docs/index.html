@@ -92,7 +92,7 @@
     <section class="block" id="install">
       <h2 class="sec"><span class="num">01</span> Install and update</h2>
       <div class="doc">
-        <p>Halfstar Studio runs on <b>Windows 10 and 11</b> (64-bit). It is free, without account or subscription.</p>
+        <p>Halfstar Studio runs on <b>Windows 10 and 11</b> (64-bit). It is free, without subscription, and works without an account.</p>
         <ol class="steps">
           <li><span>Download <b>HalfstarStudioSetup.exe</b> from the <a href="https://github.com/HalfstarNetwork/Halfstar-Studio/releases/latest">latest release</a>.</span></li>
           <li><span>Run it. Halfstar Studio is installed for your Windows account — no administrator rights needed — with a Start menu shortcut.</span></li>
@@ -274,6 +274,26 @@
         <dt>Show</dt><dd>The gear shows the names of the chords and the sections of the song, and writes the <b>name of each note</b> in its head: C D E, or Do Ré Mi.</dd>
         <dt>Print and exchange</dt><dd>PDF on A4 sheets, and MusicXML to and from MuseScore, Sibelius, Finale or Dorico.</dd>
       </dl>
+
+      <h3 id="lyrics">Lyrics</h3>
+      <div class="doc">
+        <p>The <b>Lyrics</b> tab (<i>Window › Lyrics</i>) keeps the words of the song with its music. Write one line at a time; a line such as <code>[Chorus]</code> names a part. On the right, each line has its number of <b>syllables</b> and, when it rhymes with others in the verse, a <b>letter</b>. English and French are read by sound: <i>night</i> rhymes with <i>tight</i>, <i>toujours</i> with <i>amour</i>.</p>
+      </div>
+      <figure class="shot">
+        <img class="on-light" src="images/lyrics-light.webp" alt="The Lyrics tab with a verse and a chorus, their syllables and their rhymes" loading="lazy">
+        <img class="on-dark" src="images/lyrics-dark.webp" alt="The Lyrics tab with a verse and a chorus, their syllables and their rhymes" loading="lazy">
+        <figcaption>Syllables and rhymes appear while you write.</figcaption>
+      </figure>
+      <dl class="meta">
+        <dt>Rhymes</dt><dd>While you write a line, the words that rhyme with the one before are on the right, the most common first, then those that <i>nearly</i> rhyme. Click one to write it. Put the cursor on another word, or type it above the list, to see its own.</dd>
+        <dt>Time the lines</dt><dd>The song plays: press <kbd>Enter</kbd> when each line begins, <kbd>Backspace</kbd> to do one again. The times are then written on the left: click one to go there, turn the wheel on it to move the line.</dd>
+        <dt>Place on the sections</dt><dd>When the Arrangement has named sections, shares their bars between the lines under the same heading.</dd>
+        <dt>Sing</dt><dd>The words in large letters, that follow the song while you record, with the last beats before you come in.</dd>
+        <dt>Files</dt><dd>Text, LRC for players and karaoke, SRT for the subtitles of a video.</dd>
+      </dl>
+      <div class="doc"><p>Lines that have a time are also shown under the bars of the <b>Arrangement</b>: click one to play from there, drag it to move it.</p>
+        <p>The words follow the song: they move with the bars you insert or remove, and a chorus that is duplicated brings its own.</p></div>
+
     </section>
 
     <!-- ===================================================================== -->
@@ -301,9 +321,17 @@
         <p>A copy made with <kbd>Ctrl</kbd>+<kbd>D</kbd>, or by dragging a clip while holding <kbd>Ctrl</kbd> or <kbd>Alt</kbd>, is <b>linked</b> to the original: they share the same notes. The clip title shows <code>⟳3</code> when three clips are linked. Edit the chorus once and every chorus changes.</p>
         <p>To change one copy only, right-click it and choose <b>Make unique</b>, or duplicate it with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> to get an independent copy straight away.</p>
       </div>
+      <h3>Hear yourself</h3>
+      <div class="doc">
+        <p>As soon as <b>Record</b> is pressed, a bar shows how loud the microphone is: sing your loudest part and turn the microphone down until it stays out of the red. The <b>headphones</b> next to it let you hear yourself through the effects of the track, a reverb for example; only the clean voice is recorded. Wear headphones: with speakers the sound would go round, and Halfstar cuts it. If you hear yourself late, choose a smaller buffer in <i>Settings › Audio</i>.</p>
+      </div>
       <h3>A recording that is not quite in time</h3>
       <div class="doc">
         <p>Select an audio clip and choose <b>Sound › Tighten the timing</b>: every hit, note or syllable goes to the nearest sixteenth, eighth or beat; <b>halfway</b> keeps the feel of the player. To correct one by hand, drag its small triangle under the waveform (<kbd>Alt</kbd>: off the grid). Double-click the waveform to hold another moment, or a triangle to let it go. The file is never changed: <b>As it was recorded</b> brings everything back.</p>
+      </div>
+      <h3 id="voice">A voice, note by note</h3>
+      <div class="doc">
+        <p>Select an audio clip with one voice, or an instrument that plays one note at a time, and choose <b>Sound › Correct its notes one by one</b>. The <b>Voice</b> tab shows what is sung on a keyboard: drag a note to another key (<kbd>Alt</kbd>: in between), or use <b>To the keys</b> for all of them, on the scale of the project when there is one. <b>Halfway</b> stays closer to the singer, and <b>Vibrato</b> makes long notes steadier. Copy the clip to another track first, and move the copy a third higher: it is a harmony. The file is never changed.</p>
       </div>
       <h3 id="live">Live</h3>
       <div class="doc">
@@ -379,6 +407,7 @@
       <h2 class="sec"><span class="num">09</span> Sounds and the Browser</h2>
       <div class="doc">
         <p>The Browser (<kbd>F8</kbd>) has three tabs and one search field (<kbd>Ctrl</kbd>+<kbd>F</kbd>). <b>Sounds</b> lists fifteen sound packs and your own folders. Pick a <b>style</b> in the list to see only what fits it, sorted by role: loops, kicks, snares, hats, bass… Click a sound, or move with the arrow keys, to hear it; double-click it to add it as a new track, or drag it onto the Sequencer, the Arrangement or an instrument. The star keeps your favourites together.</p>
+        <p>With <b>Match the project</b>, loops are heard at the tempo and in the key of the project, and fall on the beats of the song while it plays. <b>Loops</b>, <b>One-shots</b> and <b>In key</b> shorten the list. Right-click a sound and choose <b>Find similar sounds</b> to hear its neighbours, in the packs and in the folders that you added with <b>Add a folder…</b>. New sounds are listened to in the background, once.</p>
         <p><b>Instruments</b> lists the presets of every built-in instrument, by style and by role (bass, keys, lead, pad…). Click to hear one, double-click for a new track, or drag it onto a track to replace its instrument: the notes stay.</p>
       </div>
       <figure class="shot">
@@ -458,6 +487,8 @@
             <tr><td><b>Multiband</b></td><td>Loud and detailed: brings quiet sounds up and loud ones down, in three bands. EDM, dubstep, hyperpop.</td></tr>
             <tr><td><b>Transient</b></td><td>More or less punch and body on drums and plucks.</td></tr>
             <tr><td><b>De-esser</b></td><td>Softens the harsh “s” of a voice, and sharp hi-hats. <i>Listen</i> plays only what it works on.</td></tr>
+            <tr><td><b>Denoise</b></td><td>Takes away a steady noise, also under the voice: hiss, fan, computer, hum of the mains. It learns it by itself. <b>Listen</b> plays what is taken away: if you hear words, lower <i>Sensitivity</i>. Put it first in the chain.</td></tr>
+            <tr><td><b>Smooth</b></td><td>Lowers what stands out and hurts, only while it rings: a voice that pierces, a cymbal, a synth that whistles. Two knobs are enough: how much, and between which frequencies.</td></tr>
             <tr><td><b>Noise Gate</b></td><td>Silence between the words and the hits: hiss, breath, room. With a <b>Key</b> track, a rhythm opens and closes a long sound.</td></tr>
             <tr><td><b>Vocoder</b></td><td>A synth that speaks: put it on the synth and choose the track of the voice. Send the voice nowhere to hear only the synth.</td></tr>
             <tr><td><b>Pump</b></td><td>The volume ducks on every beat, without a sidechain track. House, EDM, techno.</td></tr>
@@ -571,6 +602,7 @@
         <dt>Appearance</dt><dd>Style (Modern, Analog, Glass, or your own); light, dark or automatic; accent colour; font (Inter or the system font); text size; <b>interface scale</b> from 80 % to 200 % — applied after a restart.</dd>
         <dt>Editing</dt><dd>Preview sounds in the Browser, play notes while drawing, default Piano roll grid.</dd>
         <dt>Folders</dt><dd>Projects library and your own sample folders.</dd>
+        <dt>Halfstar account</dt><dd>Not in this window: the button at the end of the title bar, or at the bottom of the welcome screen. Sign in to <b>Halfstar</b> in your web browser and allow Halfstar Studio: your name and your picture are shown here. Halfstar Studio only reads your profile and never sees your password; sign out here, or take the access back in the settings of Halfstar. It is optional, and nothing needs it.</dd>
         <dt>Plugins</dt><dd>Every plugin with options has its page under <i>Plugins</i>: MIDI, MP3 Export, SoundCloud, Google Drive, Sessions… Each page can also turn its plugin on or off.</dd>
         <dt>Hints</dt><dd>Leave the mouse on a button, a knob or a fader: a hint says what it does. <i>General › Explain buttons and knobs</i> turns them off.</dd>
       </dl>

@@ -30,7 +30,7 @@
 
 - **Easy to learn**: one window, editors organized in closable tabs (no floating windows to lose), tooltips everywhere and starter projects ready to play.
 - **Made for every genre**: starter projects, sound packs, instrument presets and grooves for trap, drill, phonk, boom bap, afrobeats, amapiano, reggaeton, jersey club, house, UK garage, techno, drum & bass, dubstep, synthwave, pop, R&B, lo-fi and ambient; scale snapping so you never hit a wrong note, sidechain, and stem export.
-- **Free and open**: Apache 2.0 licensed, no subscription, no account.
+- **Free and open**: Apache 2.0 licensed, no subscription, no account needed.
 - **Built from plugins**: instruments and effects are real **VST3** plugins (use them in other DAWs too), and tools, file formats, sound libraries, presets and templates are plugins you can turn on and off — like engine plugins in Unreal. Your own VST3 plugins load right next to them.
 
 ## Features
@@ -42,12 +42,14 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, chance per step, one-click grooves by style, volume and pan on every row, rows with their own length (polymeter) |
 | **Score** | The same notes on staves, as on paper: write with the mouse, the letters or a MIDI keyboard; chords, two voices, triplets, drums, dynamics, piano and full scores; PDF and MusicXML (MuseScore, Sibelius, Dorico…) |
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords and their names, split, join and mute, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
+| **Lyrics** | The words of the song with its music: syllables and rhymes as you type, a rhyme finder (English and French), lines timed with one key, a prompter to sing them, LRC and subtitles |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, recordings brought to the grid, automation lanes with curves and steps, or written by moving the knobs while the song plays, loop section, named song sections, duplicate or insert bars on every track |
 | **Live** | The clips of the song in a grid, launched by hand and always in time, alone or by whole scenes; what you play can be kept in the Arrangement |
+| **Voice** | The notes that are sung in a recording, moved one by one: wrong notes, vibrato, harmonies, with the timbre of the singer |
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, a reference song to compare with, plugin delay compensation |
 | **Control** | Eight macros that move several settings at once, LFOs in time with the song on any knob, knobs of MIDI controllers |
 | **Instruments** | Each instrument opens in its own tab |
-| **Browser** | Sounds and instruments by style, search, favourites, preview, drag and drop, VST3 plugins |
+| **Browser** | Sounds and instruments by style, search, favourites, similar sounds, loops heard at the tempo and in the key of the project, drag and drop, VST3 plugins |
 | **Community** | Packs, plugins and free VST3s from inside the app, open to contributions ([docs/registry](docs/registry/README.md)) |
 | **Sharing** | Exports to SoundCloud and Google Drive, project backups |
 
@@ -66,8 +68,8 @@ Every panel is a tab of the same window, can be closed and brought back from the
 | Category | Plugins |
 |---|---|
 | **Instruments** (VST3) | **Halfstar Synth** — 2 oscillators + sub + noise, up to 7 unison voices, filter with envelope · **Halfstar 808** — punch, glide, drive, click · **Halfstar Acoustic** — ten recorded instruments (CC0): piano, guitar, strings, flute, trumpet, harp… · **Halfstar FM** — organs, electric pianos, log drums, wobble basses · **Halfstar Wave** — ten wavetables that change shape while they play, two oscillators, LFOs and envelopes to move them · **Halfstar Macro** — sixteen models based on the open-source Plaits engines · **Halfstar Granular** — turns any sound into clouds of grains, frozen pads and textures |
-| **Effects** (VST3) | EQ, Parametric EQ (eight bands on the live spectrum), Compressor (with sidechain), Reverb, Rooms (convolution: thirteen places, from a vocal booth to a church), Delay (tempo-synced, ping-pong), Saturation, Filter, Limiter, Chorus, Phaser and flanger, Tremolo and auto-pan, Transient, De-esser, Pitch Correct, Multiband, Pump, Gate, Time (half-time, stutter, reverse, tape stop), Stereo, Doubler, Utility, Noise Gate, Vocoder, Amp (guitar and bass, with speakers), and Tape, Space, Console and Crusher (based on Airwindows) |
-| **Tools** | **Compose Tools** — chord mode, arpeggiator, humanize, quantize, legato, hi-hat and kick generators · **Songwriter** (off by default) — chord progressions, basslines and melodies by style, strum, chop, transform · **Grooves** — drum grooves by style · **MIDI** — MIDI keyboards, `.mid` import/export · **Audio to Notes** — hum a melody or beatbox a rhythm and get the notes · **MP3 Export** · **FLAC Export** |
+| **Effects** (VST3) | EQ, Parametric EQ (eight bands on the live spectrum), Compressor (with sidechain), Reverb, Rooms (convolution: thirteen places, from a vocal booth to a church), Delay (tempo-synced, ping-pong), Saturation, Filter, Limiter, Chorus, Phaser and flanger, Tremolo and auto-pan, Transient, De-esser, Pitch Correct, Multiband, Pump, Gate, Time (half-time, stutter, reverse, tape stop), Stereo, Doubler, Utility, Noise Gate, Denoise (noise reduction), Smooth (harsh resonances), Vocoder, Amp (guitar and bass, with speakers), and Tape, Space, Console and Crusher (based on Airwindows) |
+| **Tools** | **Compose Tools** — chord mode, arpeggiator, humanize, quantize, legato, hi-hat and kick generators · **Songwriter** (off by default) — chord progressions, basslines and melodies by style, strum, chop, transform · **Grooves** — drum grooves by style · **Lyrics** — words, rhymes and prompter · **MIDI** — MIDI keyboards, `.mid` import/export · **Audio to Notes** — hum a melody or beatbox a rhythm and get the notes · **MP3 Export** · **FLAC Export** |
 | **Content** | Fifteen sound packs, most made for one style, with drums, loops and instrument presets (every sound synthesized from code, 100% original) · Factory presets · Starter and genre templates |
 
 **Starter templates** by category: *Beats* (Trap, Drill, Phonk, Rage, Boom bap, Afrobeats, Amapiano, Jersey club), *Electronic* (House, Techno, Hard techno, EDM, UK garage, Drum & bass, Dubstep), *Songs* (Pop, R&B, Reggaeton, Synthwave), *Chill* (Lo-fi, Ambient), *Start* (Basic, Empty).
@@ -164,6 +166,7 @@ src/                 the core
 ├── core/            project model, parameters, project library, plugin manager, extension points
 ├── audio/           real-time engine (sequencer, mixer, recording, export), sampler
 ├── vst/             VST3 host
+├── net/             online accounts (OAuth), the Halfstar account, community registry, archives
 ├── quick/           Qt Quick back end: controllers and painted editors (arrangement, sequencer, piano roll, mixer)
 ├── qml/             the interface in QML: window, title bar, panels, dialogs
 └── ui/              theme, icons, track actions and the splash screen
@@ -190,6 +193,7 @@ The audio engine runs on its own thread (miniaudio / WASAPI). Native instruments
 | [Airwindows](https://github.com/airwindows/airwindows) | Tape, Space, Console and Crusher effects | MIT |
 | [Plaits](https://github.com/pichenettes/eurorack) (Emilie Gillet) | Synthesis engines of Halfstar Macro | MIT |
 | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [FreePats](https://freepats.zenvoid.org) | Recordings of Halfstar Acoustic | CC0 |
+| [CMUdict](https://github.com/cmusphinx/cmudict), [SCOWL](http://wordlist.aspell.net), [FrequencyWords](https://github.com/hermitdave/FrequencyWords) | Words and rhymes of the Lyrics tab | BSD-2-Clause, permissive, CC BY-SA 4.0 (data) |
 | [Inter](https://github.com/rsms/inter) | Interface font | SIL OFL 1.1 |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.

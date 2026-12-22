@@ -5,6 +5,8 @@
 #include "Sample.h"
 #include "core/Project.h"
 
+#include <array>
+
 namespace halfstar::analysis {
 
 struct Tempo {
@@ -17,11 +19,15 @@ Tempo tempo(const Sample& s, double wanted = 120);
 
 struct Key {
     int root = -1;              // 0 = C; -1: no clear key (drums, noises)
-    ScaleType scale = ScaleType::None;   // Major or Minor
+    ScaleType scale = ScaleType::None;   // Major or Minor; None: a single note
     float confidence = 0;
+    float melodic = 0;          // 0..1: made of notes; below about 0.65, of hits (the key of a drum loop means nothing)
     bool valid() const { return root >= 0; }
 };
 Key key(const Sample& s);
+// Key written in the name of a file ("Melody 90 BPM F#m.wav"), as sound packs do
+Key keyInName(const QString& path);
+bool fits(const Key& key, int root, ScaleType scale);     // no wrong note in this scale
 // Semitones, -6 to 6, that bring a sound in one key to another. Relative keys (A minor and
 // C major) share their notes
 int semitonesTo(const Key& from, int root, ScaleType scale);
@@ -32,5 +38,11 @@ double note(const Sample& s);
 // Tempo of a loop: written in its name, otherwise heard, otherwise that of the project when its
 // length is a whole number of bars. 0: not a loop, it plays at its own speed
 double loopTempo(const Sample& s, double projectBpm);
+
+// How a sound sounds: the balance of its bands, its length, its attack, noise or notes. Values are
+// scaled so that a difference of 1 is clearly heard, whatever the value
+using Timbre = std::array<float, 14>;
+Timbre timbre(const Sample& s);
+float difference(const Timbre& a, const Timbre& b);     // 0: the same
 
 } // namespace halfstar::analysis

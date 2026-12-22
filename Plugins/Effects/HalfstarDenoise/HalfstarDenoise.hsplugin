@@ -1,0 +1,22 @@
+{
+    "FileVersion": 1,
+    "Name": "HalfstarDenoise",
+    "FriendlyName": "Halfstar Denoise",
+    "Version": "2026.0.3",
+    "Category": "Effects",
+    "Description": "Noise reduction: the hiss, the fan and the hum of a room go away, the voice stays. It listens to the noise by itself, there is nothing to teach it.",
+    "CreatedBy": "Halfstar Network",
+    "CreatedByURL": "https://halfstar-app.com",
+    "License": "Apache-2.0",
+    "EnabledByDefault": true,
+    "Type": "VST3",
+    "Icon": "deess",
+    "Bundle": "Halfstar Denoise.vst3",
+    "MenuGroup": "Tone",
+    "Provides": [
+        "effect:Denoise"
+    ],
+    "Graph": {
+        "Kind": "reduction"
+    }
+}

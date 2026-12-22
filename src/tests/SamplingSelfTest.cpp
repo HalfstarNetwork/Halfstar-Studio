@@ -3,6 +3,7 @@
 #include "audio/DrumPads.h"
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
+#include "audio/Voice.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
@@ -12,10 +13,14 @@
 #include "core/ProjectDoc.h"
 #include "core/Sampling.h"
 #include "core/Warp.h"
+#include "core/SoundIndex.h"
 
+#include <QCoreApplication>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QThread>
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -270,6 +275,47 @@ void transcription() {
         }
         return v;
     });
+    // One of its notes is moved: the others do not change, and it keeps its place
+    {
+        const auto mono = voice->left;
+        const auto c = voice::contour(mono, kRate);
+        const auto sung = voice::notes(c);
+        std::vector<VoiceNote> wanted;
+        for (const auto& n : sung) wanted.push_back({ n.from, n.to, n.pitch, n.pitch, 0 });
+        check(wanted.size() >= 4, "the notes of a voice are found");
+        const auto same = voice::retuned(*voice, c, wanted);
+        check(same->left == voice->left, "nothing moved: nothing changes");
+        for (const float by : { 2.f, -3.f, 7.f, -5.f }) {
+            auto moved = wanted;
+            moved[1].target += by;
+            const auto out = voice::retuned(*voice, c, moved);
+            const auto now = voice::contour(out->left, kRate);
+            const double middle = (moved[1].from + moved[1].to) / 2;
+            float off = 0, others = 0;
+            double before = 0, after = 0;
+            for (double t = moved[1].from + 0.06; t < moved[1].to - 0.06; t += 0.01) off = std::max(off, std::abs(now.at(t) - c.at(t) - by));
+            for (size_t i = 0; i < mono.size(); ++i) {
+                const double t = double(i) / kRate;
+                if (t > moved[1].from - 0.05 && t < moved[1].to + 0.05) { before += mono[i] * mono[i]; after += out->left[i] * out->left[i]; }
+                else others = std::max(others, std::abs(out->left[i] - mono[i]));
+            }
+            float highest = 0;
+            for (const float x : out->left) highest = std::max(highest, std::abs(x));
+            fprintf(stderr, "     moved by %+.0f: %.2f semitones off, level %+.1f dB, around %.4f\n", double(by), double(off), 10 * std::log10(after / before), double(others));
+            check(off < 0.35f && now.at(middle) > 0, "a note goes where it is wanted");
+            check(std::abs(10 * std::log10(after / before)) < 2.5 && highest < 1.5f, "as loud as it was");
+        }
+        // The longest note, without its vibrato
+        size_t longest = 0;
+        for (size_t i = 0; i < wanted.size(); ++i) if (wanted[i].to - wanted[i].from > wanted[longest].to - wanted[longest].from) longest = i;
+        auto steady = wanted;
+        steady[longest].steady = 1;
+        const auto now = voice::contour(voice::retuned(*voice, c, steady)->left, kRate);
+        float was = 0, is = 0;
+        for (double t = steady[longest].from + 0.08; t < steady[longest].to - 0.08; t += 0.01) { was = std::max(was, std::abs(c.at(t) - steady[longest].pitch)); is = std::max(is, std::abs(now.at(t) - steady[longest].pitch)); }
+        fprintf(stderr, "     vibrato: %.2f semitones, then %.2f\n", double(was), double(is));
+        check(is < 0.15f && is < was, "or made steady");
+    }
     const auto heard = melody(voice->left, kRate);
     Place place;                        // 120 BPM: a second is two beats
     place.length = 4 * TICKS_PER_BAR;
@@ -522,6 +568,121 @@ void timing() {
     check(away(0.5, 4.5, 0) < 0.006, "a clip that is cut stays in time");
 }
 
+bool wait(const std::function<bool()>& done, int seconds) {
+    QElapsedTimer clock;
+    clock.start();
+    while (!done() && clock.elapsed() < seconds * 1000) { QThread::msleep(2); QCoreApplication::processEvents(QEventLoop::AllEvents, 20); }
+    return done();
+}
+
+// Loops brought to another tempo or another key: every hit stays on its beat
+void stretching() {
+    QTemporaryDir dir;
+    std::vector<float> hits(size_t(kRate * 2), 0.f);
+    for (int b = 0; b < 8; ++b) for (int i = 0; i < 4000; ++i) hits[size_t(b * kRate / 4 + i)] = float(0.9 * std::exp(-i / 600.0) * sine(1500, i / double(kRate)));
+    const QString file = dir.filePath("Hits 120 BPM.wav"), tiny = dir.filePath("Tiny.wav");
+    SampleCache::writeWav(file, hits.data(), hits.data(), int(hits.size()), kRate);
+    SampleCache::writeWav(tiny, hits.data(), hits.data(), 3000, kRate);
+    bool ok = true;
+    for (const auto& [ratio, semitones] : { std::pair(0.8, 0.f), std::pair(1.25, 0.f), std::pair(1.0, 3.f), std::pair(1.04, -4.f), std::pair(0.6, 5.f) }) {
+        const auto s = SampleCache::instance().stretched(file, ratio, semitones);
+        ok &= s->frames() == int(std::round(hits.size() * ratio));
+        double level = 0, sum = 0;
+        for (int b = 0; b < 8; ++b) {
+            // where the sound of this beat is loudest
+            const double beat = kRate / 4.0 * ratio;
+            const int from = std::max(0, int((b - 0.3) * beat)), to = std::min(s->frames(), int((b + 0.6) * beat));
+            int top = from;
+            for (int i = from; i < to; ++i) if (std::abs(s->left[size_t(i)]) > std::abs(s->left[size_t(top)])) top = i;
+            const double late = (top - b * beat) / kRate;
+            if (late < -0.012 || late > 0.012) { fprintf(stderr, "  x%.2f %+.0f: beat %d is %.0f ms away\n", ratio, semitones, b, late * 1000); ok = false; }
+            level = b ? level : std::abs(s->left[size_t(top)]);
+            sum += b ? std::abs(s->left[size_t(top)]) / 7 : 0;
+        }
+        if (level < sum * 0.5) { fprintf(stderr, "  x%.2f %+.0f: the first hit is weak, %.2f of %.2f\n", ratio, semitones, level, sum); ok = false; }
+    }
+    check(ok, "loops keep their beats at another tempo and in another key");
+    const auto t = SampleCache::instance().stretched(tiny, 1.2, 0);
+    check(t && t->frames() == 3600 && loudest(t->left, 0, 0.03) > 0.3f, "very short sounds too");
+}
+
+// The Browser: what is known of the sounds, and listening in time with the song
+void finding() {
+    using analysis::keyInName;
+    const auto is = [](const QString& name, int root, ScaleType scale) { const auto k = keyInName(name); return k.root == root && k.scale == scale; };
+    check(is("Melody 90 BPM F#m.wav", 6, ScaleType::Minor) && is("Bbmaj piano.wav", 10, ScaleType::Major) && is("Pad_Am_120.wav", 9, ScaleType::Minor) && is("Keys C# loop.wav", 1, ScaleType::Major)
+          && is("808 (C).wav", 0, ScaleType::None) && is("Stab (Cm).wav", 0, ScaleType::Minor), "keys written in names");
+    check(keyInName("Kick A.wav").root < 0 && keyInName("Big Drum.wav").root < 0 && keyInName("Dminimal.wav").root < 0, "but not any letter");
+    check(analysis::fits({ 0, ScaleType::Major }, 9, ScaleType::Minor) && !analysis::fits({ 0, ScaleType::Minor }, 9, ScaleType::Minor) && analysis::fits({ 4, ScaleType::None }, 9, ScaleType::Minor)
+          && !analysis::fits({ 6, ScaleType::None }, 9, ScaleType::Minor), "what fits the key of the project");
+
+    // The sounds that come with the app
+    QStringList all;
+    for (const auto* lib : PluginManager::instance().providers(QStringLiteral("sounds"))) {
+        QDirIterator it(lib->contentDir(QStringLiteral("Sounds")), { "*.wav" }, QDir::Files, QDirIterator::Subdirectories);
+        while (it.hasNext()) all << QFileInfo(it.next()).absoluteFilePath();
+    }
+    auto& index = SoundIndex::get();
+    index.want(all);
+    wait([&] { return !index.pending() && index.info(all.value(all.size() - 1)); }, 90);
+    int wrongLoops = 0, drumKeys = 0, alike = 0, hats = 0;
+    for (const QString& f : all) {
+        const auto i = index.info(f);
+        if (!i) { check(false, "every sound is listened to"); return; }
+        const QString name = QFileInfo(f).completeBaseName();
+        const bool loop = name.contains("BPM") || name.contains("loop", Qt::CaseInsensitive);
+        wrongLoops += i->loop != loop;
+        drumKeys += i->loop && i->key.valid() && (name.contains("Drum") || name.contains("Break") || name.contains("Percussion"));
+        if (name != QStringLiteral("Closed Hat")) continue;
+        ++hats;
+        const QStringList same = index.similar(f, all, 5);
+        int ok = 0;
+        for (const QString& s : same) ok += s.contains("Hat");
+        alike += ok >= 4;
+    }
+    check(wrongLoops <= all.size() / 50, "loops and single sounds are told apart");
+    check(drumKeys == 0, "a drum loop has no key");
+    check(hats > 5 && alike >= hats * 8 / 10, "sounds like a hi-hat: hi-hats");
+
+    // A loop, at the tempo of the project, falls on the beats of the song that plays
+    auto& app = App::get();
+    auto& engine = app.engine();
+    app.newProject(QStringLiteral("halfstar.basic"));
+    { auto g = app.project().lock(); app.project().clips.clear(); app.project().bpm = 125; app.project().looping = false; ++app.project().structureVersion; }
+    app.notifyChanged(true);
+    QTemporaryDir dir;
+    std::vector<float> clicks(size_t(kRate * 2), 0.f);           // one bar at 120, a hit on each beat
+    for (int b = 0; b < 4; ++b) for (int i = 0; i < 4000; ++i) clicks[size_t(b * kRate / 2 + i)] = float(0.9 * std::exp(-i / 800.0) * sine(1500, i / double(kRate)));
+    const QString file = dir.filePath("Clicks 120 BPM.wav");
+    SampleCache::writeWav(file, clicks.data(), clicks.data(), int(clicks.size()), kRate);
+    engine.play();
+    engine.setPosition(TICKS_PER_BAR / 3);
+    engine.previewSample(file, 120.0 / 125.0, 0, true);
+    wait([&] { return engine.isPreviewing(); }, 10);
+    std::vector<float> out(512);
+    double worst = 0;
+    int heard = 0;
+    int quiet = 1 << 20;     // samples since the last loud one
+    const double ticksPerFrame = 125.0 * PPQ / (60.0 * engine.sampleRate());
+    for (int b = 0; b < int(engine.sampleRate() * 3 / 256); ++b) {
+        const double at = engine.positionTicks();
+        engine.audioCallback(out.data(), 256);
+        for (int i = 0; i < 256; ++i) {
+            const float v = std::abs(out[size_t(i * 2)]);
+            if (v > 0.15f && quiet > 4800) {
+                const double tick = std::fmod(at + i * ticksPerFrame, double(PPQ)), off = std::min(tick, PPQ - tick) / ticksPerFrame / engine.sampleRate();
+                worst = std::max(worst, off);
+                ++heard;
+            }
+            quiet = v > 0.15f ? 0 : quiet + 1;
+        }
+    }
+    check(heard >= 3 && heard <= 5 && worst < 0.012, "a loop of the Browser plays in time with the song");
+    if (worst >= 0.012 || heard < 3) fprintf(stderr, "  %d hits, %.1f ms away\n", heard, worst * 1000);
+    check(!engine.isPreviewing(), "once");
+    engine.stop();
+}
+
 } // namespace
 
 int runSamplingSelfTest() {
@@ -535,6 +696,8 @@ int runSamplingSelfTest() {
     transcription();
     drumPads();
     failures += runSoundBankSelfTest();
+    stretching();
+    finding();
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     return failures;
 }

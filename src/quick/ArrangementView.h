@@ -55,7 +55,10 @@ public:
     void setFollow(bool on);
 
     int leftMargin() const override { return HEADER_W; }
-    int topMargin() const override { return RULER_H; }
+    int topMargin() const override { return headH(); }
+    // The ruler, and the words of the song under it when they are timed (ArrangementLyrics.cpp)
+    static constexpr int LYRICS_H = 20;
+    int headH() const { return RULER_H + (m_lyrics ? LYRICS_H : 0); }
     Q_INVOKABLE void zoomToFit() override;
     Q_INVOKABLE void dropFiles(const QStringList& urls, qreal viewX, qreal viewY);
     // Browser drag and drop: sounds become clips on audio tracks (or a new audio track),
@@ -102,7 +105,7 @@ protected:
     void keyPressEvent(QKeyEvent*) override;
 
 private:
-    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint, AutoBend, Warp };
+    enum class Drag { None, Move, Resize, Trim, FadeIn, FadeOut, Band, Seek, Loop, AutoPoint, AutoBend, Warp, Words };
     void syncLooping();
     void followPlayhead();
     bool m_follow = true;
@@ -126,6 +129,13 @@ private:
     void fillTempoMenu(QMenu* menu, int tick);      // tick: the start of a bar
     void editTempo(const QString& label, const std::function<void(Project&)>& fn);
     void drawSections(QPainter& p, const QRect& vis);
+    // Words of the song
+    bool inLyrics(const QPointF& pt) const { return m_lyrics && pt.x() > scrollX + HEADER_W && pt.y() >= scrollY + RULER_H && pt.y() < scrollY + headH(); }
+    int wordsAt(double x) const;        // the line sung there, -1: none
+    void drawLyrics(QPainter& p, const QRect& vis);
+    void pressLyrics(QMouseEvent* e);
+    void moveLyrics(QMouseEvent* e);
+    void lyricsMenu(double x, const QPoint& globalPos);
     void sectionContextMenu(int tick, const QPoint& globalPos);
     void fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick);
     void editTime(const QString& label, const std::function<void(Project&)>& fn);
@@ -139,13 +149,14 @@ private:
     int m_dropRow = -1;         // row index, -2 = new track, -1 = none
     bool m_hoverAdd = false;
     static constexpr int ADD_H = 36;
-    double rowsBottom() const { return m_rows.empty() ? RULER_H : m_rows.back().y + m_rows.back().h; }
+    double rowsBottom() const { return m_rows.empty() ? headH() : m_rows.back().y + m_rows.back().h; }
     Tool m_tool = Tool::Pencil;
     int m_snap = TICKS_PER_BAR;
     bool m_looping = false;
     Drag m_drag = Drag::None;
     int m_dragClip = -1;
-    int m_dragPoint = -1;
+    int m_dragPoint = -1;       // of an automation clip or a sound; Drag::Words: the line
+    bool m_lyrics = false;
     QPointF m_pressPos;
     Clip m_orig;
     std::vector<Clip> m_origs;       // every clip being dragged, as it was

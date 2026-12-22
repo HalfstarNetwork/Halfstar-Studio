@@ -49,6 +49,7 @@ static void shiftFrom(Project& p, int tick, int delta) {
     for (auto& c : p.clips) if (c.start >= tick) c.start = std::max(0, c.start + delta);
     for (auto& m : p.markers) if (m.tick >= tick) m.tick = std::max(0, m.tick + delta);
     for (auto& t : p.tempos) if (t.tick >= tick) t.tick = std::max(0, t.tick + delta);
+    for (auto& l : p.lyrics) if (l.tick >= tick) l.tick = std::max(0, l.tick + delta);
 }
 
 void insertTime(Project& p, int tick, int length) {
@@ -69,6 +70,8 @@ void removeTime(Project& p, int start, int end) {
             if (m->tick >= start && m->tick < end) { m->tick = end; break; }
     p.sortMarkers();
     std::erase_if(p.markers, [&](const Marker& m) { return m.tick >= start && m.tick < end; });
+    // The words that were sung there are not lost: they only wait for another place
+    for (LyricLine& l : p.lyrics) if (l.tick >= start && l.tick < end) l.tick = -1;
     // What follows keeps its tempo
     const auto inside = [&](const TempoPoint& t) { return t.tick >= start && t.tick < end; };
     if (std::any_of(p.tempos.begin(), p.tempos.end(), inside)) {
@@ -87,10 +90,10 @@ void removeTime(Project& p, int start, int end) {
 void duplicateTime(Project& p, int start, int end) {
     if (end <= start) return;
     const int length = end - start;
-    const double first = p.tempoAt(start);
+    const double tempo = p.tempoAt(start);
     std::vector<TempoPoint> tempos;
     for (const auto& t : p.tempos) if (t.tick >= start && t.tick < end) tempos.push_back({ t.tick + length, t.bpm, t.glide });
-    if (!tempos.empty() && tempos.front().tick != end) tempos.insert(tempos.begin(), { end, first, false });
+    if (!tempos.empty() && tempos.front().tick != end) tempos.insert(tempos.begin(), { end, tempo, false });
     insertTime(p, end, length);
     for (const auto& t : tempos) p.addTempo(t);
     splitAt(p, start);
@@ -101,6 +104,17 @@ void duplicateTime(Project& p, int start, int end) {
     for (const auto& m : p.markers) if (m.tick >= start && m.tick < end) copies.push_back({ m.tick + length, m.name });
     p.markers.insert(p.markers.end(), copies.begin(), copies.end());
     p.sortMarkers();
+    // Its words are sung again, written after those of the first time
+    const auto sungHere = [&](const LyricLine& l) { return l.tick >= start && l.tick < end; };
+    auto first = std::find_if(p.lyrics.begin(), p.lyrics.end(), sungHere);
+    if (first != p.lyrics.end()) {
+        const auto last = std::find_if(p.lyrics.rbegin(), p.lyrics.rend(), sungHere).base();
+        if (first != p.lyrics.begin() && std::prev(first)->heading()) --first;
+        std::vector<LyricLine> again(first, last);
+        for (LyricLine& l : again) { l.id = p.newId(); if (l.tick >= 0) l.tick = sungHere(l) ? l.tick + length : -1; }
+        if (!again.back().text.isEmpty()) again.insert(again.begin(), { p.newId(), -1, {} });
+        p.lyrics.insert(last, again.begin(), again.end());
+    }
     ++p.structureVersion;
 }
 

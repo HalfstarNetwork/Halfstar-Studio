@@ -1,0 +1,13 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Smooth",
+    "name": "Soft voice",
+    "values": {
+        "Amount": 0.45,
+        "Detail": 0.5,
+        "Speed": 60.0,
+        "From": 1500.0,
+        "To": 12000.0,
+        "Listen": 0.0
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Denoise",
+    "name": "Loud fan",
+    "values": {
+        "Reduction": 26.0,
+        "Sensitivity": 4.0,
+        "Hum": 0.0,
+        "Listen": 0.0
+    }
+}
