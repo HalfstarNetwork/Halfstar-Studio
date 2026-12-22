@@ -30,7 +30,7 @@ Rectangle {
     readonly property bool showPosition: spare >= 0
     readonly property bool showProject: spare >= -118
     readonly property bool showInput: microphone && spare >= -226
-    readonly property bool showSearch: spare >= -310
+    readonly property bool showSearch: spare >= (microphone ? -310 : -226)
     readonly property bool showMetronome: spare >= 40
     readonly property bool showMeter: spare >= 44 + meterButton.implicitWidth
     readonly property bool showCapture: spare >= 84 + meterButton.implicitWidth
