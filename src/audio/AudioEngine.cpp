@@ -847,6 +847,15 @@ void AudioEngine::syncRuntime() {
             slot->sentExposed.clear();
         }
     }
+    // Which of the other outputs of an instrument are on a track
+    for (auto& [id, rt] : m_instruments) {
+        if (!rt->plugin || rt->native) continue;
+        std::vector<int> pairs;
+        for (const auto& t : m_project.tracks) if (t.outputOf == id) pairs.push_back(t.outputPair);
+        std::sort(pairs.begin(), pairs.end());
+        pairs.erase(std::unique(pairs.begin(), pairs.end()), pairs.end());
+        rt->plugin->useOutputs(pairs);
+    }
 
     std::map<int, FrozenRT> nowFrozen;
     for (auto& f : frozen) {
@@ -1205,8 +1214,16 @@ void AudioEngine::renderSub(int n, bool realtime) {
             rt.inst->process(L, R, n, ev, t);
         } else if (rt.plugin) {
             if (rt.native) pushParams(*rt.plugin, rt.sent, t.params, instrumentParams(t.type));
-            else pushExposed(*rt.plugin, rt.sentExposed, t.exposed);
+            else {
+                pushExposed(*rt.plugin, rt.sentExposed, t.exposed);
+                std::array<PluginInstance::Listener, PluginInstance::MAX_LISTENERS> others;
+                size_t count = 0;
+                for (int s = 1; s < slotCount && count < others.size(); ++s)
+                    if (const Track& o = m_project.tracks[size_t(s - 1)]; o.outputOf == t.id) others[count++] = { o.outputPair, m_bus[size_t(s)][0].data(), m_bus[size_t(s)][1].data() };
+                rt.plugin->hearOutputs(others.data(), count);
+            }
             rt.plugin->process(L, R, n, ev, ti);
+            rt.plugin->hearOutputs(nullptr, 0);
         } else return;
         float* dl = m_bus[size_t(i + 1)][0].data();
         float* dr = m_bus[size_t(i + 1)][1].data();
@@ -1505,8 +1522,8 @@ void AudioEngine::updateRouting(int slotCount) {
     for (int s = 1; s < slotCount; ++s) {
         const Track& t = m_project.tracks[size_t(s - 1)];
         latency[size_t(s)] = effects(t);
-        if (!t.isInstrument()) continue;
-        if (const auto it = m_instruments.find(t.id); it != m_instruments.end()) latency[size_t(s)] += it->second->latency;
+        if (!t.isInstrument() && !t.outputOf) continue;
+        if (const auto it = m_instruments.find(t.outputOf ? t.outputOf : t.id); it != m_instruments.end()) latency[size_t(s)] += it->second->latency;
     }
     m_routing.update(m_project, latency, slotCount);
 }
@@ -1597,7 +1614,7 @@ void AudioEngine::processMixer(int n) {
         bool heard = direct || dest < 0;    // nowhere: it still drives the effects that listen to it
         for (const auto& sd : tr.sends) if (const int d = m_routing.sendSlot(m_project, slot, sd); d > 0) heard |= m_routing.open(slot, d);
 
-        float g = tr.muted || !heard ? 0.f : faderGain(tr.volume), pl, pr;
+        float g = m_routing.muted(slot) || !heard ? 0.f : faderGain(tr.volume), pl, pr;
         panGains(tr.pan, pl, pr);
         const float gl = g * pl, gr = g * pr;
         const float l0 = was.l < 0 ? gl : was.l, r0 = was.r < 0 ? gr : was.r;

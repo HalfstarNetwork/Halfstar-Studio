@@ -3,6 +3,7 @@
 #include "core/Bounce.h"
 #include "core/Chains.h"
 #include "core/Freeze.h"
+#include "core/PluginOutputs.h"
 
 #include <QApplication>
 #include <QPainter>
@@ -60,7 +61,7 @@ QString trackKindLabel(const Track& t) {
     if (!t.frozen.isEmpty()) return QStringLiteral("Frozen");
     switch (t.kind) {
     case TrackKind::Audio: return QStringLiteral("Audio");
-    case TrackKind::Bus: return t.group ? QStringLiteral("Group") : QStringLiteral("Bus");
+    case TrackKind::Bus: return t.outputOf ? QStringLiteral("Plugin output") : t.group ? QStringLiteral("Group") : QStringLiteral("Bus");
     default: return t.type == InstrumentType::Vst3 ? t.pluginName : instrumentName(t.type);
     }
 }
@@ -171,26 +172,34 @@ int duplicateTrack(int trackId) {
     {
         auto g = a.project().lock();
         Project& p = a.project();
-        const Track* t = p.track(trackId);
-        if (!t || trackId == MASTER_ID) return 0;
-        Track copy = *t;
-        copy.id = p.newId();
-        copy.name = p.uniqueTrackName(copy.name);
-        copy.automation.clear();
-        // Where its settings are now: what moves them is copied too
-        std::vector<std::pair<QString, QString>> places { { QStringLiteral("tr/%1/").arg(trackId), QStringLiteral("tr/%1/").arg(copy.id) } };
-        for (auto& e : copy.effects) {
-            const QString from = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
-            e.uid = p.newId();
-            places.push_back({ from, QStringLiteral("fx/%1/%2/").arg(copy.id).arg(e.uid) });
-        }
-        for (auto& s : copy.noteEffects) {
-            const QString from = QStringLiteral("nf/%1/%2/").arg(trackId).arg(s.uid);
-            s.uid = p.newId();
-            places.push_back({ from, QStringLiteral("nf/%1/%2/").arg(copy.id).arg(s.uid) });
-        }
-        id = p.insertTrack(p.trackIndex(trackId) + 1, copy);
-        for (const auto& [from, to] : places) modulation::copyLinks(p, from, to);
+        if (!p.track(trackId) || trackId == MASTER_ID) return 0;
+        int at = p.trackIndex(trackId) + 1;
+        const auto buses = outputs::of(p, trackId);     // the outputs of a plugin are copied after it
+        for (const int b : buses) at = std::max(at, p.trackIndex(b) + 1);
+        const auto duplicate = [&p](int trackId, int at, int from) {      // from: the instrument of a copied output
+            Track copy = *p.track(trackId);
+            copy.id = p.newId();
+            copy.name = p.uniqueTrackName(copy.name);
+            if (from) copy.outputOf = from;
+            copy.automation.clear();
+            // Where its settings are now: what moves them is copied too
+            std::vector<std::pair<QString, QString>> places { { QStringLiteral("tr/%1/").arg(trackId), QStringLiteral("tr/%1/").arg(copy.id) } };
+            for (auto& e : copy.effects) {
+                const QString from = QStringLiteral("fx/%1/%2/").arg(trackId).arg(e.uid);
+                e.uid = p.newId();
+                places.push_back({ from, QStringLiteral("fx/%1/%2/").arg(copy.id).arg(e.uid) });
+            }
+            for (auto& s : copy.noteEffects) {
+                const QString from = QStringLiteral("nf/%1/%2/").arg(trackId).arg(s.uid);
+                s.uid = p.newId();
+                places.push_back({ from, QStringLiteral("nf/%1/%2/").arg(copy.id).arg(s.uid) });
+            }
+            const int id = p.insertTrack(at, copy);
+            for (const auto& [from, to] : places) modulation::copyLinks(p, from, to);
+            return id;
+        };
+        id = duplicate(trackId, at, 0);
+        for (const int b : buses) duplicate(b, ++at, id);
     }
     a.notifyChanged(true);
     a.selectTrack(id);

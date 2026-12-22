@@ -49,6 +49,13 @@ public:
     virtual double outputValue(int id) const { (void)id; return 0.0; }
     // Samples between the input of the plugin and its output (look-ahead, spectral effects...)
     virtual int latency() const { return 0; }
+    // --- The outputs of an instrument after the main one, in pairs: 1 is the first of them ---
+    static constexpr size_t MAX_LISTENERS = 64;
+    struct Listener { int pair = 0; float* left = nullptr; float* right = nullptr; };
+    virtual QStringList outputs() { return {}; }                // their names, main thread
+    virtual void useOutputs(const std::vector<int>& pairs) { (void)pairs; }     // in order; not while it plays
+    // process() adds them to these buffers. Said before each block
+    void hearOutputs(const Listener* list, size_t count) { m_listeners.assign(list, list + std::min(count, MAX_LISTENERS)); }
     virtual void allNotesOff() {}
     // For plugins that take a sound (kit::Processor::setSound), samples 0: none
     virtual void setSound(const float* left, const float* right, int samples, float sampleRate) { (void)left; (void)right; (void)samples; (void)sampleRate; }
@@ -77,6 +84,10 @@ public:
     virtual bool hasEditor() const = 0;
     virtual void showEditor() = 0;
     virtual EditorWindow* editorWindow() { return nullptr; }    // made when it is first asked for
+
+protected:
+    PluginInstance() { m_listeners.reserve(MAX_LISTENERS); }
+    std::vector<Listener> m_listeners;
 };
 
 class PluginHost {

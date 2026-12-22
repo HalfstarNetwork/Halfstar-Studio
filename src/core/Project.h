@@ -121,6 +121,9 @@ struct Track {
     std::vector<EffectSlot> effects;
     std::vector<NoteSlot> noteEffects;      // instruments, in the order the notes go through them
     int notesFrom = 0;              // an instrument that also plays the notes of this track (core/Layers.h)
+    // A bus filled by an instrument from elsewhere (core/PluginOutputs.h): its track, and which of its outputs,
+    // 1 for the first after the main one. 0: a bus as any other
+    int outputOf = 0, outputPair = 0;
     // Audio tracks: the input of the sound card it is recorded from. 0: the first two, as they come,
     // n: input n alone, -n: a pair, inputs n and n + 1
     int input = 0;
