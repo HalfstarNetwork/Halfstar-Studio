@@ -1,10 +1,10 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 // Halfstar FLAC — FLAC export, without any library.
 #include "FlacEncoder.h"
+#include "core/SaveFile.h"
 #include "core/Extensions.h"
 
 #include <QCryptographicHash>
-#include <QSaveFile>
 #include <algorithm>
 #include <cmath>
 #include <random>
@@ -30,12 +30,7 @@ static bool encodeFlac(const QString& path, const float* L, const float* R, size
         }
     const QByteArray md5 = QCryptographicHash::hash(raw, QCryptographicHash::Md5);
     const auto file = flac::encode(l, r, bits, sampleRate, reinterpret_cast<const uint8_t*>(md5.constData()));
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char*>(file.data()), qint64(file.size())) != qint64(file.size()) || !f.commit()) {
-        if (error) *error = f.errorString();
-        return false;
-    }
-    return true;
+    return saveFile(path, QByteArray::fromRawData(reinterpret_cast<const char*>(file.data()), qsizetype(file.size())), error);
 }
 
 class FlacModule : public Module {

@@ -1,12 +1,12 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "MusicXml.h"
+#include "core/SaveFile.h"
 #include "net/Archive.h"
 
 #include <QDir>
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QFile>
-#include <QSaveFile>
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
 #include <algorithm>
@@ -127,9 +127,8 @@ static void writeHarmony(QXmlStreamWriter& x, const Label& l, int begin) {
 }
 
 bool writeXml(const QString& path, const Score& s, const QString& title, const QString& composer, QString* error) {
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) { if (error) *error = file.errorString(); return false; }
-    QXmlStreamWriter x(&file);
+    QByteArray content;
+    QXmlStreamWriter x(&content);
     x.setAutoFormatting(true);
     x.setAutoFormattingIndent(1);
     x.writeStartDocument("1.0", false);
@@ -272,8 +271,7 @@ bool writeXml(const QString& path, const Score& s, const QString& title, const Q
     }
     x.writeEndElement();
     x.writeEndDocument();
-    if (!file.commit()) { if (error) *error = file.errorString(); return false; }
-    return true;
+    return saveFile(path, content, error);
 }
 
 bool readXml(const QString& path, std::vector<NoteTrack>& tracks, double* bpm, QString* error, TimeSignature* meter) {

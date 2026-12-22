@@ -1,5 +1,6 @@
 // Part of Halfstar Studio. Licensed under the Apache License 2.0, see LICENSE.
 #include "LyricsController.h"
+#include "core/SaveFile.h"
 #include "Sheet.h"
 #include "core/App.h"
 #include "core/Arranging.h"
@@ -12,7 +13,6 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QMessageBox>
-#include <QSaveFile>
 #include <QSettings>
 #include <QSyntaxHighlighter>
 #include <QTextDocument>
@@ -411,8 +411,7 @@ void LyricsController::exportFile(const QString& format) {
     QString path = QFileDialog::getSaveFileName(nullptr, title, App::userDir() + QLatin1Char('/') + name + QLatin1Char('.') + format, filter);
     if (path.isEmpty()) return;
     if (!path.endsWith(QLatin1Char('.') + format, Qt::CaseInsensitive)) path += QLatin1Char('.') + format;
-    QSaveFile f(path);
-    if (!f.open(QIODevice::WriteOnly) || f.write(content.toUtf8()) < 0 || !f.commit()) QMessageBox::warning(nullptr, title, QStringLiteral("The file could not be written."));
+    if (!saveFile(path, content.toUtf8())) QMessageBox::warning(nullptr, title, QStringLiteral("The file could not be written."));
     else emit App::get().statusMessage(QStringLiteral("Lyrics saved"));
 }
 

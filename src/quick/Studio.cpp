@@ -155,6 +155,19 @@ bool Studio::modified() const { return App::get().isModified(); }
 bool Studio::playing() const { return App::get().engine().isPlaying(); }
 bool Studio::looping() const { auto& p = App::get().project(); auto g = p.lock(); return p.looping; }
 bool Studio::metronome() const { return App::get().engine().metronome(); }
+QVariantMap Studio::click() const {
+    const auto c = App::get().engine().click();
+    return { { "sound", c.sound }, { "volume", c.volume }, { "halves", c.halves }, { "onlyRecording", c.onlyRecording }, { "countIn", c.countIn } };
+}
+void Studio::setClick(const QString& what, const QVariant& value) {
+    QSettings s;
+    if (what == QLatin1String("countIn")) {
+        s.setValue("recording/countIn", value.toInt() > 0);
+        if (value.toInt() > 0) s.setValue("recording/countInBars", value);
+    } else s.setValue("metronome/" + what, value);
+    App::get().engine().setClickFromSettings();
+    emit transportChanged();
+}
 bool Studio::monitoring() const { return App::get().engine().monitoring(); }
 void Studio::setMonitoring(bool on) {
     App::get().engine().setMonitoring(on);

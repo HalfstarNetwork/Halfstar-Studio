@@ -5,10 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Arrangement: Alt+drag the edge of a clip to stretch it, sound, notes or automation; Ctrl+Alt+drag to move what is inside without moving the clip
 - *Sound › The song follows it*, on an audio clip: the bars, the metronome and the tempo of the song go with someone who plays without a metronome, or with an old record. What was recorded together stays together, and the bars are moved by a beat, or counted twice as fast or slow, in one click
 - Build a song (Arrangement): the loop section becomes a whole song, with an intro, verses, choruses, a bridge and an ending. Five forms, from a beat to a club track; who plays where is seen and changed on a grid before it is written, and the drums can stop for a beat before a chorus
 - Clipper: louder drums and 808s, their peaks cut without the harsh notes of a digital overload; from a hard to a soft edge, and *Cut only* to hear what is lost
 - Timing of a track (Mixer): up to 100 milliseconds before or after the others, in exports and stems too, for a snare that drags or a bass that lets the kick go first
+- Metronome (right-click its button): beep, wood or tick, its volume, clicks between the beats, only while recording, and one or two bars counted before a recording
 - Pan and tuning of each note (*Pan* and *Fine*, in the graph of the Sequencer and in the lane of the Piano roll), with the sampler, the drum pads, SoundFonts, the Halfstar instruments, and the plugins that know them
 - Beat Repeat: the end of a bar caught and played again on the grid, for fills, rolls and glitches; by chance, backwards, higher or lower each time, or for as long as you hold it
 - Vinyl: an old record on an old turntable, with its dust, its wear, a pitch that goes round, and a motor that can be stopped
@@ -177,6 +179,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Notes that never ended: when a preset or Mono was changed while they sounded, when the song was started or another track selected with a key down in the Piano roll, when the Score was closed, and slides and repeated keys in plugins from elsewhere
 - Stop pressed twice silences everything at once: held echoes, tails, and plugins that lost the end of a note
+- With a full disk, a small project could be replaced by the beginning of itself, without a word. Projects, presets, effect chains, MIDI files, scores and lyrics are now written whole or not at all, and an autosave that fails is said
 - *Generate*, on drum pads, erased the notes of every pad: it only writes the selected one. On an 808 or a sampler tuned to another note, it wrote notes that were too high or too low
 - Sequencer: *Fill every…* put a second hit on steps that are a little late or early
 - The application rests when nothing moves: the window was drawn again all the time, even with nothing playing

@@ -1,4 +1,5 @@
 #include "SoundIndex.h"
+#include "core/SaveFile.h"
 
 #include <QCoreApplication>
 #include <QDataStream>
@@ -6,7 +7,6 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
-#include <QSaveFile>
 #include <QStandardPaths>
 #include <algorithm>
 #include <array>
@@ -183,9 +183,8 @@ void SoundIndex::save() {
     std::lock_guard g(m_mutex);
     if (!m_unsaved.exchange(false)) return;
     QDir().mkpath(QFileInfo(file()).absolutePath());
-    QSaveFile f(file());
-    if (!f.open(QIODevice::WriteOnly)) return;
-    QDataStream out(&f);
+    QByteArray content;
+    QDataStream out(&content, QIODevice::WriteOnly);
     out.setVersion(QDataStream::Qt_6_4);
     out << kFormat << qint32(m_entries.size());
     for (auto it = m_entries.constBegin(); it != m_entries.constEnd(); ++it) {
@@ -193,7 +192,7 @@ void SoundIndex::save() {
         out << it.key() << it->modified << it->size << i.seconds << i.bpm << i.loop << qint32(i.key.root) << qint32(i.key.scale) << i.key.confidence;
         for (const float v : i.timbre) out << v;
     }
-    f.commit();
+    saveFile(file(), content);
 }
 
 void SoundIndex::load() {

@@ -9,6 +9,7 @@ set(HALFSTAR_SOURCES
     core/ProjectStore.cpp
     core/ProjectFiles.cpp
     core/Presets.cpp
+    core/SaveFile.cpp
     core/EffectGraph.cpp
     core/PluginManager.cpp
     core/PluginOptions.cpp

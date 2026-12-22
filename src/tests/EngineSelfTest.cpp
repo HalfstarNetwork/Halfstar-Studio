@@ -1003,9 +1003,10 @@ int runEngineSelfTest() {
             const int inputs[] = { 2, -3, 7 };
             for (int i = 0; i < 3; ++i) { Track& t = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Mic / 1")); t.input = inputs[i]; ids[i] = t.id; }
         }
-        QSettings settings;
-        const QVariant countIn = settings.value("recording/countIn");
-        settings.setValue("recording/countIn", false);
+        const auto usual = e.click();
+        auto noCount = usual;
+        noCount.countIn = 0;
+        e.setClick(noCount);
         e.setRecordingsDir(b.dir.path());
         e.setRecordArmed(true, ids[0]);
         const bool added = e.recordOn(ids[1], true) && e.recordOn(ids[2], true) && e.recordedTracks() == 3 && e.isRecordedOn(ids[1]);
@@ -1021,8 +1022,33 @@ int runEngineSelfTest() {
         e.setRecordArmed(false, 0);
         e.setInputChannels(0);
         e.setRecordingsDir({});
-        if (countIn.isValid()) settings.setValue("recording/countIn", countIn); else settings.remove("recording/countIn");
         b.check(added && refused && !e.isRecordedOn(ids[0]), "tracks are added to a recording, not while it runs");
+        // Two bars are counted before the next one
+        {
+            auto two = usual;
+            two.countIn = 2;
+            e.setClick(two);
+            e.setRecordingsDir(b.dir.path());
+            e.setRecordArmed(true, ids[0]);
+            e.shutdown();
+            e.setInputChannels(4);
+            e.setPosition(0);
+            e.play();
+            Stereo counted;
+            const auto pass = [&](int blocks) { for (int k = 0; k < blocks; ++k) { e.audioCallback(out.data(), BLOCK); e.captureCallback(in.data(), BLOCK); for (int i = 0; i < BLOCK; ++i) counted.push_back(out[size_t(i) * 2]); } };
+            pass(390);
+            const bool counting = e.countingIn() && !e.isRecording() && e.positionTicks() == 0;
+            pass(20);
+            const bool then = !e.countingIn() && e.isRecording() && e.positionTicks() > 0;
+            e.stop();
+            e.setRecordArmed(false, 0);
+            e.setInputChannels(0);
+            e.setRecordingsDir({});
+            e.setClick(usual);
+            int clicks = 0;
+            for (int beat = 0; beat < 8; ++beat) clicks += level(counted, size_t(beat) * 24000, size_t(beat) * 24000 + 400) > 0.02f;
+            b.check(counting && then && clicks == 8, "two bars are counted before a recording");
+        }
         const float wanted[3][2] = { { 0.2f, 0.2f }, { 0.3f, 0.4f }, { 0, 0 } };
         bool good = p.clips.size() == 3;
         for (size_t i = 0; good && i < 3; ++i) {
@@ -1245,8 +1271,7 @@ int runEngineSelfTest() {
         Project& p = b.fresh();
         AudioEngine& e = b.app.engine();
         QSettings settings;
-        const QVariant countIn = settings.value("recording/countIn"), punch = settings.value("recording/punch"), bars = settings.value("recording/punchBars");
-        settings.setValue("recording/countIn", true);
+        const QVariant punch = settings.value("recording/punch"), bars = settings.value("recording/punchBars");
         settings.setValue("recording/punch", true);
         settings.setValue("recording/punchBars", 1);
         const int voice = b.audioTrack(p, QStringLiteral("Voice"), flat, 4), band = b.audioTrack(p, QStringLiteral("Band"), flat, 4);
@@ -1272,7 +1297,6 @@ int runEngineSelfTest() {
         e.setInputChannels(0);
         e.setRecordingsDir({});
         const auto back = [&](const char* key, const QVariant& v) { if (v.isValid()) settings.setValue(key, v); else settings.remove(key); };
-        back("recording/countIn", countIn);
         back("recording/punch", punch);
         back("recording/punchBars", bars);
         b.check(early && std::abs(blocks * BLOCK - 4.5 * RATE) < 2 * BLOCK, "punch: the song starts a bar before, and ends a beat after");
@@ -1464,6 +1488,31 @@ int runEngineSelfTest() {
         const auto waltz = clicks({ 3, 4 }), sway = clicks({ 6, 8 });
         b.check(waltz.first == 6, "3/4: three clicks to a bar");
         b.check(sway.first == 12 && sway.second > 1.8, "6/8: six clicks, those between the beats softer");
+        // Its sounds, its volume, and what is between the beats
+        AudioEngine& e = b.app.engine();
+        const auto usual = e.click();
+        bool heard = true;
+        for (int sound = 0; sound < AudioEngine::Click::SoundCount; ++sound) {
+            const auto bar = [&](float volume, bool halves) {
+                b.fresh();
+                e.setClick({ sound, volume, halves, false, 1 });
+                e.setMetronome(true);
+                const Stereo x = b.play(96000);
+                e.setMetronome(false);
+                return x;
+            };
+            const Stereo soft = bar(0.25f, false), loud = bar(1, true);
+            const float first = level(loud, 0, 400);
+            heard &= first > 0.2f && first < 1 && std::abs(level(soft, 0, 400) / first - 0.25f) < 0.06f && level(loud, 12000, 12400) > 0.03f && level(loud, 12000, 12400) < first * 0.6f && level(soft, 12000, 23000) < 0.002f;
+        }
+        b.check(heard, "each sound of the metronome, at the volume that is asked, and between the beats");
+        b.fresh();
+        e.setClick({ 0, 0.5f, false, true, 1 });
+        e.setMetronome(true);
+        const float quiet = level(b.play(48000), 0, 48000);
+        e.setMetronome(false);
+        b.check(quiet == 0, "a metronome that waits for a recording");
+        e.setClick(usual);
     }
     // Takes recorded over a loop: a file with one level per pass, that began half a bar into the section
     {
