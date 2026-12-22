@@ -29,7 +29,7 @@ private:
     std::vector<std::pair<int, int>> m_held; // (tag, key)
 };
 
-void Bass808Instrument::reset() { m_env.kill(); m_held.clear(); }
+void Bass808Instrument::reset() { m_env.kill(); m_held.clear(); m_rng = {}; }
 
 void Bass808Instrument::noteOn(const kit::NoteEvent& e) {
     using namespace B808P;

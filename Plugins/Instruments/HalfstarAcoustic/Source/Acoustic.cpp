@@ -116,8 +116,8 @@ class AcousticInstrument : public kit::InstrumentProcessor {
         const int index = std::clamp(int(m_p[AcoP::Instrument]), 0, kInstrumentCount - 1);
         const Zones* z = s_zones[size_t(index)].load();
         if (z) return z;
-        if (m_first) {
-            // First block after loading the plugin: hosts run it before playback matters
+        if (m_first || (m_ctx && m_ctx->offline)) {
+            // First block after loading the plugin: hosts run it before playback matters. An export waits too
             loadInstrument(index);
         } else if (!m_loading.exchange(true)) {
             if (m_loader.joinable()) m_loader.join();
@@ -153,7 +153,7 @@ class AcousticInstrument : public kit::InstrumentProcessor {
 
 public:
     ~AcousticInstrument() override { if (m_loader.joinable()) m_loader.join(); }
-    void reset() override { for (auto& v : m_voices) { v.zone = nullptr; v.env.kill(); } }
+    void reset() override { for (auto& v : m_voices) v = {}; m_age = 0; m_wow = 0; }
 
 protected:
     void noteOn(const kit::NoteEvent& e) override {

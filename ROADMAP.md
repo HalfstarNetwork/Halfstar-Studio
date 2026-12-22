@@ -326,6 +326,19 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Several tracks recorded at once, each from its own input of the sound card, alone or in stereo
 - [x] Every input of the sound card is used as it is (from the third one they were mixed together)
 
+## Chapter 16 — The same song, the same file
+
+- [x] The same song always gives the same export
+
+## Chapter 17 — Songs from other studios (taken by `feat/modulation`)
+
+Two plugins, turned off by default. Made by looking at files and at public documentation of the
+formats; no code, sound or preset of other software.
+
+- [ ] FL Studio projects (.flp): import and export
+- [ ] Ableton Live sets (.als): import and export
+- [ ] What could not be taken over is always said
+
 # Words and songwriting — the `feat/lyrics` branch
 
 ## Chapter 1 — The words of the song
