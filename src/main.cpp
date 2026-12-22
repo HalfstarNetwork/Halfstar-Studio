@@ -773,9 +773,13 @@ int main(int argc, char* argv[]) {
             { auto g = p.lock(); if (const auto all = halfstar::live::scenes(p); !all.empty()) for (const auto& t : p.tracks) what.push_back({ t.id, halfstar::live::clipIn(p, t.id, all[std::min<size_t>(1, all.size() - 1)]) }); }
             halfstar::App::get().engine().launch(what, 0);
         }
-        // --action <plugin>: runs the first action of a plugin (opens its window)
-        if (const int ni = int(args.indexOf(QStringLiteral("--action"))); ni > 0 && ni + 1 < args.size())
+        // --action <plugin>: runs the first action of a plugin (opens its window), on the first clip of the selected track
+        if (const int ni = int(args.indexOf(QStringLiteral("--action"))); ni > 0 && ni + 1 < args.size()) {
+            int clip = 0;
+            { auto g = halfstar::App::get().project().lock(); for (const auto& c : halfstar::App::get().project().clips) if (c.track == selected) { clip = c.id; break; } }
+            if (clip) halfstar::App::get().selectClip(clip);
             for (const auto& action : halfstar::Extensions::get().actions) if (action.plugin == args[ni + 1]) { action.run(); break; }
+        }
         if (args.contains(QStringLiteral("--home"))) emit studio->homeRequested();
         if (args.contains(QStringLiteral("--palette"))) emit studio->paletteRequested();
         if (const int di = int(args.indexOf(QStringLiteral("--dialog"))); di > 0 && di + 1 < args.size()) emit studio->dialogRequested(args[di + 1]);

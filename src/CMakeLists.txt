@@ -26,6 +26,7 @@ set(HALFSTAR_SOURCES
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
     tests/SoundBankSelfTest.cpp
+    tests/SplitSelfTest.cpp
     tests/BrowserSelfTest.cpp
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
