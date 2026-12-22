@@ -1,4 +1,4 @@
-// The settings of a VST3 plugin that were given a knob in the app, and how to add others
+// The sounds of a plugin from elsewhere, its settings that were given a knob in the app, and how to add others
 import QtQuick
 import QtQuick.Controls.Basic as T
 import QtQuick.Layouts
@@ -7,8 +7,26 @@ import Halfstar.Core
 ColumnLayout {
     id: root
     property alias prefix: settings.prefix
+    property bool above: false          // the editor of the plugin is over it
+    readonly property bool hasKnobs: settings.knobs.length > 0
     spacing: 10
     PluginSettings { id: settings }
+
+    RowLayout {
+        visible: settings.programs.length > 1
+        spacing: 4
+        HIconButton { iconName: "left"; tip: "Previous sound"; enabled: settings.program > 0; onClicked: settings.program = settings.program - 1 }
+        HComboBox {
+            Layout.fillWidth: true
+            Layout.maximumWidth: 280
+            tip: "Sounds of the plugin\nThe ones it came with. Its settings are replaced"
+            model: settings.programs
+            currentIndex: settings.program
+            onModelChanged: currentIndex = Qt.binding(() => settings.program)
+            onActivated: (i) => settings.program = i
+        }
+        HIconButton { iconName: "right"; tip: "Next sound"; enabled: settings.program + 1 < settings.programs.length; onClicked: settings.program = settings.program + 1 }
+    }
 
     RowLayout {
         spacing: 8
@@ -87,7 +105,8 @@ ColumnLayout {
         visible: settings.knobs.length === 0
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
-        text: "The controls of this plugin are in its own window. Give a knob here to the ones you want to automate, or to move with an LFO, a macro or a MIDI controller: turn it in the window, then add it."
+        text: root.above ? "To automate a setting of this plugin, or to move it with an LFO, a macro or a MIDI controller: turn its knob, then add it here."
+                        : "The controls of this plugin are in its own window. Give a knob here to the ones you want to automate, or to move with an LFO, a macro or a MIDI controller: turn it in the window, then add it."
         color: Theme.textDim
         font.family: Theme.fontFamily
         font.pointSize: Theme.fontSize
@@ -98,5 +117,5 @@ ColumnLayout {
         Layout.fillHeight: true
         params: settings.knobs
     }
-    Item { visible: settings.knobs.length === 0; Layout.fillHeight: true }
+    Item { visible: settings.knobs.length === 0 && !root.above; Layout.fillHeight: true }
 }

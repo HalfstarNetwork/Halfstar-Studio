@@ -8,6 +8,11 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 
 namespace {
 
@@ -17,12 +22,37 @@ struct Plugin {
     bool tone = false;
     float gain = 0.5f, colour = 0.25f, bend = 0.5f;
     float rate = 44100;
+    int program = 0;
     int key = -1, starts = 0, stops = 0;
     double phase = 0;
     struct Event { int offset; unsigned char data[3]; };
     std::vector<Event> events;
     float chunk[2] = {};
+    int opened = 0;
+    void* window = nullptr;         // where it was asked to draw
 };
+// An editor: a plain orange square with a smaller blue one, in the window of the host
+constexpr int WIDTH = 520, HEIGHT = 300;
+void draw(void* window) {
+#ifdef _WIN32
+    CreateWindowExA(0, "STATIC", "Test Tone", WS_CHILD | WS_VISIBLE, 0, 0, WIDTH, HEIGHT, static_cast<HWND>(window), nullptr, nullptr, nullptr);
+#else
+    static void* x11 = dlopen("libX11.so.6", RTLD_NOW);
+    if (!x11) return;
+    using Open = void* (*)(const char*);
+    using Make = unsigned long (*)(void*, unsigned long, int, int, unsigned, unsigned, unsigned, unsigned long, unsigned long);
+    using Do = int (*)(void*, unsigned long);
+    static void* display = reinterpret_cast<Open>(dlsym(x11, "XOpenDisplay"))(nullptr);
+    if (!display) return;
+    const auto make = reinterpret_cast<Make>(dlsym(x11, "XCreateSimpleWindow"));
+    const auto show = reinterpret_cast<Do>(dlsym(x11, "XMapWindow")), sync = reinterpret_cast<Do>(dlsym(x11, "XSync"));
+    const unsigned long back = make(display, reinterpret_cast<unsigned long>(window), 0, 0, WIDTH, HEIGHT, 0, 0, 0xe08030);
+    show(display, back);
+    show(display, make(display, back, 40, 40, 200, 80, 0, 0, 0x3060c0));
+    sync(display, 0);
+#endif
+}
+
 Plugin& of(vst_effect_t* e) { return *static_cast<Plugin*>(e->effect_internal); }
 
 void VST_FUNCTION_INTERFACE setParameter(vst_effect_t* e, uint32_t i, float v) {
@@ -66,8 +96,11 @@ intptr_t VST_FUNCTION_INTERFACE control(vst_effect_t* e, int32_t opcode, int32_t
     case VST_EFFECT_OPCODE_PARAM_NAME: return say(index == 0 ? "Gain" : "Colour");
     case VST_EFFECT_OPCODE_PARAM_LABEL: return say(index == 0 ? "%" : "");
     case VST_EFFECT_OPCODE_PARAM_VALUE_TO_STRING: return say(index == 0 ? "half" : "blue");
+    case VST_EFFECT_OPCODE_SET_PROGRAM: p.program = int(value); p.gain = 0.25f * float(value + 1); return 1;
+    case VST_EFFECT_OPCODE_GET_PROGRAM: return p.program;
+    case 0x1d: return index == 2 ? 0 : say(index == 0 ? "Soft" : "Loud");       // the last one has no name
     case VST_EFFECT_OPCODE_GET_CHUNK_DATA: p.chunk[0] = p.gain; p.chunk[1] = p.colour; *static_cast<void**>(ptr) = p.chunk; return sizeof p.chunk;
-    case VST_EFFECT_OPCODE_SET_CHUNK_DATA: if (value != intptr_t(sizeof p.chunk)) return 0; std::memcpy(p.chunk, ptr, sizeof p.chunk); p.gain = p.chunk[0]; p.colour = p.chunk[1]; return 1;
+    case VST_EFFECT_OPCODE_SET_CHUNK_DATA: if (value != intptr_t(sizeof p.chunk)) return 0; std::memcpy(p.chunk, ptr, sizeof p.chunk); /* as some do, it forgets one: the gain */ p.colour = p.chunk[1]; return 1;
     case VST_EFFECT_OPCODE_EVENT: {
         // The number of events, a word, then their places
         const int n = *static_cast<int32_t*>(ptr);
@@ -75,6 +108,16 @@ intptr_t VST_FUNCTION_INTERFACE control(vst_effect_t* e, int32_t opcode, int32_t
         for (int i = 0; i < n; ++i) p.events.push_back({ list[i]->midi._pad_00[2], { static_cast<unsigned char>(list[i]->midi.data[0]), static_cast<unsigned char>(list[i]->midi.data[1]), static_cast<unsigned char>(list[i]->midi.data[2]) } });
         return 1;
     }
+    case VST_EFFECT_OPCODE_EDITOR_GET_RECT: {
+        static vst_rect_t size;
+        size = {};
+        size.right = WIDTH;
+        size.bottom = HEIGHT;
+        *static_cast<vst_rect_t**>(ptr) = &size;
+        return 1;
+    }
+    case VST_EFFECT_OPCODE_EDITOR_OPEN: ++p.opened; p.window = ptr; draw(ptr); return 1;
+    case VST_EFFECT_OPCODE_EDITOR_CLOSE: p.window = nullptr; return 1;
     case VST_EFFECT_OPCODE_CUSTOM:      // the questions of the test
         if (index == 1) return p.starts;
         if (index == 2) return p.stops;
@@ -118,9 +161,10 @@ vst_effect_t* VST_FUNCTION_INTERFACE VSTPluginMain(vst_host_callback_t host) {
     e.set_parameter = &setParameter;
     e.get_parameter = &getParameter;
     e.num_params = wanted ? 2 : 0;
+    e.num_programs = wanted == 1 ? 3 : 1;
     e.num_inputs = p->tone ? 0 : 2;
     e.num_outputs = p->tone ? 4 : 2;
-    e.flags = VST_EFFECT_FLAG_SUPPORTS_FLOAT | (p->tone ? VST_EFFECT_FLAG_INSTRUMENT | VST_EFFECT_FLAG_CHUNKS : 0);
+    e.flags = VST_EFFECT_FLAG_SUPPORTS_FLOAT | (p->tone ? VST_EFFECT_FLAG_EDITOR | VST_EFFECT_FLAG_INSTRUMENT | VST_EFFECT_FLAG_CHUNKS : 0);
     e.delay = p->tone ? 0 : 32;
     e.unique_id = int32_t(1000 + wanted);
     return &e;
