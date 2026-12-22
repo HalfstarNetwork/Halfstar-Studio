@@ -356,6 +356,7 @@ public:
 
     Track& addTrack(TrackKind kind, InstrumentType type, const QString& name);
     void removeTrack(int id);
+    void removeSend(int track, int bus);        // with what moves it
     // Puts a track before another one (beforeId 0 = at the end). The sound does not change:
     // buses are mixed in the order of their routing, and sidechains keep their source.
     void moveTrack(int id, int beforeId);
@@ -409,7 +410,7 @@ private:
 };
 
 // --- Generic parameter access by text id (automation, knobs) ---
-// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
+// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/send/<bus>", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
 // (track id 0 = master), "nf/<trackId>/<uid>/<n>" (note effect), "macro/0/<n>", "lfo/0/<id>/<n>".
 // VST3 plugins from elsewhere: "tr/<id>/v/<id given by the plugin>", "fx/<trackId>/<uid>/v/<...>"
 struct ParamRef {

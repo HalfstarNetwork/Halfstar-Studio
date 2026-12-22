@@ -119,7 +119,13 @@ int add(Project& p, const Project& from) {
         for (const auto& [was, is] : places) {
             if (!l.param.startsWith(was)) continue;
             l.id = p.newId();
-            l.param = is + l.param.mid(was.size());
+            QString rest = l.param.mid(was.size());
+            if (rest.startsWith(QLatin1String("send/"))) {      // the bus has another number too
+                const int bus = now(rest.mid(5).toInt());
+                if (!bus) break;
+                rest = QStringLiteral("send/%1").arg(bus);
+            }
+            l.param = is + rest;
             p.lfos.push_back(l);
             break;
         }
