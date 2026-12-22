@@ -78,6 +78,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- Community: a plugin updated or removed while it was running could come back in its old version at the next start
 - A MIDI file cut in the middle of its tempo is no longer read past its end
 - Audio clips keep the attack of their sound: a short fade softened the first hit of drum loops
 - Folding a group, or comparing the settings of an effect, no longer unfreezes a track

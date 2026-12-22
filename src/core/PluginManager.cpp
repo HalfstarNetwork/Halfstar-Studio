@@ -45,12 +45,28 @@ static QStringList toList(const QJsonValue& v) {
     return l;
 }
 
+// What an update or a removal could not delete while the plugin was running
+void PluginManager::tidy(const QString& root) {
+    const QDir dir(root);
+    for (const QString& folder : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QString path = dir.filePath(folder);
+        if (folder.endsWith(QLatin1String(kRemoved))) QDir(path).removeRecursively();
+        if (!folder.endsWith(QLatin1String(kReplaced))) continue;
+        const QString now = path.chopped(qsizetype(qstrlen(kReplaced)));
+        // stopped in the middle of an update: the version before it is put back
+        if (QFileInfo::exists(now)) QDir(path).removeRecursively();
+        else QDir().rename(path, now);
+    }
+}
+
 void PluginManager::scanRoot(const QString& root, bool builtIn) {
     QDirIterator it(root, { QStringLiteral("*.hsplugin") }, QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext()) {
         const QString path = it.next();
         // Ignore descriptors shipped inside another plugin's files (e.g. a pack in Content/)
         const QStringList parts = QDir(root).relativeFilePath(path).split(QLatin1Char('/'));
+        const QString& top = parts.first();
+        if (parts.size() > 1 && (top.startsWith(QLatin1Char('.')) || top.endsWith(QLatin1String(kReplaced)) || top.endsWith(QLatin1String(kRemoved)) || top.endsWith(QStringLiteral(".old")))) continue;
         bool nested = false;
         for (int i = 1; i + 1 < parts.size(); ++i)
             nested |= parts[i] == QStringLiteral("Content") || parts[i] == QStringLiteral("Binaries");
@@ -95,6 +111,7 @@ void PluginManager::scan() {
     m_scanned = true;
     m_plugins.clear();
     scanRoot(appPluginsDir(), true);
+    tidy(userPluginsDir());
     scanRoot(userPluginsDir(), false);
     std::sort(m_plugins.begin(), m_plugins.end(), [](const PluginDescriptor& a, const PluginDescriptor& b) {
         if (a.category != b.category) return a.category < b.category;

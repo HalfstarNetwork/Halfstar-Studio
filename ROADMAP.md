@@ -65,7 +65,8 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The stress test also freezes, bends automation, draws chances, changes takes and effect chains
 - [x] Review of the piano roll, the sequencer, MIDI, projects and export: see the changelog
 - [x] The thread sanitizer: nothing found
-- [ ] Review of the Browser, the community packs and the launcher
+- [x] Review of the community packs and the launcher
+- [ ] Review of the Browser
 
 ## Chapter 9 — From notes to sound
 
