@@ -33,6 +33,8 @@
 #include "quick/ReferenceController.h"
 #include "quick/SpectrumAnalyser.h"
 #include "quick/SongPreview.h"
+#include "core/Beats.h"
+#include "quick/ClipController.h"
 #include "ui/TrackActions.h"
 #include "WaveMeter.h"
 
@@ -791,6 +793,123 @@ int runEngineSelfTest() {
         e.setCoresFromSettings();
         fprintf(stderr, "     one core: %.2f s, shared: %.2f s\n", alone, shared);
         b.check(different.isEmpty(), qPrintable(QStringLiteral("tracks computed at once sound the same %1").arg(different.join(QLatin1Char(' ')))));
+    }
+    // Someone who plays without a metronome: the song goes with them
+    {
+        // Two minutes that go from 96 to 84 and up to 108 BPM, each hit a little beside its beat
+        std::vector<double> beat { 0.83 };
+        std::vector<double> bars;
+        unsigned seed = 5;
+        const auto chance = [&] { seed = seed * 1103515245u + 12345u; return double((seed >> 16) & 0x7fff) / 32768 - 0.5; };
+        while (beat.back() < 118) { const double t = beat.back(); beat.push_back(t + 60 / (96 + 12 * std::sin(t / 19))); }
+        std::vector<float> x(size_t(121 * RATE), 0.f);
+        const auto hit = [&](double at, double hz, double length, double gain, bool noise) { for (int i = 0; i < int(length * 5 * RATE); ++i) if (const size_t k = size_t(at * RATE) + size_t(i); k < x.size()) x[k] += float(gain * std::exp(-i / (length * RATE)) * (noise ? 2 * chance() : std::sin(6.2831853 * hz * i / RATE))); };
+        for (size_t i = 0; i + 1 < beat.size(); ++i) {
+            const double at = beat[i] + 0.012 * chance();
+            const bool one = i % 4 == 1;        // it begins with one beat before the bar
+            if (one) bars.push_back(beat[i]);
+            if (one || (i % 4 == 3 && i % 3)) hit(at, 60, 0.08, 0.7, false);
+            if (i % 4 == 2 || i % 4 == 0) hit(at, 0, 0.05, 0.3, true);
+            if (i % 5) hit(beat[i] + 0.5 * (beat[i + 1] - beat[i]) + 0.015 * chance(), 0, 0.015, 0.1, true);
+            hit(at, 220 * (1 + (i / 4) % 3 * 0.25), 0.2, 0.12, false);
+        }
+        const QString file = b.dir.filePath(QStringLiteral("free.wav"));
+        SampleCache::writeWav(file, x.data(), x.data(), int(x.size()), RATE, 24);
+        const SamplePtr sound = SampleCache::instance().get(file);
+        QElapsedTimer clock;
+        clock.start();
+        const auto found = beats::find(*sound);
+        const auto took = clock.elapsed();
+        int right = 0;
+        for (const double t : beat) right += std::any_of(found.begin(), found.end(), [&](const beats::Beat& f) { return std::abs(f.at - t) < 0.03; });
+        fprintf(stderr, "     %d beats of %d, %d found, in %lld ms\n", right, int(beat.size()), int(found.size()), (long long)took);
+        b.check(right > int(beat.size()) * 95 / 100 && int(found.size()) < int(beat.size()) * 105 / 100, "the beats of someone who plays freely are found");
+        Project& p = b.fresh();
+        int clip, voice, notes;
+        {
+            auto g = p.lock();
+            const int track = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Free")).id, other = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Voice")).id;
+            const auto add = [&](int on, double from, double to) { Clip c; c.id = p.newId(); c.track = on; c.type = ClipType::Audio; c.audioPath = file; c.start = int(from * 192); c.offset = c.start; c.length = int((to - from) * 192); p.clips.push_back(c); return c.id; };
+            clip = add(track, 0, 120);
+            voice = add(other, 30, 60);         // recorded with it: the same moments
+            notes = p.addNoteClip(p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Keys")).id, 8 * TICKS_PER_BAR, TICKS_PER_BAR).id;
+        }
+        b.app.notifyChanged(true);
+        b.app.commit(QStringLiteral("test"));
+        b.app.engine().prepareOffline(RATE);
+        const auto worst = [&](const std::vector<double>& wanted) {
+            const TempoMap map = p.tempoMap();
+            const Clip& c = *p.clip(clip);
+            const double zero = map.secondsAt(c.start - c.offset);
+            double most = 0;
+            for (const double t : wanted) { const double tick = map.tickAt(zero + t); most = std::max(most, std::abs(map.secondsBetween(std::round(tick / TICKS_PER_BAR) * TICKS_PER_BAR, tick))); }
+            return most;
+        };
+        ClipController clips;
+        b.app.selectClips({ clip, voice }, clip);
+        QString said;
+        const auto heard = QObject::connect(&b.app, &App::statusMessage, [&](const QString& text) { said = text; });
+        clips.songFollows();
+        fprintf(stderr, "     %s Worst bar: %.1f ms, %d changes\n", qPrintable(said), worst(bars) * 1000, int(p.tempos.size()));
+        b.check(worst(bars) < 0.04 && !p.clip(clip)->tempoSync && p.clip(notes)->start == 8 * TICKS_PER_BAR, "the bars of the song begin with those of the player");
+        const auto places = [&] { const TempoMap map = p.tempoMap(); const auto zero = [&](int id) { const Clip& c = *p.clip(id); return map.secondsAt(c.start - c.offset); }; return zero(voice) - zero(clip); };
+        fprintf(stderr, "     %.1f ms apart\n", places() * 1000);
+        b.check(std::abs(places()) < 0.012, "what was recorded together stays together");
+        // Heard as it was played
+        p.looping = false;
+        const auto y = b.play(5 * RATE);
+        double first = -1;
+        for (size_t i = 0; i < y.size() && first < 0; ++i) if (std::abs(y[i]) > 0.02f) first = double(i) / RATE;
+        const double due = p.tempoMap().secondsAt(p.clip(clip)->start) + beat[0];
+        fprintf(stderr, "     heard at %.3f s, %.3f s wanted\n", first, due);
+        b.check(std::abs(first - due) < 0.02, "and it is heard there, as it was played");
+        std::vector<double> later;
+        for (size_t i = 2; i < beat.size(); i += 4) later.push_back(beat[i]);
+        clips.songFollows(QStringLiteral("later"));
+        b.check(worst(later) < 0.04, "the bars can begin one beat later");
+        clips.songFollows(QStringLiteral("off"));
+        std::vector<double> between;
+        for (size_t i = 2; i + 1 < beat.size(); i += 4) between.push_back(0.5 * (beat[i] + beat[i + 1]));
+        b.check(worst(between) < 0.04, "or half a beat");
+        clips.songFollows(QStringLiteral("off"));
+        clips.songFollows(QStringLiteral("half"));
+        const double slow = p.tempoAt(p.clip(clip)->start + p.clip(clip)->length / 2.0);
+        clips.songFollows(QStringLiteral("twice"));
+        const double back = p.tempoAt(p.clip(clip)->start + p.clip(clip)->length / 2.0);
+        b.check(slow > 40 && slow < 56 && back > 82 && back < 110 && std::isfinite(back), "or be counted half as fast, and as before");
+        clips.songFollows(QStringLiteral("twice"));
+        b.check(p.tempoAt(p.clip(clip)->start + p.clip(clip)->length / 2.0) > 160, "or twice");
+        for (int i = 0; i < 7; ++i) b.app.undo();
+        b.check(p.tempos.empty() && p.clip(clip)->start == 0 && p.clip(voice)->start == 30 * 192, "all of it is undone");
+        // A noise has no beat
+        for (float& v : x) v = float(0.2 * chance());
+        for (size_t i = 0; i < x.size(); ++i) x[i] *= float(std::min(1.0, double(i) / RATE));
+        const QString hiss = b.dir.filePath(QStringLiteral("hiss.wav"));
+        SampleCache::writeWav(hiss, x.data(), x.data(), int(x.size()), RATE, 24);
+        const auto none = beats::find(*SampleCache::instance().get(hiss));
+        fprintf(stderr, "     %d in a noise\n", int(none.size()));
+        b.check(none.empty(), "no beat is found where there is none");
+        // Real music, whose tempo is known: the templates, with a tempo that moves
+        for (const char* id : { "halfstar.trap", "halfstar.house", "halfstar.lofi", "halfstar.pop", "halfstar.reggaeton" }) {
+            b.app.newProject(QString::fromLatin1(id));
+            Project& q = b.app.project();
+            { auto g = q.lock(); for (int bar = 1; bar < 12; ++bar) q.tempos.push_back({ bar * TICKS_PER_BAR, q.bpm * (1 + 0.05 * std::sin(bar * 0.9)), false }); }
+            b.app.notifyChanged(true);
+            AudioEngine::ExportOptions opt;
+            opt.wavPath = b.dir.filePath(QStringLiteral("%1.wav").arg(QString::fromLatin1(id).section('.', 1)));
+            opt.tailSeconds = 0;
+            QString error;
+            b.app.engine().exportSong(opt, nullptr, &error);
+            const SamplePtr music = SampleCache::instance().get(opt.wavPath);
+            const auto got = music ? beats::find(*music, 110) : std::vector<beats::Beat>();
+            const TempoMap map = q.tempoMap();
+            int on = 0;
+            for (const auto& g : got) { const double tick = map.tickAt(g.at), step = PPQ; on += std::abs(map.secondsBetween(std::round(tick / step) * step, tick)) < 0.035; }
+            const double each = got.size() > 1 ? 60 * double(got.size() - 1) / (got.back().at - got.front().at) : 0;
+            fprintf(stderr, "     %s at %.0f: counted at %.0f, %d of %d on a beat, bar on %d (beat %.2f)\n", id, q.bpm, each, on, int(got.size()), beats::firstOfBar(got, 4), got.empty() ? -1. : std::fmod(map.tickAt(got[size_t(beats::firstOfBar(got, 4))].at) / PPQ, 4));
+            b.check(int(got.size()) > 20 && on * 10 >= int(got.size()) * 9, "beats of real music, that slows down and speeds up");
+        }
+        QObject::disconnect(heard);
     }
     // Templates are heard on the welcome screen, and the project that is open knows nothing of it
     {

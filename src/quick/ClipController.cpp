@@ -1,4 +1,5 @@
 #include "ClipController.h"
+#include "core/Beats.h"
 #include "core/Warp.h"
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
@@ -7,6 +8,8 @@
 #include "core/Takes.h"
 #include "core/Sampling.h"
 
+#include <QCursor>
+#include <QGuiApplication>
 #include <QFileInfo>
 #include <cmath>
 
@@ -184,6 +187,68 @@ void ClipController::useTempoForProject() {
     a.notifyChanged(true);
     a.commit(QStringLiteral("Tempo"));
     emit a.statusMessage(QStringLiteral("The project is now at %1 BPM.").arg(bpm, 0, 'g', 5));
+}
+
+void ClipController::songFollows(const QString& change) {
+    auto& a = App::get();
+    const auto sounds = heard();
+    const int current = a.selectedClip();
+    const auto it = std::find_if(sounds.begin(), sounds.end(), [&](const Heard& h) { return h.clip.id == current; });
+    if (it == sounds.end()) return;
+    // Finding them takes a moment: kept, for the corrections that come after
+    static QString known;
+    static std::vector<beats::Beat> found;
+    if (known != it->clip.audioPath || change.isEmpty()) {
+        double around;
+        { auto g = a.project().lock(); around = a.project().tempoAt(it->clip.start); }
+        QGuiApplication::setOverrideCursor(Qt::WaitCursor);
+        // The tempo of a new project means nothing
+        found = beats::find(*it->sound, around == 120 ? 110 : around);
+        QGuiApplication::restoreOverrideCursor();
+        known = it->clip.audioPath;
+    }
+    if (found.empty()) { known.clear(); emit a.statusMessage(QStringLiteral("No regular beat was heard in this sound.")); return; }
+    std::vector<int> together;
+    for (const Heard& h : sounds) together.push_back(h.clip.id);
+    double slowest = 1e9, fastest = 0;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        const Clip* c = p.clip(current);
+        if (!c) return;
+        const int inBar = std::max(1, p.meter.barTicks() / p.meter.pulseTicks());
+        // Counted in half beats: how many of them make a beat, and the one that the first bar begins on
+        const std::vector<beats::Beat> halves = beats::twice(found);
+        int step = 2, from = 2 * beats::firstOfBar(found, inBar);
+        if (!change.isEmpty()) {
+            step = 0;
+            const double pulse = p.tempoMap().secondsBetween(c->start, c->start + c->length) / c->length * p.meter.pulseTicks();
+            for (const int way : { 2, 4, 1 }) for (int k = 0; k < way && !step; ++k) {
+                const auto beats = beats::every(halves, way, k);
+                if (beats.size() < 2 || std::abs(std::log2((beats.back().at - beats.front().at) / double(beats.size() - 1) / pulse)) > 0.3) continue;
+                if (const int now = beats::firstNow(p, *c, beats); now >= 0) { step = way; from = k + now * way; }
+            }
+            if (!step) { emit a.statusMessage(QStringLiteral("The song does not follow this sound yet: choose “Find its beats” first.")); return; }
+            if (change == QStringLiteral("later")) from += step;
+            else if (change == QStringLiteral("off")) from += std::max(1, step / 2);
+            else {
+                const int next = change == QStringLiteral("half") ? step * 2 : step / 2;
+                if (next < 1 || next > 4) { emit a.statusMessage(QStringLiteral("It cannot be counted any %1.").arg(next < 1 ? QStringLiteral("faster") : QStringLiteral("slower"))); return; }
+                step = next;
+            }
+        }
+        const auto count = beats::every(halves, step, from % step);
+        const int first = from / step;
+        if (!beats::follow(p, current, count, first, together)) { emit a.statusMessage(QStringLiteral("This sound is too short: there must be two bars at least.")); return; }
+        const Clip* now = p.clip(current);
+        slowest = fastest = p.tempoAt(now->start);
+        for (const TempoPoint& t : p.tempos) if (t.tick >= now->start && t.tick < now->start + now->length) { slowest = std::min(slowest, t.bpm); fastest = std::max(fastest, t.bpm); }
+    }
+    a.engine().syncRuntime();
+    a.notifyChanged(true);
+    a.commit(QStringLiteral("The song follows a recording"));
+    const QString tempo = fastest - slowest < 0.5 ? QStringLiteral("%1 BPM").arg(0.5 * (slowest + fastest), 0, 'f', 1) : QStringLiteral("%1 to %2 BPM").arg(slowest, 0, 'f', 0).arg(fastest, 0, 'f', 0);
+    emit a.statusMessage(QStringLiteral("The bars and the metronome go with this sound now, %1. If a bar does not begin where it should: Sound › The song follows it.").arg(tempo));
 }
 
 void ClipController::tuneToProject() {

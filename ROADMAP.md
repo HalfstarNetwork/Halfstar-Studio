@@ -402,6 +402,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 21 — Played freely
+
+- [x] The song follows a recording made without a metronome: its beats are found, and the tempo goes with them, bar after bar
+- [ ] The beat of music that has none on the surface (long notes, a voice alone)
+
 ## Chapter 20 — For every hand, and every eye
 
 - [x] Buttons, knobs and faders with the keyboard alone
