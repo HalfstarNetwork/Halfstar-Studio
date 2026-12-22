@@ -320,12 +320,15 @@ public:
             events.addEvent(ev);
         }
         context.state = ProcessContext::kTempoValid | ProcessContext::kProjectTimeMusicValid |
+                        ProcessContext::kBarPositionValid | ProcessContext::kTimeSigValid |
                         (t.playing ? ProcessContext::kPlaying : 0);
         context.sampleRate = m_sr;
         context.tempo = t.bpm;
         context.projectTimeMusic = t.ppqPosition;
-        context.timeSigNumerator = 4;
-        context.timeSigDenominator = 4;
+        const double bar = t.beats * 4.0 / t.beatUnit;
+        context.barPositionMusic = std::floor(t.ppqPosition / bar) * bar;
+        context.timeSigNumerator = t.beats;
+        context.timeSigDenominator = t.beatUnit;
 
         int done = 0;
         while (done < n) {
