@@ -435,6 +435,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The editor of VST instruments in the Instrument window, or in its own
 - [x] As large as the window allows, never stretched
 
+## Chapter 26 — Several tracks at once
+
+- [x] Picked with Ctrl or Shift in the three views; faders, pans, mutes and solos that move together
+- [x] Moved, grouped, coloured, frozen, copied and deleted together
+
 ## Chapter 25 — The best of every take
 
 - [x] The takes of a recording one above the other: drag across the best of each one
@@ -686,6 +691,11 @@ the clip stay as they were written.
 - [x] Backing vocals (a plugin): the singer again, a third higher, a sixth lower, an octave away or as a double, with the chords of the song
 - [ ] Both tried with many real voices
 
+## Chapter 12 — The form of a song you like
+
+- [x] Build a song like a finished one: its parts are heard, with their length and what plays in them, in a song made on a computer or played by hand
+- [ ] Tried with many released songs
+
 # The craft of a beat — the `feat/beat-craft` branch
 
 ## Chapter 1 — Loud, and still clean
@@ -724,3 +734,8 @@ the clip stay as they were written.
 
 - [x] A track, the song or what leaves the master, recorded live on an audio track with every knob that is turned, exactly as it was heard
 - [x] Metronome over the song, no longer in it
+
+## Chapter 9 — A kit under the hands of a drummer
+
+- [x] A pad on a track of its own, with its fader and its effects
+- [x] Several sounds on a pad: in turn, by chance, by strength or together

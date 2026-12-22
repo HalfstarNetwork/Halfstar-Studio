@@ -20,7 +20,9 @@ public:
 
     // Every knob, fader and controller sets its value here (main thread). held: release() will be
     // called; if not, the gesture ends when nothing moved for a moment
-    void set(const QString& paramId, float value, bool held);
+    // The volume and the pan of a track take those of the tracks picked with it along (App::tracksWith),
+    // unless alone: a controller that has a fader for each of them
+    void set(const QString& paramId, float value, bool held, bool alone = false);
     void release(const QString& paramId);
 
     // The song stops or jumps: writes what is being done
@@ -28,6 +30,7 @@ public:
 
 signals:
     void writingChanged();
+    void moved(const QString& paramId);     // along with another one
 
 private:
     Gestures();
@@ -41,6 +44,17 @@ private:
     void follow();                          // a timer while something is being written
     void write(const QString& paramId, Gesture& g);
     void wrap(const QString& paramId, Gesture& g);
+    void setOne(const QString& paramId, float value, bool held);
+    void releaseOne(const QString& paramId);
+    // What goes along with the setting that is moved, and where it all began
+    struct {
+        QString lead;
+        float from = 0;
+        std::vector<std::pair<QString, float>> others;
+        bool held = false;
+        qint64 last = 0;
+    } m_along;
+    void gather(const QString& paramId);
     std::map<QString, Gesture> m_gestures;
     bool m_writing = false;
     QTimer m_timer;

@@ -58,6 +58,11 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
     own["effects"] = effects;
     if (!t->samplePath.isEmpty()) own["sample"] = t->type == InstrumentType::SoundFont ? bankKey(t->samplePath) : soundKey(t->samplePath);
     for (size_t i = 0; i < t->padSamples.size(); ++i) if (!t->padSamples[i].isEmpty()) own[QStringLiteral("pad%1").arg(i + 1)] = soundKey(t->padSamples[i]);
+    for (size_t i = 0; i < t->padMore.size(); ++i) {
+        QJsonArray sounds;
+        for (const QString& f : t->padMore[i].sounds) sounds.append(soundKey(f));
+        if (!sounds.isEmpty()) own[QStringLiteral("pad%1more").arg(i + 1)] = sounds;
+    }
     out.append(own);
 
     std::set<int> patterns;

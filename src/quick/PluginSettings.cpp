@@ -1,10 +1,7 @@
 #include "PluginSettings.h"
 #include "Controllers.h"
 #include "core/App.h"
-#include "core/PluginOutputs.h"
-
-#include <QCursor>
-#include <QMenu>
+#include "ui/TrackActions.h"
 
 #include <algorithm>
 
@@ -95,52 +92,11 @@ void PluginSettings::add(const QString& id) {
 }
 
 void PluginSettings::showOutputs() {
-    auto& a = App::get();
-    PluginInstance* plugin = m_prefix.isEmpty() ? nullptr : a.engine().pluginOf(m_prefix);
+    PluginInstance* plugin = m_prefix.isEmpty() ? nullptr : App::get().engine().pluginOf(m_prefix);
     if (!plugin) return;
-    const int track = m_prefix.section(QLatin1Char('/'), 1, 1).toInt();
-    const QStringList names = plugin->outputs();
-    QStringList missing;
-    QMenu menu;
-    for (int i = 0; i < names.size(); ++i) {
-        int bus;
-        { auto g = a.project().lock(); bus = outputs::find(a.project(), track, i + 1); }
-        if (!bus) missing << names[i];
-        QAction* one = menu.addAction(names[i]);
-        one->setCheckable(true);
-        one->setChecked(bus != 0);
-        connect(one, &QAction::triggered, this, [this, track, pair = i + 1, bus, name = names[i]] { if (bus) removeOutput(bus, name); else addOutputs(track, { { pair, name } }); });
-    }
-    if (missing.size() > 1) {
-        menu.addSeparator();
-        connect(menu.addAction(QStringLiteral("All of them")), &QAction::triggered, this, [this, track, names] {
-            std::vector<std::pair<int, QString>> all;
-            for (int i = 0; i < names.size(); ++i) all.push_back({ i + 1, names[i] });
-            addOutputs(track, all);
-        });
-    }
-    menu.exec(QCursor::pos());
-}
-
-void PluginSettings::addOutputs(int track, const std::vector<std::pair<int, QString>>& wanted) {
-    auto& a = App::get();
-    int made = 0;
-    {
-        auto g = a.project().lock();
-        for (const auto& [pair, name] : wanted)
-            if (!outputs::find(a.project(), track, pair) && outputs::add(a.project(), track, pair, name)) ++made;
-    }
-    if (!made) return;
-    a.notifyChanged(true);
-    a.commit(made == 1 ? QStringLiteral("Track for an output") : QStringLiteral("Tracks for the outputs"));
-    emit a.statusMessage(QStringLiteral("Choose in the window of the plugin which of its sounds go there."));
-}
-
-void PluginSettings::removeOutput(int bus, const QString& name) {
-    auto& a = App::get();
-    { auto g = a.project().lock(); a.project().removeTrack(bus); }
-    a.notifyChanged(true);
-    a.commit(QStringLiteral("Remove the track of %1").arg(name));
+    std::vector<std::pair<int, QString>> all;
+    for (const QString& name : plugin->outputs()) all.push_back({ int(all.size()) + 1, name });
+    showOutputMenu(m_prefix.section(QLatin1Char('/'), 1, 1).toInt(), all, QStringLiteral("Choose in the window of the plugin which of its sounds go there."));
 }
 
 void PluginSettings::addLastMoved() { add(m_last); }
