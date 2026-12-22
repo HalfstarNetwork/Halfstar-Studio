@@ -1,6 +1,7 @@
 #include "PadsController.h"
 #include "core/App.h"
 #include "core/Pads.h"
+#include "core/PluginOutputs.h"
 #include "ui/TrackActions.h"
 
 #include <QFileDialog>
@@ -32,7 +33,8 @@ QVariantList PadsController::pads() const {
     const Track* t = App::get().project().track(m_track);
     if (!t || !pads::is(*t)) return out;
     for (int i = 0; i < pads::COUNT; ++i)
-        out << QVariantMap { { "name", pads::name(*t, i) }, { "note", noteName(pads::keyOf(i)) }, { "empty", pads::path(*t, i).isEmpty() } };
+        out << QVariantMap { { "name", pads::name(*t, i) }, { "note", noteName(pads::keyOf(i)) }, { "empty", pads::path(*t, i).isEmpty() },
+                             { "apart", outputs::find(App::get().project(), m_track, i + 1) != 0 } };
     return out;
 }
 
@@ -67,6 +69,19 @@ void PadsController::swap(int a, int b) {
     app.notifyChanged(true);
     emit app.notesChanged(0);
     app.commit(QStringLiteral("Move a pad"));
+}
+
+void PadsController::showOutputs() {
+    std::vector<std::pair<int, QString>> all;
+    {
+        auto& p = App::get().project();
+        auto g = p.lock();
+        const Track* t = p.track(m_track);
+        if (!t || !pads::is(*t)) return;
+        for (int i = 0; i < pads::COUNT; ++i) if (!pads::path(*t, i).isEmpty() || outputs::find(p, m_track, i + 1)) all.push_back({ i + 1, pads::name(*t, i) });
+    }
+    if (all.empty()) emit App::get().statusMessage(QStringLiteral("Put a sound on a pad first."));
+    else showOutputMenu(m_track, all, QStringLiteral("It has a track of its own, under the drum pads: its fader and its effects are in the Mixer."));
 }
 
 QStringList PadsController::kits() const {

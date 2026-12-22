@@ -63,6 +63,8 @@ int addSavedTrack(const QString& name);
 // Fills a menu with "add track" entries (sampler, 808, synth, audio, bus...)
 void fillAddTrackMenu(QMenu* menu);
 // Context menu of a track (rename, color, duplicate, delete, generators...)
+// Which outputs of an instrument (number, name) have a track of their own. said: once there is a new one
+void showOutputMenu(int trackId, const std::vector<std::pair<int, QString>>& all, const QString& said);
 void showTrackMenu(int trackId, const QPoint& globalPos);
 // Drag and drop from the Browser. "item" is either a sound file (path or file:// URL) or an
 // instrument: "native:Synth", "native:808" or "vst3:<path>|<name>".

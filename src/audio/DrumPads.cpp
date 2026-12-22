@@ -41,6 +41,8 @@ void DrumPadsInstrument::noteOn(const NoteEvent& e, const Track&) {
 }
 
 void DrumPadsInstrument::render(float* L, float* R, int n) {
+    const int from = m_done;
+    m_done += n;
     if (!m_p) return;
     const float fadeStep = 1.f / (0.004f * m_sr);
     for (Voice& v : m_voices) {
@@ -48,6 +50,9 @@ void DrumPadsInstrument::render(float* L, float* R, int n) {
         const float* p = m_p + pads::param(v.pad, 0);
         const Sample& s = *v.sound;
         const int last = s.frames() - 1;
+        const Place& own = m_places[size_t(v.pad)];
+        float* outL = own.l ? own.l + from : L;
+        float* outR = own.r ? own.r + from : R;
         float gl, gr;
         dsp::panGains(p[PadP::Pan], gl, gr);
         gl *= v.left;
@@ -68,8 +73,8 @@ void DrumPadsInstrument::render(float* L, float* R, int n) {
             if (filtered) { l = v.filter[0].process(l); r = v.filter[1].process(r); }
             if (v.choked && (v.fade -= fadeStep) <= 0) { v.active = false; break; }
             const float g = level * v.env * v.fade;
-            L[i] += l * g * gl;
-            R[i] += r * g * gr;
+            outL[i] += l * g * gl;
+            outR[i] += r * g * gr;
             v.env *= v.fall;
             v.pos += v.step * m_bend;
         }

@@ -38,6 +38,8 @@ void swap(Project& p, int trackId, int a, int b) {
     t->padSamples.resize(COUNT);
     std::swap(t->padSamples[size_t(a)], t->padSamples[size_t(b)]);
     for (int i = 0; i < PadP::Count; ++i) std::swap(t->params[size_t(param(a, i))], t->params[size_t(param(b, i))]);
+    // The track it is heard on too
+    for (Track& o : p.tracks) if (o.outputOf == trackId) { if (o.outputPair == a + 1) o.outputPair = b + 1; else if (o.outputPair == b + 1) o.outputPair = a + 1; }
     // What moves the settings of a pad goes with it: automation, LFOs, macros
     const auto follow = [&, prefix = QStringLiteral("tr/%1/p/").arg(trackId)](QString& id) {
         if (!id.startsWith(prefix)) return;

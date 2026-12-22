@@ -9,7 +9,7 @@ namespace halfstar {
 class PadsController : public QObject {
     Q_OBJECT
     Q_PROPERTY(int trackId READ trackId WRITE setTrackId NOTIFY changed)
-    Q_PROPERTY(QVariantList pads READ pads NOTIFY changed)          // [{ name, note, empty }], pad 1 first
+    Q_PROPERTY(QVariantList pads READ pads NOTIFY changed)          // [{ name, note, empty, apart }], pad 1 first. apart: heard on a track of its own
     Q_PROPERTY(int selected READ selected WRITE select NOTIFY selectedChanged)
     Q_PROPERTY(QStringList kits READ kits CONSTANT)
     Q_PROPERTY(QVariantList params READ params NOTIFY selectedChanged)   // of the selected pad: [{ id, name, label, kind, choices }]
@@ -29,6 +29,7 @@ public:
     Q_INVOKABLE void clear(int pad);
     Q_INVOKABLE void swap(int a, int b);                 // the notes that play them follow
     Q_INVOKABLE void loadKit(int index);
+    Q_INVOKABLE void showOutputs();                      // a menu: which pads have a track of their own
 
 signals:
     void changed();

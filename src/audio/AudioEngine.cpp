@@ -1519,6 +1519,13 @@ void AudioEngine::renderSub(int n, bool realtime) {
         if (rt.outside) return;         // its notes leave the computer, see playMachine
         if (rt.inst) {
             if (ev.empty() && rt.inst->isSilent()) return;
+            if (auto* kit = pads::is(t) ? dynamic_cast<DrumPadsInstrument*>(rt.inst.get()) : nullptr) {
+                DrumPadsInstrument::Places places;
+                for (int s = 1; s < slotCount; ++s)
+                    if (const Track& o = m_project.tracks[size_t(s - 1)]; o.outputOf == t.id && o.outputPair >= 1 && o.outputPair <= pads::COUNT)
+                        if (auto& place = places[size_t(o.outputPair - 1)]; !place.l) place = { m_bus[size_t(s)][0].data(), m_bus[size_t(s)][1].data() };
+                kit->setPlaces(places);
+            }
             rt.inst->process(L, R, n, ev, t);
         } else if (rt.plugin) {
             if (rt.native) pushParams(*rt.plugin, rt.sent, t.params, instrumentParams(t.type));

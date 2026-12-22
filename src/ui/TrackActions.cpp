@@ -69,7 +69,7 @@ QString trackKindLabel(const Track& t) {
     if (!t.frozen.isEmpty()) return QStringLiteral("Frozen");
     switch (t.kind) {
     case TrackKind::Audio: return QStringLiteral("Audio");
-    case TrackKind::Bus: return t.outputOf ? QStringLiteral("Plugin output") : t.group ? QStringLiteral("Group") : QStringLiteral("Bus");
+    case TrackKind::Bus: return t.outputOf ? QStringLiteral("Output") : t.group ? QStringLiteral("Group") : QStringLiteral("Bus");
     default: return t.type == InstrumentType::Vst3 ? t.pluginName : instrumentName(t.type);
     }
 }
@@ -763,6 +763,58 @@ void recordLive(int trackId) {
     else e.setRecordArmed(true, id);
     emit e.transportChanged();
     emit a.statusMessage(QStringLiteral("Press Play: %1 is recorded as you hear it, with every knob you turn. Stop when you are done.").arg(name));
+}
+
+static void addOutputs(int trackId, const std::vector<std::pair<int, QString>>& wanted, const QString& said) {
+    auto& a = App::get();
+    int made = 0;
+    {
+        auto g = a.project().lock();
+        Project& p = a.project();
+        for (const auto& [output, name] : wanted) {
+            if (outputs::find(p, trackId, output)) continue;
+            const int id = outputs::add(p, trackId, output, name);
+            if (!id) continue;
+            ++made;
+            const Track* kit = p.track(trackId);
+            if (!pads::is(*kit)) continue;
+            // A pad that already plays goes on as loud, on the same side, and in the same reverb
+            Track& bus = *p.track(id);
+            bus.volume = kit->volume;
+            bus.pan = kit->pan;
+            for (const Send& s : kit->sends) if (!p.leadsTo(s.target, id)) bus.sends.push_back(s);
+        }
+    }
+    if (!made) return;
+    a.notifyChanged(true);
+    a.commit(made == 1 ? QStringLiteral("Track for an output") : QStringLiteral("Tracks for the outputs"));
+    emit a.statusMessage(said);
+}
+
+void showOutputMenu(int trackId, const std::vector<std::pair<int, QString>>& all, const QString& said) {
+    auto& a = App::get();
+    std::vector<std::pair<int, QString>> missing;
+    QMenu menu;
+    for (const auto& o : all) {
+        int bus;
+        { auto g = a.project().lock(); bus = outputs::find(a.project(), trackId, o.first); }
+        if (!bus) missing.push_back(o);
+        QAction* one = menu.addAction(QString(o.second).replace(QLatin1Char('&'), QStringLiteral("&&")));
+        one->setCheckable(true);
+        one->setChecked(bus != 0);
+        QObject::connect(one, &QAction::triggered, [trackId, bus, o, said] {
+            if (!bus) { addOutputs(trackId, { o }, said); return; }
+            auto& a = App::get();
+            { auto g = a.project().lock(); a.project().removeTrack(bus); }
+            a.notifyChanged(true);
+            a.commit(QStringLiteral("Remove the track of %1").arg(o.second));
+        });
+    }
+    if (missing.size() > 1) {
+        menu.addSeparator();
+        menu.addAction(QStringLiteral("All of them"), [trackId, missing, said] { addOutputs(trackId, missing, said); });
+    }
+    menu.exec(QCursor::pos());
 }
 
 void showTrackMenu(int trackId, const QPoint& globalPos) {

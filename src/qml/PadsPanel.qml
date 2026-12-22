@@ -34,6 +34,7 @@ RowLayout {
                 border.width: pads.selected === number || drop.containsDrag || grid.over === number ? 2 : 1
                 border.color: pads.selected === number || drop.containsDrag || grid.over === number ? Theme.accent : Theme.border
                 Rectangle { visible: !pad.info.empty; x: 8; y: 8; width: 14; height: 4; radius: 2; color: pad.lit ? "#ffffff" : panel.trackColor }
+                Icon { visible: pad.info.apart === true; x: 26; y: 4; size: 12; name: "mixer"; color: pad.lit ? "#ffffff" : Theme.textDim }
                 Text {
                     anchors.right: parent.right; anchors.rightMargin: 8; y: 4
                     text: pad.info.note
@@ -101,6 +102,7 @@ RowLayout {
                 onActivated: (i) => { if (i > 0) pads.loadKit(i - 1) }
             }
             Item { Layout.fillWidth: true }
+            HButton { text: "Outputs"; iconName: "mixer"; tip: "Outputs\nGive a pad a track of its own, with its fader and its effects: a reverb on the snare alone, for example"; onClicked: pads.showOutputs() }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
         RowLayout {
