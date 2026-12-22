@@ -25,6 +25,7 @@
 #include "core/StepTools.h"
 #include "core/Sampling.h"
 #include "core/Takes.h"
+#include "core/Turns.h"
 #include "core/Warp.h"
 #include "quick/ClipController.h"
 #include "quick/MixesController.h"
@@ -473,6 +474,66 @@ int runEngineSelfTest() {
         b.check(back.patterns.front().notes[1].chance == 0.5f && back.patterns.front().notes[0].chance == 1.f, "chances are saved");
         for (Note& n : p.pattern(p.clip(clip)->patternId)->notes) { n.mute = n.start % PPQ != 0; n.chance = 1.f; }
         b.check(peaks(b.play(96000), 0.2f).size() == 4, "muted notes are not heard");
+    }
+    // Notes that wait for their turn, as the pattern repeats
+    {
+        Project& p = b.fresh();
+        const int track = p.addTrack(TrackKind::Instrument, InstrumentType::Sampler, QStringLiteral("Hat")).id;
+        p.track(track)->volume = Bench::unity();
+        p.track(track)->samplePath = b.sound(QStringLiteral("turn.wav"), 100, [](int i) { return i == 50 ? 0.5f : 0.f; });
+        const int clip = p.addNoteClip(track, 0, TICKS_PER_BAR).id, pattern = p.clip(clip)->patternId;
+        const turns::Turn wanted[] = { { 2, 1 }, { 4, 4 }, { 0, 1 }, { 0, 2 } };
+        for (int i = 0; i < 4; ++i) { Note n; n.start = i * PPQ; n.velocity = 1.f; turns::set(n, wanted[i]); p.pattern(pattern)->notes.push_back(n); }
+        // What is heard in each bar, one letter for each note
+        const auto bars = [](const Stereo& x, int count) {
+            QStringList out;
+            for (int i = 0; i < count; ++i) out << QString();
+            for (const int at : peaks(x, 0.2f)) if (const int beat = int(std::lround((at - 50) / 24000.0)); beat < 4 * count) out[beat / 4] += QChar('a' + beat % 4);
+            return out.join(QLatin1Char(' '));
+        };
+        const QString eight = QStringLiteral("ac d ad bd ad d ad bd");
+        const QString looped = bars(b.play(8 * 96000), 8);
+        b.check(looped == eight, "notes wait for their turn while the section loops");
+        b.check(bars(b.play(2 * 96000), 2) == QStringLiteral("ac d"), "and count from the beginning each time the song plays");
+        p.clip(clip)->length = 4 * TICKS_PER_BAR;
+        p.loopEnd = 4 * TICKS_PER_BAR;
+        b.check(bars(b.play(8 * 96000), 8) == eight, "a longer clip gives the same");
+        // Linked copies, and a clip that was cut in the middle of a bar
+        const auto exported = [&](int count) {
+            AudioEngine::ExportOptions opt;
+            opt.wavPath = b.dir.filePath(QStringLiteral("turns.wav"));
+            QString err;
+            b.app.notifyChanged(true);
+            b.app.engine().exportSong(opt, nullptr, &err);
+            const SamplePtr s = SampleCache::decodeFile(opt.wavPath, RATE);
+            return s ? bars(s->left, count) : QString();
+        };
+        p.clip(clip)->length = TICKS_PER_BAR;
+        for (int i = 1; i < 8; ++i) p.duplicateClip(clip, i * TICKS_PER_BAR);
+        b.check(exported(8) == eight, "linked copies that follow each other count together");
+        p.clips.resize(1);
+        p.clip(clip)->length = 8 * TICKS_PER_BAR;
+        const int half = p.duplicateClip(clip, 0).id;
+        for (const int cut : { 3 * TICKS_PER_BAR, 3 * TICKS_PER_BAR + 2 * PPQ, 2 * PPQ }) {
+            p.clip(clip)->length = cut;
+            Clip& rest = *p.clip(half);
+            rest.start = rest.offset = cut;
+            rest.length = 8 * TICKS_PER_BAR - cut;
+            b.check(exported(8) == eight, "so do the two parts of a clip that was cut");
+        }
+        p.removeClip(half);
+        p.clip(clip)->start = 2 * TICKS_PER_BAR;
+        p.clip(clip)->length = 4 * TICKS_PER_BAR;
+        b.check(exported(6) == QStringLiteral("  ac d ad bd"), "a clip after a silence begins its own count");
+        QString written;
+        for (const Note& n : arranging::songNotes(p, track)) written += QString::number(n.start / TICKS_PER_BAR) + QChar('a' + n.start % TICKS_PER_BAR / PPQ);
+        b.check(written == QStringLiteral("2a2c3d4a4d5b5d"), "MIDI files and other studios get the notes that are heard");
+        Project back;
+        back.fromJson(p.toJson());
+        b.check(back.patterns.front().notes == p.pattern(pattern)->notes, "turns are saved");
+        p.clip(clip)->start = 0;
+        section::unroll(*p.pattern(pattern), 4 * TICKS_PER_BAR);
+        b.check(exported(4) == QStringLiteral("ac d ad bd") && p.pattern(pattern)->length == 4 * TICKS_PER_BAR, "repeats that are written out sound the same");
     }
     // A reference song: heard instead of the mix, as loud as it, and never exported
     {

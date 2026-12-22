@@ -3,6 +3,7 @@
 #include "core/Pads.h"
 #include "core/Section.h"
 #include "core/StepTools.h"
+#include "core/Turns.h"
 #include "ui/TrackActions.h"
 
 #include <QMenu>
@@ -17,7 +18,7 @@ static const int kRolls[] = { 1, 2, 3, 4, 6, 8 };
 StepGraph::StepGraph(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAntialiasing(true);
-    m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 4);
+    m_mode = std::clamp(QSettings().value("sequencer/graph", 0).toInt(), 0, 5);
     auto& a = App::get();
     connect(&a, &App::projectChanged, this, [this] { update(); emit trackChanged(); });
     connect(&a, &App::notesChanged, this, [this] { update(); emit trackChanged(); });
@@ -61,6 +62,7 @@ double StepGraph::valueOf(const Note& n, int root) const {
     }
     if (m_mode == 3) return n.chance;
     if (m_mode == 4) return 0.5 - steps::offsetOf(n) / (2.0 * steps::MOST_OFF);      // late is down: behind the beat
+    if (m_mode == 5) return 1.0 - turns::indexOf(n) / double(turns::all().size() - 1);
     return n.velocity;
 }
 
@@ -98,7 +100,7 @@ void StepGraph::paint(QPainter* pp) {
         crisp::fill(p, bar, body);
         crisp::fill(p, QRectF(x, y - 1.5, w, 3), tr->color);
         const int ms = m_mode == 4 ? int(std::lround(steps::offsetOf(n) / ticksPerMs)) : 0;
-        const QString label = m_mode == 4 ? (ms ? QStringLiteral("%1%2").arg(ms > 0 ? QStringLiteral("+") : QString()).arg(ms) : QString()) : m_mode == 1 ? noteName(n.key) : m_mode == 2 ? (n.roll > 1 ? QStringLiteral("×%1").arg(n.roll) : QString())
+        const QString label = m_mode == 5 ? turns::shortName(n.every, n.turn) : m_mode == 4 ? (ms ? QStringLiteral("%1%2").arg(ms > 0 ? QStringLiteral("+") : QString()).arg(ms) : QString()) : m_mode == 1 ? noteName(n.key) : m_mode == 2 ? (n.roll > 1 ? QStringLiteral("×%1").arg(n.roll) : QString())
                             : m_mode == 3 && n.chance < 1.f && w > 14 ? QString::number(int(std::lround(n.chance * 100))) : QString();
         if (!label.isEmpty()) {
             p.setPen(t.text);
@@ -135,6 +137,11 @@ void StepGraph::edit(const QPointF& pt, bool reset) {
             steps::setOffset(n, off);
             const int ms = int(std::lround(std::abs(steps::offsetOf(n)) * 60000.0 / PPQ / bpm));
             text = !ms ? QStringLiteral("On the grid") : steps::offsetOf(n) > 0 ? QStringLiteral("%1 ms late").arg(ms) : QStringLiteral("%1 ms early").arg(ms);
+        } else if (m_mode == 5) {
+            const auto& list = turns::all();
+            const auto& t = list[reset ? 0 : size_t(std::lround((1 - v) * double(list.size() - 1)))];
+            turns::set(n, t);
+            text = turns::name(t.every, t.turn);
         } else {
             n.velocity = reset ? 0.8f : std::max(0.05f, float(v));
             text = QStringLiteral("Velocity %1 %").arg(int(n.velocity * 100));
@@ -153,7 +160,7 @@ void StepGraph::mouseReleaseEvent(QMouseEvent*) {
     if (!m_changed) return;
     m_changed = false;
     emit App::get().notesChanged(0);
-    App::get().commit(m_mode == 1 ? QStringLiteral("Step pitch") : m_mode == 2 ? QStringLiteral("Step rolls") : m_mode == 3 ? QStringLiteral("Chance") : m_mode == 4 ? QStringLiteral("Step timing") : QStringLiteral("Velocity"));
+    App::get().commit(m_mode == 1 ? QStringLiteral("Step pitch") : m_mode == 2 ? QStringLiteral("Step rolls") : m_mode == 3 ? QStringLiteral("Chance") : m_mode == 4 ? QStringLiteral("Step timing") : m_mode == 5 ? QStringLiteral("Turns") : QStringLiteral("Velocity"));
 }
 
 // Edits of the whole row
@@ -262,7 +269,7 @@ void StepGraph::showToolsMenu() {
     m.addSeparator();
     m.addAction(QStringLiteral("Accent the beats"), [=] { apply(QStringLiteral("Accent"), [](Pattern& p) { steps::accent(p, 4); }); });
     m.addAction(QStringLiteral("Vary the off-beats"), [=] { apply(QStringLiteral("Vary"), [](Pattern& p) { steps::vary(p, 4, 0.6f); }); });
-    m.addAction(QStringLiteral("Always play every step"), [=] { apply(QStringLiteral("Chance"), [](Pattern& p) { for (Note& n : p.notes) n.chance = 1.f; }); });
+    m.addAction(QStringLiteral("Always play every step"), [=] { apply(QStringLiteral("Chance"), [](Pattern& p) { for (Note& n : p.notes) { n.chance = 1.f; turns::set(n, { 1, 1 }); } }); });
     m.addAction(QStringLiteral("Crescendo"), [=] { apply(QStringLiteral("Crescendo"), [](Pattern& p) { steps::ramp(p, true); }); });
     m.addAction(QStringLiteral("Decrescendo"), [=] { apply(QStringLiteral("Decrescendo"), [](Pattern& p) { steps::ramp(p, false); }); });
     m.addSeparator();

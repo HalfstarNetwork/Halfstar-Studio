@@ -59,6 +59,10 @@ struct Note {
     // How it is played, as signs on a score (added up): short, louder, held, in one breath with the next one
     enum Mark { Staccato = 1, Accent = 2, Tenuto = 4, Slur = 8, AllMarks = 15 };
     int marks = 0;
+    // When it plays, as the pattern repeats (core/Turns.h): the time `turn` out of `every`, from 1.
+    // every 1: always; every 0: only the first time (turn 1), or all the others (turn 2)
+    int every = 1, turn = 1;
+    static constexpr int MAX_EVERY = 64;
     bool operator==(const Note&) const = default;
 };
 
