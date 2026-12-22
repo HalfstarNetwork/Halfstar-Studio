@@ -1193,6 +1193,32 @@ int runEngineSelfTest() {
         const Stereo removed = listenThrough([](Project& p, int first) { p.removeTrack(first); }, false);
         b.check(level(removed, 48100, 96000) > 0.1f && biggestStep(removed, 100) < 0.21f, "nor does removing one");
     }
+    // Loops at another tempo are prepared on all the cores
+    {
+        Project& p = b.fresh();
+        for (int i = 0; i < 12; ++i) {
+            b.audioTrack(p, QStringLiteral("Loop %1").arg(i), b.sound(QStringLiteral("many%1.wav").arg(i), 4 * 96000, [i](int k) { return 0.2f * std::sin(float(k) * (0.01f + 0.003f * float(i))); }), 4);
+            p.clips.back().tempoSync = true;
+            p.clips.back().sourceBpm = 100;
+        }
+        QElapsedTimer clock;
+        clock.start();
+        std::vector<SamplePtr> alone;
+        for (const Clip& c : p.clips) alone.push_back(SampleCache::instance().stretched(c.audioPath, 100.0 / 120, 0));
+        const double one = double(clock.nsecsElapsed()) * 1e-6;
+        SampleCache::instance().clear();
+        clock.restart();
+        std::vector<SampleCache::Request> wanted;
+        for (const Clip& c : p.clips) for (int twice = 0; twice < 2; ++twice) wanted.push_back({ c.audioPath, 100.0 / 120, 0 });
+        wanted.push_back({ QStringLiteral("/nowhere.wav"), 2, 0 });
+        SampleCache::instance().prepare(wanted);
+        const double together = double(clock.nsecsElapsed()) * 1e-6;
+        bool same = true;
+        for (size_t i = 0; i < alone.size(); ++i) same &= SampleCache::instance().stretched(p.clips[i].audioPath, 100.0 / 120, 0)->left == alone[i]->left;
+        fprintf(stderr, "     12 loops: %.0f ms one by one, %.0f ms together\n", one, together);
+        b.check(same, "loops prepared together are the same");
+        b.check(!SampleCache::instance().shown(QStringLiteral("/nowhere.wav")), "a sound that is missing is not drawn");
+    }
     // A big song: 80 tracks, 2400 patterns, 150 000 notes
     {
         Project& p = b.fresh();
@@ -1251,6 +1277,10 @@ int runEngineSelfTest() {
         { ArrangementView v; draw("arrangement", v); v.pxPerTick = 1600.0 / (120 * TICKS_PER_BAR); draw("arrangement, whole song", v); }
         { SequencerView v; draw("sequencer", v); }
         { PianoRollView v; b.app.openPianoRoll(p.clips[3].id, 0); draw("piano roll", v); }
+        // Many clips removed at once
+        wait("remove 600 clips", [&] { auto g = p.lock(); for (int i = 0; i < 600; ++i) p.removeClip(p.clips.back().id); });
+        b.app.commit(QStringLiteral("remove"));
+        b.app.undo();
         wait("save", [&] { QString error; p.save(b.dir.filePath(QStringLiteral("big.hstudio")), &error); });
     }
     // The cores of the processor share the tracks, and nothing changes in what is heard
