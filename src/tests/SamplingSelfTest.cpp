@@ -3,6 +3,7 @@
 #include "audio/DrumPads.h"
 #include "audio/SampleAnalysis.h"
 #include "audio/SampleEdit.h"
+#include "audio/Voice.h"
 #include "core/App.h"
 #include "core/Arranging.h"
 #include "core/Extensions.h"
@@ -270,6 +271,47 @@ void transcription() {
         }
         return v;
     });
+    // One of its notes is moved: the others do not change, and it keeps its place
+    {
+        const auto mono = voice->left;
+        const auto c = voice::contour(mono, kRate);
+        const auto sung = voice::notes(c);
+        std::vector<VoiceNote> wanted;
+        for (const auto& n : sung) wanted.push_back({ n.from, n.to, n.pitch, n.pitch, 0 });
+        check(wanted.size() >= 4, "the notes of a voice are found");
+        const auto same = voice::retuned(*voice, c, wanted);
+        check(same->left == voice->left, "nothing moved: nothing changes");
+        for (const float by : { 2.f, -3.f, 7.f, -5.f }) {
+            auto moved = wanted;
+            moved[1].target += by;
+            const auto out = voice::retuned(*voice, c, moved);
+            const auto now = voice::contour(out->left, kRate);
+            const double middle = (moved[1].from + moved[1].to) / 2;
+            float off = 0, others = 0;
+            double before = 0, after = 0;
+            for (double t = moved[1].from + 0.06; t < moved[1].to - 0.06; t += 0.01) off = std::max(off, std::abs(now.at(t) - c.at(t) - by));
+            for (size_t i = 0; i < mono.size(); ++i) {
+                const double t = double(i) / kRate;
+                if (t > moved[1].from - 0.05 && t < moved[1].to + 0.05) { before += mono[i] * mono[i]; after += out->left[i] * out->left[i]; }
+                else others = std::max(others, std::abs(out->left[i] - mono[i]));
+            }
+            float highest = 0;
+            for (const float x : out->left) highest = std::max(highest, std::abs(x));
+            fprintf(stderr, "     moved by %+.0f: %.2f semitones off, level %+.1f dB, around %.4f\n", double(by), double(off), 10 * std::log10(after / before), double(others));
+            check(off < 0.35f && now.at(middle) > 0, "a note goes where it is wanted");
+            check(std::abs(10 * std::log10(after / before)) < 2.5 && highest < 1.5f, "as loud as it was");
+        }
+        // The longest note, without its vibrato
+        size_t longest = 0;
+        for (size_t i = 0; i < wanted.size(); ++i) if (wanted[i].to - wanted[i].from > wanted[longest].to - wanted[longest].from) longest = i;
+        auto steady = wanted;
+        steady[longest].steady = 1;
+        const auto now = voice::contour(voice::retuned(*voice, c, steady)->left, kRate);
+        float was = 0, is = 0;
+        for (double t = steady[longest].from + 0.08; t < steady[longest].to - 0.08; t += 0.01) { was = std::max(was, std::abs(c.at(t) - steady[longest].pitch)); is = std::max(is, std::abs(now.at(t) - steady[longest].pitch)); }
+        fprintf(stderr, "     vibrato: %.2f semitones, then %.2f\n", double(was), double(is));
+        check(is < 0.15f && is < was, "or made steady");
+    }
     const auto heard = melody(voice->left, kRate);
     Place place;                        // 120 BPM: a second is two beats
     place.length = 4 * TICKS_PER_BAR;
