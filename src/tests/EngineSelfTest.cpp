@@ -1494,7 +1494,7 @@ int runEngineSelfTest() {
             c.points = { { 0, 0.1f }, { TICKS_PER_BAR, 0.1f } };
             p.clips.push_back(c);
         }
-        const float rest = p.track(voice)->volume;      // the tracks were made again by undo and redo
+        const float rest = p.track(voice)->volume;     // undo and redo made new tracks
         b.start();
         b.listen(24000);
         mixes.next();

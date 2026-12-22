@@ -26,6 +26,7 @@ set(HALFSTAR_SOURCES
     tests/OnlineSelfTest.cpp
     tests/SamplingSelfTest.cpp
     tests/SoundBankSelfTest.cpp
+    tests/BrowserSelfTest.cpp
     tests/ProjectFilesSelfTest.cpp
     tests/StressSelfTest.cpp
     tests/ScoreSelfTest.cpp
@@ -44,6 +45,7 @@ set(HALFSTAR_SOURCES
     core/Groups.cpp
     core/Layers.cpp
     core/Mixes.cpp
+    core/TrackFiles.cpp
     ui/ParamMenu.cpp
     quick/ControlController.cpp
     quick/LfoItem.cpp

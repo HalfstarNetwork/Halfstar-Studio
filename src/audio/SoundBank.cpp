@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <mutex>
+#include <set>
 #include <thread>
 
 #include "miniaudio.h"
@@ -104,25 +106,54 @@ bool isBank(const QString& path) {
 QStringList presets(const QString& path, QString* error) {
     struct Known { QDateTime when; QStringList names; };
     static QHash<QString, Known> known;
+    static std::mutex mutex;
     const QFileInfo file(path);
     if (!file.exists()) {
         if (error) *error = QStringLiteral("The file \"%1\" is missing.").arg(file.fileName());
         return {};
     }
-    if (const auto it = known.constFind(path); it != known.constEnd() && it->when == file.lastModified()) return it->names;
+    {
+        std::lock_guard g(mutex);
+        if (const auto it = known.constFind(path); it != known.constEnd() && it->when == file.lastModified()) return it->names;
+    }
     const QStringList names = isSfz(path) ? sfz::presets(path, error) : sf2::presets(path, error);
+    std::lock_guard g(mutex);
     if (!names.isEmpty()) known.insert(path, { file.lastModified(), names });
     return names;
 }
 
 PresetPtr load(const QString& path, int preset, QString* error) {
     static QHash<QString, std::weak_ptr<const Preset>> loaded;
+    static std::mutex mutex;
     const QString key = QStringLiteral("%1|%2|%3").arg(path).arg(preset).arg(QFileInfo(path).lastModified().toMSecsSinceEpoch());
-    if (const PresetPtr p = loaded.value(key).lock()) return p;
+    {
+        std::lock_guard g(mutex);
+        if (const PresetPtr p = loaded.value(key).lock()) return p;
+    }
     const PresetPtr p = isSfz(path) ? sfz::load(path, preset, error) : sf2::load(path, preset, error);
+    std::lock_guard g(mutex);
     for (auto it = loaded.begin(); it != loaded.end();) it = it->expired() ? loaded.erase(it) : std::next(it);
     if (p) loaded.insert(key, p);
     return p;
+}
+
+std::array<int, 4> keysToTry(const Preset& preset) {
+    std::array<int, 4> out { 60, -1, -1, -1 };
+    std::set<int> alone;        // keys with a sound of their own
+    int nearest = -1;
+    bool melodic = false;
+    for (const Zone& z : preset.zones) {
+        if (z.highKey - z.lowKey < 2) alone.insert(z.lowKey);
+        else melodic = true;
+        const int key = std::clamp(60, z.lowKey, std::max(z.lowKey, z.highKey));
+        if (nearest < 0 || std::abs(key - 60) < std::abs(nearest - 60)) nearest = key;
+    }
+    if (melodic || alone.size() < 2) { out[0] = nearest; return out; }
+    // From the bass drum of General MIDI when there is one
+    auto it = alone.lower_bound(36);
+    if (std::distance(it, alone.end()) < 2) it = alone.begin();
+    for (size_t i = 0; i < out.size(); ++i) out[i] = it == alone.end() ? -1 : *it++;
+    return out;
 }
 
 QStringList filesOf(const QString& path) { return isSfz(path) ? sfz::files(path) : QStringList(); }
