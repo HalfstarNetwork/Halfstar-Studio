@@ -22,6 +22,18 @@ Rectangle {
     color: Theme.window
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border }
 
+    // In a narrow window, what can be found elsewhere leaves first: the buttons of the window always stay.
+    // spare: what is left once the essential has its place (an item that is hidden keeps its implicitWidth)
+    readonly property real spare: width - (logo.implicitWidth + menus.implicitWidth + 108 + 3 * 40 + 118 + bpmField.implicitWidth + 46 + 2 * 36 + minBtn.implicitWidth * 3 + 95)
+    readonly property bool showPosition: spare >= 0
+    readonly property bool showProject: spare >= -118
+    readonly property bool showMetronome: spare >= 40
+    readonly property bool showMeter: spare >= 44 + meterButton.implicitWidth
+    readonly property bool showCapture: spare >= 84 + meterButton.implicitWidth
+    readonly property bool showTap: spare >= 88 + meterButton.implicitWidth + tapButton.implicitWidth
+    readonly property bool showLevels: spare >= 158 + meterButton.implicitWidth + tapButton.implicitWidth
+    readonly property real titleRoom: 60 + Math.max(0, spare - (showLevels ? 170 + meterButton.implicitWidth + tapButton.implicitWidth : 1e6))
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
@@ -51,6 +63,7 @@ Rectangle {
         T.AbstractButton {
             id: projectButton
             implicitHeight: 30
+            visible: bar.showProject
             implicitWidth: projectRow.implicitWidth + 20
             hoverEnabled: true
             contentItem: Row {
@@ -59,6 +72,8 @@ Rectangle {
                 leftPadding: 10
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, bar.titleRoom)
+                    elide: Text.ElideRight
                     text: (Studio.projectTitle || "Untitled") + (Studio.modified ? "  •" : "")
                     font.family: Theme.fontFamily
                     font.pointSize: Theme.fontSize
@@ -103,8 +118,9 @@ Rectangle {
                 contentItem: Item { Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: Studio.recordArmed ? "#ff453a" : Theme.text } }
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
-            HIconButton { filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
+            HIconButton { visible: bar.showCapture; filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
             Rectangle {
+                visible: bar.showPosition
                 Layout.leftMargin: 6
                 implicitWidth: 108
                 implicitHeight: 30
@@ -122,8 +138,10 @@ Rectangle {
                     color: Theme.text
                 }
             }
-            BpmField { Layout.leftMargin: 2 }
+            BpmField { id: bpmField; Layout.leftMargin: 2 }
             HButton {
+                id: meterButton
+                visible: bar.showMeter
                 text: Studio.meter
                 flat: true
                 tip: "Time signature\nHow many beats there are in a bar: 4/4 for most songs, 3/4 for a waltz, 6/8 for a ballad that sways"
@@ -144,10 +162,10 @@ Rectangle {
                     }
                 }
             }
-            HButton { text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
+            HButton { id: tapButton; visible: bar.showTap; text: "Tap"; flat: true; onClicked: Studio.tapTempo(); tip: Shortcuts.withKey("Tap tempo", Shortcuts.keys.tap) + "\nClick in time with the music to find its tempo" }
             HIconButton { Layout.leftMargin: 6; filled: true; implicitWidth: 36; iconName: "loop"; checkable: true; checked: Studio.looping; tip: Shortcuts.withKey("Loop", Shortcuts.keys.loop) + "\nRepeats the section over and over. Off: plays the whole song"; onClicked: Studio.setLooping(!Studio.looping) }
-            HIconButton { filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
-            LevelMeter { Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
+            HIconButton { visible: bar.showMetronome; filled: true; implicitWidth: 36; iconName: "metronome"; checkable: true; checked: Studio.metronome; tip: Shortcuts.withKey("Metronome", Shortcuts.keys.metronome) + "\nA click on every beat, never exported"; onClicked: Studio.setMetronome(!Studio.metronome) }
+            LevelMeter { visible: bar.showLevels; Layout.leftMargin: 6; implicitWidth: 60; implicitHeight: 8; levelL: Studio.levelLeft; levelR: Studio.levelRight }
         }
 
         Item { Layout.fillWidth: true }
