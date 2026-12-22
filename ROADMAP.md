@@ -76,6 +76,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 ## Chapter 10 — Big songs
 
 - [x] The tracks are shared between the cores of the processor, the sound stays the same
+- [x] The sound does not wait for edits, saving and drawing, measured on 80 tracks and 150 000 notes
 
 ## Later
 
@@ -211,6 +212,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Echo: a tape, an analog and a clean delay; a time for each side, echoes that melt into a cloud, that step back under a voice, or that are held
 - [x] Shimmer: a reverb whose tail climbs, an octave or a fifth at a time
 
+## Chapter 13 — Another voice (taken by `feat/mixing-tools`)
+
+- [ ] Voice: how high it sings and how big its mouth is, one without the other, live; two more voices, a robot, a whisper
+- [ ] Resonator: any sound played on tuned strings and tubes, in the key of the song
+
 ## Later
 
 
@@ -237,6 +243,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Halfstar Drum: a synth for one drum at a time. Kick, snare, clap, hi-hats, cymbal, tom, rim, cowbell, shaker, each with the same few knobs
 - [x] Presets by style; the drum is drawn above its knobs
 - [x] An open hi-hat stops when it is hit again; a kick is played in key
+
+## Chapter 5 — Instruments of your own (`feat/sound-tools`)
+
+- [~] Sample an instrument: any synth or plugin becomes a light SFZ instrument, with its velocities, its loops and its releases
+- [ ] Make an instrument from recordings of notes: their pitch is heard, they are spread on the keyboard
 
 # Movement and control — the `feat/modulation` branch
 

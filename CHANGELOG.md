@@ -118,7 +118,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
-- Halfstar Tape, Space, Crusher and Console start with the same noise each time: a song that uses them gives the same file when it is exported again
+- Big songs: the sound no longer stops for a moment at each edit, at each autosave and while the window draws; edits and undo are twenty times faster, and the history takes a fraction of the memory
+- On Windows, Tape, Space, Console and Crusher were never exactly the same from one export to the next
 - The hint of a button no longer covers the menu it opens
 - The time signature and Tap, in the title bar, are clicked again: they moved the window instead
 - A song that is exported twice gives the same file: instruments and effects no longer remember what was played before, and an export never starts with the end of an earlier note

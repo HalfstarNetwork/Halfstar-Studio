@@ -30,6 +30,12 @@ public:
     void setSampleRate(float sr) { m_sampleRate = sr; }
 
 protected:
+    // These effects draw the first numbers of their dither when they are made. Here they are always the
+    // same ones, so that a song exported twice gives the same file (found before the rand() of C)
+    int rand() {
+        m_drawn = m_drawn * 1103515245u + 12345u;
+        return int(m_drawn >> 1);
+    }
     void setNumInputs(int) {}
     void setNumOutputs(int) {}
     void setUniqueID(unsigned long) {}
@@ -38,14 +44,11 @@ protected:
     void programsAreChunks(bool) {}
     void float2string(float v, char* text, size_t max) { std::snprintf(text, max, "%.3f", double(v)); }
     void dB2string(float v, char* text, size_t max) { std::snprintf(text, max, "%.1f", double(v)); }
-    // These classes call rand() for the noise they start with: they find this one first. The numbers of the
-    // system are shared by the whole application, so that a song never sounded twice the same
-    int rand() { m_random = m_random * 1103515245u + 12345u; return int(m_random >> 1); }
     void int2string(int v, char* text, size_t max) { std::snprintf(text, max, "%d", v); }
 
 private:
     float m_sampleRate = 44100.f;
-    uint32_t m_random = 1;
+    uint32_t m_drawn = 1;
 };
 
 #endif

@@ -169,15 +169,8 @@ int App::createAutomation(const QString& paramId) {
     return clipId;
 }
 
-QByteArray App::snapshot() const {
-    // (toJson() holds the lock; the text is written without it, so that the sound does not wait)
-    const QJsonObject o = m_project.toJson();
-    return QJsonDocument(o).toJson(QJsonDocument::Compact);
-}
-
 void App::thawChanged() {
-    QStringList names;
-    { auto g = m_project.lock(); names = freeze::thawChanged(m_project); }
+    const QStringList names = freeze::thawChanged(m_project);
     if (names.isEmpty()) return;
     notifyChanged(true);
     emit statusMessage(QStringLiteral("%1 changed: no longer frozen.").arg(names.join(QStringLiteral(", "))));
@@ -185,7 +178,7 @@ void App::thawChanged() {
 
 void App::commit(const QString& label) {
     thawChanged();
-    const QByteArray snap = snapshot();
+    const Snapshot snap = m_snapshots.take(m_project);
     if (m_undoIndex >= 0 && m_base == snap) return;
     m_history.resize(size_t(m_undoIndex + 1));
     m_history.push_back({ label, m_base, snap });
@@ -211,23 +204,20 @@ void App::bringPluginsBack() {
 }
 
 // One step in the history, back or forth
-void App::step(const QByteArray& from, const QByteArray& to) {
-    const auto parse = [](const QByteArray& b) { return QJsonDocument::fromJson(b).object(); };
-    const QJsonObject before = parse(from), after = parse(to);      // before the lock: the sound waits for it
-    {
-        auto g = m_project.lock();
-        if (m_shared) {
-            // Others worked in the meantime: only our own changes are taken back
-            const QJsonObject now = m_project.toJson();
-            doc::Doc d = doc::flatten(now);
-            doc::apply(d, doc::diff(doc::flatten(before), doc::flatten(after)));
-            m_project.fromJson(doc::build(d, now));
-        } else {
-            m_project.fromJson(after);
-        }
-        bringPluginsBack();
+void App::step(const Snapshot& from, const Snapshot& to) {
+    // Read apart, then put in place at once: the sound does not wait for it
+    if (m_shared) {
+        // Others worked in the meantime: only our own changes are taken back
+        const QJsonObject now = m_project.toJson();
+        doc::Doc d = doc::flatten(now);
+        doc::apply(d, doc::diff(doc::flatten(from.json()), doc::flatten(to.json())));
+        Project next;
+        if (next.fromJson(doc::build(d, now))) m_project.adopt(next);
+    } else {
+        m_snapshots.restore(m_project, to);
     }
-    m_base = snapshot();
+    { auto g = m_project.lock(); bringPluginsBack(); }
+    m_base = m_snapshots.take(m_project);
     fixSelection();
     m_modified = true;
     notifyChanged(true);
@@ -270,12 +260,11 @@ void App::goTo(int index) {
 }
 
 void App::loadShared(const QJsonObject& project) {
-    {
-        auto g = m_project.lock();
-        if (!m_project.fromJson(project)) return;
-    }
+    Project next;
+    if (!next.fromJson(project)) return;
+    m_project.adopt(next);
     m_shared = true;
-    m_base = snapshot();
+    m_base = m_snapshots.take(m_project);
     const int track = m_selectedTrack, clip = m_selectedClip;
     fixSelection();
     m_modified = true;
@@ -291,7 +280,7 @@ void App::resetHistory() {
     m_unloaded.clear();
     m_undoIndex = -1;
     m_shared = false;
-    m_base.clear();
+    m_base = {};
     commit(QStringLiteral("Open"));
     m_modified = false;
     emit titleChanged();
@@ -328,10 +317,7 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
     // Sounds that moved with the project, or whose pack is somewhere else since an update
     if (!files::missing(tmp).isEmpty()) files::relink(tmp, files::usualPlaces(path));
     freeze::thawLost(tmp);
-    {
-        auto g = m_project.lock();
-        m_project.fromJson(tmp.toJson());
-    }
+    m_project.adopt(tmp);
     m_path = path;
     attachProjectFolder();
     ProjectStore::addRecent(path);
@@ -387,10 +373,10 @@ void App::projectMoved(const QString& from, const QString& to) {
     }
     // The history too: undo must not look for the sounds where they were
     const auto moved = [&](QByteArray& json) { json.replace('"' + before.toUtf8(), '"' + after.toUtf8()); };
-    for (Edit& e : m_history) { moved(e.before); moved(e.after); }
+    for (Edit& e : m_history) { moved(e.before.song); moved(e.after.song); }
     m_path = to;
     attachProjectFolder();
-    m_base = snapshot();
+    m_base = m_snapshots.take(m_project);
     notifyChanged(true);
     emit titleChanged();
 }

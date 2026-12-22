@@ -47,7 +47,7 @@ QStringList localAddresses() {
 SessionsController::SessionsController(QObject* parent) : QObject(parent) {
     auto& app = App::get();
     ProjectAccess a;
-    a.read = [] { auto& p = App::get().project(); auto g = p.lock(); return p.toJson(); };
+    a.read = [] { return App::get().project().toJson(); };
     a.load = [](const QJsonObject& o) { App::get().loadShared(o); };
     a.replace = [this](const QJsonObject& welcome) {
         m_replacing = true;

@@ -164,6 +164,7 @@ void SongOverview::paint(QPainter* p) {
         crisp::fill(*p, QRectF(x(range.start), 0, x(range.end) - x(range.start), height() - 1), c);
     }
     for (const auto& c : pr.clips) {
+        pr.letSoundPass();
         const Track* tr = pr.track(c.track);
         const int i = pr.trackIndex(c.track);
         if (!tr || i < 0 || c.type == ClipType::Automation) continue;
