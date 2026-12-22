@@ -52,7 +52,7 @@ void SongBuilder::setForm(int i) {
 }
 
 void SongBuilder::setShorter(bool on) { if (on != m_shorter) { m_shorter = on; replan(); } }
-void SongBuilder::setBreath(int b) { m_options.breath = Breath(std::clamp(b, 0, 2)); emit changed(); }
+void SongBuilder::setBreath(int b) { m_options.breath = Breath(std::clamp(b, 0, 3)); emit changed(); }
 void SongBuilder::setAfter(bool on) { m_options.after = on; emit changed(); }
 
 void SongBuilder::start() {
