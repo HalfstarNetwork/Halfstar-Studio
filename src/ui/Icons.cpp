@@ -57,6 +57,27 @@ void draw(QPainter& p, Id id, const QColor& c) {
         p.drawLine(QPointF(8.5, 13), QPointF(13.5, 13));
         break;
     }
+    case Id::Headphones: {
+        QPainterPath path;
+        path.moveTo(3, 10.5); path.lineTo(3, 8);
+        path.arcTo(QRectF(3, 3, 10, 10), 180, -180);
+        path.lineTo(13, 10.5);
+        p.drawPath(path);
+        fill();
+        p.drawRoundedRect(QRectF(2.2, 9, 3, 4.6), 1, 1);
+        p.drawRoundedRect(QRectF(10.8, 9, 3, 4.6), 1, 1);
+        break;
+    }
+    case Id::Mic: {
+        p.drawRoundedRect(QRectF(6, 2, 4, 7), 2, 2);
+        QPainterPath path;
+        path.moveTo(3.8, 7.5);
+        path.arcTo(QRectF(3.8, 3.3, 8.4, 8.4), 180, 180);
+        p.drawPath(path);
+        p.drawLine(QPointF(8, 11.8), QPointF(8, 14));
+        p.drawLine(QPointF(5.8, 14), QPointF(10.2, 14));
+        break;
+    }
     case Id::Plus: p.drawLine(QPointF(8, 3), QPointF(8, 13)); p.drawLine(QPointF(3, 8), QPointF(13, 8)); break;
     case Id::Minus: p.drawLine(QPointF(3, 8), QPointF(13, 8)); break;
     case Id::Loop: {
@@ -245,6 +266,8 @@ void draw(QPainter& p, Id id, const QColor& c) {
     case Id::People:
         p.drawEllipse(QPointF(6, 5.2), 2.6, 2.6); p.drawArc(QRectF(1.5, 9, 9, 9), 0, 180 * 16);
         p.drawArc(QRectF(8.6, 2.8, 4.8, 4.8), -110 * 16, 230 * 16); p.drawArc(QRectF(7.5, 9, 7, 9), 0, 75 * 16); break;
+    case Id::Person:
+        p.drawEllipse(QPointF(8, 5.4), 2.8, 2.8); p.drawArc(QRectF(2.8, 9.4, 10.4, 10), 0, 180 * 16); break;
     default: drawPlugin(p, id, c); break;
     }
 }
@@ -300,9 +323,10 @@ bool fromName(const QString& name, Id* id) {
                                    "zoom-in", "zoom-out", "up", "down", "trash", "copy", "folder", "plugin", "pattern", "song", "mute",
                                    "solo", "wave", "gear", "search", "home", "star", "dice", "chord", "midi", "save", "clock",
                                    "left", "right", "win-minimize", "win-maximize", "win-restore", "win-close", "link", "piano",
-                                   "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow", "cloud", "community", "people",
+                                   "mixer", "grid", "capture", "select", "zoom-x", "zoom-y", "fit", "follow", "cloud", "community", "people", "person",
                                    "eq", "filter", "tune", "stereo", "compress", "limit", "bands", "drive", "crush", "tape", "console",
-                                   "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "deess", "transient", "phaser", "tremolo", "bass", "bell", "strings", "macro", "saw", "score", "lyrics" };
+                                   "reverb", "delay", "chorus", "gate", "pump", "speed", "halo", "deess", "transient", "phaser", "tremolo", "bass", "bell", "strings", "macro", "saw", "score", "lyrics",
+                                   "headphones", "mic" };
     for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); ++i)
         if (name == QLatin1String(names[i])) { *id = Id(i); return true; }
     return false;

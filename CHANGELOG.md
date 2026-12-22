@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Tuner: the note that is played, how far it is from its pitch, and its frequency; from the lowest 808 to a flute, with the A of your choice
 - Dynamic EQ: four bands that only move while their frequencies are loud, or while another track plays (room for the kick, for the voice…)
+- Halfstar account: sign in from the title bar or the welcome screen, in your browser, to see your name and your picture in Halfstar Studio. Optional: everything works without it
+- Hear yourself while you record: the headphones next to *Record* send the microphone through the effects of its track. The level of the microphone is shown as soon as recording is armed, and a howl is cut by itself
 - Lyrics tab (*Window › Lyrics*): the words of the song next to its music. Syllables and rhymes of each line as you type, in English and in French; press Enter while the song plays to time the lines, or place them on the sections of the Arrangement; a prompter in large letters to sing them, with a count-in; text, LRC and SRT files
 - Rhymes beside the lyrics: while a line is written, the words that rhyme with the one before, in English and in French, the most common first; then those that nearly do. A click writes one
 - Arrangement: timed lyrics are shown under the bars. Click a line to play from there, drag it to move it
@@ -44,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Amp: a guitar and bass amplifier with its loudspeaker. Four amplifiers, four speakers, the place of the microphone, eight presets
 - Graphs of the Filter (frequency and resonance in one point) and of the Multiband (bands and where they meet)
 - Glass style (Settings › Appearance): rounder controls with a light on them, translucent menus and windows, in the spirit of macOS 26. Styles of your own can use it too, with `glass: true`
+- Browser: loops are heard at the tempo and in the key of the project, on the beats of the song while it plays; filters for loops, single sounds and what goes with the key; “Find similar sounds”; as many folders as you want; volume of what is listened to
 - History (Edit › History, Ctrl+Alt+Z): the list of what was done, to go back to any step and forth again
 - Control tab (F4): eight macros that move several settings at once, each on its own range; LFOs on any knob or fader, in time with the song and the same at each export; knobs of MIDI controllers, learned with a right-click, that take hold without a jump
 - LFOs drawn by hand: points, bends and steps on a grid; ready-made movements (pump, gates, stairs, swell…); around the value of the knob, only above it or only below it
@@ -118,6 +121,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Piano roll: two quick clicks no longer draw a sliding note, a click on a short note no longer makes it longer, and chords keep their shape at the ends of the keyboard
 - Piano roll: notes pasted in another clip land at the same place as in the first one
 - A square was visible behind the round corners of menus, lists and tooltips
+- Loops stretched to the tempo of the project, or transposed, played 60 ms late and lost their end
+- Sounds that are no longer used leave the memory
 - Launcher: a damaged download is refused, and a computer that stops during an update keeps the previous version
 - VST3 plugins: with many of them, knobs turned in their own window were not heard; such changes now also ask to be saved
 - VST3 plugins: their window had the wrong size when Windows scales the display, and could be stretched when the plugin does not allow it

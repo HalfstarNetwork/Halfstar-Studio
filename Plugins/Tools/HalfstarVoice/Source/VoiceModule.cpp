@@ -14,10 +14,10 @@ public:
         qmlRegisterType<VoiceView>("Halfstar.Voice", 1, 0, "VoiceView");
         PluginView tab { QStringLiteral("HalfstarVoice"), QStringLiteral("tab"), QStringLiteral("VoicePanel.qml") };
         tab.title = QStringLiteral("Voice");
-        tab.icon = QStringLiteral("tune");
+        tab.icon = QStringLiteral("mic");
         tab.tip = QStringLiteral("Move the notes of a voice one by one");
         Extensions::get().views.push_back(tab);
-        Extensions::get().actions.push_back({ QStringLiteral("HalfstarVoice"), QStringLiteral("Correct its notes one by one"), QStringLiteral("tune"), QStringLiteral("audioclip"),
+        Extensions::get().actions.push_back({ QStringLiteral("HalfstarVoice"), QStringLiteral("Correct its notes one by one"), QStringLiteral("mic"), QStringLiteral("audioclip"),
                                               QStringLiteral("For one voice, or an instrument that plays one note at a time"), [] { if (auto* s = Studio::instance()) emit s->panelRequested(QStringLiteral("plugin-HalfstarVoice")); } });
     }
 };

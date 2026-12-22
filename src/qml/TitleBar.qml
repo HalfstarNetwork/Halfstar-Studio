@@ -12,6 +12,7 @@ Rectangle {
     property alias minimizeButton: minBtn
     property alias maximizeButton: maxBtn
     property alias closeButton: closeBtn
+    property alias accountMenu: accountMenu
     property list<Item> interactive
     // Panels known to the window (for the Window menu)
     property var workspace
@@ -104,6 +105,26 @@ Rectangle {
                 onClicked: Studio.setRecordArmed(!Studio.recordArmed)
             }
             HIconButton { filled: true; implicitWidth: 36; iconName: "capture"; tip: Shortcuts.withKey("Capture", Shortcuts.keys.capture) + "\nTurns what you just played on the selected instrument into a clip, even if you were not recording"; onClicked: Studio.capture() }
+            // While recording is armed: how loud the microphone is, and hearing it
+            Rectangle {
+                visible: Studio.recordArmed && Studio.hasInput
+                Layout.leftMargin: 6
+                implicitWidth: 74
+                implicitHeight: 6
+                radius: 3
+                color: Theme.field
+                // From -48 dB; the last part is too loud
+                readonly property real shown: Studio.inputLevel > 0 ? Math.max(0, 1 + 20 * Math.log(Studio.inputLevel) / Math.LN10 / 48) : 0
+                Rectangle { width: parent.width * parent.shown; height: parent.height; radius: 3; color: Studio.inputTooLoud ? "#ff453a" : parent.shown > 0.875 ? "#ffb224" : "#30b566" }
+                HoverHandler { id: overInput }
+                Tip { on: overInput.hovered; text: Studio.inputTooLoud ? "Microphone\nToo loud, it will crackle: turn it down on your sound card, or step back" : "Microphone\nThe loudest parts should reach orange, never red" }
+            }
+            HIconButton {
+                visible: Studio.recordArmed && Studio.hasInput
+                filled: true; implicitWidth: 36; iconName: "headphones"; checkable: true; checked: Studio.monitoring
+                tip: "Hear yourself\nThe microphone goes through the effects of the track. With headphones only: speakers would howl" + (Studio.monitoring ? ". Delay: " + Studio.monitorDelay() : "")
+                onClicked: Studio.monitoring = !Studio.monitoring
+            }
             Rectangle {
                 Layout.leftMargin: 6
                 implicitWidth: 108
@@ -154,6 +175,13 @@ Rectangle {
 
         HIconButton { iconName: "search"; tip: Shortcuts.withKey("Search", Shortcuts.keys.palette) + "\nFind any command, panel or track by name"; onClicked: bar.searchClicked() }
         HIconButton { iconName: "gear"; tip: Shortcuts.withKey("Settings", Shortcuts.keys.settings) + "\nAudio device, appearance, folders and the options of the plugins"; onClicked: Studio.showSettings() }
+        HIconButton {
+            id: account
+            tip: accountMenu.visible ? "" : Account.connected ? Account.name + "\nYour Halfstar account" : "Halfstar account\nSign in to see your name and your picture here. Optional"
+            contentItem: Item { AccountPicture { anchors.centerIn: parent; size: 22 } }
+            onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
+            AccountMenu { id: accountMenu; x: account.width - width; y: account.height + 6 }
+        }
         Item { width: 6 }
 
         // Window buttons

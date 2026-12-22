@@ -50,6 +50,29 @@ Rectangle {
                 SideItem { text: "Projects"; iconName: "folder"; active: home.page === 0; onClicked: home.page = 0 }
                 SideItem { text: "New project"; iconName: "plus"; active: home.page === 1; onClicked: home.page = 1 }
                 Item { Layout.fillHeight: true }
+                T.AbstractButton {
+                    id: account
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 6
+                    implicitHeight: 40
+                    hoverEnabled: true
+                    contentItem: RowLayout {
+                        spacing: 10
+                        AccountPicture { Layout.leftMargin: 8; size: 26 }
+                        Text {
+                            Layout.fillWidth: true
+                            text: Account.connected ? Account.name || "Halfstar account" : Account.signingIn ? "Signing in…" : "Sign in with Halfstar"
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pointSize: Theme.fontSize
+                            color: Theme.text
+                        }
+                    }
+                    background: Rectangle { radius: 7; color: account.down || accountMenu.visible ? Theme.selection : account.hovered ? Theme.hover : "transparent" }
+                    onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
+                    AccountMenu { id: accountMenu; x: 0; y: -height - 6 }
+                }
                 HButton { Layout.fillWidth: true; text: "Back to studio"; visible: Studio.projectTitle !== ""; onClicked: home.closeRequested() }
             }
         }

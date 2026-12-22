@@ -71,6 +71,10 @@ class Studio : public QObject {
     Q_PROPERTY(bool looping READ looping NOTIFY transportChanged)
     Q_PROPERTY(bool metronome READ metronome NOTIFY transportChanged)
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
+    Q_PROPERTY(bool monitoring READ monitoring WRITE setMonitoring NOTIFY transportChanged)     // the singer hears the microphone
+    Q_PROPERTY(bool hasInput READ hasInput NOTIFY transportChanged)
+    Q_PROPERTY(double inputLevel READ inputLevel NOTIFY tick)       // 0..1, of the microphone
+    Q_PROPERTY(bool inputTooLoud READ inputTooLoud NOTIFY tick)     // it was, a moment ago
     Q_PROPERTY(bool writing READ writing NOTIFY transportChanged)       // moves of the knobs become automation
     Q_PROPERTY(double bpm READ bpm NOTIFY transportChanged)
     Q_PROPERTY(QString meter READ meter NOTIFY transportChanged)     // "4/4"
@@ -99,6 +103,12 @@ public:
     bool looping() const;
     bool metronome() const;
     bool recordArmed() const;
+    bool monitoring() const;
+    void setMonitoring(bool on);
+    bool hasInput() const;
+    double inputLevel() const { return m_input; }
+    bool inputTooLoud() const { return m_inputClip > 0; }
+    Q_INVOKABLE QString monitorDelay() const;       // "12 ms"
     bool writing() const;
     Q_INVOKABLE void setWriting(bool on);
     double bpm() const;
@@ -216,6 +226,8 @@ private:
     bool openFile(const QString& path);
     double m_shownBpm = 0;
     double m_level[2] = { 0, 0 };
+    double m_input = 0;
+    int m_inputClip = 0;        // ticks of the clock left
     QString m_status, m_panel;
     void releaseKeys();
     QHash<int, std::pair<int, int>> m_heldKeys;     // key of the computer -> track and note it plays
