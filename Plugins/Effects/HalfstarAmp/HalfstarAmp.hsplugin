@@ -15,5 +15,6 @@
     "MenuGroup": "Drive and character",
     "Provides": [
         "effect:Amp"
-    ]
+    ],
+    "File": { "Title": "Loudspeaker (impulse response)", "Param": "Speaker", "Choice": "Your own", "Tip": "The recording of a loudspeaker, as sold or given for guitar and bass" }
 }
