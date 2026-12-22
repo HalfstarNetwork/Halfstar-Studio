@@ -11,14 +11,24 @@ Rectangle {
     property var allProjects: []
     signal closeRequested()
 
+    function showProjects() {
+        if (visible) reload()       // it does by itself when it appears
+        else search.text = ""
+        page = 0
+        visible = true
+    }
     function reload() { allProjects = Studio.projects() }
     function filtered() {
         const q = search.text.trim().toLowerCase()
         let list = allProjects.filter(p => !q || (p.title + " " + p.tags.join(" ") + " " + p.meta + " " + p.notes).toLowerCase().indexOf(q) >= 0)
         if (sort.currentIndex === 1) list.sort((a, b) => a.title.localeCompare(b.title))
         else if (sort.currentIndex === 2) list.sort((a, b) => a.bpm - b.bpm)
-        return list
+        // (the order is kept among the pinned ones, and among the others)
+        return list.filter(p => p.pinned).concat(list.filter(p => !p.pinned))
     }
+    property bool asList: Prefs.value("ui/homeList", false) === true || Prefs.value("ui/homeList", false) === "true"
+    onAsListChanged: Prefs.setValue("ui/homeList", asList)
+    function openNew(id) { newPage.choose(id); page = 1 }
     onVisibleChanged: if (visible) reload()
     Keys.onEscapePressed: if (Studio.projectTitle !== "") closeRequested()
 
@@ -49,6 +59,8 @@ Rectangle {
                 Item { Layout.preferredHeight: 18 }
                 SideItem { text: "Projects"; iconName: "folder"; active: home.page === 0; onClicked: home.page = 0 }
                 SideItem { text: "New project"; iconName: "plus"; active: home.page === 1; onClicked: home.page = 1 }
+                SideItem { text: "Open a file…"; iconName: "save"; tip: "A project from another folder"; onClicked: Studio.openFileDialog() }
+                SideItem { text: "Show the folder"; iconName: "link"; tip: "Opens the folder of your projects"; onClicked: Studio.showProjectsFolder() }
                 Item { Layout.fillHeight: true }
                 T.AbstractButton {
                     id: account
@@ -86,51 +98,112 @@ Rectangle {
             ColumnLayout {
                 spacing: 12
                 Item { Layout.preferredHeight: 6 }
+                // A new song in one click, while nothing is being searched and there is room
+                RowLayout {
+                    id: starts
+                    visible: search.text === "" && home.height >= 600
+                    Layout.leftMargin: 24
+                    Layout.rightMargin: 24
+                    Heading { text: "Start something new" }
+                    Item { Layout.fillWidth: true }
+                    HButton { flat: true; text: "All templates"; onClicked: home.page = 1 }
+                }
+                Row {
+                    id: strip
+                    visible: starts.visible
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 24
+                    Layout.rightMargin: 24
+                    Layout.preferredHeight: 132
+                    spacing: 12
+                    readonly property int fit: Math.max(1, Math.floor((width + spacing) / (172 + spacing)))
+                    Repeater {
+                        model: strip.visible ? Studio.quickTemplates(strip.fit) : []
+                        SongCard {
+                            width: (strip.width - strip.spacing * (strip.fit - 1)) / strip.fit
+                            height: 132
+                            source: modelData.id === "" ? "" : "template:" + modelData.id
+                            title: modelData.name
+                            detail: modelData.description
+                            onClicked: home.openNew(modelData.id)
+                        }
+                    }
+                }
                 RowLayout {
                     Layout.leftMargin: 24
                     Layout.rightMargin: 24
+                    Layout.topMargin: starts.visible ? 10 : 0
                     spacing: 6
+                    Heading { text: "Your projects"; visible: home.width >= 1000; Layout.rightMargin: 10 }
                     HTextField {
                         id: search
                         Layout.fillWidth: true
-                        placeholderText: "Search projects by name, tag, key or notes"
+                        placeholderText: "Search by name, tag, key or notes"
                         leftPadding: 30
+                        onAccepted: { const list = home.filtered(); if (text && list.length) Studio.openProject(list[0].path) }
+                        Keys.onEscapePressed: (e) => { if (text) text = ""; else e.accepted = false }
                         Icon { x: 9; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 14; color: Theme.textDim }
                     }
                     HComboBox { id: sort; implicitWidth: 140; model: ["Last modified", "Name", "Tempo"] }
-                    Item { width: 8 }
-                    HButton { text: "New project"; primary: true; onClicked: home.page = 1 }
-                    HButton { text: "Open…"; tip: "Open a project file from another folder"; onClicked: Studio.openFileDialog() }
-                    HButton { text: "Show folder"; tip: "Opens the folder of your projects"; onClicked: Studio.showProjectsFolder() }
+                    HIconButton { iconName: "grid"; checkable: true; checked: !home.asList; tip: "Cards"; onClicked: { home.asList = false; checked = Qt.binding(() => !home.asList) } }
+                    HIconButton { contentItem: Item { Column { anchors.centerIn: parent; spacing: 3; Repeater { model: 3; Rectangle { width: 14; height: 2; radius: 1; color: home.asList ? Theme.accent : Theme.text } } } }
+                        checkable: true; checked: home.asList; tip: "List\nSmaller, with the folder of each project"; onClicked: { home.asList = true; checked = Qt.binding(() => home.asList) } }
                 }
-                Rectangle {
+                Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.leftMargin: 24
-                    Layout.rightMargin: 24
-                    Layout.bottomMargin: 18
-                    radius: 10
-                    color: Theme.dark ? Qt.lighter(Theme.panel, 1.05) : "#ffffff"
-                    border.width: 1
-                    border.color: Theme.border
-                    clip: true
+                    Layout.rightMargin: 12
+                    Layout.bottomMargin: 8
+                    CardGrid {
+                        id: cards
+                        anchors.fill: parent
+                        visible: !home.asList
+                        model: visible ? home.filtered() : []
+                        delegate: Item {
+                            id: cell
+                            width: cards.cellWidth
+                            height: cards.cellHeight
+                            readonly property var project: modelData
+                            SongCard {
+                                id: projectCard
+                                width: parent.width - cards.gap
+                                height: parent.height - cards.gap
+                                source: cell.project.path
+                                title: cell.project.title
+                                detail: cell.project.meta
+                                note: cell.project.open ? "Open now" : cell.project.when
+                                badge: cell.project.autosave ? "Unsaved work" : ""
+                                iconName: "song"
+                                onClicked: Studio.openProject(cell.project.path)
+                                HIconButton {
+                                    visible: projectCard.hovered || cell.project.pinned
+                                    iconName: "star"
+                                    checked: cell.project.pinned
+                                    tip: cell.project.pinned ? "Unpin" : "Pin at the top"
+                                    onClicked: Studio.pinProject(cell.project.path, !cell.project.pinned)
+                                }
+                            }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: menu.popup() }
+                            ProjectMenu { id: menu; project: cell.project; onOpenRequested: Studio.openProject(cell.project.path) }
+                        }
+                    }
                     HListView {
                         id: projectList
                         anchors.fill: parent
-                        anchors.margins: 4
-                        model: home.filtered()
-                        clip: true
+                        visible: home.asList
+                        model: visible ? home.filtered() : []
                         delegate: ProjectRow {
-                            width: projectList.width
+                            width: projectList.width - 12
                             project: modelData
                             onOpen: Studio.openProject(modelData.path)
                         }
                     }
                     Text {
                         anchors.centerIn: parent
-                        visible: projectList.count === 0
+                        visible: cards.count + projectList.count === 0
                         horizontalAlignment: Text.AlignHCenter
-                        text: home.allProjects.length ? "No project matches the search." : "No projects yet.\nClick “New project” to start your first track."
+                        text: home.allProjects.length ? "No project matches the search." : "Your projects will be here.\nPick a template to start your first song."
                         font.family: Theme.fontFamily
                         font.pointSize: Theme.fontSize
                         color: Theme.textDim
@@ -140,8 +213,16 @@ Rectangle {
 
             // ---- New project ----
             NewProjectPage {
+                id: newPage
                 onCancel: home.page = 0
             }
         }
+    }
+
+    component Heading: Text {
+        font.family: Theme.fontFamily
+        font.pointSize: Theme.fontSize + 2
+        font.weight: Font.DemiBold
+        color: Theme.text
     }
 }

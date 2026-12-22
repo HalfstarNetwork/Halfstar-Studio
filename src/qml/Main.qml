@@ -80,7 +80,7 @@ T.ApplicationWindow {
             Layout.fillWidth: true
             window: win
             workspace: workspace
-            onHomeClicked: home.visible = true
+            onHomeClicked: home.showProjects()
             onSearchClicked: palette.open()
         }
 
@@ -111,7 +111,7 @@ T.ApplicationWindow {
 
     Connections {
         target: Studio
-        function onHomeRequested() { home.reload(); home.page = 0; home.visible = true }
+        function onHomeRequested() { home.showProjects() }
         function onNewProjectRequested() { home.page = 1; home.visible = true }
         function onProjectOpened() { home.visible = false; workspace.forceActiveFocus() }
         function onPaletteRequested() { palette.open() }
@@ -129,7 +129,7 @@ T.ApplicationWindow {
         workspace: workspace
         x: (win.width - width) / 2
         y: 90
-        onHomeRequested: home.visible = true
+        onHomeRequested: home.showProjects()
     }
     ExportDialog { id: exportDialog }
     SettingsDialog { id: settingsDialog }

@@ -36,6 +36,10 @@ struct VersionInfo {
 
 namespace ProjectStore {
 
+// Projects kept at the top of the list
+QStringList pinned();
+void setPinned(const QString& path, bool on);
+
 QString projectsDir();
 QList<ProjectInfo> listProjects();
 bool readInfo(const QString& path, ProjectInfo& out);

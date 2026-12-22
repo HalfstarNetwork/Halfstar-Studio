@@ -161,6 +161,7 @@ public:
     Q_INVOKABLE QVariantList recentProjects(int count) const;
     Q_INVOKABLE QVariantList templates() const;
     Q_INVOKABLE QStringList templateCategories() const;
+    Q_INVOKABLE QVariantList quickTemplates(int count) const;   // an empty song, the last ones used, then others
     Q_INVOKABLE bool createProject(const QString& name, const QString& templateId);
     Q_INVOKABLE bool openProject(const QString& path);
     Q_INVOKABLE void openFileDialog();
@@ -170,6 +171,7 @@ public:
     Q_INVOKABLE void renameProject(const QString& path);
     Q_INVOKABLE void duplicateProject(const QString& path);
     Q_INVOKABLE void trashProject(const QString& path);
+    Q_INVOKABLE void pinProject(const QString& path, bool on);
     Q_INVOKABLE void editProjectInfo(const QString& path);  // empty = current project
     Q_INVOKABLE void showVersions();
     Q_INVOKABLE QVariantMap projectInfo(const QString& path) const;   // path empty = the open project
