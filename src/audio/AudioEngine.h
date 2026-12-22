@@ -158,6 +158,8 @@ public:
     void setScope(int trackId) { m_scopes[0].watch(trackId); }
     void readScope(float* out, int n) const;
     // Two other tracks that can be looked at in detail, sample by sample (Meters tab)
+    // Another track next to the one of the mixer, to see where one covers the other
+    Scope& against() { return m_scopes.back(); }
     static constexpr int WATCHED = 2;
     Scope& watched(int i) { return m_scopes[size_t(1 + i)]; }
 
@@ -298,7 +300,7 @@ private:
     std::atomic<float> m_bareGain { 1.f };
     // Notes of clips being heard, with the tick where they end
     void writeScope(int trackId, const float* L, const float* R, int n);
-    std::array<Scope, 1 + WATCHED> m_scopes;
+    std::array<Scope, 1 + WATCHED + 1> m_scopes;
     struct SoundingNote { int track, key, tag; double off; };
     std::vector<SoundingNote> m_sounding;
     struct LiveEvent { int track; int key; float vel; bool on; };

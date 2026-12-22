@@ -241,6 +241,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] An effect at the same loudness as without it: a button on each effect, so that what is louder does not win
 - [x] The whole chain of a track against the bare sound, at the same loudness
 
+## Chapter 18 — Room for every track
+
+- [x] Where two tracks cover each other: seen on the spectrum of the mixer, against the track you choose
+- [x] Make room, in one click: the other track steps back there, only while this one plays
+
 ## Later
 
 
