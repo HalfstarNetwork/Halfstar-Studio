@@ -166,6 +166,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- With a full disk, a small project could be replaced by the beginning of itself, without a word. Projects, presets, effect chains, MIDI files, scores and lyrics are now written whole or not at all, and an autosave that fails is said
 - The application rests when nothing moves: the window was drawn again all the time, even with nothing playing
 - Songs use much less of the processor: the Limiter, the Compressor, Halfstar Synth, 808 and Acoustic do the same work in about half the time, and exports are faster
 - Reduced to the taskbar, the application updates its meters and knobs six times less often

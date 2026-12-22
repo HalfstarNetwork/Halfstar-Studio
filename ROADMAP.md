@@ -502,7 +502,7 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 ## Next
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed
-- [ ] Online: a full disk
+- [x] A full disk: what was there stays, whole, and the user is told (`saveFile()` in `src/core/SaveFile.h`)
 - [x] The sound card that is unplugged
 - [x] The thread sanitizer, on the stress test, the sampler and the bugs: nothing found
 - [x] Review of the Arrangement, the Sequencer and the Mixer
