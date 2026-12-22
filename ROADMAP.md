@@ -427,8 +427,8 @@ Every bug gets a check in `--selftest-bugs` when it can be measured.
 
 - [x] Installer and launcher: uninstalling completely, never more than what was installed
 - [ ] Online: a full disk
-- [ ] The sound card that is unplugged
-- [ ] The thread sanitizer
+- [x] The sound card that is unplugged
+- [x] The thread sanitizer, on the stress test, the sampler and the bugs: nothing found
 - [ ] Review of the Arrangement, the Sequencer and the Mixer
 
 # Notes that play themselves — the `feat/note-effects` branch
