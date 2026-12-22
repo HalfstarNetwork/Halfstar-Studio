@@ -538,7 +538,7 @@ void AudioEngine::previewInstrument(InstrumentType type, const std::vector<float
     QString err;
     next->plugin = PluginHost::load(PluginManager::instance().nativeBundle(nativeProvides(type)), true, m_sr, MAX_BLOCK, &err);
     if (!next->plugin) { m_lastError = err; return; }
-    next->key = key;
+    next->keys[0] = key;
     warmUp(*next->plugin, params, instrumentParams(type));
     auto g = m_project.lock();
     ++m_previewAsked;
@@ -546,6 +546,32 @@ void AudioEngine::previewInstrument(InstrumentType type, const std::vector<float
     m_previewing = false;
     std::swap(m_instrumentPreview, next);
     g.unlock(); // the previous one is destroyed here, outside the lock
+}
+
+void AudioEngine::previewBank(const QString& path) {
+    stopPreview();
+    const unsigned asked = m_previewAsked;
+    m_previewJobs.setMaxThreadCount(1);
+    m_previewJobs.clear();
+    m_previewJobs.start([=, this] {
+        if (asked != m_previewAsked) return;
+        const soundbank::PresetPtr sounds = soundbank::load(path, 0);
+        if (!sounds || sounds->zones.empty()) return;
+        QMetaObject::invokeMethod(this, [=, this] {
+            if (asked != m_previewAsked) return;
+            auto next = std::make_unique<InstrumentPreview>();
+            auto bank = std::make_unique<SoundBankInstrument>();
+            bank->prepare(m_sr);
+            bank->setPreset(sounds);
+            next->instrument = std::move(bank);
+            next->track.type = InstrumentType::SoundFont;
+            next->track.params = defaultValues(instrumentParams(InstrumentType::SoundFont));
+            next->keys = soundbank::keysToTry(*sounds);
+            auto g = m_project.lock();
+            std::swap(m_instrumentPreview, next);
+            g.unlock();     // the previous one is destroyed here, outside the lock
+        }, Qt::QueuedConnection);
+    });
 }
 
 // A first silent block with the right settings, on the main thread: plugins that load files
@@ -559,14 +585,19 @@ void AudioEngine::warmUp(PluginInstance& plugin, const std::vector<float>& param
 void AudioEngine::renderInstrumentPreview(int n) {
     if (!m_instrumentPreview) return;
     auto& p = *m_instrumentPreview;
-    const int hold = int(m_sr * 0.9f), end = int(m_sr * 4.f);
-    std::vector<NoteEvent> ev;
-    if (!p.started) { ev.push_back({ 0, true, p.key, 0.8f, false, 1 }); p.started = true; }
-    else if (p.samples < hold && p.samples + n >= hold) ev.push_back({ 0, false, p.key, 0.f, false, 1 });
+    const int count = int(std::count_if(p.keys.begin(), p.keys.end(), [](int k) { return k >= 0; }));
+    const int each = int(m_sr * (count > 1 ? 0.3f : 0.9f)), end = each * count + int(m_sr * 3.1f);
     if (p.samples >= end) return; // rang out; freed with the next preview
+    p.events.clear();
+    for (int i = 0; i < count; ++i) {
+        const int from = each * i, to = from + each;
+        if (from >= p.samples && from < p.samples + n) p.events.push_back({ from - p.samples, true, p.keys[size_t(i)], 0.8f, false, i + 1 });
+        if (to >= p.samples && to < p.samples + n) p.events.push_back({ to - p.samples, false, p.keys[size_t(i)], 0.f, false, i + 1 });
+    }
     float l[SUB_BLOCK] = {}, r[SUB_BLOCK] = {};
     // the transport counts as running, so beat-synced movement is heard
-    p.plugin->process(l, r, n, ev, TransportInfo { m_project.bpm, p.samples / double(m_sr) * m_project.bpm / 60.0, true });
+    if (p.instrument) p.instrument->process(l, r, n, p.events, p.track);
+    else p.plugin->process(l, r, n, p.events, TransportInfo { m_project.bpm, p.samples / double(m_sr) * m_project.bpm / 60.0, true });
     for (int i = 0; i < n; ++i) { m_bus[0][0][size_t(i)] += l[i] * m_previewVolume; m_bus[0][1][size_t(i)] += r[i] * m_previewVolume; }
     p.samples += n;
 }

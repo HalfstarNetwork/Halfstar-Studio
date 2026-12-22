@@ -697,6 +697,7 @@ int runSamplingSelfTest() {
     transcription();
     drumPads();
     failures += runSoundBankSelfTest();
+    failures += runBrowserSelfTest();
     stretching();
     finding();
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
