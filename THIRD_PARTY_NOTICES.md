@@ -50,3 +50,7 @@ Copyright © Steinberg Media Technologies GmbH, licensed under the SIL Open Font
 ## CMU Pronouncing Dictionary and SCOWL
 
 The Lyrics plugin knows how English words sound from the CMU Pronouncing Dictionary (https://github.com/cmusphinx/cmudict), Copyright © 1993-2015 Carnegie Mellon University, BSD-2-Clause, and how common they are from SCOWL (http://wordlist.aspell.net), Copyright © 2000-2011 Kevin Atkinson, permissive — see `Plugins/Tools/HalfstarLyrics/Content/Words/LICENSE.txt`.
+
+## FrequencyWords
+
+The French words that the Lyrics plugin suggests as rhymes come from FrequencyWords (https://github.com/hermitdave/FrequencyWords), Copyright © 2016 Hermit Dave, made from OpenSubtitles (http://www.opensubtitles.org). The file `Plugins/Tools/HalfstarLyrics/Content/Words/french.txt` is under the Creative Commons Attribution-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-sa/4.0/); the code of the application is not.

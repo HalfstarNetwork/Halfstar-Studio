@@ -42,7 +42,7 @@ Everything is organized in **tracks**: one track is a row of the Sequencer, a la
 | **Sequencer** | Program drums step by step on the loop section, rolls (x2, x3 triplet, x4, x6, x8), velocity with the mouse wheel, swing, chance per step, one-click grooves by style, volume and pan on every row, rows with their own length (polymeter) |
 | **Score** | The same notes on staves, as on paper: write with the mouse, the letters or a MIDI keyboard; chords, two voices, triplets, drums, dynamics, piano and full scores; PDF and MusicXML (MuseScore, Sibelius, Dorico…) |
 | **Piano roll** | Draw melodies and bass lines on the same bars as the Sequencer, triplet grids, scale highlighting and snapping, slides, chords and their names, split, join and mute, arpeggiator, ghost notes, and chords, basslines and melodies written in key by style |
-| **Lyrics** | The words of the song with its music: syllables and rhymes as you type (English and French), lines timed with one key, a prompter to sing them, LRC and subtitles |
+| **Lyrics** | The words of the song with its music: syllables and rhymes as you type, a rhyme finder (English and French), lines timed with one key, a prompter to sing them, LRC and subtitles |
 | **Arrangement** | Clips on each track, linked copies (edit one, all follow) or independent ones, audio loops stretched to the tempo, automation lanes with curves and steps, or written by moving the knobs while the song plays, loop section, named song sections, duplicate or insert bars on every track |
 | **Live** | The clips of the song in a grid, launched by hand and always in time, alone or by whole scenes; what you play can be kept in the Arrangement |
 | **Mixer** | One strip per track plus the master, buses and sends, up to 32 effects per track, live spectrum, curves to drag in the equalizers and the compressor, loudness (LUFS) and true peak, a reference song to compare with, plugin delay compensation |
@@ -191,7 +191,7 @@ The audio engine runs on its own thread (miniaudio / WASAPI). Native instruments
 | [Airwindows](https://github.com/airwindows/airwindows) | Tape, Space, Console and Crusher effects | MIT |
 | [Plaits](https://github.com/pichenettes/eurorack) (Emilie Gillet) | Synthesis engines of Halfstar Macro | MIT |
 | [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [FreePats](https://freepats.zenvoid.org) | Recordings of Halfstar Acoustic | CC0 |
-| [CMUdict](https://github.com/cmusphinx/cmudict), [SCOWL](http://wordlist.aspell.net) | English words of the Lyrics tab | BSD-2-Clause, permissive |
+| [CMUdict](https://github.com/cmusphinx/cmudict), [SCOWL](http://wordlist.aspell.net), [FrequencyWords](https://github.com/hermitdave/FrequencyWords) | Words and rhymes of the Lyrics tab | BSD-2-Clause, permissive, CC BY-SA 4.0 (data) |
 | [Inter](https://github.com/rsms/inter) | Interface font | SIL OFL 1.1 |
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
