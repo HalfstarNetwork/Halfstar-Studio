@@ -80,6 +80,7 @@ signals:
     void listChanged();
 
 private:
+    void apply(const QString& name);        // without keeping it as the choice of the user
     bool loadFile(const QString& file, StyleSpec& out, QString* err) const;
     QQmlEngine* m_engine;
     QVariantList m_styles;

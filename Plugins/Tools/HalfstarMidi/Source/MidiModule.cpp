@@ -8,6 +8,7 @@
 #include "core/Arranging.h"
 #include "core/Section.h"
 #include "core/Extensions.h"
+#include "core/Playing.h"
 
 #include <QFileDialog>
 #include <QFileInfo>
@@ -22,6 +23,10 @@ static constexpr std::array kBends { 2, 1, 3, 5, 7, 12 };
 static QStringList bendNames() {
     return { QStringLiteral("2 semitones"), QStringLiteral("1 semitone"), QStringLiteral("3 semitones"), QStringLiteral("5 semitones"),
              QStringLiteral("7 semitones"), QStringLiteral("One octave") };
+}
+
+static QStringList touchNames() {
+    return { QStringLiteral("Normal"), QStringLiteral("Light: soft playing is louder"), QStringLiteral("Heavy: softer, harder to play loud"), QStringLiteral("Always the same strength") };
 }
 
 static QStringList delayNames() {
@@ -58,6 +63,10 @@ static void startMidiInput() {
                           { "options", ports }, { "value", cur } },
             QVariantMap { { "id", "record" }, { "kind", "check" }, { "label", QStringLiteral("Record what I play every time the song plays, without the Record button") },
                           { "value", midi.recording() } },
+            QVariantMap { { "id", "touch" }, { "kind", "choice" }, { "label", QStringLiteral("Touch of the keys") },
+                          { "options", touchNames() }, { "value", touchNames().value(Playing::instance().touch()) } },
+            QVariantMap { { "id", "scale" }, { "kind", "check" }, { "label", QStringLiteral("Only notes of the scale: a wrong key plays the closest one") },
+                          { "value", Playing::instance().inScale() } },
             QVariantMap { { "id", "bend" }, { "kind", "choice" }, { "label", QStringLiteral("Pitch wheel") },
                           { "options", bendNames() }, { "value", bendNames().value(int(std::find(kBends.begin(), kBends.end(), midi.bendRange()) - kBends.begin())) } },
             QVariantMap { { "id", "clock" }, { "kind", "choice" }, { "label", QStringLiteral("Send the MIDI clock to") },
@@ -89,6 +98,10 @@ static void startMidiInput() {
             MidiClock::instance().setDelay(v.toString().section(QLatin1Char(' '), 0, 0).toInt());
         } else if (id == QStringLiteral("bend")) {
             QSettings().setValue("midi/bendRange", kBends[size_t(std::max(0, int(bendNames().indexOf(v.toString()))))]);
+        } else if (id == QStringLiteral("touch")) {
+            Playing::instance().setTouch(std::max(0, int(touchNames().indexOf(v.toString()))));
+        } else if (id == QStringLiteral("scale")) {
+            Playing::instance().setInScale(v.toBool());
         } else if (id == QStringLiteral("record")) {
             midi.setRecording(v.toBool());
         }

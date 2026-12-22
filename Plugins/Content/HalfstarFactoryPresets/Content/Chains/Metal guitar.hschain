@@ -1,0 +1,24 @@
+{
+    "format": "halfstar-chain",
+    "name": "Metal guitar",
+    "type": "Guitar",
+    "effects": [
+        {
+            "effect": "Noise Gate",
+            "values": {}
+        },
+        {
+            "effect": "Amp",
+            "values": {
+                "Amp": 2,
+                "Gain": 0.8,
+                "Bass": 3,
+                "Middle": -5,
+                "Treble": 3,
+                "Presence": 3,
+                "Speaker": 2,
+                "Microphone": 0.25
+            }
+        }
+    ]
+}

@@ -39,7 +39,7 @@ private:
     QString m_port;
     bool m_record = false;
     // Notes that sound, on the track they were started on (another one may be selected meanwhile)
-    struct Held { int key; int track; bool down; int pressure = 0; };
+    struct Held { int key, note, track; bool down; int pressure = 0; };     // the key, and what it plays
     std::vector<Held> m_held;
     bool m_pedal = false;       // sustain: notes last until it goes up
     void release(const Held& h);

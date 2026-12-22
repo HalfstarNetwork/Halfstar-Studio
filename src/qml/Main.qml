@@ -76,6 +76,8 @@ T.ApplicationWindow {
     Shortcut { sequence: Shortcuts.keys.previousPart; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("previous") }
     Shortcut { sequence: Shortcuts.keys.nextPart; context: Qt.ApplicationShortcut; onActivated: Studio.goTo("next") }
     Shortcut { sequence: Shortcuts.keys.loopSelection; context: Qt.ApplicationShortcut; onActivated: Studio.loopSelection() }
+    Shortcut { sequence: Shortcuts.keys.octaveDown; context: Qt.ApplicationShortcut; onActivated: Studio.shiftKeys(-1) }
+    Shortcut { sequence: Shortcuts.keys.octaveUp; context: Qt.ApplicationShortcut; onActivated: Studio.shiftKeys(1) }
     Shortcut { sequence: Shortcuts.keys.tap; enabled: !home.visible; context: Qt.ApplicationShortcut; autoRepeat: false; onActivated: Studio.tapTempo() }
 
     ColumnLayout {
@@ -130,7 +132,7 @@ T.ApplicationWindow {
         function onProjectInfoRequested(path) { projectInfoDialog.edit(path) }
         function onDialogRequested(name) {
             if (name === "projectInfo") { projectInfoDialog.edit(""); return }
-            const d = { "export": exportDialog, "settings": settingsDialog, "sponsor": sponsorDialog,
+            const d = { "export": exportDialog, "settings": settingsDialog,
                         "gettingStarted": gettingStarted, "about": aboutDialog, "plugins": pluginsDialog, "versions": versionsDialog, "missingSounds": missingSounds, "mixCheck": mixCheck, "finish": finishDialog, "history": historyDialog, "account": titleBar.accountMenu }[name]
             if (d) d.open()
         }
@@ -145,7 +147,6 @@ T.ApplicationWindow {
     }
     ExportDialog { id: exportDialog }
     SettingsDialog { id: settingsDialog }
-    SponsorDialog { id: sponsorDialog }
     PluginsDialog { id: pluginsDialog }
     PluginOptionsDialog { id: pluginOptions }
     ShareDialog { id: shareDialog }

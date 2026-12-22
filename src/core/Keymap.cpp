@@ -17,6 +17,8 @@ const QList<Keymap::Command>& Keymap::commands() {
         { "metronome", "Transport", "Metronome", "" },
         { "tap", "Transport", "Tap tempo", "" },
         { "capture", "Transport", "Capture what was just played", "Ctrl+Shift+C" },
+        { "octaveDown", "Transport", "Letters that play: an octave lower", "Alt+PgDown" },
+        { "octaveUp", "Transport", "Letters that play: an octave higher", "Alt+PgUp" },
         { "start", "Transport", "Go to the beginning", "Ctrl+Home" },
         { "end", "Transport", "Go to the end", "Ctrl+End" },
         { "previousPart", "Transport", "Previous part of the song", "Ctrl+PgUp" },

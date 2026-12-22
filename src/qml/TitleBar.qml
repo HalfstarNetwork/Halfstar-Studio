@@ -195,6 +195,13 @@ Rectangle {
                         HMenuSeparator {}
                         HMenuItem { text: "Only halfway (keeps your feel)"; enabled: Studio.noteGrid > 0; checkable: true; checked: Studio.noteHalfway; onTriggered: Studio.setNoteTiming(Studio.noteGrid, !Studio.noteHalfway) }
                     }
+                    HMenu {
+                        title: "Playing by hand"
+                        HMenuItem { text: "Only notes of the scale"; checkable: true; checked: Studio.playInScale; onTriggered: Studio.playInScale = !Studio.playInScale }
+                        HMenuSeparator {}
+                        T.Action { text: Shortcuts.withKey("Letters: an octave lower", Shortcuts.keys.octaveDown); enabled: Studio.keyOctave > -3; onTriggered: Studio.shiftKeys(-1) }
+                        T.Action { text: Shortcuts.withKey("Letters: an octave higher", Shortcuts.keys.octaveUp); enabled: Studio.keyOctave < 3; onTriggered: Studio.shiftKeys(1) }
+                    }
                     T.Action { text: "Record the microphone"; enabled: !Studio.playing; onTriggered: Studio.recordVoice() }
                     HMenuSeparator {}
                     T.Action { text: "Record only the loop section"; checkable: true; checked: Studio.punch; onTriggered: Studio.punch = !Studio.punch }
