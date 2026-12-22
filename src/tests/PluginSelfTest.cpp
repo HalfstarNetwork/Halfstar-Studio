@@ -703,6 +703,31 @@ int runPluginSelfTest() {
             verdict(tone(higher, fifth * 3) > tone(higher, 600) + 25 && std::abs(strongest(higher, fifth) - 700) < 150, "Singer: higher, with the same mouth");
             verdict(tone(smaller, 900) > tone(smaller, 975) + 40 && std::abs(strongest(smaller, 150) - 700 * fourth) < 150, "Singer: a smaller mouth, on the same notes");
         } else verdict(false, "Singer is there");
+        // A hit on strings, tubes and bars: they ring in tune, for as long as it says
+        if (PluginManager::instance().hasFeature(QStringLiteral("effect:Resonator"))) {
+            int late = 0;
+            dsp::Rng rng;
+            std::vector<float> hit(480);
+            for (float& v : hit) v = rng.next() * 0.5f;
+            const auto in = [&](int i) { return i < int(hit.size()) ? hit[size_t(i)] : 0.f; };
+            const auto tone = [](const std::vector<float>& x, double from, double hz) { double c = 0, s = 0; const size_t a = size_t(from * kRate), n = size_t(kRate / 2); for (size_t i = 0; i < n && a + i < x.size(); ++i) { const double w = 0.5 - 0.5 * std::cos(2 * M_PI * double(i) / double(n)), t = 2 * M_PI * hz * double(i) / kRate; c += w * x[a + i] * std::cos(t); s += w * x[a + i] * std::sin(t); } return 10 * std::log10((c * c + s * s) / double(n) / double(n) * 16 + 1e-20); };
+            for (int body = 0; body < 3; ++body) {
+                // A minor, a chord, on its first step then on its fourth
+                const auto x = play("effect:Resonator", { { "Body", float(body) }, { "Key", 9 }, { "Scale", 1 }, { "Notes", 3 }, { "Octave", 4 }, { "Detune", 0 }, { "Decay", 3 }, { "Brightness", 1 }, { "Mix", 1 } }, in, 3, &late);
+                const auto y = play("effect:Resonator", { { "Body", float(body) }, { "Key", 9 }, { "Scale", 1 }, { "Notes", 3 }, { "Step", 4 }, { "Octave", 4 }, { "Detune", 0 }, { "Decay", 3 }, { "Brightness", 1 }, { "Mix", 1 } }, in, 3, &late);
+                const auto hz = [](int key) { return 440 * std::exp2((key - 69) / 12.0); };
+                const double falls = tone(x, 0.5, hz(57)) - tone(x, 2, hz(57));
+                bool chord = std::abs(falls - 30) < 2;
+                for (const int k : { 57, 60, 64 }) chord &= tone(x, 0.5, hz(k)) > tone(x, 0.5, hz(k) * std::exp2(1 / 12.0)) + 15;
+                for (const int k : { 62, 65, 69 }) chord &= tone(y, 0.5, hz(k)) > tone(y, 0.5, hz(k) * std::exp2(1 / 12.0)) + 15;
+                fprintf(stderr, "     body %d: A falls by %.1f dB in a second and a half\n", body, falls);
+                verdict(chord, "Resonator: a chord of the key, that dies when it should");
+            }
+            const auto loud = play("effect:Resonator", { { "Notes", 0 }, { "Octave", 5 }, { "Decay", 20 }, { "Detune", 0 }, { "Mix", 1 } }, [](int i) { return 0.9f * std::sin(float(std::fmod(2 * M_PI * 261.6256 * i / kRate, 2 * M_PI))); }, 8, &late);
+            float most = 0;
+            for (const float v : loud) most = std::max(most, std::abs(v));
+            verdict(most > 0.2f && most < 1.01f, "Resonator: a sound in tune with it does not make it blow up");
+        } else verdict(false, "Resonator is there");
         // Bands that move: nothing under the threshold, as far as the gain above it, and back
         if (PluginManager::instance().hasFeature(QStringLiteral("effect:Dynamic EQ"))) {
             int late = 0;
