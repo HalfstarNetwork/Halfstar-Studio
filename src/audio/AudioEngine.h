@@ -5,6 +5,7 @@
 #include "Loudness.h"
 #include "core/Live.h"
 #include "Routing.h"
+#include "Workers.h"
 #include "core/Project.h"
 #include "vst/PluginHost.h"
 
@@ -92,6 +93,9 @@ public:
     std::vector<Note> capturedNotes(int trackId) const;
 
     // Share of the available time used by the audio callback (0..1), smoothed
+    int cores() const { return m_workers.count() + 1; }     // that compute the tracks
+    void setCores(int count);
+    void chooseCores();             // as in the settings
     float cpuLoad() const { return m_cpuLoad.load(); }
     // One bar of clicks before a recording starts
     bool countingIn() const { return m_countIn.load() > 0; }
@@ -319,6 +323,9 @@ private:
     struct LoggedNote { int track, key; float vel; double start, end; }; // seconds; end < 0 while held
     std::vector<LoggedNote> m_log;
     std::atomic<float> m_cpuLoad { 0.f };
+    Workers m_workers;
+    std::vector<std::pair<int, int>> m_listens;    // slots: an effect of the first one hears the second one
+    bool m_share = false;           // the tracks are shared between the cores: when there is a lot to do
     std::atomic<int> m_countIn { 0 };      // samples left
     void startPreview(const SamplePtr& s, bool inTime);
     SamplePtr m_preview;                    // kept until the next one: nothing is freed on the audio thread
@@ -352,7 +359,6 @@ private:
     std::vector<std::array<std::vector<float>, 2>> m_history;  // empty while no plugin adds latency
     std::vector<int> m_slotTracks;                             // track of each slot at the last sync
     unsigned m_historyAt = 0;
-    std::array<std::array<float, SUB_BLOCK>, 2> m_side {};     // delayed sidechain input
     void updateRouting(int slotCount);
     void readDelayed(int slot, int delay, int n, float* L, float* R) const;
     int recordingDelay() const;     // samples between what is played and what the microphone sends back
