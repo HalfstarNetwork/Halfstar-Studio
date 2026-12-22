@@ -133,6 +133,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sampler: Edit sound finds the note a sound plays and tunes the sampler to it, crops, removes silence and normalizes, always on a copy
 - Audio clips: the tempo of a loop is heard, not guessed from its length, and can be corrected (Find, Half, Double) or given to the project; tune a clip to the key of the project, or the project to the clip; reverse, normalize
 - Slice an audio clip to a new sampler track, with the notes that play it back
+- Change the key (Arrangement and Piano roll › *Tools*): the whole song higher or lower to suit a voice, or from minor to major; or only the loop section, for a last chorus a tone higher. Notes, recordings and the effects that follow the key move, drums stay
 - Chords under a melody (Chords tab): hum a tune on an audio track, or write one, and get chords that hold its notes; ask again for other ones. A song without a key takes the one of the melody
 - Variation (Arrangement and Piano roll › *Tools*): a few notes of the loop section change, in the key and over the chords, and nowhere else. From a little to a lot, one version after the other, heard while you choose
 - Piano roll › *Write & edit* › *Add a second voice*: a third, a fourth or a sixth away, in the scale
@@ -182,6 +183,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A voice or a pad dropped in the Arrangement is no longer stretched as if it were a loop
 
 ### Fixed
+- The main button of a window looked ready when it could not be clicked yet
 - The Limiter lets nothing above its ceiling, even between two samples (true peaks): songs no longer clip on phones, on converters or once they are MP3s. It also turns the peaks down without cutting them, which sounds cleaner
 - The application froze when *Plugins* was clicked in the Browser: every installed plugin was opened, one after the other, and one that waits (for its licence, for example) stopped everything. They are now looked at in the background, by another process, and remembered; those that cannot be opened are named, with the reason
 - VST3 plugins on several tracks are only told to stop when the last one goes away
