@@ -92,7 +92,7 @@ void Bass808Instrument::render(float* L, float* R, int n) {
             float k = 1.f - std::min(1.f, m_punchT);
             punch = p[Punch] * k * k;
         }
-        float hz = midiToHz(m_curKey + p[Tune] + punch);
+        float hz = midiToHz(m_curKey + p[Tune] + punch + bend());
         m_phase += hz / m_sr;
         if (m_phase >= 1.0) m_phase -= 1.0;
         float ph = float(m_phase) * TWO_PI;

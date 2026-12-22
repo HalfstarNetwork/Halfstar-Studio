@@ -8,7 +8,7 @@ Rectangle {
     id: panel
     color: Theme.panel
 
-    TrackList { id: tracks; includeMaster: true }
+    TrackList { id: tracks; includeMaster: true; foldGroups: true }
 
     RowLayout {
         anchors.fill: parent
@@ -56,6 +56,7 @@ Rectangle {
                                 Rectangle { anchors.fill: parent; visible: parent.containsDrag; color: Theme.accentSoft; opacity: 0.6; border.width: 2; border.color: Theme.accent }
                                 onItemsDropped: (items) => tracks.dropOn(model.trackId, items)
                             }
+                            onFoldToggled: tracks.fold(trackId, !model.folded)
                             onMenuRequested: tracks.showMenu(trackId)
                             readonly property int stripTrack: model.trackId
                             readonly property bool stripMaster: model.isMaster

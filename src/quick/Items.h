@@ -110,10 +110,11 @@ private:
 class TrackListModel : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(bool includeMaster READ includeMaster WRITE setIncludeMaster NOTIFY includeMasterChanged)
+    Q_PROPERTY(bool foldGroups MEMBER m_fold NOTIFY includeMasterChanged)    // leaves out what is in a folded group
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 public:
     enum Role { IdRole = Qt::UserRole + 1, NameRole, ColorRole, KindRole, KindLabelRole, NumberRole, MutedRole, SoloRole,
-                SelectedRole, IsMasterRole, IsInstrumentRole };
+                SelectedRole, IsMasterRole, IsInstrumentRole, IsGroupRole, FoldedRole, GroupColorsRole };
     explicit TrackListModel(QObject* parent = nullptr);
     int rowCount(const QModelIndex& = {}) const override { return int(m_rows.size()); }
     QVariant data(const QModelIndex& index, int role) const override;
@@ -130,16 +131,17 @@ public:
     Q_INVOKABLE void showAddMenu();                  // "add track" menu at the cursor
     Q_INVOKABLE void dropOn(int trackId, const QStringList& items);   // Browser drop (0 = new track)
     Q_INVOKABLE void openInstrument(int trackId);
+    Q_INVOKABLE void fold(int trackId, bool folded);
 
 signals:
     void includeMasterChanged();
     void countChanged();
 
 private:
-    struct Row { int id; QString name; QColor color; int kind; QString kindLabel; int number; bool muted, solo, master, instrument; };
+    struct Row { int id; QString name; QColor color; int kind; QString kindLabel; int number; bool muted, solo, master, instrument; bool group = false, folded = false; QVariantList groups = {}; };
     void reload();
     std::vector<Row> m_rows;
-    bool m_master = false;
+    bool m_master = false, m_fold = false;
 };
 
 } // namespace halfstar

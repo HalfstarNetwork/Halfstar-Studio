@@ -21,6 +21,8 @@
 namespace halfstar::kit {
 
 constexpr unsigned kMeterParamId = 9000;
+constexpr unsigned kBendParamId = 9001;     // instruments: pitch bend, not saved with the settings
+constexpr float kBendRange = 12.f;          // semitones, each way
 
 struct PluginDefinition {
     std::string name;            // "Halfstar Reverb"

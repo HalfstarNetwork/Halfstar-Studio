@@ -10,10 +10,12 @@ Rectangle {
     signal menuRequested()
     signal muteToggled(bool on)
     signal soloToggled(bool on)
+    signal foldToggled()
     // Dragging the strip sideways moves the track in the list
     signal reorderMoved(real sceneX)
     signal reorderDropped()
     property bool dragging: false
+    readonly property var groupColors: model.groupColors || []
     opacity: dragging ? 0.55 : 1
     width: model.isMaster ? 84 : 76
     color: model.selected ? (Theme.dark ? Qt.lighter(Theme.panel, 1.12) : Qt.darker(Theme.panel, 1.04)) : Theme.panel
@@ -34,7 +36,12 @@ Rectangle {
         onDoubleClicked: if (model.isInstrument) tracks.openInstrument(model.trackId)
     }
 
-    Rectangle { width: parent.width; height: 4; color: model.isMaster ? Theme.textDim : model.trackColor }
+    // Its colour, under those of the groups it is in
+    Column {
+        width: parent.width
+        Repeater { model: strip.groupColors; Rectangle { width: strip.width; height: index < 2 ? 3 : 0; color: modelData } }
+        Rectangle { width: parent.width; height: 4; color: model.isMaster ? Theme.textDim : model.trackColor }
+    }
     Rectangle { visible: model.selected; anchors.bottom: parent.bottom; width: parent.width; height: 2; color: Theme.accent }
 
     ColumnLayout {
@@ -55,7 +62,19 @@ Rectangle {
             font.weight: Font.DemiBold
             color: Theme.text
         }
+        HButton {
+            visible: model.isGroup === true
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredHeight: 14
+            leftPadding: 7
+            rightPadding: 7
+            font.pointSize: Theme.fontSize - 2
+            text: (model.folded ? "▸ " : "▾ ") + model.kindLabel
+            tip: model.folded ? "Unfold\nShows the tracks of this group" : "Fold\nHides the tracks of this group. They are still heard"
+            onClicked: strip.foldToggled()
+        }
         Text {
+            visible: model.isGroup !== true
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: model.kindLabel

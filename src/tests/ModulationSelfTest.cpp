@@ -1,6 +1,9 @@
 // Macros, LFOs and MIDI controllers: what they do to the settings, and to the sound
 #include "ModulationSelfTest.h"
+#include "audio/SampleAnalysis.h"
 #include "core/App.h"
+#include "core/Automation.h"
+#include "core/Gestures.h"
 #include "core/MidiLinks.h"
 #include "core/Modulation.h"
 #include "core/PluginManager.h"
@@ -316,6 +319,125 @@ int runModulationSelfTest() {
         const int uid = p.track(copy)->effects.front().uid;
         check(p.lfos.size() == 2 && p.lfos[1].id != p.lfos[0].id && p.lfos[1].param == QStringLiteral("fx/%1/%2/1").arg(copy).arg(uid) &&
               p.macros[1].targets.size() == 2 && p.macros[1].targets[1].param == volume.arg(copy), "a duplicated track keeps its LFOs and macros");
+    }
+    // Pitch bend: the note that is heard, on every instrument
+    {
+        const QString sine = dir.filePath(QStringLiteral("sine.wav"));
+        {
+            std::vector<float> x(96000);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = 0.4f * float(std::sin(double(i) * 2 * M_PI * 261.6256 / 48000));
+            SampleCache::writeWav(sine, x.data(), x.data(), int(x.size()), 48000, 32);
+        }
+        auto instruments = nativeInstruments();
+        instruments.insert(instruments.begin(), InstrumentType::Sampler);
+        for (const InstrumentType type : instruments) {
+            a.newProject(QStringLiteral("halfstar.basic"));
+            int id;
+            {
+                auto g = p.lock();
+                p.clear();
+                p.master.effects.clear();
+                Track& t = p.addTrack(TrackKind::Instrument, type, QStringLiteral("Bent"));
+                id = t.id;
+                if (type == InstrumentType::Sampler) { t.samplePath = sine; t.params[SamplerP::RootKey] = 60; }
+                Note n;
+                n.length = TICKS_PER_BAR;
+                n.key = 60;
+                p.pattern(p.addNoteClip(id, 0, TICKS_PER_BAR).patternId)->notes = { n };
+            }
+            a.notifyChanged(true);
+            const auto heard = [&](float bend, float wheel) {
+                { auto g = p.lock(); p.track(id)->bend = bend; }
+                a.engine().setLiveBend(id, wheel);
+                a.engine().prepareOffline(48000);
+                start();
+                Sample s;
+                s.sampleRate = 48000;
+                s.left = listen(90);
+                s.right = s.left;
+                a.engine().stop();
+                a.engine().setLiveBend(id, 0.f);
+                listen(200);
+                return analysis::note(s);
+            };
+            const double plain = heard(0, 0), up = heard(3, 0), wheel = heard(0, -2);
+            const bool ok = plain > 0 && std::abs(up - plain - 3) < 0.25 && std::abs(wheel - plain + 2) < 0.25;
+            if (!ok) fprintf(stderr, "     %s: %.2f, bent %.2f, wheel %.2f\n", qPrintable(instrumentName(type)), plain, up, wheel);
+            check(ok, qPrintable(QStringLiteral("pitch bend: %1").arg(instrumentName(type))));
+        }
+        Project saved;
+        saved.fromJson(p.toJson());
+        check(resolveParam(p, QStringLiteral("tr/%1/bend").arg(p.tracks.front().id)).valid() && saved.toJson() == p.toJson(), "the bend of a track is a setting like the others");
+    }
+    // Moves of the hands that become automation
+    {
+        std::vector<AutoPoint> line;
+        for (int i = 0; i <= 100; ++i) line.push_back({ i * 10, i < 50 ? i / 50.f : 1.f });
+        automation::simplify(line, 0.004f);
+        check(line.size() == 3 && std::abs(line[1].tick - 500) <= 10, "a straight move needs two points");
+
+        fresh();
+        { auto g = p.lock(); p.loopEnd = 2 * TICKS_PER_BAR; p.clips.front().length = 4 * TICKS_PER_BAR; }
+        a.notifyChanged(true);
+        a.commit(QStringLiteral("test"));
+        auto& hands = Gestures::instance();
+        const QString id = volume.arg(track);
+        const auto curve = [&]() -> const Clip* { for (const Clip& c : p.clips) if (c.type == ClipType::Automation) return &c; return nullptr; };
+        const auto at = [&](double tick) { const Clip* c = curve(); return c ? automation::valueAt(c->points, tick - c->start + c->offset) : -1.f; };
+        start();
+        listen(20);
+        hands.set(id, 0.4f, true);
+        hands.release(id);
+        check(!curve() && close(p.track(track)->volume, 0.4f), "without writing, a knob is only a knob");
+        { auto g = p.lock(); p.track(track)->volume = 0.5f; }
+        listen(2);
+        hands.setWriting(true);
+        // From 0.5 s (beat 2) to 1 s, down to 0.1
+        listen(28);
+        for (int i = 0; i <= 50; ++i) { hands.set(id, 0.5f - 0.4f * i / 50.f, true); listen(1); }
+        check(p.track(track)->volume < 0.11f, "the hand is heard while it writes");
+        hands.release(id);
+        check(curve() && curve()->start == 0 && curve()->length == TICKS_PER_BAR && close(at(10), 0.5f) && std::abs(at(144) - 0.3f) < 0.03f && std::abs(at(300) - 0.1f) < 0.02f, "a move is written where it was made");
+        check(curve() && curve()->points.size() < 12, "with few points");
+        listen(20);
+        check(p.track(track)->volume < 0.11f, "and the song goes on from there");
+        a.engine().stop();
+        check(close(p.track(track)->volume, 0.5f), "the fader rests where it was");
+        const float early = at(110), late = at(300);
+        // Another move over a part of it
+        start();
+        listen(65);
+        hands.set(id, 0.9f, true);
+        listen(10);
+        hands.set(id, 0.9f, true);
+        a.engine().stop();
+        check(std::abs(at(135) - 0.9f) < 0.02f && close(at(110), early) && close(at(300), late), "a second move replaces only what is under it");
+        a.undo();
+        check(std::abs(at(135) - 0.9f) > 0.3f, "and it is undone at once");
+        // Over the end of the loop
+        fresh();
+        start();
+        listen(190);
+        hands.set(id, 0.8f, true);
+        listen(5);
+        hands.set(id, 0.8f, true);
+        listen(15);
+        hands.set(id, 0.2f, true);
+        hands.release(id);
+        check(p.clips.size() == 2 && close(at(383), 0.8f) && close(at(0), 0.8f) && close(at(200), 0.5f), "a move goes on when the loop starts again");
+        a.engine().stop();
+        // A macro, and what it takes along
+        fresh();
+        { auto g = p.lock(); link(p, 0, id); }
+        start();
+        listen(10);
+        hands.set(macroParam(0), 0.9f, true);
+        listen(5);
+        check(close(p.track(track)->volume, 0.9f), "a macro takes its settings along while it is written");
+        hands.release(macroParam(0));
+        a.engine().stop();
+        check(close(p.track(track)->volume, 0.5f) && close(p.macros[0].value, 0.5f) && curve() && curve()->paramId == macroParam(0), "and they come back to rest together");
+        hands.setWriting(false);
     }
     // Another instrument on the track: its settings are others
     {

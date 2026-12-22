@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Score plugin: write and read music on staves, on sheets of paper. Rests, chords, two voices, ties, triplets, beams, accidentals, keys, drums and dynamics; one track, a piano or the full score; with the mouse, the letters or a MIDI keyboard
 - Scores are saved as PDF, and as MusicXML for MuseScore, Sibelius, Finale or Dorico; MusicXML files open as tracks
 - Plugins can add their own tabs, compiled or made of one QML file (example: `examples/plugins/PadGrid`)
+- FLAC export (a plugin, on by default): exactly the quality of WAV, in about half the size, 16 or 24 bits
+- Groups of tracks (right-click a track › Group, or Ctrl+G): they go through one bus with its own fader and effects, fold to one line in the Arrangement and the Mixer, and can be put in one another. Drag a track in or out of a group
+- Write automation (Arrangement): what you do with the knobs, the faders and a MIDI controller while the song plays becomes automation, only where you touch them
+- Pitch bend: a setting of every instrument track, to turn by hand, automate or move with an LFO; the pitch wheel of a keyboard bends the notes (from 1 semitone to an octave, Settings › MIDI), and its modulation wheel adds a vibrato
 - Sequencer: a row can have its own length, from 1 step up (3 against 4, 12 against 16…). The section can be extended to where all the rows meet again
 - Amp: a guitar and bass amplifier with its loudspeaker. Four amplifiers, four speakers, the place of the microphone, eight presets
 - Graphs of the Filter (frequency and resonance in one point) and of the Multiband (bands and where they meet)

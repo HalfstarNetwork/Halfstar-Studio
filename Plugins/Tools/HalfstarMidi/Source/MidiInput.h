@@ -20,6 +20,10 @@ public:
     void close();
     bool recording() const { return m_record; }
     void setRecording(bool on);
+    int bendRange() const;      // semitones at the end of the pitch wheel
+    // On the main thread
+    void controller(int channel, int number, int value);
+    void bend(float amount);    // -1..1
 
 signals:
     void portChanged(const QString& name);

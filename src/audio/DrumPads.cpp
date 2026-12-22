@@ -68,7 +68,7 @@ void DrumPadsInstrument::render(float* L, float* R, int n) {
             L[i] += l * g * gl;
             R[i] += r * g * gr;
             v.env *= v.fall;
-            v.pos += v.step;
+            v.pos += v.step * m_bend;
         }
         if (!v.active) v.sound.reset();
     }

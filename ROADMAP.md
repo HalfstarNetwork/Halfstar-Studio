@@ -71,9 +71,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [ ] Bounce a track or a clip to a new audio track
 
-- [ ] FLAC export
+- [x] FLAC export (`feat/modulation`)
 - [ ] Time signatures other than 4/4, tempo changes
-- [ ] Track groups that fold
+- [x] Track groups that fold (`feat/modulation`)
 
 # Sampling and beatmaking — the `feat/sampling` branch
 
@@ -205,6 +205,14 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The mascot: icon, start-up screen, launcher, installer, documentation
 - [x] Glass style, in the spirit of macOS 26
 
-## Later
+## Chapter 6 — Hands on the song
 
-- [ ] Pitch wheel and modulation wheel (the sustain pedal is in `feat/pro-workflow`)
+- [x] Pitch wheel, on every instrument; pitch bend of a track, to draw, automate or move with an LFO
+- [x] Modulation wheel: vibrato, or whatever it is linked to
+- [x] Write automation by moving the knobs while the song plays
+
+## Chapter 7 — Groups of tracks
+
+- [x] Group tracks: they go through one bus, to mix and treat them together
+- [x] Fold a group: its tracks are hidden in the Arrangement and the Mixer, and still heard
+- [x] A track that is dragged into a group joins it

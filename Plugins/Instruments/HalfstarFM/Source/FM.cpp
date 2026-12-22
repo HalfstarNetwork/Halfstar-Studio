@@ -148,7 +148,7 @@ protected:
             for (int i = 0; i < n; ++i) {
                 v.pitch = v.target + (v.pitch - v.target) * glide;
                 if ((i & 7) == 0) {
-                    const float key = v.pitch + p[PitchAmount] * v.drop;
+                    const float key = v.pitch + p[PitchAmount] * v.drop + bend();
                     inc[0] = midiToHz(key - p[Detune] * 0.005f) / m_sr;
                     inc[1] = midiToHz(key + p[Detune] * 0.005f) / m_sr;
                     if (wobbleLength > 0) {

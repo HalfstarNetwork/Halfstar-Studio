@@ -78,9 +78,12 @@ struct Track {
     // Mixer
     float volume = 0.8f;            // 0..1 (quadratic fader curve)
     float pan = 0.f;                // -1..1
+    float bend = 0.f;               // instruments: pitch bend, in semitones
     bool muted = false;
     bool solo = false;
     int output = MASTER_ID;         // master, a bus track id or NO_OUTPUT
+    bool group = false;             // a bus shown with the tracks that go through it (core/Groups.h)
+    bool folded = false;            // a group whose tracks are hidden
     std::vector<Send> sends;
     std::vector<EffectSlot> effects;
     // Recording played instead of the instrument and the effects (core/Freeze.h), and what it was made from
@@ -204,6 +207,7 @@ public:
     // part of the project: toJson() writes the resting values (see core/Automation.h)
     struct Automated { QString param; float resting, last; int clip = -1, before = -1; };
     std::vector<Automated> automated;
+    QStringList heldParams;         // under a hand that writes automation: nothing else moves them
 
     // Bumped on every structural change (tracks, effects, samples...) so the engine can resync
     unsigned structureVersion = 1;
@@ -273,7 +277,7 @@ private:
 };
 
 // --- Generic parameter access by text id (automation, knobs) ---
-// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
+// Formats: "tr/<id>/vol", "tr/<id>/pan", "tr/<id>/bend", "tr/<id>/p/<n>" (instrument), "fx/<trackId>/<uid>/<n>"
 // (track id 0 = master), "macro/0/<n>", "lfo/0/<id>/<n>".
 // VST3 plugins from elsewhere: "tr/<id>/v/<id given by the plugin>", "fx/<trackId>/<uid>/v/<...>"
 struct ParamRef {
@@ -287,5 +291,6 @@ struct ParamRef {
 ParamRef resolveParam(Project& p, const QString& id);
 ParamInfo volumeInfo();
 ParamInfo panInfo();
+ParamInfo bendInfo();
 
 } // namespace halfstar

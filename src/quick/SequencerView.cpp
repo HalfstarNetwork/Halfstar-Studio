@@ -1,5 +1,6 @@
 #include "SequencerView.h"
 #include "core/App.h"
+#include "core/Gestures.h"
 #include "core/Arranging.h"
 #include "core/Pads.h"
 #include "ui/Icons.h"
@@ -99,6 +100,12 @@ int SequencerView::currentKey() const {
     auto g = a.project().lock();
     const Track* t = a.project().track(a.selectedTrack());
     return t && pads::is(*t) ? pads::keyOf(a.selectedPad()) : -1;
+}
+
+// The same, as a setting: "tr/3/pan"
+static QString knobParam(int track, int key, int which) {
+    if (key < 0) return QStringLiteral("tr/%1/%2").arg(track).arg(which == 0 ? QStringLiteral("pan") : QStringLiteral("vol"));
+    return QStringLiteral("tr/%1/p/%2").arg(track).arg(pads::param(pads::padOf(key), which == 0 ? PadP::Pan : PadP::Level));
 }
 
 float* SequencerView::knobValue(int track, int key, int which) const {
@@ -598,10 +605,11 @@ void SequencerView::canvasMove(QMouseEvent* e) {
             auto g = App::get().project().lock();
             const Track* tr = App::get().project().track(m_knobTrack);
             if (float* value = knobValue(m_knobTrack, m_knobKey, m_knob); value && tr) {
-                float& v = *value;
+                float v = *value;
                 const QString name = m_knobKey < 0 ? tr->name : pads::name(*tr, pads::padOf(m_knobKey));
                 v = std::clamp(m_knobStart + d, m_knob == 0 ? -1.f : 0.f, 1.f);
                 if (m_knob == 0 && std::abs(v) < 0.04f) v = 0.f;
+                Gestures::instance().set(knobParam(m_knobTrack, m_knobKey, m_knob), v, true);
                 text = m_knob == 0 ? QStringLiteral("%1 · Pan %2").arg(name, v == 0 ? QStringLiteral("centre") : QStringLiteral("%1 % %2").arg(int(std::abs(v) * 100)).arg(v < 0 ? "left" : "right"))
                                    : QStringLiteral("%1 · Volume %2 %").arg(name).arg(int(v * 100));
             }
@@ -629,6 +637,7 @@ void SequencerView::canvasMove(QMouseEvent* e) {
 void SequencerView::canvasRelease(QMouseEvent*) {
     if (m_knob >= 0) {
         const bool pan = m_knob == 0;
+        Gestures::instance().release(knobParam(m_knobTrack, m_knobKey, m_knob));
         m_knob = -1;
         emit App::get().projectChanged(); // the mixer follows
         App::get().commit(pan ? QStringLiteral("Pan") : QStringLiteral("Volume"));

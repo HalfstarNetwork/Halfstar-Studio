@@ -9,8 +9,16 @@
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QSettings>
+#include <algorithm>
+#include <array>
 
 namespace halfstar {
+
+static constexpr std::array kBends { 2, 1, 3, 5, 7, 12 };
+static QStringList bendNames() {
+    return { QStringLiteral("2 semitones"), QStringLiteral("1 semitone"), QStringLiteral("3 semitones"), QStringLiteral("5 semitones"),
+             QStringLiteral("7 semitones"), QStringLiteral("One octave") };
+}
 
 static void startMidiInput() {
     auto& midi = MidiInput::instance();
@@ -31,6 +39,8 @@ static void startMidiInput() {
                           { "options", ports }, { "value", cur } },
             QVariantMap { { "id", "record" }, { "kind", "check" }, { "label", QStringLiteral("Record notes into the clip while playing") },
                           { "value", midi.recording() } },
+            QVariantMap { { "id", "bend" }, { "kind", "choice" }, { "label", QStringLiteral("Pitch wheel") },
+                          { "options", bendNames() }, { "value", bendNames().value(int(std::find(kBends.begin(), kBends.end(), midi.bendRange()) - kBends.begin())) } },
             QVariantMap { { "id", "tip" }, { "kind", "hint" },
                           { "label", midi.ports().isEmpty()
                                 ? QStringLiteral("No MIDI keyboard detected. Plug it in, then reopen Settings.")
@@ -44,6 +54,8 @@ static void startMidiInput() {
             if (name == QStringLiteral("None")) { midi.close(); QSettings().setValue("midi/enabled", false); return; }
             QSettings().setValue("midi/enabled", true);
             midi.open(name);
+        } else if (id == QStringLiteral("bend")) {
+            QSettings().setValue("midi/bendRange", kBends[size_t(std::max(0, int(bendNames().indexOf(v.toString()))))]);
         } else if (id == QStringLiteral("record")) {
             midi.setRecording(v.toBool());
         }

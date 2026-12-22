@@ -1,5 +1,6 @@
 #include "ArrangementExtras.h"
 #include "core/App.h"
+#include "core/Gestures.h"
 #include "core/Arranging.h"
 #include "ui/widgets/Meter.h"
 
@@ -89,7 +90,7 @@ void TrackLevels::setVolume(double x) {
         auto g = a.project().lock();
         Track* t = a.project().track(m_track);
         if (!t) return;
-        t->volume = float(std::clamp((x - left) / width, 0.0, 1.0));
+        Gestures::instance().set(QStringLiteral("tr/%1/vol").arg(m_track), float(std::clamp((x - left) / width, 0.0, 1.0)), true);
         text = QStringLiteral("%1 · Volume %2").arg(t->name, volumeInfo().format(t->volume));
     }
     emit a.statusMessage(text);
@@ -105,6 +106,7 @@ void TrackLevels::mousePressEvent(QMouseEvent* e) {
 void TrackLevels::mouseMoveEvent(QMouseEvent* e) { if (m_track) setVolume(e->position().x()); }
 void TrackLevels::mouseReleaseEvent(QMouseEvent*) {
     if (!m_track) return;
+    Gestures::instance().release(QStringLiteral("tr/%1/vol").arg(m_track));
     m_track = 0;
     emit App::get().projectChanged();
     App::get().commit(QStringLiteral("Volume"));

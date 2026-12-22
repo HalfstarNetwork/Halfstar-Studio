@@ -37,6 +37,9 @@ void renameTrack(int trackId);
 void freezeTrack(int trackId);               // records it, showing the progress
 // A copy right after the track, without its clips. Returns its id
 int duplicateTrack(int trackId);
+// Groups (core/Groups.h): a new one around a track; hides or shows its tracks
+void groupTrack(int trackId);
+void foldGroup(int trackId, bool folded);
 void moveTrack(int trackId, int beforeId);   // 0 = at the end
 // Fills a menu with "add track" entries (sampler, 808, synth, audio, bus...)
 void fillAddTrackMenu(QMenu* menu);

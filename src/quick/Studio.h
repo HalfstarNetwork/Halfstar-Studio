@@ -71,6 +71,7 @@ class Studio : public QObject {
     Q_PROPERTY(bool looping READ looping NOTIFY transportChanged)
     Q_PROPERTY(bool metronome READ metronome NOTIFY transportChanged)
     Q_PROPERTY(bool recordArmed READ recordArmed NOTIFY transportChanged)
+    Q_PROPERTY(bool writing READ writing NOTIFY transportChanged)       // moves of the knobs become automation
     Q_PROPERTY(double bpm READ bpm NOTIFY transportChanged)
     Q_PROPERTY(QString position READ position NOTIFY tick)
     Q_PROPERTY(double levelLeft READ levelLeft NOTIFY tick)
@@ -97,6 +98,8 @@ public:
     bool looping() const;
     bool metronome() const;
     bool recordArmed() const;
+    bool writing() const;
+    Q_INVOKABLE void setWriting(bool on);
     double bpm() const;
     QString position() const;
     double levelLeft() const { return m_level[0]; }
@@ -126,6 +129,7 @@ public:
     bool countingIn() const;
 
     // --- Edit ---
+    Q_INVOKABLE void groupTrack();    // a new group around the selected one
     Q_INVOKABLE void renameTrack();   // the selected one (F2)
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();

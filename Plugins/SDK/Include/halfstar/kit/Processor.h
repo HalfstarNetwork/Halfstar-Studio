@@ -23,6 +23,7 @@ struct ProcessContext {
     double bpm = 120.0;
     double ppqPosition = 0.0;
     bool playing = false;
+    float bend = 0.f;             // instruments: semitones added to every note, now (pitch wheel)
     const float* sideL = nullptr; // sidechain input, when connected
     const float* sideR = nullptr;
 };
@@ -61,6 +62,8 @@ public:
     }
 
 protected:
+    // Add it to the key when a pitch is computed; at least at each render()
+    float bend() const { return m_ctx ? m_ctx->bend : 0.f; }
     virtual void noteOn(const NoteEvent& e) = 0;
     virtual void noteOff(const NoteEvent& e) = 0;
     virtual void render(float* L, float* R, int n) = 0; // adds into L/R

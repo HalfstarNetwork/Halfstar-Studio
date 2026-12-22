@@ -122,7 +122,7 @@
           <li><span>Double-click the <b>Keys</b> or <b>808</b> clip in the Arrangement to open it in the <b>Piano roll</b>, and draw notes. With a scale set, every note stays in key.</span></li>
           <li><span>In the <b>Arrangement</b> (<kbd>F5</kbd>), press <kbd>Ctrl</kbd>+<kbd>D</kbd> on a clip to repeat it. Copies are <i>linked</i>: change one, all of them follow.</span></li>
           <li><span>Turn the loop off (the loop button in the title bar) to play the whole song, then balance the levels in the <b>Mixer</b> (<kbd>F9</kbd>).</span></li>
-          <li><span>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> to export a WAV or MP3 file.</span></li>
+          <li><span>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> to export a WAV, FLAC or MP3 file.</span></li>
         </ol>
       </div>
       <div class="notice ok"><b>Nothing to lose.</b>Every action can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>, the project is saved automatically every two minutes, and older versions are kept (see <a href="#projects">Projects and versions</a>).</div>
@@ -167,6 +167,10 @@
         </table>
         <p>Add a track with <b>+ Track</b> in the Sequencer or the Arrangement, or by dragging a sound from the Browser. Right-click a track name for its options: rename (<kbd>F2</kbd>), colour, duplicate, delete. Drag a track name, or a strip of the Mixer, to put the track elsewhere in the list: the order is yours, the sound does not change.</p>
         <p>The <b>Master</b> is the last strip of the Mixer: everything you hear goes through it.</p>
+      </div>
+      <h3>Groups</h3>
+      <div class="doc">
+        <p>Right-click a track and choose <b>Group › New group with this track</b> (<kbd>Ctrl</kbd>+<kbd>G</kbd>), then drag other tracks under its name. The group is a bus: one fader and one chain of effects for all the drums, or all the voices. The arrow on its header folds it: its tracks are hidden and still heard, and its lane shows what they play. Drag a track out to leave the group; <b>Ungroup</b> keeps the tracks.</p>
       </div>
     </section>
 
@@ -306,6 +310,7 @@
           <dt>Right-click</dt><dd>On a point: its exact value, a straight line, a curve or a <b>step</b> until the next point, and delete.</dd>
         </dl>
         <p>When the song stops, the faders and knobs go back to where you had put them.</p>
+        <p>Or play it: turn on <b>Write automation</b> above the timeline, start the song and move any knob, fader or MIDI controller. What you do is written as a curve; where you touch nothing, the curves that are there stay. Do it again over a part to replace just that part.</p>
         <p id="control">For a movement that repeats, there is no curve to draw: right-click the knob and choose <b>Move with an LFO</b>. The <b>Control</b> tab (<kbd>F4</kbd>) shows everything that moves your settings:</p>
         <ul>
           <li><b>Macros</b>: one knob that moves several settings, each on its own range. Open the filter, raise the reverb and lower the drums in one gesture, and automate that single knob for a build-up.</li>
@@ -386,7 +391,7 @@
       </div>
       <h3>MIDI keyboards</h3>
       <div class="doc">
-        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track, with its sustain pedal; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Write &amp; edit</b> menu imports and exports <code>.mid</code> files. Its knobs and faders can move any setting: see <a href="#control">Control</a>.</p>
+        <p>Connect your keyboard and pick it in <a href="#settings">Settings › MIDI</a>. It plays the selected track, with its sustain pedal; with Record armed, the notes are written into the clip under the playhead. The Piano roll's <b>Write &amp; edit</b> menu imports and exports <code>.mid</code> files. The pitch wheel bends the notes (how far is in <a href="#settings">Settings › MIDI</a>) and the modulation wheel adds a vibrato. Its knobs and faders can move any setting: see <a href="#control">Control</a>.</p>
       </div>
       <h3>Capture</h3>
       <div class="doc">
@@ -470,6 +475,7 @@
           <thead><tr><th>Format</th><th>Options</th><th>For</th></tr></thead>
           <tbody>
             <tr><td><b>WAV</b></td><td>16-bit, 24-bit, 32-bit float</td><td>Mastering, distribution, archiving</td></tr>
+            <tr><td><b>FLAC</b></td><td>16-bit, 24-bit</td><td>The same quality as WAV in about half the size</td></tr>
             <tr><td><b>MP3</b></td><td>192, 256 or 320 kbps</td><td>Sharing</td></tr>
             <tr><td><b>Stems</b></td><td>One WAV file per track</td><td>Mixing elsewhere, sending to an engineer</td></tr>
           </tbody>

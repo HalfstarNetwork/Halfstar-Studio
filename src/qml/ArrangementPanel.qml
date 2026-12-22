@@ -63,6 +63,14 @@ Rectangle {
                 onClicked: arr.showSectionMenu()
                 tip: "Section\nName, insert or delete bars on every track at once"
             }
+            HButton {
+                text: "Write automation"
+                iconName: "pencil"
+                checkable: true
+                checked: Studio.writing
+                onClicked: Studio.setWriting(checked)
+                tip: "Write automation\nWhile the song plays, what you do with the knobs, the faders and your MIDI controller is written as automation. Where you touch nothing, the curves stay as they are"
+            }
             PluginButtons { place: "arrangement" }
             Item { Layout.fillWidth: true }
             HIconButton { iconName: "follow"; checkable: true; checked: arr.follow; tip: "Follow\nThe view moves along with the music"; onClicked: arr.follow = checked }

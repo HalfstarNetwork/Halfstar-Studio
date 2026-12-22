@@ -2,6 +2,7 @@
 #include "ArrangementStyle.h"
 #include "audio/SampleAnalysis.h"
 #include "core/App.h"
+#include "core/Groups.h"
 #include "core/Arranging.h"
 #include "core/Automation.h"
 #include "core/Takes.h"
@@ -122,6 +123,7 @@ void ArrangementView::rebuildRows() {
     auto g = a.project().lock();
     double y = RULER_H;
     for (auto& t : a.project().tracks) {
+        if (groups::hidden(a.project(), t.id)) continue;
         m_rows.push_back({ t.id, QString(), y, laneH() });
         y += laneH();
         for (const QString& param : t.automation) {
@@ -360,11 +362,25 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
         return;
     }
     // Number of the track on its colour, like the scribble strip of a console
-    const QRectF tag(hx, r.top(), 26, row.h - 1);
+    // The colour of the groups it is in runs along the edge
+    const auto around = groups::parents(a.project(), tr->id);
+    const double inset = 5.0 * double(std::min<size_t>(around.size(), 3));
+    for (size_t i = 0; i < around.size() && i < 3; ++i) crisp::fill(p, QRectF(hx + 5.0 * double(i), r.top(), 5, row.h), a.project().track(around[i])->color);
+    const QRectF tag(hx + inset, r.top(), 26 - inset, row.h - 1);
     crisp::fill(p, tag, color);
     p.setFont(Theme::uiFont(8, QFont::DemiBold));
     p.setPen(Theme::inkOn(color));
-    p.drawText(tag, Qt::AlignCenter, QString::number(a.project().trackNumber(tr->id)));
+    if (tr->group) {
+        const QPointF c = tag.center();     // points down when it is open
+        const QPolygonF arrow = tr->folded ? QPolygonF { c + QPointF(-2.5, -4.5), c + QPointF(3.5, 0), c + QPointF(-2.5, 4.5) } : QPolygonF { c + QPointF(-4.5, -2.5), c + QPointF(4.5, -2.5), c + QPointF(0, 3.5) };
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setBrush(p.pen().color());
+        p.drawPolygon(arrow);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setBrush(Qt::NoBrush);
+    } else {
+        p.drawText(tag, Qt::AlignCenter, QString::number(a.project().trackNumber(tr->id)));
+    }
     const double left = hx + 35;
     double room = HEADER_W - 35 - 56;
     p.setFont(Theme::uiFont(9.5, sel ? QFont::DemiBold : QFont::Medium));
@@ -386,6 +402,27 @@ void ArrangementView::drawHeader(QPainter& p, const ArrangementStyle& style, con
         crisp::fill(p, b, states[i] ? on : t.control);
         p.setPen(states[i] ? QColor(0x15, 0x16, 0x19) : t.textDim);
         p.drawText(b, Qt::AlignCenter, labels[i]);
+    }
+}
+
+// The lane of a group: what its tracks play, one thin line each
+void ArrangementView::drawGroupLane(QPainter& p, const Row& row, const QRect& vis) {
+    const Project& pr = App::get().project();
+    const Track* t = pr.track(row.track);
+    if (!t || !t->group) return;
+    std::vector<int> inside = groups::members(pr, row.track);
+    std::erase_if(inside, [&](int id) { return pr.track(id)->group; });
+    if (inside.empty()) return;
+    const double step = std::min((row.h - 8.0) / double(inside.size()), 9.0), top = row.y + (row.h - 1 - step * double(inside.size())) / 2;
+    for (const Clip& c : pr.clips) {
+        if (c.type == ClipType::Automation) continue;
+        const auto it = std::find(inside.begin(), inside.end(), c.track);
+        const double x = xOf(c.start), w = c.length * pxPerTick;
+        if (it == inside.end() || x > vis.right() || x + w < vis.left()) continue;
+        const Track* own = pr.track(c.track);
+        QColor col = c.color.isValid() ? c.color : own->color;
+        if (c.muted || own->muted) col.setAlpha(70);
+        crisp::fill(p, QRectF(x + 1, top + step * double(it - inside.begin()), std::max(1.0, w - 2), std::max(1.0, step - 1.5)), col);
     }
 }
 
@@ -413,6 +450,7 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         if (bar && !four && !bars) continue;
         crisp::fill(p, QRectF(std::round(xOf(tick)), RULER_H, 1, ch()), four ? style.lineGroup : bar ? style.lineBar : style.lineBeat);
     }
+    for (const Row& row : m_rows) if (row.param.isEmpty()) drawGroupLane(p, row, vis);
     for (const Row& row : m_rows) crisp::fill(p, QRectF(HEADER_W, row.y + row.h - 1, cw() - HEADER_W, 1), style.lineLane);
     // Clips
     for (auto& c : pr.clips) {
@@ -770,6 +808,9 @@ void ArrangementView::canvasPress(QMouseEvent* e) {
             }
             return;
         }
+        bool group = false, folded = false;
+        { auto g = a.project().lock(); if (const Track* t = a.project().track(row.track)) { group = t->group; folded = t->folded; } }
+        if (group && pt.x() < scrollX + 28) { foldGroup(row.track, !folded); return; }
         const bool solo = toggleRect(row, 1, scrollX).adjusted(-1, -4, 4, 4).contains(pt);
         if (solo || toggleRect(row, 0, scrollX).adjusted(-4, -4, 1, 4).contains(pt)) {
             {
@@ -1133,6 +1174,7 @@ void ArrangementView::addAutomationLane(int trackId, const QPoint& globalPos) {
         const QString base = QStringLiteral("tr/%1/").arg(trackId);
         add(&m, base + QStringLiteral("vol"));
         add(&m, base + QStringLiteral("pan"));
+        add(&m, base + QStringLiteral("bend"));
         if (t->isInstrument()) {
             auto* inst = m.addMenu(QStringLiteral("Instrument"));
             for (size_t i = 0; i < instrumentParams(t->type).size(); ++i) add(inst, base + QStringLiteral("p/%1").arg(i));

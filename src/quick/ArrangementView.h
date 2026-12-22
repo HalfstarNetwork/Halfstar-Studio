@@ -124,6 +124,7 @@ private:
     void sectionContextMenu(int tick, const QPoint& globalPos);
     void fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick);
     void editTime(const QString& label, const std::function<void(Project&)>& fn);
+    void drawGroupLane(QPainter& p, const Row& row, const QRect& vis);
     void drawHeader(QPainter& p, const ArrangementStyle& style, const Row& row, double x);
     void editSelection(const QString& label, const std::function<clips::Ids(Project&, const clips::Ids&)>& fn);
     void addAutomationLane(int trackId, const QPoint& globalPos);

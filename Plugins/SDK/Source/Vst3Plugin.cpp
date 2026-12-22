@@ -79,6 +79,8 @@ public:
         if (m_def.sidechain) addAudioInput(STR16("Sidechain"), SpeakerArr::kStereo, kAux, 0);
         if (m_def.instrument) addEventInput(STR16("Notes"), 16);
         for (size_t i = 0; i < m_table.size(); ++i) parameters.addParameter(new KitParameter(m_table[i], ParamID(i)));
+        if (m_def.instrument)
+            parameters.addParameter(new RangeParameter(STR16("Pitch bend"), kBendParamId, STR16("st"), -kBendRange, kBendRange, 0, 0, ParameterInfo::kCanAutomate));
         if (!m_def.meterName.empty()) {
             auto* meter = new Parameter(reinterpret_cast<const TChar*>(VST3::StringConvert::convert(m_def.meterName).c_str()),
                                         kMeterParamId, STR16("dB"), 0, 0, ParameterInfo::kIsReadOnly);
@@ -195,9 +197,13 @@ private:
             if (!q) continue;
             const ParamID id = q->getParameterId();
             const int32 points = q->getPointCount();
-            if (id >= m_values.size() || points <= 0) continue;
+            if ((id >= m_values.size() && id != kBendParamId) || points <= 0) continue;
             int32 offset = 0;
             ParamValue value = 0;
+            if (id == kBendParamId) {
+                if (q->getPoint(points - 1, offset, value) == kResultOk) m_ctx.bend = float(value * 2 - 1) * kBendRange;
+                continue;
+            }
             if (q->getPoint(points - 1, offset, value) == kResultOk)
                 m_values[id] = m_table[id].toValue(float(value));
         }

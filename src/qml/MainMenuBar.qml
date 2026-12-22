@@ -44,7 +44,7 @@ T.MenuBar {
         T.Action { text: "Find missing sounds…"; onTriggered: Studio.dialogRequested("missingSounds") }
         T.Action { text: "Show project folder"; onTriggered: Studio.showProjectFolder("") }
         HMenuSeparator {}
-        T.Action { text: "Export (WAV / MP3 / stems)…"; shortcut: Shortcuts.keys.export; onTriggered: Studio.showExport() }
+        T.Action { text: "Export (WAV / FLAC / MP3 / stems)…"; shortcut: Shortcuts.keys.export; onTriggered: Studio.showExport() }
         T.Action { text: "Back up the project online…"; onTriggered: Studio.shareRequested("", "") }
         HMenuSeparator {}
         T.Action { text: "Quit"; onTriggered: menuBar.workspace.window.close() }
@@ -56,6 +56,7 @@ T.MenuBar {
         T.Action { text: "History…"; shortcut: Shortcuts.keys.history; onTriggered: Studio.dialogRequested("history") }
         HMenuSeparator {}
         T.Action { text: "Rename track…"; shortcut: Shortcuts.keys.renameTrack; onTriggered: Studio.renameTrack() }
+        T.Action { text: "Group track"; shortcut: Shortcuts.keys.group; onTriggered: Studio.groupTrack() }
         T.Action { text: "Capture what I just played"; shortcut: Shortcuts.keys.capture; onTriggered: Studio.capture() }
         HMenuSeparator {}
         T.Action { text: "Settings…"; shortcut: Shortcuts.keys.settings; onTriggered: Studio.showSettings() }

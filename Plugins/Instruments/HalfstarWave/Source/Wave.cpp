@@ -249,7 +249,7 @@ private:
                 move[size_t(std::clamp(int(slot[1]), 0, TARGETS - 1))] += from[size_t(std::clamp(int(slot[0]), 0, SOURCES - 1))] * slot[2];
             }
             v.now = v.target + (v.now - v.target) * glide;
-            const float pitch = v.now + move[ToPitch] * std::abs(move[ToPitch]) * 24;     // gentle at first: vibrato, then sirens
+            const float pitch = v.now + bend() + move[ToPitch] * std::abs(move[ToPitch]) * 24;     // gentle at first: vibrato, then sirens
             const float positionA = std::clamp(p[PositionA] + move[ToPositionA] + move[ToBoth], 0.f, 1.f);
             const float positionB = std::clamp(p[PositionB] + move[ToPositionB] + move[ToBoth], 0.f, 1.f);
             const float balance = std::clamp(move[ToBalance], -1.f, 1.f);

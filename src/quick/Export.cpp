@@ -18,6 +18,8 @@ ExportController::ExportController(QObject* parent) : QObject(parent) {
 
 bool ExportController::mp3Available() const { return Extensions::get().encoder(QStringLiteral("mp3")) != nullptr; }
 
+bool ExportController::flacAvailable() const { return Extensions::get().encoder(QStringLiteral("flac")) != nullptr; }
+
 QString ExportController::projectTitle() const {
     auto g = App::get().project().lock();
     return App::get().project().title;
@@ -56,8 +58,8 @@ static QString describe(const AudioEngine::ExportReport& r) {
     return t;
 }
 
-QString ExportController::run(const QString& rawName, bool wav, int bits, bool mp3, int kbps, bool stems, int part, double level) {
-    if (!wav && !mp3 && !stems) return QStringLiteral("Select at least one format.");
+QString ExportController::run(const QString& rawName, bool wav, int bits, bool flac, int flacBits, bool mp3, int kbps, bool stems, int part, double level) {
+    if (!wav && !flac && !mp3 && !stems) return QStringLiteral("Select at least one format.");
     if (m_busy) return QStringLiteral("An export is already running.");
     QString name = rawName.trimmed();
     if (name.isEmpty()) name = QStringLiteral("Beat");
@@ -67,9 +69,11 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool m
 
     AudioEngine::ExportOptions opt;
     if (wav) opt.wavPath = QDir(m_folder).filePath(name + ".wav");
+    if (flac && flacAvailable()) opt.flacPath = QDir(m_folder).filePath(name + ".flac");
     if (mp3 && mp3Available()) opt.mp3Path = QDir(m_folder).filePath(name + ".mp3");
     if (stems) opt.stemsDir = QDir(m_folder).filePath(name + QStringLiteral(" - stems"));
     opt.bits = bits;
+    opt.flacBits = flacBits;
     opt.mp3Kbps = kbps;
     using Options = AudioEngine::ExportOptions;
     opt.part = part == 1 ? Options::Part::Section : part == 2 ? Options::Part::SeamlessSection : Options::Part::Song;
@@ -89,9 +93,9 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool m
         QCoreApplication::processEvents();
         return !m_cancel;
     }, &err, &report);
-    m_report = ok && (wav || mp3) ? describe(report) : QString();
+    m_report = ok && (wav || flac || mp3) ? describe(report) : QString();
     m_busy = false;
-    m_lastFile = !ok ? QString() : !opt.wavPath.isEmpty() ? opt.wavPath : opt.mp3Path;
+    m_lastFile = !ok ? QString() : !opt.wavPath.isEmpty() ? opt.wavPath : !opt.flacPath.isEmpty() ? opt.flacPath : opt.mp3Path;
     emit busyChanged();
     if (ok) return {};
     if (m_cancel) return QStringLiteral("Export cancelled.");

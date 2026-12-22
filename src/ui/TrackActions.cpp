@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QPainter>
 #include "core/App.h"
+#include "core/Groups.h"
 #include "core/Modulation.h"
 #include "core/Extensions.h"
 #include "core/PluginManager.h"
@@ -54,7 +55,7 @@ QString trackKindLabel(const Track& t) {
     if (!t.frozen.isEmpty()) return QStringLiteral("Frozen");
     switch (t.kind) {
     case TrackKind::Audio: return QStringLiteral("Audio");
-    case TrackKind::Bus: return QStringLiteral("Bus");
+    case TrackKind::Bus: return t.group ? QStringLiteral("Group") : QStringLiteral("Bus");
     default: return t.type == InstrumentType::Vst3 ? t.pluginName : instrumentName(t.type);
     }
 }
@@ -330,10 +331,55 @@ void moveTrack(int trackId, int beforeId) {
         auto& p = a.project();
         const int from = p.trackIndex(trackId), to = beforeId ? p.trackIndex(beforeId) : int(p.tracks.size());
         if (from < 0 || to == from || to == from + 1) return; // already there
-        p.moveTrack(trackId, beforeId);
+        groups::move(p, trackId, beforeId);
     }
     a.notifyChanged(true);
     a.commit(QStringLiteral("Move track"));
+}
+
+static void editGroups(const QString& label, const std::function<void(Project&)>& fn) {
+    auto& a = App::get();
+    { auto g = a.project().lock(); fn(a.project()); }
+    a.notifyChanged(true);
+    a.commit(label);
+}
+
+void groupTrack(int trackId) {
+    int id = 0;
+    editGroups(QStringLiteral("Group tracks"), [&](Project& p) { id = groups::create(p, { trackId }); });
+    if (id) App::get().selectTrack(id);
+}
+
+void foldGroup(int trackId, bool folded) {
+    editGroups(folded ? QStringLiteral("Fold group") : QStringLiteral("Unfold group"), [&](Project& p) { if (Track* t = p.track(trackId); t && t->group) t->folded = folded; });
+}
+
+static void addGroupActions(QMenu& m, int trackId) {
+    auto& a = App::get();
+    auto g = a.project().lock();
+    const Project& p = a.project();
+    const Track* t = p.track(trackId);
+    if (t->group) {
+        m.addAction(t->folded ? QStringLiteral("Unfold") : QStringLiteral("Fold"), [trackId, folded = !t->folded] { foldGroup(trackId, folded); });
+        m.addAction(QStringLiteral("Ungroup"), [trackId] { editGroups(QStringLiteral("Ungroup"), [&](Project& p) { groups::dissolve(p, trackId); }); });
+    }
+    QMenu* sub = m.addMenu(QStringLiteral("Group"));
+    sub->addAction(QStringLiteral("New group with this track"), [trackId] { groupTrack(trackId); });
+    const int own = groups::groupOf(p, trackId);
+    const auto inside = groups::members(p, trackId);
+    bool first = true;
+    for (const Track& o : p.tracks) {
+        if (!o.group || o.id == trackId || std::find(inside.begin(), inside.end(), o.id) != inside.end()) continue;
+        if (first) sub->addSeparator();
+        first = false;
+        QAction* act = sub->addAction(menuText(o.name), [trackId, group = o.id] { editGroups(QStringLiteral("Move to a group"), [&](Project& p) { groups::join(p, trackId, group); }); });
+        act->setCheckable(true);
+        act->setChecked(o.id == own);
+    }
+    if (own) {
+        sub->addSeparator();
+        sub->addAction(QStringLiteral("Leave the group"), [trackId] { editGroups(QStringLiteral("Leave the group"), [&](Project& p) { groups::leave(p, trackId); }); });
+    }
 }
 
 void showTrackMenu(int trackId, const QPoint& globalPos) {
@@ -358,6 +404,8 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
             if (c.isValid()) editTrack(trackId, QStringLiteral("Track color"), [c](Track& t) { t.color = c; });
         });
     }
+
+    if (!master) addGroupActions(m, trackId);
 
     // Generators and note tools from plugins (Compose Tools), applied to the clip on the loop section
     const auto& ext = Extensions::get();
@@ -423,9 +471,13 @@ void showTrackMenu(int trackId, const QPoint& globalPos) {
         {
             auto g = a.project().lock();
             const auto& ts = a.project().tracks;
-            const int i = a.project().trackIndex(trackId), n = int(ts.size());
-            if (i > 0) above = ts[size_t(i - 1)].id;
-            if (i + 1 < n) below = i + 2 < n ? ts[size_t(i + 2)].id : 0;
+            // Among those that are shown, over the tracks of a group
+            std::vector<int> shown;
+            const auto inside = groups::members(a.project(), trackId);
+            for (const auto& t : ts) if (!groups::hidden(a.project(), t.id) && std::find(inside.begin(), inside.end(), t.id) == inside.end()) shown.push_back(t.id);
+            const size_t i = size_t(std::find(shown.begin(), shown.end(), trackId) - shown.begin());
+            if (i > 0 && i < shown.size()) above = shown[i - 1];
+            if (i + 1 < shown.size()) below = i + 2 < shown.size() ? shown[i + 2] : 0;
         }
         m.addAction(QStringLiteral("Move up"), [trackId, above] { moveTrack(trackId, above); })->setEnabled(above >= 0);
         m.addAction(QStringLiteral("Move down"), [trackId, below] { moveTrack(trackId, below); })->setEnabled(below >= 0);

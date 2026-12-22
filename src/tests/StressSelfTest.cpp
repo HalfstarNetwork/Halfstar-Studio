@@ -7,6 +7,8 @@
 #include "core/Chains.h"
 #include "core/ClipEditing.h"
 #include "core/Extensions.h"
+#include "core/Gestures.h"
+#include "core/Groups.h"
 #include "core/Freeze.h"
 #include "core/Takes.h"
 #include "core/Pads.h"
@@ -37,6 +39,11 @@ static QString broken(Project& p) {
         if (!names.insert(t.name.toLower()).second) return QStringLiteral("two tracks are called %1").arg(t.name);
         if (t.output != MASTER_ID && !p.track(t.output)) return QStringLiteral("%1 goes to a track that is gone").arg(t.name);
         if (t.effects.size() > size_t(MAX_EFFECTS_PER_TRACK)) return QStringLiteral("too many effects");
+    }
+    for (const auto& t : p.tracks) {
+        int out = t.output;
+        for (int i = 0; i < 64 && out > 0; ++i) out = p.track(out)->output;
+        if (out > 0) return QStringLiteral("%1 goes round in circles").arg(t.name);
     }
     ids.clear();
     for (const auto& c : p.clips) {
@@ -97,7 +104,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(46)) {
+        switch (pick(52)) {
         case 0: if (a.project().tracks.size() < 24) { last = QStringLiteral("add track"); addTrack(pick(4) ? TrackKind::Instrument : pick(2) ? TrackKind::Bus : TrackKind::Audio, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Track")); } break;
         case 1: if (a.project().tracks.size() > 3) edit("remove track", true, [&](Project& p) { p.removeTrack(track); }); break;
         case 2: { last = QStringLiteral("move track"); int before; { auto g = a.project().lock(); before = pick(4) && !a.project().tracks.empty() ? a.project().tracks[size_t(pick(int(a.project().tracks.size())))].id : 0; } moveTrack(track, before); break; }
@@ -138,6 +145,11 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 36: edit("lfo", false, [&](Project& p) { if (p.lfos.size() < 40) if (const int id = modulation::addLfo(p, pick(5) ? QStringLiteral("tr/%1/vol").arg(track) : modulation::macroParam(pick(MACRO_COUNT)))) for (auto& l : p.lfos) if (l.id == id) { l.values[modulation::LfoP::Shape] = float(pick(int(modulation::LfoShape::Count))); l.values[modulation::LfoP::Way] = float(pick(3)); l.points = modulation::drawnShapes()[size_t(pick(int(modulation::drawnShapes().size())))].points; l.values[modulation::LfoP::Rate] = float(pick(14)); } }); break;
         case 37: edit("macro", false, [&](Project& p) { const int n = pick(MACRO_COUNT); modulation::link(p, n, QStringLiteral("tr/%1/%2").arg(track).arg(pick(2) ? QStringLiteral("pan") : QStringLiteral("p/%1").arg(pick(12)))); modulation::setValue(p, modulation::macroParam(n), float(pick(101)) / 100.f); }); break;
         case 38: edit("remove lfo", false, [&](Project& p) { if (!p.lfos.empty()) modulation::removeLfo(p, p.lfos[size_t(pick(int(p.lfos.size())))].id); }); break;
+        case 46: case 47: last = QStringLiteral("gesture"); Gestures::instance().set(QStringLiteral("tr/%1/%2").arg(track).arg(pick(2) ? QStringLiteral("vol") : QStringLiteral("bend")), float(pick(100)) / 100.f, pick(2)); break;
+        case 48: last = QStringLiteral("write"); if (pick(3)) Gestures::instance().finishAll(); else Gestures::instance().setWriting(a.project().clips.size() < 300 && pick(3)); break;
+        case 49: last = QStringLiteral("group"); if (a.project().tracks.size() < 24) groupTrack(track); break;
+        case 50: edit("groups", true, [&](Project& p) { const int other = p.tracks[size_t(pick(int(p.tracks.size())))].id; if (pick(3) == 0) groups::leave(p, track); else if (pick(4) == 0) groups::dissolve(p, track); else groups::join(p, track, other); }); break;
+        case 51: last = QStringLiteral("fold"); foldGroup(track, pick(2)); break;
         case 30: { last = QStringLiteral("automation"); static const char* names[] = { "vol", "pan" }; if (a.project().clips.size() < 300) a.createAutomation(QStringLiteral("tr/%1/%2").arg(track).arg(QLatin1String(names[pick(2)]))); break; }
         case 31: {
             last = QStringLiteral("save and load");

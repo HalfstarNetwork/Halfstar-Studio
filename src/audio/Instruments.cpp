@@ -107,8 +107,8 @@ void SamplerInstrument::noteOff(const NoteEvent& e) {
     for (auto& v : m_voices) if (v.active && v.tag == e.voiceTag && (v.loop || !m_oneShot)) v.env.gate(false);
 }
 
-bool SamplerInstrument::advance(Voice& v) {
-    v.pos += v.dir * v.inc;
+bool SamplerInstrument::advance(Voice& v, double bend) {
+    v.pos += v.dir * v.inc * bend;
     if (v.loop) {
         const double length = v.end - v.loopStart;
         if (v.dir > 0 && v.pos >= v.end) {
@@ -175,7 +175,7 @@ void SamplerInstrument::render(float* L, float* R, int n) {
             if (useFilter) { l = v.filt[0].process(l); r = v.filt[1].process(r); }
             L[i] += l * g;
             R[i] += r * g;
-            if (!advance(v)) { v.active = false; break; }
+            if (!advance(v, m_bend)) { v.active = false; break; }
         }
         if (!v.active) v.sample.reset();
     }

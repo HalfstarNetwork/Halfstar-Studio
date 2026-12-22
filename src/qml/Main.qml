@@ -66,6 +66,7 @@ T.ApplicationWindow {
     Shortcut { sequence: Shortcuts.keys.stop; context: Qt.ApplicationShortcut; onActivated: Studio.stop() }
     Shortcut { sequence: Shortcuts.keys.record; context: Qt.ApplicationShortcut; onActivated: Studio.setRecordArmed(!Studio.recordArmed) }
     Shortcut { sequence: Shortcuts.keys.loop; context: Qt.ApplicationShortcut; onActivated: Studio.setLooping(!Studio.looping) }
+    Shortcut { sequence: Shortcuts.keys.write; context: Qt.ApplicationShortcut; onActivated: Studio.setWriting(!Studio.writing) }
     Shortcut { sequence: Shortcuts.keys.metronome; context: Qt.ApplicationShortcut; onActivated: Studio.setMetronome(!Studio.metronome) }
     Shortcut { sequence: Shortcuts.keys.tap; context: Qt.ApplicationShortcut; autoRepeat: false; onActivated: Studio.tapTempo() }
 
