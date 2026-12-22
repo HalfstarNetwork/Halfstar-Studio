@@ -1,0 +1,14 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Shifter",
+    "name": "Bell",
+    "values": {
+        "Way": 3,
+        "Shift": 430,
+        "Time": 120,
+        "Feedback": 0,
+        "Tone": 12000,
+        "Output": 0,
+        "Mix": 1
+    }
+}
