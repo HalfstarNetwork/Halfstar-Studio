@@ -5,6 +5,12 @@
 #include "core/App.h"
 #include "core/ClipEditing.h"
 #include "core/Extensions.h"
+#include "core/Groups.h"
+#include "core/Layers.h"
+#include "core/Mixes.h"
+#include "core/Modulation.h"
+#include "core/NoteEffects.h"
+#include "core/PluginOutputs.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -64,7 +70,21 @@ void edit(Project& p, std::mt19937& rng) {
     auto pick = [&](int n) { return n <= 0 ? 0 : int(rng() % unsigned(n)); };
     Track* t = p.tracks.empty() ? nullptr : &p.tracks[size_t(pick(int(p.tracks.size())))];
     Clip* c = p.clips.empty() ? nullptr : &p.clips[size_t(pick(int(p.clips.size())))];
-    switch (pick(16)) {
+    const int other = p.tracks.empty() ? 0 : p.tracks[size_t(pick(int(p.tracks.size())))].id;
+    switch (pick(28)) {
+    // What refers to something else: two people can each do a half of what neither may do alone
+    case 16: if (t) if (const Track* o = p.track(other); o && o->kind == TrackKind::Bus && o->id != t->id && !p.leadsTo(o->id, t->id)) t->output = o->id; break;
+    case 17: if (t && t->sends.size() < 4) if (const Track* o = p.track(other); o && o->kind == TrackKind::Bus && o->id != t->id && !p.leadsTo(o->id, t->id)) t->sends.push_back({ o->id, float(pick(100)) / 100.f, pick(2) == 1 }); break;
+    case 18: if (t) layers::follow(p, t->id, pick(4) ? other : 0); break;
+    case 19: if (t && t->isInstrument() && p.tracks.size() < 14) outputs::add(p, t->id, 1 + pick(3), QStringLiteral("Output")); break;
+    case 20: if (p.mixes.empty() || (pick(3) == 0 && p.mixes.size() < 4)) mixes::add(p); else if (pick(3)) mixes::go(p, p.mixes[size_t(pick(int(p.mixes.size())))].id); else mixes::remove(p, p.mixes[size_t(pick(int(p.mixes.size())))].id); break;
+    case 21: if (p.clips.size() < 60) { Clip a; a.id = p.newId(); a.type = ClipType::Automation; a.track = pick(3) && t ? t->id : MASTER_ID; a.start = pick(16) * TICKS_PER_BAR; a.paramId = QStringLiteral("tr/%1/vol").arg(a.track); a.points = { { 0, float(pick(100)) / 100.f }, { pick(TICKS_PER_BAR), float(pick(100)) / 100.f } }; if (Track* on = p.track(a.track); !on->automation.contains(a.paramId)) on->automation << a.paramId; p.clips.push_back(a); } break;
+    case 22: if (t && t->isInstrument() && !Extensions::get().noteEffects.empty() && t->noteEffects.size() < 4) t->noteEffects.push_back(notefx::make(p, Extensions::get().noteEffects[size_t(pick(int(Extensions::get().noteEffects.size())))].id)); break;
+    case 23: if (t) modulation::addLfo(p, QStringLiteral("tr/%1/pan").arg(t->id)); break;
+    case 24: if (t) modulation::link(p, pick(MACRO_COUNT), QStringLiteral("tr/%1/vol").arg(t->id)); break;
+    case 25: if (t && t->effects.size() < 5) { EffectSlot e; e.uid = p.newId(); e.type = EffectType::Compressor; e.params = defaultValues(effectParams(e.type)); if (const int s = sidechainParam(e.type); s >= 0) e.params[size_t(s)] = float(p.trackNumber(other)); t->effects.push_back(e); } break;
+    case 26: if (p.lyrics.size() < 12) p.lyrics.insert(p.lyrics.begin() + pick(int(p.lyrics.size()) + 1), { p.newId(), pick(4000), QStringLiteral("la") }); else p.lyrics.erase(p.lyrics.begin() + pick(int(p.lyrics.size()))); break;
+    case 27: groups::join(p, t ? t->id : 0, other); break;
     case 0: if (p.tracks.size() < 14) p.addTrack(pick(3) ? TrackKind::Instrument : TrackKind::Bus, InstrumentType::Synth, QStringLiteral("Track")).params = defaultValues(instrumentParams(InstrumentType::Synth)); break;
     case 1: if (t && p.tracks.size() > 3) p.removeTrack(t->id); break;
     case 2: if (t) t->volume = float(pick(100)) / 100.f; break;
@@ -159,7 +179,7 @@ int runSessionSelfTest() {
     check(anna.session->people().at(ben.session->me()).name == QStringLiteral("Ben b"), "names are plain text");
 
     // ---- Everybody at once ----
-    std::mt19937 rng(7);
+    std::mt19937 rng(qEnvironmentVariableIsSet("HS_SEED") ? unsigned(qEnvironmentVariableIntValue("HS_SEED")) : 7u);
     Player* all[] = { &host, &anna, &ben };
     for (int round = 0; round < 6; ++round) {
         for (int i = 0; i < 120; ++i) {
@@ -174,6 +194,15 @@ int runSessionSelfTest() {
         const bool ok = until([&] { return anna.session->state() == Session::State::Joined && calm() && same(); });
         const std::string what = round == 3 ? "the same after a network failure, with edits on both sides" : "the same project everywhere after 240 edits at once, round " + std::to_string(round + 1);
         check(ok, what.c_str());
+        // And a song that holds together
+        const Project& p = host.project;
+        QString wrong;
+        for (const Track& t : p.tracks) {
+            if (p.leadsTo(t.output, t.id) || std::any_of(t.sends.begin(), t.sends.end(), [&](const Send& s) { return p.leadsTo(s.target, t.id) || !p.track(s.target); })) wrong = QStringLiteral("%1 goes round in circles").arg(t.name);
+            if (t.notesFrom) if (const Track* from = p.track(t.notesFrom); !from || !from->isInstrument() || from->notesFrom) wrong = QStringLiteral("%1 plays the notes of a wrong track").arg(t.name);
+            if (t.outputOf) if (const Track* from = p.track(t.outputOf); !from || !from->isInstrument()) wrong = QStringLiteral("%1 is the output of a wrong track").arg(t.name);
+        }
+        check(wrong.isEmpty(), qPrintable(QStringLiteral("nothing leads nowhere %1").arg(wrong)));
         if (!ok) {
             const auto a = heard(host.project, host.folder).split('\n'), b = heard(anna.project, anna.folder).split('\n'), c = heard(ben.project, ben.folder).split('\n');
             for (qsizetype i = 0, n = 0; i < a.size() && n < 6; ++i) if (a.value(i) != b.value(i) || a.value(i) != c.value(i)) { fprintf(stderr, "   %s | %s | %s\n", a.value(i).constData(), b.value(i).constData(), c.value(i).constData()); ++n; }

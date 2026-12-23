@@ -16,6 +16,7 @@
 #include "core/Bounce.h"
 #include "core/ClipEditing.h"
 #include "core/Freeze.h"
+#include "core/Mixes.h"
 #include "quick/ArrangementView.h"
 #include "quick/PianoRollView.h"
 #include "quick/SequencerView.h"
@@ -2181,6 +2182,25 @@ int runEngineSelfTest() {
         b.app.notifyChanged(true);
         QString err;
         b.check(!freeze::track(synth, nullptr, &err) && !err.isEmpty() && p.track(synth)->frozen.isEmpty(), "a plugin with other outputs is not frozen");
+    }
+    // Buses that go round in circles: in a file, and between a send of an earlier mix and the output of today
+    {
+        Project& p = b.fresh();
+        const int one = b.bus(p, QStringLiteral("One")), two = b.bus(p, QStringLiteral("Two"));
+        const int first = mixes::add(p) ? p.mixes.front().id : 0;
+        mixes::go(p, first);
+        p.track(one)->sends.push_back({ two, 0.5f });
+        mixes::go(p, p.mixes.back().id);
+        p.track(one)->sends.clear();
+        p.track(two)->output = one;
+        mixes::go(p, first);
+        b.check(!p.leadsTo(p.track(two)->output, two) && (p.track(one)->sends.empty() || !p.leadsTo(two, one)), "going back to a mix makes no circle");
+        p.mixes.clear();
+        p.track(one)->sends.clear();
+        p.track(one)->output = two;
+        p.track(two)->output = one;
+        Project back;
+        b.check(back.fromJson(p.toJson()) && back.track(one)->output == two && back.track(two)->output == MASTER_ID, "a file whose buses go round in circles is opened without them");
     }
     // The files of the takes that are not heard change nothing to a frozen track
     {

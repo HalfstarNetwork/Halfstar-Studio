@@ -128,6 +128,20 @@ const Track* Project::track(int id) const {
     for (auto& t : tracks) if (t.id == id) return &t;
     return nullptr;
 }
+void Project::cutCircles() {
+    std::map<int, std::pair<int, std::vector<Send>>> ways;
+    for (Track& t : tracks) {
+        ways[t.id] = { t.output, std::move(t.sends) };
+        t.output = MASTER_ID;
+        t.sends.clear();
+    }
+    // Put back one by one
+    for (auto& [id, way] : ways) {
+        Track* t = track(id);
+        if (way.first <= 0 || !leadsTo(way.first, id)) t->output = way.first;
+        for (const Send& s : way.second) if (!leadsTo(s.target, id)) t->sends.push_back(s);
+    }
+}
 bool Project::leadsTo(int from, int to) const {
     std::vector<int> ahead { from };
     for (size_t i = 0; i < ahead.size(); ++i) {
@@ -1134,6 +1148,7 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             clips.push_back(c);
         }
     }
+    cutCircles();
     layers::repair(*this);
     outputs::repair(*this);
     master.id = MASTER_ID;

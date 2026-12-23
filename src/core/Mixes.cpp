@@ -57,6 +57,7 @@ static void apply(Project& p, const Mix& m) {
         t->effects = std::move(effects);
     }
     p.mix = m.id;
+    p.cutCircles();                 // a send of that time, and where a bus goes now
     p.pruneLinks();
     ++p.structureVersion;
 }

@@ -505,22 +505,25 @@ void Session::show(bool again) {
     m_target = std::move(target);
     m_project.load(doc::build(inside(m_target, m_assets), m_project.read()));
     m_last = shown();
-    settleNames();
+    settle();
     askForSounds(0);
 }
 
-// Two people can give the same name to a track at the same time, and loading the project then
-// changes one of them. The server decides which, and tells the others: if each computer chose by
-// itself, they could end up with different names.
-void Session::settleNames() {
+// Two people can give the same name to a track at the same time, or each make a half of a route that
+// goes round in circles, and loading the project then changes one of them. The server decides which, and
+// tells the others: if each computer chose by itself, they could end up with different songs.
+void Session::settle() {
     if (!m_server) return;
-    doc::Changes names;
-    for (auto it = m_last.begin(); it != m_last.end(); ++it)
-        if (it.key().startsWith(QLatin1String("t/")) && it.key().endsWith(QLatin1String("/name")) && m_target.value(it.key()) != it.value()) names.insert(it.key(), it.value());
-    if (names.isEmpty()) return;
-    doc::apply(m_reference, names);
-    doc::apply(m_target, names);
-    broadcast({ { "is", "edit" }, { "by", 0 } }, pack(doc::toJson(names)));
+    const auto ours = [](const QString& key) {
+        static const QStringList fields { "/name", "/output", "/sends", "/notesFrom", "/outputOf", "/outputPair" };
+        return key.startsWith(QLatin1String("t/")) && key.count(QLatin1Char('/')) == 2 && std::any_of(fields.begin(), fields.end(), [&](const QString& f) { return key.endsWith(f); });
+    };
+    doc::Changes settled = doc::diff(m_target, m_last);
+    for (auto it = settled.begin(); it != settled.end();) if (ours(it.key())) ++it; else it = settled.erase(it);
+    if (settled.isEmpty()) return;
+    doc::apply(m_reference, settled);
+    doc::apply(m_target, settled);
+    broadcast({ { "is", "edit" }, { "by", 0 } }, pack(doc::toJson(settled)));
 }
 
 // ---------------------------------------------------------------------------
