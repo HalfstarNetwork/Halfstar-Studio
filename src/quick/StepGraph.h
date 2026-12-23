@@ -37,6 +37,7 @@ private:
     SequencerView* m_view = nullptr;
     int m_mode = 0;
     bool m_changed = false;
+    QPointF m_last;             // where the mouse was
 };
 
 } // namespace halfstar

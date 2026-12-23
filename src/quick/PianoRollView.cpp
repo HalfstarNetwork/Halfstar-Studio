@@ -1297,7 +1297,7 @@ void VelocityView::mousePressEvent(QMouseEvent* e) {
 }
 void VelocityView::mouseMoveEvent(QMouseEvent* e) {
     if (m_line) { m_to = e->position(); line(m_from, m_to); return; }
-    if (e->buttons() && e->position().x() >= PianoRollView::KEYS_W) edit(e->position(), e->buttons() & Qt::RightButton);
+    if (e->buttons() && e->position().x() >= PianoRollView::KEYS_W) alongMouse(std::exchange(m_from, e->position()), e->position(), [&](const QPointF& at) { edit(at, e->buttons() & Qt::RightButton); });
 }
 void VelocityView::mouseReleaseEvent(QMouseEvent*) {
     m_line = false;

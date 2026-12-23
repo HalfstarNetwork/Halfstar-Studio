@@ -162,8 +162,11 @@ void StepGraph::edit(const QPointF& pt, bool reset) {
     m_view->update();
 }
 
-void StepGraph::mousePressEvent(QMouseEvent* e) { m_changed = false; e->accept(); edit(e->position(), e->button() == Qt::RightButton); }
-void StepGraph::mouseMoveEvent(QMouseEvent* e) { edit(e->position(), e->buttons() & Qt::RightButton); }
+void StepGraph::mousePressEvent(QMouseEvent* e) { m_changed = false; e->accept(); m_last = e->position(); edit(e->position(), e->button() == Qt::RightButton); }
+void StepGraph::mouseMoveEvent(QMouseEvent* e) {
+    alongMouse(m_last, e->position(), [&](const QPointF& at) { edit(at, e->buttons() & Qt::RightButton); });
+    m_last = e->position();
+}
 void StepGraph::mouseReleaseEvent(QMouseEvent*) {
     if (!m_changed) return;
     m_changed = false;
@@ -277,17 +280,18 @@ void StepGraph::showToolsMenu() {
     m.addAction(QStringLiteral("Reverse"), [=] { apply(QStringLiteral("Reverse steps"), [](Pattern& p) { steps::reverse(p); }); });
     m.addSeparator();
     static unsigned seed = 1;
-    m.addAction(QStringLiteral("Humanize velocity"), [=] { apply(QStringLiteral("Humanize"), [](Pattern& p) { steps::humanize(p, 0.12f, ++seed); }); });
-    m.addAction(QStringLiteral("Humanize timing"), [=] { apply(QStringLiteral("Humanize"), [](Pattern& p) { steps::loosen(p, 3, ++seed); }); });
-    m.addAction(QStringLiteral("Laid back: a little later"), [=] { apply(QStringLiteral("Step timing"), [](Pattern& p) { steps::nudge(p, 2); }); });
-    m.addAction(QStringLiteral("Pushed: a little earlier"), [=] { apply(QStringLiteral("Step timing"), [](Pattern& p) { steps::nudge(p, -2); }); });
-    m.addAction(QStringLiteral("Back on the grid"), [=] { apply(QStringLiteral("Step timing"), [](Pattern& p) { for (Note& n : p.notes) steps::setOffset(n, 0); }); });
-    m.addSeparator();
-    m.addAction(QStringLiteral("Accent the beats"), [=] { apply(QStringLiteral("Accent"), [](Pattern& p) { steps::accent(p, 4); }); });
-    m.addAction(QStringLiteral("Vary the off-beats"), [=] { apply(QStringLiteral("Vary"), [](Pattern& p) { steps::vary(p, 4, 0.6f); }); });
+    QMenu* loud = m.addMenu(QStringLiteral("Velocity"));
+    loud->addAction(QStringLiteral("Accent the beats"), [=] { apply(QStringLiteral("Accent"), [](Pattern& p) { steps::accent(p, 4); }); });
+    loud->addAction(QStringLiteral("Vary the off-beats"), [=] { apply(QStringLiteral("Vary"), [](Pattern& p) { steps::vary(p, 4, 0.6f); }); });
+    loud->addAction(QStringLiteral("Crescendo"), [=] { apply(QStringLiteral("Crescendo"), [](Pattern& p) { steps::ramp(p, true); }); });
+    loud->addAction(QStringLiteral("Decrescendo"), [=] { apply(QStringLiteral("Decrescendo"), [](Pattern& p) { steps::ramp(p, false); }); });
+    loud->addAction(QStringLiteral("Humanize"), [=] { apply(QStringLiteral("Humanize"), [](Pattern& p) { steps::humanize(p, 0.12f, ++seed); }); });
+    QMenu* time = m.addMenu(QStringLiteral("Timing"));
+    time->addAction(QStringLiteral("Laid back: a little later"), [=] { apply(QStringLiteral("Step timing"), [](Pattern& p) { steps::nudge(p, 2); }); });
+    time->addAction(QStringLiteral("Pushed: a little earlier"), [=] { apply(QStringLiteral("Step timing"), [](Pattern& p) { steps::nudge(p, -2); }); });
+    time->addAction(QStringLiteral("Humanize"), [=] { apply(QStringLiteral("Humanize"), [](Pattern& p) { steps::loosen(p, 3, ++seed); }); });
+    time->addAction(QStringLiteral("Back on the grid"), [=] { apply(QStringLiteral("Step timing"), [](Pattern& p) { for (Note& n : p.notes) steps::setOffset(n, 0); }); });
     m.addAction(QStringLiteral("Always play every step"), [=] { apply(QStringLiteral("Chance"), [](Pattern& p) { for (Note& n : p.notes) { n.chance = 1.f; turns::set(n, { 1, 1 }); } }); });
-    m.addAction(QStringLiteral("Crescendo"), [=] { apply(QStringLiteral("Crescendo"), [](Pattern& p) { steps::ramp(p, true); }); });
-    m.addAction(QStringLiteral("Decrescendo"), [=] { apply(QStringLiteral("Decrescendo"), [](Pattern& p) { steps::ramp(p, false); }); });
     m.addSeparator();
     m.addAction(QStringLiteral("Copy the row"), [=] {
         auto& a = App::get();

@@ -302,6 +302,9 @@ int runEditorSelfTest() {
         lane.setRoll(&roll);
         drag(lane, QPointF(roll.xOf(0) - roll.scrollX, 68 * 0.9), QPointF(roll.xOf(192) - roll.scrollX, 0), Qt::ShiftModifier);
         check(std::abs(notes()[0].velocity - 0.1f) < 0.03f && std::abs(notes()[1].velocity - 0.55f) < 0.03f && notes()[2].velocity > 0.97f, "Shift+drag in the velocity lane draws a crescendo");
+        // One quick move over the three
+        drag(lane, QPointF(roll.xOf(0) - roll.scrollX + 1, 34), QPointF(roll.xOf(192) - roll.scrollX + 4, 34));
+        check(std::all_of(notes().begin(), notes().end(), [](const Note& n) { return std::abs(n.velocity - 0.5f) < 0.03f; }), "a quick mouse leaves no note out in the velocity lane");
         // The third and the fourth thing it shows: pan and tuning, with a middle
         const auto spot = [&](int i, double y) { return QPointF(roll.xOf(i * 96) - roll.scrollX + 2, y); };
         click(lane, QPointF(30, 47));
@@ -933,6 +936,12 @@ int runEditorSelfTest() {
             send(graph, QEvent::MouseButtonRelease, QPointF(view.stepX(3) + 4, 60), Qt::RightButton, Qt::NoModifier);
             check(last == QStringLiteral("8:8") && turn().isEmpty(), "a step waits for its turn, and a right click gives it back");
             a.undo();
+            a.undo();
+            graph.setMode(2);
+            const auto rolls = [&] { int n = 0; for (int s = 0; s < 16; ++s) { Note x; n += view.readStep(second, s, &x) && x.roll > 1; } return n; };
+            const auto hits = [&] { int n = 0; for (int s = 0; s < 16; ++s) { Note x; n += view.readStep(second, s, &x); } return n; };
+            drag(graph, QPointF(view.stepX(0) + 4, 20), QPointF(view.stepX(15) + 4, 20));
+            check(hits() > 1 && rolls() == hits(), "a quick mouse leaves no step out under the sequencer");
             a.undo();
             graph.setMode(before);
         }

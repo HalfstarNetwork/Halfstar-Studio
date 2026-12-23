@@ -6,6 +6,8 @@
 #include <QAccessible>
 #include <QPainter>
 #include <QQuickItem>
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace halfstar {
@@ -30,6 +32,12 @@ protected:
 private:
     bool m_byKey = false;
 };
+
+// A quick mouse tells few of the places it went by: goes through all of them, a few pixels apart, up to where it is
+template <class F> void alongMouse(QPointF from, QPointF to, F place) {
+    const int parts = std::max(1, int(std::ceil(std::abs(to.x() - from.x()) / 3)));
+    for (int i = 1; i <= parts; ++i) place(from + (to - from) * i / parts);
+}
 
 // Shapes whose edges fall on pixels of the screen: always the same thickness, never blurred
 namespace crisp {
