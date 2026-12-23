@@ -778,3 +778,8 @@ the clip stay as they were written.
 - [x] Kits of your own, kept with their sounds for every song
 - [x] A kit made from a folder of drums, told by their names or by the folders they are in; other ones by chance
 - [x] The next sound of its kind on a pad, with an arrow
+
+## Chapter 11 — A beat to send
+
+- [x] A second copy with the voice tag of the producer, the clean one untouched
+- [x] Tempo and key in the name of the file

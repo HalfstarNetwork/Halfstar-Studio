@@ -15,7 +15,7 @@ HDialog {
     onAboutToShow: {
         done = false
         error = ""
-        nameField.text = exp.projectTitle()
+        nameField.text = exp.fileName()
         part.model = exp.parts()
         part.currentIndex = 0
         mp3.checked = exp.mp3Available
@@ -37,7 +37,16 @@ HDialog {
             HButton { text: "Choose…"; onClicked: exp.browse() }
         }
         FormLabel { text: "Name" }
-        HTextField { id: nameField; Layout.fillWidth: true }
+        RowLayout {
+            Layout.fillWidth: true
+            HTextField { id: nameField; Layout.fillWidth: true }
+            HCheckBox {
+                text: "Tempo and key"
+                tip: "Tempo and key in the name\n“Midnight 140 BPM Cm”: what a singer asks for first when a beat is received"
+                checked: exp.named
+                onToggled: { exp.named = checked; nameField.text = exp.fileName() }
+            }
+        }
         FormLabel { text: "Artist" }
         HTextField {
             Layout.fillWidth: true
@@ -77,6 +86,34 @@ HDialog {
         }
         Item { implicitWidth: 1 }
         HCheckBox { id: stems; text: "Stems — one WAV file per track"; tip: "Stems\nTo mix elsewhere, or to send to someone who will" }
+        FormLabel { text: "Voice tag" }
+        RowLayout {
+            Layout.fillWidth: true
+            enabled: wav.checked || flac.checked || mp3.checked
+            HCheckBox {
+                id: tagged
+                text: "A second copy with your tag"
+                tip: "Voice tag\nYour name, said over a second copy of each file: send that one to be heard, and keep the clean one for who uses the beat. The music steps back while the voice speaks"
+                checked: exp.tagged
+                onToggled: { exp.tagged = checked; checked = Qt.binding(() => exp.tagged) }
+            }
+            HComboBox {
+                readonly property var values: [0, 4, 8, 16]
+                visible: exp.tagged
+                Layout.fillWidth: true
+                model: ["Once, at the beginning", "Every 4 bars", "Every 8 bars", "Every 16 bars"]
+                currentIndex: Math.max(0, values.indexOf(exp.tagEvery))
+                onActivated: (i) => exp.tagEvery = values[i]
+            }
+        }
+        Item { visible: exp.tagged; implicitWidth: 1 }
+        RowLayout {
+            visible: exp.tagged
+            Layout.fillWidth: true
+            HIconButton { iconName: "play"; tip: "Hear your tag"; onClicked: exp.hearVoiceTag() }
+            Text { Layout.fillWidth: true; text: exp.voiceTag; elide: Text.ElideMiddle; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
+            HButton { text: "Change…"; onClicked: exp.chooseVoiceTag() }
+        }
         FormLabel { text: "Level" }
         HComboBox {
             id: level

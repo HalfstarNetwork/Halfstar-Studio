@@ -3,6 +3,7 @@
 #include "core/Turns.h"
 #include "core/Warp.h"
 #include "DrumPads.h"
+#include "VoiceTag.h"
 #include "SoundBankInstrument.h"
 #include "core/Pads.h"
 #include "core/PluginManager.h"
@@ -2473,6 +2474,29 @@ static void setLevel(std::vector<float>& L, std::vector<float>& R, float sampleR
     report.truePeak += gain;
 }
 
+// The formats that are asked for. Compressed ones come from plugins (Plugins/Tools/HalfstarMp3)
+bool AudioEngine::writeSong(const ExportOptions& opt, const std::vector<float>& L, const std::vector<float>& R, const QString& suffix, QString* error) const {
+    const auto encode = [&](const QString& format, const QString& path, int quality) {
+        if (path.isEmpty()) return true;
+        const auto* enc = Extensions::get().encoder(format);
+        if (!enc) {
+            const QString name = format.toUpper();
+            if (error) *error = QStringLiteral("%1 export needs the \"%1 Export\" plugin (Tools › Plugins).").arg(name);
+            return false;
+        }
+        return enc->encode(ExportOptions::beside(path, suffix), L.data(), R.data(), L.size(), int(m_sr), quality, error);
+    };
+    if (!opt.wavPath.isEmpty() && !SampleCache::writeWav(ExportOptions::beside(opt.wavPath, suffix), L.data(), R.data(), int(L.size()), int(m_sr), opt.bits, error)) return false;
+    return encode(QStringLiteral("flac"), opt.flacPath, opt.flacBits) && encode(QStringLiteral("mp3"), opt.mp3Path, opt.mp3Kbps);
+}
+
+// "Song.mp3" and " (tagged)": "Song (tagged).mp3"
+QString AudioEngine::ExportOptions::beside(const QString& path, const QString& suffix) {
+    if (suffix.isEmpty()) return path;
+    const QFileInfo f(path);
+    return f.dir().filePath(f.completeBaseName() + suffix + QLatin1Char('.') + f.suffix());
+}
+
 bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double)> progress, QString* error, ExportReport* report) {
     using Part = ExportOptions::Part;
     if (m_project.structureVersion != m_syncedVersion) syncRuntime();
@@ -2594,9 +2618,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
     ExportReport own;
     setLevel(outL, outR, m_sr, opt, report ? *report : own);
 
-    const int frames = int(outL.size());
-    if (!opt.wavPath.isEmpty() && !SampleCache::writeWav(opt.wavPath, outL.data(), outR.data(), frames, int(m_sr), opt.bits, error))
-        return false;
+    if (!writeSong(opt, outL, outR, QString(), error)) return false;
 
     if (!opt.stemsDir.isEmpty()) {
         QDir().mkpath(opt.stemsDir);
@@ -2615,24 +2637,18 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
         }
     }
 
-    if (!opt.flacPath.isEmpty()) {
-        const auto* enc = Extensions::get().encoder(QStringLiteral("flac"));
-        if (!enc) {
-            if (error) *error = QStringLiteral("FLAC export needs the \"FLAC Export\" plugin (Tools › Plugins).");
-            return false;
-        }
-        if (!enc->encode(opt.flacPath, outL.data(), outR.data(), size_t(frames), int(m_sr), opt.flacBits, error)) return false;
+    if (opt.voiceTag.isEmpty()) return true;
+    const SamplePtr tag = SampleCache::instance().get(opt.voiceTag, error);
+    if (!tag) return false;
+    std::vector<long long> at { 0 };
+    {
+        auto g = m_project.lock();
+        const TempoMap& map = m_project.tempoMap();
+        const double step = double(opt.tagEvery) * m_project.meter.barTicks();
+        for (double t = step; step > 0 && t < totalTicks; t += step) at.push_back(std::llround(map.secondsBetween(startTick, startTick + t) * m_sr));
     }
-    if (!opt.mp3Path.isEmpty()) {
-        // Compressed formats come from plugins (Plugins/Tools/HalfstarMp3)
-        const auto* enc = Extensions::get().encoder(QStringLiteral("mp3"));
-        if (!enc) {
-            if (error) *error = QStringLiteral("MP3 export needs the \"MP3 Export\" plugin (Tools › Plugins).");
-            return false;
-        }
-        if (!enc->encode(opt.mp3Path, outL.data(), outR.data(), size_t(frames), int(m_sr), opt.mp3Kbps, error)) return false;
-    }
-    return true;
+    voicetag::say(outL, outR, int(m_sr), *tag, at);
+    return writeSong(opt, outL, outR, QStringLiteral(" (tagged)"), error);
 }
 
 } // namespace halfstar

@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Export: a second copy with your *Voice tag*, said over the beat every few bars, and the tempo and the key in the name of the file
 - Drum kits of your own: *Keep this kit* for other songs, *Kit from a folder* of drums, other ones by chance, and arrows on a pad to try the next kick or the next snare of its folder
 - Guitarist, a note effect: hold a chord, and it is played as on a guitar, with the notes where fingers can reach them, in nineteen styles, strummed, muted or picked with the fingers. With twelve presets
 - Mouse pointers of our own, that say what a click will do: a pencil where a note is written, an eraser while the right button takes notes away, scissors, a hand that holds a clip, a copy, an edge that is moved or stretched, the point of a curve…

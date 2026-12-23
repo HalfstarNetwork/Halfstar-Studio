@@ -365,6 +365,35 @@ int runEngineSelfTest() {
         for (const QString& s : stems) ok &= position(QDir(opt.stemsDir).filePath(s)) == 1000;
         b.check(ok, "stems line up with each other");
     }
+    // A copy with the voice of the producer: the clean one is as it was, and so is the rest of the other
+    {
+        Project& p = b.fresh();
+        const QString music = b.sound(QStringLiteral("tag-music.wav"), 12 * 96000, [](int i) { return float(0.6 * std::sin(double(i) * 0.03)); });
+        const QString voice = b.sound(QStringLiteral("tag-voice.wav"), 24000, [](int i) { return float(0.05 * std::sin(double(i) * 0.2)); });
+        b.audioTrack(p, QStringLiteral("Music"), music, 12);
+        AudioEngine::ExportOptions opt;
+        opt.wavPath = b.dir.filePath(QStringLiteral("clean.wav"));
+        opt.bits = 32;
+        QString err;
+        bool ok = b.app.engine().exportSong(opt, nullptr, &err);
+        const SamplePtr alone = SampleCache::decodeFile(opt.wavPath, RATE);
+        opt.wavPath = b.dir.filePath(QStringLiteral("My beat.v2.wav"));
+        opt.voiceTag = voice;
+        opt.tagEvery = 4;
+        ok &= b.app.engine().exportSong(opt, nullptr, &err);
+        const SamplePtr clean = SampleCache::decodeFile(opt.wavPath, RATE), tagged = SampleCache::decodeFile(b.dir.filePath(QStringLiteral("My beat.v2 (tagged).wav")), RATE);
+        ok &= alone && clean && tagged && alone->left == clean->left && tagged->frames() == clean->frames();
+        b.check(ok, "an export with a voice tag is a second file, and the first one is clean");
+        if (ok) {
+            float loudest = 0;
+            std::set<int> bars;         // where the two are not the same
+            for (int i = 0; i < clean->frames(); ++i) {
+                loudest = std::max(loudest, std::abs(tagged->left[size_t(i)]));
+                if (tagged->left[size_t(i)] != clean->left[size_t(i)]) bars.insert((i + 4800) / 96000);
+            }
+            b.check(bars == std::set<int>({ 0, 4, 8 }) && loudest <= 0.891f, "the voice is heard every four bars, and nothing else is changed");
+        }
+    }
     // Tracks a little before or after the others: 480 samples are 10 milliseconds
     {
         Project& p = b.fresh();

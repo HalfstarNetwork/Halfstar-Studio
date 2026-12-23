@@ -34,6 +34,38 @@ QString ExportController::projectTitle() const {
     return App::get().project().title;
 }
 
+// "Midnight 140 BPM Cm": what a singer who receives a beat asks for first
+QString ExportController::fileName() const {
+    auto g = App::get().project().lock();
+    const SongTags about = tagsOf(App::get().project(), QString());
+    if (!named()) return about.title;
+    return QStringLiteral("%1 %2 BPM %3").arg(about.title, QString::number(about.bpm, 'g', 5), about.key).trimmed();
+}
+
+static const QString kVoice = QStringLiteral("export/voiceTag"), kEvery = QStringLiteral("export/tagEvery"), kTagged = QStringLiteral("export/tagged"), kNamed = QStringLiteral("export/named");
+
+QString ExportController::voiceTag() const { return QFileInfo(QSettings().value(kVoice).toString()).completeBaseName(); }
+int ExportController::tagEvery() const { return QSettings().value(kEvery, 8).toInt(); }
+void ExportController::setTagEvery(int bars) { QSettings().setValue(kEvery, bars); emit voiceTagChanged(); }
+bool ExportController::tagged() const { return QSettings().value(kTagged, false).toBool() && !voiceTag().isEmpty(); }
+void ExportController::setTagged(bool on) {
+    QSettings().setValue(kTagged, on);
+    if (on && voiceTag().isEmpty()) chooseVoiceTag();
+    emit voiceTagChanged();
+}
+bool ExportController::named() const { return QSettings().value(kNamed, false).toBool(); }
+void ExportController::setNamed(bool on) { QSettings().setValue(kNamed, on); emit namedChanged(); }
+
+void ExportController::chooseVoiceTag() {
+    const QString before = QSettings().value(kVoice).toString();
+    const QString f = QFileDialog::getOpenFileName(nullptr, QStringLiteral("Your voice tag"), before.isEmpty() ? QString() : QFileInfo(before).absolutePath(), QStringLiteral("Audio (*.wav *.mp3 *.flac *.ogg *.aif *.aiff)"));
+    if (f.isEmpty()) return;
+    QSettings().setValue(kVoice, f);
+    emit voiceTagChanged();
+}
+
+void ExportController::hearVoiceTag() { App::get().engine().previewSample(QSettings().value(kVoice).toString()); }
+
 QStringList ExportController::parts() const {
     auto g = App::get().project().lock();
     const Project& p = App::get().project();
@@ -85,6 +117,12 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool f
     opt.flacBits = flacBits;
     opt.mp3Kbps = kbps;
     using Options = AudioEngine::ExportOptions;
+    if (tagged() && (wav || flac || mp3)) {
+        opt.voiceTag = QSettings().value(kVoice).toString();
+        opt.tagEvery = tagEvery();
+        // Told before the song is rendered
+        if (QString why; !SampleCache::instance().get(opt.voiceTag, &why)) return QStringLiteral("Your voice tag could not be opened: %1").arg(why);
+    }
     opt.part = part == 1 ? Options::Part::Section : part == 2 ? Options::Part::SeamlessSection : Options::Part::Song;
     opt.level = level == 0 ? Options::Level::AsMixed : level > 0 ? Options::Level::Peak : Options::Level::Loudness;
     if (level < 0) opt.lufs = float(level);
@@ -106,7 +144,11 @@ QString ExportController::run(const QString& rawName, bool wav, int bits, bool f
         SongTags about;
         { auto g = App::get().project().lock(); about = tagsOf(App::get().project(), m_artist); }
         if (about.title.isEmpty() || about.title == QStringLiteral("Untitled")) about.title = name;
-        for (const QString& file : { opt.wavPath, opt.flacPath, opt.mp3Path }) if (!file.isEmpty()) tags::write(file, about);
+        for (const QString& file : { opt.wavPath, opt.flacPath, opt.mp3Path }) {
+            if (file.isEmpty()) continue;
+            tags::write(file, about);
+            if (!opt.voiceTag.isEmpty()) tags::write(Options::beside(file, QStringLiteral(" (tagged)")), about);
+        }
     }
     m_report = ok && (wav || flac || mp3) ? describe(report) : QString();
     m_busy = false;

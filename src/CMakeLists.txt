@@ -101,6 +101,7 @@ set(HALFSTAR_SOURCES
     audio/SampleEdit.cpp
     audio/Instruments.cpp
     audio/DrumPads.cpp
+    audio/VoiceTag.cpp
     audio/SoundBank.cpp
     audio/SoundBankInstrument.cpp
     audio/SoundFontFile.cpp

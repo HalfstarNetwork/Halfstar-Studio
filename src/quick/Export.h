@@ -12,6 +12,11 @@ class ExportController : public QObject {
     Q_PROPERTY(QString lastFile READ lastFile NOTIFY busyChanged)
     Q_PROPERTY(QString report READ report NOTIFY busyChanged)
     Q_PROPERTY(QString artist READ artist WRITE setArtist NOTIFY artistChanged)     // kept for the next songs
+    // The voice of the producer, for a second copy of the song. All are kept for the next songs
+    Q_PROPERTY(QString voiceTag READ voiceTag NOTIFY voiceTagChanged)       // its name, empty: none is chosen
+    Q_PROPERTY(int tagEvery READ tagEvery WRITE setTagEvery NOTIFY voiceTagChanged)
+    Q_PROPERTY(bool tagged READ tagged WRITE setTagged NOTIFY voiceTagChanged)
+    Q_PROPERTY(bool named READ named WRITE setNamed NOTIFY namedChanged)    // the tempo and the key in the name of the file
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
 public:
@@ -28,7 +33,18 @@ public:
     bool busy() const { return m_busy; }
     double progress() const { return m_progress; }
 
+    QString voiceTag() const;
+    int tagEvery() const;
+    void setTagEvery(int bars);
+    bool tagged() const;
+    void setTagged(bool on);
+    bool named() const;
+    void setNamed(bool on);
+    Q_INVOKABLE void chooseVoiceTag();
+    Q_INVOKABLE void hearVoiceTag();
+
     Q_INVOKABLE QString projectTitle() const;
+    Q_INVOKABLE QString fileName() const;       // the title, with the tempo and the key when they are wanted
     Q_INVOKABLE QString scopeText(int part) const;
     Q_INVOKABLE void browse();
     Q_INVOKABLE void cancel() { m_cancel = true; }
@@ -41,6 +57,8 @@ public:
 signals:
     void folderChanged();
     void artistChanged();
+    void voiceTagChanged();
+    void namedChanged();
     void busyChanged();
     void progressChanged();
 

@@ -204,6 +204,9 @@ public:
         int flacBits = 24;
         int mp3Kbps = 320;
         double tailSeconds = 2.0;
+        // The voice of the producer (audio/VoiceTag.h), over a second copy of each file: "Song (tagged).mp3"
+        QString voiceTag;
+        int tagEvery = 8;           // bars, 0: only at the beginning
         enum class Part { Song, Section, SeamlessSection, Range };
         Part part = Part::Song;     // SeamlessSection: ends as it begins, tails included, to be looped
         // Level of the file (not of the stems): as mixed, the highest peak at -1 dB, or a loudness in LUFS
@@ -221,6 +224,7 @@ public:
         int onlyClip = 0;           // the other clips of this track are not heard
         struct Played { double tick; bool on; int key; float velocity; };
         std::vector<Played>* played = nullptr;      // the notes that the plugin of this track plays itself
+        static QString beside(const QString& path, const QString& suffix);
     };
     // What audio clips of one track give together, with their gains and fades, before the effects of the track
     void renderClips(const std::vector<int>& ids, int from, int to, std::vector<float>& L, std::vector<float>& R);
@@ -547,6 +551,7 @@ private:
     std::vector<std::unique_ptr<Taking>> m_takings;
     std::atomic<int> m_inputChannels { 0 };
     void setTakings(std::vector<int> tracks);
+    bool writeSong(const ExportOptions& opt, const std::vector<float>& L, const std::vector<float>& R, const QString& suffix, QString* error) const;
     int finishTaking(Taking& taking, const QString& name);      // the clip, 0 if there is none
     bool needsMicrophone() const;
     void takeFrom(int source, const float* L, const float* R, int n);   // writes this on the tracks that are recorded from there
