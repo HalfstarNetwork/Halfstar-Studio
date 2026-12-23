@@ -151,7 +151,24 @@ Item {
                     model: tabs
                     spacing: 2
                     interactive: false
+                    clip: true
+                    cacheBuffer: 10000          // all of them are there: few, and the keyboard goes from one to the next
+
+                    // More tabs than the window is wide: the one in use stays in sight, the others come with the wheel or the arrows
+                    readonly property bool tight: contentWidth > width + 1
+                    function goTo(x) { contentX = Math.max(originX, Math.min(x, originX + Math.max(0, contentWidth - width))) }
+                    function reveal(index) {
+                        const tab = itemAtIndex(index), room = 34       // under the arrows
+                        if (tab) goTo(tight ? Math.min(Math.max(contentX, tab.x + tab.width + room - width), tab.x - room) : originX)
+                    }
+                    function revealCurrent() { reveal(ws.current) }
+                    onWidthChanged: Qt.callLater(revealCurrent)
+                    onContentWidthChanged: Qt.callLater(revealCurrent)
+                    Connections { target: ws; function onCurrentChanged() { Qt.callLater(strip.revealCurrent) } }
+                    WheelScroll { view: strip }
+
                     delegate: TabButton {
+                        onActiveFocusChanged: if (activeFocus) strip.reveal(index)
                         title: model.title
                         iconName: model.icon
                         active: index === ws.current
@@ -165,6 +182,14 @@ Item {
                         onCloseClicked: ws.closeTab(index)
                     }
                 }
+                component End: ScrollEnd {
+                    height: 37
+                    color: Theme.window
+                    tip: "More tabs\nThe window is too narrow for all of them. The mouse wheel scrolls too"
+                    onClicked: strip.goTo(strip.contentX + (last ? 1 : -1) * strip.width * 0.6)
+                }
+                End { visible: strip.tight && strip.contentX > strip.originX + 1 }
+                End { last: true; visible: strip.tight && strip.contentX < strip.originX + strip.contentWidth - strip.width - 1 }
             }
 
             // Every tab is closed

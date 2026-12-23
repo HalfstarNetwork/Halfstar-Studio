@@ -216,6 +216,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- A clip moved onto others is drawn over them (it could disappear underneath), and an automation clip placed over another is the one that is heard
+- More tabs than the window is wide: the row of tabs scrolls, and the tab in use always stays in sight
+- The mouse pointer says at once what Ctrl, Alt or Shift change, without having to move the mouse
 - With the keyboard alone, Enter opens a list and takes its line (it closed at once), Space plays the song without opening the list, and the list that the keyboard is on is ringed like the buttons
 - In a narrow window, tools at the end of a toolbar could not be reached: it now scrolls, with an arrow at its end, the wheel or the keyboard. The strips of the Mixer have more room
 - Piano roll: when the window is resized, the whole section still fills it, until you choose another zoom
