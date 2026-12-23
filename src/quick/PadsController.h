@@ -54,6 +54,7 @@ signals:
 
 private:
     void saveKit();
+    void tune();
     void folderKit(const QString& folder, bool shuffled);
     void change(const QString& label, const std::function<bool(Track&)>& fn);       // fn returns false to leave all as it was
     QStringList paths() const;

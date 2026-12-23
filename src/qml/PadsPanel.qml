@@ -101,7 +101,7 @@ RowLayout {
                 model: ["— choose —"].concat(pads.kits)
                 onActivated: (i) => { if (i > 0) pads.loadKit(i - 1) }
             }
-            HIconButton { iconName: "folder"; tip: "Your kits\nKeep this kit for other songs, or make one from a folder of drums"; onClicked: pads.showKitMenu() }
+            HIconButton { iconName: "folder"; tip: "Kit\nKeep it for other songs, make one from a folder of drums, or tune its drums to the key of the song"; onClicked: pads.showKitMenu() }
             Item { Layout.fillWidth: true }
             HButton { text: "Outputs"; iconName: "mixer"; tip: "Outputs\nGive a pad a track of its own, with its fader and its effects: a reverb on the snare alone, for example"; onClicked: pads.showOutputs() }
         }

@@ -778,6 +778,7 @@ the clip stay as they were written.
 - [x] Kits of your own, kept with their sounds for every song
 - [x] A kit made from a folder of drums, told by their names or by the folders they are in; other ones by chance
 - [x] The next sound of its kind on a pad, with an arrow
+- [x] The drums of a kit in tune with the song
 
 ## Chapter 11 — A beat to send
 
