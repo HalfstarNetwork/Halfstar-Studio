@@ -112,6 +112,51 @@ int runNoteEffectSelfTest() {
     const auto arp = [](std::map<QString, float> v = {}) { return slot(1, QStringLiteral("arpeggiator"), v); };
     const float length50 = 0.5f;
 
+    // ---- Guitarist ----
+    {
+        const auto plays = [](std::map<QString, float> v = {}) { v.insert({ QStringLiteral("Loose"), 0.f }); return slot(1, QStringLiteral("guitarist"), v); };
+        // Known by all who have held a guitar
+        const auto first = [&](const std::vector<int>& held, float fret = 0) {
+            std::vector<Played> chord;
+            for (const int k : held) chord.push_back({ 0, 90, k });
+            const Run r = run({ plays({ { "Sweep", 0 }, { "Fret", fret } }) }, chord, 200);
+            V keys;
+            for (const auto& n : r.notes) if (n.start == 0) keys.push_back(n.key);
+            return keys;
+        };
+        const V e = first({ 52, 56, 59 }), a = first({ 57, 60, 64 }), c = first({ 60, 64, 67 }), g = first({ 55, 59, 62 }), high = first({ 60, 64, 67 }, 8);
+        const auto print = [](const char* name, const V& keys) { fprintf(stderr, "     %s:", name); for (const int k : keys) fprintf(stderr, " %d", k); fprintf(stderr, "\n"); };
+        print("E", e); print("A minor", a); print("C", c); print("G", g); print("C at the eighth fret", high);
+        check(e == V { 40, 47, 52, 56, 59, 64 } && a == V { 45, 52, 57, 60, 64 } && c == V { 48, 52, 55, 60, 64 } && high == V { 48, 55, 60, 64, 67, 72 }, "guitarist: E, A minor, C and a barred C, where every guitarist puts them");
+        const std::vector<Played> long1 { { 0, 384, 60 }, { 0, 384, 64 }, { 0, 384, 67 } };
+        const Run fire = run({ plays({ { "Sweep", 0 } }) }, long1, 500);
+        std::set<int> strokes;
+        for (const auto& n : fire.notes) strokes.insert(n.start);
+        check(strokes == std::set<int> { 0, 96, 144, 240, 288, 336 } && fire.left == 0 && fire.doubled == 0, "guitarist: down, down-up, up-down-up");
+        const Run swept = run({ plays({ { "Sweep", 20 } }) }, long1, 500);
+        const auto order = [&](int from) { V keys; for (const auto& n : swept.notes) if (n.start >= from && n.start < from + 40) keys.push_back(n.key); return keys; };
+        const V down = order(0), up = order(240);
+        check(std::is_sorted(down.begin(), down.end()) && down.size() == 5 && std::is_sorted(up.rbegin(), up.rend()) && up.size() == 5, "guitarist: from the low string when the hand goes down, from the high one when it goes up");
+        // Two chords, the second one between two strokes; what is held by nobody stops
+        const Run moved = run({ plays({ { "Style", 2 }, { "Sweep", 0 } }) }, { { 0, 48, 60 }, { 0, 48, 64 }, { 0, 48, 67 }, { 48, 100, 57 }, { 48, 100, 60 }, { 48, 100, 64 } }, 500);
+        bool second = false, over = true;
+        for (const auto& n : moved.notes) { second |= n.start == 48 && n.key == 45; over &= n.start + n.length <= 101; }
+        check(second && over && moved.left == 0, "guitarist: a new chord is heard at once, and none rings when the keys are up");
+        // Every style, cut in blocks of any length: the same notes, and none that stays
+        bool clean = true, alike = true;
+        const int styles = notefx::paramsOf(QStringLiteral("guitarist"))[0].choices.size();
+        for (int s = 0; s < styles; ++s)
+            for (const float kind : { 0.f, 1.f, 2.f }) {
+                const auto one = slot(1, QStringLiteral("guitarist"), { { "Style", float(s) }, { "Chords", kind }, { "Loose", 0.5f }, { "Swing", 0.3f } });
+                const Run x = run({ one }, long1, 700), y = run({ one }, long1, 700, 0);
+                clean &= x.left == 0 && x.doubled == 0 && x.notes.size() > 3;
+                alike &= same(x, y);
+                if (x.left || x.doubled || x.notes.size() <= 3 || !same(x, y)) fprintf(stderr, "     style %d, chords %.0f: %zu notes, %d left, %d doubled, %s\n", s, double(kind), x.notes.size(), x.left, x.doubled, same(x, y) ? "same" : "not the same");
+            }
+        check(styles > 15 && clean, "guitarist: every style lets go of its strings");
+        check(alike, "guitarist: the same notes, however the song is cut");
+    }
+
     // ---- Arpeggiator ----
     {
         const Run up = run({ arp({ { "Length", length50 } }) }, chord, 200);
