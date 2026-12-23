@@ -162,7 +162,7 @@ QJsonObject build(const Doc& d, const QJsonObject& mine) {
     p["patterns"] = list;
     list = {};
     inOrder(clips, d.value(QStringLiteral("o/clips")).toArray(), [&](const Thing& c) {
-        if (!tracks.count(c.o["track"].toInt())) return;
+        if (const int on = c.o["track"].toInt(); on != MASTER_ID && !tracks.count(on)) return;      // (what moves the master is on it)
         if (c.o["type"].toInt() == int(ClipType::Notes) && !patterns.count(c.o["pattern"].toInt())) return;
         list.append(c.o);
     });
