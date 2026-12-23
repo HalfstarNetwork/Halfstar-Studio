@@ -215,6 +215,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- Separate tracks, exported with a bus in solo: a track that is only heard through this bus has no file of its own any more
 - Buses could go round in circles, and fall silent: when two people of a session each made a half of the circle, or when going back to a mix whose sends went the other way
 - Sessions: the automation of the master was lost as soon as somebody joined, changed something or used undo
 - The window no longer stops for half a second at each autosave of a very big song: it is written in the background

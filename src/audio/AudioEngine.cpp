@@ -2371,8 +2371,13 @@ void AudioEngine::processMixer(int n) {
             auto& sl = (*m_stemCapture)[size_t(slot) * 2];
             auto& sr = (*m_stemCapture)[size_t(slot) * 2 + 1];
             const auto& now = m_slotOut[size_t(slot)];
-            sl.insert(sl.end(), now[0].begin(), now[0].begin() + n);
-            sr.insert(sr.end(), now[1].begin(), now[1].begin() + n);
+            if (direct) {
+                sl.insert(sl.end(), now[0].begin(), now[0].begin() + n);
+                sr.insert(sr.end(), now[1].begin(), now[1].begin() + n);
+            } else {        // it only feeds a bus in solo: it is not heard by itself, and there is no file
+                sl.insert(sl.end(), size_t(n), 0.f);
+                sr.insert(sr.end(), size_t(n), 0.f);
+            }
         }
     };
     const auto track = [&](int slot) -> Track& { return m_project.tracks[size_t(slot - 1)]; };
