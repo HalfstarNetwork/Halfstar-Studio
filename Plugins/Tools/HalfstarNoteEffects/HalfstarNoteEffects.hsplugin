@@ -4,7 +4,7 @@
     "FriendlyName": "Note Effects",
     "Version": "2026.0.3",
     "Category": "Tools",
-    "Description": "Arpeggiator, chords, scale, strum, echo, velocity, humanize and key range: they change the notes on their way to the instrument, while the song plays. What you wrote stays as it is.",
+    "Description": "Arpeggiator, chords, scale, strum, guitarist, echo, velocity, humanize and key range: they change the notes on their way to the instrument, while the song plays. What you wrote stays as it is.",
     "CreatedBy": "Halfstar Network",
     "CreatedByURL": "https://halfstar-app.com",
     "License": "Apache-2.0",

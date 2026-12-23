@@ -55,6 +55,7 @@ private:
     struct Place { int tick; QString name; };
     struct Target { int track; QString name; };
     bool atEnd() const { return m_place == int(m_places.size()); }      // a movement may lead to the end of the song
+    void endSong();
     int lengthTicks(const Project& p) const;
     bool addMove(const std::vector<int>& where);
     struct Made { QString path; int start = 0, length = 0; };

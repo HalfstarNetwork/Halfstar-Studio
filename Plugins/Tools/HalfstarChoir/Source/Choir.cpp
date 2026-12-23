@@ -122,6 +122,7 @@ int write(Project& p, const Heard& heard, const Options& o) {
             t.pan = part.twice ? (turn ? 0.85f : -0.85f) : std::abs(part.degrees) == 7 ? 0.f : SIDE[n];
             t.delay = std::clamp(model.delay + LATE[n], -Track::MAX_DELAY, Track::MAX_DELAY);
             t.muted = t.solo = false;
+            t.source = 0;           // nothing more is recorded on it
             t.frozen.clear();
             t.frozenKey.clear();
             t.automation.clear();

@@ -135,6 +135,9 @@ int runMoveSelfTest() {
     check(add(Move::FadeIn, 1, 2), "over a volume that moves");
     play(music);
     check(as(level(60, 9, 10), level(60, 2, 3)), "it comes back to where it was");
+    b.setKind(b.sounds() + int(Move::FadeOut));
+    b.start();
+    check(b.place() == 4 && b.property("target").toInt() == 0, "a fade out ends the song, also when the window is opened again");
     b.setKind(0);
     check(b.places().size() == 4 && b.place() < 4 && !b.moves(), "a sound does not lead to the end of the song");
     { auto g = p.lock(); p.clear(); }

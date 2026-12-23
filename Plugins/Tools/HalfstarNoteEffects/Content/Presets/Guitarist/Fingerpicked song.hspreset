@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitarist",
+    "name": "Fingerpicked song",
+    "values": {
+        "Style": 14,
+        "Speed": 1,
+        "Swing": 0,
+        "Chords": 0,
+        "Fret": 0,
+        "Sweep": 9,
+        "Accent": 0.6,
+        "Loose": 0.4,
+        "Length": 0.5,
+        "Scratch": 0.45
+    }
+}

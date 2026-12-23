@@ -25,7 +25,9 @@ Rectangle {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         property real pressX: 0
-        cursorShape: strip.dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
+        readonly property string held: strip.dragging ? "grabbing" : model.isMaster ? "" : "grab"
+        onHeldChanged: Pointers.use(this, held)
+        Component.onCompleted: Pointers.use(this, held)
         property bool later: false      // one of several that are picked: it is known at the end whether they are moved
         onPressed: (m) => {
             pressX = m.x

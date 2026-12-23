@@ -29,6 +29,12 @@ QStringList TransitionBoard::targets() const {
     return out;
 }
 
+// What a fade out is for, most of the time
+void TransitionBoard::endSong() {
+    m_place = int(m_places.size());
+    m_target = 0;
+}
+
 void TransitionBoard::setKind(int k) {
     const bool same = k == m_kind;
     m_kind = std::clamp(k, 0, sounds() + int(moves::Move::Count) - 1);
@@ -43,7 +49,7 @@ void TransitionBoard::setKind(int k) {
     using moves::Move;
     const Move move = Move(m_kind - sounds());
     m_length = move == Move::Throw || move == Move::Stop ? 0 : move == Move::Thin || move == Move::Wash ? 3 : move == Move::FadeOut ? 5 : 4;
-    if (move == Move::FadeOut) { m_place = int(m_places.size()); m_target = 0; }
+    if (move == Move::FadeOut) endSong();
     emit changed();
 }
 
@@ -106,6 +112,7 @@ void TransitionBoard::start() {
         m_place = int(m_places.size()) - 1;
         for (int i = m_place; i >= 0; --i) if (m_places[size_t(i)].tick > now) m_place = i;
     }
+    if (m_kind == sounds() + int(moves::Move::FadeOut)) endSong();
     m_problem.clear();
     emit changed();
     emit openRequested();

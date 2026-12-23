@@ -13,7 +13,10 @@ Rectangle {
     implicitHeight: 28
     radius: 4
     color: selected ? Theme.selection : hover.hovered ? Theme.hover : "transparent"
-    HoverHandler { id: hover; cursorShape: area.drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+    HoverHandler { id: hover }
+    readonly property bool held: area.drag.active
+    onHeldChanged: Pointers.use(area, held ? "grabbing" : "grab")
+    Component.onCompleted: Pointers.use(area, "grab")
 
     PluginIcon {
         id: badge

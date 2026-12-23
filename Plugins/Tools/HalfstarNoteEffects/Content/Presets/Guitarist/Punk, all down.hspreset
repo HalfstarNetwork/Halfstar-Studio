@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitarist",
+    "name": "Punk, all down",
+    "values": {
+        "Style": 4,
+        "Speed": 1,
+        "Swing": 0,
+        "Chords": 1,
+        "Fret": 0,
+        "Sweep": 3,
+        "Accent": 0,
+        "Loose": 0.3,
+        "Length": 0.5,
+        "Scratch": 0.45
+    }
+}

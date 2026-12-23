@@ -18,7 +18,10 @@ Rectangle {
     border.width: 1
     border.color: selected || hover.hovered ? tint : (Theme.dark ? Qt.rgba(0, 0, 0, 0.35) : Theme.border)
 
-    HoverHandler { id: hover; cursorShape: area.drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
+    HoverHandler { id: hover }
+    readonly property bool held: area.drag.active
+    onHeldChanged: Pointers.use(area, held ? "grabbing" : "grab")
+    Component.onCompleted: Pointers.use(area, "grab")
 
     PluginIcon { x: 8; y: 8; size: 22; name: tile.plugin.icon; tint: tile.tint }
     Text {

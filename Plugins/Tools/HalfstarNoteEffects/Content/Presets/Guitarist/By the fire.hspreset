@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitarist",
+    "name": "By the fire",
+    "values": {
+        "Style": 0,
+        "Speed": 1,
+        "Swing": 0,
+        "Chords": 0,
+        "Fret": 0,
+        "Sweep": 13,
+        "Accent": 0.6,
+        "Loose": 0.5,
+        "Length": 0.5,
+        "Scratch": 0.45
+    }
+}

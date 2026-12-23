@@ -1303,6 +1303,29 @@ int runEngineSelfTest() {
         b.check(again.fromJson(p.toJson()) && again.track(id) && std::abs(again.track(id)->effects[0].trim + one) < 0.01f, "and it is saved");
         e.measureLoudness(-1);
     }
+    // The playhead that is seen glides between blocks of sound, and never goes back but at the end of a loop
+    {
+        Project& p = b.fresh();
+        AudioEngine& e = b.app.engine();
+        b.audioTrack(p, QStringLiteral("Glide"), b.sound(QStringLiteral("glide.wav"), 96000, [](int) { return 0.1f; }));
+        b.start();
+        std::vector<float> out(2 * 2048);
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto now = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); };
+        double played = 0, before = -1, back = 0, jump = 0, away = 0;
+        int seen = 0, still = 0;
+        while (now() < 0.8) {
+            if (now() >= played) { e.audioCallback(out.data(), 2048); played += 2048.0 / RATE; }      // 43 milliseconds each
+            const double at = e.shownTicks();
+            if (before >= 0 && seen > 20) { back = std::max(back, before - at); jump = std::max(jump, at - before); still += at == before; away = std::max(away, std::abs(at - now() * 192)); }     // 120 BPM: 192 ticks a second
+            before = at;
+            ++seen;
+            std::this_thread::sleep_for(std::chrono::milliseconds(4));
+        }
+        e.stop();
+        fprintf(stderr, "     %d looks: %.2f ticks forward at the most, %.3f back, %.1f away from the clock\n", seen, jump, back, away);
+        b.check(seen > 40 && back <= 0 && still == 0 && jump < 6 && away < 12 && e.shownTicks() == e.positionTicks(), "the playhead glides between two blocks of sound");
+    }
     // A part of an effect, and an effect on a part of the sound
     {
         Project& p = b.fresh();
@@ -1936,7 +1959,7 @@ int runEngineSelfTest() {
         takes::place(p, track, { passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
         const int again = takes::place(p, track, { passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
         b.check(p.clips.size() == 1 && p.clip(again)->takes == 6 && p.clip(again)->take == 5 && heard() == QStringLiteral("300000"), "a loop recorded again: all of the passes are takes");
-        for (int i = 0; i < 80; ++i) takes::place(p, track, { QFileInfo(passes).path() + QStringLiteral("/./").repeated(i + 1) + QFileInfo(passes).fileName(), 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
+        for (int i = 0; i < 80; ++i) takes::place(p, track, { i < 79 ? passes + QString::number(i) : passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });     // only the last one is heard
         b.check(p.clips.size() == 1 && p.clips.front().takes == 64 && heard() == QStringLiteral("300000"), "there is an end to it");
     }
     // A key hit and released at once (a click on a step) does not ring for ever

@@ -177,6 +177,24 @@ int runEditorSelfTest() {
 
         { auto g = p.lock(); Note n; n.start = 10; n.length = 20; notes() = { n }; }
         emit a.notesChanged(0);
+        // The mouse pointer says what it does: it writes, takes a note, its end, takes notes away
+        {
+            const auto shape = [&](cursors::Kind k) {
+                const QCursor is = roll.cursor(), wanted = cursors::of(k);
+                return is.shape() == Qt::BitmapCursor && is.pixmap().toImage() == wanted.pixmap().toImage();
+            };
+            const auto right = [&](QEvent::Type type, QPointF to) { QMouseEvent e(type, to, to, to, Qt::RightButton, type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::RightButton, Qt::NoModifier); QCoreApplication::sendEvent(&roll, &e); };
+            const auto over = [&](QPointF to) { QHoverEvent e(QEvent::HoverMove, to, to, to); QCoreApplication::sendEvent(&roll, &e); };
+            const QPointF empty = at(200, 64);
+            over(empty);
+            const bool writes = shape(cursors::Kind::Pencil);
+            right(QEvent::MouseButtonPress, empty);
+            const bool takes = shape(cursors::Kind::Eraser);
+            right(QEvent::MouseButtonRelease, empty);
+            const bool again = shape(cursors::Kind::Pencil);
+            over(QPointF(roll.xOf(20) - roll.scrollX, roll.yOf(notes()[0].key) + 4 - roll.scrollY));
+            check(writes && takes && again && shape(cursors::Kind::Grab), "the mouse pointer says what a click does: write, take away, hold");
+        }
         key(Qt::Key_A, Qt::ControlModifier);
         key(Qt::Key_C, Qt::ControlModifier);
         for (int i = 0; i < 2; ++i) key(Qt::Key_V, Qt::ControlModifier);
@@ -1551,6 +1569,67 @@ int runEditorSelfTest() {
             if (values) values->setCurrentValue(-12.0);
             check(std::abs(fader->value() + 12) < 0.05, "it can change it");
         }
+    }
+    // A big song: each editor is drawn while it scrolls, in the time of one image
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        const QString sound = p.tracks.front().samplePath;
+        int first = 0;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.patterns.clear();
+            p.loopStart = 0;
+            p.loopEnd = 16 * TICKS_PER_BAR;
+            for (int t = 0; t < 100; ++t) {
+                const bool audio = t % 4 == 3;
+                const int track = p.addTrack(audio ? TrackKind::Audio : TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Track %1").arg(t)).id;
+                for (int c = 0; c < 32; ++c) {
+                    if (audio) {
+                        Clip x;
+                        x.id = p.newId();
+                        x.type = ClipType::Audio;
+                        x.track = track;
+                        x.start = c * 4 * TICKS_PER_BAR;
+                        x.length = 4 * TICKS_PER_BAR;
+                        x.audioPath = sound;
+                        p.clips.push_back(x);
+                    } else {
+                        const Clip& x = p.addNoteClip(track, c * 4 * TICKS_PER_BAR, 4 * TICKS_PER_BAR);
+                        if (!first) first = x.id;
+                        for (int n = 0; n < 64; ++n) { Note note; note.key = 48 + (n * 7 + t) % 36; note.start = n * TICKS_PER_STEP; note.length = TICKS_PER_STEP; p.pattern(x.patternId)->notes.push_back(note); }
+                    }
+                }
+            }
+            ++p.structureVersion;
+        }
+        a.notifyChanged(true);
+        a.selectClip(first);
+        QQuickWindow window;
+        const auto time = [&](CanvasItem& view, const char* what) {
+            view.setSize(QSizeF(1600, 900));
+            view.setZoomX(0.1);
+            QImage image(1600, 900, QImage::Format_ARGB32_Premultiplied);
+            std::vector<double> took;
+            for (int i = 0; i < 40; ++i) {
+                view.scrollBy(23, 7);
+                QElapsedTimer clock;
+                clock.start();
+                QPainter painter(&image);
+                view.paint(&painter);
+                painter.end();
+                took.push_back(double(clock.nsecsElapsed()) * 1e-6);
+            }
+            std::sort(took.begin(), took.end());
+            fprintf(stderr, "     %s: %.1f ms for one image, %.1f at the most\n", what, took[took.size() / 2], took.back());
+            return took[took.size() / 2];
+        };
+        double slowest = 0;
+        { ArrangementView view(window.contentItem()); slowest = std::max(slowest, time(view, "Arrangement, 100 tracks, 3200 clips")); }
+        { PianoRollView view(window.contentItem()); slowest = std::max(slowest, time(view, "Piano roll")); }
+        { SequencerView view(window.contentItem()); slowest = std::max(slowest, time(view, "Sequencer, 100 tracks")); }
+        check(slowest < 60, "the editors stay quick with a big song");
     }
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     a.engine().shutdown();

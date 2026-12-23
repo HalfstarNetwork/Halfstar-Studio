@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Guitarist, a note effect: hold a chord, and it is played as on a guitar, with the notes where fingers can reach them, in nineteen styles, strummed, muted or picked with the fingers. With twelve presets
+- Mouse pointers of our own, that say what a click will do: a pencil where a note is written, an eraser while the right button takes notes away, scissors, a hand that holds a clip, a copy, an edge that is moved or stretched, the point of a curve…
 - *Add a transition* also moves what already plays: a filter that opens, the bass that leaves and comes back on the first beat, a fade in or out, an echo on the last word, more and more reverb, a turntable that stops. On one track or on everything, written as automation that can be changed
 - Playing by hand: the letters of the keyboard an octave higher or lower (Alt+Page up, Alt+Page down), only the notes of the scale, and the touch of a MIDI keyboard, for soft or heavy hands
 - Halfstar Guitar, a new instrument: electric, steel, nylon and bass guitars whose strings really vibrate, without a single recording. Chords are strummed down and up, notes are muted with the palm, hammered, pulled off and slid, and a second guitarist can play on the other side. Seventeen presets, and chains to plug it in an amp
@@ -188,6 +190,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Big songs scroll without a jolt: the Sequencer is drawn three times faster, and the Arrangement in about half the time, with a hundred tracks and thousands of clips
+- The interface follows the speed of the screen, 100, 144 or 240 images a second, instead of stopping at sixty; and the playhead glides, instead of jumping from one block of sound to the next
 - Analog is the usual style, for those who have not chosen one; the others are in *Settings › Appearance*
 - Instruments and effects have new icons in every style: thin lines in the colour of their family, without a square behind, and one of its own for each plugin
 - What plugins add to the Arrangement and the Piano roll is in one *Tools* menu, with names instead of a row of icons that could leave the window
