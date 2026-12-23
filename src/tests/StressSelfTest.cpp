@@ -29,13 +29,22 @@
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/Warp.h"
+#include "quick/ArrangementExtras.h"
 #include "quick/ArrangementView.h"
+#include "quick/EffectGraphItem.h"
 #include "quick/Hints.h"
+#include "quick/LfoItem.h"
 #include "quick/PianoRollView.h"
 #include "quick/SequencerView.h"
+#include "quick/SoundMapItem.h"
+#include "quick/StepGraph.h"
+#include "quick/TakesItem.h"
+#include "quick/WaveShapeItem.h"
 #include "ui/TrackActions.h"
 #include "../../Plugins/Tools/HalfstarLive/Source/LiveView.h"
+#include "../../Plugins/Tools/HalfstarVoice/Source/VoiceView.h"
 #include "ScoreView.h"
+#include "SheetView.h"
 
 #include <QApplication>
 #include <QImage>
@@ -217,14 +226,19 @@ class Hand {
 public:
     explicit Hand(std::mt19937& rng) : m_rng(rng) {
         m_window.resize(1100, 620);
-        for (CanvasItem* v : std::initializer_list<CanvasItem*> { &m_arrangement, &m_sequencer, &m_roll, &m_score, &m_live }) {
+        for (CanvasItem* v : std::initializer_list<CanvasItem*> { &m_arrangement, &m_sequencer, &m_roll, &m_score, &m_live, &m_voice, &m_words }) {
             v->setParentItem(m_window.contentItem());
             v->setSize(QSizeF(1100, 520));
             m_views.push_back(v);
         }
-        m_lane.setParentItem(m_window.contentItem());
-        m_lane.setSize(QSizeF(1100, 90));
+        for (CrispItem* v : std::initializer_list<CrispItem*> { &m_lane, &m_overview, &m_steps, &m_effect, &m_lfo, &m_takes, &m_wave, &m_map }) {
+            v->setParentItem(m_window.contentItem());
+            v->setSize(QSizeF(700, 120));
+            m_graphs.push_back(v);
+        }
         m_lane.setRoll(&m_roll);
+        m_overview.setView(&m_arrangement);
+        m_steps.setView(&m_sequencer);
         // Nobody is there to answer the questions, nor to choose in the menus
         QObject::connect(&m_closer, &QTimer::timeout, [] {
             if (QWidget* w = QApplication::activePopupWidget()) w->close();
@@ -232,7 +246,33 @@ public:
         });
         m_closer.start(5);
     }
+    // The graphs show something else, as when another track or another effect is opened
+    void look() {
+        Project& p = App::get().project();
+        int type = 0, lfo = 0;
+        QString prefix;
+        {
+            auto g = p.lock();
+            if (p.tracks.empty()) return;
+            const Track& t = pick(6) ? p.tracks[size_t(pick(int(p.tracks.size())))] : p.master;
+            if (!t.effects.empty()) { const EffectSlot& e = t.effects[size_t(pick(int(t.effects.size())))]; type = int(e.type); prefix = QStringLiteral("fx/%1/%2/").arg(t.id).arg(e.uid); }
+            if (!p.lfos.empty()) lfo = p.lfos[size_t(pick(int(p.lfos.size())))].id;
+            if (t.isInstrument()) {
+                m_wave.setProperty("instrument", int(t.type));
+                m_wave.setProperty("prefix", QStringLiteral("tr/%1/p/").arg(t.id));
+                m_wave.setProperty("which", pick(2));
+                m_wave.setProperty("position", pick(8));
+                m_map.setProperty("trackId", t.id);
+                m_map.setProperty("position", pick(4) - 1);
+                m_map.setProperty("spread", pick(4) - 1);
+            }
+        }
+        if (!prefix.isEmpty()) { m_effect.setEffectType(type); m_effect.setPrefix(prefix); }
+        if (lfo) m_lfo.setLfo(lfo);
+        m_steps.setMode(pick(8));
+    }
     QString act() {
+        if (!m_down && pick(12) == 0) look();
         static const Qt::KeyboardModifier mods[] = { Qt::NoModifier, Qt::NoModifier, Qt::NoModifier, Qt::ShiftModifier, Qt::ControlModifier, Qt::AltModifier };
         const Qt::KeyboardModifiers with = mods[pick(6)] | (pick(8) ? Qt::NoModifier : Qt::ShiftModifier);
         if (m_down) {
@@ -241,8 +281,9 @@ public:
             else { m_down = false; mouse(QEvent::MouseButtonRelease, m_at, m_button, with); }
             return name() + QString::fromLatin1(what < 4 ? ": drag" : ": release");
         }
-        const int which = pick(int(m_views.size()) + 1);
-        m_view = which < int(m_views.size()) ? static_cast<QQuickItem*>(m_views[size_t(which)]) : &m_lane;
+        const int which = pick(int(m_views.size() + m_graphs.size()));
+        CrispItem* shown = which < int(m_views.size()) ? static_cast<CrispItem*>(m_views[size_t(which)]) : m_graphs[size_t(which) - m_views.size()];
+        m_view = shown;
         CanvasItem* canvas = which < int(m_views.size()) ? m_views[size_t(which)] : nullptr;
         switch (pick(10)) {
         case 0: {
@@ -263,7 +304,7 @@ public:
         case 3: {
             QImage picture(m_view->size().toSize(), QImage::Format_ARGB32_Premultiplied);
             QPainter p(&picture);
-            if (canvas) canvas->paint(&p); else m_lane.paint(&p);
+            shown->paint(&p);
             return name() + QStringLiteral(": paint");
         }
         case 4: m_at = place(); mouse(QEvent::MouseButtonDblClick, m_at, Qt::LeftButton, with); mouse(QEvent::MouseButtonRelease, m_at, Qt::LeftButton, with); return name() + QStringLiteral(": double click");
@@ -292,8 +333,18 @@ private:
     PianoRollView m_roll;
     score::ScoreView m_score;
     LiveView m_live;
+    VoiceView m_voice;
+    lyrics::SheetView m_words;
     VelocityView m_lane;
+    SongOverview m_overview;
+    StepGraph m_steps;
+    EffectGraphItem m_effect;
+    LfoItem m_lfo;
+    TakesItem m_takes;
+    WaveShapeItem m_wave;
+    SoundMapItem m_map;
     std::vector<CanvasItem*> m_views;
+    std::vector<CrispItem*> m_graphs;
     QQuickItem* m_view = nullptr;
     QPointF m_at;
     Qt::MouseButton m_button = Qt::LeftButton;
