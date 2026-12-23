@@ -107,7 +107,7 @@ Rectangle {
                 // A new song in one click, while nothing is being searched and there is room
                 RowLayout {
                     id: starts
-                    visible: search.text === "" && home.height >= 600
+                    visible: search.text === "" && (home.height >= 600 || home.allProjects.length === 0)
                     Layout.leftMargin: 24
                     Layout.rightMargin: 24
                     Heading { text: "Start something new" }
