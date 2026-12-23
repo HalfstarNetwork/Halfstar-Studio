@@ -29,18 +29,20 @@ signals:
     void sheetChanged();
 
 protected:
+    static constexpr int GAP = 18;
+    static constexpr double USUAL = 1.3;
+    void geometryChange(const QRectF& n, const QRectF& o) override;
     void paintCanvas(QPainter& p, const QRect& vis) override;
     double* zoomValue(Qt::Orientation o) override { return o == Qt::Horizontal ? &m_scale : nullptr; }
     std::pair<double, double> zoomRange(Qt::Orientation) const override { return { 0.5, 3.0 }; }
-    double zoomDefault(Qt::Orientation) const override { return 1.3; }
+    double zoomDefault(Qt::Orientation) const override { return USUAL; }
     void itemChange(ItemChange change, const ItemChangeData& data) override;
 
 private:
-    static constexpr int GAP = 18;
     void rebuild();
     Sheet m_sheet;
     SheetPages m_pages;
-    double m_scale = 1.3;
+    double m_scale = USUAL, m_ownScale = USUAL;     // the size now, and the one chosen here
     bool m_chords = true, m_hasChords = false, m_stale = true;
     int m_capo = 0;
 };

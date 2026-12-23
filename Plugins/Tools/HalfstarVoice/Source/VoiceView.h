@@ -59,6 +59,7 @@ protected:
     void canvasContextMenu(const QPoint& contentPos, const QPoint& globalPos) override;
     QString canvasHint(const QPointF& pos, QRectF* part) const override;
     void keyPressEvent(QKeyEvent*) override;
+    void geometryChange(const QRectF& n, const QRectF& o) override;
     double* zoomValue(Qt::Orientation o) override { return o == Qt::Horizontal ? &m_scale : &m_keyH; }
     std::pair<double, double> zoomRange(Qt::Orientation o) const override { return o == Qt::Horizontal ? std::pair(0.05, 8.0) : std::pair(8.0, 40.0); }
     double zoomDefault(Qt::Orientation o) const override { return o == Qt::Horizontal ? 1.0 : 16.0; }
@@ -66,6 +67,7 @@ protected:
 private:
     void follow();              // the selected clip
     void heard();               // its notes are known
+    void showVoice();
     bool visible(const VoiceNote& n) const;
     int noteAt(const QPointF& p) const;
     std::vector<int> chosen() const;
@@ -79,7 +81,7 @@ private:
     std::shared_ptr<const voice::Contour> m_contour;
     std::vector<voice::Sung> m_sung;
     std::vector<VoiceNote> m_notes, m_before;
-    bool m_listening = false;
+    bool m_listening = false, m_toShow = false;
     int m_asked = 0;
     double m_scale = 1.0, m_keyH = 16;
 

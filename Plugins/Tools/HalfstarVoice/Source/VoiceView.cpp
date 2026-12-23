@@ -27,6 +27,7 @@ VoiceView::VoiceView(QQuickItem* parent) : CanvasItem(parent) {
         const double at = App::get().engine().positionTicks();
         if (isVisible() && std::abs(at - m_playhead) * m_scale > 0.5) update();
     });
+    connect(this, &QQuickItem::visibleChanged, this, &VoiceView::showVoice);
     follow();
 }
 
@@ -93,20 +94,29 @@ void VoiceView::heard() {
         for (const auto& n : m_sung) m_notes.push_back({ n.from, n.to, n.pitch, n.pitch, 0 });
     }
     std::erase_if(selection, [this](int i) { return i >= int(m_notes.size()); });
-    if (first && height() > 0) {
-        // The whole clip, at the height of the voice
-        std::vector<float> all;
-        for (const VoiceNote& n : m_notes) if (visible(n)) all.push_back(n.target);
-        if (!all.empty()) {
-            std::nth_element(all.begin(), all.begin() + long(all.size() / 2), all.end());
-            m_scale = std::clamp((width() - KEYS_W - 20) / std::max(1.0, m_to - m_from), 0.3, 2.0);
-            contentChanged();
-            setScrollX(0);
-            setScrollY(yOf(all[all.size() / 2]) - height() / 2);
-        }
-    }
     contentChanged();
+    if (first) m_toShow = true;
+    showVoice();
     emit stateChanged();
+}
+
+// The whole clip, at the height of the voice. The voice may be known before the tab is on the screen: it waits for it
+void VoiceView::showVoice() {
+    if (!m_toShow || !m_contour || !isVisible() || width() < 200 || height() < 60) return;
+    m_toShow = false;
+    std::vector<float> all;
+    for (const VoiceNote& n : m_notes) if (visible(n)) all.push_back(n.target);
+    if (all.empty()) return;
+    std::nth_element(all.begin(), all.begin() + long(all.size() / 2), all.end());
+    m_scale = std::clamp((width() - KEYS_W - 20) / std::max(1.0, m_to - m_from), 0.3, 2.0);
+    contentChanged();
+    setScrollX(0);
+    setScrollY(yOf(all[all.size() / 2]) - height() / 2);
+}
+
+void VoiceView::geometryChange(const QRectF& n, const QRectF& o) {
+    CanvasItem::geometryChange(n, o);
+    showVoice();
 }
 
 void VoiceView::wait() {

@@ -438,6 +438,13 @@ int runEditorSelfTest() {
         check(saved.fromJson(p.toJson()) && saved.clips[0].voice.size() == 3 && saved.clips[0].voice[1].target == 60, "they are saved");
         view.asSung();
         check(p.clip(id)->voice.empty(), "as it was sung: nothing is kept");
+        {
+            VoiceView late(window.contentItem());       // heard before its tab is on the screen
+            late.wait();
+            late.setSize(QSizeF(900, 400));
+            const double y = late.yOf(late.notes()[1].target) - late.scrollY;
+            check(y > VoiceView::RULER_H && y < 400, "the notes are in sight when the tab is opened later");
+        }
     }
     // Other time signatures
     {

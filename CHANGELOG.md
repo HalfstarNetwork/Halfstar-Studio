@@ -216,6 +216,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- Voice shows the notes that were sung as soon as its tab is opened (it could stay two octaves above them), and the sheet of the words takes the width of the window
 - A quick mouse leaves no step and no note out when it draws velocities, rolls, pans… under the Sequencer and the Piano roll
 - What a button does is no longer written over the menu that it has just opened
 - The first page shows the title of your projects again (it was behind the search field)

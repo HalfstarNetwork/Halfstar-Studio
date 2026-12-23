@@ -72,6 +72,15 @@ void SheetView::zoomToFit() {
     emit zoomChanged();
 }
 
+// The whole width of the page is seen, as long as nobody chose another size
+void SheetView::geometryChange(const QRectF& n, const QRectF& o) {
+    CanvasItem::geometryChange(n, o);
+    if (n.width() < 200 || n.width() == o.width() || m_scale != m_ownScale) return;
+    m_scale = m_ownScale = std::clamp((n.width() - 2 * GAP) / SheetPages::W, 0.5, USUAL);
+    contentChanged();
+    emit zoomChanged();
+}
+
 void SheetView::paintCanvas(QPainter& p, const QRect& vis) {
     p.fillRect(vis, Theme::c().dark ? Theme::c().window : Theme::c().panelAlt.darker(108));
     const double w = SheetPages::W * m_scale, h = SheetPages::H * m_scale, x = std::max<double>(GAP, (cw() - w) / 2);
