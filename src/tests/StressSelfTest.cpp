@@ -1,6 +1,11 @@
 // Does what a hurried user does, at random and without a pause, while another thread plays the
 // song: every edit, undo, redo, save and load. Looks for crashes, wrong sound and broken projects.
 #include "StressSelfTest.h"
+#include "Chops.h"
+#include "Feel.h"
+#include "KeyChange.h"
+#include "Moves.h"
+#include "Vary.h"
 #include "core/App.h"
 #include "core/StepTools.h"
 #include "core/Arranging.h"
@@ -17,6 +22,7 @@
 #include "core/Takes.h"
 #include "core/Turns.h"
 #include "core/Pads.h"
+#include "core/ProjectDoc.h"
 #include "core/Modulation.h"
 #include "core/NoteEdits.h"
 #include "core/NoteEffects.h"
@@ -64,6 +70,9 @@ static QString broken(Project& p) {
         if (!p.track(c.track)) return QStringLiteral("a clip has no track");
         if (c.type == ClipType::Notes && !p.pattern(c.patternId)) return QStringLiteral("a clip has no notes");
         if (c.take < 0 || c.take >= std::max(1, c.takes) || (!c.sung.empty() && int(c.sung.size()) != c.takes)) return QStringLiteral("a clip has lost a take");
+        if (const Pattern* pat = c.type == ClipType::Notes ? p.pattern(c.patternId) : nullptr)
+            for (const Note& n : pat->notes)
+                if (n.key < 0 || n.key > 127 || n.length <= 0 || n.start < 0 || !(n.velocity >= 0 && n.velocity <= 1)) return QStringLiteral("a wrong note: key %1, at %2 for %3, strength %4").arg(n.key).arg(n.start).arg(n.length).arg(n.velocity);
         if (c.length <= 0 || c.start < 0) return QStringLiteral("a clip has a wrong place: %1 + %2").arg(c.start).arg(c.length);
     }
     if (p.loopEnd <= p.loopStart || p.loopStart < 0) return QStringLiteral("wrong loop section");
@@ -199,7 +208,43 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(70)) {
+        switch (pick(75)) {
+        case 70: if (pick(3) == 0) edit("change the key", true, [&](Project& p) {
+            keychange::Change c;
+            c.by = pick(25) - 12;
+            c.scale = pick(2) ? ScaleType(pick(int(ScaleType::Count))) : ScaleType::None;
+            c.section = pick(2) && p.clips.size() < 250;
+            for (const Track& t : p.tracks) if (keychange::melodic(t) && pick(4)) c.tracks.insert(t.id);
+            keychange::apply(p, c);
+        }); break;
+        case 71: edit("transition", true, [&](Project& p) {
+            if (p.tracks.size() >= 24 || p.clips.size() >= 300) return;
+            QString problem;
+            std::vector<int> places { (1 + pick(8)) * TICKS_PER_BAR };
+            if (pick(2)) places.push_back(places[0] + (1 + pick(4)) * TICKS_PER_BAR);
+            moves::write(p, moves::Move(pick(int(moves::Move::Count))), pick(3) ? track : MASTER_ID, places, (1 + pick(16)) * PPQ / 2, pick(2), &problem);
+        }); break;
+        case 72: edit("feel", false, [&](Project& p) { const Clip* c = p.clip(clip); if (Pattern* pat = c ? p.pattern(c->patternId) : nullptr; pat && !feel::known().empty()) feel::apply(*pat, c->start, feel::known()[size_t(pick(int(feel::known().size())))], float(pick(101)) / 100.f, float(pick(101)) / 100.f); }); break;
+        case 73: edit("variation", false, [&](Project& p) {
+            const Clip* c = p.clip(clip);
+            Pattern* pat = c ? p.pattern(c->patternId) : nullptr;
+            if (!pat) return;
+            variations::Music m;
+            m.drums = pick(2);
+            m.root = p.scaleRoot;
+            m.scale = p.scale;
+            m.length = pat->length;
+            pat->notes = variations::vary(pat->notes, m, float(pick(101)) / 100.f, rng());
+        }); break;
+        case 74: edit("chop", true, [&](Project& p) {
+            const Track* t = p.track(track);
+            if (!t || t->samplePath.isEmpty() || t->type == InstrumentType::SoundFont || p.tracks.size() >= 24 || p.clips.size() >= 300) return;
+            chops::Options o;
+            o.style = pick(3);
+            o.seed = rng();
+            o.hold = pick(2);
+            chops::write(p, QStringLiteral("Chop"), QString(t->samplePath), 48.f + float(pick(240)) / 10.f, o);
+        }); break;
         case 66: edit("sung again", true, [&](Project& p) {
             const Clip* c = p.clip(clip);
             if (!c || c->type != ClipType::Audio || p.clips.size() >= 300) return;
@@ -335,6 +380,9 @@ int runStressSelfTest(int seconds, unsigned seed) {
             last = QStringLiteral("save and load");
             auto g = a.project().lock();
             const QJsonObject o = a.project().toJson();
+            // As it goes to the others in a session
+            const doc::Doc all = doc::flatten(o), sent = doc::flatten(doc::build(all, o));
+            for (auto it = all.begin(); it != all.end() && failure.isEmpty(); ++it) if (sent.value(it.key(), QJsonValue::Undefined) != it.value()) failure = QStringLiteral("a session changes %1").arg(it.key());
             Project q;
             if (!q.fromJson(o)) failure = QStringLiteral("a saved project cannot be opened");
             else {
@@ -419,6 +467,42 @@ int runStressSelfTest(int seconds, unsigned seed) {
     }
     run = false;
     audio.join();
+    // One song out of three is shared: undo then only takes back what was done here
+    if (seed % 3 == 0 && failure.isEmpty()) {
+        Gestures::instance().finishAll();
+        a.commit(QStringLiteral("before"));
+        a.loadShared(a.project().toJson());
+    }
+    // Far back in the history and forth again: the same song, and a sound one at each step
+    if (failure.isEmpty()) {
+        Gestures::instance().finishAll();
+        a.commit(QStringLiteral("last"));
+        // (a shared song keeps its notes and its clips in another order)
+        const auto now = [&] {
+            QStringList out;
+            const doc::Doc all = doc::flatten(a.project().toJson());
+            for (auto it = all.begin(); it != all.end(); ++it) out << it.key() + QStringLiteral(" = ") + QString::fromUtf8(QJsonDocument(QJsonArray { it.value() }).toJson(QJsonDocument::Compact));
+            for (const Pattern& pat : a.project().patterns) out << QStringLiteral("%1 notes in %2").arg(pat.notes.size()).arg(pat.id);
+            std::sort(out.begin(), out.end());
+            return out;
+        };
+        const QStringList here = now();
+        std::vector<QStringList> seen;
+        int back = 0;
+        for (; back < 60 && a.canUndo() && failure.isEmpty(); ++back) {
+            if (back < 12) seen.push_back(now());
+            a.undo();
+            auto g = a.project().lock();
+            if (const QString what = broken(a.project()); !what.isEmpty()) failure = QStringLiteral("after %1 undos, %2").arg(back + 1).arg(what);
+        }
+        for (; back > 0 && failure.isEmpty(); --back) {
+            a.redo();
+            if (back <= int(seen.size()) && now() != seen[size_t(back - 1)]) failure = QStringLiteral("a step that is done again is not the same (%1 from the end: %2)").arg(back).arg(a.history().value(a.historyIndex()));
+        }
+        const QStringList again = now();
+        for (int i = 0; i < std::max(here.size(), again.size()) && (failure.isEmpty() || failure.startsWith(QLatin1String("a step"))); ++i)
+            if (here.value(i) != again.value(i)) { failure += QStringLiteral(" undone and done again, line %1: %2 -> %3").arg(i).arg(here.value(i).trimmed(), again.value(i).trimmed()); break; }
+    }
     QJsonObject left;           // to be compared at the end
     { Gestures::instance().finishAll(); auto g = a.project().lock(); left = a.project().toJson(); }
     // Stopped, it falls silent: whatever was done to the notes that sounded, none of them stays

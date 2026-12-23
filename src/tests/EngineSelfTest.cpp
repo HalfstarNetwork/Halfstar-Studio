@@ -2517,6 +2517,16 @@ int runEngineSelfTest() {
             b.check(window < 60, "the window does not wait for an autosave");
             QFile::remove(aside);
         }
+        // Saved and opened again
+        {
+            const QString path = b.dir.filePath(QStringLiteral("Big/Big.hstudio"));
+            QDir().mkpath(QFileInfo(path).absolutePath());
+            QString error;
+            const QByteArray before = QJsonDocument(p.toJson()["patterns"].toArray()).toJson();
+            wait("save", [&] { b.app.saveProject(path, &error); });
+            wait("open", [&] { b.app.openProject(path, &error); });
+            b.check(error.isEmpty() && QJsonDocument(p.toJson()["patterns"].toArray()).toJson() == before, "a big song is saved and opened");
+        }
         // Drawing it, all in the window
         const auto draw = [&](const char* what, CanvasItem& view) {
             QImage picture(1600, 900, QImage::Format_ARGB32_Premultiplied);

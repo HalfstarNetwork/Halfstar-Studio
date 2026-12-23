@@ -92,6 +92,13 @@ int runSessionSelfTest() {
     {
         Project p;
         buildFromTemplate(p, QStringLiteral("halfstar.trap"));
+        Clip fade;              // the end of the song: the automation of the master is on no track
+        fade.id = p.newId();
+        fade.type = ClipType::Automation;
+        fade.track = MASTER_ID;
+        fade.paramId = QStringLiteral("tr/0/vol");
+        fade.points = { { 0, 0.8f }, { TICKS_PER_BAR, 0.f } };
+        p.clips.push_back(fade);
         const QJsonObject o = p.toJson();
         Project q;
         q.fromJson(doc::build(doc::flatten(o), o));
