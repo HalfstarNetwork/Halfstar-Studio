@@ -42,5 +42,8 @@ int padFor(const Track& t, const QString& role);    // the pad that plays this r
 struct Kit { QString plugin, name; };
 QList<Kit> kits();
 void loadKit(Track& t, const QString& plugin);
+// The pads filled with these drums, each in its place of General MIDI: the first kick on C3...
+struct Drum { QString file, role; };
+void fill(Track& t, std::vector<Drum> drums);
 
 } // namespace halfstar::pads

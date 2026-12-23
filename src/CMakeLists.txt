@@ -76,6 +76,7 @@ set(HALFSTAR_SOURCES
     core/Section.cpp
     core/SongPicture.cpp
     core/Pads.cpp
+    core/OwnKits.cpp
     core/Keymap.cpp
     core/Sampling.cpp
     core/Bounce.cpp

@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Drum kits of your own: *Keep this kit* for other songs, *Kit from a folder* of drums, other ones by chance, and arrows on a pad to try the next kick or the next snare of its folder
 - Guitarist, a note effect: hold a chord, and it is played as on a guitar, with the notes where fingers can reach them, in nineteen styles, strummed, muted or picked with the fingers. With twelve presets
 - Mouse pointers of our own, that say what a click will do: a pencil where a note is written, an eraser while the right button takes notes away, scissors, a hand that holds a clip, a copy, an edge that is moved or stretched, the point of a curve…
 - *Add a transition* also moves what already plays: a filter that opens, the bass that leaves and comes back on the first beat, a fade in or out, an echo on the last word, more and more reverb, a turntable that stops. On one track or on everything, written as automation that can be changed

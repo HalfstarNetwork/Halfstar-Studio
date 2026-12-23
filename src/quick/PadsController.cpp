@@ -1,11 +1,16 @@
 #include "PadsController.h"
 #include "core/App.h"
+#include "core/OwnKits.h"
 #include "core/Pads.h"
 #include "core/PluginOutputs.h"
 #include "ui/TrackActions.h"
 
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QInputDialog>
+#include <QMenu>
+#include <QMessageBox>
+#include <QSettings>
 
 namespace halfstar {
 
@@ -143,25 +148,109 @@ void PadsController::showOutputs() {
     else showOutputMenu(m_track, all, QStringLiteral("It has a track of its own, under the drum pads: its fader and its effects are in the Mixer."));
 }
 
+// ---------------------------------------------------------------------------
+// Kits
+// ---------------------------------------------------------------------------
 QStringList PadsController::kits() const {
-    QStringList l;
+    QStringList l = ownkits::list();
     for (const auto& k : pads::kits()) l << k.name;
     return l;
 }
 
-void PadsController::loadKit(int index) {
-    const auto all = pads::kits();
-    if (index < 0 || index >= all.size()) return;
+void PadsController::change(const QString& label, const std::function<bool(Track&)>& fn) {
     auto& a = App::get();
     {
         auto g = a.project().lock();
         Track* t = a.project().track(m_track);
-        if (!t || !pads::is(*t)) return;
-        pads::loadKit(*t, all[index].plugin);
+        if (!t || !pads::is(*t) || !fn(*t)) return;
         ++a.project().structureVersion;
     }
     a.notifyChanged(true);
-    a.commit(QStringLiteral("Kit: %1").arg(all[index].name));
+    a.commit(label);
+}
+
+void PadsController::loadKit(int index) {
+    const QStringList mine = ownkits::list();
+    if (index >= 0 && index < mine.size()) {
+        const QString name = mine[index];
+        // Read before the song is held
+        Track kit;
+        QString error;
+        if (!ownkits::load(name, kit, &error)) { emit App::get().statusMessage(QStringLiteral("“%1” could not be opened: %2").arg(name, error)); return; }
+        change(QStringLiteral("Kit: %1").arg(name), [&](Track& t) { t.params = kit.params; t.padSamples = kit.padSamples; t.padMore = kit.padMore; return true; });
+        return;
+    }
+    const auto packs = pads::kits();
+    index -= int(mine.size());
+    if (index >= 0 && index < packs.size()) change(QStringLiteral("Kit: %1").arg(packs[index].name), [&](Track& t) { pads::loadKit(t, packs[index].plugin); return true; });
+}
+
+void PadsController::saveKit() {
+    auto& a = App::get();
+    Track kit;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(m_track);
+        if (!t || !pads::is(*t)) return;
+        kit = *t;
+    }
+    if (pads::empty(kit)) { emit a.statusMessage(QStringLiteral("Put a sound on a pad first.")); return; }
+    const QString title = QStringLiteral("Keep this kit");
+    bool ok = false;
+    const QString name = QInputDialog::getText(nullptr, title, QStringLiteral("The sounds of the pads and their settings, for any song.\n\nName:"), QLineEdit::Normal, kit.name, &ok).trimmed();
+    if (!ok || name.isEmpty()) return;
+    if (ownkits::exists(name) && QMessageBox::question(nullptr, title, QStringLiteral("You already have a kit called “%1”. Replace it?").arg(name)) != QMessageBox::Yes) return;
+    QString error;
+    if (!ownkits::save(kit, name, &error)) { QMessageBox::warning(nullptr, title, error); return; }
+    emit kitsChanged();
+    emit a.statusMessage(QStringLiteral("“%1” is kept, with its sounds. It is at the top of the list of kits.").arg(name));
+}
+
+static const QString kFolder = QStringLiteral("pads/folder");
+
+void PadsController::folderKit(const QString& folder, bool shuffled) {
+    if (folder.isEmpty()) return;
+    Track kit;
+    if (!ownkits::fromFolder(folder, kit, shuffled)) {
+        emit App::get().statusMessage(QStringLiteral("No kick, snare or hat could be told by its name in this folder."));
+        return;
+    }
+    QSettings().setValue(kFolder, folder);
+    change(QStringLiteral("Kit: %1").arg(QFileInfo(folder).fileName()), [&](Track& t) { t.params = kit.params; t.padSamples = kit.padSamples; t.padMore = kit.padMore; return true; });
+}
+
+void PadsController::showKitMenu() {
+    QMenu m;
+    m.addAction(QStringLiteral("Keep this kit…"), [this] { saveKit(); });
+    m.addSeparator();
+    const QString last = QSettings().value(kFolder).toString();
+    m.addAction(QStringLiteral("Kit from a folder…"), [this, last] { folderKit(QFileDialog::getExistingDirectory(nullptr, QStringLiteral("A folder of drums"), last), false); });
+    if (!last.isEmpty() && QFileInfo(last).isDir())
+        m.addAction(QStringLiteral("Other drums of “%1”, by chance").arg(menuText(QFileInfo(last).fileName())), [this, last] { folderKit(last, true); });
+    if (const QStringList mine = ownkits::list(); !mine.isEmpty()) {
+        m.addSeparator();
+        QMenu* gone = m.addMenu(QStringLiteral("Delete a kit of mine"));
+        for (const QString& name : mine)
+            gone->addAction(menuText(name), [this, name] {
+                if (QMessageBox::question(nullptr, QStringLiteral("Delete a kit"), QStringLiteral("“%1” goes to the trash with its sounds. Songs that use it would miss them. Delete it?").arg(name)) != QMessageBox::Yes) return;
+                const bool ok = ownkits::trash(name);
+                emit kitsChanged();
+                emit App::get().statusMessage(ok ? QStringLiteral("“%1” is in the trash.").arg(name) : QStringLiteral("“%1” could not be deleted.").arg(name));
+            });
+    }
+    m.exec(QCursor::pos());
+}
+
+void PadsController::browse(int step) {
+    QStringList all = paths();
+    const int pad = selected();
+    if (all.isEmpty()) return;
+    const QString next = ownkits::neighbour(all.front(), step);
+    if (next.isEmpty()) { emit App::get().statusMessage(QStringLiteral("There is no other sound of its kind in its folder.")); return; }
+    all.front() = next;
+    setPadSounds(m_track, pad, all, QStringLiteral("Sound of a pad"));
+    play(pad, true);
+    play(pad, false);
 }
 
 } // namespace halfstar

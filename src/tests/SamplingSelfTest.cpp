@@ -8,6 +8,7 @@
 #include "core/Arranging.h"
 #include "core/Extensions.h"
 #include "core/Modulation.h"
+#include "core/OwnKits.h"
 #include "core/Pads.h"
 #include "core/PluginManager.h"
 #include "core/ProjectDoc.h"
@@ -17,6 +18,7 @@
 
 #include <QCoreApplication>
 #include <QDirIterator>
+#include <QFileInfo>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
@@ -368,6 +370,37 @@ void drumPads() {
     }
     check(ok, "every kit has its kick on C3 and its hi-hat on F#3");
     pads::loadKit(*p.track(id), kits.front().plugin);
+
+    // Kits of your own
+    {
+        QTemporaryDir dir;
+        const auto put = [&](const QString& name) { const QString f = dir.filePath(name); QDir().mkpath(QFileInfo(f).path()); QFile::copy(pads::path(*p.track(id), 0), f); };
+        for (const char* n : { "Kicks/Deep 10.wav", "Kicks/Deep 2.wav", "Snare A.wav", "Closed Hat.wav", "Open Hat.wav", "Kick loop.wav", "Texture.wav" }) put(QString::fromLatin1(n));
+        Track kit;
+        kit.type = InstrumentType::DrumPads;
+        check(ownkits::fromFolder(dir.path(), kit) && pads::name(kit, 0) == "Deep 2" && pads::name(kit, 9) == "Deep 10" && pads::name(kit, 2) == "Snare A" && pads::name(kit, 6) == "Closed Hat"
+                  && pads::name(kit, 10) == "Open Hat", "a kit from a folder of drums");
+        Track none;
+        check(!ownkits::fromFolder(dir.filePath("nothing"), none), "nothing in an empty folder");
+        const QString second = dir.filePath("Kicks/Deep 2.wav");
+        check(QFileInfo(ownkits::neighbour(second, 1)).fileName() == "Deep 10.wav" && QFileInfo(ownkits::neighbour(second, -1)).fileName() == "Deep 10.wav"
+                  && QFileInfo(ownkits::neighbour(dir.filePath("Closed Hat.wav"), 1)).fileName().isEmpty(), "the next sound of the same kind");
+        pads::setSounds(kit, 0, { second, dir.filePath("Texture.wav") });
+        pads::setPick(kit, 0, PadMore::ByStrength);
+        pads::setMuted(kit, 2, true);
+        kit.params[size_t(pads::param(0, PadP::Decay))] = 0.5f;
+        const QString name = QStringLiteral("Self test kit %1").arg(QCoreApplication::applicationPid());
+        QString error;
+        const bool saved = ownkits::save(kit, name, &error) && ownkits::list().contains(name);
+        dir.remove();       // it holds its own sounds
+        Track back;
+        back.type = InstrumentType::DrumPads;
+        const bool read = ownkits::load(name, back, &error);
+        const QStringList two = pads::sounds(back, 0);
+        check(saved && read && two.size() == 2 && QFile::exists(two[0]) && QFile::exists(two[1]) && two[0].startsWith(ownkits::folder()) && pads::pick(back, 0) == PadMore::ByStrength
+                  && back.params[size_t(pads::param(0, PadP::Decay))] == 0.5f && !pads::muted(back, 2) && pads::name(back, 2) == "Snare A", "a kit is kept with its sounds and its settings");
+        QDir(ownkits::folder() + QLatin1Char('/') + name).removeRecursively();
+    }
 
     // The instrument itself: three pads with a sine each
     auto play = [&](const Track& t, const std::vector<std::pair<int, int>>& hits, double seconds) {   // block, pad

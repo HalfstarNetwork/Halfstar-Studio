@@ -155,18 +155,27 @@ QList<Kit> kits() {
 void loadKit(Track& t, const QString& plugin) {
     const auto* d = PluginManager::instance().find(plugin);
     if (!d) return;
-    QStringList left = drumsOf(*d);
-    auto take = [&](const std::function<bool(const QString&)>& fits) {
-        for (int i = 0; i < left.size(); ++i) if (fits(QFileInfo(left[i]).completeBaseName())) return left.takeAt(i);
-        return QString();
+    std::vector<Drum> drums;
+    for (const QString& f : drumsOf(*d)) drums.push_back({ f, role(QFileInfo(f).completeBaseName()) });
+    fill(t, std::move(drums));
+}
+
+void fill(Track& t, std::vector<Drum> left) {
+    using Fits = std::function<bool(const Drum&)>;
+    const auto take = [&](const Fits& fits) {
+        const auto it = std::find_if(left.begin(), left.end(), fits);
+        if (it == left.end()) return QString();
+        const QString file = it->file;
+        left.erase(it);
+        return file;
     };
-    auto as = [](const char* r) { return [r = QString::fromLatin1(r)](const QString& n) { return role(n) == r; }; };
-    auto called = [](const char* w) { return [w = QString::fromLatin1(w)](const QString& n) { return n.contains(w, Qt::CaseInsensitive); }; };
+    const auto as = [](const char* r) -> Fits { return [r = QString::fromLatin1(r)](const Drum& d) { return d.role == r; }; };
+    const auto called = [](const char* w) -> Fits { return [w = QString::fromLatin1(w)](const Drum& d) { return QFileInfo(d.file).completeBaseName().contains(w, Qt::CaseInsensitive); }; };
     t.params = defaultValues(instrumentParams(InstrumentType::DrumPads));
     t.padSamples.assign(COUNT, QString());
     t.padMore.clear();
     // The places of General MIDI, from C3 up: kick, rim, snare, clap, snare 2...
-    const std::pair<int, std::function<bool(const QString&)>> places[] = {
+    const std::pair<int, Fits> places[] = {
         { 0, as("kick") }, { 1, as("rim") }, { 2, as("snare") }, { 3, as("clap") }, { 6, as("hat") }, { 10, as("openhat") },
         { 13, called("crash") }, { 15, called("ride") }, { 8, as("shaker") }, { 4, as("snare") }, { 5, as("perc") }, { 7, as("perc") },
         { 9, as("kick") }, { 11, as("clap") }, { 12, as("kick") }, { 14, as("perc") } };

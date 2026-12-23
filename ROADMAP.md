@@ -771,3 +771,9 @@ the clip stay as they were written.
 - [x] A pad on a track of its own, with its fader and its effects
 - [x] Several sounds on a pad: in turn, by chance, by strength or together
 - [x] Mute and solo of each pad, in the Sequencer
+
+## Chapter 10 — Your own drums
+
+- [x] Kits of your own, kept with their sounds for every song
+- [x] A kit made from a folder of drums, told by their names or by the folders they are in; other ones by chance
+- [x] The next sound of its kind on a pad, with an arrow

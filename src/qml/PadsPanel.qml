@@ -97,10 +97,11 @@ RowLayout {
                 id: kit
                 Layout.fillWidth: true
                 Layout.maximumWidth: 260
-                tip: "Kit\nFills the pads with the drums of a sound pack"
+                tip: "Kit\nFills the pads with a kit of yours, or with the drums of a sound pack"
                 model: ["— choose —"].concat(pads.kits)
                 onActivated: (i) => { if (i > 0) pads.loadKit(i - 1) }
             }
+            HIconButton { iconName: "folder"; tip: "Your kits\nKeep this kit for other songs, or make one from a folder of drums"; onClicked: pads.showKitMenu() }
             Item { Layout.fillWidth: true }
             HButton { text: "Outputs"; iconName: "mixer"; tip: "Outputs\nGive a pad a track of its own, with its fader and its effects: a reverb on the snare alone, for example"; onClicked: pads.showOutputs() }
         }
@@ -114,6 +115,8 @@ RowLayout {
                 text: pads.pads.length ? "Pad " + (pads.selected + 1) + " · " + (pads.pads[pads.selected].empty ? "empty" : pads.pads[pads.selected].name) : ""
                 color: Theme.text; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize + 0.5; font.weight: Font.DemiBold
             }
+            HIconButton { iconName: "left"; tip: "The sound before it\nIn its folder: another kick for a kick"; enabled: pads.sounds.length > 0; onClicked: pads.browse(-1) }
+            HIconButton { iconName: "right"; tip: "The next sound\nIn its folder: another kick for a kick"; enabled: pads.sounds.length > 0; onClicked: pads.browse(1) }
             HButton { text: "Load a sound…"; onClicked: pads.loadDialog() }
             HIconButton { iconName: "trash"; tip: "Empty this pad"; enabled: pads.pads.length > 0 && !pads.pads[pads.selected].empty; onClicked: pads.clear(pads.selected) }
         }
