@@ -10,6 +10,7 @@ namespace halfstar {
 ControlController::ControlController(QObject* parent) : QObject(parent) {
     connect(&App::get(), &App::projectChanged, this, &ControlController::rebuild);
     connect(&MidiLinks::instance(), &MidiLinks::changed, this, &ControlController::rebuild);
+    connect(&App::get(), &App::controlRequested, this, [this](const QString& show) { setShow({}); setShow(show); });
     rebuild();
 }
 

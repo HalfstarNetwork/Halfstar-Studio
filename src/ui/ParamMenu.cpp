@@ -8,13 +8,13 @@
 
 namespace halfstar {
 
-// One edit of the links, with its step in the history; the Control tab is shown when asked
-static void edit(const QString& label, bool show, const std::function<void(Project&)>& fn) {
+// One edit of the links, with its step in the history. show: "lfo:" or "macro:" and the setting, to see it in the Control tab
+static void edit(const QString& label, const QString& show, const std::function<void(Project&)>& fn) {
     auto& a = App::get();
     { auto g = a.project().lock(); fn(a.project()); }
     a.commit(label);
     emit a.projectChanged();
-    if (show) emit a.controlRequested();
+    if (!show.isEmpty()) emit a.controlRequested(show);
 }
 
 void addParamActions(QMenu& menu, const QString& id) {
@@ -34,28 +34,28 @@ void addParamActions(QMenu& menu, const QString& id) {
     }
     menu.addAction(QStringLiteral("Automate in the Arrangement"), [id] { App::get().createAutomation(id); });
     if (modulation::canMove(id))
-        menu.addAction(QStringLiteral("Move with an LFO"), [id] { edit(QStringLiteral("Add LFO"), true, [&](Project& p) { modulation::addLfo(p, id); }); });
+        menu.addAction(QStringLiteral("Move with an LFO"), [id] { edit(QStringLiteral("Add LFO"), QStringLiteral("lfo:") + id, [&](Project& p) { modulation::addLfo(p, id); }); });
     if (modulation::canLink(id)) {
         QMenu* sub = menu.addMenu(QStringLiteral("Move with a macro"));
         for (int i = 0; i < MACRO_COUNT; ++i) {
-            QAction* act = sub->addAction(names[i], [id, i] { edit(QStringLiteral("Link to a macro"), true, [&](Project& p) { modulation::link(p, i, id); }); });
+            QAction* act = sub->addAction(names[i], [id, i] { edit(QStringLiteral("Link to a macro"), QStringLiteral("macro:") + id, [&](Project& p) { modulation::link(p, i, id); }); });
             act->setCheckable(true);
             act->setChecked(i == macro);
         }
         if (macro >= 0) {
             sub->addSeparator();
-            sub->addAction(QStringLiteral("Unlink"), [id, macro] { edit(QStringLiteral("Unlink from the macro"), false, [&](Project& p) { modulation::unlink(p, macro, id); }); });
+            sub->addAction(QStringLiteral("Unlink"), [id, macro] { edit(QStringLiteral("Unlink from the macro"), {}, [&](Project& p) { modulation::unlink(p, macro, id); }); });
         }
     }
     menu.addSeparator();
     menu.addAction(controller.isEmpty() ? QStringLiteral("Learn from a MIDI controller") : QStringLiteral("Learn another MIDI controller"), [id] {
         MidiLinks::instance().learn(id);
-        emit App::get().controlRequested();
+        emit App::get().controlRequested({});
     });
     if (!controller.isEmpty()) menu.addAction(QStringLiteral("Forget %1").arg(controller), [id] { MidiLinks::instance().forget(id); });
     if (id.contains(QLatin1String("/v/"))) {
         menu.addSeparator();
-        menu.addAction(QStringLiteral("Remove this knob"), [id] { edit(QStringLiteral("Remove knob"), false, [&](Project& p) { p.removePluginParam(id); }); });
+        menu.addAction(QStringLiteral("Remove this knob"), [id] { edit(QStringLiteral("Remove knob"), {}, [&](Project& p) { p.removePluginParam(id); }); });
     }
 }
 

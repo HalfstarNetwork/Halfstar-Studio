@@ -216,6 +216,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- *Move with an LFO* and *Move with a macro* bring what they have made in sight in the Control tab, lit for a moment (it could be below what the window shows)
 - The command palette (Ctrl+K) finds what is typed: whole words in any order, other names (*bounce* for Export, *BPM* for Tempo), or initials, and no longer commands that only share a few letters. It also has *Tempo*, *Record*, *Add a track*, *Rename* and *Group*
 - In a small window, nothing is cut off any more on the page of the drum pads and in the effects (the *Mix* of the Delay, the De-esser, long names of knobs), and the name of a preset can be read
 - Voice shows the notes that were sung as soon as its tab is opened (it could stay two octaves above them), and the sheet of the words takes the width of the window

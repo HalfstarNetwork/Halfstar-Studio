@@ -8,6 +8,22 @@ Rectangle {
     id: panel
     color: Theme.panel
 
+    // What has just been made from the menu of a knob is brought in sight, and stays lit for a moment
+    function reveal() {
+        const what = Control.show, param = what.slice(what.indexOf(":") + 1)
+        const cards = what.startsWith("lfo:") ? lfoCards : macroCards
+        for (let i = cards.count - 1; i >= 0; --i) {
+            const card = cards.itemAt(i)
+            if (!card || !card.moves(param)) continue
+            const y = card.mapToItem(page, 0, 0).y
+            view.contentY = Math.max(0, Math.min(y - 30, view.contentHeight - view.height))
+            break
+        }
+        putOut.restart()
+    }
+    Timer { id: look; interval: 80; running: Control.show !== "" && panel.visible; onTriggered: panel.reveal() }     // once it is laid out
+    Timer { id: putOut; interval: 1600; onTriggered: Control.show = "" }
+
     component Title: Text {
         color: Theme.text
         font.family: Theme.fontFamily
@@ -21,10 +37,11 @@ Rectangle {
         wrapMode: Text.WordWrap
     }
     component Card: Rectangle {
+        property bool lit: false
         radius: 8
         color: Theme.dark ? Qt.lighter(Theme.panel, 1.06) : "#ffffff"
-        border.width: 1
-        border.color: Theme.border
+        border.width: lit ? 2 : 1
+        border.color: lit ? Theme.accent : Theme.border
     }
 
     ColumnLayout {
@@ -69,9 +86,12 @@ Rectangle {
                     columns: page.width > 1080 ? 4 : page.width > 540 ? 2 : 1
                     spacing: 8
                     Repeater {
+                        id: macroCards
                         model: Control.macros
                         Card {
                             id: card
+                            function moves(param) { return info.targets.some(t => t.param === param) }
+                            lit: Control.show.startsWith("macro:") && moves(Control.show.slice(6))
                             readonly property int macro: index
                             readonly property var info: modelData
                             width: (macroGrid.width - (macroGrid.columns - 1) * macroGrid.spacing) / macroGrid.columns
@@ -132,9 +152,12 @@ Rectangle {
                     columns: page.width > 980 ? 2 : 1
                     spacing: 8
                     Repeater {
+                        id: lfoCards
                         model: Control.lfos
                         Card {
                             id: lfo
+                            function moves(param) { return info.param === param }
+                            lit: Control.show === "lfo:" + info.param
                             readonly property var info: modelData
                             readonly property var params: Params.lfoParams(info.prefix)
                             width: (lfoGrid.width - (lfoGrid.columns - 1) * lfoGrid.spacing) / lfoGrid.columns

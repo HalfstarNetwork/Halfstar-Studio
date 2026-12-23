@@ -16,12 +16,15 @@ class ControlController : public QObject {
     Q_PROPERTY(QVariantList lfos READ lfos NOTIFY changed)      // [{ id, param, label, on, prefix }]
     Q_PROPERTY(QVariantList links READ links NOTIFY changed)    // [{ param, label, controller }]
     Q_PROPERTY(QString learning READ learning NOTIFY changed)   // the setting that waits for a controller, or ""
+    Q_PROPERTY(QString show READ show WRITE setShow NOTIFY showChanged)     // what has just been made there: "lfo:<setting>" or "macro:<setting>"
 public:
     explicit ControlController(QObject* parent = nullptr);
     QVariantList macros() const { return m_macros; }
     QVariantList lfos() const { return m_lfos; }
     QVariantList links() const { return m_links; }
     QString learning() const { return m_learning; }
+    QString show() const { return m_show; }
+    void setShow(const QString& what) { if (what != m_show) { m_show = what; emit showChanged(); } }
 
     Q_INVOKABLE void renameMacro(int macro, const QString& name);
     Q_INVOKABLE void unlinkMacro(int macro, const QString& param);
@@ -34,12 +37,13 @@ public:
 
 signals:
     void changed();
+    void showChanged();
 
 private:
     void rebuild();
     void edit(const QString& label, const std::function<void(Project&)>& fn);
     QVariantList m_macros, m_lfos, m_links;
-    QString m_learning;
+    QString m_learning, m_show;
 };
 
 } // namespace halfstar

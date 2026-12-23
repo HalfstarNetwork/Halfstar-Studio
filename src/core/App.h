@@ -115,7 +115,7 @@ signals:
     void instrumentRequested(int trackId);
     void pianoRollRequested();
     void lyricsRequested();         // where the words of the song are written
-    void controlRequested();        // the tab of the macros, LFOs and controllers
+    void controlRequested(const QString& show);     // the tab of the macros, LFOs and controllers; "lfo:<setting>", "macro:<setting>" or nothing to see there
     void effectAdded(int trackId, int uid);  // the mixer shows its settings
     void historyChanged();
     void titleChanged();
