@@ -225,14 +225,7 @@ void KnobItem::paintKnob(QPainter* p) {
     const float n = norm();
     if (Theme::look().analogKnob()) {
         paintAnalogKnob(p, r, n, bipolar, col, m_compact);
-        if (!m_compact) {
-            p->setPen(m_dragging ? t.text : t.textDim);
-            QFont f = Theme::uiFont(7.5);
-            p->setFont(f);
-            const QString txt = m_dragging ? valueText() : m_label;
-            p->drawText(QRectF(0, r.bottom() + 1, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
-                        QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
-        }
+        if (!m_compact) paintName(p, r.bottom() + 1);
         return;
     }
     p->setPen(QPen(t.dark ? t.border.lighter(125) : t.border.darker(105), m_compact ? 2.5 : 3, Qt::SolidLine, Qt::RoundCap));
@@ -249,14 +242,21 @@ void KnobItem::paintKnob(QPainter* p) {
     const float rr = float(body.width()) * 0.42f;
     p->setPen(QPen(t.text, 1.6, Qt::SolidLine, Qt::RoundCap));
     p->drawLine(c + QPointF(std::cos(a) * rr * 0.35, -std::sin(a) * rr * 0.35), c + QPointF(std::cos(a) * rr, -std::sin(a) * rr));
-    if (!m_compact) {
-        p->setPen(m_dragging ? t.text : t.textDim);
-        QFont f = Theme::uiFont(7.5);
-        p->setFont(f);
-        const QString txt = m_dragging ? valueText() : m_label;
-        p->drawText(QRectF(0, r.bottom() + 2, w, 28), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
-                    QFontMetrics(f).elidedText(txt, Qt::ElideRight, int(w * 2)));
-    }
+    if (!m_compact) paintName(p, r.bottom() + 2);
+}
+
+// Under the knob: its name, or its value while it is turned. On two lines where there is room for them,
+// otherwise a little smaller rather than cut
+void KnobItem::paintName(QPainter* p, double top) const {
+    const auto& t = Theme::c();
+    const QString text = m_dragging ? valueText() : m_label;
+    QFont f = Theme::uiFont(7.5);
+    const bool two = height() - top >= 2 * QFontMetrics(f).height();
+    if (!two) for (double size = 7.0; size >= 6.5 && QFontMetrics(f).horizontalAdvance(text) > width(); size -= 0.5) f = Theme::uiFont(size);
+    p->setFont(f);
+    p->setPen(m_dragging ? t.text : t.textDim);
+    p->drawText(QRectF(0, top, width(), 28), Qt::AlignHCenter | Qt::AlignTop | (two ? Qt::TextWordWrap : Qt::TextSingleLine),
+                QFontMetrics(f).elidedText(text, Qt::ElideRight, int(width() * (two ? 2 : 1))));
 }
 
 // A plugin from elsewhere writes its values itself ("1.2 kHz")

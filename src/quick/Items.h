@@ -55,6 +55,7 @@ protected:
     void hoverLeaveEvent(QHoverEvent* e) override;
 
 private:
+    void paintName(QPainter* p, double top) const;
     float norm() const { return m_info.toNorm(m_value); }
     void setNorm(float n);
     void refresh();
