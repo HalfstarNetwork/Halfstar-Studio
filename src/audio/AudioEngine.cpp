@@ -2405,7 +2405,11 @@ void AudioEngine::silence() {
 void AudioEngine::resetAllState() {
     allNotesOff();
     for (auto& [id, rt] : m_instruments) if (rt->plugin && rt->native) rt->plugin->reset();     // no end of an earlier note, and the same draws
-    for (auto& [id, rt] : m_effects) if (rt->plugin && rt->native) rt->plugin->reset();
+    for (auto& [id, rt] : m_effects) {
+        if (rt->plugin && rt->native) rt->plugin->reset();
+        rt->part.reset();
+        rt->trim = -1.f;
+    }
     // What the effects that listen to another track would hear at first
     for (auto& slot : m_slotOut) for (auto& side : slot) std::fill(side.begin(), side.end(), 0.f);
     for (auto& slot : m_history) for (auto& side : slot) std::fill(side.begin(), side.end(), 0.f);

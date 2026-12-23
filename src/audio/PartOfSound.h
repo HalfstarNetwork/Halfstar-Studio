@@ -19,6 +19,14 @@ public:
         for (auto& r : m_ring) r.assign(size_t(m_late + 1), 0.f);
         m_at = 0;
     }
+    // Forgets what went through
+    void reset() {
+        for (auto& r : m_ring) std::fill(r.begin(), r.end(), 0.f);
+        for (auto* set : { &m_low, &m_high }) for (auto& f : *set) f.reset();
+        m_at = 0;
+        m_amount = -1;
+        m_silent = false;
+    }
     // Around the process() of the effect: what goes through it is left in L and R, then what is heard
     void enter(float* L, float* R, int n, float amount, EffectPart part, float split, float sampleRate) {
         if (m_amount < 0) { m_amount = amount; m_part = part; }
