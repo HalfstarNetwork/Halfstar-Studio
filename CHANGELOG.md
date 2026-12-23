@@ -216,6 +216,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- Sessions: a clip was lost when somebody removed its track while you were dragging it to another one
 - Separate tracks that go above 0 dB were cut in 16 and 24-bit files, while the limiter of the master hides it in the song: they are written in 32-bit floating point, that cuts nothing
 - MIDI files: a note lost a little of its strength each time, names that are not in latin letters became question marks, a note that nothing ends was lost, and two notes of the same key at the same time came back with the wrong lengths
 - Separate tracks, exported with a bus in solo: a track that is only heard through this bus has no file of its own any more

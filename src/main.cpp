@@ -537,6 +537,18 @@ int main(int argc, char* argv[]) {
             check(p.clip(c1)->track == other && p.clip(c1)->start == TICKS_PER_BAR, "a clip moves to another track");
             clips::move(p, { *p.clip(c1), *p.clip(c2) }, -9 * TICKS_PER_BAR, 1);
             check(p.clip(c1)->track == other && p.clip(c1)->start == 0 && p.clip(c2)->start == 0, "clips stop at the start and stay on tracks of their kind");
+            {
+                // Dragged to another track, then the first one is removed before the mouse lets go
+                Project q;
+                const int from = q.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("A")).id;
+                const int to = q.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("B")).id;
+                const int id = q.addNoteClip(from, 0, TICKS_PER_BAR).id;
+                const std::vector<Clip> held { *q.clip(id) };
+                clips::move(q, held, 0, 1);
+                q.removeTrack(from);
+                clips::move(q, held, TICKS_PER_BAR, 0);
+                check(q.clip(id) && q.clip(id)->track == to && q.clip(id)->start == TICKS_PER_BAR, "a clip stays on a track when the one it comes from is removed");
+            }
             const auto board = clips::copy(p, { c1, c2 });
             clips::remove(p, { c1, c2 });
             const auto pasted = clips::paste(p, board, 2 * TICKS_PER_BAR);

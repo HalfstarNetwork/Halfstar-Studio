@@ -1407,8 +1407,8 @@ void ArrangementView::canvasMove(QMouseEvent* e) {
         }
     } else if (m_drag == Drag::FadeIn || m_drag == Drag::FadeOut) {
         const int at = std::clamp(int(tickAt(pt.x())) - c->start, 0, c->length);
-        if (m_drag == Drag::FadeIn) c->fadeIn = std::min(at, c->length - c->fadeOut);
-        else c->fadeOut = std::min(c->length - at, c->length - c->fadeIn);
+        if (m_drag == Drag::FadeIn) c->fadeIn = std::max(0, std::min(at, c->length - c->fadeOut));
+        else c->fadeOut = std::max(0, std::min(c->length - at, c->length - c->fadeIn));
     } else if (m_drag == Drag::Warp && m_dragPoint >= 0) {
         // On the grid, except with Alt
         const double at = tickAt(pt.x());

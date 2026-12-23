@@ -118,7 +118,9 @@ void move(Project& p, const std::vector<Clip>& from, int ticks, int rows) {
     for (const Clip& o : from)
         if (Clip* c = p.clip(o.id)) {
             c->start = o.start + ticks;
-            c->track = across ? target(o) : o.track;
+            // (somebody else may have removed the track it comes from)
+            if (across) c->track = target(o);
+            else if (p.track(o.track)) c->track = o.track;
         }
 }
 
