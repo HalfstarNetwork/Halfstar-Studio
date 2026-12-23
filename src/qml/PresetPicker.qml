@@ -11,6 +11,7 @@ RowLayout {
     property var list: kind ? Params.presets(kind) : []
     property string current: ""
     spacing: 6
+    readonly property bool tight: width < 300      // the name of the preset first
     Connections { target: Params; function onPresetsChanged() { picker.list = Params.presets(picker.kind) } }
     onKindChanged: { list = kind ? Params.presets(kind) : []; Qt.callLater(recognize) }
     onPrefixChanged: Qt.callLater(recognize)
@@ -18,7 +19,7 @@ RowLayout {
     function recognize() { current = kind && prefix ? Params.currentPreset(prefix, kind) : "" }
     Component.onCompleted: recognize()
 
-    Text { text: "Preset"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
+    Text { visible: !picker.tight; text: "Preset"; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize; color: Theme.textDim }
     HComboBox {
         id: combo
         tip: "Preset\nReady-made settings, to start from"
@@ -43,6 +44,7 @@ RowLayout {
     HIconButton { iconName: "save"; tip: "Save as a preset\nKeeps these settings for your other projects"; onClicked: Params.savePreset(picker.prefix, picker.kind) }
     HIconButton {
         iconName: "trash"
+        visible: enabled || !picker.tight
         tip: "Delete this preset (your presets only)"
         enabled: picker.list.some(p => p.name === picker.current && !p.factory)
         onClicked: { Params.removePreset(picker.kind, picker.current); picker.current = "" }

@@ -56,8 +56,8 @@ HFlickable {
                     readonly property var others: modelData.params.filter(p => p.kind !== "choice" && p.kind !== "track")
                     readonly property bool listsFirst: modelData.params[0].kind === "choice" || modelData.params[0].kind === "track"
                     Repeater {
-                        // Over several rows, the wide switches would push the knobs apart
-                        readonly property bool apart: grid.others.length > 4
+                        // The switches are wide: over several rows they would push the knobs apart, in a narrow panel out of it
+                        readonly property bool apart: grid.others.length > 4 || grid.others.reduce((w, p) => w + (p.kind === "toggle" ? 102 : 70), 20) > view.width
                         readonly property var knobs: apart ? grid.others.filter(p => p.kind !== "toggle") : grid.others
                         readonly property var switches: apart ? grid.others.filter(p => p.kind === "toggle") : []
                         model: (grid.listsFirst ? [grid.lists, knobs, switches] : [knobs, switches, grid.lists]).filter(l => l.length > 0)
