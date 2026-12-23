@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitarist",
+    "name": "Island skank",
+    "values": {
+        "Style": 8,
+        "Speed": 1,
+        "Swing": 0.25,
+        "Chords": 0,
+        "Fret": 5,
+        "Sweep": 5,
+        "Accent": 0.6,
+        "Loose": 0.3,
+        "Length": 0.5,
+        "Scratch": 0.45
+    }
+}

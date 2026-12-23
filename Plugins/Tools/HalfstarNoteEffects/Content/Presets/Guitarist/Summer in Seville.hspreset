@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitarist",
+    "name": "Summer in Seville",
+    "values": {
+        "Style": 11,
+        "Speed": 1,
+        "Swing": 0,
+        "Chords": 0,
+        "Fret": 0,
+        "Sweep": 6,
+        "Accent": 0.6,
+        "Loose": 0.3,
+        "Length": 0.5,
+        "Scratch": 0.6
+    }
+}

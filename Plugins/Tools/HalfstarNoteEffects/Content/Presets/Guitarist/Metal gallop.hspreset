@@ -1,0 +1,17 @@
+{
+    "format": "halfstar-preset",
+    "kind": "Guitarist",
+    "name": "Metal gallop",
+    "values": {
+        "Style": 5,
+        "Speed": 1,
+        "Swing": 0,
+        "Chords": 1,
+        "Fret": 0,
+        "Sweep": 2,
+        "Accent": 0.35,
+        "Loose": 0.1,
+        "Length": 0.5,
+        "Scratch": 0.45
+    }
+}
