@@ -140,7 +140,7 @@ int runSplitSelfTest() {
         bus = p.addTrack(TrackKind::Bus, InstrumentType::Sampler, QStringLiteral("Room")).id;
         Track& t = p.addTrack(TrackKind::Audio, InstrumentType::Sampler, QStringLiteral("Sample"));
         track = t.id;
-        t.volume = 0.6f; t.pan = -0.2f; t.sends = { { bus, 0.3f } };
+        t.volume = 0.6f; t.pan = -0.2f; t.delay = -12.f; t.sends = { { bus, 0.3f } };
         p.addTrack(TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("After"));
         for (const auto& [start, offset, file] : { std::tuple(0, 0, before), { 768, 96, before }, { 1536, 0, flat } }) {
             Clip c;
@@ -169,7 +169,7 @@ int runSplitSelfTest() {
         const int at = p.trackIndex(track);
         check(s.problem().isEmpty() && p.tracks.size() == 5 && p.tracks[size_t(at + 1)].name == "Sample drums" && p.tracks[size_t(at + 2)].name == "Sample notes" && p.tracks[size_t(at + 3)].name == "After", "each part has a track, after the first one");
         const Track& t = p.tracks[size_t(at + 1)];
-        check(t.volume == 0.6f && t.pan == -0.2f && t.sends.size() == 1 && t.sends[0].target == bus, "with the same mix");
+        check(t.volume == 0.6f && t.pan == -0.2f && t.delay == -12.f && t.sends.size() == 1 && t.sends[0].target == bus, "with the same mix and timing");
         int played = 0, muted = 0;
         bool same = true;
         for (const Clip& c : p.clips) {
