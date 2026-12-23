@@ -6,8 +6,8 @@
 #include "MidiInput.h"
 #include "core/App.h"
 #include "core/Arranging.h"
-#include "core/Section.h"
 #include "core/Extensions.h"
+#include "core/Pads.h"
 #include "core/Playing.h"
 
 #include <QFileDialog>
@@ -126,23 +126,7 @@ static void importSong() {
     auto& a = App::get();
     {
         auto g = a.project().lock();
-        Project& p = a.project();
-        // An empty project takes the time signature and the tempos of the file
-        if (p.clips.empty()) {
-            if (time.meter.valid()) section::setMeter(p, time.meter);
-            if (time.bpm > 0) { p.bpm = std::clamp(time.bpm, MIN_BPM, MAX_BPM); p.tempos = time.tempos; }
-        }
-        for (const auto& t : tracks) {
-            const QString name = t.name.trimmed().isEmpty() ? QFileInfo(path).completeBaseName() : t.name.trimmed();
-            Track& track = p.addTrack(TrackKind::Instrument, InstrumentType::Synth, name.left(24));
-            track.params = defaultValues(instrumentParams(InstrumentType::Synth));
-            int end = barTicks();
-            for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
-            end = meter().roundUp(end);
-            const int pattern = p.addNoteClip(track.id, 0, end).patternId;
-            p.pattern(pattern)->notes = t.notes;
-        }
-        ++p.structureVersion;
+        midi::toProject(a.project(), tracks, time, QFileInfo(path).completeBaseName());
     }
     a.notifyChanged(true);
     a.commit(title);
@@ -162,7 +146,7 @@ static void exportSong() {
         name = p.title;
         time = { p.bpm, p.tempos, p.meter };
         for (const Track& t : p.tracks)
-            if (auto notes = arranging::songNotes(p, t.id); !notes.empty()) tracks.push_back({ t.name, std::move(notes) });
+            if (auto notes = arranging::songNotes(p, t.id); !notes.empty()) tracks.push_back({ t.name, std::move(notes), pads::is(t) });
     }
     if (tracks.empty()) { QMessageBox::information(nullptr, title, QStringLiteral("There are no notes in the Arrangement yet.")); return; }
     const QString path = QFileDialog::getSaveFileName(nullptr, title, name + QStringLiteral(".mid"), QStringLiteral("MIDI files (*.mid)"));

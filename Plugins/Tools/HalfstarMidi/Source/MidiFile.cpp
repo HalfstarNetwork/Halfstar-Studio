@@ -1,7 +1,11 @@
 #include "MidiFile.h"
+#include "core/Exchange.h"
+#include "core/Pads.h"
 #include "core/SaveFile.h"
+#include "core/Section.h"
 
 #include <QFile>
+#include <QStringDecoder>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -26,6 +30,13 @@ void putVlq(QByteArray& b, quint32 v) {
     bytes[n++] = v & 0x7f;
     while ((v >>= 7)) bytes[n++] = 0x80 | (v & 0x7f);
     while (n--) b.append(char(bytes[n]));
+}
+
+// The files of today are in UTF-8, the old ones in the letters of western Europe
+QString text(const QByteArray& bytes) {
+    QStringDecoder utf8(QStringDecoder::Utf8);
+    const QString out = utf8(bytes);
+    return utf8.hasError() ? QString::fromLatin1(bytes) : out;
 }
 
 } // namespace
@@ -54,6 +65,7 @@ bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* 
         // Songs in one track (format 0) keep their instruments apart by channel
         QString name;
         std::map<int, std::vector<Note>> channels;
+        std::map<int, int> programs;
         quint32 tick = 0;
         quint8 status = 0;
         std::map<int, std::vector<std::pair<quint32, float>>> open; // channel and key -> (start, velocity)
@@ -72,7 +84,7 @@ bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* 
                     const TimeSignature meter { quint8(payload[0]), 1 << std::min(6, int(quint8(payload[1]))) };
                     if (meter.valid()) time->meter = meter;
                 } else if (type == 0x03) {
-                    name = QString::fromLatin1(payload);
+                    name = text(payload);
                 }
                 continue;
             }
@@ -80,6 +92,7 @@ bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* 
             quint8 d1;
             if (b & 0x80) { status = b; d1 = r.u8(); } else { d1 = b; }
             const quint8 kind = status & 0xf0;
+            if (kind == 0xc0) programs.emplace(status & 0x0f, d1 & 0x7f);
             if (kind == 0xc0 || kind == 0xd0) continue; // one data byte
             const quint8 d2 = r.u8();
             if (d1 > 127 || !(status & 0x80)) continue;     // damaged
@@ -100,10 +113,22 @@ bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* 
             }
         }
         r.pos = end;
+        // Notes that nothing ends last until the end of the track
+        for (const auto& [id, held] : open)
+            for (const auto& [start, vel] : held) {
+                Note n;
+                n.start = toTicks(start * scale);
+                n.length = std::max(TICKS_PER_STEP, toTicks((tick - start) * scale));
+                n.key = id & 0xff;
+                n.velocity = vel;
+                channels[id >> 8].push_back(n);
+            }
         for (auto& [channel, notes] : channels) {
             Track track;
             std::sort(notes.begin(), notes.end(), [](auto& a, auto& b) { return a.start < b.start; });
             track.notes = std::move(notes);
+            track.drums = channel == 9;
+            if (const auto it = programs.find(channel); it != programs.end()) track.program = it->second;
             if (channels.size() > 1) track.name = channel == 9 ? QStringLiteral("Drums") : QStringLiteral("%1 %2").arg(name.isEmpty() ? QStringLiteral("Channel") : name).arg(channel + 1);
             else track.name = name.isEmpty() ? QStringLiteral("MIDI %1").arg(tracks.size() + 1) : name;
             tracks.push_back(std::move(track));
@@ -119,6 +144,37 @@ bool read(const QString& path, std::vector<Track>& tracks, Time* time, QString* 
             else time->tempos.push_back({ tick, std::clamp(bpm, MIN_BPM, MAX_BPM), false });
         }
     return true;
+}
+
+void toProject(Project& p, const std::vector<Track>& tracks, const Time& time, const QString& name) {
+    if (p.clips.empty()) {
+        if (time.meter.valid()) section::setMeter(p, time.meter);
+        if (time.bpm > 0) { p.bpm = std::clamp(time.bpm, MIN_BPM, MAX_BPM); p.tempos = time.tempos; }
+    }
+    // The families of General MIDI, eight instruments each
+    static const char* families[] = { "Piano", "Bell", "Organ", "Guitar", "Bass", "Strings", "Strings", "Brass", "Lead", "Flute", "Lead", "Pad", "Pad", "Guitar", "Kalimba", "Pad" };
+    const auto kits = pads::kits();
+    for (const Track& t : tracks) {
+        if (t.notes.empty()) continue;
+        const QString own = (t.name.trimmed().isEmpty() ? name : t.name.trimmed()).left(24);
+        const bool drums = t.drums && !kits.isEmpty();
+        halfstar::Track& track = p.addTrack(TrackKind::Instrument, drums ? InstrumentType::DrumPads : InstrumentType::Synth, own);
+        track.params = defaultValues(instrumentParams(track.type));
+        if (drums) pads::loadKit(track, kits.first().plugin);
+        else exchange::playInstead(track, t.program < 0 ? own : t.program == 4 || t.program == 5 ? QStringLiteral("Electric piano") : QLatin1String(families[t.program / 8]));
+        const int id = track.id;
+        int end = p.meter.barTicks();
+        for (const Note& n : t.notes) end = std::max(end, n.start + n.length);
+        end = p.meter.roundUp(end);
+        std::vector<Note> notes = t.notes;
+        if (drums) for (Note& n : notes) {       // the other kick, and cymbals that have no pad
+            if (n.key == 35) n.key = 36;
+            if (n.key == 52 || n.key == 55 || n.key == 57) n.key = 49;
+            if (n.key == 53 || n.key == 59) n.key = 51;
+        }
+        p.pattern(p.addNoteClip(id, 0, end).patternId)->notes = std::move(notes);
+    }
+    ++p.structureVersion;
 }
 
 bool write(const QString& path, const std::vector<Track>& tracks, const Time& time, QString* error) {
@@ -158,24 +214,38 @@ bool write(const QString& path, const std::vector<Track>& tracks, const Time& ti
     }
     for (size_t ti = 0; ti < tracks.size(); ++ti) {
         struct Ev { quint32 tick; bool on; int key; int vel; };
+        struct Hit { int from, to, key, strength; };
+        std::vector<Hit> hits;
         std::vector<Ev> evs;
         for (const Note& n : tracks[ti].notes) {
             if (n.mute) continue;
             const int rolls = std::max(1, n.roll);
             const int sub = std::max(1, n.length / rolls);
             for (int r = 0; r < rolls; ++r) {
-                const quint32 s = quint32(n.start + r * sub);
-                evs.push_back({ s, true, n.key, std::clamp(int(n.velocity * 127), 1, 127) });
-                evs.push_back({ s + quint32(rolls > 1 ? sub * 85 / 100 : sub), false, n.key, 0 });
+                const int from = n.start + r * sub;
+                hits.push_back({ from, from + (rolls > 1 ? std::max(1, sub * 85 / 100) : sub), n.key, std::clamp(int(std::lround(n.velocity * 127)), 1, 127) });
             }
+        }
+        // In such a file, nothing says which of two notes of the same key ends: the first one ends when
+        // the second begins. Of two that begin together, the longest is kept
+        std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.key != b.key ? a.key < b.key : a.from != b.from ? a.from < b.from : a.to > b.to; });
+        for (size_t i = 0; i < hits.size(); ++i) {
+            const bool same = i && hits[i].key == hits[i - 1].key;
+            if (same && hits[i].from == hits[i - 1].from) { hits[i].to = hits[i - 1].to; continue; }
+            size_t next = i + 1;
+            while (next < hits.size() && hits[next].key == hits[i].key && hits[next].from == hits[i].from) ++next;
+            const int to = next < hits.size() && hits[next].key == hits[i].key ? std::min(hits[i].to, hits[next].from) : hits[i].to;
+            evs.push_back({ quint32(hits[i].from), true, hits[i].key, hits[i].strength });
+            evs.push_back({ quint32(to), false, hits[i].key, 0 });
         }
         std::stable_sort(evs.begin(), evs.end(), [](auto& a, auto& b) { return a.tick < b.tick || (a.tick == b.tick && !a.on && b.on); });
         QByteArray t;
-        const QByteArray name = tracks[ti].name.toLatin1();
+        const QByteArray name = tracks[ti].name.toUtf8();
         putVlq(t, 0);
         t.append(char(0xff)); t.append(char(0x03)); putVlq(t, quint32(name.size())); t.append(name);
         quint32 last = 0;
-        const int ch = int(ti % 16 == 9 ? 10 : ti % 16);
+        // Channel 10 is for drums, and only for them
+        const int ch = tracks[ti].drums ? 9 : int(ti % 15 < 9 ? ti % 15 : ti % 15 + 1);
         for (auto& e : evs) {
             putVlq(t, e.tick - last);
             last = e.tick;

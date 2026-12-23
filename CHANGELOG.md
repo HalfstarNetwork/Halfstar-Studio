@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- MIDI songs come in with instruments that resemble those they ask for, and their drums on a kit of pads. Pads go out on channel 10, where the other applications look for drums
 - Note repeat: hold a pad or a key, and it plays again and again on the grid, from quarter notes to thirty-second triplets (*Repeat*, on the page of the drum pads, or right-click Record › *Playing by hand*)
 - *Tune the drums to the song*: the kicks, the toms and the other drums of the pads that have a note are brought to the key
 - Export: a second copy with your *Voice tag*, said over the beat every few bars, and the tempo and the key in the name of the file
@@ -215,6 +216,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- MIDI files: a note lost a little of its strength each time, names that are not in latin letters became question marks, a note that nothing ends was lost, and two notes of the same key at the same time came back with the wrong lengths
 - Separate tracks, exported with a bus in solo: a track that is only heard through this bus has no file of its own any more
 - Buses could go round in circles, and fall silent: when two people of a session each made a half of the circle, or when going back to a mix whose sends went the other way
 - Sessions: the automation of the master was lost as soon as somebody joined, changed something or used undo
