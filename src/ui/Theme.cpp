@@ -347,6 +347,7 @@ QToolButton[framed="true"]:hover { background: %controlHover%; }
 
 /* ---- Push buttons: filled, rounded (macOS) ---- */
 QPushButton { background: %control%; color: %text%; border: none; border-radius: 6px; padding: 5px 16px; min-height: 18px; }
+QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; }
 QPushButton:hover { background: %controlHover%; }
 QPushButton:pressed { background: %controlPressed%; }
 QPushButton:checked { background: %accentSoft%; color: %accentText%; }
