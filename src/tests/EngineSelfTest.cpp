@@ -2202,6 +2202,22 @@ int runEngineSelfTest() {
         Project back;
         b.check(back.fromJson(p.toJson()) && back.track(one)->output == two && back.track(two)->output == MASTER_ID, "a file whose buses go round in circles is opened without them");
     }
+    // A track above 0 dB, exported by itself, is not cut
+    {
+        Project& p = b.fresh();
+        const int loud = b.audioTrack(p, QStringLiteral("Loud"), b.sound(QStringLiteral("loud.wav"), 96000, [](int i) { return 0.95f * std::sin(float(i) * 0.05f); }));
+        p.track(loud)->volume = 1.f;
+        b.app.notifyChanged(true);
+        AudioEngine::ExportOptions o;
+        o.part = AudioEngine::ExportOptions::Part::Section;
+        o.stemsDir = b.dir.filePath(QStringLiteral("loud stems"));
+        QString err;
+        b.app.engine().exportSong(o, nullptr, &err);
+        const SamplePtr s = SampleCache::decodeFile(QDir(o.stemsDir).filePath(QStringLiteral("01 - Loud.wav")), RATE);
+        float most = 0;
+        if (s) for (float v : s->left) most = std::max(most, std::abs(v));
+        b.check(most > 1.2f, "a track above 0 dB is not cut when it is exported by itself");
+    }
     // The files of the takes that are not heard change nothing to a frozen track
     {
         Project& p = b.fresh();

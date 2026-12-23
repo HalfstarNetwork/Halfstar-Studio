@@ -2706,7 +2706,7 @@ bool AudioEngine::exportSong(const ExportOptions& opt, std::function<bool(double
             QString name = m_project.tracks[size_t(s - 1)].name;
             name.replace(QRegularExpression(QStringLiteral("[^\\w\\- ]")), "_");
             const QString path = QDir(opt.stemsDir).filePath(QStringLiteral("%1 - %2.wav").arg(s, 2, 10, QChar('0')).arg(name));
-            if (!SampleCache::writeWav(path, sl.data(), sr.data(), int(sl.size()), int(m_sr), opt.bits, error)) return false;
+            if (!SampleCache::writeWav(path, sl.data(), sr.data(), int(sl.size()), int(m_sr), pk > 1.f ? 32 : opt.bits, error)) return false;    // above 0 dB, only this format cuts nothing
         }
     }
 

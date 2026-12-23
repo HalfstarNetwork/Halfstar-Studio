@@ -138,7 +138,9 @@ void Project::cutCircles() {
     // Put back one by one
     for (auto& [id, way] : ways) {
         Track* t = track(id);
-        if (way.first <= 0 || !leadsTo(way.first, id)) t->output = way.first;
+        // Only a bus takes other tracks, and not the ones that a plugin fills: they are heard on the master
+        const Track* to = track(way.first);
+        if (way.first <= 0 || (to && to->kind == TrackKind::Bus && !to->outputOf && !leadsTo(way.first, id))) t->output = way.first;
         for (const Send& s : way.second) if (!leadsTo(s.target, id)) t->sends.push_back(s);
     }
 }
@@ -1148,9 +1150,9 @@ bool Project::fromJson(const QJsonObject& o, const QString& baseDir) {
             clips.push_back(c);
         }
     }
-    cutCircles();
     layers::repair(*this);
     outputs::repair(*this);
+    cutCircles();
     master.id = MASTER_ID;
     master.kind = TrackKind::Bus;
     master.name = QStringLiteral("Master");

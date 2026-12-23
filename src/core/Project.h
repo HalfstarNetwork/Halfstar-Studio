@@ -403,7 +403,7 @@ public:
     const Track* track(int id) const;
     // The sound of a track goes through another one, by outputs and sends: the way back would be a circle
     bool leadsTo(int from, int to) const;
-    // Leaves out the outputs and the sends that go round in circles: two people can each make a half of one
+    // Leaves out the outputs that lead nowhere, and the outputs and sends that go round in circles: two people can each make a half of one
     // at the same time. Always the same ones, whatever the order of the tracks
     void cutCircles();
     int trackIndex(int id) const;   // position in `tracks` (-1 for the master / unknown)
