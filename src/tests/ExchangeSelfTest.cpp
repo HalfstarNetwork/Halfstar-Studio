@@ -2,16 +2,22 @@
 #include "ExchangeSelfTest.h"
 #include "Als.h"
 #include "Flp.h"
+#include "MidiFile.h"
+#include "MusicXml.h"
+#include "core/Arranging.h"
 #include "core/App.h"
 #include "core/Exchange.h"
 #include "core/Warp.h"
+#include "core/Pads.h"
 #include "core/PluginManager.h"
 
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <cmath>
 #include <cstdio>
+#include <random>
 #include <set>
 
 namespace halfstar {
@@ -27,6 +33,93 @@ static void show(const Project& p, const QStringList& notes) {
                 t.muted ? "muted" : "", clips, int(patterns.size()), played, qPrintable(QFileInfo(t.samplePath).fileName()));
     }
     for (const QString& n : notes) fprintf(stderr, "  * %s\n", qPrintable(n));
+}
+
+// Songs at random, written and read again: the same notes, in each format
+static QString comesBack(const QString& format, const QString& folder, unsigned seed) {
+    std::mt19937 rng(seed);
+    const auto pick = [&](int n) { return int(rng() % unsigned(n)); };
+    // A score has only the lengths that can be written, and one strength for a chord
+    const bool score = format == QLatin1String("musicxml");
+    const TimeSignature meters[] = { { 4, 4 }, { 3, 4 }, { 6, 8 }, { 5, 4 }, { 7, 8 } };
+    exchange::Song song;
+    song.title = QStringLiteral("Été 夏 & <b>");
+    song.meter = meters[pick(5)];
+    song.bpm = 60 + pick(120);
+    const int bar = song.meter.barTicks(), bars = 1 + pick(6);
+    song.length = bar * bars;
+    const QStringList names { QStringLiteral("Clés"), QStringLiteral("ギター"), QStringLiteral("Бас \"2\""), QStringLiteral("a & b <c>") };
+    for (int t = 0; t < 1 + pick(4); ++t) {
+        exchange::Line line;
+        line.name = names[t];
+        line.instrument = true;
+        exchange::Part part { 0, song.length, {}, {} };
+        const int unit = score ? 24 : 1;
+        if (score)          // a melody with chords and silences: more voices at once are written in a simpler way
+            for (int at = 0; at < song.length;) {
+                const int left = song.length - at, length = std::min(left, (1 + pick(8)) * unit), key = 40 + pick(30);
+                if (pick(5)) for (int k = 0; k < 1 + pick(3); ++k) { Note n; n.start = at; n.length = length; n.key = key + 4 * k; n.velocity = float(1 + pick(127)) / 127.f; part.notes.push_back(n); }
+                at += length;
+            }
+        if (score && part.notes.empty()) { Note n; n.length = 96; part.notes.push_back(n); }
+        for (int k = 0; !score && k < 1 + pick(40); ++k) {
+            Note n;
+            n.start = pick(song.length / unit) * unit;
+            n.length = std::min((1 + pick(200)) * unit, song.length - n.start);
+            n.key = 36 + pick(48);
+            n.velocity = float(1 + pick(127)) / 127.f;
+            // The same key does not sound twice at once
+            if (std::any_of(part.notes.begin(), part.notes.end(), [&](const Note& o) { return o.key == n.key && o.start < n.start + n.length && n.start < o.start + o.length; })) continue;
+            part.notes.push_back(n);
+        }
+        std::sort(part.notes.begin(), part.notes.end(), [](const Note& x, const Note& y) { return x.start != y.start ? x.start < y.start : x.key < y.key; });
+        line.parts.push_back(part);
+        song.lines.push_back(line);
+    }
+    const QString path = QDir(folder).filePath(QStringLiteral("random.") + format);
+    QString error;
+    QStringList said;
+    std::vector<NoteTrack> back;
+    double bpm = 0;
+    TimeSignature meter { 0, 0 };
+    bool ok = false;
+    if (format == QLatin1String("mid")) {
+        std::vector<midi::Track> out, in;
+        for (const auto& l : song.lines) out.push_back({ l.name, l.parts[0].notes });
+        midi::Time time;
+        ok = midi::write(path, out, { song.bpm, {}, song.meter }, &error) && midi::read(path, in, &time, &error);
+        for (const auto& t : in) back.push_back({ t.name, t.notes });
+        bpm = time.bpm;
+        meter = time.meter;
+    } else if (score) {
+        std::vector<NoteTrack> out;
+        for (const auto& l : song.lines) out.push_back({ l.name, l.parts[0].notes });
+        ok = score::writeXml(path, score::fromNotes(out, song.bpm, song.meter), song.title, {}, &error) && score::readXml(path, back, &bpm, &error, &meter);
+    } else {
+        Project p;
+        p.clear();
+        ok = (format == QLatin1String("als") ? als::write(path, song, &said, &error) && als::read(path, p, &said, &error) : flp::write(path, song, &said, &error) && flp::read(path, p, &said, &error));
+        bpm = p.bpm;
+        meter = p.meter;
+        for (const Track& t : p.tracks) if (t.isInstrument()) back.push_back({ t.name, arranging::songNotes(p, t.id) });
+    }
+    if (!ok) return QStringLiteral("cannot be read again: %1").arg(error);
+    if (std::abs(bpm - song.bpm) > 0.01 || !(meter == song.meter)) return QStringLiteral("%1 BPM in %2 instead of %3 in %4").arg(bpm).arg(meter.name()).arg(song.bpm).arg(song.meter.name());
+    if (back.size() != song.lines.size()) return QStringLiteral("%1 tracks instead of %2").arg(back.size()).arg(song.lines.size());
+    for (size_t t = 0; t < back.size(); ++t) {
+        auto& got = back[t].notes;
+        const auto& want = song.lines[t].parts[0].notes;
+        // (.flp: the letters of western Europe only)
+        if (back[t].name != song.lines[t].name && !(format == QLatin1String("flp") && back[t].name.contains(QLatin1Char('_')))) return QStringLiteral("a track is called %1 instead of %2").arg(back[t].name, song.lines[t].name);
+        std::sort(got.begin(), got.end(), [](const Note& x, const Note& y) { return x.start != y.start ? x.start < y.start : x.key < y.key; });
+        if (got.size() != want.size()) return QStringLiteral("%1 notes instead of %2").arg(got.size()).arg(want.size());
+        for (size_t i = 0; i < got.size(); ++i) {
+            const Note &x = got[i], &y = want[i];
+            if (x.start != y.start || x.length != y.length || x.key != y.key || (!score && std::abs(x.velocity - y.velocity) > 0.0045f))
+                return QStringLiteral("a note at %1, %2 long, key %3, strength %4 instead of %5, %6, %7, %8").arg(x.start).arg(x.length).arg(x.key).arg(x.velocity).arg(y.start).arg(y.length).arg(y.key).arg(y.velocity);
+        }
+    }
+    return {};
 }
 
 int runExchangeSelfTest(const QStringList& files) {
@@ -73,6 +166,37 @@ int runExchangeSelfTest(const QStringList& files) {
         const SamplePtr sound = SampleCache::decodeFile(opt.wavPath, 48000);
         return sound ? sound->left : none;
     };
+    // A file from elsewhere: drums on their pads, instruments that resemble those it asks for, an accent of
+    // Japan in a name, and a last note that nothing ends
+    {
+        const auto chunk = [](const char* id, const QByteArray& d) { QByteArray b(id, 4); for (int i = 3; i >= 0; --i) b += char(d.size() >> (8 * i) & 0xff); return b + d; };
+        const QByteArray end("\x00\xff\x2f\x00", 4);
+        const QByteArray name = QStringLiteral("ピアノ").toUtf8();
+        QByteArray keys("\x00\xff\x03", 3);
+        keys += char(name.size());
+        keys += name + QByteArray("\x00\xc0\x20\x00\x90\x3c\x64\x60\x80\x3c\x40\x00\x90\x40\x64\x81\x40\xff\x2f\x00", 20);
+        const QByteArray drums = QByteArray("\x00\x99\x23\x64\x18\x89\x23\x40\x00\x99\x39\x64\x18\x89\x39\x40", 16) + end;
+        QFile f(dir.filePath(QStringLiteral("elsewhere.mid")));
+        if (f.open(QIODevice::WriteOnly)) { f.write(chunk("MThd", QByteArray("\x00\x01\x00\x02\x00\x60", 6)) + chunk("MTrk", keys) + chunk("MTrk", drums)); f.close(); }
+        std::vector<midi::Track> tracks;
+        midi::Time time;
+        QString error;
+        Project p;
+        p.clear();
+        const bool read = midi::read(f.fileName(), tracks, &time, &error) && tracks.size() == 2;
+        check(read && tracks[0].name == QStringLiteral("ピアノ") && tracks[0].notes.size() == 2 && tracks[0].notes[1].length == 192 && tracks[0].program == 32 && tracks[1].drums, "a MIDI file from elsewhere is read whole");
+        if (read) midi::toProject(p, tracks, time, QStringLiteral("Song"));
+        const auto hits = p.tracks.size() == 2 ? arranging::songNotes(p, p.tracks[1].id) : std::vector<Note>();
+        check(hits.size() == 2 && pads::is(p.tracks[1]) && !pads::path(p.tracks[1], 0).isEmpty() && hits[0].key == 36 && hits[1].key == 49, "its drums are played by pads");
+        check(p.tracks.size() == 2 && (p.tracks[0].type != InstrumentType::Synth || p.tracks[0].params != defaultValues(instrumentParams(InstrumentType::Synth))), "its bass by a bass");
+    }
+    for (const char* format : { "mid", "als", "flp", "musicxml" }) {
+        int wrong = 0;
+        QString first;
+        for (unsigned seed = 1; seed <= 150; ++seed)
+            if (const QString what = comesBack(QLatin1String(format), dir.path(), seed); !what.isEmpty()) { ++wrong; if (first.isEmpty()) first = QStringLiteral(" (%1): %2").arg(seed).arg(what); }
+        check(!wrong, qPrintable(QStringLiteral("songs at random come back as they were from .%1, %2 of 150 did not%3").arg(QLatin1String(format)).arg(wrong).arg(first)));
+    }
     for (const auto& f : formats) {
         const bool als = f.id == QLatin1String("als");
         a.newProject(QStringLiteral("halfstar.basic"));
