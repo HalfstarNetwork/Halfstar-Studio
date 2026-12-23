@@ -216,6 +216,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- With the keyboard alone, Enter opens a list and takes its line (it closed at once), Space plays the song without opening the list, and the list that the keyboard is on is ringed like the buttons
 - In a narrow window, tools at the end of a toolbar could not be reached: it now scrolls, with an arrow at its end, the wheel or the keyboard. The strips of the Mixer have more room
 - Piano roll: when the window is resized, the whole section still fills it, until you choose another zoom
 - Sessions: a clip was lost when somebody removed its track while you were dragging it to another one

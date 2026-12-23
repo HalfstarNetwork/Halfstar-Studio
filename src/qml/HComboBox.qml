@@ -48,7 +48,7 @@ T.ComboBox {
         ReliefSheen {}
         color: Theme.dark ? (control.hovered ? Qt.lighter(Theme.control, 1.08) : Theme.control) : "#ffffff"
         border.width: 1
-        border.color: control.visualFocus || control.popup.visible ? Theme.accent : (Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12))
+        border.color: control.popup.visible ? Theme.accent : (Theme.dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.12))
     }
     delegate: T.ItemDelegate {
         width: ListView.view ? ListView.view.width : 0
@@ -81,7 +81,23 @@ T.ComboBox {
         background: MenuSurface {}
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
     }
-    Keys.onReturnPressed: popup.open()
+    FocusRing {}
+    // Enter opens the list, then takes the line. Qt acts when a key goes up: the key that has just opened the list
+    // would close it, and the Space that plays the song, whose way down is taken by the shortcut, would open it
+    property bool keyDown
+    property bool justOpened
+    function opens(e) { return e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space }
+    Keys.onPressed: (e) => {
+        e.accepted = opens(e) && (e.isAutoRepeat || !popup.visible)
+        if (!opens(e) || e.isAutoRepeat) return
+        keyDown = true
+        justOpened = !popup.visible
+        if (justOpened) popup.open()
+    }
+    Keys.onReleased: (e) => {
+        e.accepted = opens(e) && (e.isAutoRepeat || justOpened || !keyDown)
+        if (opens(e) && !e.isAutoRepeat) keyDown = justOpened = false
+    }
     Accessible.name: control.tip.split("\n")[0]
     Accessible.description: control.tip.split("\n").slice(1).join(" ")
     Tip { text: control.tip; on: control.hovered && !control.popup.visible }
