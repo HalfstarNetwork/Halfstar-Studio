@@ -10,6 +10,7 @@
 #include "core/NoteEffects.h"
 #include "Routing.h"
 #include "Scope.h"
+#include "LivePeaks.h"
 #include "Tape.h"
 #include "Workers.h"
 #include "core/Project.h"
@@ -99,6 +100,9 @@ public:
     bool canRecord() const;                 // there is a microphone, or none is needed
     bool isRecordedOn(int trackId) const;   // when recording is armed
     std::vector<int> recordTracks() const;
+    // What a track is recording now, as far as it goes: since the start, or since the loop came back. Empty: nothing
+    std::vector<LivePeaks::Peak> recordedNow(int trackId) const;
+    bool heardNothing() const { return m_heardNothing; }     // the last recording of a microphone was silence
     int recordedTracks() const { return int(m_takings.size()); }
     bool recordArmed() const { return m_recordArmed; }
     bool isRecording() const { return m_recording.load(); }
@@ -561,6 +565,7 @@ private:
     struct Taking {
         int track = 0, input = 0, source = 0;       // see Track::input and Track::source
         Tape l, r;
+        LivePeaks peaks;
         LiveInput live;
     };
     std::vector<std::unique_ptr<Taking>> m_takings;
@@ -575,6 +580,7 @@ private:
     std::atomic<bool> m_recording { false };
     bool m_taping = false;                  // this block is recorded, from its first sample
     double m_recordStartTick = 0;
+    bool m_heardNothing = false;
     int m_recordFrom = 0, m_recordTo = 0;   // loop section when it began
     std::atomic<int> m_recordWraps { 0 };
     std::mutex m_recMutex;

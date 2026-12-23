@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- A recording is drawn on its track while it is made, and when the microphone gave only silence, it is said
 - MIDI songs come in with instruments that resemble those they ask for, and their drums on a kit of pads. Pads go out on channel 10, where the other applications look for drums
 - Note repeat: hold a pad or a key, and it plays again and again on the grid, from quarter notes to thirty-second triplets (*Repeat*, on the page of the drum pads, or right-click Record › *Playing by hand*)
 - *Tune the drums to the song*: the kicks, the toms and the other drums of the pads that have a note are brought to the key
@@ -216,6 +217,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- The takes of a recording stay on the screen when a choice is undone
 - The first page always shows templates to somebody who has no project yet, whatever the size of the window
 - *Move with an LFO* and *Move with a macro* bring what they have made in sight in the Control tab, lit for a moment (it could be below what the window shows)
 - The command palette (Ctrl+K) finds what is typed: whole words in any order, other names (*bounce* for Export, *BPM* for Tempo), or initials, and no longer commands that only share a few letters. It also has *Tempo*, *Record*, *Add a track*, *Rename* and *Group*

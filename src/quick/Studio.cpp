@@ -103,7 +103,8 @@ Studio::Studio(QObject* parent) : QObject(parent) {
                 if (const Track* t = p.track(c->track)) from = sourceName(p, *t);
             }
         }
-        if (!from.isEmpty()) setStatus(QStringLiteral("Recorded from %1, which still plays too: mute one of the two.").arg(from), 0);
+        if (App::get().engine().heardNothing()) setStatus(QStringLiteral("The microphone gave only silence. See that it is not muted, or choose another one in Settings › Audio."), 0);
+        else if (!from.isEmpty()) setStatus(QStringLiteral("Recorded from %1, which still plays too: mute one of the two.").arg(from), 0);
         else setStatus(takes > 1 ? QStringLiteral("%1 takes now: drag across the best of each, under the Arrangement.").arg(takes)
             : App::get().engine().recordedTracks() > 1 ? QStringLiteral("%1 tracks recorded.").arg(App::get().engine().recordedTracks()) : QStringLiteral("Recording added to the audio track."));
     });

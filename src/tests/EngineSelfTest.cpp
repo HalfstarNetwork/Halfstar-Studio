@@ -1662,7 +1662,9 @@ int runEngineSelfTest() {
         std::vector<float> in(BLOCK), out(BLOCK * 2);
         Stereo heard;
         int blocks = 0;
+        std::vector<LivePeaks::Peak> shown;
         for (; blocks < 1200 && !e.punchOver(); ++blocks) {
+            if (blocks * BLOCK < 3 * RATE) shown = e.recordedNow(voice);      // half of the section
             e.audioCallback(out.data(), BLOCK);
             // The microphone hears a ramp that tells the time
             for (int i = 0; i < BLOCK; ++i) { in[size_t(i)] = float(blocks * BLOCK + i) / float(4 * RATE * 2); heard.push_back(out[size_t(i) * 2]); }
@@ -1676,6 +1678,7 @@ int runEngineSelfTest() {
         back("recording/punch", punch);
         back("recording/punchBars", bars);
         b.check(early && std::abs(blocks * BLOCK - 4.5 * RATE) < 2 * BLOCK, "punch: the song starts a bar before, and ends a beat after");
+        b.check(shown.size() > 40 && shown.front().tick >= 2 * TICKS_PER_BAR && std::abs(shown.back().tick - 2.5 * TICKS_PER_BAR) < 24 && std::abs(shown.back().level - 3.f / 8) < 0.01f && e.recordedNow(voice).empty() && !e.heardNothing(), "what is recorded is shown as it comes, where it is sung");
         b.check(level(heard, 1000, size_t(RATE)) > 0.2f && level(heard, size_t(2.1 * RATE), size_t(3.9 * RATE)) < 0.01f && level(heard, size_t(4.1 * RATE), size_t(4.4 * RATE)) > 0.2f, "punch: the old phrase is not heard while it is sung again");
         std::vector<const Clip*> clips;
         for (const Clip& c : p.clips) if (c.track == voice) clips.push_back(&c);

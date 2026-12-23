@@ -272,7 +272,7 @@ void AudioEngine::play() {
         m_position = double(m_project.loopStart);
     if (m_recordArmed && canRecord()) {
         std::lock_guard r(m_recMutex);
-        for (auto& t : m_takings) for (auto* side : { &t->l, &t->r }) side->clear();
+        for (auto& t : m_takings) { for (auto* side : { &t->l, &t->r }) side->clear(); t->peaks.clear(); }
         m_recordStartTick = m_position.load();
         m_recordFrom = m_project.loopStart;
         m_recordTo = std::max(m_project.loopStart + m_project.meter.barTicks(), m_project.loopEnd);
@@ -480,12 +480,23 @@ bool AudioEngine::isTaping(int trackId) const {
 }
 
 void AudioEngine::takeFrom(int source, const float* L, const float* R, int n) {
-    if (m_taping) for (auto& t : m_takings) if (t->source == source) { t->l.write(L, n); t->r.write(R, n); }
+    if (m_taping) for (auto& t : m_takings) if (t->source == source) { t->l.write(L, n); t->r.write(R, n); t->peaks.write(L, R, n, m_position, m_sr); }
+}
+
+std::vector<LivePeaks::Peak> AudioEngine::recordedNow(int trackId) const {
+    if (!m_recording) return {};
+    for (const auto& t : m_takings) if (t->track == trackId) {
+        auto all = t->peaks.pass();
+        if (m_punching) std::erase_if(all, [this](const auto& p) { return p.tick < m_recordFrom || p.tick > m_recordTo; });     // the bars before are not kept
+        return all;
+    }
+    return {};
 }
 
 void AudioEngine::finishRecording() {
     const QString when = QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss");
     int first = 0;
+    m_heardNothing = false;
     for (auto& taking : m_takings) {
         QString name = QStringLiteral("Vocal");
         if (m_takings.size() > 1 || taking->source) {
@@ -531,6 +542,8 @@ int AudioEngine::finishTaking(Taking& taking, const QString& name) {
         }
     }
     // One microphone on a stereo sound card is heard on one side only: put it in the middle
+    const auto silent = [](const std::vector<float>& x) { return std::all_of(x.begin(), x.end(), [](float v) { return std::abs(v) < 0.0003f; }); };    // -70 dB
+    if (!taking.source && silent(L) && silent(R)) m_heardNothing = true;
     const auto power = [](const std::vector<float>& x) { double sum = 0; for (const float v : x) sum += double(v) * v; return sum; };
     if (const double l = power(L), r = power(R); !taking.source && std::min(l, r) < std::max(l, r) * 1e-5) (l > r ? R : L) = l > r ? L : R;
 
@@ -1370,6 +1383,7 @@ void AudioEngine::captureCallback(const float* in, int frames) {
             const float l = left < 0 ? 0.f : in[i * channels + left], r = left < 0 ? 0.f : in[i * channels + right];
             t->l.write(&l, 1);
             t->r.write(&r, 1);
+            t->peaks.write(&l, &r, 1, m_position, m_sr);
         }
     }
     m_inputPeak = std::max(pk, m_inputPeak.load() * 0.9f);

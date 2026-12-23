@@ -105,6 +105,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] What has just been made is shown: the notes of a voice, a new LFO, a macro
 - [x] A command palette that finds commands by their words, and by the names they have elsewhere
 - [x] The first minutes of a beginner, followed from the first page to the export
+- [x] A recording that is drawn as it is sung, and a microphone that is muted that is told
 - [ ] Tried with a real sound card, a microphone, and plugins from well-known makers
 
 ## Later

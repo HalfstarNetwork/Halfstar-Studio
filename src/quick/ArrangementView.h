@@ -3,6 +3,7 @@
 // clips on the timeline, the ruler with the playhead and the loop section.
 // Track headers are pinned on the left, the ruler at the top.
 #include "CanvasItem.h"
+#include <QElapsedTimer>
 #include "TrackReorder.h"
 #include "core/ClipEditing.h"
 #include "core/Project.h"
@@ -150,6 +151,8 @@ private:
     void fillSectionNames(QMenu* menu, const std::function<void(const QString&)>& pick);
     void editTime(const QString& label, const std::function<void(Project&)>& fn);
     void drawGroupLane(QPainter& p, const Row& row, const QRect& vis);
+    void drawRecording(QPainter& p, const ArrangementStyle& style, const Row& row, const QRect& vis);
+    QElapsedTimer m_drawnAt;      // the clip that is being recorded
     void drawHeader(QPainter& p, const ArrangementStyle& style, const Row& row, double x);
     void editSelection(const QString& label, const std::function<clips::Ids(Project&, const clips::Ids&)>& fn);
     void addAutomationLane(int trackId, const QPoint& globalPos);

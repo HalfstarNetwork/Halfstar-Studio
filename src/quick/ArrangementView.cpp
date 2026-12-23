@@ -37,6 +37,13 @@ ArrangementView::ArrangementView(QQuickItem* parent) : CanvasItem(parent) {
     connect(&a, &App::clipSelected, this, [this] { update(); });
     connect(&a.engine(), &AudioEngine::transportChanged, this, [this] { update(); });
     connect(&UiClock::instance(), &UiClock::frame, this, &ArrangementView::followPlayhead);
+    // What is recorded is drawn as it comes, ten times a second
+    connect(&UiClock::instance(), &UiClock::frame, this, [this] {
+        const auto& e = App::get().engine();
+        if (!e.isRecording() || !e.recordedTracks() || !isVisible() || (m_drawnAt.isValid() && m_drawnAt.elapsed() < 100)) return;
+        m_drawnAt.start();
+        update();
+    });
     laneScale = std::clamp(QSettings().value("arrangement/height", 1.0).toDouble(), 0.5, 4.0);
     m_follow = QSettings().value("arrangement/follow", true).toBool();
     rebuildRows();
@@ -506,6 +513,29 @@ void ArrangementView::drawGroupLane(QPainter& p, const Row& row, const QRect& vi
     }
 }
 
+// The clip that is being recorded
+void ArrangementView::drawRecording(QPainter& p, const ArrangementStyle& style, const Row& row, const QRect& vis) {
+    const auto peaks = App::get().engine().recordedNow(row.track);
+    if (peaks.empty()) return;
+    const double left = std::round(xOf(peaks.front().tick)), right = std::round(xOf(peaks.back().tick));
+    const QRectF r(left, row.y + 1, std::max(3.0, right - left), row.h - 3);
+    const auto colors = style.clip(QColor(226, 62, 62), false);
+    ClipPainter(p, style, pxPerTick, [this](double tick) { return xOf(tick); }).frame(r, colors, QStringLiteral("Recording"), false, scrollX + HEADER_W + 5.0);
+    // The loudest under each pixel
+    const double top = r.top() + 16, half = (r.bottom() - top) / 2, mid = top + half;
+    std::vector<QRectF> marks;
+    for (size_t i = 0; i < peaks.size();) {
+        const double x = std::floor(xOf(peaks[i].tick));
+        float level = 0;
+        for (; i < peaks.size() && std::floor(xOf(peaks[i].tick)) == x; ++i) level = std::max(level, peaks[i].level);
+        const double next = i < peaks.size() ? std::floor(xOf(peaks[i].tick)) : x + 1;
+        if (next < vis.left() || x > vis.right()) continue;
+        const double y = std::max(0.5, std::min(1.0, double(level)) * (half - 1));
+        marks.emplace_back(x, mid - y, std::max(1.0, next - x), 2 * y);
+    }
+    crisp::fill(p, marks, colors.content);
+}
+
 void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
     const auto& t = Theme::c();
     auto& a = App::get();
@@ -543,6 +573,8 @@ void ArrangementView::paintCanvas(QPainter& p, const QRect& vis) {
         const QRectF r = clipRect(c);
         if (r.isValid() && r.intersects(vis)) drawClip(p, style, c, a.selectedClips().count(c.id) > 0, vis);
     }
+    if (a.engine().isRecording())
+        for (const Row& row : m_rows) if (row.param.isEmpty() && a.engine().isRecordedOn(row.track)) drawRecording(p, style, row, vis);
     if (m_drag == Drag::AutoPoint && m_dragPoint >= 0)
         if (const Clip* c = pr.clip(m_dragClip)) drawPointValue(p, *c, size_t(m_dragPoint));
     // What the loop leaves out steps back a little
