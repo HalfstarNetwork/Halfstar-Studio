@@ -29,9 +29,20 @@
 #include "core/Sampling.h"
 #include "core/Section.h"
 #include "core/Warp.h"
+#include "quick/ArrangementView.h"
+#include "quick/Hints.h"
+#include "quick/PianoRollView.h"
+#include "quick/SequencerView.h"
 #include "ui/TrackActions.h"
+#include "../../Plugins/Tools/HalfstarLive/Source/LiveView.h"
+#include "ScoreView.h"
 
-#include <QCoreApplication>
+#include <QApplication>
+#include <QImage>
+#include <QPainter>
+#include <QQuickWindow>
+#include <QTimer>
+#include <QWidget>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -42,6 +53,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <random>
 #include <thread>
 
@@ -199,6 +211,96 @@ static QString soundsDifferent(const QString& dir, std::mt19937& rng) {
     return {};
 }
 
+// A hand on the editors: it presses, drags, turns the wheel and types anywhere. The song may change
+// under it before it lets go
+class Hand {
+public:
+    explicit Hand(std::mt19937& rng) : m_rng(rng) {
+        m_window.resize(1100, 620);
+        for (CanvasItem* v : std::initializer_list<CanvasItem*> { &m_arrangement, &m_sequencer, &m_roll, &m_score, &m_live }) {
+            v->setParentItem(m_window.contentItem());
+            v->setSize(QSizeF(1100, 520));
+            m_views.push_back(v);
+        }
+        m_lane.setParentItem(m_window.contentItem());
+        m_lane.setSize(QSizeF(1100, 90));
+        m_lane.setRoll(&m_roll);
+        // Nobody is there to answer the questions, nor to choose in the menus
+        QObject::connect(&m_closer, &QTimer::timeout, [] {
+            if (QWidget* w = QApplication::activePopupWidget()) w->close();
+            if (QWidget* w = QApplication::activeModalWidget()) w->close();
+        });
+        m_closer.start(5);
+    }
+    QString act() {
+        static const Qt::KeyboardModifier mods[] = { Qt::NoModifier, Qt::NoModifier, Qt::NoModifier, Qt::ShiftModifier, Qt::ControlModifier, Qt::AltModifier };
+        const Qt::KeyboardModifiers with = mods[pick(6)] | (pick(8) ? Qt::NoModifier : Qt::ShiftModifier);
+        if (m_down) {
+            const int what = pick(6);
+            if (what < 4) mouse(QEvent::MouseMove, near(), Qt::NoButton, with);
+            else { m_down = false; mouse(QEvent::MouseButtonRelease, m_at, m_button, with); }
+            return name() + QString::fromLatin1(what < 4 ? ": drag" : ": release");
+        }
+        const int which = pick(int(m_views.size()) + 1);
+        m_view = which < int(m_views.size()) ? static_cast<QQuickItem*>(m_views[size_t(which)]) : &m_lane;
+        CanvasItem* canvas = which < int(m_views.size()) ? m_views[size_t(which)] : nullptr;
+        switch (pick(10)) {
+        case 0: {
+            static const int keys[] = { Qt::Key_Delete, Qt::Key_Left, Qt::Key_Right, Qt::Key_Up, Qt::Key_Down, Qt::Key_Return, Qt::Key_Escape, Qt::Key_Tab, Qt::Key_Home, Qt::Key_End, Qt::Key_A, Qt::Key_C, Qt::Key_V, Qt::Key_X, Qt::Key_D, Qt::Key_B, Qt::Key_1, Qt::Key_2, Qt::Key_5, Qt::Key_Period, Qt::Key_Plus, Qt::Key_Minus, Qt::Key_Backspace, Qt::Key_PageUp, Qt::Key_PageDown };
+            const int key = keys[pick(int(std::size(keys)))];
+            for (const auto type : { QEvent::KeyPress, QEvent::KeyRelease }) { QKeyEvent e(type, key, with, key < 0x80 ? QString(QChar(key)).toLower() : QString()); QCoreApplication::sendEvent(m_view, &e); }
+            return name() + QStringLiteral(": key %1").arg(key, 0, 16);
+        }
+        case 1: {
+            m_at = place();
+            QWheelEvent e(m_at, m_at, {}, QPoint(0, pick(2) ? 120 : -120), Qt::NoButton, with, Qt::NoScrollPhase, false);
+            QCoreApplication::sendEvent(m_view, &e);
+            return name() + QStringLiteral(": wheel");
+        }
+        case 2:
+            if (canvas) { if (pick(2)) canvas->setZoomX(pick(101) / 100.0); else canvas->setZoomY(pick(101) / 100.0); canvas->setScrollX(pick(int(canvas->contentWidth()) + 1)); canvas->setScrollY(pick(int(canvas->contentHeight()) + 1)); }
+            return name() + QStringLiteral(": scroll");
+        case 3: {
+            QImage picture(m_view->size().toSize(), QImage::Format_ARGB32_Premultiplied);
+            QPainter p(&picture);
+            if (canvas) canvas->paint(&p); else m_lane.paint(&p);
+            return name() + QStringLiteral(": paint");
+        }
+        case 4: m_at = place(); mouse(QEvent::MouseButtonDblClick, m_at, Qt::LeftButton, with); mouse(QEvent::MouseButtonRelease, m_at, Qt::LeftButton, with); return name() + QStringLiteral(": double click");
+        default:
+            m_at = place();
+            m_button = pick(5) ? Qt::LeftButton : pick(2) ? Qt::RightButton : Qt::MiddleButton;
+            m_down = true;
+            mouse(QEvent::MouseButtonPress, m_at, m_button, with);
+            return name() + QStringLiteral(": press");
+        }
+    }
+
+private:
+    int pick(int n) { return n <= 0 ? 0 : int(m_rng() % unsigned(n)); }
+    QString name() const { return QString::fromLatin1(m_view->metaObject()->className()); }
+    QPointF place() { return { double(pick(int(m_view->width()))), double(pick(int(m_view->height()))) }; }
+    QPointF near() { m_at += QPointF(pick(161) - 80, pick(81) - 40); return m_at; }     // past the edges too
+    void mouse(QEvent::Type type, QPointF at, Qt::MouseButton button, Qt::KeyboardModifiers with) {
+        QMouseEvent e(type, at, at, at, button, type == QEvent::MouseButtonRelease ? Qt::NoButton : m_button, with);
+        QCoreApplication::sendEvent(m_view, &e);
+    }
+    std::mt19937& m_rng;
+    QQuickWindow m_window;
+    ArrangementView m_arrangement;
+    SequencerView m_sequencer;
+    PianoRollView m_roll;
+    score::ScoreView m_score;
+    LiveView m_live;
+    VelocityView m_lane;
+    std::vector<CanvasItem*> m_views;
+    QQuickItem* m_view = nullptr;
+    QPointF m_at;
+    Qt::MouseButton m_button = Qt::LeftButton;
+    bool m_down = false;
+    QTimer m_closer;
+};
+
 int runStressSelfTest(int seconds, unsigned seed) {
     auto& a = App::get();
     std::mt19937 rng(seed);
@@ -226,6 +328,8 @@ int runStressSelfTest(int seconds, unsigned seed) {
     const auto effects = nativeEffects();
     const auto instruments = nativeInstruments();
     const auto chainList = chains::list();
+    const Hints hints;          // the editors talk to it
+    std::optional<Hand> hand(std::in_place, rng);
     clips::Clipboard board;
     QString failure, last;
     long long count = 0;
@@ -248,7 +352,8 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(75)) {
+        switch (pick(100)) {
+        default: last = hand->act(); if (clip && pick(12) == 0) a.openPianoRoll(clip, 0); break;
         case 70: if (pick(3) == 0) edit("change the key", true, [&](Project& p) {
             keychange::Change c;
             c.by = pick(25) - 12;
@@ -505,6 +610,7 @@ int runStressSelfTest(int seconds, unsigned seed) {
         { auto g = a.project().lock(); if (failure.isEmpty()) failure = broken(a.project()); }
         if (bad && failure.isEmpty()) failure = QStringLiteral("the sound went wrong");
     }
+    hand.reset();
     run = false;
     audio.join();
     // One song out of three is shared: undo then only takes back what was done here

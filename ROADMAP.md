@@ -94,6 +94,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Tracks exported separately add up to the mix, to the sample
 - [x] Songs at random written and read again as MIDI, .als, .flp and MusicXML: the same notes
 - [x] MIDI songs with their drums on pads and instruments that resemble those of the file
+- [x] A hand that clicks, drags and types anywhere in the editors, while the song changes under it
 
 ## Later
 
