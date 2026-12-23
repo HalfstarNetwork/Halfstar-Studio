@@ -63,6 +63,7 @@ static QString broken(Project& p) {
         if (!ids.insert(c.id).second) return QStringLiteral("two clips have the same id");
         if (!p.track(c.track)) return QStringLiteral("a clip has no track");
         if (c.type == ClipType::Notes && !p.pattern(c.patternId)) return QStringLiteral("a clip has no notes");
+        if (c.take < 0 || c.take >= std::max(1, c.takes) || (!c.sung.empty() && int(c.sung.size()) != c.takes)) return QStringLiteral("a clip has lost a take");
         if (c.length <= 0 || c.start < 0) return QStringLiteral("a clip has a wrong place: %1 + %2").arg(c.start).arg(c.length);
     }
     if (p.loopEnd <= p.loopStart || p.loopStart < 0) return QStringLiteral("wrong loop section");
@@ -198,7 +199,37 @@ int runStressSelfTest(int seconds, unsigned seed) {
             a.notifyChanged(structural);
             a.commit(last);
         };
-        switch (pick(66)) {
+        switch (pick(70)) {
+        case 66: edit("sung again", true, [&](Project& p) {
+            const Clip* c = p.clip(clip);
+            if (!c || c->type != ClipType::Audio || p.clips.size() >= 300) return;
+            takes::Recording r;
+            r.path = c->audioPath;
+            r.start = std::max(0, c->start + (pick(9) - 4) * PPQ);
+            r.length = 1 + pick(3 * TICKS_PER_BAR);
+            r.loopStart = p.loopStart;
+            r.loopEnd = p.loopEnd;
+            r.wraps = pick(3);
+            const int on = c->track;
+            if (pick(3)) takes::place(p, on, r); else takes::punch(p, on, r);
+        }); break;
+        case 67: edit("best of the takes", true, [&](Project& p) {
+            const auto all = takes::passage(p, clip);
+            if (all.parts.empty() || p.clips.size() >= 300) return;
+            const int from = all.from + pick(all.to - all.from), to = from + 1 + pick(all.to - from);
+            if (pick(6) || p.tracks.size() >= 24) takes::use(p, clip, from, to, pick(all.count), [](const Clip&) { return 8 * TICKS_PER_BAR; });
+            else takes::apart(p, clip, pick(all.count));
+        }); break;
+        case 68: edit("part of the sound", true, [&](Project& p) {
+            Track* t = p.track(track);
+            if (!t || t->effects.empty()) return;
+            EffectSlot& e = t->effects[size_t(pick(int(t->effects.size())))];
+            e.amount = pick(3) ? float(pick(101)) / 100.f : 1.f;
+            e.part = EffectPart(pick(5));
+            e.split = 40.f + float(pick(4000));
+            e.trim = float(pick(25) - 12);
+        }); break;
+        case 69: edit("tuning", false, [&](Project& p) { p.tuning = {}; if (pick(3)) { p.tuning.a4 = 415 + pick(50); p.tuning.root = pick(12); if (pick(2)) { p.tuning.name = QStringLiteral("Nineteen"); for (int i = 1; i <= 19; ++i) p.tuning.steps.push_back(1200.0 * i / 19); } } }); break;
         case 63: edit("layers", true, [&](Project& p) {
             const int what = pick(4), other = p.tracks.empty() ? 0 : p.tracks[size_t(pick(int(p.tracks.size())))].id;
             if (what == 0 && p.tracks.size() < 24) layers::add(p, track, instruments[size_t(pick(int(instruments.size())))], QStringLiteral("Layer"));

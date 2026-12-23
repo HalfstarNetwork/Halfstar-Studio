@@ -854,7 +854,12 @@ int runEngineSelfTest() {
                     fx.uid = p.newId();
                     fx.type = type;
                     fx.params = defaultValues(effectParams(fx.type));
-                    if (round) turn(fx.params, effectParams(fx.type));
+                    if (round) {        // on a part of the sound only, too
+                        turn(fx.params, effectParams(fx.type));
+                        fx.part = EffectPart(rng() % 5);
+                        fx.amount = 0.6f;
+                        fx.trim = -3.f;
+                    }
                     t.effects.push_back(fx);
                 }
                 twice(effectName(type));
@@ -2100,6 +2105,23 @@ int runEngineSelfTest() {
         b.app.notifyChanged(true);
         QString err;
         b.check(!freeze::track(synth, nullptr, &err) && !err.isEmpty() && p.track(synth)->frozen.isEmpty(), "a plugin with other outputs is not frozen");
+    }
+    // The files of the takes that are not heard change nothing to a frozen track
+    {
+        Project& p = b.fresh();
+        const QString one = b.sound(QStringLiteral("one.wav"), 96000, [](int i) { return 0.3f * std::sin(float(i) * 0.04f); }), two = b.sound(QStringLiteral("two.wav"), 96000, [](int i) { return 0.3f * std::sin(float(i) * 0.06f); });
+        const int voice = b.audioTrack(p, QStringLiteral("Voice"), one);
+        takes::Recording again;
+        again.path = two;
+        again.length = TICKS_PER_BAR;
+        again.loopEnd = TICKS_PER_BAR;
+        const int clip = takes::place(p, voice, again);
+        const QString before = freeze::fingerprint(p, voice);
+        const bool kept = p.clip(clip) && p.clip(clip)->sung.size() == 2;
+        if (kept) p.clip(clip)->sung[0].path = QStringLiteral("elsewhere.wav");
+        b.check(kept && freeze::fingerprint(p, voice) == before, "a track stays frozen when the files of its other takes are moved");
+        if (kept) { p.clip(clip)->sung[0].path = one; takes::choose(*p.clip(clip), 0); }
+        b.check(freeze::fingerprint(p, voice) != before, "and not when another take is chosen");
     }
     // Automation waits for the sound it changes, when a plugin needs time: on the track itself, on
     // another one, and when the loop comes back
