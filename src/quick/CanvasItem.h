@@ -110,6 +110,9 @@ protected:
 
 private:
     void point(const QPointF& pos, Qt::KeyboardModifiers mods);
+    bool eventFilter(QObject* o, QEvent* e) override;
+    QPointF m_hover;                        // where the mouse is, while it is over the view
+    bool m_watchesKeys = false;
     int m_cursor = -1;                      // cursors::Kind, -1: none was given
     qreal zoomPosition(Qt::Orientation o) const;
     void setZoomPosition(Qt::Orientation o, qreal v);

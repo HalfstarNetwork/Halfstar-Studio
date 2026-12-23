@@ -2,7 +2,9 @@
 #include "Hints.h"
 #include "ui/widgets/Meter.h"
 
+#include <QCoreApplication>
 #include <QPainter>
+#include <QQuickWindow>
 #include <QNativeGestureEvent>
 #include <QWheelEvent>
 #include <cmath>
@@ -175,11 +177,31 @@ void CanvasItem::hoverMoveEvent(QHoverEvent* e) {
     QMouseEvent t(QEvent::MouseMove, pos, pos, mapToGlobal(e->position()), Qt::NoButton, Qt::NoButton, e->modifiers());
     canvasMove(&t);
     point(pos, e->modifiers());
+    m_hover = e->position();
+    if (!m_watchesKeys) { m_watchesKeys = true; qApp->installEventFilter(this); }
     QRectF part;
     const QString hint = canvasHint(pos, &part);
     Hints::instance()->hover(this, hint, part.translated(-scrollX, -scrollY));
 }
+// Ctrl, Alt or Shift under a mouse that does not move: the pointer says at once what they change
+bool CanvasItem::eventFilter(QObject* o, QEvent* e) {
+    if ((e->type() == QEvent::KeyPress || e->type() == QEvent::KeyRelease) && o == window() && !m_held.on) {
+        const auto* k = static_cast<QKeyEvent*>(e);
+        Qt::KeyboardModifier changed = Qt::NoModifier;
+        if (k->key() == Qt::Key_Control) changed = Qt::ControlModifier;
+        else if (k->key() == Qt::Key_Alt) changed = Qt::AltModifier;
+        else if (k->key() == Qt::Key_Shift) changed = Qt::ShiftModifier;
+        // (whether the modifiers of the event count the key itself depends on the system)
+        if (changed != Qt::NoModifier) {
+            Qt::KeyboardModifiers mods = k->modifiers();
+            mods.setFlag(changed, e->type() == QEvent::KeyPress);
+            point(m_hover + QPointF(scrollX, scrollY), mods);
+        }
+    }
+    return CrispItem::eventFilter(o, e);
+}
 void CanvasItem::hoverLeaveEvent(QHoverEvent*) {
+    if (std::exchange(m_watchesKeys, false)) qApp->removeEventFilter(this);
     Hints::instance()->leave(this);
     canvasHoverLeave();
 }
