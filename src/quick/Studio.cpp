@@ -25,6 +25,7 @@
 #include <QFontDatabase>
 #include <QInputDialog>
 #include <QLocale>
+#include <QMenu>
 #include <QMessageBox>
 #include <QSettings>
 #include <QTimer>
@@ -436,6 +437,11 @@ void Studio::capture() {
     a.openPianoRoll(clipId);
 }
 
+void Studio::addTrack() {
+    QMenu m;
+    fillAddTrackMenu(&m);
+    m.exec(QCursor::pos());
+}
 void Studio::groupTrack() { if (const int id = App::get().selectedTrack(); id != MASTER_ID) halfstar::groupTrack(id); }
 void Studio::renameTrack() { halfstar::renameTrack(App::get().selectedTrack()); }
 QStringList Studio::history() const { return App::get().history(); }

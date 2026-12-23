@@ -24,6 +24,7 @@ Rectangle {
         color: Theme.text
         selectByMouse: true
         activeFocusOnTab: true
+        Connections { target: Studio; function onDialogRequested(name) { if (name === "tempo") { input.forceActiveFocus(); input.selectAll() } } }
         Accessible.name: "Tempo"
         validator: DoubleValidator { bottom: 40; top: 300; decimals: 2 }
         onEditingFinished: { Studio.setBpm(parseFloat(text)); Studio.commitBpm(); focus = false }

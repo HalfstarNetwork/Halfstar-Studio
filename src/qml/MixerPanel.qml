@@ -138,7 +138,7 @@ Rectangle {
                                     font.pointSize: Theme.fontSize - 1
                                 }
                             }
-                            MouseArea { anchors.fill: parent; Component.onCompleted: Pointers.use(this, "pointer"); onClicked: tracks.showAddMenu() }
+                            MouseArea { anchors.fill: parent; Component.onCompleted: Pointers.use(this, "pointer"); onClicked: Studio.addTrack() }
                             StudioDropArea {
                                 id: addDrop
                                 anchors.fill: parent

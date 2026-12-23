@@ -150,7 +150,6 @@ public:
     Q_INVOKABLE void setSolo(int trackId, bool on);
     Q_INVOKABLE void move(int trackId, int beforeId);   // visual order (0 = at the end)
     Q_INVOKABLE void showMenu(int trackId);          // context menu at the cursor
-    Q_INVOKABLE void showAddMenu();                  // "add track" menu at the cursor
     Q_INVOKABLE void dropOn(int trackId, const QStringList& items);   // Browser drop (0 = new track)
     Q_INVOKABLE void openInstrument(int trackId);
     Q_INVOKABLE void fold(int trackId, bool folded);

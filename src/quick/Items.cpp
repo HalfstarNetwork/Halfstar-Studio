@@ -676,11 +676,6 @@ void TrackListModel::dropOn(int trackId, const QStringList& items) {
     }
 }
 
-void TrackListModel::showAddMenu() {
-    QMenu m;
-    fillAddTrackMenu(&m);
-    m.exec(QCursor::pos());
-}
 void TrackListModel::openInstrument(int id) { App::get().openInstrument(id); }
 
 } // namespace halfstar

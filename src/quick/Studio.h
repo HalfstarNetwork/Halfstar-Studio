@@ -179,6 +179,7 @@ public:
     bool countingIn() const;
 
     // --- Edit ---
+    Q_INVOKABLE void addTrack();      // the menu of the kinds of tracks, at the mouse
     Q_INVOKABLE void groupTrack();    // a new group around the selected one
     Q_INVOKABLE void renameTrack();   // the selected one (F2)
     Q_INVOKABLE void undo();

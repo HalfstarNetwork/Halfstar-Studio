@@ -1662,6 +1662,22 @@ int runEditorSelfTest() {
         { SequencerView view(window.contentItem()); slowest = std::max(slowest, time(view, "Sequencer, 100 tracks")); }
         check(slowest < 60, "the editors stay quick with a big song");
     }
+    // The command palette
+    {
+        QQmlEngine engine;
+        QQmlComponent made(&engine, QUrl(QStringLiteral("qrc:/qml/PaletteSearch.qml")));
+        const std::unique_ptr<QObject> search(made.create());
+        check(search != nullptr, "the search of the palette is there");
+        const auto score = [&](const char* title, const char* words, const char* typed) {
+            QVariant result;
+            if (search) QMetaObject::invokeMethod(search.get(), "score", Q_RETURN_ARG(QVariant, result), Q_ARG(QVariant, QString::fromUtf8(title)), Q_ARG(QVariant, QString::fromUtf8(words)), Q_ARG(QVariant, QString::fromUtf8(typed)));
+            return result.toDouble();
+        };
+        check(score("Try another mix (keeps this one)", "Mixer", "tempo") < 0 && score("Save as a template…", "Project", "tempo") < 0 && score("New project from template: Pop", "", "tempo") < 0, "letters here and there are no answer");
+        check(score("Export (WAV / FLAC / MP3 / stems)…", "render bounce Project", "bounce") > 0 && score("Export (WAV / FLAC / MP3 / stems)…", "", "mp3 exp") > 0, "a command is found by another name, and by words in any order");
+        check(score("Mixer", "", "mix") > score("Try another mix", "", "mix") && score("Check the mix…", "", "mix") > score("Remix", "", "mix"), "the beginning of a title comes first");
+        check(score("Piano roll", "", "pr") > 0 && score("Piano roll", "", "rp") < 0 && score("Réverbe", "", "reverbe") > 0, "initials, and accents or not");
+    }
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     a.engine().shutdown();
     return failures;
