@@ -90,6 +90,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] The random songs also use takes, parts of a sound, tunings, layers, mixes and the outputs of plugins
 - [x] And the tools that write music: key change, transitions, feel, variations, chops
 - [x] Undone and done again over sixty steps, alone or in a session: the same song
+- [x] Three people who edit at random at the same time, with everything that refers to something else: routes, layers, outputs, mixes
 
 ## Later
 
