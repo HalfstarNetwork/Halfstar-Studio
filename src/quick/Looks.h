@@ -70,6 +70,7 @@ public:
 
     static QString stylesDir();
     Q_INVOKABLE void setStyle(const QString& name);
+    void apply(const QString& name);        // without keeping it as the choice of the user
     Q_INVOKABLE QString importStyle();        // file dialog; returns an error message or ""
     Q_INVOKABLE QString createStyle();        // writes an example file and opens it; error or ""
     Q_INVOKABLE void openFolder();
@@ -80,7 +81,6 @@ signals:
     void listChanged();
 
 private:
-    void apply(const QString& name);        // without keeping it as the choice of the user
     bool loadFile(const QString& file, StyleSpec& out, QString* err) const;
     QQmlEngine* m_engine;
     QVariantList m_styles;

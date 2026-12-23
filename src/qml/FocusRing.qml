@@ -6,7 +6,7 @@ Rectangle {
     anchors.fill: parent
     anchors.margins: -1
     visible: parent && parent.visualFocus === true
-    radius: 8
+    radius: Looks.glass ? height / 2 : 8
     color: "transparent"
     border.width: 2
     border.color: Theme.accent
