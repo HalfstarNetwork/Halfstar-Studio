@@ -15,7 +15,7 @@ Ids duplicate(Project& p, const Ids& ids, int by, bool linked);
 void remove(Project& p, const Ids& ids);
 // Removes them, and brings what follows on their tracks to where they began
 void removeAndClose(Project& p, const Ids& ids);
-// Moves clips in time and across tracks of the same kind (rows: tracks down). All or nothing.
+// Moves clips in time and across tracks of the same kind (rows: tracks down), all or nothing, and puts them on top
 void move(Project& p, const std::vector<Clip>& from, int ticks, int rows);
 // Makes a clip play faster or slower so that it lasts length ticks: a sound keeps its pitch, notes and
 // automation come closer or go apart. from: the clip as it was, with its notes. One that is linked to

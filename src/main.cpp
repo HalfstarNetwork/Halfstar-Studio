@@ -535,6 +535,7 @@ int main(int argc, char* argv[]) {
             const int c1 = p.addNoteClip(keys, 0, TICKS_PER_BAR).id, c2 = p.addNoteClip(other, TICKS_PER_BAR, TICKS_PER_BAR).id;
             clips::move(p, { *p.clip(c1) }, TICKS_PER_BAR, 1);
             check(p.clip(c1)->track == other && p.clip(c1)->start == TICKS_PER_BAR, "a clip moves to another track");
+            check(p.clips.back().id == c1, "a moved clip goes over those it lands on");
             clips::move(p, { *p.clip(c1), *p.clip(c2) }, -9 * TICKS_PER_BAR, 1);
             check(p.clip(c1)->track == other && p.clip(c1)->start == 0 && p.clip(c2)->start == 0, "clips stop at the start and stay on tracks of their kind");
             {

@@ -122,6 +122,10 @@ void move(Project& p, const std::vector<Clip>& from, int ticks, int rows) {
             if (across) c->track = target(o);
             else if (p.track(o.track)) c->track = o.track;
         }
+    // On top of those they land on: the last clip is the one drawn over the others, and the automation heard
+    std::stable_partition(p.clips.begin(), p.clips.end(), [&](const Clip& c) {
+        return std::none_of(from.begin(), from.end(), [&](const Clip& o) { return o.id == c.id; });
+    });
 }
 
 Clipboard copy(const Project& p, const Ids& ids) {
