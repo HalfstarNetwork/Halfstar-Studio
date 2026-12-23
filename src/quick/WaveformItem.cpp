@@ -230,7 +230,7 @@ void WaveformItem::play(int key, bool on) {
 }
 
 void WaveformItem::mousePressEvent(QMouseEvent* e) {
-    Hints::instance()->leave(this);
+    Hints::instance()->putAway();
     const State s = state();
     if (!s.valid || s.path.isEmpty()) return;
     if (e->button() == Qt::RightButton) { sliceMenu(e->position(), s); return; }

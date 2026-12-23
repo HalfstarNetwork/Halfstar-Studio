@@ -55,7 +55,7 @@ void SoundMapItem::moveTo(double x) {
     }
     refresh();
 }
-void SoundMapItem::mousePressEvent(QMouseEvent* e) { Hints::instance()->leave(this); moveTo(e->position().x()); }
+void SoundMapItem::mousePressEvent(QMouseEvent* e) { Hints::instance()->putAway(); moveTo(e->position().x()); }
 void SoundMapItem::mouseMoveEvent(QMouseEvent* e) { moveTo(e->position().x()); }
 void SoundMapItem::mouseReleaseEvent(QMouseEvent*) { App::get().commit(QStringLiteral("Adjust Position")); }
 void SoundMapItem::hoverEnterEvent(QHoverEvent*) { Hints::instance()->enter(this, QStringLiteral("Place in the sound\nWhere the grains are taken from, and how far around. Click or drag to move it")); }

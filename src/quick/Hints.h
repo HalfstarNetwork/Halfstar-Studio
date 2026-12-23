@@ -28,7 +28,7 @@ public:
 
     Q_INVOKABLE void enter(QQuickItem* item, const QString& text);
     Q_INVOKABLE void leave(QQuickItem* item);
-    // A menu opens over it: put away until the mouse goes to something else
+    // A menu opens over it, or it is being used: put away until the mouse goes to something else
     Q_INVOKABLE void putAway() { hide(); }
     // For painted items: the part under the mouse (item coordinates). Empty text: nothing there.
     void hover(QQuickItem* item, const QString& text, const QRectF& part);

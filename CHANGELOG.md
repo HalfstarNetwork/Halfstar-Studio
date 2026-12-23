@@ -218,7 +218,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Voice shows the notes that were sung as soon as its tab is opened (it could stay two octaves above them), and the sheet of the words takes the width of the window
 - A quick mouse leaves no step and no note out when it draws velocities, rolls, pans… under the Sequencer and the Piano roll
-- What a button does is no longer written over the menu that it has just opened
+- What a button does is no longer written over the menu that it has just opened, nor what a graph is over the curve that is being drawn. The first and the last point of an equalizer are seen whole
 - The first page shows the title of your projects again (it was behind the search field)
 - *Row tools* of the Sequencer fits in a small window: *Velocity* and *Timing* have their own menus
 - A clip moved onto others is drawn over them (it could disappear underneath), and an automation clip placed over another is the one that is heard

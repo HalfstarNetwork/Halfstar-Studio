@@ -48,7 +48,7 @@ void WaveShapeItem::set(float value) {
 }
 
 void WaveShapeItem::mousePressEvent(QMouseEvent* e) {
-    Hints::instance()->leave(this);
+    Hints::instance()->putAway();
     m_drag = m_position >= 0 && !m_values.empty();
     m_moved = false;
     m_lastY = e->position().y();

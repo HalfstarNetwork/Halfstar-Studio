@@ -109,7 +109,7 @@ QMouseEvent CanvasItem::translated(QMouseEvent* e) const {
 
 void CanvasItem::mousePressEvent(QMouseEvent* e) {
     forceActiveFocus(Qt::MouseFocusReason);
-    Hints::instance()->leave(this);
+    Hints::instance()->putAway();
     m_held = { true, e->position(), e->globalPosition(), e->buttons(), e->modifiers() };
     QMouseEvent t = translated(e);
     canvasPress(&t);

@@ -178,7 +178,7 @@ void LfoItem::write(bool commit, const QString& label) {
 }
 
 void LfoItem::mousePressEvent(QMouseEvent* e) {
-    Hints::instance()->leave(this);
+    Hints::instance()->putAway();
     if (!drawn()) { if (e->button() == Qt::RightButton) showShapes(); return; }
     const Hit hit = hitAt(e->position());
     if (e->button() == Qt::RightButton) {

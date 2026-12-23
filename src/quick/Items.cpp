@@ -286,7 +286,7 @@ void KnobItem::menu(const QPoint& at) {
 }
 
 void KnobItem::mousePressEvent(QMouseEvent* e) {
-    Hints::instance()->leave(this);
+    Hints::instance()->putAway();
     if (e->button() == Qt::RightButton) { menu(QCursor::pos()); return; }
     m_dragging = true;
     m_last = e->globalPosition();
@@ -511,7 +511,7 @@ void FaderItem::hoverEnterEvent(QHoverEvent*) {
 void FaderItem::hoverLeaveEvent(QHoverEvent*) { Hints::instance()->leave(this); }
 
 void FaderItem::mousePressEvent(QMouseEvent* e) {
-    Hints::instance()->leave(this);
+    Hints::instance()->putAway();
     if (e->button() == Qt::RightButton) {
         QMenu m;
         addParamActions(m, QStringLiteral("tr/%1/vol").arg(m_track));

@@ -336,7 +336,7 @@ void EffectGraphItem::drag(const QPointF& mouse, Qt::KeyboardModifiers mods) {
 }
 
 void EffectGraphItem::mousePressEvent(QMouseEvent* e) {
-    Hints::instance()->leave(this);
+    Hints::instance()->putAway();
     refresh();
     const int at = pointAt(e->position());
     if (e->button() == Qt::RightButton) {
@@ -632,10 +632,11 @@ void EffectGraphItem::paintEq(QPainter& p) {
 
 void EffectGraphItem::paintPoint(QPainter& p, int band, const QColor& color) {
     const auto& t = Theme::c();
-    const QPointF at = pointOf(band);
+    QPointF at = pointOf(band);
     if (at.isNull()) return;
     const bool strong = band == m_band || band == m_hover;
     const double size = strong ? 8 : 6.5;
+    at.setX(std::clamp(at.x(), size + 1, std::max(size + 1, width() - size - 1)));     // whole at the ends of the scale too
     const bool idle = m_graph->kind == EffectGraph::Kind::Eq && m_graph->shapeOf(m_graph->bands[size_t(band)], *m_infos, m_values) == EqBand::Off;
     p.setPen(QPen(idle ? t.textDim : color, 1.6));
     p.setBrush(band == m_band && !idle ? color : t.panel);
