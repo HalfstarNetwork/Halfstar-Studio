@@ -209,6 +209,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- What was recorded again on a track, without the loop, was heard together with what was already there. It is a new take now: the last one is heard, and the others stay in the list of takes
 - Capture always moved the notes to sixteenths: it follows the timing chosen for recording
 - A compressor or a pump driven by another track ducked late, by the time that the plugins of this track need, or by a block of the sound card when it was further down or a bus: it is now exact, to the sample
 - Notes played on a MIDI keyboard were only recorded when a box was ticked in the settings, always on sixteenths, late by the delay of the sound card, and lost when the song was stopped before the key went up. Each pass over a loop is now one step for Undo

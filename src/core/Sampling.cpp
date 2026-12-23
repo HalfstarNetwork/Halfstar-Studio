@@ -49,6 +49,11 @@ void setClipTempo(Clip& c, double bpm) {
         c.length = std::max(1, scaled(c.length));
         c.offset = scaled(c.offset);
         c.takeLength = scaled(c.takeLength);
+        for (SungTake& t : c.sung) {
+            t.shift = scaled(t.shift);
+            t.sourceBpm *= k;
+            for (WarpPoint& p : t.warp) p.tick = scaled(p.tick);
+        }
         c.fadeIn = scaled(c.fadeIn);
         c.fadeOut = scaled(c.fadeOut);
         for (WarpPoint& p : c.warp) p.tick = scaled(p.tick);
@@ -74,6 +79,7 @@ void reverseClip(Clip& c, const QString& path, double seconds, double projectBpm
     c.voice.clear();
     c.takes = 1;            // backwards, only the take that was chosen is left
     c.take = c.takeLength = 0;
+    c.sung.clear();
     std::swap(c.fadeIn, c.fadeOut);
 }
 

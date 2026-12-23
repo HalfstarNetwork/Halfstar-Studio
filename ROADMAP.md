@@ -461,6 +461,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The takes of a recording one above the other: drag across the best of each one
 - [x] A take on a track of its own, to double a voice
+- [x] What is sung again at the same place is a take too, with or without the loop
 
 ## Chapter 24 — Around a big song
 

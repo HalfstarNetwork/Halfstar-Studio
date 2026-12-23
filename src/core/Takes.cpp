@@ -23,25 +23,107 @@ static Clip whole(Project& p, int track, const Recording& r) {
     return c;
 }
 
+// Where the passage begins in the file of a take
+static int shiftOf(const Clip& c, int take) { return c.sung.empty() ? take * c.takeLength : c.sung[size_t(take)].shift; }
+static bool hasTakes(const Clip& c) { return c.type == ClipType::Audio && c.takes > 1 && (c.takeLength > 0 || !c.sung.empty()); }
+// Where the first take begins in the song: the same for all the clips of a passage
+static int origin(const Clip& c) { return c.start - c.offset + shiftOf(c, c.take); }
+static bool sameTakes(const Clip& a, const Clip& b) {
+    if (a.takes != b.takes || a.sung.size() != b.sung.size() || origin(a) != origin(b)) return false;
+    if (a.sung.empty()) return a.audioPath == b.audioPath && a.takeLength == b.takeLength;
+    return std::equal(a.sung.begin(), a.sung.end(), b.sung.begin(), [](const SungTake& x, const SungTake& y) { return x.path == y.path && x.shift == y.shift; });
+}
+
+// Each take, as a file and a place in it
+static std::vector<SungTake> apiece(const Clip& c) {
+    std::vector<SungTake> all = c.sung;
+    if (all.empty()) for (int i = 0; i < std::max(1, c.takes); ++i) all.push_back({ c.audioPath, i * c.takeLength, c.tempoSync, c.sourceBpm, c.voice, c.warp });
+    all[size_t(c.take)].voice = c.voice;
+    all[size_t(c.take)].warp = c.warp;
+    return all;
+}
+
+// Puts a recording where it was made. What was there gives its place, and both have the takes of the
+// two of them. melts: the joints. sound: how long the file is, in ticks
+static int lay(Project& p, Clip c, bool melts, int sound) {
+    constexpr size_t MOST = 64;
+    const int track = c.track, from = c.start, to = c.start + c.length;
+    const auto heard = [&](const Clip& o) { return o.track == track && o.type == ClipType::Audio && !o.muted; };
+    clips::Ids around;
+    std::map<int, int> lengths { { c.id, sound } };     // at least: what each of them can give to its joints
+    for (const Clip& o : p.clips) {
+        if (!heard(o) || o.start >= to || o.start + o.length <= from) continue;
+        around.insert(o.id);
+        if (hasTakes(o)) for (const Clip& other : p.clips) if (heard(other) && hasTakes(other) && sameTakes(o, other)) around.insert(other.id);
+    }
+    if (!around.empty()) {
+        std::vector<SungTake> all;
+        std::vector<bool> used;
+        std::map<int, size_t> now;      // the take that each clip plays
+        for (const int id : around) {
+            const Clip& o = *p.clip(id);
+            const int by = origin(c) - origin(o);
+            const auto own = apiece(o);
+            for (size_t i = 0; i < own.size(); ++i) {
+                SungTake t = own[i];
+                t.shift += by;
+                size_t at = 0;
+                while (at < all.size() && !(all[at].path == t.path && all[at].shift == t.shift)) ++at;
+                if (at == all.size()) { all.push_back(std::move(t)); used.push_back(false); }
+                if (int(i) == o.take) { now[id] = at; used[at] = true; }
+            }
+        }
+        const auto fresh = apiece(c);
+        // There is an end to it: the oldest ones that are not heard go
+        for (size_t i = 0; i < all.size() && all.size() + fresh.size() > MOST;) {
+            if (used[i]) { ++i; continue; }
+            all.erase(all.begin() + long(i));
+            used.erase(used.begin() + long(i));
+            for (auto& [id, at] : now) if (at > i) --at;
+        }
+        c.take += int(all.size());
+        all.insert(all.end(), fresh.begin(), fresh.end());
+        c.sung = all;
+        c.takes = int(all.size());
+        c.takeLength = 0;
+        for (const auto& [id, at] : now) {
+            Clip& o = *p.clip(id);
+            o.sung = all;
+            o.takes = int(all.size());
+            o.take = int(at);
+            o.takeLength = 0;
+        }
+        clips::Ids gone;
+        for (int id : clips::Ids(around)) {
+            if (const Clip* o = p.clip(id); o->start >= to || o->start + o->length <= from) continue;
+            const int most = p.clip(id)->offset + p.clip(id)->length;
+            lengths[id] = most;
+            if (p.clip(id)->start < from) id = clips::split(p, id, from);
+            if (const Clip* o = p.clip(id); o && o->start + o->length > to) {
+                const int after = clips::split(p, id, to);
+                around.insert(after);
+                lengths[after] = most;
+            }
+            if (id) gone.insert(id);
+        }
+        if (!gone.empty()) clips::remove(p, gone);
+    }
+    const int id = c.id;
+    p.clips.push_back(std::move(c));
+    around.insert(id);
+    ++p.structureVersion;
+    if (melts && around.size() > 1) cuts::crossfade(p, around, lengths);
+    return id;
+}
+
 int punch(Project& p, int track, const Recording& r) {
     const int from = std::max(r.loopStart, r.start), to = std::min(r.loopEnd, r.start + int(r.length));
     if (to - from < TICKS_PER_STEP / 2) return 0;
-    std::vector<int> there;
-    for (const Clip& c : p.clips) if (c.track == track && c.type == ClipType::Audio && c.start < to && c.start + c.length > from) there.push_back(c.id);
-    clips::Ids gone;
-    for (int id : there) {
-        if (const Clip* c = p.clip(id); c->start < from) id = clips::split(p, id, from);
-        if (const Clip* c = p.clip(id); c && c->start + c->length > to) clips::split(p, id, to);
-        if (id) gone.insert(id);
-    }
-    if (!gone.empty()) clips::remove(p, gone);
     Clip c = whole(p, track, r);
     c.offset = from - r.start;
     c.start = from;
     c.length = to - from;
-    p.clips.push_back(c);
-    ++p.structureVersion;
-    return c.id;
+    return lay(p, std::move(c), false, int(r.length));
 }
 
 int place(Project& p, int track, const Recording& r) {
@@ -62,21 +144,29 @@ int place(Project& p, int track, const Recording& r) {
         const bool entire = all >= (c.takes - 0.25) * section;
         choose(c, entire || c.takes == 1 ? c.takes - 1 : c.takes - 2);
     }
-    p.clips.push_back(c);
-    ++p.structureVersion;
-    return c.id;
+    return lay(p, std::move(c), true, int(r.length));
 }
 
 void choose(Clip& c, int take) {
     take = std::clamp(take, 0, std::max(0, c.takes - 1));
-    const int by = (take - c.take) * c.takeLength;  // the same place in another pass
+    if (take == c.take) return;
+    const int by = shiftOf(c, take) - shiftOf(c, c.take);  // the same place in another pass
+    if (!c.sung.empty()) {
+        // What was corrected in a file stays with it
+        SungTake& before = c.sung[size_t(c.take)];
+        before.voice = std::move(c.voice);
+        before.warp = std::move(c.warp);
+        const SungTake& now = c.sung[size_t(take)];
+        c.audioPath = now.path;
+        c.tempoSync = now.tempoSync;
+        c.sourceBpm = now.sourceBpm;
+        c.voice = now.voice;
+        c.warp = now.warp;
+    }
     c.offset += by;
     if (c.type == ClipType::Audio) for (AutoPoint& p : c.points) p.tick += by;
     c.take = take;
 }
-
-// Where the first pass begins in the song: the same for all the clips of a passage
-static int origin(const Clip& c) { return c.start - c.offset + c.take * c.takeLength; }
 
 const Part* Passage::at(int tick) const {
     for (const Part& part : parts) if (tick >= part.from && tick < part.to) return &part;
@@ -86,9 +176,9 @@ const Part* Passage::at(int tick) const {
 Passage passage(Project& p, int clip) {
     Passage out;
     const Clip* one = p.clip(clip);
-    if (!one || one->type != ClipType::Audio || one->takes < 2 || one->takeLength <= 0) return out;
+    if (!one || !hasTakes(*one)) return out;
     for (const Clip& c : p.clips)
-        if (c.track == one->track && c.type == ClipType::Audio && c.takes == one->takes && c.takeLength == one->takeLength && c.audioPath == one->audioPath && origin(c) == origin(*one))
+        if (c.track == one->track && hasTakes(c) && sameTakes(c, *one))
             out.parts.push_back({ c.start, c.start + c.length, c.take, c.id });
     std::stable_sort(out.parts.begin(), out.parts.end(), [](const Part& a, const Part& b) { return a.from < b.from; });
     // Clips that melt into one another: the joint is in the middle
@@ -104,7 +194,7 @@ Passage passage(Project& p, int clip) {
     return out;
 }
 
-int use(Project& p, int clip, int from, int to, int take, int soundLength) {
+int use(Project& p, int clip, int from, int to, int take, const std::function<int(const Clip&)>& soundLength) {
     const Passage was = passage(p, clip);
     if (was.parts.empty()) return 0;
     from = std::max(from, was.from);
@@ -164,7 +254,7 @@ int use(Project& p, int clip, int from, int to, int take, int soundLength) {
         if (followed || part.to != source.start + source.length) c.fadeOut = 0;
         if (part.from <= from && part.to >= to) played = c.id;
         ids.insert(c.id);
-        lengths[c.id] = soundLength;
+        lengths[c.id] = soundLength(c);
         p.clips.push_back(std::move(c));
     }
     ++p.structureVersion;
