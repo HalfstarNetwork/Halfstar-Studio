@@ -6,6 +6,7 @@
 #include <QAccessible>
 #include <QPainter>
 #include <QQuickItem>
+#include <vector>
 
 namespace halfstar {
 
@@ -34,6 +35,7 @@ private:
 namespace crisp {
 QRectF snapped(const QPainter& p, const QRectF& r);              // same rectangle, edges on pixels
 void fill(QPainter& p, const QRectF& r, const QColor& c);
+void fill(QPainter& p, const std::vector<QRectF>& all, const QColor& c);      // many of one colour, at once
 // Horizontal or vertical line with the colour and width of the pen (others are drawn as usual)
 void line(QPainter& p, const QPointF& a, const QPointF& b);
 void vline(QPainter& p, double x, double y0, double y1, const QColor& c, double width = 1);

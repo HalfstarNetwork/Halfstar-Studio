@@ -99,6 +99,35 @@ static void plain(QPainter& p, const QRectF& r, const QColor& c) {
 
 void fill(QPainter& p, const QRectF& r, const QColor& c) { plain(p, snapped(p, r), c); }
 
+void fill(QPainter& p, const std::vector<QRectF>& all, const QColor& c) {
+    if (all.empty()) return;
+    const QTransform t = p.combinedTransform();
+    const double sx = t.m11(), sy = t.m22();
+    if (sx <= 0 || sy <= 0) { for (const QRectF& r : all) fill(p, r, c); return; }
+    // In pixels of the screen: nothing is left to compute for each of them
+    static thread_local std::vector<QRect> pixels;
+    pixels.clear();
+    pixels.reserve(all.size());
+    for (const QRectF& r : all) {
+        const int left = int(std::lround(r.left() * sx + t.dx())), top = int(std::lround(r.top() * sy + t.dy()));
+        const int right = int(std::lround(r.right() * sx + t.dx())), bottom = int(std::lround(r.bottom() * sy + t.dy()));
+        if (right > left && bottom > top) pixels.emplace_back(left, top, right - left, bottom - top);
+    }
+    const bool aa = p.testRenderHint(QPainter::Antialiasing);
+    const QTransform before = p.worldTransform();
+    const QPen pen = p.pen();
+    const QBrush brush = p.brush();
+    p.setRenderHint(QPainter::Antialiasing, false);
+    p.setWorldTransform(before * t.inverted());         // to pixels, whatever is around
+    p.setPen(Qt::NoPen);
+    p.setBrush(c);
+    p.drawRects(pixels.data(), int(pixels.size()));
+    p.setWorldTransform(before);
+    p.setPen(pen);
+    p.setBrush(brush);
+    p.setRenderHint(QPainter::Antialiasing, aa);
+}
+
 void vline(QPainter& p, double x, double y0, double y1, const QColor& c, double width) {
     const QTransform t = p.combinedTransform();
     const double px = std::max(1.0, std::round(width * t.m11())) / t.m11();

@@ -8,6 +8,8 @@
 #include "ui/TrackActions.h"
 #include "ui/widgets/Meter.h"
 
+#include <QHash>
+#include <QImage>
 #include <QFileInfo>
 #include <QMenu>
 #include <QPainter>
@@ -335,6 +337,24 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
         const int n = steps();
 
         const int playStep = this->playStep();
+        // Steps are many and alike: each colour is drawn once, then stamped
+        const qreal ratio = pa.combinedTransform().m11();
+        const QSizeF size(stepW() - 3, rowH() - 8);
+        QHash<QRgb, QImage> stamps;
+        const auto stamp = [&](const QPointF& at, const QColor& c) {
+            QImage& image = stamps[c.rgba()];
+            if (image.isNull()) {
+                image = QImage((size * ratio).toSize().expandedTo({ 1, 1 }), QImage::Format_ARGB32_Premultiplied);
+                image.setDevicePixelRatio(ratio);
+                image.fill(Qt::transparent);
+                QPainter p(&image);
+                p.setRenderHint(QPainter::Antialiasing);
+                p.setPen(Qt::NoPen);
+                p.setBrush(c);
+                p.drawRoundedRect(QRectF(QPointF(), size), 2.5, 2.5);
+            }
+            pa.drawImage(crisp::snapped(pa, QRectF(at, size)).topLeft(), image);
+        };
         for (size_t row = 0; row < m_rows.size(); ++row) {
             pr.letSoundPass();
             const Line& line = m_rows[row];
@@ -369,21 +389,18 @@ void SequencerView::paintCanvas(QPainter& pa, const QRect& vis) {
                     for (auto& note : p->notes) if (onStep(note, local, *p) && plays(line, note)) { on = &note; break; }
                 }
                 pa.setPen(Qt::NoPen);
-                if (on) {
-                    QColor cc = col;
-                    cc.setAlphaF(on->mute ? 0.2 : 0.5 + 0.5 * on->velocity);
-                    pa.setBrush(cc);
-                } else {
-                    QColor off = (s / beatSteps()) % 2 == 0 ? t.stepOffAlt : t.stepOff;
-                    if (!c) off.setAlphaF(0.55); // no clip there yet
-                    pa.setBrush(off);
+                QColor cc = col;
+                if (on) cc.setAlphaF(on->mute ? 0.2 : 0.5 + 0.5 * on->velocity);
+                else {
+                    cc = (s / beatSteps()) % 2 == 0 ? t.stepOffAlt : t.stepOff;
+                    if (!c) cc.setAlphaF(0.55); // no clip there yet
                 }
                 // A row with a length of its own: its repeats are paler, and each one begins with a mark
                 const int period = p ? std::max(TICKS_PER_STEP, p->length) : 0;
                 const bool own = p && period % pr.meter.barTicks() != 0, repeat = own && tick - std::max(c->start, pr.loopStart) >= period;
                 if (repeat) pa.setOpacity(0.55);
-                pa.drawRoundedRect(r, 2.5, 2.5);
-                pa.setOpacity(1);
+                stamp(r.topLeft(), cc);
+                if (repeat) pa.setOpacity(1);
                 if (repeat && localTick(*c, *p, tick) == 0) crisp::fill(pa, QRectF(r.left() - 2.5, r.top(), 2, r.height()), t.accent);
                 if (s == playStep) {
                     pa.setBrush(t.dark ? QColor(255, 255, 255, on ? 80 : 30) : QColor(0, 0, 0, on ? 40 : 20));
@@ -452,6 +469,7 @@ void SequencerView::paintHeaders(QPainter& p) {
         const Track* tr = a.project().track(line.track);
         if (!tr) continue;
         const QRectF r(hx, RULER_H + row * rowH(), HEADER_W, rowH());
+        if (r.bottom() < scrollY || r.top() > scrollY + height()) continue;
         const bool sel = current(line);
         const QString name = line.key < 0 ? tr->name : pads::name(*tr, pads::padOf(line.key));
         crisp::fill(p, r, sel ? t.panelAlt : t.panel);

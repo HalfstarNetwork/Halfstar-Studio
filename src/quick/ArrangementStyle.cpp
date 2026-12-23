@@ -4,6 +4,9 @@
 #include "core/Automation.h"
 #include "CrispItem.h"
 
+#include <QHash>
+#include <QImage>
+#include <QStaticText>
 #include <QPainterPath>
 #include <algorithm>
 #include <cmath>
@@ -77,10 +80,29 @@ void ClipPainter::frame(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     const double left = std::max(r.left() + 5, titleLeft);
     const double room = r.right() - left - 4;
     if (room < 12) return;
-    m_p.setFont(Theme::uiFont(7.5, QFont::DemiBold));
+    // The names of a song are few, and laying out a text takes longer than all the rest of a clip
+    struct Name { QStaticText text; double y; };
+    static thread_local QHash<std::pair<QString, int>, Name> names;
+    static thread_local QFont font;
+    if (const QFont now = Theme::uiFont(7.5, QFont::DemiBold); now != font || names.size() > 4000) { names.clear(); font = now; }
+    const int width = int(room);
+    static thread_local QHash<QString, int> widths;
+    if (names.isEmpty()) widths.clear();
+    auto full = widths.constFind(title);
+    if (full == widths.constEnd()) full = widths.insert(title, QFontMetrics(font).horizontalAdvance(title) + 1);
+    const std::pair key(title, std::min(width, *full));     // a clip with room to spare shows the same as the next one
+    auto it = names.constFind(key);
+    if (it == names.constEnd()) {
+        const QFontMetrics metrics(font);
+        Name name { QStaticText(metrics.elidedText(title, Qt::ElideRight, key.second)), (BAND_H - metrics.height()) / 2.0 };
+        name.text.setTextFormat(Qt::PlainText);
+        name.text.setPerformanceHint(QStaticText::AggressiveCaching);
+        name.text.prepare({}, font);
+        it = names.insert(key, name);
+    }
+    m_p.setFont(font);
     m_p.setPen(c.bandInk);
-    m_p.drawText(QRectF(left, r.top(), room, BAND_H), Qt::AlignVCenter | Qt::AlignLeft,
-                 m_p.fontMetrics().elidedText(title, Qt::ElideRight, int(room)));
+    m_p.drawStaticText(QPointF(left, r.top() + it->y), it->text);
 }
 
 void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern, const QRectF& visible) {
@@ -95,14 +117,45 @@ void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, 
         crisp::line(m_p, QPointF(x, r.bottom() - 5), QPointF(x, r.bottom() - 2));
     }
     if (pattern.notes.empty()) return;
+    // While the song scrolls the notes stay the same: their picture is kept
+    const double ratio = m_p.combinedTransform().m11();
+    const QRectF area = r.adjusted(1, BAND_H, -1, -1);
+    if (area.width() * ratio < 1500 && area.width() >= 1 && area.height() >= 1) {
+        size_t key = qHashMulti(0, clip.length, clip.offset, period, m_px, area.width(), area.height(), ratio, c.content.rgba());
+        for (const Note& n : pattern.notes) key = qHashMulti(key, n.start, n.length, n.key, n.mute);
+        static thread_local QHash<size_t, QImage> kept;
+        static thread_local qsizetype bytes = 0;
+        auto it = kept.constFind(key);
+        if (it == kept.constEnd()) {
+            if (bytes > (48 << 20)) { kept.clear(); bytes = 0; }
+            QImage image((area.size() * ratio).toSize().expandedTo({ 1, 1 }), QImage::Format_ARGB32_Premultiplied);
+            image.setDevicePixelRatio(ratio);
+            image.fill(Qt::transparent);
+            QPainter p(&image);
+            p.translate(-area.topLeft());
+            ClipPainter alone(p, m_style, m_px, [&](double tick) { return r.left() + (tick - clip.start) * m_px; });
+            alone.marks(r, c, clip, pattern, r);
+            p.end();
+            bytes += image.sizeInBytes();
+            it = kept.insert(key, image);
+        }
+        m_p.drawImage(crisp::snapped(m_p, area).topLeft(), *it);
+        return;
+    }
+    marks(r, c, clip, pattern, visible);
+}
+
+void ClipPainter::marks(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const Pattern& pattern, const QRectF& visible) {
+    const QRectF in = inner(r);
+    const int period = std::max(TICKS_PER_STEP, pattern.length);
     int lo = 127, hi = 0;
     for (const Note& n : pattern.notes) { lo = std::min(lo, n.key); hi = std::max(hi, n.key); }
     const bool hits = lo == hi;                       // a drum row: one line of hits
     const double rows = std::max(8, hi - lo + 1);
     const double h = hits ? std::min(12.0, in.height() * 0.5) : std::clamp(in.height() / rows, 2.0, 4.0);
     const double pad = (rows - (hi - lo + 1)) / 2;    // small ranges sit in the middle
-    m_p.save();
-    m_p.setClipRect(r.adjusted(1, BAND_H, -1, -1), Qt::IntersectClip);
+    const QRectF room = r.adjusted(1, BAND_H, -1, -1);
+    std::vector<QRectF> marks;
     // Only what is in the window: a clip may last the whole song
     const double x0 = m_xOf(clip.start);
     const double from = (visible.left() - x0) / m_px, to = (visible.right() + 1 - x0) / m_px;
@@ -113,9 +166,9 @@ void ClipPainter::notes(const QRectF& r, const ArrangementStyle::ClipColors& c, 
             if (n.mute || at < 0 || at >= clip.length || n.start >= period || at > to || at + n.length + 4 / m_px < from) continue;
             const double y = hits ? in.center().y() - h / 2 : in.top() + (hi - n.key + pad) / rows * (in.height() - h);
             const double w = hits ? std::clamp(n.length * m_px - 1, 2.0, 4.0) : std::max(2.0, n.length * m_px - 1);
-            crisp::fill(m_p, QRectF(x0 + at * m_px, y, w, h), c.content);
+            if (const QRectF mark = QRectF(x0 + at * m_px, y, w, h) & room; !mark.isEmpty()) marks.push_back(mark);
         }
-    m_p.restore();
+    crisp::fill(m_p, marks, c.content);
 }
 
 void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, const std::vector<float>& peaks, double sourceTicks, const QRectF& visible) {
@@ -123,7 +176,8 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
     if (peaks.empty() || sourceTicks <= 0) return;
     const double mid = in.center().y(), h = in.height() / 2;
     const double x0 = m_xOf(clip.start);
-    m_p.setPen(c.content);
+    static thread_local std::vector<QRectF> marks;
+    marks.clear();
     // Where in the sound a tick of the clip is, 0..1
     const bool warped = clip.tempoSync && !clip.warp.empty();
     const double seconds = warped ? warp::secondsAt(clip, sourceTicks) : 1;
@@ -138,8 +192,9 @@ void ClipPainter::audio(const QRectF& r, const ArrangementStyle::ClipColors& c, 
         float v = 0;
         for (size_t i = a; i < b && i < peaks.size(); ++i) v = std::max(v, peaks[i]);
         const double y = std::min(h, v * h * clip.gain * (clip.points.empty() ? 1.f : cuts::lineGain(automation::valueAt(clip.points, tick))));
-        crisp::line(m_p, QPointF(x, mid - y), QPointF(x, mid + y));
+        marks.emplace_back(x, mid - y, 1, 2 * y);
     }
+    crisp::fill(m_p, marks, c.content);
 }
 
 void ClipPainter::warpPoints(const QRectF& r, const ArrangementStyle::ClipColors& c, const Clip& clip, bool handles) {
