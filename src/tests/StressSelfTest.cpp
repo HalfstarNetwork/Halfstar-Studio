@@ -85,6 +85,16 @@ static QString soundsDifferent(const QString& dir, std::mt19937& rng) {
     auto& a = App::get();
     AudioEngine& e = a.engine();
     QString error;
+    QString stems;
+    const auto read = [](const QString& path) {
+        std::vector<float> out;
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) return out;
+        const QByteArray all = file.readAll().mid(44);
+        out.resize(size_t(all.size()) / sizeof(float));
+        std::memcpy(out.data(), all.constData(), out.size() * sizeof(float));
+        return out;
+    };
     const auto render = [&](std::vector<float>& out) {
         static unsigned drawn = 1;
         std::srand(++drawn);        // what plugins draw by themselves is never the same
@@ -94,11 +104,8 @@ static QString soundsDifferent(const QString& dir, std::mt19937& rng) {
         o.tailSeconds = 0.5;
         o.bits = 32;
         o.wavPath = QDir(dir).filePath(QStringLiteral("same.wav"));
-        QFile file(o.wavPath);
-        if (!e.exportSong(o, nullptr, &error) || !file.open(QIODevice::ReadOnly)) return;
-        const QByteArray all = file.readAll().mid(44);
-        out.resize(size_t(all.size()) / sizeof(float));
-        std::memcpy(out.data(), all.constData(), out.size() * sizeof(float));
+        o.stemsDir = stems;
+        if (e.exportSong(o, nullptr, &error)) out = read(o.wavPath);
     };
     std::vector<float> first, other;
     const auto compare = [&](const char* how) {
@@ -120,6 +127,39 @@ static QString soundsDifferent(const QString& dir, std::mt19937& rng) {
     const QString path = QDir(dir).filePath(QStringLiteral("same.halfstar"));
     if (!a.saveProject(path, &error) || !a.openProject(path, &error)) return QStringLiteral("cannot save and open: %1").arg(error);
     if (const QString what = compare("once saved and opened"); !what.isEmpty()) return what;
+
+    // The tracks and the buses that go to the master, each in its file, add up to the mix before the master
+    {
+        std::vector<int> direct;
+        {
+            auto g = a.project().lock();
+            Project& p = a.project();
+            p.master.effects.clear();
+            p.master.volume = std::sqrt(1.f / 1.4125f);     // changes nothing
+            p.master.pan = 0;
+            p.master.muted = false;
+            const QString ours = QStringLiteral("tr/0/");   // nor does what moves it
+            std::erase_if(p.clips, [&](const Clip& c) { return c.type == ClipType::Automation && c.paramId.startsWith(ours); });
+            std::erase_if(p.lfos, [&](const Lfo& l) { return l.param.startsWith(ours); });
+            for (Macro& m : p.macros) std::erase_if(m.targets, [&](const MacroTarget& t) { return t.param.startsWith(ours); });
+            for (size_t i = 0; i < p.tracks.size(); ++i) if (p.tracks[i].output == MASTER_ID) direct.push_back(int(i) + 1);
+            ++p.structureVersion;
+        }
+        a.notifyChanged(true);
+        stems = QDir(dir).filePath(QStringLiteral("stems"));
+        render(first);
+        std::vector<double> sum(first.size(), 0.0);
+        for (const int s : direct)
+            for (const QString& name : QDir(stems).entryList({ QStringLiteral("%1 - *.wav").arg(s, 2, 10, QLatin1Char('0')) })) {
+                const auto one = read(QDir(stems).filePath(name));
+                for (size_t i = 0; i < std::min(one.size(), sum.size()); ++i) sum[i] += double(one[i]);
+            }
+        stems.clear();
+        double most = 0;
+        size_t at = 0;
+        for (size_t i = 0; i < sum.size(); ++i) if (const double off = std::abs(sum[i] - double(first[i])); off > most) { most = off; at = i; }
+        if (most > 1e-3) return QStringLiteral("the separate tracks do not add up to the mix: %1 at sample %2 of %3").arg(most).arg(at / 2).arg(sum.size() / 2);
+    }
 
     std::vector<int> some;
     {

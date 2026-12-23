@@ -91,6 +91,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] And the tools that write music: key change, transitions, feel, variations, chops
 - [x] Undone and done again over sixty steps, alone or in a session: the same song
 - [x] Three people who edit at random at the same time, with everything that refers to something else: routes, layers, outputs, mixes
+- [x] Tracks exported separately add up to the mix, to the sample
 
 ## Later
 
