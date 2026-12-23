@@ -134,7 +134,7 @@ private:
     int m_selectedPad = 0;
     int m_selectedClip = 0;
     std::set<int> m_selectedClips;
-    void fixSelection();
+    void fixSelection(const Clip* was = nullptr);     // was: the selected clip, before what may have replaced it
     void thawChanged();             // frozen tracks that were edited
     Snapshots m_snapshots;
     void step(const Snapshot& from, const Snapshot& to);

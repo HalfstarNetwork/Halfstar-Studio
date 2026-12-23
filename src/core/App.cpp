@@ -18,6 +18,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <algorithm>
+#include <optional>
 
 namespace halfstar {
 
@@ -135,7 +136,7 @@ void App::selectClips(const std::set<int>& ids, int current) {
     emit clipSelected(current);
 }
 
-void App::fixSelection() {
+void App::fixSelection(const Clip* was) {
     auto g = m_project.lock();
     if (!m_project.track(m_selectedTrack))
         m_selectedTrack = m_project.tracks.empty() ? MASTER_ID : m_project.tracks.front().id;
@@ -143,6 +144,16 @@ void App::fixSelection() {
     if (m_selectedTracks.size() < 2 || !m_selectedTracks.count(m_selectedTrack)) m_selectedTracks.clear();
     std::erase_if(m_selectedClips, [this](int id) { return !m_project.clip(id); });
     if (m_selectedClip && !m_project.clip(m_selectedClip)) m_selectedClip = m_selectedClips.empty() ? 0 : *m_selectedClips.begin();
+    // A part of a clip that is whole again, or the other way round: what is there now
+    if (!m_selectedClip && was)
+        for (const Clip& c : m_project.clips) {
+            const int middle = was->start + was->length / 2;
+            if (c.track != was->track || c.type != was->type || c.audioPath != was->audioPath || c.patternId != was->patternId || c.paramId != was->paramId) continue;
+            if (middle < c.start || middle >= c.start + c.length) continue;
+            m_selectedClip = c.id;
+            m_selectedClips = { c.id };
+            break;
+        }
 }
 
 int App::clipForSection(int trackId, bool create) {
@@ -262,7 +273,13 @@ void App::step(const Snapshot& from, const Snapshot& to) {
     // The plugins follow when the song goes from one of its mixes to another
     std::vector<Mix> kept;
     int mix = 0;
-    { auto g = m_project.lock(); kept = m_project.mixes; mix = m_project.mix; }
+    std::optional<Clip> selected;
+    {
+        auto g = m_project.lock();
+        kept = m_project.mixes;
+        mix = m_project.mix;
+        if (const Clip* c = m_project.clip(m_selectedClip)) selected = *c;
+    }
     // Read apart, then put in place at once: the sound does not wait for it
     if (m_shared) {
         // Others worked in the meantime: only our own changes are taken back
@@ -278,7 +295,7 @@ void App::step(const Snapshot& from, const Snapshot& to) {
     if (m_project.mix != mix)
         for (const Mix& m : kept) if (m.id == m_project.mix) m_engine->restoreEffectStates(mixes::pluginStates(m));
     m_base = m_snapshots.take(m_project);
-    fixSelection();
+    fixSelection(selected ? &*selected : nullptr);
     m_modified = true;
     notifyChanged(true);
     emit notesChanged(0);

@@ -1185,6 +1185,12 @@ int runEditorSelfTest() {
         { auto g = p.lock(); clip = p.clips.front().id; }
         a.selectClip(clip);
         check(heard() == QStringLiteral("4:0-400 2:400-800 4:800-1536"), "each change is undone on its own");
+        { auto g = p.lock(); clip = p.clips.back().id; }
+        a.selectClip(clip);
+        a.undo();
+        const QString back = heard();
+        a.redo();
+        check(back == QStringLiteral("4:0-1536") && heard() == QStringLiteral("4:0-400 2:400-800 4:800-1536"), "the takes stay on the screen through undo and redo");
         view.takeApart(0);
         {
             auto g = p.lock();
