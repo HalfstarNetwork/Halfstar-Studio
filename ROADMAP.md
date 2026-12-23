@@ -87,6 +87,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Instruments that play the same whatever the sound card asks for
 - [x] Automation, LFOs and written gestures in time with the sound, when a plugin needs time
 - [x] A compressor driven by a track whose plugins need time waits for it: it ducked a little late
+- [x] The random songs also use takes, parts of a sound, tunings, layers, mixes and the outputs of plugins
 
 ## Later
 

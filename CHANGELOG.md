@@ -207,6 +207,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- An effect heard on a part of the sound (*Lows*, *Middle*, a lower *Amount*) began each export with a trace of what was played before
+- *Split*: the new tracks keep the timing of the track they come from; they were not together with it when it was set early or late
+- A frozen track whose voice was sung several times stays frozen when the project is saved elsewhere
 - What was recorded again on a track, without the loop, was heard together with what was already there. It is a new take now: the last one is heard, and the others stay in the list of takes
 - Capture always moved the notes to sixteenths: it follows the timing chosen for recording
 - A compressor or a pump driven by another track ducked late, by the time that the plugins of this track need, or by a block of the sound card when it was further down or a bus: it is now exact, to the sample
