@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Mouse pointers of our own, that say what a click will do: a pencil where a note is written, an eraser while the right button takes notes away, scissors, a hand that holds a clip, a copy, an edge that is moved or stretched, the point of a curve…
 - *Add a transition* also moves what already plays: a filter that opens, the bass that leaves and comes back on the first beat, a fade in or out, an echo on the last word, more and more reverb, a turntable that stops. On one track or on everything, written as automation that can be changed
 - Playing by hand: the letters of the keyboard an octave higher or lower (Alt+Page up, Alt+Page down), only the notes of the scale, and the touch of a MIDI keyboard, for soft or heavy hands
 - Halfstar Guitar, a new instrument: electric, steel, nylon and bass guitars whose strings really vibrate, without a single recording. Chords are strummed down and up, notes are muted with the palm, hammered, pulled off and slid, and a second guitarist can play on the other side. Seventeen presets, and chains to plug it in an amp
@@ -188,6 +189,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- The interface follows the speed of the screen, 100, 144 or 240 images a second, instead of stopping at sixty; and the playhead glides, instead of jumping from one block of sound to the next
 - Analog is the usual style, for those who have not chosen one; the others are in *Settings › Appearance*
 - Instruments and effects have new icons in every style: thin lines in the colour of their family, without a square behind, and one of its own for each plugin
 - What plugins add to the Arrangement and the Piano roll is in one *Tools* menu, with names instead of a row of icons that could leave the window
@@ -207,6 +209,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- What was recorded again on a track, without the loop, was heard together with what was already there. It is a new take now: the last one is heard, and the others stay in the list of takes
 - Capture always moved the notes to sixteenths: it follows the timing chosen for recording
 - A compressor or a pump driven by another track ducked late, by the time that the plugins of this track need, or by a block of the sound card when it was further down or a bus: it is now exact, to the sample
 - Notes played on a MIDI keyboard were only recorded when a box was ticked in the settings, always on sixteenths, late by the delay of the sound card, and lost when the song was stopped before the key went up. Each pass over a loop is now one step for Undo

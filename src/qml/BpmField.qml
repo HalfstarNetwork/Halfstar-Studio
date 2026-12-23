@@ -43,7 +43,7 @@ Rectangle {
         // drag the value; click to type
         anchors.fill: parent
         enabled: !input.activeFocus
-        cursorShape: Qt.SizeVerCursor
+        Component.onCompleted: Pointers.use(this, "size-v")
         property real startY
         property real startBpm
         property bool moved

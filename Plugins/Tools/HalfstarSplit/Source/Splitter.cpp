@@ -35,6 +35,7 @@ std::vector<int> separation::toTracks(Project& p, int track, const QString& file
             c.id = p.newId();
             c.track = made.back();
             c.audioPath = path;
+            if (!c.sung.empty()) { c.sung.clear(); c.takes = 1; c.take = c.takeLength = 0; }    // the other takes were not split
             c.color = {};
             if (!c.name.isEmpty()) c.name += QLatin1Char(' ') + part;
             p.clips.push_back(std::move(c));

@@ -1,4 +1,5 @@
 #include "TakesItem.h"
+#include "ui/Cursors.h"
 #include "ArrangementStyle.h"
 #include "Hints.h"
 #include "audio/AudioEngine.h"
@@ -12,6 +13,7 @@
 #include <QMouseEvent>
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 namespace halfstar {
 
@@ -56,7 +58,7 @@ void TakesItem::refresh() {
 
 void TakesItem::tick() {
     if (!isVisible()) return;
-    const double at = App::get().engine().positionTicks();
+    const double at = App::get().engine().shownTicks();
     const double x = m_clip && at >= m_passage.from && at <= m_passage.to ? std::round(xOf(at)) : -1;
     if (x != m_head) { m_head = x; update(); }
 }
@@ -105,13 +107,12 @@ void TakesItem::paint(QPainter* pp) {
     const auto lit = style.clip(m_color.isValid() ? m_color : t.accent, false);
     const QRectF all = row(0);
     const double px = all.width() / std::max(1.0, (m_to - m_from) * (m_passage.to - m_passage.from));
-    const SamplePtr sound = SampleCache::instance().shown(m_shown.audioPath);
-    double length = 0, bar;
+    double tempo, bar;
     int firstBar;
     {
         auto g = App::get().project().lock();
         const Project& pr = App::get().project();
-        if (sound) length = sampling::sourceTicks(m_shown, sound->seconds(), pr.tempoAt(m_shown.start));
+        tempo = pr.tempoAt(m_shown.start);
         bar = pr.meter.barTicks();
         firstBar = int(m_passage.from / bar);
     }
@@ -143,16 +144,18 @@ void TakesItem::paint(QPainter* pp) {
         p.setClipRect(r);
         crisp::fill(p, r, take == m_hover && m_drag == Drag::None ? style.laneShade : style.lane);
         for (const double x : bars) crisp::vline(p, x, r.top(), r.bottom(), style.lineBar);
+        Clip c = m_shown;
+        takes::choose(c, take);
+        const SamplePtr sound = SampleCache::instance().shown(c.audioPath);
+        const double length = sound ? sampling::sourceTicks(c, sound->seconds(), tempo) : 0;
+        c.points.clear();
+        c.offset += m_passage.from - c.start;
+        c.start = m_passage.from;
+        c.length = m_passage.to - m_passage.from;
         const auto stretch = [&](int a, int b, const QColor& body, const QColor& ink) {
             const QRectF box(QPointF(xOf(a), r.top()), QPointF(xOf(b), r.bottom()));
             if (body.isValid()) crisp::fill(p, box, body);
             if (!sound || length <= 0) return;
-            Clip c = m_shown;
-            takes::choose(c, take);
-            c.points.clear();
-            c.offset += m_passage.from - c.start;
-            c.start = m_passage.from;
-            c.length = m_passage.to - m_passage.from;
             ArrangementStyle::ClipColors colors = lit;
             colors.content = ink;
             ClipPainter(p, style, px, [this](double tick) { return xOf(tick); })
@@ -189,12 +192,15 @@ void TakesItem::use(int take, int from, int to) {
     if (!m_clip) return;
     if (to <= from) { from = m_passage.from; to = m_passage.to; }
     auto& a = App::get();
-    const SamplePtr sound = SampleCache::instance().get(m_shown.audioPath);
+    std::map<QString, double> seconds;      // read before the project is held
+    seconds[m_shown.audioPath] = 0;
+    for (const SungTake& t : m_shown.sung) seconds[t.path] = 0;
+    for (auto& [path, length] : seconds) if (const SamplePtr sound = SampleCache::instance().get(path)) length = sound->seconds();
     int played;
     {
         auto g = a.project().lock();
-        const int length = sound ? sampling::sourceTicks(m_shown, sound->seconds(), a.project().tempoAt(m_shown.start)) : 0;
-        played = takes::use(a.project(), m_clip, from, to, take, length);
+        const double tempo = a.project().tempoAt(m_shown.start);
+        played = takes::use(a.project(), m_clip, from, to, take, [&](const Clip& c) { return sampling::sourceTicks(c, seconds[c.audioPath], tempo); });
     }
     if (!played) return;
     a.selectClip(played);
@@ -284,7 +290,7 @@ void TakesItem::hoverMoveEvent(QHoverEvent* e) {
     const QPointF at = e->position();
     const int take = m_clip ? takeAt(at.y()) : -1, joint = jointAt(at);
     if (take != m_hover) { m_hover = take; update(); }
-    setCursor(joint >= 0 ? Qt::SizeHorCursor : take >= 0 ? Qt::IBeamCursor : Qt::ArrowCursor);
+    setCursor(cursors::of(joint >= 0 ? cursors::Kind::SizeH : take >= 0 ? cursors::Kind::Band : cursors::Kind::Arrow));
     if (joint >= 0) Hints::instance()->hover(this, QStringLiteral("Joint\nDrag it to where one take leaves room for the other"), QRectF(xOf(m_passage.parts[size_t(joint)].to) - 2, row(take).top(), 4, ROW_H));
     else if (take >= 0) Hints::instance()->hover(this, QStringLiteral("Take %1\nDrag across what is good in it: that is what you hear. Click: this part. Double-click: all along. Ctrl+wheel: zoom").arg(take + 1), QRectF(0, row(take).top(), LEFT_W, ROW_H));
     else Hints::instance()->leave(this);

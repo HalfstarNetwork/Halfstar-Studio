@@ -67,6 +67,7 @@ protected:
     void paintCanvas(QPainter& p, const QRect& vis) override;
     void canvasPress(QMouseEvent*) override;
     void canvasMove(QMouseEvent*) override;
+    std::optional<cursors::Kind> cursorAt(const QPointF& pos, Qt::KeyboardModifiers mods) const override;
     Qt::Orientations dragScrolls() const override;
     QString canvasHint(const QPointF& pos, QRectF* part) const override;
     void canvasRelease(QMouseEvent*) override;

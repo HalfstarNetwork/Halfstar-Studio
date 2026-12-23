@@ -122,6 +122,7 @@ set(HALFSTAR_SOURCES
     ui/Theme.cpp
     ui/Icons.cpp
     ui/AnalogIcons.cpp
+    ui/Cursors.cpp
     ui/PluginIcons.cpp
     ui/PluginLook.cpp
     ui/TrackActions.cpp
@@ -144,6 +145,7 @@ set(HALFSTAR_SOURCES
     quick/SpectrumAnalyser.cpp
     quick/SpectrumItem.cpp
     quick/EffectGraphItem.cpp
+    quick/Pointers.h
     quick/WaveShapeItem.cpp
     quick/SongPictureItem.cpp
     quick/SoundMapItem.cpp

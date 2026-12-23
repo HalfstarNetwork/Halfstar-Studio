@@ -192,7 +192,8 @@ Rectangle {
                     anchors.fill: parent
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     preventStealing: true
-                    cursorShape: moving ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                    onMovingChanged: Pointers.use(this, moving ? "grabbing" : "grab")
+                    Component.onCompleted: Pointers.use(this, "grab")
                     property bool moving: false
                     property real from: 0
                     onPressed: (m) => { from = m.y; if (m.button === Qt.LeftButton) Mixer.currentEffect = modelData.uid }

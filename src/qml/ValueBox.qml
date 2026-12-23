@@ -44,7 +44,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             preventStealing: true
-            cursorShape: Qt.SizeVerCursor
+            Component.onCompleted: Pointers.use(this, "size-v")
             property real startY
             property real startV
             property real last

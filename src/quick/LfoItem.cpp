@@ -1,4 +1,5 @@
 #include "LfoItem.h"
+#include "ui/Cursors.h"
 #include "Hints.h"
 #include "core/App.h"
 #include "core/Automation.h"
@@ -240,7 +241,7 @@ void LfoItem::hoverEnterEvent(QHoverEvent*) {
 
 void LfoItem::hoverMoveEvent(QHoverEvent* e) {
     const Hit hit = hitAt(e->position());
-    setCursor(hit.part == Part::Bend ? Qt::SizeVerCursor : hit.part == Part::Point ? Qt::SizeAllCursor : drawn() ? Qt::CrossCursor : Qt::ArrowCursor);
+    setCursor(cursors::of(hit.part == Part::Bend ? cursors::Kind::Bend : hit.part == Part::Point ? cursors::Kind::Point : drawn() ? cursors::Kind::Pencil : cursors::Kind::Arrow));
     if (hit.part != m_hover.part || hit.index != m_hover.index) { m_hover = hit; update(); }
 }
 

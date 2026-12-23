@@ -35,7 +35,7 @@ Rectangle {
             color: Clips.color
             border.width: 1
             border.color: Qt.rgba(0, 0, 0, 0.3)
-            MouseArea { id: colourArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: swatches.open() }
+            MouseArea { id: colourArea; anchors.fill: parent; hoverEnabled: true; Component.onCompleted: Pointers.use(this, "pointer"); onClicked: swatches.open() }
             Tip { text: "Colour of the clip"; on: colourArea.containsMouse && !swatches.visible }
             T.Popup {
                 id: swatches
@@ -50,7 +50,7 @@ Rectangle {
                             model: Clips.palette
                             Rectangle {
                                 width: 24; height: 24; radius: 4; color: modelData
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Clips.setColor(modelData); swatches.close() } }
+                                MouseArea { anchors.fill: parent; Component.onCompleted: Pointers.use(this, "pointer"); onClicked: { Clips.setColor(modelData); swatches.close() } }
                             }
                         }
                     }

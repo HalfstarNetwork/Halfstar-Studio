@@ -1,4 +1,5 @@
 #include "Items.h"
+#include "ui/Cursors.h"
 #include "Hints.h"
 #include "core/Gestures.h"
 #include "core/Groups.h"
@@ -26,13 +27,13 @@ KnobItem::KnobItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAntialiasing(true);
     setImplicitSize(64, 66);
-    setCursor(Qt::SizeVerCursor);
+    setCursor(cursors::of(cursors::Kind::SizeV));
     setAcceptHoverEvents(true);
     setActiveFocusOnTab(true);
     connect(this, &KnobItem::valueChanged, this, [this] { if (hasActiveFocus()) describe(); });
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
     connect(&App::get(), &App::projectChanged, this, &KnobItem::refresh);
-    connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) refresh(); });   // follows automation
+    connect(&UiClock::instance(), &UiClock::frame, this, [this] { if (isVisible()) refresh(); });   // follows automation
 }
 
 void KnobItem::setParamId(const QString& id) {
@@ -351,7 +352,7 @@ FaderItem::FaderItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAntialiasing(true);
     setImplicitSize(56, 220);
-    setCursor(Qt::PointingHandCursor);
+    setCursor(cursors::of(cursors::Kind::SizeV));
     setAcceptHoverEvents(true);
     setActiveFocusOnTab(true);
     connect(this, &FaderItem::readoutChanged, this, [this] { if (hasActiveFocus()) describe(); });

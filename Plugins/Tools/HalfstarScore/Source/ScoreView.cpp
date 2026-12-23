@@ -576,7 +576,7 @@ void ScoreView::canvasMove(QMouseEvent* e) {
         const auto place = m_engraver.placeAt(page, at);
         const bool head = m_engraver.headAt(page, at);
         const bool show = place.valid && !head && place.line >= -11 && place.line <= 19 && !(e->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier));
-        setCursor(head ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        setCursor(cursors::of(head ? cursors::Kind::Grab : show ? cursors::Kind::Pencil : cursors::Kind::Arrow));
         const auto before = m_hover;
         m_hover = show ? place : Engraver::Place {};
         if (show) m_hover.tick = snapped(place);
@@ -851,7 +851,7 @@ void ScoreView::follow() {
     QRectF cursor;
     int played = -1;
     if (a.engine().isPlaying()) {
-        const double tick = a.engine().positionTicks() - m_engraver.score().start;
+        const double tick = a.engine().shownTicks() - m_engraver.score().start;
         const auto spot = tick >= 0 ? m_engraver.spotOf(tick) : Engraver::Spot {};
         if (spot.page >= 0) {
             const QPointF top = contentOf(spot.page, { spot.x, spot.top });

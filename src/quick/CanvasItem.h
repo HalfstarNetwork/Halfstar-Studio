@@ -6,9 +6,11 @@
 #include "ui/Theme.h"
 
 #include <QTimer>
+#include <optional>
 #include <QFontMetrics>
 #include <QMouseEvent>
 #include "CrispItem.h"
+#include "ui/Cursors.h"
 
 namespace halfstar {
 
@@ -82,6 +84,8 @@ protected:
     // Return true when handled; the default scrolls
     virtual bool canvasWheel(QWheelEvent*) { return false; }
     virtual void canvasHoverLeave() {}
+    // The mouse pointer there: what pressing would do, or what is being done. None: left as it is
+    virtual std::optional<cursors::Kind> cursorAt(const QPointF&, Qt::KeyboardModifiers) const { return {}; }
     // Hint for what is under the mouse, and the part it is about (content coordinates)
     virtual QString canvasHint(const QPointF&, QRectF*) const { return {}; }
     // Size of one unit (tick, key, track...), changed by the zoom; nullptr = no zoom that way
@@ -105,6 +109,8 @@ protected:
     void geometryChange(const QRectF& n, const QRectF& o) override;
 
 private:
+    void point(const QPointF& pos, Qt::KeyboardModifiers mods);
+    int m_cursor = -1;                      // cursors::Kind, -1: none was given
     qreal zoomPosition(Qt::Orientation o) const;
     void setZoomPosition(Qt::Orientation o, qreal v);
     qreal m_playheadX = -1;

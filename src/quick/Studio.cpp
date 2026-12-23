@@ -103,7 +103,7 @@ Studio::Studio(QObject* parent) : QObject(parent) {
             }
         }
         if (!from.isEmpty()) setStatus(QStringLiteral("Recorded from %1, which still plays too: mute one of the two.").arg(from), 0);
-        else setStatus(takes > 1 ? QStringLiteral("%1 takes recorded: drag across the best of each, under the Arrangement.").arg(takes)
+        else setStatus(takes > 1 ? QStringLiteral("%1 takes now: drag across the best of each, under the Arrangement.").arg(takes)
             : App::get().engine().recordedTracks() > 1 ? QStringLiteral("%1 tracks recorded.").arg(App::get().engine().recordedTracks()) : QStringLiteral("Recording added to the audio track."));
     });
     connect(&a.engine(), &AudioEngine::outputLost, this, [this](const QString& now) {

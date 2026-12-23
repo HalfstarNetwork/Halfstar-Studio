@@ -286,6 +286,11 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Played like a guitar: chords that are strummed up and down, hammered and sliding notes, two guitars left and right
 - [x] Presets and chains with the Amp: clean, crunch, funk, metal, slap, soft ballads
 
+## Chapter 25 — Under the hand
+
+- [x] Mouse pointers of our own, one for each thing that the mouse can do
+- [x] As fast as the screen: every image of a 100, 144 or 240 Hz screen is used, and the playhead glides
+
 ## Later
 
 
@@ -456,6 +461,7 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The takes of a recording one above the other: drag across the best of each one
 - [x] A take on a track of its own, to double a voice
+- [x] What is sung again at the same place is a take too, with or without the loop
 
 ## Chapter 24 — Around a big song
 
