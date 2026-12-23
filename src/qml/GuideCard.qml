@@ -32,8 +32,9 @@ Item {
     y: Math.max(8, Math.min(parent.height - height - 8, parent.height - height - 18 + dy))
 
     MenuSurface { anchors.fill: parent }
-    MouseArea {         // nothing goes through to the editor behind
+    MouseArea {         // nothing goes through to the editor behind, not even the hints of its buttons
         anchors.fill: parent
+        hoverEnabled: true
         acceptedButtons: Qt.AllButtons
         property point from
         onPressed: (e) => from = Qt.point(e.x, e.y)
