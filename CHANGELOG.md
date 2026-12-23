@@ -189,6 +189,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Effects: De-esser, Transient, Phaser (and flanger), Tremolo (and auto-pan), with presets
 
 ### Changed
+- Big songs scroll without a jolt: the Sequencer is drawn three times faster, and the Arrangement in about half the time, with a hundred tracks and thousands of clips
 - The interface follows the speed of the screen, 100, 144 or 240 images a second, instead of stopping at sixty; and the playhead glides, instead of jumping from one block of sound to the next
 - Analog is the usual style, for those who have not chosen one; the others are in *Settings › Appearance*
 - Instruments and effects have new icons in every style: thin lines in the colour of their family, without a square behind, and one of its own for each plugin

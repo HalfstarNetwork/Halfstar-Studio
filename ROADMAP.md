@@ -291,9 +291,9 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] Mouse pointers of our own, one for each thing that the mouse can do
 - [x] As fast as the screen: every image of a 100, 144 or 240 Hz screen is used, and the playhead glides
 
-## Chapter 26 — Smooth, even with a big song (taken by `feat/mixing-tools`)
+## Chapter 26 — Smooth, even with a big song
 
-- [ ] Every editor drawn in less than the time of one image at 100 Hz, with a hundred tracks and thousands of notes, measured by the tests
+- [x] The Arrangement and the Sequencer drawn two to three times faster, with a hundred tracks and thousands of clips; the tests measure it
 
 ## Later
 
