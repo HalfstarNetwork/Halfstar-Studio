@@ -1954,8 +1954,7 @@ int runEngineSelfTest() {
         takes::place(p, track, { passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
         const int again = takes::place(p, track, { passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
         b.check(p.clips.size() == 1 && p.clip(again)->takes == 6 && p.clip(again)->take == 5 && heard() == QStringLiteral("300000"), "a loop recorded again: all of the passes are takes");
-        // The same file under many names, short enough for Windows
-        for (int i = 0; i < 80; ++i) takes::place(p, track, { QFileInfo(passes).path() + QStringLiteral("/").repeated(i + 2) + QFileInfo(passes).fileName(), 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });
+        for (int i = 0; i < 80; ++i) takes::place(p, track, { i < 79 ? passes + QString::number(i) : passes, 0, 3.0 * TICKS_PER_BAR, 0, TICKS_PER_BAR, 2 });     // only the last one is heard
         b.check(p.clips.size() == 1 && p.clips.front().takes == 64 && heard() == QStringLiteral("300000"), "there is an end to it");
     }
     // A key hit and released at once (a click on a step) does not ring for ever
