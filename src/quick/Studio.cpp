@@ -734,7 +734,11 @@ void Studio::showPlugins() { emit dialogRequested(QStringLiteral("plugins")); }
 void Studio::showGettingStarted() { emit dialogRequested(QStringLiteral("gettingStarted")); }
 void Studio::showAbout() { emit dialogRequested(QStringLiteral("about")); }
 void Studio::openUrl(const QString& url) { QDesktopServices::openUrl(QUrl(url)); }
-void Studio::setAppearance(const QString& mode) { Theme::instance().apply(mode); }
+void Studio::setAppearance(const QString& mode) {
+    Theme::instance().apply(mode);
+    // kept here, not in apply(): --appearance is for one run
+    QSettings().setValue(QStringLiteral("ui/appearance"), mode);
+}
 QStringList Studio::appearances() const { return Theme::instance().modes(); }
 
 bool Studio::automation() const { return qApp->property("automation").toBool(); }

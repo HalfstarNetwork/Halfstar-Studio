@@ -269,7 +269,6 @@ void Theme::apply(const QString& mode) {
         if (auto f = fields.value(it.key(), nullptr)) m_colors.*f = it.value();
     }
     m_colors.selection = mix(m_colors.accent, m_colors.panel, dark ? 0.38 : 0.22);
-    QSettings().setValue("ui/appearance", m_mode);
     static bool watching = false;
     if (!watching) {
         watching = true;
