@@ -16,6 +16,7 @@ std::vector<int> separation::toTracks(Project& p, int track, const QString& file
     like.kind = TrackKind::Audio;
     like.volume = source->volume;
     like.pan = source->pan;
+    like.delay = source->delay;
     like.muted = source->muted;
     like.output = source->output;
     like.sends = source->sends;
