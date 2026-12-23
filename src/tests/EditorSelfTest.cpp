@@ -1570,6 +1570,67 @@ int runEditorSelfTest() {
             check(std::abs(fader->value() + 12) < 0.05, "it can change it");
         }
     }
+    // A big song: each editor is drawn while it scrolls, in the time of one image
+    {
+        a.newProject(QStringLiteral("halfstar.basic"));
+        Project& p = a.project();
+        const QString sound = p.tracks.front().samplePath;
+        int first = 0;
+        {
+            auto g = p.lock();
+            p.clips.clear();
+            p.patterns.clear();
+            p.loopStart = 0;
+            p.loopEnd = 16 * TICKS_PER_BAR;
+            for (int t = 0; t < 100; ++t) {
+                const bool audio = t % 4 == 3;
+                const int track = p.addTrack(audio ? TrackKind::Audio : TrackKind::Instrument, InstrumentType::Synth, QStringLiteral("Track %1").arg(t)).id;
+                for (int c = 0; c < 32; ++c) {
+                    if (audio) {
+                        Clip x;
+                        x.id = p.newId();
+                        x.type = ClipType::Audio;
+                        x.track = track;
+                        x.start = c * 4 * TICKS_PER_BAR;
+                        x.length = 4 * TICKS_PER_BAR;
+                        x.audioPath = sound;
+                        p.clips.push_back(x);
+                    } else {
+                        const Clip& x = p.addNoteClip(track, c * 4 * TICKS_PER_BAR, 4 * TICKS_PER_BAR);
+                        if (!first) first = x.id;
+                        for (int n = 0; n < 64; ++n) { Note note; note.key = 48 + (n * 7 + t) % 36; note.start = n * TICKS_PER_STEP; note.length = TICKS_PER_STEP; p.pattern(x.patternId)->notes.push_back(note); }
+                    }
+                }
+            }
+            ++p.structureVersion;
+        }
+        a.notifyChanged(true);
+        a.selectClip(first);
+        QQuickWindow window;
+        const auto time = [&](CanvasItem& view, const char* what) {
+            view.setSize(QSizeF(1600, 900));
+            view.setZoomX(0.1);
+            QImage image(1600, 900, QImage::Format_ARGB32_Premultiplied);
+            std::vector<double> took;
+            for (int i = 0; i < 40; ++i) {
+                view.scrollBy(23, 7);
+                QElapsedTimer clock;
+                clock.start();
+                QPainter painter(&image);
+                view.paint(&painter);
+                painter.end();
+                took.push_back(double(clock.nsecsElapsed()) * 1e-6);
+            }
+            std::sort(took.begin(), took.end());
+            fprintf(stderr, "     %s: %.1f ms for one image, %.1f at the most\n", what, took[took.size() / 2], took.back());
+            return took[took.size() / 2];
+        };
+        double slowest = 0;
+        { ArrangementView view(window.contentItem()); slowest = std::max(slowest, time(view, "Arrangement, 100 tracks, 3200 clips")); }
+        { PianoRollView view(window.contentItem()); slowest = std::max(slowest, time(view, "Piano roll")); }
+        { SequencerView view(window.contentItem()); slowest = std::max(slowest, time(view, "Sequencer, 100 tracks")); }
+        check(slowest < 60, "the editors stay quick with a big song");
+    }
     fprintf(stderr, failures ? "SELFTEST FAILED\n" : "SELFTEST OK\n");
     a.engine().shutdown();
     return failures;
