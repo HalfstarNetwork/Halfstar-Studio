@@ -11,6 +11,7 @@ namespace halfstar::notefx {
 NoteEffectType arpeggiator();
 NoteEffectType chord();
 NoteEffectType strum();
+NoteEffectType guitarist();
 NoteEffectType scale();
 NoteEffectType echo();
 NoteEffectType velocity();

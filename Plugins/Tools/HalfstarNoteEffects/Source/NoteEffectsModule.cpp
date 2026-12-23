@@ -9,7 +9,7 @@ class NoteEffectsModule : public Module {
 public:
     void startup() override {
         auto& all = Extensions::get().noteEffects;
-        for (const auto make : { notefx::arpeggiator, notefx::chord, notefx::strum, notefx::scale, notefx::echo, notefx::velocity, notefx::humanize, notefx::keyRange }) all.push_back(make());
+        for (const auto make : { notefx::arpeggiator, notefx::chord, notefx::strum, notefx::guitarist, notefx::scale, notefx::echo, notefx::velocity, notefx::humanize, notefx::keyRange }) all.push_back(make());
     }
 };
 
