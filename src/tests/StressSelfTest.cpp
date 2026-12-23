@@ -291,7 +291,10 @@ int runStressSelfTest(int seconds, unsigned seed) {
         case 21: last = QStringLiteral("redo"); for (int i = pick(6); i >= 0; --i) a.redo(); break;
         case 22: a.engine().togglePlay(); if (!a.engine().isPlaying()) a.engine().play(); break;
         case 23: a.engine().setPosition(pick(20 * TICKS_PER_BAR)); break;
-        case 24: a.engine().liveNote(track, 40 + pick(40), 0.8f, pick(2)); break;
+        case 24:
+            if (!pick(3)) a.engine().setNoteRepeat(pick(3) * 12);
+            a.engine().liveNote(track, 36 + pick(44), 0.8f, pick(2), pick(2));
+            break;
         case 25: case 26: { auto g = a.project().lock(); if (Track* t = a.project().track(track)) { t->volume = float(pick(100)) / 100.f; t->pan = float(pick(200) - 100) / 100.f; t->muted = !pick(5); t->solo = !pick(9); if (!t->params.empty() && (isNative(t->type) || t->type == InstrumentType::Sampler || pads::is(*t))) { const auto infos = instrumentParams(t->type); const size_t i = size_t(pick(int(infos.size()))); if (i < t->params.size()) t->params[i] = infos[i].toValue(float(pick(101)) / 100.f); } } break; }
         case 27: case 28: { auto g = a.project().lock(); if (Track* t = a.project().track(track); t && !t->effects.empty()) { auto& e = t->effects[size_t(pick(int(t->effects.size())))]; const auto infos = effectParams(e.type); if (!infos.empty()) { const size_t i = size_t(pick(int(infos.size()))); if (i < e.params.size()) e.params[i] = infos[i].toValue(float(pick(101)) / 100.f); } e.bypass = !pick(6); } break; }
         case 29: edit("route", true, [&](Project& p) { Track* t = p.track(track); if (!t || p.tracks.empty()) return; const Track& to = p.tracks[size_t(pick(int(p.tracks.size())))]; if (to.id != track) { const bool bus = to.kind == TrackKind::Bus && !p.leadsTo(to.id, track); if (pick(2)) t->output = bus ? to.id : MASTER_ID; else if (t->sends.size() < 4 && bus) t->sends.push_back({ to.id, 0.5f }); } }); break;

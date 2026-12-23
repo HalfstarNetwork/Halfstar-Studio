@@ -1,5 +1,6 @@
 #include "PadsController.h"
 #include "core/App.h"
+#include "core/DrumTuning.h"
 #include "core/OwnKits.h"
 #include "core/Pads.h"
 #include "core/PluginOutputs.h"
@@ -219,8 +220,39 @@ void PadsController::folderKit(const QString& folder, bool shuffled) {
     change(QStringLiteral("Kit: %1").arg(QFileInfo(folder).fileName()), [&](Track& t) { t.params = kit.params; t.padSamples = kit.padSamples; t.padMore = kit.padMore; return true; });
 }
 
+void PadsController::tune() {
+    auto& a = App::get();
+    Track kit;
+    int root;
+    ScaleType scale;
+    {
+        auto g = a.project().lock();
+        const Track* t = a.project().track(m_track);
+        if (!t || !pads::is(*t)) return;
+        kit = *t;
+        root = a.project().scaleRoot;
+        scale = a.project().scale;
+    }
+    if (scale == ScaleType::None) { emit a.statusMessage(QStringLiteral("Choose the key of the song first: Scale, in the Piano roll.")); return; }
+    QStringList moved;
+    const auto tuned = drumtuning::toKey(kit, root, scale);
+    change(QStringLiteral("Drums in tune"), [&](Track& t) {
+        for (const auto& d : tuned) {
+            float& pitch = t.params[size_t(pads::param(d.pad, PadP::Pitch))];
+            if (std::abs(pitch - d.pitch) < 0.05f) continue;
+            moved << QStringLiteral("%1 %2%3").arg(pads::name(t, d.pad), d.pitch > 0 ? QStringLiteral("+") : QString()).arg(d.pitch, 0, 'f', 1);
+            pitch = d.pitch;
+        }
+        return !moved.isEmpty();
+    });
+    emit a.statusMessage(!moved.isEmpty() ? QStringLiteral("In tune with the song: %1.").arg(moved.join(QStringLiteral(", ")))
+                                          : tuned.empty() ? QStringLiteral("These drums have no clear note.") : QStringLiteral("These drums are already in tune with the song."));
+}
+
 void PadsController::showKitMenu() {
     QMenu m;
+    m.addAction(QStringLiteral("Tune the drums to the song"), [this] { tune(); });
+    m.addSeparator();
     m.addAction(QStringLiteral("Keep this kit…"), [this] { saveKit(); });
     m.addSeparator();
     const QString last = QSettings().value(kFolder).toString();

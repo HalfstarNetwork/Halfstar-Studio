@@ -80,6 +80,7 @@ class Studio : public QObject {
     Q_PROPERTY(bool noteHalfway READ noteHalfway NOTIFY transportChanged)
     // Playing by hand (core/Playing.h)
     Q_PROPERTY(int keyOctave READ keyOctave NOTIFY transportChanged)
+    Q_PROPERTY(int noteRepeat READ noteRepeat WRITE setNoteRepeat NOTIFY transportChanged)     // ticks, 0: off
     Q_PROPERTY(bool playInScale READ playInScale WRITE setPlayInScale NOTIFY transportChanged)
     // Only the loop section is recorded, after some bars of the song
     Q_PROPERTY(bool punch READ punch WRITE setPunch NOTIFY transportChanged)
@@ -164,6 +165,8 @@ public:
     int keyOctave() const;
     bool playInScale() const;
     void setPlayInScale(bool on);
+    int noteRepeat() const;
+    void setNoteRepeat(int ticks);
     Q_INVOKABLE void setLooping(bool on);
     Q_INVOKABLE void setMetronome(bool on);
     Q_INVOKABLE void setBpm(double bpm);

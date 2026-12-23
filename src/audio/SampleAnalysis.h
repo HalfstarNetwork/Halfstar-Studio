@@ -34,6 +34,9 @@ int semitonesTo(const Key& from, int root, ScaleType scale);
 
 // The note a sound plays, as a MIDI key with cents (69.0 = A4, 440 Hz); below 0 when it has none
 double note(const Sample& s);
+// The note where a drum settles: a kick falls from high to low, and is heard at the bottom.
+// Below 0 for what is mostly noise
+double drumNote(const Sample& s);
 
 // Tempo of a loop: written in its name, otherwise heard, otherwise that of the project when its
 // length is a whole number of bars. 0: not a loop, it plays at its own speed

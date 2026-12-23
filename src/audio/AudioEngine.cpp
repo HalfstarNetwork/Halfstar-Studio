@@ -48,6 +48,9 @@ static void maNotification(const ma_device_notification* n) {
 
 AudioEngine::AudioEngine(Project& project, QObject* parent) : QObject(parent), m_project(project) {
     m_sounding.reserve(1024);   // never grows on the audio thread
+    m_rolls.reserve(64);
+    m_log.reserve(5120);
+    m_played.reserve(1024);
     m_project.automated.reserve(256);
     m_bus.resize(MAX_TRACKS);
     m_slotOut.resize(MAX_TRACKS);
@@ -590,6 +593,11 @@ void AudioEngine::liveNote(int trackId, int key, float velocity, bool on, bool p
         trackId = other->first;
         m_liveDown.erase(other);
     }
+    std::erase_if(m_rolls, [&](const Roll& r) { return r.track == trackId && r.key == key; });
+    if (on && played && m_repeatTicks > 0 && m_rolls.size() < m_rolls.capacity()) {
+        m_rolls.push_back({ trackId, key, velocity });      // struck, written down and recorded by rollNotes
+        return;
+    }
     m_live.push_back({ trackId, key, velocity, on });
     for (auto it = m_log.rbegin(); it != m_log.rend(); ++it)
         if (it->end < 0 && it->track == trackId && it->key == key) { it->end = now; break; }
@@ -604,6 +612,65 @@ void AudioEngine::liveNote(int trackId, int key, float velocity, bool on, bool p
     if (!on) return;
     if (m_log.size() >= 4096) m_log.erase(m_log.begin(), m_log.begin() + 1024);
     m_log.push_back({ trackId, key, velocity, now, -1 });
+}
+
+void AudioEngine::setNoteRepeat(int ticks) {
+    std::lock_guard g(m_liveMutex);
+    m_repeatTicks = std::max(0, ticks);
+    if (ticks > 0) return;
+    for (const Roll& r : m_rolls) m_live.push_back({ r.track, r.key, 0.f, false });
+    m_rolls.clear();
+}
+
+void AudioEngine::pressRepeat(int key, float strength) {
+    // A finger that barely rests on a pad does not silence it
+    std::lock_guard g(m_liveMutex);
+    for (Roll& r : m_rolls) if (key < 0 || r.key == key) r.velocity = std::clamp(strength, 0.1f, 1.f);
+}
+
+void AudioEngine::rollNotes(int n, double ticksPerSample, bool running) {
+    const int step = m_repeatTicks;
+    std::lock_guard g(m_liveMutex);
+    if (m_rolls.empty() || step <= 0 || ticksPerSample <= 0) return;
+    const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), every = step / ticksPerSample;
+    const auto send = [&](const Roll& r, int at, bool on) {
+        for (auto& [id, rt] : m_instruments) if (plays(id, *rt, r.track)) rt->events.push_back({ at, on, r.key, on ? r.velocity : 0.f, false, -1000 - r.key, true });
+    };
+    const auto release = [&](Roll& r, int before) {
+        if (r.end >= 0 && r.end < before) { send(r, std::clamp(int(r.end), 0, n - 1), false); r.end = -1; }
+    };
+    // tick: where it is in the song, below 0 without one
+    const auto strike = [&](Roll& r, int at, double tick, int pass) {
+        release(r, at);
+        if (r.end >= 0) { send(r, at, false); r.end = -1; }
+        send(r, at, true);
+        r.fresh = false;
+        r.end = at + every * 0.5;
+        r.next = at + every;
+        const double when = now + at / double(m_sr);
+        if (m_log.size() >= 4096) m_log.erase(m_log.begin(), m_log.begin() + 1024);
+        m_log.push_back({ r.track, r.key, r.velocity, when, when + every * 0.5 / m_sr });
+        if (tick >= m_clock.from && (m_recordArmed || m_notesAlways) && m_played.size() < m_played.capacity()) m_played.push_back({ r.track, r.key, r.velocity, tick, tick + step * 0.5, pass });
+    };
+    for (Roll& r : m_rolls) {
+        if (running) {
+            for (int i = 0; i < m_partCount; ++i) {
+                const NoteChain::Part& part = m_parts[size_t(i)];
+                const int pass = m_loops - (m_partCount - 1 - i);
+                const double to = part.tick + part.frames * part.ticksPerSample, last = std::floor(part.tick / step) * step;
+                // Pressed a little after the beat: it was meant for it
+                if (r.fresh && part.tick > last && part.tick - last < step * 0.35) strike(r, part.at, last, pass);
+                for (double t = std::ceil(part.tick / step) * step; t < to; t += step)
+                    strike(r, std::clamp(part.at + int((t - part.tick) / part.ticksPerSample), 0, n - 1), t, pass);
+            }
+        } else {
+            if (r.fresh) r.next = 0;
+            while (r.next < n) strike(r, std::max(0, int(r.next)), -1, 0);
+        }
+        release(r, n);
+        if (r.end >= 0) r.end -= n;
+        r.next -= n;
+    }
 }
 
 std::vector<Note> AudioEngine::capturedNotes(int trackId) const {
@@ -1590,6 +1657,7 @@ void AudioEngine::renderSub(int n, bool realtime) {
     m_vibrato += 5.5 * n / m_sr;
     m_vibrato -= std::floor(m_vibrato);
     if (!running) renderFrozen(t0, 0, n, tps, false);
+    if (realtime) rollNotes(n, tps, running);
 
     // Instruments: each track renders into its own mixer slot
     NoteClock clock;

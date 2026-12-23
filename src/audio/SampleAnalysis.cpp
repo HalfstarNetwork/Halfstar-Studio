@@ -253,18 +253,20 @@ int semitonesTo(const Key& from, int root, ScaleType scale) {
     return d > 6 ? d - 12 : d;
 }
 
-double note(const Sample& s) {
+// The notes of a sound, moment by moment, with how loud they are. overlap: how many windows there are
+// in the time of one. missed: how loud the moments without a note are, together
+static std::vector<std::pair<double, double>> moments(const Sample& s, int overlap, double* missed = nullptr) {
     // YIN (de Cheveigné and Kawahara): the shortest time after which the wave repeats itself
     const auto x = mono(s, 6);
     const float sr = s.sampleRate;
     const int longest = int(sr / 30), shortest = std::max(2, int(sr / 2000)), size = longest * 2;
-    if (int(x.size()) < size + longest) return -1;
+    if (int(x.size()) < size + longest) return {};
     float peak = 0;
     for (float v : x) peak = std::max(peak, std::abs(v));
-    if (peak < 1e-4f) return -1;
+    if (peak < 1e-4f) return {};
     std::vector<std::pair<double, double>> found;   // key, weight
     std::vector<double> d(size_t(longest) + 2, 0.0);
-    const int step = std::max(size / 2, int(x.size()) / 40);
+    const int step = std::max(size / overlap, int(x.size()) / 40);
     for (int at = 0; at + size + longest < int(x.size()); at += step) {
         double level = 0;
         for (int i = 0; i < size; i += 4) level += double(x[size_t(at + i)]) * x[size_t(at + i)];
@@ -280,12 +282,30 @@ double note(const Sample& s) {
         }
         int lag = shortest;
         while (lag < longest && d[size_t(lag)] > 0.15) ++lag;
-        if (lag >= longest) continue;
+        if (lag >= longest) { if (missed) *missed += level; continue; }
         while (lag + 1 < longest && d[size_t(lag) + 1] < d[size_t(lag)]) ++lag;
         const double l = d[size_t(lag) - 1], c = d[size_t(lag)], r = d[size_t(lag) + 1], bend = l - 2 * c + r;
         const double period = lag + (bend > 1e-12 ? 0.5 * (l - r) / bend : 0.0);
         found.push_back({ 69 + 12 * std::log2(sr / period / 440.0), level });
     }
+    return found;
+}
+
+double drumNote(const Sample& s) {
+    double missed = 0, best = 0, note = -1, all = 0;
+    const auto found = moments(s, 8, &missed);
+    for (const auto& f : found) all += f.second;
+    // Where it stays the longest, and the loudest: a slide does not stay anywhere
+    for (const auto& f : found) {
+        double near = 0, sum = 0;
+        for (const auto& o : found) if (const double away = std::abs(o.first - f.first); away < 0.7) { near += o.second; sum += o.second * o.first; }
+        if (near > best) { best = near; note = sum / near; }
+    }
+    return best > 0.35 * (all + missed) ? note : -1;
+}
+
+double note(const Sample& s) {
+    auto found = moments(s, 2);
     if (found.empty()) return -1;
     // The middle one, by loudness: the slide at the start of an 808 or a wrong octave does not count
     std::sort(found.begin(), found.end());

@@ -778,8 +778,15 @@ the clip stay as they were written.
 - [x] Kits of your own, kept with their sounds for every song
 - [x] A kit made from a folder of drums, told by their names or by the folders they are in; other ones by chance
 - [x] The next sound of its kind on a pad, with an arrow
+- [x] The drums of a kit in tune with the song
 
 ## Chapter 11 — A beat to send
 
 - [x] A second copy with the voice tag of the producer, the clean one untouched
 - [x] Tempo and key in the name of the file
+
+## Chapter 12 — Rolls under a finger
+
+- [x] A pad or a key that is held plays again and again, on the grid of the song, and is recorded there
+- [x] The strength of each hit from the pressure of the finger, on pads that feel it
+- [ ] Tried with real pads

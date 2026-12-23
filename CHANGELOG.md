@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Note repeat: hold a pad or a key, and it plays again and again on the grid, from quarter notes to thirty-second triplets (*Repeat*, on the page of the drum pads, or right-click Record › *Playing by hand*)
+- *Tune the drums to the song*: the kicks, the toms and the other drums of the pads that have a note are brought to the key
 - Export: a second copy with your *Voice tag*, said over the beat every few bars, and the tempo and the key in the name of the file
 - Drum kits of your own: *Keep this kit* for other songs, *Kit from a folder* of drums, other ones by chance, and arrows on a pad to try the next kick or the next snare of its folder
 - Guitarist, a note effect: hold a chord, and it is played as on a guitar, with the notes where fingers can reach them, in nineteen styles, strummed, muted or picked with the fingers. With twelve presets

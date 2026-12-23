@@ -183,6 +183,12 @@ Rectangle {
                         checked: Studio.noteGrid === grid
                         onTriggered: Studio.setNoteTiming(grid, Studio.noteHalfway)
                     }
+                    component RepeatChoice: HMenuItem {
+                        property int ticks
+                        checkable: true
+                        checked: Studio.noteRepeat === ticks
+                        onTriggered: Studio.noteRepeat = ticks
+                    }
                     HMenu {
                         title: "Timing of the notes"
                         TimingChoice { text: "As I play them"; grid: 0 }
@@ -197,6 +203,16 @@ Rectangle {
                     }
                     HMenu {
                         title: "Playing by hand"
+                        HMenu {
+                            title: "Repeat while a key is held"
+                            RepeatChoice { text: "Off"; ticks: 0 }
+                            HMenuSeparator {}
+                            RepeatChoice { text: "Eighths"; ticks: 48 }
+                            RepeatChoice { text: "Eighth triplets"; ticks: 32 }
+                            RepeatChoice { text: "Sixteenths"; ticks: 24 }
+                            RepeatChoice { text: "Sixteenth triplets"; ticks: 16 }
+                            RepeatChoice { text: "Thirty-seconds"; ticks: 12 }
+                        }
                         HMenuItem { text: "Only notes of the scale"; checkable: true; checked: Studio.playInScale; onTriggered: Studio.playInScale = !Studio.playInScale }
                         HMenuSeparator {}
                         T.Action { text: Shortcuts.withKey("Letters: an octave lower", Shortcuts.keys.octaveDown); enabled: Studio.keyOctave > -3; onTriggered: Studio.shiftKeys(-1) }

@@ -143,14 +143,17 @@ void MidiInput::handle(unsigned char status, unsigned char d1, unsigned char d2)
         return;
     }
     if (kind == 0xd0 || kind == 0xa0) {     // how hard the keys are held down: all of them, or each
-        int value = d1;
+        int value = d1, key = -1;
         if (kind == 0xa0) {
             const auto held = std::find_if(m_held.begin(), m_held.end(), [&](const Held& h) { return h.key == d1; });
             if (held == m_held.end()) return;
             held->pressure = d2;
+            key = held->note;
             value = 0;
             for (const Held& h : m_held) value = std::max(value, h.pressure);
         }
+        const int now = kind == 0xa0 ? d2 : d1;
+        if (now > 0) a.engine().pressRepeat(key, Playing::instance().velocity(float(now) / 127.f));
         press(status & 0x0f, value);
         return;
     }

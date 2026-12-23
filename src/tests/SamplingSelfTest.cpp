@@ -6,6 +6,7 @@
 #include "audio/Voice.h"
 #include "core/App.h"
 #include "core/Arranging.h"
+#include "core/DrumTuning.h"
 #include "core/Extensions.h"
 #include "core/Modulation.h"
 #include "core/OwnKits.h"
@@ -400,6 +401,29 @@ void drumPads() {
         check(saved && read && two.size() == 2 && QFile::exists(two[0]) && QFile::exists(two[1]) && two[0].startsWith(ownkits::folder()) && pads::pick(back, 0) == PadMore::ByStrength
                   && back.params[size_t(pads::param(0, PadP::Decay))] == 0.5f && !pads::muted(back, 2) && pads::name(back, 2) == "Snare A", "a kit is kept with its sounds and its settings");
         QDir(ownkits::folder() + QLatin1Char('/') + name).removeRecursively();
+    }
+
+    // Drums in tune: a kick that falls from 200 to 55.8 Hz is heard at the bottom, noise has no note
+    {
+        double phase = 0;
+        const auto kick = sound(0.45, [&](double t) { phase += 2 * M_PI * (55.8 + 145 * std::exp(-t * 30)) / kRate; return 0.8 * std::sin(phase) * std::exp(-t * 6); });
+        const double heard = analysis::drumNote(*kick), wanted = 69 + 12 * std::log2(55.8 / 440);
+        fprintf(stderr, "     kick heard at %.2f, it is at %.2f\n", heard, wanted);
+        unsigned seed = 7;
+        const auto hiss = sound(0.3, [&](double t) { seed = seed * 1664525u + 1013904223u; return int(seed) / 2147483648.0 * 0.5 * std::exp(-t * 12); });
+        check(std::abs(heard - wanted) < 0.35 && analysis::drumNote(*hiss) < 0, "the note of a kick");
+        using drumtuning::away;
+        check(std::abs(away(33.4, 9, ScaleType::Minor, true) + 0.4f) < 1e-4f && std::abs(away(35, 9, ScaleType::Minor, true) + 2) < 1e-4f && std::abs(away(48.2, 9, ScaleType::Minor, false) + 0.2f) < 1e-4f
+                  && std::abs(away(49, 9, ScaleType::Major, false)) < 1e-4f, "the nearest right note");
+        Track kit = *p.track(id);
+        const auto first = drumtuning::toKey(kit, 9, ScaleType::Minor);
+        for (const auto& d : first) {
+            fprintf(stderr, "     %-24s %.2f %+.2f\n", qPrintable(pads::name(kit, d.pad)), d.note, double(d.pitch));
+            kit.params[size_t(pads::param(d.pad, PadP::Pitch))] = d.pitch;
+        }
+        bool still = true;
+        for (const auto& d : drumtuning::toKey(kit, 9, ScaleType::Minor)) still &= std::abs(d.pitch - kit.params[size_t(pads::param(d.pad, PadP::Pitch))]) < 0.01f;
+        check(!first.empty() && still, "a kit is tuned once");
     }
 
     // The instrument itself: three pads with a sine each
