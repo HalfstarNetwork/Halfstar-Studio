@@ -136,11 +136,12 @@ Rectangle {
                     }
                 }
                 RowLayout {
-                    Layout.leftMargin: 24
+                    Layout.leftMargin: home.width >= 1000 ? 24 : 8
                     Layout.rightMargin: 24
                     Layout.topMargin: starts.visible ? 10 : 0
                     spacing: 6
-                    Heading { text: "Your projects"; visible: home.width >= 1000; Layout.rightMargin: 10 }
+                    // (not with visible: the row would keep no place for it once it is shown)
+                    Heading { text: home.width >= 1000 ? "Your projects" : ""; Layout.rightMargin: 10; Layout.preferredWidth: text ? implicitWidth : 0 }
                     HTextField {
                         id: search
                         Layout.fillWidth: true
