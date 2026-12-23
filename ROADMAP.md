@@ -295,10 +295,10 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 
 - [x] The Arrangement and the Sequencer drawn two to three times faster, with a hundred tracks and thousands of clips; the tests measure it
 
-## Chapter 27 — Someone who plays the guitar (taken by `feat/mixing-tools`)
+## Chapter 27 — Someone who plays the guitar
 
-- [ ] Guitarist, a note effect: hold a chord, and it is played as a guitar would, with the fingers where a hand can put them, in the rhythm of a style
-- [ ] Strokes down and up, muted ones, bass then chord, fingers one after the other
+- [x] Guitarist, a note effect: hold a chord, and it is played as a guitar would, with the fingers where a hand can put them, in the rhythm of a style
+- [x] Strokes down and up, muted ones, bass then chord, fingers one after the other
 
 ## Later
 
