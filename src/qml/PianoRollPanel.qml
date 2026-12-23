@@ -8,7 +8,7 @@ Rectangle {
     id: panel
     color: Theme.panel
     onVisibleChanged: if (visible) roll.forceActiveFocus()   // its keys work at once
-    readonly property bool roomy: width > 1230   // labels only when everything still fits
+    readonly property bool roomy: width > (roll.repeats ? 1360 : 1230)   // labels only when everything still fits
 
     ColumnLayout {
         anchors.fill: parent
@@ -28,7 +28,7 @@ Rectangle {
             SectionBar {}
             HButton {
                 visible: roll.repeats
-                text: "Write repeats"
+                text: panel.roomy ? "Write repeats" : "Repeats"
                 iconName: "loop"
                 onClicked: roll.writeRepeats()
                 tip: "Write repeats\nThis clip repeats a shorter pattern (lighter notes). Writes them out, to change each bar on its own."

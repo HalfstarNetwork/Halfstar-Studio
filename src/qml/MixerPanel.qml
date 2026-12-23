@@ -162,7 +162,7 @@ Rectangle {
         // ---- Effects and routing ----
         EffectsPanel {
             Layout.fillHeight: true
-            Layout.preferredWidth: 400
+            Layout.preferredWidth: Math.max(320, Math.min(400, panel.width * 0.36))     // the strips need room too
             StudioDropArea {
                 anchors.fill: parent
                 instruments: false
