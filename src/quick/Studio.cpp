@@ -612,6 +612,7 @@ void Studio::renameProject(const QString& path) {
                                                QLineEdit::Normal, info.title, &ok);
     if (!ok || name.trimmed().isEmpty()) return;
     QString err, newPath;
+    App::get().waitForAutosave();
     if (!ProjectStore::renameProject(path, name.trimmed(), &newPath, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Rename"), err);
     else App::get().projectMoved(path, newPath);
     emit homeRequested();
@@ -619,6 +620,7 @@ void Studio::renameProject(const QString& path) {
 void Studio::pinProject(const QString& path, bool on) { ProjectStore::setPinned(path, on); emit homeRequested(); }
 void Studio::duplicateProject(const QString& path) {
     QString err;
+    App::get().waitForAutosave();
     if (ProjectStore::duplicateProject(path, &err).isEmpty()) QMessageBox::warning(dialogParent(), QStringLiteral("Duplicate"), err);
     emit homeRequested();
 }
@@ -628,6 +630,7 @@ void Studio::trashProject(const QString& path) {
     if (QMessageBox::question(dialogParent(), QStringLiteral("Move to Recycle Bin"),
                               QStringLiteral("Move “%1” to the Recycle Bin?").arg(info.title)) != QMessageBox::Yes) return;
     QString err;
+    App::get().waitForAutosave();
     if (!ProjectStore::trashProject(path, &err)) QMessageBox::warning(dialogParent(), QStringLiteral("Move to Recycle Bin"), err);
     else if (path == App::get().projectPath()) App::get().newProject();     // or the next save would bring half of it back
     emit homeRequested();
@@ -677,6 +680,7 @@ QString Studio::saveProjectInfo(const QString& path, const QString& title, const
         emit a.titleChanged();
     } else {
         QString err, now;
+        a.waitForAutosave();
         if (!ProjectStore::updateInfo(path, title, tags, notes, bpm, root, ScaleType(scale), &err, &now)) return err;
         if (path == a.projectPath()) {
             // It is open: the same changes here, or the next save would take them back

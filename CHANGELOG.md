@@ -213,6 +213,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The “Buy me a coffee” message at startup, and its setting
 
 ### Fixed
+- The window no longer stops for half a second at each autosave of a very big song: it is written in the background
 - An effect heard on a part of the sound (*Lows*, *Middle*, a lower *Amount*) began each export with a trace of what was played before
 - *Split*: the new tracks keep the timing of the track they come from; they were not together with it when it was set early or late
 - A frozen track whose voice was sung several times stays frozen when the project is saved elsewhere

@@ -2450,6 +2450,26 @@ int runEngineSelfTest() {
             worst = std::min(worst, w);
         }
         b.check(worst < 30, "the sound does not wait for the history of a big song");
+        // The copy aside is written in the background, as the song was when it began
+        {
+            const QString aside = ProjectStore::untitledAutosavePath();
+            QFile::remove(aside);
+            double window = 1e9;
+            QElapsedTimer clock;
+            for (int i = 0; i < 3; ++i) {
+                clock.start();
+                b.app.autosave();
+                window = std::min(window, double(clock.nsecsElapsed()) * 1e-6);
+                p.patterns[0].notes[0].key += 1;
+                b.app.waitForAutosave();
+                p.patterns[0].notes[0].key -= 1;
+            }
+            fprintf(stderr, "     big song, autosave: the window waits %.1f ms, all of it takes %.0f ms\n", window, double(clock.nsecsElapsed()) * 1e-6);
+            Project back;
+            b.check(back.load(aside) && QJsonDocument(back.toJson()).toJson() == QJsonDocument(p.toJson()).toJson(), "an autosave is the song as it was when it began");
+            b.check(window < 60, "the window does not wait for an autosave");
+            QFile::remove(aside);
+        }
         // Drawing it, all in the window
         const auto draw = [&](const char* what, CanvasItem& view) {
             QImage picture(1600, 900, QImage::Format_ARGB32_Premultiplied);

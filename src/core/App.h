@@ -10,6 +10,7 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QThreadPool>
 #include <memory>
 #include <set>
 #include <vector>
@@ -80,6 +81,10 @@ public:
     // source: file to read (e.g. an autosave); defaults to path
     bool openProject(const QString& path, QString* err, const QString& source = {});
     bool saveProject(const QString& path, QString* err);
+    // Writes a copy aside, in the background: a big song takes time to write, and nobody asked for it
+    void autosave();
+    // Its folder is about to be moved, removed or saved again: the copy is written first
+    void waitForAutosave() { m_writer.waitForDone(); }
     // A project was renamed on the disk. If it is the one that is open, it goes on from its new place
     void projectMoved(const QString& from, const QString& to);
 
@@ -144,6 +149,7 @@ private:
     QString m_path;
     bool m_modified = false;
     qint64 m_lastAutosave = 0;
+    QThreadPool m_writer;               // one file at a time
 };
 
 // Of the song being edited, for the editors

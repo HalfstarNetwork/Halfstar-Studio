@@ -54,6 +54,7 @@ App::App() {
         if (known) commit(QStringLiteral("Adjust %1").arg(name));
         markModified();
     });
+    m_writer.setMaxThreadCount(1);
     auto* t = new QTimer(this);
     connect(t, &QTimer::timeout, this, &App::autosaveTick);
     t->start(30 * 1000);
@@ -382,6 +383,7 @@ void App::startAgain() {
 
 bool App::openProject(const QString& path, QString* err, const QString& source) {
     m_engine->stop();
+    waitForAutosave();
     Project tmp;
     const QString from = source.isEmpty() ? path : source;
     if (!tmp.load(from, err)) return false;
@@ -411,6 +413,7 @@ bool App::openProject(const QString& path, QString* err, const QString& source) 
 
 bool App::saveProject(const QString& path, QString* err) {
     emit finishEdits();
+    waitForAutosave();
     m_engine->storePluginStates();
     const QString folder = QFileInfo(path).absolutePath();
     // Files are copied and written without the lock: the song goes on playing meanwhile.
@@ -475,14 +478,24 @@ void App::autosaveTick() {
     if (minutes <= 0 || !m_modified) return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (now - m_lastAutosave < qint64(minutes) * 60 * 1000) return;
-    m_lastAutosave = now;
+    autosave();
+}
+
+void App::autosave() {
+    if (m_writer.activeThreadCount()) return;           // a slow disk: the next time
+    m_lastAutosave = QDateTime::currentMSecsSinceEpoch();
     const QString target = m_path.isEmpty() ? ProjectStore::untitledAutosavePath() : ProjectStore::autosavePath(m_path);
     m_engine->storePluginStates();
     // Save relative to the real project folder so collected samples resolve
     const QString base = m_path.isEmpty() ? QString() : QFileInfo(m_path).absolutePath();
-    QString error;
-    const bool ok = saveFile(target, QJsonDocument(m_project.toJson(base)).toJson(QJsonDocument::Compact), &error);
-    emit statusMessage(ok ? QStringLiteral("Autosaved") : QStringLiteral("The project could not be autosaved: %1").arg(error));
+    auto copy = std::make_shared<Project>();
+    m_project.copyTo(*copy);
+    m_writer.start([this, copy = std::move(copy), target, base] {
+        QString error;
+        const bool ok = saveFile(target, QJsonDocument(copy->toJson(base)).toJson(QJsonDocument::Compact), &error);
+        const QString said = ok ? QStringLiteral("Autosaved") : QStringLiteral("The project could not be autosaved: %1").arg(error);
+        QMetaObject::invokeMethod(this, [this, said] { emit statusMessage(said); }, Qt::QueuedConnection);
+    });
 }
 
 } // namespace halfstar
