@@ -2088,6 +2088,48 @@ int runEngineSelfTest() {
         const Stereo end = b.listen(4800);
         b.check(biggestStep(end, 0) < 0.05f && level(end, 2000, 4800) < 1e-3f, "stopping a frozen track makes no click");
     }
+    // Notes that repeat while a key is held: on the grid of the song, written there, and gone with the key
+    {
+        Project& p = b.fresh();
+        AudioEngine& e = b.app.engine();
+        const int kit = p.addTrack(TrackKind::Instrument, InstrumentType::DrumPads, QStringLiteral("Kit")).id;
+        const QString click = b.sound(QStringLiteral("repeat-click.wav"), 400, [](int i) { return i < 40 ? 0.8f : 0.f; });
+        { auto g = p.lock(); p.track(kit)->padSamples.clear(); pads::setSound(*p.track(kit), 0, click); p.looping = true; p.loopStart = 0; p.loopEnd = TICKS_PER_BAR; }
+        b.start();
+        e.stop();
+        const auto hits = [](const Stereo& x) { std::vector<int> at; for (size_t i = 0; i < x.size(); ++i) if (std::abs(x[i]) > 0.05f && (at.empty() || int(i) - at.back() > 1000)) at.push_back(int(i)); return at; };
+        const int key = pads::keyOf(0);
+        b.listen(4800);
+        e.setNoteRepeat(TICKS_PER_STEP);
+        e.liveNote(kit, key, 0.8f, true, true);
+        const auto alone = hits(b.listen(24000));       // 6000 samples from one to the next
+        e.liveNote(kit, key, 0.f, false, true);
+        const auto after = hits(b.listen(12000));
+        bool even = alone.size() == 4;
+        for (size_t i = 1; i < alone.size(); ++i) even &= std::abs(alone[i] - alone[i - 1] - 6000) <= 1;
+        b.check(even && after.empty(), "a held pad repeats in time, without the song");
+
+        e.setNotesRecorded(true);
+        e.play();
+        const int before = int(b.listen(3000).size());  // between two steps
+        e.takePlayed(true);
+        e.liveNote(kit, key, 0.8f, true, true);
+        const auto song = hits(b.listen(96000));        // past the end of the loop
+        e.liveNote(kit, key, 0.f, false, true);
+        const auto written = e.takePlayed(true);
+        e.stop();
+        e.setNotesRecorded(false);
+        e.setNoteRepeat(0);
+        bool grid = song.size() == 16 && written.size() == 16;
+        for (size_t i = 0; i < song.size(); ++i) grid &= std::abs(int(std::lround((song[i] + before) / 6000.0)) * 6000 - song[i] - before) <= 2;
+        for (const auto& n : written) grid &= std::fmod(n.start, TICKS_PER_STEP) == 0 && n.start < TICKS_PER_BAR;
+        if (!grid) for (size_t i = 0; i < std::max(song.size(), written.size()); ++i) fprintf(stderr, "     %d, written at %g, pass %d\n", i < song.size() ? song[i] : -1, i < written.size() ? written[i].start : -1, i < written.size() ? written[i].pass : -1);
+        b.check(grid && !written.empty() && written.back().pass == 1, "and on the grid of the song, across its loop, written where it is heard");
+        e.liveNote(kit, key, 0.8f, true, true);
+        const auto once = hits(b.listen(24000));
+        e.liveNote(kit, key, 0.f, false, true);
+        b.check(once.size() == 1, "once, when it does not repeat");
+    }
     // A pad on a track of its own: the same song, its effects for it alone, and it follows its pad
     {
         Project& p = b.fresh();

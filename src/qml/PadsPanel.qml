@@ -103,6 +103,15 @@ RowLayout {
             }
             HIconButton { iconName: "folder"; tip: "Kit\nKeep it for other songs, make one from a folder of drums, or tune its drums to the key of the song"; onClicked: pads.showKitMenu() }
             Item { Layout.fillWidth: true }
+            Text { text: "Repeat"; color: Theme.textDim; font.family: Theme.fontFamily; font.pointSize: Theme.fontSize }
+            HComboBox {
+                readonly property var ticks: [0, 96, 48, 32, 24, 16, 12, 8]
+                implicitWidth: 92
+                tip: "Repeat\nHold a pad: it plays again and again, in time with the song, for hi-hats and rolls. Record writes them on the grid. It works with every instrument"
+                model: ["Off", "1/4", "1/8", "1/8 T", "1/16", "1/16 T", "1/32", "1/32 T"]
+                currentIndex: Math.max(0, ticks.indexOf(Studio.noteRepeat))
+                onActivated: (i) => Studio.noteRepeat = ticks[i]
+            }
             HButton { text: "Outputs"; iconName: "mixer"; tip: "Outputs\nGive a pad a track of its own, with its fader and its effects: a reverb on the snare alone, for example"; onClicked: pads.showOutputs() }
         }
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }

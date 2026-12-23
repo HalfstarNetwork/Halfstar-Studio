@@ -21,6 +21,10 @@ public:
     int touch() const { return m_touch; }
     void setTouch(int t);
 
+    // A key that is held strikes again and again: ticks between two notes, 0 for once
+    int repeat() const;
+    void setRepeat(int ticks);
+
     // The note that is heard for a key: the closest one of the scale. Drums have no scale
     int key(int key) const;
     float velocity(float v) const;

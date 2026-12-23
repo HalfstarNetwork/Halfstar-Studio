@@ -784,3 +784,8 @@ the clip stay as they were written.
 
 - [x] A second copy with the voice tag of the producer, the clean one untouched
 - [x] Tempo and key in the name of the file
+
+## Chapter 12 — Rolls under a finger
+
+- [x] A pad or a key that is held plays again and again, on the grid of the song, and is recorded there
+- [ ] The strength of each hit from the pressure of the finger

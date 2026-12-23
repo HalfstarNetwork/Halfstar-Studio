@@ -50,6 +50,12 @@ void Playing::setTouch(int t) {
     emit changed();
 }
 
+int Playing::repeat() const { return App::get().engine().noteRepeat(); }
+void Playing::setRepeat(int ticks) {
+    App::get().engine().setNoteRepeat(ticks);
+    emit changed();
+}
+
 int Playing::key(int key) const {
     const int notes = m_notes;
     if (!m_inScale) return key;

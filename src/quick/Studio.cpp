@@ -874,6 +874,13 @@ void Studio::setPlayInScale(bool on) {
                                 : QStringLiteral("What you play stays in the scale of the song: a wrong note goes to the closest one."));
 }
 
+int Studio::noteRepeat() const { return Playing::instance().repeat(); }
+
+void Studio::setNoteRepeat(int ticks) {
+    Playing::instance().setRepeat(ticks);
+    setStatus(ticks > 0 ? QStringLiteral("Hold a pad or a key: it plays again and again, in time with the song.") : QStringLiteral("A pad or a key plays once."));
+}
+
 void Studio::leaveEditor() {
     releaseKeys();
     if (App::get().engine().isPlaying()) App::get().engine().stop();

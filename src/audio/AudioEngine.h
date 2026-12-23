@@ -121,6 +121,9 @@ public:
     void setNotesRecorded(bool always) { m_notesAlways = always; }      // even when recording is not armed
     bool recordsNotes() const { return m_notesArmed; }                  // armed for an instrument, not for a microphone
     bool isPunching() const { return m_punching; }
+    // A key that is held strikes again and again, on the grid of the song. ticks: from one to the next, 0: once
+    void setNoteRepeat(int ticks);
+    int noteRepeat() const { return m_repeatTicks.load(); }
     void allLiveNotesOff();
     // The wheels of a keyboard, on the track it plays. bend: semitones; modulation: 0..1, a vibrato
     // unless the plugin does something else with it
@@ -462,6 +465,16 @@ private:
     void setClock();
     double m_ahead = 0;                                 // seconds of sound already made in this callback
     std::vector<PlayedNote> m_played;
+    // The keys that are held while notes repeat (m_liveMutex)
+    struct Roll {
+        int track, key;
+        float velocity;
+        bool fresh = true;              // was not heard yet
+        double next = 0, end = -1;      // samples until it strikes again without a song, until its note ends
+    };
+    std::vector<Roll> m_rolls;
+    std::atomic<int> m_repeatTicks { 0 };
+    void rollNotes(int n, double ticksPerSample, bool running);
     std::atomic<bool> m_notesAlways { false }, m_notesArmed { false };
     std::atomic<float> m_cpuLoad { 0.f };
     // The tracks are shared between the cores of the processor, when they are worth it
