@@ -788,4 +788,5 @@ the clip stay as they were written.
 ## Chapter 12 — Rolls under a finger
 
 - [x] A pad or a key that is held plays again and again, on the grid of the song, and is recorded there
-- [ ] The strength of each hit from the pressure of the finger
+- [x] The strength of each hit from the pressure of the finger, on pads that feel it
+- [ ] Tried with real pads

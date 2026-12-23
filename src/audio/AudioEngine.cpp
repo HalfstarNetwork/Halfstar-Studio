@@ -622,6 +622,12 @@ void AudioEngine::setNoteRepeat(int ticks) {
     m_rolls.clear();
 }
 
+void AudioEngine::pressRepeat(int key, float strength) {
+    // A finger that barely rests on a pad does not silence it
+    std::lock_guard g(m_liveMutex);
+    for (Roll& r : m_rolls) if (key < 0 || r.key == key) r.velocity = std::clamp(strength, 0.1f, 1.f);
+}
+
 void AudioEngine::rollNotes(int n, double ticksPerSample, bool running) {
     const int step = m_repeatTicks;
     std::lock_guard g(m_liveMutex);

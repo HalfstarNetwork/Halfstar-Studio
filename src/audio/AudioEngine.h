@@ -124,6 +124,8 @@ public:
     // A key that is held strikes again and again, on the grid of the song. ticks: from one to the next, 0: once
     void setNoteRepeat(int ticks);
     int noteRepeat() const { return m_repeatTicks.load(); }
+    // How hard the key is held now: that of its next strikes. key -1: every one that is held
+    void pressRepeat(int key, float strength);
     void allLiveNotesOff();
     // The wheels of a keyboard, on the track it plays. bend: semitones; modulation: 0..1, a vibrato
     // unless the plugin does something else with it

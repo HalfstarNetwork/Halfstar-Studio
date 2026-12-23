@@ -2115,8 +2115,13 @@ int runEngineSelfTest() {
         e.takePlayed(true);
         e.liveNote(kit, key, 0.8f, true, true);
         const auto song = hits(b.listen(96000));        // past the end of the loop
+        e.pressRepeat(key, 0.3f);
+        b.listen(6000);
         e.liveNote(kit, key, 0.f, false, true);
-        const auto written = e.takePlayed(true);
+        auto written = e.takePlayed(true);
+        const bool pressed = written.size() > 16 && written.back().velocity == 0.3f && written[15].velocity == 0.8f;
+        written.resize(std::min<size_t>(written.size(), 16));
+        b.check(pressed, "the pressure of the finger is the strength of the next ones");
         e.stop();
         e.setNotesRecorded(false);
         e.setNoteRepeat(0);
