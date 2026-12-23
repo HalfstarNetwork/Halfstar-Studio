@@ -96,6 +96,17 @@ Songwriter, clip editing (fades, transpose, gain), song sections, buses and send
 - [x] MIDI songs with their drums on pads and instruments that resemble those of the file
 - [x] A hand that clicks, drags and types anywhere in the editors, while the song changes under it
 
+## Chapter 12 — Everything at hand in a small window
+
+- [x] Every screen, instrument, effect and tool looked at in the smallest window, light and dark: nothing cut off, names that can be read
+- [x] Toolbars and tabs that scroll, and always show what is in use
+- [x] Lists that work with the keyboard alone, and the space bar that only plays
+- [x] A clip that is moved goes over the others, and a quick mouse draws every value
+- [x] What has just been made is shown: the notes of a voice, a new LFO, a macro
+- [x] A command palette that finds commands by their words, and by the names they have elsewhere
+- [x] The first minutes of a beginner, followed from the first page to the export
+- [ ] Tried with a real sound card, a microphone, and plugins from well-known makers
+
 ## Later
 
 - [x] FLAC export (`feat/modulation`)
