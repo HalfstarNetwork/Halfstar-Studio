@@ -106,6 +106,7 @@ protected:
     void canvasPress(QMouseEvent*) override;
     Qt::Orientations dragScrolls() const override;
     void canvasMove(QMouseEvent*) override;
+    std::optional<cursors::Kind> cursorAt(const QPointF& pos, Qt::KeyboardModifiers mods) const override;
     void canvasRelease(QMouseEvent*) override;
     void canvasDoubleClick(QMouseEvent*) override;
     void keyPressEvent(QKeyEvent*) override;

@@ -177,6 +177,24 @@ int runEditorSelfTest() {
 
         { auto g = p.lock(); Note n; n.start = 10; n.length = 20; notes() = { n }; }
         emit a.notesChanged(0);
+        // The mouse pointer says what it does: it writes, takes a note, its end, takes notes away
+        {
+            const auto shape = [&](cursors::Kind k) {
+                const QCursor is = roll.cursor(), wanted = cursors::of(k);
+                return is.shape() == Qt::BitmapCursor && is.pixmap().toImage() == wanted.pixmap().toImage();
+            };
+            const auto right = [&](QEvent::Type type, QPointF to) { QMouseEvent e(type, to, to, to, Qt::RightButton, type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::RightButton, Qt::NoModifier); QCoreApplication::sendEvent(&roll, &e); };
+            const auto over = [&](QPointF to) { QHoverEvent e(QEvent::HoverMove, to, to, to); QCoreApplication::sendEvent(&roll, &e); };
+            const QPointF empty = at(200, 64);
+            over(empty);
+            const bool writes = shape(cursors::Kind::Pencil);
+            right(QEvent::MouseButtonPress, empty);
+            const bool takes = shape(cursors::Kind::Eraser);
+            right(QEvent::MouseButtonRelease, empty);
+            const bool again = shape(cursors::Kind::Pencil);
+            over(QPointF(roll.xOf(20) - roll.scrollX, roll.yOf(notes()[0].key) + 4 - roll.scrollY));
+            check(writes && takes && again && shape(cursors::Kind::Grab), "the mouse pointer says what a click does: write, take away, hold");
+        }
         key(Qt::Key_A, Qt::ControlModifier);
         key(Qt::Key_C, Qt::ControlModifier);
         for (int i = 0; i < 2; ++i) key(Qt::Key_V, Qt::ControlModifier);

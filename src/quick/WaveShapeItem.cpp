@@ -1,4 +1,5 @@
 #include "WaveShapeItem.h"
+#include "ui/Cursors.h"
 #include "Hints.h"
 #include "core/App.h"
 #include "core/NativePlugins.h"
@@ -17,7 +18,7 @@ WaveShapeItem::WaveShapeItem(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAcceptHoverEvents(true);
     setAntialiasing(true);
-    connect(this, &WaveShapeItem::sourceChanged, this, [this] { setCursor(m_position < 0 ? Qt::ArrowCursor : Qt::SizeVerCursor); m_values.clear(); refresh(); });
+    connect(this, &WaveShapeItem::sourceChanged, this, [this] { setCursor(cursors::of(m_position < 0 ? cursors::Kind::Arrow : cursors::Kind::SizeV)); m_values.clear(); refresh(); });
     connect(&UiClock::instance(), &UiClock::tick, this, [this] { if (isVisible()) refresh(); });    // knobs, automation, undo
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
 }

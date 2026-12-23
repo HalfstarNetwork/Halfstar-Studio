@@ -66,6 +66,8 @@ public:
     bool isPlaying() const { return m_playing.load(); }
     int latencyOfMix() const { auto g = m_project.lock(); return m_routing.departure(0); }      // samples
     double positionTicks() const { return m_position.load(); }
+    // The same, to be seen: it glides between two blocks of sound instead of jumping. Main thread
+    double shownTicks();
     // The part of the song that a parameter changes now: with plugins that need time, the sound that
     // goes through a fader or an effect is a little behind. The project is locked
     double positionOf(const QString& param) const { return heardAt(param, m_position.load()); }
@@ -406,6 +408,10 @@ private:
 
     std::atomic<bool> m_playing { false };
     std::atomic<double> m_position { 0.0 };
+    // When the last block began, where, and how fast the song goes. An odd number: being written
+    std::atomic<unsigned> m_blockCount { 0 };
+    std::atomic<double> m_blockAt { 0 }, m_blockTick { 0 }, m_blockRate { 0 }, m_blockLong { 0 };
+    double m_glide = -1, m_glideAt = 0;         // shownTicks: the last answer; below 0: the song was stopped
     std::atomic<bool> m_offline { false };
     bool m_exporting = false;              // song export: no looping
     bool m_exportingLoop = false;          // ... but for a section exported as a seamless loop

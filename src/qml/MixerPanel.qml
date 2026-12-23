@@ -138,7 +138,7 @@ Rectangle {
                                     font.pointSize: Theme.fontSize - 1
                                 }
                             }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: tracks.showAddMenu() }
+                            MouseArea { anchors.fill: parent; Component.onCompleted: Pointers.use(this, "pointer"); onClicked: tracks.showAddMenu() }
                             StudioDropArea {
                                 id: addDrop
                                 anchors.fill: parent

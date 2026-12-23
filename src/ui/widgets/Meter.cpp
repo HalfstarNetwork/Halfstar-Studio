@@ -2,9 +2,10 @@
 #include "ui/Theme.h"
 
 #include <QPainter>
-#include <QTimer>
+#include <QScreen>
 #include <QWindow>
 #include <QGuiApplication>
+#include <algorithm>
 #include <cmath>
 
 namespace halfstar {
@@ -14,17 +15,49 @@ UiClock& UiClock::instance() {
     return c;
 }
 
-UiClock::UiClock() {
-    auto* t = new QTimer(this);
-    t->setTimerType(Qt::PreciseTimer);
-    connect(t, &QTimer::timeout, this, [this, t] {
-        // Every window reduced: nobody sees the meters, but a recording still ends where it must
-        bool any = false, seen = false;
-        for (const QWindow* w : QGuiApplication::topLevelWindows()) if (w->isVisible()) { any = true; seen |= !(w->windowStates() & Qt::WindowMinimized); }
-        if (const int pace = any && !seen ? 100 : 16; pace != t->interval()) t->setInterval(pace);
-        emit tick();
+UiClock::UiClock() : m_timer(new QTimer(this)) {
+    m_timer->setTimerType(Qt::PreciseTimer);
+    // Alone, or when the window has nothing new to show; else the screen itself gives the time
+    connect(m_timer, &QTimer::timeout, this, [this] {
+        look();
+        if (m_seen.isValid() && double(m_seen.nsecsElapsed()) * 1e-6 < 2 * 1000 / m_rate) return;
+        beat();
     });
-    t->start(16);
+    m_last.start();
+    m_timer->start(16);
+}
+
+void UiClock::look() {
+    // Every window reduced: nobody sees the meters, but a recording still ends where it must
+    bool any = false, seen = false;
+    double rate = 0;
+    for (const QWindow* w : QGuiApplication::topLevelWindows()) {
+        if (!w->isVisible()) continue;
+        any = true;
+        if (w->windowStates() & Qt::WindowMinimized) continue;
+        seen = true;
+        if (w->screen()) rate = std::max(rate, w->screen()->refreshRate());
+    }
+    m_idle = any && !seen;
+    m_rate = rate < 30 ? 60 : std::min(rate, 360.0);        // some drivers say 0 or 1
+    if (const int pace = m_idle ? 100 : std::max(2, int(1000 / m_rate)); pace != m_timer->interval()) m_timer->setInterval(pace);
+}
+
+void UiClock::shown() {
+    m_seen.restart();
+    if (m_idle || double(m_last.nsecsElapsed()) * 1e-6 < 0.6 * 1000 / m_rate) return;    // a screen that does not make it wait
+    beat();
+}
+
+void UiClock::beat() {
+    const double passed = double(m_last.nsecsElapsed()) * 1e-6;
+    m_last.restart();
+    emit frame();
+    // 16 ms, on average, whatever the screen. After a pause, once is enough
+    m_due += passed;
+    if (m_due < 15.5) return;
+    m_due = std::clamp(m_due - 16, 0.0, 15.0);
+    emit tick();
 }
 
 Meter::Meter(QWidget* parent, Qt::Orientation o) : QWidget(parent), m_orient(o) {

@@ -1,4 +1,5 @@
 #include "ArrangementExtras.h"
+#include "ui/Cursors.h"
 #include "core/App.h"
 #include "core/Gestures.h"
 #include "core/Arranging.h"
@@ -14,7 +15,7 @@ namespace halfstar {
 // ---------------------------------------------------------------------------
 TrackLevels::TrackLevels(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
-    setCursor(Qt::PointingHandCursor);
+    setCursor(cursors::of(cursors::Kind::Pointer));
     setAntialiasing(true);
     setClip(true);
     connect(&UiClock::instance(), &UiClock::tick, this, &TrackLevels::tick);
@@ -125,7 +126,7 @@ void TrackLevels::mouseDoubleClickEvent(QMouseEvent* e) {
 // ---------------------------------------------------------------------------
 SongOverview::SongOverview(QQuickItem* parent) : CrispItem(parent) {
     setAcceptedMouseButtons(Qt::LeftButton);
-    setCursor(Qt::PointingHandCursor);
+    setCursor(cursors::of(cursors::Kind::Pointer));
     connect(&App::get(), &App::projectChanged, this, [this] { update(); });
     connect(&Theme::instance(), &Theme::changed, this, [this] { update(); });
 }

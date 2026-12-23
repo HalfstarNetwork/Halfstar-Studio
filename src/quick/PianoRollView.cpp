@@ -1,4 +1,5 @@
 #include "PianoRollView.h"
+#include "ui/Cursors.h"
 #include "ArrangementStyle.h"
 #include "core/App.h"
 #include "core/Pads.h"
@@ -213,7 +214,7 @@ void PianoRollView::zoomToFit() {
 double PianoRollView::playheadContentX() const {
     const auto& p = App::get().project();
     auto g = p.lock();
-    const double at = App::get().engine().positionTicks() - p.loopStart;
+    const double at = App::get().engine().shownTicks() - p.loopStart;
     return at < 0 || at >= section::length(p) ? -1 : KEYS_W + at * pxPerTick;
 }
 
@@ -686,10 +687,6 @@ void PianoRollView::canvasMove(QMouseEvent* e) {
     const QPointF pt = e->position();
     m_curPos = pt;
     if (m_drag == Drag::None) {
-        int edge = 0;
-        auto g = a.project().lock();
-        int idx = noteAt(pt, &edge);
-        setCursor(idx >= 0 ? (edge ? Qt::SizeHorCursor : Qt::SizeAllCursor) : Qt::ArrowCursor);
         return;
     }
     if (m_drag == Drag::Keyboard) { preview(keyAt(pt.y()), true); refresh(); return; }
@@ -772,6 +769,28 @@ Qt::Orientations PianoRollView::dragScrolls() const {
     case Drag::Resize: case Drag::ResizeLeft: case Drag::Seek: return Qt::Horizontal;
     default: return {};
     }
+}
+
+std::optional<cursors::Kind> PianoRollView::cursorAt(const QPointF& pt, Qt::KeyboardModifiers mods) const {
+    using cursors::Kind;
+    switch (m_drag) {
+    case Drag::Erase: return Kind::Eraser;
+    case Drag::Move: return m_copies ? Kind::Copy : Kind::Grabbing;
+    case Drag::Resize: case Drag::ResizeLeft: return Kind::SizeH;
+    case Drag::Select: return Kind::Band;
+    case Drag::Keyboard: return Kind::Pointer;
+    case Drag::Seek: return Kind::Seek;
+    default: break;
+    }
+    if (pt.x() < scrollX + KEYS_W) return pt.y() < scrollY + RULER_H ? Kind::Arrow : Kind::Pointer;
+    if (pt.y() < scrollY + RULER_H) return Kind::Seek;
+    auto& p = App::get().project();
+    auto g = p.lock();
+    int edge = 0;
+    if (noteAt(pt, &edge) >= 0) return edge ? Kind::SizeH : mods & Qt::ControlModifier ? Kind::Copy : Kind::Grab;
+    const double tick = tickAt(pt.x());
+    if (tick < 0 || tick >= section::length(p)) return Kind::Arrow;
+    return mods & (Qt::ShiftModifier | Qt::ControlModifier) ? Kind::Band : Kind::Pencil;
 }
 
 void PianoRollView::seekTo(double x) {
@@ -1281,6 +1300,7 @@ void VelocityView::mouseReleaseEvent(QMouseEvent*) {
 }
 
 void VelocityView::hoverEnterEvent(QHoverEvent* e) {
+    setCursor(cursors::of(cursors::Kind::SizeV));
     CrispItem::hoverEnterEvent(e);
     emit App::get().statusMessage(QStringLiteral("Drag: how loud each note is, how often it plays, where it is (Pan) or its tuning (Fine) · Shift+drag: draw a line · Right click: as it was"));
 }

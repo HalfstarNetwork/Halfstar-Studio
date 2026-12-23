@@ -1,4 +1,5 @@
 #include "WaveformItem.h"
+#include "ui/Cursors.h"
 #include "Hints.h"
 #include "core/App.h"
 #include "core/Sampling.h"
@@ -348,7 +349,7 @@ void WaveformItem::sliceMenu(const QPointF& pos, const State& s) {
 void WaveformItem::hoverMoveEvent(QHoverEvent* e) {
     const State s = state();
     const Hit h = hitAt(e->position(), s);
-    setCursor(h.part == Part::None ? Qt::ArrowCursor : h.part == Part::Sound || h.part == Part::Bar ? Qt::PointingHandCursor : Qt::SizeHorCursor);
+    setCursor(cursors::of(h.part == Part::None ? cursors::Kind::Arrow : h.part == Part::Sound || h.part == Part::Bar ? cursors::Kind::Pointer : cursors::Kind::SizeH));
     QString hint;
     switch (h.part) {
     case Part::Start: hint = QStringLiteral("Start\nThe sound begins here. Drag it"); break;

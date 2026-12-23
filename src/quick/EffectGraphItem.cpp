@@ -1,4 +1,5 @@
 #include "EffectGraphItem.h"
+#include "ui/Cursors.h"
 #include "Hints.h"
 #include "audio/Sample.h"
 #include "core/App.h"
@@ -131,7 +132,7 @@ void EffectGraphItem::tick() {
 // Asks for a new picture when something changed, a few times a second while a knob turns
 void EffectGraphItem::measure() {
     auto& engine = App::get().engine();
-    const double at = engine.positionTicks(), bpm = App::get().project().tempoAt(at);
+    const double at = engine.shownTicks(), bpm = App::get().project().tempoAt(at);
     if (std::abs(bpm - m_bpm) > 0.01) { m_bpm = bpm; m_stale = true; }
     const double beat = m_graph->follows && engine.isPlaying() ? std::fmod(at / PPQ, m_graph->beats) : -1;
     const float less = m_graph->kind == EffectGraph::Kind::Shape && m_on ? engine.effectReduction(ids()[1]) : 0.f;
@@ -450,9 +451,9 @@ void EffectGraphItem::hoverMoveEvent(QHoverEvent* e) {
     const QPointF pos = e->position();
     const int at = pointAt(pos);
     if (at != m_hover) { m_hover = at; update(); }
-    if (at < 0) setCursor(Qt::ArrowCursor);
-    else if (const auto [across, up] = paramsOf(at); across >= 0 && up >= 0) setCursor(Qt::SizeAllCursor);
-    else setCursor(across >= 0 ? Qt::SizeHorCursor : Qt::SizeVerCursor);
+    if (at < 0) setCursor(cursors::of(cursors::Kind::Arrow));
+    else if (const auto [across, up] = paramsOf(at); across >= 0 && up >= 0) setCursor(cursors::of(cursors::Kind::Move));
+    else setCursor(cursors::of(across >= 0 ? cursors::Kind::SizeH : cursors::Kind::SizeV));
     QString hint;
     QRectF part = QRectF(0, 0, width(), height());
     if (m_graph->kind == EffectGraph::Kind::Tuner) {

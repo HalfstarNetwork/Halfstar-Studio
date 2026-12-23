@@ -95,6 +95,7 @@ protected:
     void paintCanvas(QPainter& p, const QRect& vis) override;
     void canvasPress(QMouseEvent*) override;
     void canvasMove(QMouseEvent*) override;
+    std::optional<cursors::Kind> cursorAt(const QPointF& pos, Qt::KeyboardModifiers mods) const override;
     QString canvasHint(const QPointF& pos, QRectF* part) const override;
     Qt::Orientations dragScrolls() const override;
     void canvasRelease(QMouseEvent*) override;
@@ -116,6 +117,7 @@ private:
     int rowAt(double y) const;
     int rowOfClip(const Clip& c) const;
     int clipAt(const QPointF& p, bool* nearRight = nullptr, bool* nearLeft = nullptr) const;
+    bool m_copying = false;                 // what is dragged is a copy
     int fadeHandleAt(const Clip& c, const QPointF& pt) const;
     int warpPointAt(const Clip& c, const QPointF& pt) const;    // -1: none
     // Automation: the point under the mouse, or the handle that bends the way to the next one (-1: none)

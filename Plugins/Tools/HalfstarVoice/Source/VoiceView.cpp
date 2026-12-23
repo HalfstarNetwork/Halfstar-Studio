@@ -279,7 +279,7 @@ void VoiceView::paintCanvas(QPainter& p, const QRect& vis) {
         p.setPen(t.accent);
         p.drawRect(r);
     }
-    m_playhead = a.engine().positionTicks();
+    m_playhead = a.engine().shownTicks();
     if (const double x = xOf(m_playhead); m_clip && x >= scrollX + KEYS_W && m_playhead <= m_to) crisp::fill(p, QRectF(std::round(x), vis.top(), 1, vis.height()), t.text);
 
     // Keyboard, then the bars, over what scrolls
@@ -353,7 +353,7 @@ void VoiceView::canvasPress(QMouseEvent* e) {
 void VoiceView::canvasMove(QMouseEvent* e) {
     const QPointF pt = e->position();
     m_at = pt;
-    if (m_drag == Drag::None) { setCursor(pt.x() > scrollX + KEYS_W && pt.y() > scrollY + RULER_H && noteAt(pt) >= 0 ? Qt::SizeVerCursor : Qt::ArrowCursor); return; }
+    if (m_drag == Drag::None) { setCursor(cursors::of(pt.x() > scrollX + KEYS_W && pt.y() > scrollY + RULER_H && noteAt(pt) >= 0 ? cursors::Kind::SizeV : cursors::Kind::Arrow)); return; }
     if (m_drag == Drag::Seek) { App::get().engine().setPosition(std::clamp(m_from + (pt.x() - KEYS_W) / m_scale, m_from, m_to)); update(); return; }
     if (m_drag == Drag::Band) {
         const QRectF box = QRectF(m_press, pt).normalized();
