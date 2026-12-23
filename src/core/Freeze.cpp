@@ -81,7 +81,8 @@ static void describe(const Project& p, const QJsonObject& json, int id, std::set
         const QString param = c["param"].toString();
         const bool layered = t->notesFrom && c["track"].toInt() == t->notesFrom && c.contains("pattern");
         if (!sent.count(param) && ((c["track"].toInt() != id && !layered) || mix(param))) continue;
-        for (const char* k : { "name", "color" }) c.remove(QLatin1String(k));
+        // The other takes are not heard, and the one that is has its place in the clip
+        for (const char* k : { "name", "color", "takes", "take", "takeLength", "sung" }) c.remove(QLatin1String(k));
         if (c.contains("audio")) c["audio"] = soundKey(c["audio"].toString());
         if (c.contains("pattern")) patterns.insert(c["pattern"].toInt());
         out.append(c);
