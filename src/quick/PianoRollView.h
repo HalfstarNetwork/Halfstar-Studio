@@ -141,6 +141,7 @@ private:
     bool m_showChords = true;
     int m_chordMode = -1;
     bool m_centerPending = false;
+    double m_fitted = 0;            // the zoom that shows the whole section: it goes with the window until another one is chosen
     Drag m_drag = Drag::None;
     QPointF m_pressPos, m_curPos;
     int m_pressTick = 0, m_pressKey = 0;

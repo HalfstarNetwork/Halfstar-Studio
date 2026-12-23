@@ -167,6 +167,21 @@ int runEditorSelfTest() {
         roll.ensureVisibleKey(60);
         for (int i = 0; i < 4; ++i) click(roll, at(i * 96, 60 + i));
         check(notes().size() == 4 && roll.selection.size() == 1, "notes are drawn");
+        {
+            // The section fills the window, whatever its size, until another zoom is chosen
+            PianoRollView other(window.contentItem());
+            other.setSize(QSizeF(700, 500));
+            a.notifyChanged(false);
+            other.zoomToFit();
+            const auto end = [&] { return other.xOf(section::length(p)); };
+            const bool narrow = std::abs(end() - 700) < 30;
+            other.setSize(QSizeF(900, 500));
+            const bool wide = std::abs(end() - 900) < 30;
+            other.zoomBy(Qt::Horizontal, 0.7, 300);
+            const double chosen = other.pxPerTick;
+            other.setSize(QSizeF(700, 500));
+            check(narrow && wide && other.pxPerTick == chosen, "the piano roll fills its window, and keeps a zoom that was chosen");
+        }
         a.undo();
         a.undo();
         for (const int k : { Qt::Key_Up, Qt::Key_Right }) key(k);

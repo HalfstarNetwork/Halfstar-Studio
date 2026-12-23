@@ -81,6 +81,7 @@ void PianoRollView::follow() {
 // The whole section in the width of the view, as long as notes stay easy to grab
 void PianoRollView::fitSection() {
     if (width() > KEYS_W + 100 && m_length > 0) pxPerTick = std::clamp((width() - KEYS_W - 14) / m_length, 0.25, 3.0);
+    m_fitted = pxPerTick;
 }
 
 void PianoRollView::componentComplete() {
@@ -96,6 +97,11 @@ void PianoRollView::geometryChange(const QRectF& n, const QRectF& o) {
         fitSection();
         contentChanged();
         centerOnNotes();
+    } else if (n.width() != o.width() && pxPerTick == m_fitted) {
+        fitSection();
+        contentChanged();
+        emit zoomChanged();
+        emit scrollChanged();       // the velocity lane follows
     }
 }
 
